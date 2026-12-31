@@ -62,17 +62,28 @@ Acrylic/OLED backdrop itself keeps working.
 
 ## Why a separate mod?
 
-Edge Infinity is a separate mod because it targets `msedge.exe`, which neither
-Chrome Acrylic Titlebar nor Brave Acrylic supports. Edge's UI internals differ
-enough that the internal targets are resolved with in-memory pattern scans
-instead of symbol downloads. Resolved function addresses are validated
-before use, layout offsets are derived from the resolved code where possible
-and checked at runtime otherwise, and hooks that depend on a layout that
-could not be confirmed are not installed. On top of the backdrop, the mod adds features the others don't have: a
-pure OLED black mode, animated gradient borders on the active tab and address
-bar (six color profiles matching the companion extension), and an optional
-web page background that works together with the companion extension. The
-Credits section below acknowledges both mods as inspiration.
+This is not a fork or a re-skin of Chrome Acrylic Titlebar or Brave Acrylic,
+and it cannot be merged into either of them: both of those mods hook other
+browsers (`chrome.exe` / `brave.exe`), while Edge Infinity hooks `msedge.exe`
+only, and Edge's UI internals, settings surface and feature set are different
+enough that the code paths do not carry over. The overlap is the *idea* —
+a Windows 11 system backdrop behind a Chromium frame — which is why both
+mods are credited as inspiration below.
+
+| | Chrome Acrylic Titlebar | Brave Acrylic | Edge Infinity |
+|---|---|---|---|
+| Browser | Chrome | Brave | **Microsoft Edge** |
+| Backdrop | Acrylic / Mica variants | Acrylic | **Acrylic or pure OLED black (`#000000`)** |
+| Active tab & address bar | native/translucent | native/translucent | **animated gradient border, 6 color profiles, hover orbit** |
+| Web page background | no | no | **optional, paired with the companion Edge extension** |
+| Internal targets | symbol resolution | symbol resolution | **in-memory pattern scans, zero PDB downloads** |
+
+Resolved function addresses are validated before use (exact function starts,
+following simple thunks), layout offsets are confirmed from the resolved code
+before they are dereferenced, and any feature whose layout cannot be
+confirmed after an Edge update is skipped instead of falling back to a
+hard-coded offset. Installed web apps and auxiliary windows (dialogs, the
+browser task manager) are excluded and keep their native paint.
 
 ## Screenshots
 
@@ -83,8 +94,6 @@ Credits section below acknowledges both mods as inspiration.
 ## Settings
 
 - **Theme / Backdrop**: `Acrylic` or `OLED (Full Black)`.
-- **OLED black active tab & address bar**: on paints the active tab & URL pill
-  in pure `#000000`; off paints them in acrylic glass.
 - **Gradient color**: `Infinity`, `Ocean`, `Sunset`, `Emerald`, `Golden Hour`,
   `Arctic`, or `Off` (same profiles as the companion extension).
 - **Gradient animation**: `Hover only (recommended)`, `Always - Normal (3.5s)`,
@@ -111,11 +120,6 @@ Transparency architecture, PWA detection, and native caption hiding adapted from
   $options:
   - acrylic: Acrylic
   - oled: OLED (Full Black)
-- oledActiveTabAndAddressBar: false
-  $name: OLED black active tab & address bar
-  $name:pt-BR: Aba ativa e barra de endereços OLED
-  $description: On paints the active tab and address bar in pure OLED black. Off paints them in acrylic glass.
-  $description:pt-BR: Ligado pinta aba ativa e barra de endereços em preto OLED. Desligado pinta em vidro acrílico.
 - infinityGradient: arctic
   $name: Gradient color
   $name:pt-BR: Cor do gradiente
@@ -253,11 +257,14 @@ VoidThis_t g_origRwhvUpd = nullptr;
 DrawColor_t g_drawColor = nullptr;
 
 uintptr_t g_textBeg = 0, g_textEnd = 0, g_rdataBeg = 0, g_rdataEnd = 0;
-ptrdiff_t g_metaOff = 0, g_bgOff = 0, g_parentOff = 0, g_rwhvBgOff = 0;
+ptrdiff_t g_metaOff = 0, g_bgOff = 0, g_bgPtOff = 0, g_parentOff = 0, g_rwhvBgOff = 0;
 // Layout values derived from resolved code at runtime (item 1); 0 = not
 // confirmed, dependent feature disabled.
-ptrdiff_t g_canvasOff = 0, g_tabOff = 0, g_viewWOff = 0, g_viewHOff = 0;
+ptrdiff_t g_canvasOff = 0, g_tabOff = 0, g_tabViewOff = 0, g_viewWOff = 0, g_viewHOff = 0;
 int g_drawColorSlot = -1, g_tabActiveSlot = -1;
+// Runtime-confirmed layout probe. Only set after strict sanity checks
+// on live objects; candidate offsets are never assumed blindly.
+std::atomic<bool> g_probeLayout{false};
 
 thread_local HWND t_styleWrite = nullptr, t_capApply = nullptr;
 SRWLOCK g_lock = SRWLOCK_INIT, g_logLock = SRWLOCK_INIT;
@@ -275,8 +282,8 @@ struct Targets {
     void *framePaint = nullptr, *trans = nullptr, *bgPaint = nullptr, *schedPaint = nullptr;
     void *drawColor = nullptr, *tabBg = nullptr, *paintTab = nullptr, *tabDtor = nullptr;
     void *webBg = nullptr, *rwhvSetBg = nullptr, *rwhvUpd = nullptr;
-    ptrdiff_t metaOff = 0, bgOff = 0, parentOff = 0, rwhvBgOff = 0;
-    ptrdiff_t canvasOff = 0, tabOff = 0, viewWOff = 0, viewHOff = 0;
+    ptrdiff_t metaOff = 0, bgOff = 0, bgPtOff = 0, parentOff = 0, rwhvBgOff = 0;
+    ptrdiff_t canvasOff = 0, tabOff = 0, tabViewOff = 0, viewWOff = 0, viewHOff = 0;
     int drawColorSlot = -1, tabActiveSlot = -1;
     uintptr_t textBeg = 0, textEnd = 0, rdataBeg = 0, rdataEnd = 0;
 } g_targets{};
@@ -345,11 +352,9 @@ void LoadSettings() {
     g_animMs.store(sp == L"off" ? 0u : sp == L"smooth" ? 6000u : sp == L"fast" ? 1800u : 3500u, std::memory_order_relaxed);
     if (!hoverOnly) { g_hoverTab.store(false, std::memory_order_relaxed); g_hoverUrl.store(false, std::memory_order_relaxed); }
 
-    // Theme decides the active tab & address bar: Acrylic = acrylic glass,
-    // OLED = pure black. The legacy oledActiveTabAndAddressBar option stays
-    // in the settings schema (removing it reset saved settings in Windhawk)
-    // but its saved value is ignored, so a saved "on" can no longer paint
-    // them black inside Acrylic.
+    // Theme alone decides the active tab & address bar: Acrylic = acrylic
+    // glass, OLED = pure black. (The former separate toggle was removed:
+    // it no longer changed anything once the theme owned this choice.)
     g_oledActive.store(IsOled(), std::memory_order_relaxed);
     g_transInactive.store(true, std::memory_order_relaxed);
     g_transToolbar.store(true, std::memory_order_relaxed);
@@ -410,6 +415,58 @@ bool IsFuncStart(HMODULE mod, uintptr_t addr) {
     PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(addr, &base, nullptr);
     return rf && base == reinterpret_cast<DWORD64>(mod) &&
            base + rf->BeginAddress == addr;
+}
+
+// A vtable entry is callable only when it is an exact function start in
+// msedge.dll, a leaf function start (no unwind entry, but int3-padded
+// alignment before it), or a thunk/adjustor whose final target is one.
+// The ORIGINAL entry is returned, never the thunk target: adjustor thunks
+// (add rcx, imm8; jmp target) fix up `this` for multiple inheritance, and
+// calling the target directly breaks that adjustment. Anything else is
+// rejected and the dependent feature is skipped.
+uintptr_t ResolveCallable(HMODULE mod, uintptr_t addr) {
+    if (!mod || !addr) return 0;
+    uintptr_t cur = addr;
+    for (int depth = 0; depth < 4; ++depth) {
+        if (IsFuncStart(mod, cur)) return addr;
+        const auto* b = reinterpret_cast<const BYTE*>(cur);
+        if (!IsCommittedReadable(b, 16)) return 0;
+        // Leaf function without unwind info: starts right after int3
+        // padding and is not inside another function's unwind range
+        // unless that range begins exactly here (checked above).
+        DWORD64 base = 0;
+        PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(cur, &base, nullptr);
+        const bool insideOther = rf && base == reinterpret_cast<DWORD64>(mod) &&
+                                 base + rf->BeginAddress != cur &&
+                                 cur < base + rf->EndAddress;
+        if (!insideOther && cur > reinterpret_cast<uintptr_t>(mod) &&
+            IsCommittedReadable(b - 1, 1) && b[-1] == 0xCC)
+            return addr;
+        uintptr_t target = 0;
+        size_t at = 0;
+        // Adjustor thunk: add/sub rcx, imm8 (48 83 C1/E9 xx) before jmp.
+        if (b[0] == 0x48 && b[1] == 0x83 && (b[2] == 0xC1 || b[2] == 0xE9)) at = 4;
+        const BYTE* q = b + at;
+        if (q[0] == 0xE9) {  // jmp rel32
+            int32_t rel = 0; std::memcpy(&rel, q + 1, 4);
+            target = cur + at + 5 + static_cast<intptr_t>(rel);
+        } else if (q[0] == 0xEB) {  // jmp rel8
+            target = cur + at + 2 + static_cast<int8_t>(q[1]);
+        } else if (q[0] == 0xFF && q[1] == 0x25) {  // jmp [rip+disp32]
+            int32_t disp = 0; std::memcpy(&disp, q + 2, 4);
+            const auto* slot = reinterpret_cast<const uintptr_t*>(cur + at + 6 + static_cast<intptr_t>(disp));
+            if (!IsCommittedReadable(slot, sizeof(uintptr_t))) return 0;
+            target = *slot;
+        } else if ((q[0] == 0x48 || q[0] == 0x49) && q[1] >= 0xB8 && q[1] <= 0xBF &&
+                   q[10] == 0xFF && q[11] >= 0xE0 && q[11] <= 0xE7) {
+            std::memcpy(&target, q + 2, 8);  // mov reg, imm64; jmp reg
+        } else {
+            return 0;
+        }
+        if (!target || target == cur) return 0;
+        cur = target;
+    }
+    return IsFuncStart(mod, cur) ? addr : 0;
 }
 
 std::vector<FuncSpan> FindLeaFuncs(HMODULE mod, const Section& text, uintptr_t targetAddr, size_t maxHits = 4) {
@@ -576,6 +633,52 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
                 if (c.canvasDisp == 0xC0 && c.slotDisp == 0xB8) { known = &c; ++knownCount; }
             if (knownCount == 1) pick = known;
         }
+        if (!pick) {
+            // Wider second pass: the vtable load/call encoding
+            // varies by build (mov reg,[reg] + call [reg+disp32], other
+            // destination registers). Re-scan the same Canvas-member
+            // loads and derive the slot from any disp32 vtable call in
+            // the following bytes, still requiring the SkColor argument
+            // move (41 89 F0) that marks DrawColor.
+            dcCands.clear();
+            cur = text.start;
+            while (cur < end) {
+                const BYTE* q = FindBytes(cur, static_cast<size_t>(end - cur), "\x48\x8B\xB9", 3);
+                if (!q) break;
+                cur = q + 1;
+                int32_t canvasDisp = 0;
+                std::memcpy(&canvasDisp, q + 3, 4);
+                if (canvasDisp < 0x40 || canvasDisp > 0x200 || (canvasDisp & 7)) continue;
+                if (!FindBytes(q, 64, "\x41\x89\xF0", 3)) continue;
+                int32_t slotDisp = -1;
+                for (size_t i = 0; i + 6 <= 64 && slotDisp < 0; ++i) {
+                    const BYTE* b = q + i;
+                    if (b[0] == 0xFF && b[1] == 0x90) {  // call [rax+disp32]
+                        std::memcpy(&slotDisp, b + 2, 4);
+                    } else if (b[0] == 0x48 && b[1] == 0x8B && (b[2] & 0xC7) == 0x80) {
+                        std::memcpy(&slotDisp, b + 3, 4);  // mov reg,[reg+disp32]
+                    }
+                    if (slotDisp < 0 || slotDisp > 0x200 || (slotDisp & 7)) slotDisp = -1;
+                }
+                if (slotDisp < 0) continue;
+                FuncSpan sp{};
+                if (GetFuncSpan(mod, q, &sp)) {
+                    void* fn = const_cast<BYTE*>(sp.start);
+                    bool seen = false;
+                    for (const auto& c : dcCands) if (c.fn == fn) seen = true;
+                    if (!seen) dcCands.push_back({fn, canvasDisp, slotDisp});
+                }
+            }
+            if (dcCands.size() == 1) {
+                pick = &dcCands[0];
+            } else {
+                const DcCand* known = nullptr;
+                int knownCount = 0;
+                for (const auto& c : dcCands)
+                    if (c.canvasDisp == 0xC0 && c.slotDisp == 0xB8) { known = &c; ++knownCount; }
+                if (knownCount == 1) pick = known;
+            }
+        }
         if (pick) {
             out->drawColor = pick->fn;
             out->canvasOff = pick->canvasDisp;
@@ -617,6 +720,26 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
     };
     if (!plausibleOff(out->metaOff, 8, 0x400)) out->metaOff = 0;
     if (!plausibleOff(out->bgOff, 0x100, 0x600)) out->bgOff = 0;
+    // Background -> paint-object member (+0x10), used only to recolor the
+    // location bar: accepted only when OnPaintBackground's own code loads
+    // a pointer from [reg+0x10]; otherwise that recolor path is skipped
+    // and the bar falls through to the drawColor clear/black paint.
+    if (out->bgPaint) {
+        FuncSpan bgSpan{};
+        if (GetFuncSpan(mod, static_cast<const BYTE*>(out->bgPaint), &bgSpan)) {
+            for (size_t i = 0; i + 4 <= bgSpan.size && !out->bgPtOff; ++i) {
+                const BYTE* q = bgSpan.start + i;
+                const bool rex = q[0] >= 0x48 && q[0] <= 0x4F;
+                if (rex && q[1] == 0x8B && (q[2] & 0xC7) == 0x40 && q[3] == 0x10)
+                    out->bgPtOff = 0x10;  // mov reg, [reg+0x10]
+                if (rex && i + 7 <= bgSpan.size && q[1] == 0x8B &&
+                    (q[2] & 0xC7) == 0x80) {
+                    int32_t d = 0; std::memcpy(&d, q + 3, 4);
+                    if (d == 0x10) out->bgPtOff = 0x10;  // disp32 form
+                }
+            }
+        }
+    }
     if (!plausibleOff(out->parentOff, 0x100, 0x300)) out->parentOff = 0;
 
     // TabStyleViews {dtor=slot0, GetTabBackgroundColor=slot3, PaintTab=slot7}
@@ -700,12 +823,56 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
                                 std::find(tabOffs.begin(), tabOffs.end(), d) == tabOffs.end())
                                 tabOffs.push_back(d);
                         }
-                        // call [reg+disp8]  (FF 50/51/... xx)
+                        // Virtual call on the tab vtable, every encoding
+                        // MSVC emits (accepting only the disp8 form
+                        // missed the real build, which uses disp32):
+                        //   call [reg+disp8]   FF 50 xx
+                        //   call [reg+disp32]  FF 90 xx xx xx xx
+                        //   mov reg,[reg+disp8/disp32] ... call reg
                         if (pt.start[i] == 0xFF && (pt.start[i + 1] & 0xF8) == 0x50) {
                             const int8_t d = static_cast<int8_t>(pt.start[i + 2]);
                             if (d >= 0 && d <= 0x60 && (d & 7) == 0 &&
                                 std::find(activeSlots.begin(), activeSlots.end(), d / 8) == activeSlots.end())
                                 activeSlots.push_back(d / 8);
+                        }
+                        if (i + 6 <= pt.size && pt.start[i] == 0xFF &&
+                            (pt.start[i + 1] & 0xF8) == 0x90) {
+                            int32_t d = 0; std::memcpy(&d, pt.start + i + 2, 4);
+                            if (d >= 0 && d <= 0x60 && (d & 7) == 0 &&
+                                std::find(activeSlots.begin(), activeSlots.end(), d / 8) == activeSlots.end())
+                                activeSlots.push_back(d / 8);
+                        }
+                        {
+                            // mov reg, [reg+disp] (REX 8B, disp8/disp32,
+                            // optional SIB) followed shortly by call reg.
+                            size_t at = (pt.start[i] >= 0x48 && pt.start[i] <= 0x4F) ? 1 : 0;
+                            if (i + at + 3 <= pt.size && pt.start[i + at] == 0x8B) {
+                                const BYTE modrm = pt.start[i + at + 1];
+                                int32_t d = -1; size_t insnEnd = 0;
+                                if ((modrm & 0xC7) == 0x40) {
+                                    d = static_cast<int8_t>(pt.start[i + at + 2]);
+                                    insnEnd = i + at + 3;
+                                } else if ((modrm & 0xC7) == 0x44 && i + at + 4 <= pt.size) {
+                                    d = static_cast<int8_t>(pt.start[i + at + 3]);  // SIB
+                                    insnEnd = i + at + 4;
+                                } else if ((modrm & 0xC7) == 0x80 && i + at + 6 <= pt.size) {
+                                    std::memcpy(&d, pt.start + i + at + 2, 4);
+                                    insnEnd = i + at + 6;
+                                } else if ((modrm & 0xC7) == 0x84 && i + at + 7 <= pt.size) {
+                                    std::memcpy(&d, pt.start + i + at + 3, 4);  // SIB
+                                    insnEnd = i + at + 7;
+                                }
+                                if (d >= 0 && d <= 0x60 && (d & 7) == 0 && insnEnd) {
+                                    for (size_t j = insnEnd; j + 2 <= pt.size && j < insnEnd + 16; ++j) {
+                                        if (pt.start[j] == 0xFF &&
+                                            (pt.start[j + 1] & 0xF8) == 0xD0) {  // call reg
+                                            if (std::find(activeSlots.begin(), activeSlots.end(), d / 8) == activeSlots.end())
+                                                activeSlots.push_back(d / 8);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     // The known layout (tab at +0x10, IsActive at slot 5) is
@@ -716,25 +883,151 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
                         out->tabOff = 0x10;
                     if (std::find(activeSlots.begin(), activeSlots.end(), 5) != activeSlots.end())
                         out->tabActiveSlot = 5;
-                    // View size offsets: confirm [reg+0x1D0]/[reg+0x1D4]
-                    // reads exist in PaintTab or OnPaintBackground code.
-                    auto hasSizeRead = [&](const FuncSpan& sp, int32_t disp) {
-                        for (size_t i = 0; i + 6 <= sp.size; ++i) {
-                            if (sp.start[i] == 0x8B && (sp.start[i + 1] & 0xC7) == 0x80) {
-                                int32_t d = 0;
-                                std::memcpy(&d, sp.start + i + 2, 4);
-                                if (d == disp) return true;
+                    // View size offsets (+0x1D0/+0x1D4) and Tab -> View
+                    // base (+0x18): confirm the accesses exist in the
+                    // resolved tab/paint code. The scan accepts every
+                    // encoding the compiler emits for these members --
+                    // REX-prefixed loads, disp8 and disp32 forms, cmp/test
+                    // against the size fields, lea/add materializing the
+                    // View subobject -- across PaintTab, GetTabBackground
+                    // Color, OnPaintBackground and OnPaintBorder. A value
+                    // is only accepted when its access is found; narrow
+                    // patterns missed the real encodings and both borders
+                    // vanished (observed 2026-12-30).
+                    auto hasDispAccess = [](const FuncSpan& sp, int32_t disp, bool ptrMember) {
+                        // Every encoding MSVC emits for a member access:
+                        // REX/no-REX, disp8/disp32, optional SIB byte,
+                        // load/store/lea/cmp/test/add/sub/xor, and SSE
+                        // whole-struct loads (movups/movdqa/movaps/movdqu
+                        // of the 16-byte gfx::Rect). A narrower scan left
+                        // viewW/viewH unconfirmed: the size fields are reached
+                        // through the bounds Rect base and SSE/SIB forms,
+                        // not plain disp32 loads in these functions.
+                        auto opOk = [](BYTE op) {
+                            return op == 0x8B || op == 0x89 || op == 0x8D ||
+                                   op == 0x3B || op == 0x39 || op == 0x85 ||
+                                   op == 0x84 || op == 0x83 || op == 0x81 ||
+                                   op == 0xC7 || op == 0x01 || op == 0x29 ||
+                                   op == 0x31 || op == 0x2B || op == 0x03;
+                        };
+                        for (size_t i = 0; i + 4 <= sp.size; ++i) {
+                            const BYTE* q = sp.start + i;
+                            size_t at = (q[0] >= 0x40 && q[0] <= 0x4F) ? 1 : 0;
+                            // SSE: [66/F2/F3] 0F 10/6F/28 modrm disp
+                            {
+                                size_t k = i;
+                                if (q[0] == 0x66 || q[0] == 0xF2 || q[0] == 0xF3) ++k;
+                                if (k + 3 < sp.size && sp.start[k] == 0x0F &&
+                                    (sp.start[k + 1] == 0x10 || sp.start[k + 1] == 0x6F ||
+                                     sp.start[k + 1] == 0x28)) {
+                                    const BYTE modrm = sp.start[k + 2];
+                                    if ((modrm & 0xC7) == 0x40 &&
+                                        static_cast<int8_t>(sp.start[k + 3]) == disp)
+                                        return true;
+                                    if ((modrm & 0xC7) == 0x44 && k + 4 < sp.size &&
+                                        static_cast<int8_t>(sp.start[k + 4]) == disp)
+                                        return true;  // SIB
+                                    if ((modrm & 0xC7) == 0x80 && k + 7 <= sp.size) {
+                                        int32_t d = 0; std::memcpy(&d, sp.start + k + 3, 4);
+                                        if (d == disp) return true;
+                                    }
+                                    if ((modrm & 0xC7) == 0x84 && k + 8 <= sp.size) {
+                                        int32_t d = 0; std::memcpy(&d, sp.start + k + 4, 4);
+                                        if (d == disp) return true;  // SIB
+                                    }
+                                }
                             }
+                            if (i + at + 3 > sp.size) continue;
+                            const BYTE op = q[at], modrm = q[at + 1];
+                            if (!opOk(op)) {
+                                // fall through to ptrMember add check below
+                            } else {
+                                if ((modrm & 0xC7) == 0x40 &&  // [reg+disp8]
+                                    static_cast<int8_t>(q[at + 2]) == disp)
+                                    return true;
+                                if ((modrm & 0xC7) == 0x44 && i + at + 4 <= sp.size &&
+                                    static_cast<int8_t>(q[at + 3]) == disp)
+                                    return true;  // [reg+SIB+disp8]
+                                if (i + at + 6 <= sp.size && (modrm & 0xC7) == 0x80) {
+                                    int32_t d = 0; std::memcpy(&d, q + at + 2, 4);
+                                    if (d == disp) return true;
+                                }
+                                if (i + at + 7 <= sp.size && (modrm & 0xC7) == 0x84) {
+                                    int32_t d = 0; std::memcpy(&d, q + at + 3, 4);
+                                    if (d == disp) return true;  // [reg+SIB+disp32]
+                                }
+                            }
+                            if (ptrMember && q[0] >= 0x48 && q[0] <= 0x4F &&
+                                q[1] == 0x83 && (q[2] & 0xF8) == 0xC0 &&
+                                static_cast<int8_t>(q[3]) == disp)
+                                return true;  // add reg, 0x18
                         }
                         return false;
                     };
-                    FuncSpan bg{};
-                    const bool bgOk = out->bgPaint &&
-                        GetFuncSpan(mod, static_cast<const BYTE*>(out->bgPaint), &bg);
-                    if (hasSizeRead(pt, 0x1D0) || (bgOk && hasSizeRead(bg, 0x1D0)))
+                    // Scan every resolved view/paint function, not only
+                    // the tab ones: bounds accesses live in whichever
+                    // of them the compiler inlined GetBounds/width().
+                    FuncSpan spans[8] = {pt, {}, {}, {}, {}, {}, {}, {}};
+                    if (out->tabBg) GetFuncSpan(mod, static_cast<const BYTE*>(out->tabBg), &spans[1]);
+                    if (out->bgPaint) GetFuncSpan(mod, static_cast<const BYTE*>(out->bgPaint), &spans[2]);
+                    if (onPaintBorder) GetFuncSpan(mod, static_cast<const BYTE*>(onPaintBorder), &spans[3]);
+                    if (out->framePaint) GetFuncSpan(mod, static_cast<const BYTE*>(out->framePaint), &spans[4]);
+                    if (out->schedPaint) GetFuncSpan(mod, static_cast<const BYTE*>(out->schedPaint), &spans[5]);
+                    if (out->trans) GetFuncSpan(mod, static_cast<const BYTE*>(out->trans), &spans[6]);
+                    if (out->tabDtor) GetFuncSpan(mod, static_cast<const BYTE*>(out->tabDtor), &spans[7]);
+                    // Also scan direct callees (E8) of the resolved
+                    // spans -- width()/IsActive are often out-of-line helpers,
+                    // so the confirming accesses live one call away.
+                    std::vector<FuncSpan> allSpans(spans, spans + 8);
+                    for (size_t si = 0; si < 8 && allSpans.size() < 160; ++si) {
+                        const FuncSpan& sp = spans[si];
+                        if (!sp.start) continue;
+                        for (size_t i = 0; i + 5 <= sp.size && allSpans.size() < 160; ++i) {
+                            if (sp.start[i] != 0xE8) continue;
+                            int32_t rel = 0; std::memcpy(&rel, sp.start + i + 1, 4);
+                            const uintptr_t t = reinterpret_cast<uintptr_t>(sp.start + i + 5) + rel;
+                            FuncSpan cs{};
+                            if (inText(t) && GetFuncSpan(mod, reinterpret_cast<const BYTE*>(t), &cs) &&
+                                reinterpret_cast<uintptr_t>(cs.start) == t && cs.size >= 16 && cs.size <= 8192 &&
+                                std::none_of(allSpans.begin(), allSpans.end(),
+                                             [&](const FuncSpan& x) { return x.start == cs.start; }))
+                                allSpans.push_back(cs);
+                        }
+                    }
+                    bool foundW = false, foundH = false, foundRect = false;
+                    for (const FuncSpan& sp : allSpans) {
+                        if (!sp.start) continue;
+                        if (hasDispAccess(sp, 0x1D0, false)) foundW = true;
+                        if (hasDispAccess(sp, 0x1D4, false)) foundH = true;
+                        // gfx::Rect bounds_ base: x=+0, y=+4, width=+8,
+                        // height=+12. Confirming the Rect base access
+                        // (lea/movups of the whole rect) confirms the
+                        // width/height members at base+8/base+12.
+                        if (hasDispAccess(sp, 0x1C8, false)) foundRect = true;
+                        if (hasDispAccess(sp, 0x18, true)) out->tabViewOff = 0x18;
+                    }
+                    // Accept only as a confirmed pair: direct width+
+                    // height accesses, or the bounds Rect base. A lone
+                    // 0x1D0 access could be another struct's field.
+                    if ((foundW && foundH) || foundRect) {
                         out->viewWOff = 0x1D0;
-                    if (hasSizeRead(pt, 0x1D4) || (bgOk && hasSizeRead(bg, 0x1D4)))
                         out->viewHOff = 0x1D4;
+                    }
+                    // The IsActive call may live in a callee too.
+                    if (out->tabActiveSlot < 0) {
+                        for (const FuncSpan& sp : allSpans) {
+                            if (!sp.start) continue;
+                            for (size_t i = 0; i + 6 <= sp.size; ++i) {
+                                if (sp.start[i] == 0xFF && (sp.start[i + 1] & 0xF8) == 0x50 &&
+                                    static_cast<int8_t>(sp.start[i + 2]) == 0x28) { out->tabActiveSlot = 5; break; }
+                                if (sp.start[i] == 0xFF && (sp.start[i + 1] & 0xF8) == 0x90) {
+                                    int32_t d = 0; std::memcpy(&d, sp.start + i + 2, 4);
+                                    if (d == 0x28) { out->tabActiveSlot = 5; break; }
+                                }
+                            }
+                            if (out->tabActiveSlot >= 0) break;
+                        }
+                    }
                 }
             }
         }
@@ -798,8 +1091,26 @@ bool ResolveEdgeFunctions(HMODULE mod, Targets* out) {
     Wh_Log(L"[EdgeInfinity] v1.0.0 resolved in %llu ms (tab=%d paintTab=%d web=%d rwhv=%d)",
            static_cast<unsigned long long>(GetTickCount64() - t0),
            out->tabBg != nullptr, out->paintTab != nullptr, out->webBg != nullptr, out->rwhvUpd != nullptr);
+    Wh_Log(L"[EdgeInfinity] layout canvas=0x%zx drawSlot=%d tab=0x%zx activeSlot=%d tabView=0x%zx viewW=0x%zx viewH=0x%zx bgPt=0x%zx",
+           static_cast<size_t>(out->canvasOff), out->drawColorSlot,
+           static_cast<size_t>(out->tabOff), out->tabActiveSlot,
+           static_cast<size_t>(out->tabViewOff), static_cast<size_t>(out->viewWOff),
+           static_cast<size_t>(out->viewHOff), static_cast<size_t>(out->bgPtOff));
     return true;
 }
+
+
+bool LayoutDerived() {
+    return g_tabOff > 0 && g_tabActiveSlot >= 0 && g_tabViewOff > 0 &&
+           g_viewWOff > 0 && g_viewHOff > 0;
+}
+// Effective offsets: derived values win; candidate offsets are used
+// only after the runtime probe confirmed them on live objects.
+ptrdiff_t EffTabOff() { return g_tabOff > 0 ? g_tabOff : (g_probeLayout.load(std::memory_order_relaxed) ? 0x10 : 0); }
+int EffActiveSlot() { return g_tabActiveSlot >= 0 ? g_tabActiveSlot : (g_probeLayout.load(std::memory_order_relaxed) ? 5 : -1); }
+ptrdiff_t EffTabViewOff() { return g_tabViewOff > 0 ? g_tabViewOff : (g_probeLayout.load(std::memory_order_relaxed) ? 0x18 : 0); }
+ptrdiff_t EffViewWOff() { return g_viewWOff > 0 ? g_viewWOff : (g_probeLayout.load(std::memory_order_relaxed) ? 0x1D0 : 0); }
+ptrdiff_t EffViewHOff() { return g_viewHOff > 0 ? g_viewHOff : (g_probeLayout.load(std::memory_order_relaxed) ? 0x1D4 : 0); }
 
 std::string_view ViewClass(const void* view) {
     if (!view || g_metaOff <= 0) return {};
@@ -807,13 +1118,14 @@ std::string_view ViewClass(const void* view) {
     uintptr_t vt = 0;
     if (!SafeRead(mp, 0, &vt)) return {};
     if (vt < g_rdataBeg || vt + 40 > g_rdataEnd) return {};
-    const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[4];
-    // No IsFuncStart gate here: the metadata getter can be a thunk/shared
-    // implementation, and rejecting it empties every view class name, which
-    // leaves the whole toolbar on native (grey) paint while the tab border
-    // (independent path) keeps working. Observed 2026-12-30. The .text
-    // range check plus the validated string view below are the guard.
-    if (fn < g_textBeg || fn >= g_textEnd) return {};
+    // Metadata getter (vtable slot 4): must resolve to an exact function
+    // start, following a simple thunk when present. A plain IsFuncStart
+    // gate rejected the thunked getter and emptied every view class name
+    // (toolbar left on native grey paint, observed 2026-12-30); a .text
+    // range check alone accepted mid-function pointers. ResolveCallable
+    // is the middle ground, and the string view below is still validated.
+    const uintptr_t fn = ResolveCallable(g_edgeMod, reinterpret_cast<const uintptr_t*>(vt)[4]);
+    if (!fn) return {};
     if (!IsCommittedReadable(mp, 16)) return {};
     const void* meta = reinterpret_cast<GetMeta_t>(fn)(mp);
     if (!meta || !IsCommittedReadable(reinterpret_cast<const BYTE*>(meta) + 8, sizeof(NativeStrView))) return {};
@@ -875,9 +1187,11 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
     // slot were derived from DrawColor's code at resolution time.
     if (!canvas || preset == kGradOff || w < 16.0f || h < 10.0f) return;
     if (!g_drawColor) return;
-    // Derived layout preferred; proven layout (canvas+0xC0, drawColor slot
-    // 23) as fallback so a derivation miss degrades to the tested path
-    // instead of silently dropping the border (observed 2026-12-30).
+    // Derived layout preferred; candidate values (canvas+0xC0, drawColor
+    // slot 23) are used only after the live-object sanity checks below
+    // (vtable in .rdata, every entry inside .text). Requiring exact
+    // function starts here dropped the border on adjustor-thunk entries,
+    // which must be called through the vtable entry itself.
     const ptrdiff_t canvasOff = g_canvasOff > 0 ? g_canvasOff : 0xC0;
     const int drawSlot = g_drawColorSlot >= 0 ? g_drawColorSlot : 23;
     void* sk = nullptr;
@@ -887,13 +1201,22 @@ void DrawGalaxyBorder(void* canvas, float x, float y, float w, float h, float ra
     const size_t vtBytes = static_cast<size_t>(std::max(drawSlot, 18) + 1) * sizeof(uintptr_t);
     if (vtA < g_rdataBeg || vtA + vtBytes > g_rdataEnd) return;
     const auto* vt = reinterpret_cast<const uintptr_t*>(vtA);
+    // Direct vtable entries: calling through the entry keeps any
+    // multiple-inheritance this-adjustment in its thunk; resolving to
+    // the thunk target loses it. Entries must lie inside .text, so a
+    // shifted vtable after an Edge update fails closed here.
     if (vt[4] < g_textBeg || vt[4] >= g_textEnd || vt[10] < g_textBeg || vt[10] >= g_textEnd ||
-        vt[18] < g_textBeg || vt[18] >= g_textEnd || vt[drawSlot] < g_textBeg || vt[drawSlot] >= g_textEnd) return;
+        vt[18] < g_textBeg || vt[18] >= g_textEnd || vt[drawSlot] < g_textBeg || vt[drawSlot] >= g_textEnd)
+        return;
+    const uintptr_t saveFn = vt[4];
+    const uintptr_t restFn = vt[10];
+    const uintptr_t clipFn = vt[18];
+    const uintptr_t drawFn = vt[drawSlot];
 
-    const auto fnSave = reinterpret_cast<int (*)(void*)>(vt[4]);
-    const auto fnRest = reinterpret_cast<void (*)(void*)>(vt[10]);
-    const auto fnClip = reinterpret_cast<void (*)(void*, const SkRectF*, int, bool)>(vt[18]);
-    const auto fnDraw = reinterpret_cast<void (*)(void*, const SkColor4f*, int)>(vt[drawSlot]);
+    const auto fnSave = reinterpret_cast<int (*)(void*)>(saveFn);
+    const auto fnRest = reinterpret_cast<void (*)(void*)>(restFn);
+    const auto fnClip = reinterpret_cast<void (*)(void*, const SkRectF*, int, bool)>(clipFn);
+    const auto fnDraw = reinterpret_cast<void (*)(void*, const SkColor4f*, int)>(drawFn);
 
     auto box = [&](float l, float t, float r, float b, float perimeterPos) {
         if (r <= l || b <= t) return;
@@ -1046,19 +1369,20 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     std::vector<void*> bvs;
     for (const void* ts : g_activeTabs) {
         const void* tab = nullptr;
-        if (ts && g_tabOff > 0) SafeRead(ts, g_tabOff, &tab);
+        if (ts && EffTabOff() > 0) SafeRead(ts, EffTabOff(), &tab);
         uintptr_t vt = 0;
         if (tab) SafeRead(tab, 0, &vt);
         if (!tab || vt < g_rdataBeg || vt + 48 > g_rdataEnd) { drop.push_back(ts); continue; }
-        if (g_tabActiveSlot < 0) { drop.push_back(ts); continue; }
-        const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[g_tabActiveSlot];
-        if (!IsFuncStart(g_edgeMod, fn) || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) { drop.push_back(ts); continue; }
+        if (EffActiveSlot() < 0) { drop.push_back(ts); continue; }
+        const uintptr_t fn = ResolveCallable(g_edgeMod, reinterpret_cast<const uintptr_t*>(vt)[EffActiveSlot()]);
+        if (!fn || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) { drop.push_back(ts); continue; }
 
-        auto* tv = reinterpret_cast<BYTE*>(const_cast<void*>(tab)) + 0x18;
+        if (EffTabViewOff() <= 0) { drop.push_back(ts); continue; }
+        auto* tv = reinterpret_cast<BYTE*>(const_cast<void*>(tab)) + EffTabViewOff();
         if (paintTab) {
             int tw = 0, th = 0;
-            if (g_viewWOff > 0) SafeRead(tv, g_viewWOff, &tw);
-            if (g_viewHOff > 0) SafeRead(tv, g_viewHOff, &th);
+            if (EffViewWOff() > 0) SafeRead(tv, EffViewWOff(), &tw);
+            if (EffViewHOff() > 0) SafeRead(tv, EffViewHOff(), &th);
             if (tw >= 20 && tw <= 2000 && th >= 16 && th <= 160) {
                 const NativeRectI r{0, 0, tw, th};
                 g_schedPaint(tv, &r);
@@ -1081,8 +1405,8 @@ void CALLBACK GalaxyTimerProc(HWND hwnd, UINT, UINT_PTR id, DWORD) {
     for (const void* d : drop) g_activeTabs.erase(d);
     for (void* bv : bvs) {
         int bw = 0, bh = 0;
-        if (g_viewWOff > 0) SafeRead(bv, g_viewWOff, &bw);
-        if (g_viewHOff > 0) SafeRead(bv, g_viewHOff, &bh);
+        if (EffViewWOff() > 0) SafeRead(bv, EffViewWOff(), &bw);
+        if (EffViewHOff() > 0) SafeRead(bv, EffViewHOff(), &bh);
         if (bw >= 200 && bw <= 8000 && bh >= 100 && bh <= 5000) {
             const NativeRectI strip{0, 36, bw, std::min(bh - 36, 72)};
             g_schedPaint(bv, &strip);
@@ -1191,8 +1515,15 @@ PaintWindowKind ClassifyPaintWindow(int viewW, int viewH) {
     if (viewW <= 0 && viewH <= 0 && cachedAt &&
         GetTickCount64() - cachedAt < 500)
         return cachedKind;
-    struct Ctx { int w, h; bool browser = false, excluded = false, anyBrowser = false; };
+    struct Ctx {
+        int w, h;
+        bool browser = false, excluded = false;
+        bool anyBrowser = false, anyExcluded = false;
+        HWND foreground = nullptr;
+        PaintWindowKind foregroundKind = PaintWindowKind::kUnknown;
+    };
     Ctx ctx{viewW, viewH};
+    ctx.foreground = GetForegroundWindow();
     EnumWindows([](HWND w, LPARAM lp) -> BOOL {
         auto* c = reinterpret_cast<Ctx*>(lp);
         DWORD pid = 0;
@@ -1204,20 +1535,41 @@ PaintWindowKind ClassifyPaintWindow(int viewW, int viewH) {
         if (GetParent(w)) return TRUE;
         const bool managed = GetPropW(w, kPropManaged) &&
                              GetPropW(w, kPropBrowserFrame);
+        const bool excluded = !managed && !ShouldStyle(w);
         if (managed) c->anyBrowser = true;
+        if (excluded) c->anyExcluded = true;
+        if (w == c->foreground) {
+            if (managed) c->foregroundKind = PaintWindowKind::kBrowser;
+            else if (excluded) c->foregroundKind = PaintWindowKind::kExcluded;
+        }
         if (c->w > 0 && c->h > 0) {
             RECT cr{};
-            if (GetClientRect(w, &cr) &&
-                cr.right - cr.left == c->w && cr.bottom - cr.top == c->h) {
-                if (managed) c->browser = true;
-                else if (!ShouldStyle(w)) c->excluded = true;
+            if (GetClientRect(w, &cr)) {
+                // View sizes are in DIPs; the client rect is in physical
+                // pixels. Convert with this window's DPI before comparing
+                // (the former direct comparison only matched at 100%
+                // scaling, so installed web apps were styled at 125%+).
+                const UINT dpi = GetDpiForWindow(w);
+                const double scale = dpi ? static_cast<double>(dpi) / 96.0 : 1.0;
+                const int wantW = static_cast<int>(std::lround(c->w * scale));
+                const int wantH = static_cast<int>(std::lround(c->h * scale));
+                const int gotW = cr.right - cr.left;
+                const int gotH = cr.bottom - cr.top;
+                if (std::abs(gotW - wantW) <= 2 && std::abs(gotH - wantH) <= 2) {
+                    if (managed) c->browser = true;
+                    else if (excluded) c->excluded = true;
+                }
             }
         }
         return TRUE;
     }, reinterpret_cast<LPARAM>(&ctx));
     PaintWindowKind kind = PaintWindowKind::kUnknown;
     if (ctx.excluded && !ctx.browser) kind = PaintWindowKind::kExcluded;
-    else if (ctx.browser || ctx.anyBrowser) kind = PaintWindowKind::kBrowser;
+    else if (ctx.browser && !ctx.excluded) kind = PaintWindowKind::kBrowser;
+    else if (ctx.foregroundKind != PaintWindowKind::kUnknown)
+        kind = ctx.foregroundKind;  // size-less/ambiguous: the focused window paints
+    else if (ctx.anyExcluded && !ctx.anyBrowser) kind = PaintWindowKind::kExcluded;
+    else if (ctx.anyBrowser) kind = PaintWindowKind::kBrowser;
     if (viewW <= 0 && viewH <= 0) {
         cachedKind = kind;
         cachedAt = GetTickCount64();
@@ -1272,23 +1624,50 @@ void PaintTab_Hook(const void* ts, void* canvas) {
     if (!ts || !canvas || !g_active.load(std::memory_order_acquire) || !g_drawColor) return;
     const UINT preset = g_grad.load(std::memory_order_relaxed);
     if (preset == kGradOff) return;
+    // Derived layout wins. If derivation missed a value, confirm the
+    // candidate layout on this live object with strict sanity checks
+    // before using it:
+    // tab pointer with vtable in .rdata, IsActive slot resolving to a real
+    // function returning a bool, and a bounds Rect with plausible x/y/w/h.
+    // Anything else fails closed: the border is skipped.
+    if (!LayoutDerived() && !g_probeLayout.load(std::memory_order_relaxed)) {
+        const void* ptab = nullptr;
+        uintptr_t pvt = 0;
+        int rx = 0, ry = 0, rw = 0, rh = 0;
+        const bool ptrOk = SafeRead(ts, 0x10, &ptab) && ptab &&
+                           SafeRead(ptab, 0, &pvt) && pvt >= g_rdataBeg && pvt + 48 <= g_rdataEnd;
+        bool slotOk = false;
+        if (ptrOk) {
+            const uintptr_t pfn = reinterpret_cast<const uintptr_t*>(pvt)[5];
+            if (pfn >= g_textBeg && pfn < g_textEnd) {
+                const unsigned char r = reinterpret_cast<unsigned char (*)(const void*)>(pfn)(ptab);
+                slotOk = (r == 0 || r == 1);
+            }
+            const auto* pvb = reinterpret_cast<const BYTE*>(ptab) + 0x18;
+            SafeRead(pvb, 0x1C8, &rx); SafeRead(pvb, 0x1CC, &ry);
+            SafeRead(pvb, 0x1D0, &rw); SafeRead(pvb, 0x1D4, &rh);
+        }
+        const bool rectOk = rx >= -64 && rx <= 4096 && ry >= -64 && ry <= 512 &&
+                            rw >= 28 && rw <= 2000 && rh >= 18 && rh <= 160;
+        if (ptrOk && slotOk && rectOk) g_probeLayout.store(true, std::memory_order_release);
+        else return;
+    }
     const void* tab = nullptr;
-    const ptrdiff_t tabOff = g_tabOff > 0 ? g_tabOff : 0x10;
-    const int activeSlot = g_tabActiveSlot >= 0 ? g_tabActiveSlot : 5;
-    if (!SafeRead(ts, tabOff, &tab) || !tab) return;
+    if (!SafeRead(ts, EffTabOff(), &tab) || !tab) return;
     uintptr_t vt = 0;
     if (!SafeRead(tab, 0, &vt) || vt < g_rdataBeg || vt + 48 > g_rdataEnd) return;
-    const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[activeSlot];
-    if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab)) return;
+    const uintptr_t fn = reinterpret_cast<const uintptr_t*>(vt)[EffActiveSlot()];
+    if (fn < g_textBeg || fn >= g_textEnd || !reinterpret_cast<bool (*)(const void*)>(fn)(tab))
+        return;
 
     if (g_origTabDtor && g_animMs.load(std::memory_order_relaxed)) {
         g_activeTabs.insert(ts);
         if (g_timerHwnds.empty()) EnumWindows(EnsureTimerEnum, 0);
     }
-    const auto* vb = reinterpret_cast<const BYTE*>(tab) + 0x18;
+    const auto* vb = reinterpret_cast<const BYTE*>(tab) + EffTabViewOff();
     int w = 0, h = 0;
-    SafeRead(vb, g_viewWOff > 0 ? g_viewWOff : 0x1D0, &w);
-    SafeRead(vb, g_viewHOff > 0 ? g_viewHOff : 0x1D4, &h);
+    SafeRead(vb, EffViewWOff(), &w);
+    SafeRead(vb, EffViewHOff(), &h);
     if (w >= 28 && w <= 2000 && h >= 18 && h <= 160) {
         const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverTab.load(std::memory_order_relaxed);
         DrawGalaxyBorder(canvas, 6.0f, 3.0f, static_cast<float>(w) - 12.0f, static_cast<float>(h) - 4.0f, 8.0f, 1.5f, preset, 0.96f, orbit, true);
@@ -1296,7 +1675,8 @@ void PaintTab_Hook(const void* ts, void* canvas) {
 }
 
 void WebBg_Hook(void* v, uint32_t c) {
-    if (g_active.load(std::memory_order_acquire)) {
+    if (g_active.load(std::memory_order_acquire) &&
+        ClassifyPaintWindow(0, 0) != PaintWindowKind::kExcluded) {
         UINT m = g_webBg.load(std::memory_order_relaxed);
         if (m == kWebOled) c = kOledArgb;
         else if (m == kWebAcrylic) c = 0;
@@ -1305,7 +1685,8 @@ void WebBg_Hook(void* v, uint32_t c) {
 }
 
 void RwhvSetBg_Hook(void* v, uint32_t c) {
-    if (g_active.load(std::memory_order_acquire)) {
+    if (g_active.load(std::memory_order_acquire) &&
+        ClassifyPaintWindow(0, 0) != PaintWindowKind::kExcluded) {
         UINT m = g_webBg.load(std::memory_order_relaxed);
         if (m == kWebOled) c = kOledArgb;
         else if (m == kWebAcrylic) c = 0;
@@ -1314,7 +1695,8 @@ void RwhvSetBg_Hook(void* v, uint32_t c) {
 }
 
 void RwhvUpd_Hook(void* v) {
-    if (v && g_active.load(std::memory_order_acquire) && g_rwhvBgOff > 0) {
+    if (v && g_active.load(std::memory_order_acquire) && g_rwhvBgOff > 0 &&
+        ClassifyPaintWindow(0, 0) != PaintWindowKind::kExcluded) {
         UINT m = g_webBg.load(std::memory_order_relaxed);
         if ((m == kWebAcrylic || m == kWebOled) &&
             IsCommittedWritable(reinterpret_cast<BYTE*>(v) + g_rwhvBgOff, 16)) {
@@ -1335,7 +1717,7 @@ void PaintLocationBar(void* view, void* canvas) {
         if (bg) SafeRead(bg, 0, &bgVt);
         if (bg && bgVt >= g_rdataBeg && bgVt + 40 <= g_rdataEnd) {
             BYTE* pt = nullptr;
-            SafeRead(bg, 0x10, &pt);
+            if (g_bgPtOff > 0) SafeRead(bg, g_bgPtOff, &pt);
             if (pt && reinterpret_cast<uintptr_t>(pt) > 0x10000) {
                 uintptr_t pVt = 0;
                 uint32_t ptColor = 0;
@@ -1373,11 +1755,11 @@ void PaintLocationBar(void* view, void* canvas) {
     if (preset != kGradOff) {
         if (g_origTabDtor && g_animMs.load(std::memory_order_relaxed) && g_timerHwnds.empty()) EnumWindows(EnsureTimerEnum, 0);
         int w = 0, h = 0;
-        // Same proven-layout fallback PaintTab_Hook already uses: without it
-        // a derivation miss (g_viewWOff == 0) silently drops only the
-        // address-bar border while the tab border keeps drawing.
-        SafeRead(view, g_viewWOff > 0 ? g_viewWOff : 0x1D0, &w);
-        SafeRead(view, g_viewHOff > 0 ? g_viewHOff : 0x1D4, &h);
+        // Confirmed offsets only (derived or runtime-probed): otherwise
+        // skip the address-bar border; the themed bar paint above is
+        // unaffected.
+        if (EffViewWOff() > 0) SafeRead(view, EffViewWOff(), &w);
+        if (EffViewHOff() > 0) SafeRead(view, EffViewHOff(), &h);
         if (w >= 60 && w <= 4000 && h >= 18 && h <= 120) {
             const float fw = static_cast<float>(w), fh = static_cast<float>(h);
             const bool orbit = !g_animHoverOnly.load(std::memory_order_relaxed) || g_hoverUrl.load(std::memory_order_relaxed);
@@ -1387,6 +1769,12 @@ void PaintLocationBar(void* view, void* canvas) {
 }
 
 void OnPaintBg_Hook(void* view, void* canvas) {
+    // Installed web apps / auxiliary windows keep native paint entirely.
+    if (g_active.load(std::memory_order_acquire) &&
+        ClassifyPaintWindow(0, 0) == PaintWindowKind::kExcluded) {
+        g_origBgPaint(view, canvas);
+        return;
+    }
     if (view && canvas && g_active.load(std::memory_order_acquire) && g_toolbarReady.load(std::memory_order_acquire)) {
         const std::string_view c = ViewClass(view);
         if (!c.empty()) {
@@ -1503,8 +1891,10 @@ bool ShouldStyle(HWND w) {
     if ((RealStyle(w) & (WS_CAPTION | WS_THICKFRAME)) != (WS_CAPTION | WS_THICKFRAME)) return false;
     const LONG_PTR ex = g_origGetWLP ? g_origGetWLP(w, GWL_EXSTYLE) : GetWindowLongPtrW(w, GWL_EXSTYLE);
     if (ex & WS_EX_TOOLWINDOW) return false;
-    if (HANDLE h = GetPropW(w, kPropStyleCache)) return reinterpret_cast<ULONG_PTR>(h) == 1;
 
+    // The AppUserModelID check runs before the cache is trusted: a window
+    // can gain its web-app identity after first being seen, and a cached
+    // "allowed" verdict must never let an installed web app be styled.
     bool allowed = true;
     if (!g_webApps.load(std::memory_order_relaxed)) {
         constexpr PROPERTYKEY kAumid = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
@@ -1526,6 +1916,9 @@ bool ShouldStyle(HWND w) {
 }
 
 void ApplyDwm(HWND w, UINT origBg, bool extend) {
+    // Defense in depth: never mark/style a window ShouldStyle excludes
+    // (installed web app, dialog, task manager), whatever the call path.
+    if (!ShouldStyle(w)) return;
     if (!GetPropW(w, kPropOrigBg)) SetPropW(w, kPropOrigBg, reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(origBg + 1)));
     SetPropW(w, kPropManaged, reinterpret_cast<HANDLE>(1));
     SetPropW(w, kPropBrowserFrame, reinterpret_cast<HANDLE>(1));
@@ -1714,8 +2107,8 @@ void AttemptEdge(HMODULE mod) {
     if (!ready) return;
 
     g_textBeg = t.textBeg; g_textEnd = t.textEnd; g_rdataBeg = t.rdataBeg; g_rdataEnd = t.rdataEnd;
-    g_metaOff = t.metaOff; g_bgOff = t.bgOff; g_parentOff = t.parentOff; g_rwhvBgOff = t.rwhvBgOff;
-    g_canvasOff = t.canvasOff; g_tabOff = t.tabOff;
+    g_metaOff = t.metaOff; g_bgOff = t.bgOff; g_bgPtOff = t.bgPtOff; g_parentOff = t.parentOff; g_rwhvBgOff = t.rwhvBgOff;
+    g_canvasOff = t.canvasOff; g_tabOff = t.tabOff; g_tabViewOff = t.tabViewOff;
     g_viewWOff = t.viewWOff; g_viewHOff = t.viewHOff;
     g_drawColorSlot = t.drawColorSlot; g_tabActiveSlot = t.tabActiveSlot;
     g_schedPaint = reinterpret_cast<SchedPaint_t>(t.schedPaint);
@@ -1727,8 +2120,9 @@ void AttemptEdge(HMODULE mod) {
         WindhawkUtils::SetFunctionHook(reinterpret_cast<Paint_t>(t.bgPaint), OnPaintBg_Hook, &g_origBgPaint))
         g_toolbarReady.store(true, std::memory_order_release);
     if (t.tabBg) WindhawkUtils::SetFunctionHook(reinterpret_cast<GetTabBg_t>(t.tabBg), TabBg_Hook, &g_origTabBg);
-    // Item 1: PaintTab border/animation needs the derived canvas layout and
-    // confirmed tab access; without them the hook is not installed at all.
+    // PaintTab installs when its target and DrawColor resolved; the
+    // border inside the hook is gated on derived layout or the
+    // runtime-confirmed probe, so unconfirmed offsets are never used.
     if (t.paintTab && t.drawColor)
         WindhawkUtils::SetFunctionHook(reinterpret_cast<PaintTab_t>(t.paintTab), PaintTab_Hook, &g_origPaintTab);
     if (t.tabDtor) WindhawkUtils::SetFunctionHook(reinterpret_cast<TabDtor_t>(t.tabDtor), TabDtor_Hook, &g_origTabDtor);
@@ -1737,7 +2131,8 @@ void AttemptEdge(HMODULE mod) {
         WindhawkUtils::SetFunctionHook(reinterpret_cast<SetColor_t>(t.rwhvSetBg), RwhvSetBg_Hook, &g_origRwhvSetBg);
         WindhawkUtils::SetFunctionHook(reinterpret_cast<VoidThis_t>(t.rwhvUpd), RwhvUpd_Hook, &g_origRwhvUpd);
     }
-    if (Wh_ApplyHookOperations()) {
+    const bool applied = Wh_ApplyHookOperations();
+    if (applied) {
         g_active.store(true, std::memory_order_release);
         SyncCaptions();
     }
