@@ -2,7 +2,7 @@
 // @id              afterglow-wallpaper
 // @name            Afterglow Wallpaper
 // @description     Ambient desktop light that matches album artwork and pulses with playback.
-// @version         0.13.0
+// @version         0.13.1
 // @author          dishitavaswani
 // @github          https://github.com/dishitavaswani
 // @license         MIT
@@ -18,7 +18,8 @@ Afterglow lights the screen edges with album colours and turns cover art
 into a textured wallpaper. A compact player sits above the taskbar.
 Music sync follows the playback mix while a Windows media session plays.
 
-![Afterglow with sample cover art and playback controls](https://raw.githubusercontent.com/dishitavaswani/windhawk-mods/afterglow-screenshots/player.png)
+![Afterglow with sample cover art and playback
+controls](https://raw.githubusercontent.com/dishitavaswani/windhawk-mods/afterglow-screenshots/player.png)
 
 ## Getting started
 
@@ -45,6 +46,10 @@ Beat detection processes the default output mix, including notifications, in
 memory using WASAPI loopback. No microphone or recording is used. Set Response
 to zero to disable audio analysis. Keep display awake is off by default and
 only applies during active playback. Windhawk manages updates.
+
+The player draws at the selected monitor's resolution. Large desktops use
+a lower animation frame rate to reduce CPU use. Display 0 lights the outer
+edges of the combined desktop, including gaps between monitors.
 
 Developed by dishitavaswani with assistance from OpenAI Codex.
 */
@@ -134,32 +139,32 @@ Developed by dishitavaswani with assistance from OpenAI Codex.
 // ==/WindhawkModSettings==
 
 #define NOMINMAX
-#include <windows.h>
-#include <mmdeviceapi.h>
 #include <audioclient.h>
-#include <gdiplus.h>
-#include <dwmapi.h>
-#include <shellapi.h>
 #include <commdlg.h>
+#include <dwmapi.h>
+#include <gdiplus.h>
+#include <mmdeviceapi.h>
+#include <shellapi.h>
+#include <windows.h>
 
 #include <shellscalingapi.h>
-#include <atomic>
-#include <deque>
 #include <windhawk_utils.h>
+#include <atomic>
 #include <cstdio>
+#include <deque>
 extern "C" IMAGE_DOS_HEADER __ImageBase;
-#include <algorithm>
-#include <cmath>
-#include <vector>
-#include <array>
-#include <string>
 #include <roapi.h>
 #include <winstring.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <vector>
 
 #include <asyncinfo.h>
-#include <wrl/client.h>
 #include <shcore.h>
 #include <wincodec.h>
+#include <wrl/client.h>
 
 namespace {
 struct Options {
@@ -644,6 +649,8 @@ struct ArtworkCache {
     std::wstring app, title, artist;
     Palette palette{};
     std::vector<DWORD> pixels;
+    // Players can publish a new title before replacing the previous thumbnail.
+    ULONGLONG refreshAt = GetTickCount64() + 12000;
     bool reuse(Song& song) const {
         if (pixels.empty() || app != song.player.app || title != song.title ||
             artist != song.artist)
@@ -684,7 +691,8 @@ bool readSong(Manager* manager, Song& song, ArtworkCache& artwork) {
         props->Subtitle(&subtitle);
         song.artist = takeText(subtitle);
     }
-    if (artwork.reuse(song))
+    bool cached = artwork.reuse(song);
+    if (cached && GetTickCount64() < artwork.refreshAt)
         return true;
     ComPtr<Thumbnail> thumb;
     ComPtr<Operation<IInspectable>> open;
@@ -693,8 +701,10 @@ bool readSong(Manager* manager, Song& song, ArtworkCache& artwork) {
     if (SUCCEEDED(props->Artwork(&thumb)) && thumb &&
         SUCCEEDED(thumb->OpenReadAsync(&open)) && finish(open, random) &&
         SUCCEEDED(CreateStreamOverRandomAccessStream(random.Get(),
-                                                     IID_PPV_ARGS(&stream))))
+                                                     IID_PPV_ARGS(&stream)))) {
+        // decode only replaces the cached pixels after a successful read.
         decode(stream.Get(), song);
+    }
     artwork = {song.player.app, song.title, song.artist, song.palette,
                song.cover};
     return true;
@@ -1330,11 +1340,13 @@ std::wstring timeLabel(INT64 duration) {
     return std::to_wstring(seconds / 60) + L":" +
            (seconds % 60 < 10 ? L"0" : L"") + std::to_wstring(seconds % 60);
 }
-void paint(HDC dc, Layout row) {
+void paint(HDC dc, Layout row, int xOffset, int yOffset) {
     if (!row.visible)
         return;
     using namespace Gdiplus;
     Graphics g(dc);
+    g.TranslateTransform(float(xOffset), float(yOffset));
+    g.ScaleTransform(row.dpi / 96.f, row.dpi / 96.f);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
     auto& state = playing.player;
@@ -1553,7 +1565,7 @@ void detach() {
 }  // namespace transport
 
 // Blur the already rendered wallpaper inside the card, leaving icons untouched.
-void playerGlass(HDC dc, int cx, int top, int bottom, int width) {
+void playerGlass(HDC dc, int cx, int top, int bottom, int width, int dpi) {
     using namespace Gdiplus;
     int x = cx - width / 2, h = bottom - top;
     if (width < 100 || h < 40)
@@ -1572,7 +1584,7 @@ void playerGlass(HDC dc, int cx, int top, int bottom, int width) {
         Graphics g(dc);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         GraphicsPath path;
-        int d = std::min(52, h);
+        int d = std::min(MulDiv(52, dpi, 96), h);
         path.AddArc(x, top, d, d, 180, 90);
         path.AddArc(x + width - d, top, d, d, 270, 90);
         path.AddArc(x + width - d, bottom - d, d, d, 0, 90);
@@ -1603,7 +1615,10 @@ void playerGlass(HDC dc, int cx, int top, int bottom, int width) {
         DeleteDC(tmp);
 }
 
-void drawSong(HDC dc, RECT r, int inset = 0) {
+void drawSong(HDC dc, RECT r, int ox, int oy, int dpi) {
+    constexpr int inset = 0;
+    auto px = [dpi](int n) { return MulDiv(n, dpi, 96); };
+    auto logical = [dpi](int n) { return MulDiv(n, 96, dpi); };
     using namespace card;
 
     const bool compare = looks::active(1);
@@ -1638,13 +1653,14 @@ void drawSong(HDC dc, RECT r, int inset = 0) {
             if (i ? !artist : !title)
                 continue;
             auto& str = i ? labelFor(1) : labelFor(0);
-            auto font = CreateFontW(-prefs[i ? ArtistSize : TitleSize], 0, 0, 0,
-                                    i ? 400 : 600, 0, 0, 0, DEFAULT_CHARSET, 0,
-                                    0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+            auto font =
+                CreateFontW(-px(prefs[i ? ArtistSize : TitleSize]), 0, 0, 0,
+                            i ? 400 : 600, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                            ANTIALIASED_QUALITY, 0, L"Segoe UI");
             auto old = SelectObject(dc, font);
             SIZE extent{};
             GetTextExtentPoint32W(dc, str.c_str(), int(str.size()), &extent);
-            textWidth = std::max(textWidth, int(extent.cx) + 6);
+            textWidth = std::max(textWidth, logical(extent.cx) + 6);
             SelectObject(dc, old);
             DeleteObject(font);
         }
@@ -1660,7 +1676,8 @@ void drawSong(HDC dc, RECT r, int inset = 0) {
             0, std::min({int(r.right) - 44, top - 32, std::max(226, size)}));
         x = cx - size / 2;
         y = top - size - (lines ? 12 : 0);
-        looks::bounds = {x, y, x + size, y + size};
+        looks::bounds = {ox + px(x), oy + px(y), ox + px(x) + px(size),
+                         oy + px(y) + px(size)};
     }
     if (size || lines) {
         int span = compact ? size + 18 + width : std::max(size, 320);
@@ -1670,25 +1687,30 @@ void drawSong(HDC dc, RECT r, int inset = 0) {
                     continue;
                 auto& str = labelFor(i);
                 auto font =
-                    CreateFontW(-prefs[i ? ArtistSize : TitleSize], 0, 0, 0,
+                    CreateFontW(-px(prefs[i ? ArtistSize : TitleSize]), 0, 0, 0,
                                 i ? 400 : 600, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                 ANTIALIASED_QUALITY, 0, L"Segoe UI");
                 auto old = SelectObject(dc, font);
                 SIZE extent{};
                 GetTextExtentPoint32W(dc, str.c_str(), int(str.size()),
                                       &extent);
-                span = std::max(span, std::min(width, int(extent.cx) + 10));
+                span = std::max(span, std::min(width, logical(extent.cx) + 10));
                 SelectObject(dc, old);
                 DeleteObject(font);
             }
         }
-        playerGlass(dc, cx, std::max(2, (size ? std::min(y, top) : top) - 20),
-                    row.visible ? row.cy + 56 : bottom + 18,
-                    std::min(int(r.right) - 8,
-                             std::max(row.visible && row.showStyles ? 386 : 364,
-                                      span + 44)));
+        int glassWidth = std::min(
+            int(r.right) - 8,
+            std::max(row.visible && row.showStyles ? 386 : 364, span + 44));
+        playerGlass(dc, ox + px(cx),
+                    oy + px(std::max(2, (size ? std::min(y, top) : top) - 20)),
+                    oy + px(row.visible ? row.cy + 56 : bottom + 18),
+                    px(glassWidth), dpi);
     }
     if (image && size >= 24) {
+        x = ox + px(x);
+        y = oy + px(y);
+        size = px(size);
         BITMAPINFO info{};
         int n = std::min(size, 512);
         looks::cover.prepare(n, n, true);
@@ -1712,11 +1734,12 @@ void drawSong(HDC dc, RECT r, int inset = 0) {
     SetBkMode(dc, TRANSPARENT);
     auto label = [&](const std::wstring& str, int fontSize, int height,
                      bool bold) {
-        HFONT font = CreateFontW(-fontSize, 0, 0, 0, bold ? 600 : 400, 0, 0, 0,
-                                 DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
-                                 L"Segoe UI");
+        HFONT font = CreateFontW(-px(fontSize), 0, 0, 0, bold ? 600 : 400, 0, 0,
+                                 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY,
+                                 0, L"Segoe UI");
         auto old = SelectObject(dc, font);
-        RECT box{tx, top, tx + width, top + height};
+        RECT box{ox + px(tx), oy + px(top), ox + px(tx + width),
+                 oy + px(top + height)};
         int flags = DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_VCENTER |
                     (compact ? DT_LEFT : DT_CENTER);
         COLORREF color = bold ? RGB(255, 255, 255) : RGB(214, 213, 224);
@@ -1845,7 +1868,63 @@ struct Canvas {
         }
     }
     std::vector<DWORD> output;
-    void paint(HDC dc, RECT r) {
+    std::vector<int> columns;
+    int sourceWidth = 0;
+    // Separable bilinear upscale. Expand each source scanline once and
+    // interpolate between the two neighboring rows directly into the DIB.
+    struct Tap {
+        int left, right;
+        DWORD weight;
+    };
+    static Tap sample(int i, int src, int dst) {
+        int pos = std::clamp(int((i + .5) * src * 256 / dst - 128), 0,
+                             (src - 1) * 256);
+        return {pos >> 8, std::min((pos >> 8) + 1, src - 1), DWORD(pos & 255)};
+    }
+    static DWORD mixPixel(DWORD a, DWORD b, DWORD weight) {
+        constexpr DWORD rb = 0xff00ff, g = 0xff00;
+        DWORD inv = 256 - weight;
+        return ((((a & rb) * inv + (b & rb) * weight) >> 8) & rb) |
+               ((((a & g) * inv + (b & g) * weight) >> 8) & g);
+    }
+    std::vector<Tap> taps;
+    int tapSource = 0;
+    std::vector<DWORD> lines[2];
+    void upscale(DWORD* dest,
+                 int width,
+                 int height,
+                 const DWORD* src,
+                 int sw,
+                 int sh) {
+        if (taps.size() != size_t(width) || tapSource != sw) {
+            tapSource = sw;
+            taps.resize(width);
+            for (int x = 0; x < width; ++x)
+                taps[x] = sample(x, sw, width);
+            for (auto& line : lines)
+                line.resize(width);
+        }
+        GdiFlush();
+        int last = -1;
+        for (int y = 0; y < height; ++y) {
+            auto v = sample(y, sh, height);
+            while (last < v.right) {
+                ++last;
+                const auto* row = src + last * sw;
+                auto* out = lines[last & 1].data();
+                for (int x = 0; x < width; ++x) {
+                    auto t = taps[x];
+                    out[x] = mixPixel(row[t.left], row[t.right], t.weight);
+                }
+            }
+            const auto* a = lines[v.left & 1].data();
+            const auto* b = lines[v.right & 1].data();
+            for (int x = 0; x < width; ++x)
+                dest[x] = mixPixel(a[x], b[x], v.weight);
+            dest += width;
+        }
+    }
+    void paint(HDC dc, RECT r, DWORD* dest = nullptr) {
         int aw = w, ah = h;
         auto bitmap = info;
         auto data = pixels.data();
@@ -1858,10 +1937,16 @@ struct Canvas {
             const auto& image = looks::wallpaper.pixels(0);
             if (image.size() == size_t(aw * ah)) {
                 output.resize(image.size());
+                if (columns.size() != size_t(aw) || sourceWidth != w) {
+                    sourceWidth = w;
+                    columns.resize(aw);
+                    for (int x = 0; x < aw; ++x)
+                        columns[x] = x * w / aw;
+                }
                 for (int y = 0; y < ah; y++) {
                     auto row = pixels.data() + (y * h / ah) * w;
                     for (int x = 0; x < aw; x++) {
-                        DWORD a = image[y * aw + x], b = row[x * w / aw];
+                        DWORD a = image[y * aw + x], b = row[columns[x]];
                         auto screen = [&](int shift) {
                             DWORD c = (a >> shift) & 255;
                             return (c + (255 - c) * ((b >> shift) & 255) / 255)
@@ -1877,6 +1962,10 @@ struct Canvas {
                 aw = w;
                 ah = h;
             }
+        }
+        if (dest && (aw != r.right || ah != r.bottom)) {
+            upscale(dest, r.right, r.bottom, data, aw, ah);
+            return;
         }
         StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, aw, ah, data, &bitmap,
                       DIB_RGB_COLORS, SRCCOPY);
@@ -3083,6 +3172,7 @@ void playerClick(HWND window, int key) {
         InvalidateRect(panel::handle, nullptr, FALSE);
 }
 struct Buffer {
+    void* bits = nullptr;
     HDC dc = nullptr;
     HBITMAP image = nullptr;
     HGDIOBJ saved = nullptr;
@@ -3096,6 +3186,7 @@ struct Buffer {
             DeleteDC(dc);
         dc = nullptr;
         image = nullptr;
+        bits = nullptr;
         saved = nullptr;
     }
     bool ensure(HDC ref, int width, int height) {
@@ -3107,7 +3198,10 @@ struct Buffer {
         w = width;
         h = height;
         dc = CreateCompatibleDC(ref);
-        image = CreateCompatibleBitmap(ref, w, h);
+        // Keep the GDI+ composition target in CPU-accessible memory.
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+        image = CreateDIBSection(ref, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
         if (dc && image)
             saved = SelectObject(dc, image);
         if (!saved) {
@@ -3118,7 +3212,7 @@ struct Buffer {
         SetBrushOrgEx(dc, 0, 0, nullptr);
         return true;
     }
-} frameBuffer, playerBuffer;
+} frameBuffer;
 
 struct PlayerArea {
     RECT screen;
@@ -3168,25 +3262,23 @@ void paintPlayer(HWND window, HDC dc, RECT rect) {
         row.divider = looks::bounds;
         OffsetRect(&row.divider, offset.x, offset.y);
     }
-    if ((row.visible || showSong || looks::active(1)) &&
-        playerBuffer.ensure(dc, area.width, area.height)) {
-        auto layer = playerBuffer.dc;
-        StretchBlt(layer, 0, 0, area.width, area.height, dc, x, y, w, h,
-                   SRCCOPY);
-        drawSong(layer, logical);
-        transport::paint(layer, row);
-        // Copy back only the player region, not the rest of the monitor.
-        if (looks::active(1) && !playing.cover.empty()) {
-            auto b = looks::bounds;
-            row.divider = {box.left + MulDiv(b.left, dpi, 96),
-                           box.top + MulDiv(b.top, dpi, 96),
-                           box.left + MulDiv(b.right, dpi, 96),
-                           box.top + MulDiv(b.bottom, dpi, 96)};
+    // Compose directly into the physical frame. Never resample the wallpaper
+    // under the player. Only input and layout use logical coordinates.
+    if (row.visible || showSong || looks::active(1)) {
+        int saved = SaveDC(dc);
+        if (saved) {
+            IntersectClipRect(dc, x, y, x + w, y + h);
+            drawSong(dc, logical, x, y, area.dpi);
+            transport::paint(dc, row, x, y);
+            RestoreDC(dc, saved);
+            if (looks::active(1) && !playing.cover.empty()) {
+                row.divider = looks::bounds;
+                OffsetRect(&row.divider, offset.x, offset.y);
+            }
+        } else {
+            row.visible = false;
         }
-        StretchBlt(dc, x, y, w, h, layer, 0, 0, area.width, area.height,
-                   SRCCOPY);
-    } else
-        row.visible = false;
+    }
     row.dividerX = row.divider.left +
                    (row.divider.right - row.divider.left) * looks::split / 100;
     AcquireSRWLockExclusive(&transport::rowLock);
@@ -3219,6 +3311,12 @@ bool covered(HWND window) {
     }
     return any;
 }
+// Limit full-surface scaling and copies on large or spanning desktops.
+UINT frameInterval(int width, int height) {
+    auto pixels = INT64(width) * height;
+    return pixels >= 7500000 ? 64 : pixels >= 3500000 ? 50 : 40;
+}
+UINT interval = 40;
 bool sleeping = false;
 void animate(HWND window) {
     static ULONGLONG checkAt = 0, nextTime = 0;
@@ -3232,11 +3330,14 @@ void animate(HWND window) {
         if (sleeping != hidden) {
             sleeping = hidden;
             dirty = true;
-            SetTimer(window, 1, hidden ? 500 : 40, nullptr);
+            SetTimer(window, 1, hidden ? 500 : interval, nullptr);
             if (hidden && audio->rhythm.client)
                 audio->rhythm.close();
         }
     }
+    static ULONGLONG previousTick = 0;
+    auto elapsed = std::min<ULONGLONG>(now - previousTick, 100);
+    previousTick = now;
     if (sleeping)
         return;
     float pulse = audio->poll();
@@ -3256,7 +3357,7 @@ void animate(HWND window) {
     if (!draw)
         return;
     if (motion)
-        clockSeconds += .04f * opt.speed * .01f;
+        clockSeconds += elapsed * .001f * opt.speed * .01f;
     canvas.render(clockSeconds, pulse);
     dirty = false;
     InvalidateRect(window, nullptr, FALSE);
@@ -3270,6 +3371,8 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         dirty = true;
     switch (msg) {
         case WM_SIZE:
+            interval = frameInterval(LOWORD(lp), HIWORD(lp));
+            SetTimer(window, 1, sleeping ? 500 : interval, nullptr);
             canvas.resize(LOWORD(lp), HIWORD(lp));
             canvas.render(clockSeconds, 0);
             return 0;
@@ -3332,10 +3435,16 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             bool buffered = frameBuffer.ensure(output, r.right, r.bottom);
             HDC dc = buffered ? frameBuffer.dc : output;
             if (r.right > 0 && r.bottom > 0) {
-                canvas.paint(dc, r);
+                canvas.paint(
+                    dc, r,
+                    buffered ? static_cast<DWORD*>(frameBuffer.bits) : nullptr);
                 paintPlayer(window, dc, r);
-                if (buffered)
-                    BitBlt(output, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+                if (buffered) {
+                    auto box = paint.rcPaint;
+                    BitBlt(output, box.left, box.top, box.right - box.left,
+                           box.bottom - box.top, dc, box.left, box.top,
+                           SRCCOPY);
+                }
             }
             EndPaint(window, &paint);
             return 0;
@@ -3355,7 +3464,6 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_DESTROY:
             frameBuffer.reset();
-            playerBuffer.reset();
             PostQuitMessage(0);
             return 0;
         case WM_NCHITTEST:
@@ -3480,7 +3588,7 @@ DWORD WINAPI run(void*) {
                                  ? CreateThread(nullptr, 0, monitorMedia,
                                                 nullptr, 0, nullptr)
                                  : nullptr;
-            SetTimer(window, 1, 40, nullptr);
+            SetTimer(window, 1, interval, nullptr);
             SetTimer(window, 2, 2000, nullptr);
             MSG msg;
             bool done = false;
