@@ -204,14 +204,10 @@ static void LoadList(const WCHAR* key, WCHAR (*dst)[kMaxIdLen],
     for (int i = 0; i < kMaxExtra; i++) {
         PCWSTR s = Wh_GetStringSetting(L"%s[%d]", key, i);
         bool has = s && *s;
-        if (has) {
+                if (has) {
             WCHAR norm[kMaxIdLen];
-            if (!NormalizeAppletId(s, norm, kMaxIdLen)) {
-            } else {
-                if (_wcsicmp(norm, s) != 0) {
-                }
-                wcscpy(dst[n], norm);
-                n++;
+            if (NormalizeAppletId(s, norm, kMaxIdLen)) {
+                wcscpy(dst[n++], norm);
             }
         }
         Wh_FreeStringSetting(s);
@@ -247,25 +243,30 @@ static void LogBurst(volatile LONG64* tick, const WCHAR* text) {
 }
 static bool AppletExists(const WCHAR* clsid);
 static void LoadSettings() {
-        for (auto& h : g_hidden) {
+    for (auto& h : g_hidden) {
         bool on = Wh_GetIntSetting(h.setting) && AppletExists(h.guid + 2);
         InterlockedExchange(&h.enabled, on ? 1 : 0);
     }
-    InterlockedExchange(&g_classicLinks,
-                        Wh_GetIntSetting(L"personalization.ClassicPersonalizationLinks") ? 1 : 0);
+    InterlockedExchange(
+        &g_classicLinks,
+        Wh_GetIntSetting(L"personalization.ClassicPersonalizationLinks") ? 1 : 0);
     for (auto& a : g_builtIn) {
         InterlockedExchange(&a.enabled, Wh_GetIntSetting(a.setting) ? 1 : 0);
     }
-    InterlockedExchange(&g_netAdvancedEnabled,
-                        Wh_GetIntSetting(L"applets.EnableNetworkAdvancedSharing") ? 1 : 0);
+    InterlockedExchange(
+        &g_netAdvancedEnabled,
+        Wh_GetIntSetting(L"applets.EnableNetworkAdvancedSharing") ? 1 : 0);
     InterlockedExchange(&g_displayEnabled,
                         Wh_GetIntSetting(L"applets.EnableDisplay") ? 1 : 0);
     LoadList(L"CustomApplets", g_customApplets, &g_customCount);
-    Wh_Log(L"settings: builtin=%d%d%d%d%d%d%d%d%d",
+    Wh_Log(L"settings: applets=%d%d%d%d%d%d display=%d netadv=%d custom=%d "
+           L"links=%d unhide=%d%d%d",
            (int)g_builtIn[0].enabled, (int)g_builtIn[1].enabled,
            (int)g_builtIn[2].enabled, (int)g_builtIn[3].enabled,
            (int)g_builtIn[4].enabled, (int)g_builtIn[5].enabled,
-           (int)g_displayEnabled, (int)g_netAdvancedEnabled, (int)g_customCount);
+           (int)g_displayEnabled, (int)g_netAdvancedEnabled, (int)g_customCount,
+           (int)g_classicLinks, (int)g_hidden[0].enabled,
+           (int)g_hidden[1].enabled, (int)g_hidden[2].enabled);
 }
 
 void Wh_ModSettingsChanged() {
@@ -721,13 +722,9 @@ bool MapLegacyName_hook(void* pThis, LPCWSTR legacy, LPWSTR out, UINT u, bool* c
 HRESULT (*OpenPanel_orig)(void*, LPCWSTR, LPCWSTR, IUnknown*);
 HRESULT OpenPanel_hook(void* pThis, LPCWSTR name, LPCWSTR page,
                        IUnknown* site) {
-    if (name && _wcsicmp(name, L"Microsoft.DevicesAndPrinters") == 0) {
-        for (auto& a : g_builtIn) {
-            if (a.enabled && _wcsicmp(a.canonical, name) == 0) {
-                name = L"Microsoft.AddHardware";
-                break;
-            }
-        }
+    if (name && g_builtIn[5].enabled &&
+        _wcsicmp(name, g_builtIn[5].canonical) == 0) {
+        name = L"Microsoft.AddHardware";
     }
     return OpenPanel_orig(pThis, name, page, site);
 }
@@ -766,7 +763,7 @@ static void LogOsBuild() {
 static SRWLOCK g_uiLock = SRWLOCK_INIT;
 static const void* g_uiSource = nullptr;
 static char* g_uiCopy = nullptr;
-
+static HMODULE g_themecpl = nullptr;
 static char* FindBytes(char* data, size_t size, const char* text) {
     size_t n = strlen(text);
     for (size_t i = 0; i + n <= size; i++) {
@@ -789,7 +786,7 @@ static LoadResource_t LoadResource_orig;
 static HGLOBAL WINAPI LoadResource_hook(HMODULE module, HRSRC res) {
     HGLOBAL data = LoadResource_orig(module, res);
     if (!data || !module || !g_classicLinks ||
-        module != GetModuleHandleW(L"themecpl.dll")) {
+        module != g_themecpl) {
         return data;
     }
     DWORD size = SizeofResource(module, res);
@@ -823,10 +820,11 @@ static HGLOBAL WINAPI LoadResource_hook(HMODULE module, HRSRC res) {
 }
 
 static void HookPersonalizationLinks() {
+    if (!g_themecpl) return;
     HMODULE h = GetModuleHandleW(L"kernelbase.dll");
-    void* p = h ? (void*)GetProcAddress(h, "LoadResource") : nullptr;
-    bool ok = p && Wh_SetFunctionHook(p, (void*)LoadResource_hook,
-                                      (void**)&LoadResource_orig);
+    auto p = h ? (LoadResource_t)GetProcAddress(h, "LoadResource") : nullptr;
+    bool ok = p && WindhawkUtils::SetFunctionHook(p, LoadResource_hook,
+                                                  &LoadResource_orig);
     Wh_Log(L"LoadResource hook: %d", (int)ok);
 }
 
@@ -858,9 +856,9 @@ static HRESULT AddLinkShellEx_hook(void* self, int list, void* instance,
 
 static void HookThemeNavLinks() {
     if (!GetModuleHandleW(L"explorer.exe")) return;
-    HMODULE theme = LoadLibraryExW(L"themecpl.dll", nullptr,
+    g_themecpl = LoadLibraryExW(L"themecpl.dll", nullptr,
                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!theme) return;
+    if (!g_themecpl) return;
 
     const WindhawkUtils::SYMBOL_HOOK themecplDllHooks[] = {
         {
@@ -873,17 +871,20 @@ static void HookThemeNavLinks() {
             &AddLinkControlPanel_fn,
         },
     };
-    bool ok = WindhawkUtils::HookSymbols(theme, themecplDllHooks,
+    bool ok = WindhawkUtils::HookSymbols(g_themecpl, themecplDllHooks,
                                          ARRAYSIZE(themecplDllHooks));
     Wh_Log(L"See also links hook: %d", (int)ok);
 }
 
+void Wh_ModUninit() {
+    if (g_themecpl) FreeLibrary(g_themecpl);
+}
 BOOL Wh_ModInit() {
     g_selfModule = ModuleOf((void*)&Wh_ModInit);
     LogOsBuild();
     LoadSettings();
-    HookPersonalizationLinks();
     HookThemeNavLinks();
+    HookPersonalizationLinks();
 
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
 
