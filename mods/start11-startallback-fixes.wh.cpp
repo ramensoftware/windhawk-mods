@@ -2,7 +2,7 @@
 // @id              start11-startallback-fixes
 // @name            Start11 + StartAllBack compatibility fixes
 // @description     Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button, optionally also with a click at the left edge of the taskbar
-// @version         1.2
+// @version         1.3
 // @author          NDruce
 // @github          https://github.com/NDruce
 // @donateUrl       https://ko-fi.com/and_b/tip
@@ -49,6 +49,9 @@ Start11 to manage it, turn the option off.
 Tested with Start11 3.0.0.9 and StartAllBack 3.9.30. The mod relies on the names
 of modules, window classes and registry values, not on addresses inside of the
 programs, so it can survive their minor updates.
+
+## How it actually looks on my setup
+![How it actually looks on my setup](https://i.imgur.com/oGUGLIZ.png)
 */
 // ==/WindhawkModReadme==
 
