@@ -1611,14 +1611,22 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     parent.append(node);
     return node;
   }
-  function removeFilter(e) {
-    const { filter, value, priority, applied, header } = filtered.get(e);
-    if (
-      e.style.getPropertyValue('filter') === applied &&
-      e.style.getPropertyPriority('filter') === 'important'
-    ) {
-      e.style.setProperty('filter', value, priority);
+  function ownsFilter(e, state) {
+    return e.style.filter === state.applied && e.style.getPropertyPriority('filter') === 'important';
+  }
+  function canFilter(e) {
+    // The app can replace a filter while a dropdown is still open.
+    const state = filtered.get(e);
+    if (state) {
+      if (ownsFilter(e, state)) return true;
+      removeFilter(e);
     }
+    return getComputedStyle(e).filter === 'none';
+  }
+  function removeFilter(e) {
+    const state = filtered.get(e);
+    const { filter, value, priority, header } = state;
+    if (ownsFilter(e, state)) e.style.setProperty('filter', value, priority);
     filter.remove();
     filtered.delete(e);
     if (header && ![...filtered.values()].some((state) => state.header === header))
@@ -2060,9 +2068,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
   }
   function clearFrameBlur() {
     if (!frameBlur) return;
-    const { frame, filter, panels, applied, value, priority } = frameBlur;
-    if (frame.style.filter === applied && frame.style.getPropertyPriority('filter') === 'important')
-      frame.style.setProperty('filter', value, priority);
+    const { frame, filter, panels, value, priority } = frameBlur;
+    if (ownsFilter(frame, frameBlur)) frame.style.setProperty('filter', value, priority);
     for (const panel of panels) panel.removeAttribute('data-aero-local-blur');
     filter.remove();
     frameBlur = null;
@@ -2112,8 +2119,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       clearFrameBlur();
       return false;
     }
-    if (frameBlur && (frameBlur.frame !== frame || frame.style.filter !== frameBlur.applied ||
-        frame.style.getPropertyPriority('filter') !== 'important')) clearFrameBlur();
+    if (frameBlur && (frameBlur.frame !== frame || !ownsFilter(frame, frameBlur))) clearFrameBlur();
     if (!frameBlur) {
       if (getComputedStyle(frame).filter !== 'none' || document.getElementById('aero-local-menu-blur'))
         return false;
@@ -2300,7 +2306,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
         '[data-aero-conversation-pane],main.thread-pane,.messaging-root,[data-app-shell-main-surface]',
       ))
         continue;
-      if (!filtered.has(host) && getComputedStyle(host).filter !== 'none') continue;
+      if (!canFilter(host)) continue;
       const r = host.getBoundingClientRect();
       if (r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom)
         return host;
@@ -2722,7 +2728,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           '[data-app-shell-pane-content-viewport],[data-app-shell-tab-panel-controller],' +
             detailPanel,
         )].filter(pane => !pane.closest('[aria-hidden="true"]') && usable(pane) &&
-          !pane.closest(floatingHost) && (filtered.has(pane) || getComputedStyle(pane).filter === 'none'));
+          !pane.closest(floatingHost) && canFilter(pane));
         if (panes.length) {
           const hits = panelsUnder(editor);
           for (const layer of hits) pair(layer, editor);
@@ -2823,8 +2829,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       const host = editor.closest(floatingHost);
       if (!host) continue;
       const layer = editor.closest(floatingContent) ?? editor;
-      if (floatingLayers.has(layer) || !usable(layer) ||
-          (!filtered.has(layer) && getComputedStyle(layer).filter !== 'none')) continue;
+      if (floatingLayers.has(layer) || !usable(layer) || !canFilter(layer)) continue;
       floatingLayers.add(layer);
       if (!floatingTargets.has(host)) followFloating(layer, host);
     }
@@ -2899,10 +2904,23 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
         !!toolbarMenu || menu.matches('.bg-codex-application-menu'),
       );
       const onFrame = frameBlur?.panels.includes(menu);
+      // Resolve the outer image first. A floating chat may be inside a
+      // composited pane or in a separate portal, even for the same menu.
+      let composite, behind;
+      if (!onFrame && popups.has(menu) && !menu.hasAttribute('data-aero-toolbar-shield')) {
+        behind = [];
+        for (const surface of popupSurfaces) {
+          if (surface.contains(menu) || menu.contains(surface)) continue;
+          if (!overlaps(surface.getBoundingClientRect(), box)) continue;
+          composite = popupLayer(surface, menu, box);
+          if (composite) break;
+          behind.push(surface);
+        }
+      }
       if (popups.has(menu) && !menu.closest('[data-native-menu-surface]')) {
+        const owner = onFrame ? frameBlur.frame : composite;
         for (const layer of floatingLayers) {
-          if ((onFrame && frameBlur.frame.contains(layer)) || layer.contains(menu) || menu.contains(layer))
-            continue;
+          if (owner?.contains(layer) || layer.contains(menu) || menu.contains(layer)) continue;
           const hit = overlaps(box, layer.getBoundingClientRect());
           floatingOverlaps.push([layer, menu, hit]);
           if (summary) summary.bounds.push([layer, hit]);
@@ -2935,26 +2953,13 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           }
         }
       }
-      // When a popup straddles the edge of the glass, blur the finished pane
-      // once. An inline popup or a menu crossing the sidebar needs separate layers.
-      let composite;
-      if (popups.has(menu) && !menu.hasAttribute('data-aero-toolbar-shield')) {
-        const behind = [];
-        for (const surface of popupSurfaces) {
-          if (surface.contains(menu) || menu.contains(surface)) continue;
-          if (coveredByFloating(surface, menu)) continue;
-          if (!overlaps(surface.getBoundingClientRect(), box)) continue;
-          behind.push(surface);
-          composite = popupLayer(surface, menu, box);
-          if (composite) break;
-        }
-        if (composite) {
-          addRegion(composite, menu);
-          visible.add(composite);
-        } else {
-          for (const surface of behind) {
-            if (!surface.closest('[data-codex-composer-root]')) addRegion(surface, menu);
-          }
+      if (composite) {
+        addRegion(composite, menu);
+        visible.add(composite);
+      } else if (behind) {
+        for (const surface of behind) {
+          if (coveredByFloating(surface, menu) || surface.closest('[data-codex-composer-root]')) continue;
+          if (canFilter(surface)) addRegion(surface, menu);
         }
       }
       // Any application menu or submenu can cross a plain ChatGPT
@@ -2964,10 +2969,11 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           '[data-app-shell-main-surface] [data-composer-body]',
         );
         for (const body of plainComposerBodies) {
-          if (body.contains(menu) || menu.contains(body) || body.closest('[data-codex-composer-root]')) continue;
+          if (body.contains(menu) || menu.contains(body) || body.closest('[data-codex-composer-root]') ||
+              coveredByFloating(body, menu)) continue;
           const r = body.getBoundingClientRect();
           if (r.width && r.height && box.right > r.left && box.left < r.right &&
-              box.bottom > r.top && box.top < r.bottom) {
+              box.bottom > r.top && box.top < r.bottom && canFilter(body)) {
             addRegion(body, menu);
             visible.add(body);
           }
@@ -2982,13 +2988,13 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
         // A main surface containing any chat takes the scroller path below.
         // Its separate navigation column still needs a fallback of its own.
         if (base.matches('[data-plugin-contextual-sidebar]') &&
-            (regionsByLayer.get(base.closest('[data-app-shell-main-surface]'))?.includes(menu) ||
-             (!filtered.has(base) && getComputedStyle(base).filter !== 'none'))) continue;
+            regionsByLayer.get(base.closest('[data-app-shell-main-surface]'))?.includes(menu)) continue;
         // Main and side chats can share a surface. A popup may cover both.
         const scrollers = [...base.querySelectorAll('.thread-scroll-container')].filter(
           (s) => s.clientHeight,
         );
         for (const scroller of scrollers.length ? scrollers : [null]) {
+          if (scroller && coveredByFloating(scroller, menu)) continue;
           const target = scroller ?? base;
           const hit = overlaps(box, target.getBoundingClientRect());
           if (summary) summary.bounds.push([target, hit]);
@@ -2997,7 +3003,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
             viewLayers.get(scroller) ??
             scroller?.querySelector(':scope > ' + transcriptLayer) ??
             base;
-          if (layer.contains(menu)) continue;
+          if (layer.contains(menu) || !canFilter(layer)) continue;
           addRegion(layer, menu);
           visible.add(layer);
         }
@@ -3012,8 +3018,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
         const hit = overlaps(bar.getBoundingClientRect(), preview.getBoundingClientRect());
         state.bounds.push([preview, hit]);
         peer.bounds.push([bar, hit]);
-        if (hit && (filtered.has(bar) || getComputedStyle(bar).filter === 'none'))
-          addRegion(bar, preview);
+        if (hit && canFilter(bar)) addRegion(bar, preview);
       }
     }
     followSummaries(nextSummaries);
