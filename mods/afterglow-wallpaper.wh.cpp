@@ -114,8 +114,7 @@ response to zero for ambient motion alone. Disable to remove the effect.
 - AlbumColors: true
   $name: Match current album art
 - AppleBackup: false
-  $name: Use Apple iTunes Search when MusicBrainz is unavailable (sends track
-titles)
+  $name: Send titles to Apple iTunes Search during MusicBrainz outages
 - ArtistLookup: false
   $name: Find missing artists online (send track titles to MusicBrainz)
 - PlayerControls: true
