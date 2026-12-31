@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              win10-volume-osd-position-v3
+// @id              win10-volume-osd-position-v2
 // @name            Windows 10 Volume OSD Position
 // @description     Customize the position and target monitor of the native Windows 10 volume and media OSD.
 // @version         0.3
