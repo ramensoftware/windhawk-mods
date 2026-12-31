@@ -2,7 +2,7 @@
 // @id              afterglow-wallpaper
 // @name            Afterglow Wallpaper
 // @description     Ambient desktop light that matches album artwork and pulses with playback.
-// @version         0.13.1
+// @version         0.13.2
 // @author          dishitavaswani
 // @github          https://github.com/dishitavaswani
 // @license         MIT
@@ -30,6 +30,8 @@ depend on the current Windows media session. Desktop icons take priority.
 Click the palette to style the wallpaper or poster. Choose a thumbnail or turn
 on Compare, select Left or Right and drag the divider. Keep either side to
 apply it. Playback controls remain available during comparisons.
+Close the panel to leave both styles active. Drag the divider on the desktop
+or reopen the palette to cancel the comparison or keep one side.
 
 Open the notification icon for lighting and player layout. Save startup
 defaults in Windhawk. Display 0 spans the desktop with the player on the
@@ -160,6 +162,9 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <cmath>
 #include <string>
 #include <vector>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 #include <asyncinfo.h>
 #include <shcore.h>
@@ -968,13 +973,15 @@ constexpr PCWSTR names[] = {L"Original", L"Microdots", L"Codestyle",
 int style[2] = {0, 0};
 int strength[2] = {78, 82}, density[2] = {75, 65};
 bool editRight = false;
+// Keep drag precision independent of display size.
+constexpr int units = 10000;
 int percentage(RECT r, int x) {
-    return std::clamp(int((x - r.left) * 100 / std::max(1L, r.right - r.left)),
-                      0, 100);
+    return std::clamp(MulDiv(x - r.left, units, std::max(1L, r.right - r.left)),
+                      0, units);
 }
 bool backdrop = false, page = false, compare = false;
-int target = 0, left = 1, right = 2, split = 50;
-bool sliding = false;
+int target = 0, left = 1, right = 2, split = units / 2;
+
 RECT bounds{};
 bool active(int which) {
     return compare && target == which;
@@ -985,7 +992,7 @@ bool useArt() {
 void begin() {
     left = style[target];
     right = left == 1 ? 2 : 1;
-    split = 50;
+    split = units / 2;
     compare = true;
     editRight = false;
 }
@@ -999,10 +1006,9 @@ void finish(int result) {
             backdrop = true;
     }
     compare = false;
-    sliding = false;
 }
 void select(int which) {
-    if (compare)
+    if (compare && target != which)
         finish(-1);
     target = which;
 }
@@ -1194,11 +1200,27 @@ struct Layer {
             return images[0];
         if (mergedSplit == split && mergedLeft == left && mergedRight == right)
             return merged;
+        // Moving the divider changes only the strip between its positions.
+        int n = MulDiv(w, split, units);
+        if (mergedSplit >= 0 && mergedLeft == left && mergedRight == right &&
+            merged.size() == a.size()) {
+            int old = MulDiv(w, mergedSplit, units);
+            auto& sourceSide = n > old ? a : b;
+            if (old != n) {
+                for (int y = 0; y < h; ++y) {
+                    int offset = y * w + std::min(old, n);
+                    std::copy_n(sourceSide.data() + offset, std::abs(n - old),
+                                merged.data() + offset);
+                }
+            }
+            mergedSplit = split;
+            return merged;
+        }
         mergedLeft = left;
         mergedRight = right;
         mergedSplit = split;
         merged.resize(a.size());
-        int n = w * split / 100;
+
         for (int y = 0; y < h; y++) {
             std::copy_n(a.data() + y * w, n, merged.data() + y * w);
             std::copy_n(b.data() + y * w + n, w - n, merged.data() + y * w + n);
@@ -1213,7 +1235,7 @@ void divider(HDC dc, int dpi) {
     auto px = [dpi](int n) { return MulDiv(n, dpi, 96); };
     int radius = px(15);
     auto r = bounds;
-    int x = r.left + (r.right - r.left) * split / 100;
+    int x = r.left + MulDiv(r.right - r.left, split, units);
     int y = target ? (r.top + r.bottom) / 2 : r.top + (r.bottom - r.top) / 3;
     int saved = SaveDC(dc);
     auto pen = CreatePen(PS_SOLID, px(2), RGB(243, 243, 255));
@@ -1567,11 +1589,143 @@ void detach() {
 
 }  // namespace transport
 
-// Blur the already rendered wallpaper inside the card, leaving icons untouched.
+struct Buffer {
+    void* bits = nullptr;
+    HDC dc = nullptr;
+    HBITMAP image = nullptr;
+    HGDIOBJ saved = nullptr;
+    int w = 0, h = 0;
+    void reset() {
+        if (saved)
+            SelectObject(dc, saved);
+        if (image)
+            DeleteObject(image);
+        if (dc)
+            DeleteDC(dc);
+        dc = nullptr;
+        image = nullptr;
+        bits = nullptr;
+        saved = nullptr;
+    }
+    bool ensure(HDC ref, int width, int height) {
+        if (dc && w == width && h == height)
+            return true;
+        reset();
+        if (width <= 0 || height <= 0)
+            return false;
+        w = width;
+        h = height;
+        dc = CreateCompatibleDC(ref);
+        // Keep the GDI+ composition target in CPU-accessible memory.
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+        image = CreateDIBSection(ref, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (dc && image)
+            saved = SelectObject(dc, image);
+        if (!saved) {
+            reset();
+            return false;
+        }
+        SetStretchBltMode(dc, HALFTONE);
+        SetBrushOrgEx(dc, 0, 0, nullptr);
+        return true;
+    }
+} frameBuffer;
+
+static DWORD mixPixel(DWORD a, DWORD b, DWORD weight) {
+    constexpr DWORD rb = 0xff00ff, g = 0xff00;
+    DWORD inv = 256 - weight;
+    return ((((a & rb) * inv + (b & rb) * weight) >> 8) & rb) |
+           ((((a & g) * inv + (b & g) * weight) >> 8) & g);
+}
+
+// Average small tiles once, tint at low resolution, then interpolate the
+// frosted surface into the native frame. No extra desktop-sized copies.
+bool glassDib(HDC dc, int x, int y, int w, int h, int dpi) {
+    if (dc != frameBuffer.dc || !frameBuffer.bits || x < 0 || y < 0 ||
+        x + w > frameBuffer.w || y + h > frameBuffer.h)
+        return false;
+    GdiFlush();
+    int pitch = frameBuffer.w;
+    auto pixels = static_cast<DWORD*>(frameBuffer.bits) + y * pitch + x;
+    int cols = std::max(4, w / 20), rows = std::max(4, h / 20);
+    static std::vector<DWORD> tiles, scan;
+    tiles.resize(rows * cols);
+    scan.resize(w * 2);
+    for (int j = 0; j < rows; j++) {
+        int top = j * h / rows, bottom = (j + 1) * h / rows;
+        for (int i = 0; i < cols; i++) {
+            int left = i * w / cols, right = (i + 1) * w / cols;
+            DWORD red = 0, green = 0, blue = 0;
+            for (int v = top; v < bottom; ++v) {
+                auto line = pixels + v * pitch;
+                for (int u = left; u < right; ++u) {
+                    DWORD p = line[u];
+                    red += (p >> 16) & 255;
+                    green += (p >> 8) & 255;
+                    blue += p & 255;
+                }
+            }
+            int n = (bottom - top) * (right - left);
+            DWORD avg = (red / n << 16) | (green / n << 8) | (blue / n);
+            float t = ((i + .5f) / cols * w * w + (j + .5f) / rows * h * h) /
+                      (float(w) * w + float(h) * h);
+            DWORD tint = mixPixel(0x2c2a35, 0x0e0d15, DWORD(t * 256));
+            tiles[j * cols + i] =
+                mixPixel(mixPixel(avg, tint, 145 + DWORD(40 * t)), 0xffffff,
+                         22 * (rows - j) / rows);
+        }
+    }
+    int radius = std::min({MulDiv(26, dpi, 96), w / 2, h / 2});
+    int last = -1;
+    for (int v = 0; v < h; v++) {
+        int fy =
+            std::clamp((2 * v + 1) * rows * 128 / h - 128, 0, (rows - 1) * 256);
+        int j = fy >> 8, k = std::min(j + 1, rows - 1);
+        while (last < k) {
+            ++last;
+            auto src = tiles.data() + last * cols;
+            auto dst = scan.data() + (last & 1) * w;
+            for (int u = 0; u < w; u++) {
+                int fx = std::clamp((2 * u + 1) * cols * 128 / w - 128, 0,
+                                    (cols - 1) * 256);
+                int i = fx >> 8;
+                dst[u] =
+                    mixPixel(src[i], src[std::min(i + 1, cols - 1)], fx & 255);
+            }
+        }
+        auto a = scan.data() + (j & 1) * w, b = scan.data() + (k & 1) * w;
+        auto out = pixels + v * pitch;
+        int edge = std::min(v, h - 1 - v);
+        float dy = std::max(0.f, radius - edge - .5f);
+        float cut = radius - std::sqrt(radius * radius - dy * dy);
+        int inset = int(cut);
+        DWORD oldLeft = out[inset], oldRight = out[w - 1 - inset];
+        for (int u = inset; u < w - inset; u++)
+            out[u] = mixPixel(a[u], b[u], fy & 255);
+        if (edge == 0) {
+            for (int u = inset; u < w - inset; u++)
+                out[u] = mixPixel(out[u], 0xffffff, 53);
+        } else {
+            DWORD fraction = DWORD((cut - inset) * 256);
+            for (int u : {inset, w - 1 - inset}) {
+                DWORD bg = u == inset ? oldLeft : oldRight;
+                out[u] = mixPixel(mixPixel(out[u], 0xffffff, 53), bg, fraction);
+                int inner = u == inset ? u + 1 : u - 1;
+                out[inner] =
+                    mixPixel(out[inner], 0xffffff, 53 * fraction / 256);
+            }
+        }
+    }
+    return true;
+}
+// Use the GDI+ fallback for non-DIB targets.
 void playerGlass(HDC dc, int cx, int top, int bottom, int width, int dpi) {
     using namespace Gdiplus;
     int x = cx - width / 2, h = bottom - top;
     if (width < 100 || h < 40)
+        return;
+    if (glassDib(dc, x, top, width, h, dpi))
         return;
     int sw = std::max(4, width / 20), sh = std::max(4, h / 20);
     HDC tmp = CreateCompatibleDC(dc);
@@ -1873,6 +2027,42 @@ struct Canvas {
     std::vector<DWORD> output;
     std::vector<int> columns;
     int sourceWidth = 0;
+    std::vector<DWORD> glowRow;
+    static void screenBlend(DWORD* dst,
+                            const DWORD* src,
+                            const DWORD* glow,
+                            int length) {
+        int i = 0;
+#if defined(__SSE2__)
+        // Four BGRA pixels at a time. For products through 255*255,
+        // high16((product+1)*257) is exactly floor(product/255).
+        auto zero = _mm_setzero_si128();
+        auto blend = [](__m128i a, __m128i b) {
+            auto product =
+                _mm_mullo_epi16(_mm_sub_epi16(_mm_set1_epi16(255), a), b);
+            auto extra = _mm_mulhi_epu16(
+                _mm_add_epi16(product, _mm_set1_epi16(1)), _mm_set1_epi16(257));
+            return _mm_add_epi16(a, extra);
+        };
+        for (; i + 4 <= length; i += 4) {
+            auto a = _mm_loadu_si128((const __m128i*)(src + i));
+            auto b = _mm_loadu_si128((const __m128i*)(glow + i));
+            auto lo =
+                blend(_mm_unpacklo_epi8(a, zero), _mm_unpacklo_epi8(b, zero));
+            auto hi =
+                blend(_mm_unpackhi_epi8(a, zero), _mm_unpackhi_epi8(b, zero));
+            _mm_storeu_si128((__m128i*)(dst + i), _mm_packus_epi16(lo, hi));
+        }
+#endif
+        for (; i < length; ++i) {
+            auto screen = [&](int shift) {
+                DWORD c = (src[i] >> shift) & 255;
+                return (c + (255 - c) * ((glow[i] >> shift) & 255) / 255)
+                       << shift;
+            };
+            dst[i] = screen(16) | screen(8) | screen(0);
+        }
+    }
     // Separable bilinear upscale. Expand each source scanline once and
     // interpolate between the two neighboring rows directly into the DIB.
     struct Tap {
@@ -1883,12 +2073,6 @@ struct Canvas {
         int pos = std::clamp(int((i + .5) * src * 256 / dst - 128), 0,
                              (src - 1) * 256);
         return {pos >> 8, std::min((pos >> 8) + 1, src - 1), DWORD(pos & 255)};
-    }
-    static DWORD mixPixel(DWORD a, DWORD b, DWORD weight) {
-        constexpr DWORD rb = 0xff00ff, g = 0xff00;
-        DWORD inv = 256 - weight;
-        return ((((a & rb) * inv + (b & rb) * weight) >> 8) & rb) |
-               ((((a & g) * inv + (b & g) * weight) >> 8) & g);
     }
     std::vector<Tap> taps;
     int tapSource = 0;
@@ -1939,25 +2123,33 @@ struct Canvas {
             looks::wallpaper.prepare(aw, ah, false);
             const auto& image = looks::wallpaper.pixels(0);
             if (image.size() == size_t(aw * ah)) {
-                output.resize(image.size());
+                bool direct = dest && aw == r.right && ah == r.bottom;
+                if (direct)
+                    GdiFlush();
+                else
+                    output.resize(image.size());
+                DWORD* result = direct ? dest : output.data();
+                glowRow.resize(aw);
                 if (columns.size() != size_t(aw) || sourceWidth != w) {
                     sourceWidth = w;
                     columns.resize(aw);
                     for (int x = 0; x < aw; ++x)
                         columns[x] = x * w / aw;
                 }
-                for (int y = 0; y < ah; y++) {
-                    auto row = pixels.data() + (y * h / ah) * w;
-                    for (int x = 0; x < aw; x++) {
-                        DWORD a = image[y * aw + x], b = row[columns[x]];
-                        auto screen = [&](int shift) {
-                            DWORD c = (a >> shift) & 255;
-                            return (c + (255 - c) * ((b >> shift) & 255) / 255)
-                                   << shift;
-                        };
-                        output[y * aw + x] = screen(16) | screen(8) | screen(0);
+                int lastRow = -1;
+                for (int y = 0; y < ah; ++y) {
+                    int sy = y * h / ah;
+                    if (sy != lastRow) {
+                        auto row = pixels.data() + sy * w;
+                        for (int x = 0; x < aw; ++x)
+                            glowRow[x] = row[columns[x]];
+                        lastRow = sy;
                     }
+                    screenBlend(result + y * aw, image.data() + y * aw,
+                                glowRow.data(), aw);
                 }
+                if (direct)
+                    return;
                 data = output.data();
                 bitmap.bmiHeader.biWidth = aw;
                 bitmap.bmiHeader.biHeight = -ah;
@@ -2895,7 +3087,6 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 if (y < 54) {
                     if (x > 343) {
-                        finish(-1);
                         ShowWindow(hwnd, SW_HIDE);
                     } else if (x < 330)
                         select(x >= 173);
@@ -3048,12 +3239,10 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_KEYDOWN:
             if (wp == VK_ESCAPE || wp == 'S') {
-                looks::finish(-1);
                 ShowWindow(hwnd, SW_HIDE);
             }
             return 0;
         case WM_CLOSE:
-            looks::finish(-1);
             endEdit(hwnd, false);
             ShowWindow(hwnd, SW_HIDE);
             return 0;
@@ -3174,49 +3363,6 @@ void playerClick(HWND window, int key) {
     if (panel::handle)
         InvalidateRect(panel::handle, nullptr, FALSE);
 }
-struct Buffer {
-    void* bits = nullptr;
-    HDC dc = nullptr;
-    HBITMAP image = nullptr;
-    HGDIOBJ saved = nullptr;
-    int w = 0, h = 0;
-    void reset() {
-        if (saved)
-            SelectObject(dc, saved);
-        if (image)
-            DeleteObject(image);
-        if (dc)
-            DeleteDC(dc);
-        dc = nullptr;
-        image = nullptr;
-        bits = nullptr;
-        saved = nullptr;
-    }
-    bool ensure(HDC ref, int width, int height) {
-        if (dc && w == width && h == height)
-            return true;
-        reset();
-        if (width <= 0 || height <= 0)
-            return false;
-        w = width;
-        h = height;
-        dc = CreateCompatibleDC(ref);
-        // Keep the GDI+ composition target in CPU-accessible memory.
-        BITMAPINFO info{};
-        info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
-        image = CreateDIBSection(ref, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (dc && image)
-            saved = SelectObject(dc, image);
-        if (!saved) {
-            reset();
-            return false;
-        }
-        SetStretchBltMode(dc, HALFTONE);
-        SetBrushOrgEx(dc, 0, 0, nullptr);
-        return true;
-    }
-} frameBuffer;
-
 struct PlayerArea {
     RECT screen;
     int dpi;
@@ -3282,8 +3428,9 @@ void paintPlayer(HWND window, HDC dc, RECT rect) {
             row.visible = false;
         }
     }
-    row.dividerX = row.divider.left +
-                   (row.divider.right - row.divider.left) * looks::split / 100;
+    row.dividerX =
+        row.divider.left + MulDiv(row.divider.right - row.divider.left,
+                                  looks::split, looks::units);
     AcquireSRWLockExclusive(&transport::rowLock);
     transport::desktopRow = row;
     ReleaseSRWLockExclusive(&transport::rowLock);
@@ -3320,7 +3467,7 @@ UINT frameInterval(int width, int height) {
     return pixels >= 7500000 ? 64 : pixels >= 3500000 ? 50 : 40;
 }
 UINT interval = 40;
-bool sleeping = false;
+bool sleeping = false, dividerPending = false;
 void animate(HWND window) {
     static ULONGLONG checkAt = 0, nextTime = 0;
     static float previousPulse = 0;
@@ -3368,8 +3515,7 @@ void animate(HWND window) {
 
 LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == transport::slideMessage || msg == transport::clickMessage ||
-        msg == transport::dividerMessage || msg == WM_SIZE ||
-        msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE ||
+        msg == WM_SIZE || msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE ||
         msg == WM_SETTINGCHANGE)
         dirty = true;
     switch (msg) {
@@ -3380,6 +3526,13 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             canvas.render(clockSeconds, 0);
             return 0;
         case WM_TIMER:
+            if (wp == 3) {
+                KillTimer(window, 3);
+                dividerPending = false;
+                if (looks::compare && !sleeping)
+                    InvalidateRect(window, nullptr, FALSE);
+                return 0;
+            }
             if (wp == 2) {
                 restoreTray();
                 positionDisplay(window);
@@ -3419,7 +3572,8 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             if (panel::handle && IsWindowVisible(panel::handle)) {
                 static float lastBeat = -1;
                 static ULONGLONG nextPaint = 0;
-                if (std::abs(lastBeat - audio->beat) > .025f ||
+                if ((!panel::compactStyles() && !card::page &&
+                     std::abs(lastBeat - audio->beat) > .025f) ||
                     GetTickCount64() >= nextPaint) {
                     InvalidateRect(panel::handle, nullptr, FALSE);
                     lastBeat = audio->beat;
@@ -3431,6 +3585,10 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
+            if (dividerPending) {
+                KillTimer(window, 3);
+                dividerPending = false;
+            }
             PAINTSTRUCT paint;
             HDC output = BeginPaint(window, &paint);
             RECT r;
@@ -3454,9 +3612,23 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case transport::dividerMessage:
             if (looks::compare && wp != 3) {
-                looks::split = std::clamp(int(lp), 2, 98);
-                if (panel::handle)
-                    InvalidateRect(panel::handle, nullptr, FALSE);
+                int next = std::clamp(int(lp), 200, looks::units - 200);
+                if (looks::split != next || wp == 2) {
+                    looks::split = next;
+                    // Coalesce mouse motion without delaying release or
+                    // advancing the audio/lighting clock between ticks.
+                    if (window && !sleeping) {
+                        if (wp == 1) {
+                            if (!dividerPending)
+                                dividerPending =
+                                    SetTimer(window, 3, 15, nullptr) != 0;
+                        } else {
+                            KillTimer(window, 3);
+                            dividerPending = false;
+                            InvalidateRect(window, nullptr, FALSE);
+                        }
+                    }
+                }
             }
             return 0;
         case transport::slideMessage:
