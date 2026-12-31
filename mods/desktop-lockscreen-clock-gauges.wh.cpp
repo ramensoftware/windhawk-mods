@@ -1587,6 +1587,43 @@ static void UpdateCircleGauge(CircleGaugeUi& ui, ActiveGaugeSpec const& spec, Mo
     }
 }
 
+static wux::UIElement BuildClockGlyphIcon(double size, wuxm::SolidColorBrush const& brush) {
+    wuxc::Canvas canvas;
+    canvas.Width(24.0);
+    canvas.Height(24.0);
+
+    // Match DesktopBackend::DrawD2DClockGlyph geometry (r = 0.42 * 24 = 10.08, sw = 0.095 * 24 = 2.28)
+    constexpr double r = 10.08;
+    constexpr double sw = 2.28;
+    wuxs::Ellipse ring;
+    ring.Width(r * 2.0);
+    ring.Height(r * 2.0);
+    ring.Stroke(brush);
+    ring.StrokeThickness(sw);
+    wuxc::Canvas::SetLeft(ring, 12.0 - r);
+    wuxc::Canvas::SetTop(ring, 12.0 - r);
+    canvas.Children().Append(ring);
+
+    auto addHand = [&](double x2, double y2) {
+        wuxs::Line ln;
+        ln.X1(12.0); ln.Y1(12.0); ln.X2(x2); ln.Y2(y2);
+        ln.Stroke(brush);
+        ln.StrokeThickness(sw);
+        ln.StrokeStartLineCap(wuxm::PenLineCap::Round);
+        ln.StrokeEndLineCap(wuxm::PenLineCap::Round);
+        canvas.Children().Append(ln);
+    };
+    addHand(12.0, 12.0 - r * 0.56);
+    addHand(12.0 + r * 0.42, 12.0 + r * 0.14);
+
+    wuxc::Viewbox vb;
+    vb.Width(size);
+    vb.Height(size);
+    vb.VerticalAlignment(wux::VerticalAlignment::Center);
+    vb.Child(canvas);
+    return vb;
+}
+
 static wux::UIElement BuildClockGroup(ModSettings const& cfg) {
     const double s = cfg.scale;
     const bool spaced = cfg.IsSpacedPreset();
@@ -1621,21 +1658,19 @@ static wux::UIElement BuildClockGroup(ModSettings const& cfg) {
         wuxc::Border pill;
         pill.Background(primaryBrush);
         pill.CornerRadius(wux::CornerRadius{24.0 * s, 24.0 * s, 24.0 * s, 24.0 * s});
-        pill.Padding(wux::Thickness{18.0 * s, 8.0 * s, 18.0 * s, 8.0 * s});
+        pill.Padding(wux::Thickness{18.0 * s, 11.0 * s, 18.0 * s, 11.0 * s});
         pill.HorizontalAlignment(ToXamlH(textH));
 
         wuxc::StackPanel row;
         row.Orientation(wuxc::Orientation::Horizontal);
         row.VerticalAlignment(wux::VerticalAlignment::Center);
 
-        wuxc::TextBlock icon;
-        icon.FontFamily(wuxm::FontFamily(L"Segoe MDL2 Assets"));
-        icon.FontSize(18.0 * s);
-        icon.Foreground(pillTextBrush);
-        icon.VerticalAlignment(wux::VerticalAlignment::Center);
-        icon.Margin(iconLeft ? wux::Thickness{0.0, 1.0 * s, 10.0 * s, 0.0}
-                             : wux::Thickness{12.0 * s, 1.0 * s, 0.0, 0.0});
-        icon.Text(L"\uE121");
+        auto iconEl = BuildClockGlyphIcon(18.0 * s, pillTextBrush);
+        if (auto fe = iconEl.try_as<wux::FrameworkElement>()) {
+            fe.VerticalAlignment(wux::VerticalAlignment::Center);
+            fe.Margin(iconLeft ? wux::Thickness{0.0, 0.0, 10.0 * s, 0.0}
+                               : wux::Thickness{12.0 * s, 0.0, 0.0, 0.0});
+        }
 
         g_timeText = wuxc::TextBlock();
         g_timeText.FontFamily(mainFont);
@@ -1643,6 +1678,7 @@ static wux::UIElement BuildClockGroup(ModSettings const& cfg) {
         g_timeText.FontSize((spaced ? 20.0 : 22.0) * s);
         g_timeText.Foreground(pillTextBrush);
         g_timeText.VerticalAlignment(wux::VerticalAlignment::Center);
+        g_timeText.TextLineBounds(wux::TextLineBounds::Tight);
 
         g_ampmText = wuxc::TextBlock();
         g_ampmText.FontFamily(mainFont);
@@ -1650,14 +1686,14 @@ static wux::UIElement BuildClockGroup(ModSettings const& cfg) {
         g_ampmText.FontSize((spaced ? 20.0 : 13.0) * s);
         g_ampmText.Foreground(pillTextBrush);
         g_ampmText.VerticalAlignment(spaced ? wux::VerticalAlignment::Center : wux::VerticalAlignment::Bottom);
-        g_ampmText.Margin(spaced ? wux::Thickness{5.0 * s, 0.0, 0.0, 0.0}
-                                 : wux::Thickness{5.0 * s, 0.0, 0.0, 3.0 * s});
+        g_ampmText.TextLineBounds(wux::TextLineBounds::Tight);
+        g_ampmText.Margin(wux::Thickness{5.0 * s, 0.0, 0.0, 0.0});
         g_ampmText.Visibility(cfg.use24Hour ? wux::Visibility::Collapsed : wux::Visibility::Visible);
 
-        if (iconLeft) row.Children().Append(icon);
+        if (iconLeft) row.Children().Append(iconEl);
         row.Children().Append(g_timeText);
         row.Children().Append(g_ampmText);
-        if (!iconLeft) row.Children().Append(icon);
+        if (!iconLeft) row.Children().Append(iconEl);
 
         pill.Child(row);
         panel.Children().Append(pill);
