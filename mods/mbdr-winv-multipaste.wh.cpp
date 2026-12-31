@@ -7,7 +7,7 @@
 // @github          https://github.com/iiMBdr
 // @license         MIT
 // @include         TextInputHost.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -luser32 -lcomctl32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
@@ -22,9 +22,18 @@ The mod doesn't read, store, or log clipboard contents.
 
 ## Requirements
 
-Windows 11 on an x64 PC with clipboard history enabled. On first use, open
+64-bit Windows 11 with clipboard history enabled. On first use, open
 the panel once to load its components and allow Windhawk to download symbols.
 Reopen the panel if the first selection closes it.
+
+## Related mod
+
+[Win+V Panel Tweaks](https://windhawk.net/mods/winv-panel-tweaks) offers
+themes, resizing, search and Alt+number shortcuts. Use Multi Paste on its
+own if you want repeated pastes with the stock layout and controls. It
+targets only TextInputHost, without changing browsers or injecting scripts
+into the panel. Both mods hook the panel's show method. Using them together
+hasn't been verified.
 
 ## Settings
 
@@ -66,6 +75,7 @@ Windows updates can change the internal interfaces used by this mod.
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+#include <algorithm>
 #include <atomic>
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.h>
@@ -76,7 +86,7 @@ namespace {
 constexpr wchar_t kModule[] =
     L"WindowsInternal.ComposableShell.Experiences.SuggestionUIUndocked.dll";
 
-// Match only the full x64 implementations. The adjustor thunks receive
+// Match the full implementation names. The adjustor thunks receive
 // different interface pointers and must not be used for identity comparison.
 using SelectFn = void*(WINAPI*)(void*, void*, unsigned int);
 using ActionFn = void(WINAPI*)(void*);
@@ -141,7 +151,7 @@ std::atomic<bool> ready{false}, compatibility{false};
 std::atomic<DWORD> delayMs{180};
 std::atomic<unsigned long> generation{0};
 HANDLE stopEvent, requestEvent, worker;
-HMODULE moduleRef;
+std::atomic<HMODULE> moduleRef{};
 
 struct Reopen {
     HWND target;
@@ -172,7 +182,7 @@ using Peer = xaml::Automation::Peers::FrameworkElementAutomationPeer;
 using HideFn = void(WINAPI*)(void*, bool);
 ActionFn originalPageShow;
 HideFn originalPageHide;
-HMODULE inputRef;
+std::atomic<HMODULE> inputRef{};
 std::atomic<HWND> messageWindow{nullptr};
 std::atomic<bool> quitting{false}, closeOnOutside{true};
 std::atomic<DWORD> ownerThread{0};
@@ -272,7 +282,9 @@ void CheckMouse() {
             return;
         }
         // Query on every press so moving the panel or changing DPI is safe.
-        auto rect = Peer(page).GetBoundingRectangle();
+        auto peer = Peer::CreatePeerForElement(page);
+        auto rect = peer ? peer.GetBoundingRectangle()
+                         : Peer(page).GetBoundingRectangle();
         if (rect.Width > 0 && rect.Height > 0)
             outside = ClickState::outside(pt, rect.X, rect.Y, rect.Width,
                                           rect.Height);
@@ -297,6 +309,7 @@ PanelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
         CheckMouse();
         return 0;
     }
+    // WindhawkUtils removes its subclass wrapper before dispatching this.
     if (msg == WM_NCDESTROY) {
         StopWatching();
         pageWeak = nullptr;
@@ -339,6 +352,7 @@ void ObservePage(void* self) {
         winrt::Windows::Foundation::IInspectable obj{nullptr};
         winrt::copy_from_abi(obj, self);
         auto page = obj.try_as<xaml::FrameworkElement>();
+        // make_weak assumes that QueryInterface succeeded. Check first.
         if (page && page.try_as<winrt::impl::IWeakReferenceSource>()) {
             pageWeak = winrt::make_weak(page);
             pageAbi = self;
@@ -391,25 +405,20 @@ void WatchOutside(HWND target) {
 }
 
 void InstallPageHooks() {
-    if (!GetModuleHandleExW(0, L"InputApp.dll", &inputRef))
-        return;
     // InputApp.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{L"?TryShow@ExpressiveSuggestionUIPage@InputApp@TextInputUndocked@Experiences@ComposableShell@WindowsInternal@@AE$AAAXXZ"},
+        {{LR"(private: void __cdecl WindowsInternal::ComposableShell::Experiences::TextInputUndocked::InputApp::ExpressiveSuggestionUIPage::TryShow(void))"},
          &originalPageShow,
          PageShowHook,
          true},
-        {{L"?TryHide@ExpressiveSuggestionUIPage@InputApp@TextInputUndocked@Experiences@ComposableShell@WindowsInternal@@AE$AAAX_N@Z"},
+        {{LR"(private: void __cdecl WindowsInternal::ComposableShell::Experiences::TextInputUndocked::InputApp::ExpressiveSuggestionUIPage::TryHide(bool))"},
          &originalPageHide,
          PageHideHook,
          true},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
-    if (!WindhawkUtils::HookSymbols(inputRef, hooks, ARRAYSIZE(hooks),
-                                    &options) ||
-        !originalPageShow || !originalPageHide) {
+    if (!WindhawkUtils::HookSymbols(inputRef, hooks, ARRAYSIZE(hooks)) ||
+        !originalPageShow || !originalPageHide || quitting ||
+        !Wh_ApplyHookOperations()) {
         Wh_Log(L"Outside click hooks unavailable on this build");
     }
 }
@@ -421,6 +430,8 @@ void ReadSettings() {
     compatibility = Wh_GetIntSetting(L"compatibilityMode") != 0;
     ++generation;
 }
+
+DWORD WINAPI ReopenWorker(void*);
 
 void* WINAPI SelectHook(void* self, void* id, unsigned int options) {
     if (!ready)
@@ -448,9 +459,16 @@ void* WINAPI SelectHook(void* self, void* id, unsigned int options) {
     Wh_Log(L"Selection, compatibility=%d", static_cast<int>(reopen));
     if (reopen && target && ready && serial == generation.load()) {
         AcquireSRWLockExclusive(&pendingLock);
-        if (serial == generation.load()) {
-            pending = {target, GetTickCount64(), serial};
-            SetEvent(requestEvent);
+        if (!quitting && serial == generation.load()) {
+            if (!worker)
+                worker =
+                    CreateThread(nullptr, 0, ReopenWorker, nullptr, 0, nullptr);
+            if (worker) {
+                pending = {target, GetTickCount64(), serial};
+                SetEvent(requestEvent);
+            } else {
+                Wh_Log(L"Cannot start compatibility worker");
+            }
         }
         ReleaseSRWLockExclusive(&pendingLock);
     }
@@ -478,26 +496,21 @@ void WINAPI ShowHook(void* self, void* info) {
 }
 
 bool Install() {
-    InstallPageHooks();
     // WindowsInternal.ComposableShell.Experiences.SuggestionUIUndocked.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{L"?SelectClipboardItemAsync@?QINativeBridge_2@SuggestionUIUndocked@Experiences@ComposableShell@WindowsInternal@@NativeBridge@2345@UE$AAAPE$AAUIAsyncAction@Foundation@Windows@@PE$AAVString@Platform@@I@Z"},
+        {{LR"(public: virtual struct Windows::Foundation::IAsyncAction ^ __cdecl WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::NativeBridge::[WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::INativeBridge_2]::SelectClipboardItemAsync(class Platform::String ^,unsigned int))"},
          &originalSelect,
          SelectHook},
-        {{L"?RequestCollapse@?QINativeBridge_1@SuggestionUIUndocked@Experiences@ComposableShell@WindowsInternal@@NativeBridge@2345@UE$AAAXXZ"},
+        {{LR"(public: virtual void __cdecl WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::NativeBridge::[WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::INativeBridge_1]::RequestCollapse(void))"},
          &originalCollapse,
          CollapseHook,
          true},
-        {{L"?OnTryShow@?QISuggestionUIContainerViewModel@SuggestionUIUndocked@Experiences@ComposableShell@WindowsInternal@@NativeBridge@2345@UE$AAAXPE$AAVShellViewShowRequestInfo@Common@TextInput@345@@Z"},
+        {{LR"(public: virtual void __cdecl WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::NativeBridge::[WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::ISuggestionUIContainerViewModel]::OnTryShow(class WindowsInternal::ComposableShell::Experiences::TextInput::Common::ShellViewShowRequestInfo ^))"},
          &originalShow,
          ShowHook,
          true},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
-    if (!WindhawkUtils::HookSymbols(moduleRef, hooks, ARRAYSIZE(hooks),
-                                    &options) ||
+    if (!WindhawkUtils::HookSymbols(moduleRef, hooks, ARRAYSIZE(hooks)) ||
         !originalSelect || WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT ||
         !Wh_ApplyHookOperations()) {
         Wh_Log(
@@ -505,9 +518,8 @@ bool Install() {
         return false;
     }
     ready = true;
-    Wh_Log(L"Ready. Selection=1 Collapse=%d Show=%d OutsideClick=%d",
-           originalCollapse != nullptr, originalShow != nullptr,
-           originalPageShow && originalPageHide);
+    Wh_Log(L"Ready. Collapse=%d Show=%d", originalCollapse != nullptr,
+           originalShow != nullptr);
     if (!originalCollapse)
         Wh_Log(L"Enable Compatibility mode on this build.");
     return true;
@@ -557,15 +569,7 @@ void ReopenOnce(const Reopen& job) {
     Wh_Log(L"Reopen shortcut, %u/4 events", sent);
 }
 
-DWORD WINAPI Worker(void*) {
-    // The DLL may first load when the user opens the panel. Resolve symbols
-    // outside the loader lock and away from the UI thread.
-    while (!GetModuleHandleExW(0, kModule, &moduleRef)) {
-        if (WaitForSingleObject(stopEvent, 400) != WAIT_TIMEOUT)
-            return 0;
-    }
-    if (!Install())
-        return 0;
+DWORD WINAPI ReopenWorker(void*) {
     HANDLE events[] = {stopEvent, requestEvent};
     while (WaitForMultipleObjects(2, events, FALSE, INFINITE) ==
            WAIT_OBJECT_0 + 1) {
@@ -578,25 +582,98 @@ DWORD WINAPI Worker(void*) {
     }
     return 0;
 }
+// Resolve symbols away from the loader and the panel UI. A module may
+// arrive before the other one, or both may already be present on startup.
+// Each module queues work at most once. Serialize the two possible jobs.
+PTP_WORK installWork;
+SRWLOCK installLock = SRWLOCK_INIT;
+decltype(&LoadLibraryExW) originalLoadLibraryExW;
+
+void CALLBACK InstallModules(PTP_CALLBACK_INSTANCE, void*, PTP_WORK) {
+    static bool pageAttempted, bridgeAttempted;
+    AcquireSRWLockExclusive(&installLock);
+    if (!quitting && inputRef.load() && !pageAttempted) {
+        pageAttempted = true;
+        InstallPageHooks();
+    }
+    if (!quitting && moduleRef.load() && !bridgeAttempted) {
+        bridgeAttempted = true;
+        Install();
+    }
+    ReleaseSRWLockExclusive(&installLock);
+}
+
+void QueueModule(PCWSTR name, std::atomic<HMODULE>& slot) {
+    if (slot.load() || quitting)
+        return;
+    HMODULE module;
+    if (!GetModuleHandleExW(0, name, &module))
+        return;
+    // Serialize submission with shutdown. Keep a reference until the
+    // hooks have been removed, including for modules loaded on demand.
+    AcquireSRWLockExclusive(&pendingLock);
+    if (!quitting && !slot.load()) {
+        slot = module;
+        module = nullptr;
+        SubmitThreadpoolWork(installWork);
+    }
+    ReleaseSRWLockExclusive(&pendingLock);
+    if (module)
+        FreeLibrary(module);
+}
+
+void CheckModules() {
+    QueueModule(L"InputApp.dll", inputRef);
+    QueueModule(kModule, moduleRef);
+}
+
+HMODULE WINAPI LoadLibraryExWHook(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE result = originalLoadLibraryExW(name, file, flags);
+    if (result && (!inputRef.load() || !moduleRef.load())) {
+        DWORD error = GetLastError();
+        // Also pick up modules loaded as dependencies of the requested DLL.
+        CheckModules();
+        SetLastError(error);
+    }
+    return result;
+}
+
+void ReleaseResources() {
+    if (installWork)
+        CloseThreadpoolWork(installWork);
+    if (stopEvent)
+        CloseHandle(stopEvent);
+    if (requestEvent)
+        CloseHandle(requestEvent);
+}
 }  // namespace
 
 BOOL Wh_ModInit() {
     ReadSettings();
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     requestEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (stopEvent && requestEvent)
-        return TRUE;
-    if (stopEvent)
-        CloseHandle(stopEvent);
-    if (requestEvent)
-        CloseHandle(requestEvent);
-    return FALSE;
+    installWork = CreateThreadpoolWork(InstallModules, nullptr, nullptr);
+    if (!stopEvent || !requestEvent || !installWork) {
+        ReleaseResources();
+        return FALSE;
+    }
+    if (!GetModuleHandleW(L"InputApp.dll") || !GetModuleHandleW(kModule)) {
+        HMODULE base = GetModuleHandleW(L"kernelbase.dll");
+        auto load = base ? reinterpret_cast<decltype(&LoadLibraryExW)>(
+                               GetProcAddress(base, "LoadLibraryExW"))
+                         : nullptr;
+        if (!load || !WindhawkUtils::SetFunctionHook(load, LoadLibraryExWHook,
+                                                     &originalLoadLibraryExW)) {
+            ReleaseResources();
+            return FALSE;
+        }
+    }
+    return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
-    if (!worker)
-        Wh_Log(L"Worker creation failed, %u", GetLastError());
+    // Catch modules that loaded before the loader hook became active.
+    CheckModules();
 }
 
 void Wh_ModSettingsChanged() {
@@ -604,10 +681,13 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
+    AcquireSRWLockExclusive(&pendingLock);
     quitting = true;
+    ReleaseSRWLockExclusive(&pendingLock);
     ready = false;
     ++generation;
     SetEvent(stopEvent);
+    WaitForThreadpoolWorkCallbacks(installWork, TRUE);
     if (worker)
         WaitForSingleObject(worker, INFINITE);
     ready = false;
@@ -626,8 +706,7 @@ void Wh_ModUninit() {
         FreeLibrary(inputRef);
     if (worker)
         CloseHandle(worker);
-    CloseHandle(requestEvent);
-    CloseHandle(stopEvent);
+    ReleaseResources();
     if (moduleRef)
         FreeLibrary(moduleRef);
 }
