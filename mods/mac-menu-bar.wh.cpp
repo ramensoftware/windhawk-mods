@@ -30545,7 +30545,7 @@ struct GoneTray {
 bool FindTrayWays() {
     HMODULE module = GetModuleHandleW(L"taskbar.dll");
     if (!module) return false;
-    WindhawkUtils::SYMBOL_HOOK wanted[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_ways.mainSite},
         {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
          &g_ways.secondSite},
@@ -30558,7 +30558,7 @@ bool FindTrayWays() {
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
          &g_ways.release},
     };
-    if (!HookSymbols(module, wanted, ARRAYSIZE(wanted))) return false;
+    if (!HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) return false;
     // sub rsp,28h; add rcx,<where the element is>
     const BYTE* code = (const BYTE*)g_ways.frameHeight;
     const BYTE start[] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x83, 0xC1};
