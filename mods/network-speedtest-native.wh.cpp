@@ -20,7 +20,11 @@
 
 Replaces the Windows 11 network menu web speed test with a native flyout:
 ping, jitter, download and upload measured against Cloudflare, with no
-browser, external app or protocol handler.
+browser, external app or protocol handler. The requests go to
+speed.cloudflare.com over HTTPS only; Cloudflare sees the PC's IP address
+and the trace response includes its approximate location. The test starts
+as soon as the flyout opens, unless "Start the test automatically" is set
+to Never or the connection is metered.
 
 ### Screenshots
 
@@ -42,8 +46,8 @@ only the HTTPS requests themselves leave the PC.
 
 ### Test history
 
-The last 10 completed tests are stored separately per Windows user and can be
-opened from the results view; click an entry to copy it. History is plain text
+The last 10 completed tests are stored separately per Windows user; click an
+entry to copy it. History is plain text
 in Windhawk's mod storage, readable by other local accounts and administrators
 (SSIDs included), and is removed with the mod.
 
@@ -2050,10 +2054,12 @@ public:
 
     void Close() {
         if (connect_) {
+            WinHttpSetStatusCallback(connect_, nullptr, 0, 0);
             WinHttpCloseHandle(connect_);
             connect_ = nullptr;
         }
         if (session_) {
+            WinHttpSetStatusCallback(session_, nullptr, 0, 0);
             WinHttpCloseHandle(session_);
             session_ = nullptr;
         }
@@ -2188,9 +2194,8 @@ private:
                     if (r.stop) {
                         waitHandles[waitCount++] = r.stop;
                     }
-                    WaitForMultipleObjects(waitCount, waitHandles, FALSE, 10);
+                    WaitForMultipleObjects(waitCount, waitHandles, FALSE, 100);
                 }
-                ok = r.ok;
             }
             // Mark closing, then close the handle to cancel in-flight work;
             // wait for HANDLE_CLOSING (the last callback) before returning.
@@ -2199,6 +2204,7 @@ private:
             LeaveCriticalSection(&r.lock);
             WinHttpCloseHandle(r.request);
             WaitForSingleObject(r.closedEvent, INFINITE);
+            ok = r.ok;
         } else if (r.request) {
             WinHttpCloseHandle(r.request);
         }
