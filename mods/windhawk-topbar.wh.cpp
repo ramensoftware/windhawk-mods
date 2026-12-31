@@ -8,7 +8,7 @@
 // @github          https://github.com/wasixgamer
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
+// @compilerOptions -Os -g0 -fno-rtti -fno-vectorize -fno-slp-vectorize -DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -3237,7 +3237,7 @@ struct VoidTaskImpl final : VoidTaskBase {
     F fn;
     explicit VoidTaskImpl(F&& f) : fn(std::forward<F>(f)) {}
     explicit VoidTaskImpl(const F& f) : fn(f) {}
-    void Run() override { fn(); }
+    __attribute__((noinline)) void Run() override { fn(); }
 };
 void RunOnUiThreadTask(std::unique_ptr<VoidTaskBase> task);
 void RunInBackgroundTask(VoidTaskBase* task);
@@ -55603,7 +55603,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_Weather(wuxc::StackPa
 
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_Notifications(wuxc::StackPanel& p) {
+__attribute__((noinline)) static void PopulateCustomSubTab_SystemTray(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"System Tray"));
     AddComboRow(p, L"Tray flyout layout", L"trayFlyoutView", {
         { L"list", L"List" },
@@ -55614,7 +55614,9 @@ __attribute__((noinline)) static void PopulateCustomSubTab_Notifications(wuxc::S
            if (g_settings.trayFlyoutView != L"grid") g_settings.trayFlyoutView = L"list";
            ::RefreshTrayFlyoutIfOpen();
        });
+}
 
+__attribute__((noinline)) static void PopulateCustomSubTab_Notifications(wuxc::StackPanel& p) {
     {
         auto notifHeading = MakeHeading(L"Notifications");
         s_notificationsHeading = notifHeading;
@@ -56062,9 +56064,10 @@ __attribute__((noinline)) void BuildLayoutPage(wuxc::StackPanel& p) {
         { L"\uE8D6", L"Media Player",     L"Media button, song name, controls, visualizer" },
         { L"\uE9D9", L"Resource Monitor", L"CPU, RAM, GPU, Disk indicators and labels" },
         { L"\uE753", L"Weather",          L"Temperature unit and condition text" },
-        { L"\uEA8F", L"Notifications & Tray",    L"Popups, auto-dismiss, blocked apps, system tray" },
+        { L"\uEA8F", L"Notifications",    L"Popups, auto-dismiss, blocked apps" },
+        { L"\uE70E", L"System Tray",      L"Tray flyout layout" },
     };
-    static constexpr int kSubCount = 5;
+    static constexpr int kSubCount = 6;
 
     if (s_pendingScrollToNotifications) {
         s_customSubTab = 4;
@@ -56197,6 +56200,7 @@ __attribute__((noinline)) void BuildLayoutPage(wuxc::StackPanel& p) {
                 case 2: PopulateCustomSubTab_Resource(body); break;
                 case 3: PopulateCustomSubTab_Weather(body); break;
                 case 4: PopulateCustomSubTab_Notifications(body); break;
+                case 5: PopulateCustomSubTab_SystemTray(body); break;
             }
             subRoot.Children().Append(body);
         }
@@ -73176,7 +73180,7 @@ static void StartSlideAnimationOnUiThread(std::vector<SlideAnimItem> items, ULON
         if (!hasBounds) { unionBounds = u; hasBounds = true; }
         else { UnionRect(&unionBounds, &unionBounds, &u); }
     }
-    if ((anyResize || s_animItems.size() >= 2) && hasBounds) {
+    if (anyResize && hasBounds) {
         RECT monClip = GetBarMonitorRect();
         RECT clampedOverlay = unionBounds;
         if (monClip.right > monClip.left && monClip.bottom > monClip.top) {
@@ -74146,20 +74150,21 @@ static void PerformRetileOnUiThread(bool force) {
                 activeTiled.push_back(h);
             }
         }
-        // Ensure newly auto-floated windows remain visible and usable inside the work area.
+        // Leave newly auto-floated windows untouched (do not force-tile or resize them).
+        // Only bring them back onto the work area if they are genuinely parked off-screen.
         for (size_t k = 0; k < newlyOverflowed.size(); ++k) {
             HWND h = newlyOverflowed[k];
             if (!h || !IsWindow(h) || IsIconic(h) || IsZoomed(h)) continue;
-            ShowManagedWindow(h);
-            int mw = 480, mh = 360;
-            QueryWindowMinTrackSize(h, mw, mh);
             RECT curR{};
             if (GetWindowRect(h, &curR)) {
-                const int curW = std::max<int>(mw, std::min<int>(curR.right - curR.left, wa.right - wa.left));
-                const int curH = std::max<int>(mh, std::min<int>(curR.bottom - curR.top, wa.bottom - wa.top));
                 const bool offscreen = (curR.right < wa.left + 80 || curR.left > wa.right - 80 ||
                                         curR.bottom < wa.top + 80 || curR.top > wa.bottom - 80);
                 if (offscreen) {
+                    ShowManagedWindow(h);
+                    int mw = 480, mh = 360;
+                    QueryWindowMinTrackSize(h, mw, mh);
+                    const int curW = std::max<int>(mw, std::min<int>(curR.right - curR.left, wa.right - wa.left));
+                    const int curH = std::max<int>(mh, std::min<int>(curR.bottom - curR.top, wa.bottom - wa.top));
                     const int off = static_cast<int>(k % 5) * 28;
                     const int fx = wa.left + std::max<LONG>(0, (wa.right - wa.left - curW) / 2) + off;
                     const int fy = wa.top + std::max<LONG>(0, (wa.bottom - wa.top - curH) / 2) + off;
@@ -75788,11 +75793,20 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                 if (own) slideIdx = FindWindowSlideIndex(own);
             }
             if (slideIdx >= 0 && slideIdx != s_activeSlide) {
+                bool activeSlideEmpty = true;
+                if (!s_slides.empty() && s_activeSlide >= 0 && s_activeSlide < static_cast<int>(s_slides.size())) {
+                    for (HWND sh : s_slides[static_cast<size_t>(s_activeSlide)].windows) {
+                        if (sh && IsWindow(sh) && IsWindowVisible(sh) && !IsIconic(sh)) {
+                            activeSlideEmpty = false;
+                            break;
+                        }
+                    }
+                }
                 const ULONGLONG nowTick = GetTickCount64();
                 const ULONGLONG lastCloseTick = s_lastActiveSlideWinCloseTick.load();
-                if (lastCloseTick != 0 && (nowTick - lastCloseTick) < 900) {
-                    // Do not auto-redirect to another slide when Windows shifts foreground
-                    // focus after closing a window on the active slide.
+                if (activeSlideEmpty || (lastCloseTick != 0 && (nowTick - lastCloseTick) < 2000)) {
+                    // Never auto-redirect to another slide when the active slide is empty
+                    // or right after closing a window on it; slide switching is manual.
                     RefreshTilingButtonContent();
                     RefreshFlyoutIfOpen();
                     return;
@@ -76897,6 +76911,14 @@ void HandleExternalActivation(HWND hwnd) {
     RunOnUiThread([hwnd] {
         if (!g_settings.tilingEnabled || s_paused.load() || s_switchingSlide.load()) return;
         if (s_slides.size() <= 1) return;
+        // Never auto-redirect away from an empty active slide on passive activation.
+        if (s_activeSlide >= 0 && s_activeSlide < static_cast<int>(s_slides.size())) {
+            bool anyVis = false;
+            for (HWND sh : s_slides[static_cast<size_t>(s_activeSlide)].windows) {
+                if (sh && IsWindow(sh) && IsWindowVisible(sh) && !IsIconic(sh)) { anyVis = true; break; }
+            }
+            if (!anyVis) return;
+        }
         int slideIdx = FindWindowSlideIndex(hwnd);
         if (slideIdx < 0) {
             HWND own = GetWindow(hwnd, GW_OWNER);
