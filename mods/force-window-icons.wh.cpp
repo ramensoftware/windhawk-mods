@@ -15,6 +15,8 @@ Forces selected applications to use their executable's main icon for all their w
 
 Force Window Icons **DOES NOT** change the icons by itself, the icon replacement must be done with other mods like [Resource Redirect](https://windhawk.net/mods/icon-resource-redirect) or [UWP Assets Redirect](https://windhawk.net/mods/uwp-assets-redirect) (for traditional Win32 programs, and UWP apps, respectively).
 
+To restore the original window icons after disabling the mod, you must restart your target applications or reopen their windows.
+
 # How to
 Force Window Icons does not target any application by default, you will need to target them by doing this:
  1. Go to the **Advanced** tab here in the Windhawk mod page.
