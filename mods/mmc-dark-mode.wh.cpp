@@ -5481,7 +5481,8 @@ BOOL WINAPI DrawFrameControl_Hook(HDC dc, LPRECT rect, UINT type, UINT state) {
     if (DrawDarkDisabledClassicPush(dc, rect, type, state)) return TRUE;
     if (DrawDarkChoiceGlyph(dc, rect, type, state)) return TRUE;
     HMODULE caller = nullptr;
-    if (g_active && dc && rect && type == DFC_BUTTON && state == DFCS_BUTTONPUSH &&
+    const HBRUSH bgBrush = BackgroundBrush();
+    if (g_active && bgBrush && dc && rect && type == DFC_BUTTON && state == DFCS_BUTTONPUSH &&
         rect->right - rect->left >= 64 && rect->bottom - rect->top > 0 &&
         rect->bottom - rect->top <= 12 && GetObjectType(dc) == OBJ_MEMDC &&
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -5489,7 +5490,7 @@ BOOL WINAPI DrawFrameControl_Hook(HDC dc, LPRECT rect, UINT type, UINT state) {
                            reinterpret_cast<LPCWSTR>(__builtin_return_address(0)),
                            &caller) && caller &&
         caller == GetModuleHandleW(L"dmview.ocx") &&
-        [&]() { const HBRUSH bgBrush = BackgroundBrush(); return bgBrush && FillRect(dc, rect, bgBrush); }()) {
+        FillRect(dc, rect, bgBrush)) {
         RECT line = *rect;
         line.top += (line.bottom - line.top) / 2;
         line.bottom = line.top + 1;
