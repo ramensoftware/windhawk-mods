@@ -2,7 +2,7 @@
 // @id              audio-hardware-volume-preset
 // @name            Safe Audio & Headphone Volume Guard
 // @description     Stop sudden Bluetooth, headphone & USB DAC volume blasts with auto limits, presets, and output switching lock
-// @version         1.7.0
+// @version         1.8.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset
@@ -53,11 +53,12 @@ hijacking your active playback device whenever an HDMI monitor, Type-C DAC, AUX
 jack, or Bluetooth headset connects, while still letting a temporarily
 disconnected preferred device reconnect cleanly.
 - **Windows-Native Mini-HUD Notification Pill (Toggleable, On by Default):**
-Selectable **Dark** or **Light** theme across all 4 screen corners with
-automatic Windows taskbar clearance, a bold volume `%` readout badge, and
-scenario colors: **Green** on connect, **Red** on disconnect, **Amber** on
-safety limit/ceiling clamp, and **Blue** when blocking unwanted output
-switches.
+Selectable **Dark**, **Light**, **Midnight Blue**, or **High Contrast** theme
+across all 4 screen corners. Bottom corners sit right above the taskbar when
+shown and align cleanly to the screen corner when the taskbar is hidden, with a
+bold volume `%` readout badge and scenario colors: **Green** on connect, **Red**
+on disconnect, **Amber** on safety limit/ceiling clamp, and **Blue** when
+blocking unwanted output switches.
 - **One-Click Device Detection & Smart Matching:** Scan connected playback
 devices in the background, copy suggested keywords (such as `AirPods`, `Sony`,
 `FiiO`, `DAC`) straight to your clipboard, and match rules automatically.
@@ -133,10 +134,12 @@ Select](https://windhawk.net/mods/voicemeeter-auto-output-select)
     $description: 'Shows a compact notification pill in your chosen screen corner when a device connects, disconnects, hits a volume limit, or has an output switch blocked.'
   - theme: dark
     $name: 'Theme'
-    $description: 'Choose Dark theme or Light theme for the Mini-HUD notification pill.'
+    $description: 'Choose Dark, Light, Midnight Blue, or High Contrast theme for the Mini-HUD notification pill.'
     $options:
     - dark: Dark theme
     - light: Light theme
+    - midnight: Midnight Blue
+    - highContrast: High Contrast
   - durationMs: 1500
     $name: 'Display duration (ms)'
     $description: 'How long the notification pill stays visible before fading out (500 to 5000 ms).'
@@ -254,6 +257,8 @@ enum class HudCorner {
 enum class HudTheme {
   Dark,
   Light,
+  Midnight,
+  HighContrast,
 };
 
 enum class HudAccent {
@@ -486,17 +491,22 @@ static POINT ComputeHudPos(HudCorner corner, int width, int height, int dpi) {
   int midX = (int)(mi.rcMonitor.left + mi.rcMonitor.right) / 2;
   int midY = (int)(mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
 
-  bool tbOnBottom = false;
+  APPBARDATA stateAbd = {};
+  stateAbd.cbSize = sizeof(stateAbd);
+  bool isAutoHide =
+      (SHAppBarMessage(ABM_GETSTATE, &stateAbd) & ABS_AUTOHIDE) != 0;
+
   APPBARDATA abd = {};
   abd.cbSize = sizeof(abd);
-  if (SHAppBarMessage(ABM_GETTASKBARPOS, &abd) &&
+  bool hasTaskbarPos =
+      SHAppBarMessage(ABM_GETTASKBARPOS, &abd) != FALSE &&
       abd.rc.left < mi.rcMonitor.right && abd.rc.right > mi.rcMonitor.left &&
-      abd.rc.top < mi.rcMonitor.bottom && abd.rc.bottom > mi.rcMonitor.top) {
-    if (abd.uEdge == ABE_BOTTOM && abd.rc.top > midY) {
-      tbOnBottom = true;
-      if (abd.rc.top < bottomEdge) {
-        bottomEdge = (int)abd.rc.top;
-      }
+      abd.rc.top < mi.rcMonitor.bottom && abd.rc.bottom > mi.rcMonitor.top;
+
+  if (!isAutoHide && hasTaskbarPos) {
+    if (abd.uEdge == ABE_BOTTOM && abd.rc.top > midY &&
+        abd.rc.top < bottomEdge) {
+      bottomEdge = (int)abd.rc.top;
     } else if (abd.uEdge == ABE_TOP && abd.rc.bottom < midY &&
                abd.rc.bottom > topEdge) {
       topEdge = (int)abd.rc.bottom;
@@ -509,29 +519,20 @@ static POINT ComputeHudPos(HudCorner corner, int width, int height, int dpi) {
     }
   }
 
+  // Detect a currently shown bottom taskbar (including open auto-hide or
+  // transparent/styled taskbars); when hidden, align flush to the corner
   HWND trayHwnd = FindWindowW(L"Shell_TrayWnd", NULL);
   RECT tbRect = {};
   if (trayHwnd && IsWindowVisible(trayHwnd) &&
       GetWindowRect(trayHwnd, &tbRect) && tbRect.left < mi.rcMonitor.right &&
       tbRect.right > mi.rcMonitor.left) {
-    int tbHeight = (int)(tbRect.bottom - tbRect.top);
-    if (tbHeight >= MulDiv(24, dpi, 96) && tbRect.top > midY) {
-      tbOnBottom = true;
-      if (tbRect.top < bottomEdge) {
-        bottomEdge = (int)tbRect.top;
-      }
+    int tbVisibleHeight = (int)std::min(tbRect.bottom, mi.rcMonitor.bottom) -
+                          (int)std::max(tbRect.top, mi.rcMonitor.top);
+    if (tbVisibleHeight >= MulDiv(20, dpi, 96) && tbRect.top > midY &&
+        tbRect.top < (int)mi.rcMonitor.bottom - MulDiv(12, dpi, 96) &&
+        tbRect.top < bottomEdge) {
+      bottomEdge = (int)tbRect.top;
     }
-  }
-
-  APPBARDATA stateAbd = {};
-  stateAbd.cbSize = sizeof(stateAbd);
-  bool isAutoHide = (SHAppBarMessage(ABM_GETSTATE, &stateAbd) & ABS_AUTOHIDE) != 0;
-
-  // Clear auto-hide or transparent/styled bottom taskbars without shifting
-  // bottom corners when the taskbar is docked on top, left, or right
-  if (tbOnBottom &&
-      (isAutoHide || bottomEdge >= (int)mi.rcMonitor.bottom - MulDiv(24, dpi, 96))) {
-    bottomEdge = (int)mi.rcMonitor.bottom - MulDiv(52, dpi, 96);
   }
 
   int edgePadX = MulDiv(16, dpi, 96);
@@ -561,6 +562,97 @@ static POINT ComputeHudPos(HudCorner corner, int width, int height, int dpi) {
   pos.y = std::clamp<int>(pos.y, (int)mi.rcMonitor.top + edgePadY,
                           (int)mi.rcMonitor.bottom - height - edgePadY);
   return pos;
+}
+
+struct HudThemePalette {
+  Gdiplus::Color bgColor;
+  Gdiplus::Color borderColor;
+  Gdiplus::REAL borderWidth;
+  Gdiplus::Color titleColor;
+  Gdiplus::Color subColor;
+  Gdiplus::Color trackColor;
+  Gdiplus::Color accentColor;
+  Gdiplus::Color badgeBgColor;
+  Gdiplus::Color badgeBorderColor;
+};
+
+static HudThemePalette GetHudThemePalette(HudTheme theme, HudAccent accent) {
+  HudThemePalette p = {};
+  bool light = (theme == HudTheme::Light);
+
+  switch (theme) {
+  case HudTheme::Light:
+    p.bgColor = Gdiplus::Color(248, 250, 252, 255);
+    p.borderColor = Gdiplus::Color(58, 0, 0, 0);
+    p.borderWidth = 1.0f;
+    p.titleColor = Gdiplus::Color(255, 20, 24, 33);
+    p.subColor = Gdiplus::Color(255, 84, 96, 114);
+    p.trackColor = Gdiplus::Color(42, 0, 0, 0);
+    break;
+  case HudTheme::Midnight:
+    p.bgColor = Gdiplus::Color(248, 15, 23, 42);
+    p.borderColor = Gdiplus::Color(86, 96, 165, 250);
+    p.borderWidth = 1.0f;
+    p.titleColor = Gdiplus::Color(255, 248, 250, 252);
+    p.subColor = Gdiplus::Color(255, 165, 184, 210);
+    p.trackColor = Gdiplus::Color(48, 148, 163, 184);
+    break;
+  case HudTheme::HighContrast:
+    p.bgColor = Gdiplus::Color(255, 0, 0, 0);
+    p.borderColor = Gdiplus::Color(255, 255, 255, 255);
+    p.borderWidth = 2.0f;
+    p.titleColor = Gdiplus::Color(255, 255, 255, 255);
+    p.subColor = Gdiplus::Color(255, 232, 238, 248);
+    p.trackColor = Gdiplus::Color(96, 255, 255, 255);
+    break;
+  case HudTheme::Dark:
+  default:
+    p.bgColor = Gdiplus::Color(252, 0, 0, 0);
+    p.borderColor = Gdiplus::Color(68, 255, 255, 255);
+    p.borderWidth = 1.0f;
+    p.titleColor = Gdiplus::Color(255, 255, 255, 255);
+    p.subColor = Gdiplus::Color(255, 166, 176, 192);
+    p.trackColor = Gdiplus::Color(46, 255, 255, 255);
+    break;
+  }
+
+  switch (accent) {
+  case HudAccent::DisconnectedRed:
+    p.accentColor = light ? Gdiplus::Color(255, 196, 43, 28)
+                          : Gdiplus::Color(255, 248, 81, 73);
+    p.badgeBgColor = light ? Gdiplus::Color(28, 196, 43, 28)
+                           : Gdiplus::Color(34, 248, 81, 73);
+    p.badgeBorderColor = light ? Gdiplus::Color(86, 196, 43, 28)
+                               : Gdiplus::Color(96, 248, 81, 73);
+    break;
+  case HudAccent::LimitAmber:
+    p.accentColor = light ? Gdiplus::Color(255, 198, 125, 0)
+                          : Gdiplus::Color(255, 255, 185, 0);
+    p.badgeBgColor = light ? Gdiplus::Color(30, 198, 125, 0)
+                           : Gdiplus::Color(34, 255, 185, 0);
+    p.badgeBorderColor = light ? Gdiplus::Color(90, 198, 125, 0)
+                               : Gdiplus::Color(96, 255, 185, 0);
+    break;
+  case HudAccent::SwitchGuardBlue:
+    p.accentColor = light ? Gdiplus::Color(255, 0, 120, 212)
+                          : Gdiplus::Color(255, 76, 194, 255);
+    p.badgeBgColor = light ? Gdiplus::Color(26, 0, 120, 212)
+                           : Gdiplus::Color(34, 76, 194, 255);
+    p.badgeBorderColor = light ? Gdiplus::Color(84, 0, 120, 212)
+                               : Gdiplus::Color(92, 76, 194, 255);
+    break;
+  case HudAccent::ConnectedGreen:
+  default:
+    p.accentColor = light ? Gdiplus::Color(255, 16, 124, 16)
+                          : Gdiplus::Color(255, 63, 185, 80);
+    p.badgeBgColor = light ? Gdiplus::Color(28, 16, 124, 16)
+                           : Gdiplus::Color(34, 63, 185, 80);
+    p.badgeBorderColor = light ? Gdiplus::Color(86, 16, 124, 16)
+                               : Gdiplus::Color(96, 63, 185, 80);
+    break;
+  }
+
+  return p;
 }
 
 static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
@@ -614,64 +706,19 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
     g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
     g.Clear(Gdiplus::Color(0, 0, 0, 0));
 
-    bool light = (payload.theme == HudTheme::Light);
-    Gdiplus::Color bgColor = light ? Gdiplus::Color(248, 250, 252, 255)
-                                   : Gdiplus::Color(252, 0, 0, 0);
-    Gdiplus::Color borderColor =
-        light ? Gdiplus::Color(58, 0, 0, 0) : Gdiplus::Color(68, 255, 255, 255);
-    Gdiplus::Color titleColor = light ? Gdiplus::Color(255, 20, 24, 33)
-                                      : Gdiplus::Color(255, 255, 255, 255);
-    Gdiplus::Color subColor = light ? Gdiplus::Color(255, 84, 96, 114)
-                                    : Gdiplus::Color(255, 166, 176, 192);
-
-    Gdiplus::Color accentColor;
-    Gdiplus::Color badgeBgColor;
-    Gdiplus::Color badgeBorderColor;
-    switch (payload.accent) {
-    case HudAccent::DisconnectedRed:
-      accentColor = light ? Gdiplus::Color(255, 196, 43, 28)
-                          : Gdiplus::Color(255, 248, 81, 73);
-      badgeBgColor = light ? Gdiplus::Color(28, 196, 43, 28)
-                           : Gdiplus::Color(34, 248, 81, 73);
-      badgeBorderColor = light ? Gdiplus::Color(86, 196, 43, 28)
-                               : Gdiplus::Color(96, 248, 81, 73);
-      break;
-    case HudAccent::LimitAmber:
-      accentColor = light ? Gdiplus::Color(255, 198, 125, 0)
-                          : Gdiplus::Color(255, 255, 185, 0);
-      badgeBgColor = light ? Gdiplus::Color(30, 198, 125, 0)
-                           : Gdiplus::Color(34, 255, 185, 0);
-      badgeBorderColor = light ? Gdiplus::Color(90, 198, 125, 0)
-                               : Gdiplus::Color(96, 255, 185, 0);
-      break;
-    case HudAccent::SwitchGuardBlue:
-      accentColor = light ? Gdiplus::Color(255, 0, 120, 212)
-                          : Gdiplus::Color(255, 76, 194, 255);
-      badgeBgColor = light ? Gdiplus::Color(26, 0, 120, 212)
-                           : Gdiplus::Color(34, 76, 194, 255);
-      badgeBorderColor = light ? Gdiplus::Color(84, 0, 120, 212)
-                               : Gdiplus::Color(92, 76, 194, 255);
-      break;
-    case HudAccent::ConnectedGreen:
-    default:
-      accentColor = light ? Gdiplus::Color(255, 16, 124, 16)
-                          : Gdiplus::Color(255, 63, 185, 80);
-      badgeBgColor = light ? Gdiplus::Color(28, 16, 124, 16)
-                           : Gdiplus::Color(34, 63, 185, 80);
-      badgeBorderColor = light ? Gdiplus::Color(86, 16, 124, 16)
-                               : Gdiplus::Color(96, 63, 185, 80);
-      break;
-    }
+    HudThemePalette pal = GetHudThemePalette(payload.theme, payload.accent);
 
     Gdiplus::REAL radius = (Gdiplus::REAL)MulDiv(12, dpi, 96);
+    Gdiplus::REAL cardInset = pal.borderWidth * 0.5f + 0.5f;
     Gdiplus::GraphicsPath cardPath;
-    AddRoundedRectPath(cardPath, 1.0f, 1.0f, (Gdiplus::REAL)(width - 2),
-                       (Gdiplus::REAL)(height - 2), radius);
+    AddRoundedRectPath(cardPath, cardInset, cardInset,
+                       (Gdiplus::REAL)width - cardInset * 2.0f,
+                       (Gdiplus::REAL)height - cardInset * 2.0f, radius);
 
-    Gdiplus::SolidBrush bgBrush(bgColor);
+    Gdiplus::SolidBrush bgBrush(pal.bgColor);
     g.FillPath(&bgBrush, &cardPath);
 
-    Gdiplus::Pen borderPen(borderColor, 1.0f);
+    Gdiplus::Pen borderPen(pal.borderColor, pal.borderWidth);
     g.DrawPath(&borderPen, &cardPath);
 
     // Accent bar on left edge
@@ -681,7 +728,7 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
     Gdiplus::REAL barH = (Gdiplus::REAL)(height - MulDiv(28, dpi, 96));
     Gdiplus::GraphicsPath barPath;
     AddRoundedRectPath(barPath, barX, barY, barW, barH, barW / 2.0f);
-    Gdiplus::SolidBrush accentBrush(accentColor);
+    Gdiplus::SolidBrush accentBrush(pal.accentColor);
     g.FillPath(&accentBrush, &barPath);
 
     // Right-side prominent volume % / status hero badge
@@ -694,9 +741,9 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
 
     Gdiplus::GraphicsPath badgePath;
     AddRoundedRectPath(badgePath, badgeX, badgeY, badgeW, badgeH, badgeRadius);
-    Gdiplus::SolidBrush badgeBgBrush(badgeBgColor);
+    Gdiplus::SolidBrush badgeBgBrush(pal.badgeBgColor);
     g.FillPath(&badgeBgBrush, &badgePath);
-    Gdiplus::Pen badgeBorderPen(badgeBorderColor, 1.0f);
+    Gdiplus::Pen badgeBorderPen(pal.badgeBorderColor, 1.0f);
     g.DrawPath(&badgeBorderPen, &badgePath);
 
     Gdiplus::FontFamily fontFamily(L"Segoe UI");
@@ -709,7 +756,7 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
       int pct = std::clamp(payload.volumePercent, 0, 100);
       Gdiplus::Font pctFont(&fontFamily, (Gdiplus::REAL)dpi * 14.5f / 72.0f,
                             Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-      Gdiplus::SolidBrush pctBrush(titleColor);
+      Gdiplus::SolidBrush pctBrush(pal.titleColor);
       Gdiplus::RectF pctRect(badgeX, badgeY + (Gdiplus::REAL)MulDiv(4, dpi, 96),
                              badgeW, (Gdiplus::REAL)MulDiv(28, dpi, 96));
       g.DrawString(payload.badgeText.c_str(), -1, &pctFont, pctRect, &badgeFmt,
@@ -724,8 +771,7 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
       Gdiplus::GraphicsPath trackPath;
       AddRoundedRectPath(trackPath, meterX, meterY, meterW, meterH,
                          meterH / 2.0f);
-      Gdiplus::SolidBrush trackBrush(light ? Gdiplus::Color(42, 0, 0, 0)
-                                           : Gdiplus::Color(46, 255, 255, 255));
+      Gdiplus::SolidBrush trackBrush(pal.trackColor);
       g.FillPath(&trackBrush, &trackPath);
 
       if (pct > 0) {
@@ -757,8 +803,8 @@ static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
     fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
     fmt.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
-    Gdiplus::SolidBrush titleBrush(titleColor);
-    Gdiplus::SolidBrush subBrush(subColor);
+    Gdiplus::SolidBrush titleBrush(pal.titleColor);
+    Gdiplus::SolidBrush subBrush(pal.subColor);
 
     Gdiplus::RectF titleRect(textX, (Gdiplus::REAL)MulDiv(14, dpi, 96), textW,
                              (Gdiplus::REAL)MulDiv(22, dpi, 96));
@@ -1257,8 +1303,15 @@ static void LoadSettings(bool settingsChanged) {
   g_showHudToast = Wh_GetIntSetting(L"miniHud.enabled");
   WindhawkUtils::StringSetting hudThemeSetting =
       WindhawkUtils::StringSetting::make(L"miniHud.theme");
-  g_hudTheme = (wcscmp(hudThemeSetting.get(), L"light") == 0) ? HudTheme::Light
-                                                              : HudTheme::Dark;
+  if (wcscmp(hudThemeSetting.get(), L"light") == 0) {
+    g_hudTheme = HudTheme::Light;
+  } else if (wcscmp(hudThemeSetting.get(), L"midnight") == 0) {
+    g_hudTheme = HudTheme::Midnight;
+  } else if (wcscmp(hudThemeSetting.get(), L"highContrast") == 0) {
+    g_hudTheme = HudTheme::HighContrast;
+  } else {
+    g_hudTheme = HudTheme::Dark;
+  }
   g_hudDurationMs =
       std::clamp(Wh_GetIntSetting(L"miniHud.durationMs"), 500, 5000);
 
