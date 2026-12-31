@@ -5278,6 +5278,27 @@ Role ToolRole() {
     return role;
 }
 
+BOOL WhTool_ModInit() {
+    LoadToolSettings();
+    g_panel.thread = CreateThread(nullptr, 0, ToolThread, nullptr, 0, nullptr);
+    return g_panel.thread != nullptr;
+}
+
+void WhTool_ModSettingsChanged() {
+    if (g_panel.wnd) {
+        PostMessageW(g_panel.wnd, WM_RELOAD, 0, 0);
+    }
+}
+
+void WhTool_ModUninit() {
+    if (g_panel.wnd) {
+        PostMessageW(g_panel.wnd, WM_CLOSE, 0, 0);
+    }
+    if (g_panel.thread) {
+        WaitForSingleObject(g_panel.thread, 3000);
+    }
+}
+
 void WINAPI ToolEntryPoint() {
     ExitThread(0);
 }
@@ -5287,9 +5308,7 @@ BOOL StartTool() {
     if (!g_toolMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         ExitProcess(1);
     }
-    LoadToolSettings();
-    g_panel.thread = CreateThread(nullptr, 0, ToolThread, nullptr, 0, nullptr);
-    if (!g_panel.thread) {
+    if (!WhTool_ModInit()) {
         ExitProcess(1);
     }
     auto base = (BYTE*)GetModuleHandleW(nullptr);
@@ -5324,21 +5343,6 @@ void LaunchTool() {
                          nullptr)) {
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
-    }
-}
-
-void ReloadTool() {
-    if (g_panel.wnd) {
-        PostMessageW(g_panel.wnd, WM_RELOAD, 0, 0);
-    }
-}
-
-void StopTool() {
-    if (g_panel.wnd) {
-        PostMessageW(g_panel.wnd, WM_CLOSE, 0, 0);
-    }
-    if (g_panel.thread) {
-        WaitForSingleObject(g_panel.thread, 3000);
     }
 }
 
@@ -5559,7 +5563,9 @@ BOOL Wh_ModInit() {
     }
     PCWSTR exe = PathFindFileNameW(path);
     LoadSettings();
-    if (!_wcsicmp(exe, L"windhawk.exe")) {
+    // windhawk-mod.exe is the host process in Windhawk 2.0.
+    if (!_wcsicmp(exe, L"windhawk.exe") ||
+        !_wcsicmp(exe, L"windhawk-mod.exe")) {
         g_role = ToolRole();
         if (g_role == Role::Tool) {
             return StartTool();
@@ -5591,7 +5597,7 @@ void Wh_ModAfterInit() {
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
     if (g_role == Role::Tool) {
-        ReloadTool();
+        WhTool_ModSettingsChanged();
     }
     *reload = g_role == Role::Paint;
     return TRUE;
@@ -5616,7 +5622,7 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     if (g_role == Role::Tool) {
-        StopTool();
+        WhTool_ModUninit();
         ExitProcess(0);
     }
     if (g_role != Role::Paint) {
