@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              liquid-glass-widgets
 // @name            Liquid Glass Desktop Widgets
-// @description     macOS-style desktop widgets with a real Liquid Glass effect (refraction, dispersion, specular rim) and adjustable transparency
+// @description     macOS-style desktop widgets with a real Liquid Glass effect that refracts the wallpaper, including Wallpaper Engine, with adjustable transparency
 // @version         1.1.0
 // @author          TNB
 // @github          https://github.com/Tranngocbao231
@@ -14,37 +14,37 @@
 /*
 # Liquid Glass Desktop Widgets
 
-Bộ widget cho màn hình nền theo phong cách macOS, nền **Liquid Glass** thật: khúc xạ hình nền ở mép kính,
-tách màu nhẹ, viền sáng phản chiếu, đổ bóng và làm mờ. Độ trong suốt chỉnh được cho tất cả hoặc từng widget.
+Desktop widgets in the style of macOS on real **Liquid Glass**: the wallpaper is refracted at the edges of each card,
+with a slight colour fringe, a rim light and a soft shadow. The transparency can be set for all widgets or for each one.
 
-## Widget
-Hệ thống, Tin tức, Ghi chú, Lời nhắc, Nhà (Home Assistant), Đồng hồ đo CPU/GPU, Ảnh, Thời tiết, Chứng khoán,
-Đang phát, Đồng hồ, Mạng, Lịch, Mặt trời lặn, Lối tắt, Giờ thế giới, Pin & Bluetooth, Thời gian dùng máy.
+## Widgets
+System, News, Notes, Reminders, Home (Home Assistant), CPU/GPU gauges, Photos, Weather, Stocks, Now playing, Clock,
+Network, Calendar, Sunrise and sunset, Shortcuts, World clocks, Battery and Bluetooth, Screen time.
 
-## Cách dùng
-- **Kéo** widget để di chuyển, thả ra sẽ hít vào ô lưới.
-- **Ctrl + lăn chuột** trên widget: đổi độ trong suốt của riêng widget đó.
-- **Chuột phải**: chọn nhanh độ trong suốt, làm mới, khoá vị trí, xếp lại, mở thư mục dữ liệu.
-- **Ghi chú** là các tệp `.txt`, **Lời nhắc** là tệp `Reminders.txt` trong `Documents\Liquid Widgets`.
-- **Ảnh**: bấm để chuyển ảnh.
+## Usage
+- **Drag** a widget to move it; it snaps to the grid when released.
+- **Ctrl + mouse wheel** over a widget changes the transparency of that widget.
+- **Right click** for transparency presets, refresh, locking, resetting the layout and opening the data folder.
+- **Notes** are `.txt` files and **Reminders** is the file `Reminders.txt`, both in `Documents\Liquid Widgets`.
+- **Photos**: click to show another photo.
 
-## Hiệu suất
-Kính chỉ được tính lại khi widget di chuyển hoặc hình nền/cài đặt đổi. Widget bị cửa sổ khác che thì không vẽ lại,
-còn khi khoá máy hoặc tắt màn hình thì mọi việc cập nhật tạm dừng.
+## Live wallpapers (Wallpaper Engine, Lively Wallpaper)
+Choose between **off**, a **periodic snapshot** (default, light) and **moving**, where the glass follows the wallpaper.
+Capturing stops while all widgets are covered, and nothing is redrawn while the wallpaper stands still.
 
-## Hình nền động (Wallpaper Engine, Lively Wallpaper)
-Chọn trong cài đặt: **tắt**, **ảnh chụp định kỳ** (mặc định, nhẹ) hoặc **chuyển động** (kính chạy theo hình nền). Khi
-mọi widget đều bị che, hoặc hình nền đang đứng yên, việc chụp và vẽ lại cũng dừng.
+## Performance
+The glass is only computed again when a widget moves or the wallpaper or settings change. Widgets covered by other
+windows are not redrawn, and all updates pause while the PC is locked or the display is off.
 
-## Kết nối mạng
-Chỉ widget có trong danh sách mới tải dữ liệu: thời tiết (open-meteo.com), chứng khoán (Yahoo Finance), tin tức
-(địa chỉ RSS bạn đặt), lịch iCal và Home Assistant (địa chỉ của bạn). Vị trí lấy từ tên thành phố trong cài đặt.
+## Network access
+Only widgets that are in the list load data: weather (open-meteo.com), stocks (Yahoo Finance), news (the RSS address
+you set), and your own iCal and Home Assistant addresses. The location comes from the city name in the settings.
 
-## Lưu ý
-- Nhiệt độ CPU/GPU lấy từ Windows; máy không cung cấp thì hiện `--`.
-- Ở chế độ hình nền chuyển động, biểu tượng màn hình nền nằm dưới widget cũng hiện mờ qua kính. Khi máy bật
-  tiết kiệm pin, chế độ này tự chuyển sang chụp định kỳ.
-- Nên tắt mod widget khác (ví dụ *MacOS Widgets*) để không chồng lên nhau.
+## Notes
+- CPU and GPU temperatures come from Windows; `--` is shown when the PC doesn't provide them.
+- In moving mode, desktop icons below a widget are faintly visible through the glass. While battery saver is on,
+  this mode falls back to periodic snapshots. It needs Windows 11; Windows 10 uses snapshots.
+- Turn off other widget mods, such as *MacOS Widgets*, so that they don't overlap.
 */
 // ==/WindhawkModReadme==
 
@@ -52,69 +52,126 @@ Chỉ widget có trong danh sách mới tải dữ liệu: thời tiết (open-m
 /*
 - glass:
   - clear: 92
-    $name: Độ trong suốt (0-100)
-    $description: 0 là đặc hoàn toàn, 100 là kính trong hoàn toàn
+    $name: Transparency (0-100)
+    $name:vi-VN: Độ trong suốt (0-100)
+    $description: 0 is fully opaque, 100 is perfectly clear glass
+    $description:vi-VN: 0 là đặc hoàn toàn, 100 là kính trong hoàn toàn
   - frost: 2
-    $name: Độ mờ nền (0-40)
+    $name: Background blur (0-40)
+    $name:vi-VN: Độ mờ nền (0-40)
   - lens: 100
-    $name: Khúc xạ ở mép (0-100)
+    $name: Edge refraction (0-100)
+    $name:vi-VN: Khúc xạ ở mép (0-100)
   - dispersion: 20
-    $name: Tách màu ở mép (0-100)
+    $name: Edge colour fringing (0-100)
+    $name:vi-VN: Tách màu ở mép (0-100)
   - color: 110
-    $name: Độ rực màu nền (0-200)
+    $name: Background saturation (0-200)
+    $name:vi-VN: Độ rực màu nền (0-200)
   - rim: 70
-    $name: Viền sáng (0-100)
+    $name: Rim light (0-100)
+    $name:vi-VN: Viền sáng (0-100)
   - shadow: 40
-    $name: Đổ bóng (0-100)
+    $name: Shadow (0-100)
+    $name:vi-VN: Đổ bóng (0-100)
   - corner: 30
-    $name: Bo góc (0-60)
+    $name: Corner radius (0-60)
+    $name:vi-VN: Bo góc (0-60)
   - text: white
-    $name: Màu chữ
+    $name: Text colour
+    $name:vi-VN: Màu chữ
     $options:
+    - white: Always white (dark glass)
+    - black: Always black (light glass)
+    - auto: Follow the wallpaper brightness
+    $options:vi-VN:
     - white: Luôn trắng (kính tối)
     - black: Luôn đen (kính sáng)
     - auto: Tự động theo độ sáng hình nền
-  $name: Kính Liquid Glass
+  $name: Liquid Glass
+  $name:vi-VN: Kính Liquid Glass
 - livewall:
   - mode: snapshot
-    $name: Hình nền động trong kính
-    $description: Dùng cho Wallpaper Engine, Lively Wallpaper... Không có ứng dụng nào như vậy thì kính dùng ảnh nền của Windows.
+    $name: Live wallpaper behind the glass
+    $name:vi-VN: Hình nền động trong kính
+    $description: For Wallpaper Engine, Lively Wallpaper and similar. Without such an app the glass uses the Windows wallpaper.
+    $description:vi-VN: Dùng cho Wallpaper Engine, Lively Wallpaper... Không có ứng dụng nào như vậy thì kính dùng ảnh nền của Windows.
     $options:
+    - "off": Off (use the Windows wallpaper)
+    - snapshot: Periodic snapshot (light)
+    - live: Moving (uses more CPU and GPU)
+    $options:vi-VN:
     - "off": Tắt (dùng ảnh nền của Windows)
     - snapshot: Ảnh chụp định kỳ (nhẹ)
     - live: Chuyển động (tốn CPU/GPU hơn)
   - interval: 5
-    $name: Chụp lại sau (giây, 1-600)
-    $description: Cho chế độ ảnh chụp định kỳ
+    $name: Snapshot interval (seconds, 1-600)
+    $name:vi-VN: Chụp lại sau (giây, 1-600)
   - fps: 15
-    $name: Số khung hình mỗi giây (5-30)
-    $description: Cho chế độ chuyển động
-  $name: Hình nền động (Wallpaper Engine)
+    $name: Frames per second in moving mode (5-30)
+    $name:vi-VN: Số khung hình mỗi giây khi chuyển động (5-30)
+  $name: Live wallpaper (Wallpaper Engine)
+  $name:vi-VN: Hình nền động (Wallpaper Engine)
 - layout:
   - cell: 150
-    $name: Kích thước ô (100-260)
+    $name: Cell size (100-260)
+    $name:vi-VN: Kích thước ô (100-260)
   - gap: 16
-    $name: Khoảng cách giữa các ô (4-60)
+    $name: Gap between cells (4-60)
+    $name:vi-VN: Khoảng cách giữa các ô (4-60)
   - monitor: 1
-    $name: Màn hình số
+    $name: Monitor number
+    $name:vi-VN: Màn hình số
   - anchor: right
-    $name: Xếp từ phía
+    $name: Arrange from
+    $name:vi-VN: Xếp từ phía
     $options:
+    - right: Right
+    - left: Left
+    $options:vi-VN:
     - right: Bên phải
     - left: Bên trái
   - locked: false
-    $name: Khoá vị trí (không cho kéo)
-  $name: Bố cục
-- language: vi
-  $name: Ngôn ngữ của widget
+    $name: Lock positions (no dragging)
+    $name:vi-VN: Khoá vị trí (không cho kéo)
+  $name: Layout
+  $name:vi-VN: Bố cục
+- language: auto
+  $name: Widget language
+  $name:vi-VN: Ngôn ngữ của widget
   $options:
-  - vi: Tiếng Việt
+  - auto: Same as Windows
   - en: English
+  - vi: Tiếng Việt
+  $options:vi-VN:
   - auto: Theo Windows
+  - en: English
+  - vi: Tiếng Việt
 - widgets:
   - - type: system
-      $name: Loại
+      $name: Type
+      $name:vi-VN: Loại
       $options:
+      - none: (not used)
+      - system: System
+      - news: News
+      - notes: Notes
+      - reminders: Reminders
+      - home: Home (Home Assistant)
+      - gauges: CPU/GPU gauges
+      - photos: Photos
+      - weather: Weather
+      - stocks: Stocks
+      - music: Now playing
+      - clock: Clock
+      - network: Network
+      - calendar: Calendar
+      - sun: Sunrise and sunset
+      - shortcuts: Shortcuts
+      - world: World clocks
+      - battery: Battery and Bluetooth
+      - screentime: Screen time
+      $options:vi-VN:
       - none: (không dùng)
       - system: Hệ thống
       - news: Tin tức
@@ -129,14 +186,16 @@ Chỉ widget có trong danh sách mới tải dữ liệu: thời tiết (open-m
       - clock: Đồng hồ
       - network: Mạng
       - calendar: Lịch
-      - sun: Mặt trời lặn
+      - sun: Mặt trời mọc và lặn
       - shortcuts: Lối tắt
       - world: Giờ thế giới
       - battery: Pin và Bluetooth
       - screentime: Thời gian dùng máy
     - transparency: -1
-      $name: Độ trong suốt riêng
-      $description: -1 là dùng giá trị chung
+      $name: Own transparency
+      $name:vi-VN: Độ trong suốt riêng
+      $description: -1 uses the common value
+      $description:vi-VN: -1 là dùng giá trị chung
   - - type: news
     - transparency: -1
   - - type: notes
@@ -171,59 +230,82 @@ Chỉ widget có trong danh sách mới tải dữ liệu: thời tiết (open-m
     - transparency: -1
   - - type: screentime
     - transparency: -1
-  $name: Danh sách widget
-- city: Hà Nội
-  $name: Thành phố (thời tiết, mặt trời lặn)
+  $name: Widgets
+  $name:vi-VN: Danh sách widget
+- city: London
+  $name: City (weather, sunrise and sunset)
+  $name:vi-VN: Thành phố (thời tiết, mặt trời mọc và lặn)
 - fahrenheit: false
-  $name: Dùng độ F cho thời tiết
-- stocks: ["^VNINDEX.VN", "USDVND=X", "FPT.VN"]
-  $name: Mã chứng khoán (tối đa 3)
-  $description: Mã theo Yahoo Finance, ví dụ AAPL, FPT.VN, BTC-USD
-- news: https://vnexpress.net/rss/tin-moi-nhat.rss
-  $name: Địa chỉ RSS tin tức
+  $name: Show the weather in Fahrenheit
+  $name:vi-VN: Dùng độ F cho thời tiết
+- stocks: ["^GSPC", "AAPL", "MSFT"]
+  $name: Stock symbols (up to 3)
+  $name:vi-VN: Mã chứng khoán (tối đa 3)
+  $description: Yahoo Finance symbols, for example AAPL, FPT.VN, BTC-USD
+  $description:vi-VN: Mã theo Yahoo Finance, ví dụ AAPL, FPT.VN, BTC-USD
+- news: https://feeds.bbci.co.uk/news/rss.xml
+  $name: News RSS address
+  $name:vi-VN: Địa chỉ RSS tin tức
 - photos:
   - folder: ""
-    $name: Thư mục ảnh
-    $description: Để trống là thư mục Pictures
+    $name: Photo folder
+    $name:vi-VN: Thư mục ảnh
+    $description: Leave empty for the Pictures folder
+    $description:vi-VN: Để trống là thư mục Pictures
   - minutes: 30
-    $name: Đổi ảnh sau (phút)
-  $name: Ảnh
+    $name: Change the photo every (minutes)
+    $name:vi-VN: Đổi ảnh sau (phút)
+  $name: Photos
+  $name:vi-VN: Ảnh
 - ical: ""
-  $name: Địa chỉ lịch iCal (.ics)
-  $description: Để trống thì hiện lịch tháng
+  $name: iCal calendar address (.ics)
+  $name:vi-VN: Địa chỉ lịch iCal (.ics)
+  $description: Leave empty to show a month calendar
+  $description:vi-VN: Để trống thì hiện lịch tháng
 - ha:
   - url: ""
-    $name: Địa chỉ, ví dụ http://homeassistant.local:8123
+    $name: Address, for example http://homeassistant.local:8123
+    $name:vi-VN: Địa chỉ, ví dụ http://homeassistant.local:8123
   - token: ""
-    $name: Mã truy cập dài hạn (Long-lived access token)
+    $name: Long-lived access token
+    $name:vi-VN: Mã truy cập dài hạn (Long-lived access token)
   - entities: [""]
-    $name: Thực thể (tối đa 4), ví dụ light.phong_khach
+    $name: Entities (up to 4), for example light.living_room
+    $name:vi-VN: Thực thể (tối đa 4), ví dụ light.living_room
   $name: Home Assistant
+  $name:vi-VN: Home Assistant
 - shortcuts:
   - - name: Explorer
-      $name: Tên
+      $name: Name
+      $name:vi-VN: Tên
     - target: explorer.exe
-      $name: Tệp, thư mục, ứng dụng hoặc liên kết
-  - - name: Cài đặt
+      $name: File, folder, app or link
+      $name:vi-VN: Tệp, thư mục, ứng dụng hoặc liên kết
+  - - name: Settings
     - target: "ms-settings:"
-  - - name: Tải xuống
+  - - name: Downloads
     - target: "shell:Downloads"
-  - - name: Nhạc
+  - - name: Music
     - target: "shell:My Music"
-  $name: Lối tắt (tối đa 4)
+  $name: Shortcuts (up to 4)
+  $name:vi-VN: Lối tắt (tối đa 4)
 - clocks:
-  - - name: Hà Nội
-      $name: Tên
-    - zone: SE Asia Standard Time
-      $name: Múi giờ Windows
-      $description: Xem danh sách bằng lệnh "tzutil /l"
-  - - name: Tokyo
-    - zone: Tokyo Standard Time
   - - name: London
+      $name: Name
+      $name:vi-VN: Tên
     - zone: GMT Standard Time
+      $name: Windows time zone
+      $name:vi-VN: Múi giờ Windows
+      $description: Run "tzutil /l" for the list
+      $description:vi-VN: Xem danh sách bằng lệnh "tzutil /l"
   - - name: New York
     - zone: Eastern Standard Time
-  $name: Giờ thế giới (tối đa 4)
+  - - name: Tokyo
+    - zone: Tokyo Standard Time
+  - - name: Sydney
+    - zone: AUS Eastern Standard Time
+  $name: World clocks (up to 4)
+  $name:vi-VN: Giờ thế giới (tối đa 4)
 */
 // ==/WindhawkModSettings==
 
@@ -298,7 +380,7 @@ using std::string;
 using std::wstring;
 
 ////////////////////////////////////////////////////////////////////////////////
-// Kiểu dữ liệu chung
+// Common data types
 
 enum Kind {
     K_SYSTEM, K_NEWS, K_NOTES, K_REMINDERS, K_HOME, K_GAUGES, K_PHOTOS, K_WEATHER, K_STOCKS,
@@ -319,27 +401,27 @@ struct WidgetCfg { Kind kind; int tr; };
 
 struct Settings {
     int transparency, blur, refraction, dispersion, saturation, rim, shadow, radius;
-    int theme;  // 0 tự động, 1 tối, 2 sáng
+    int theme;  // 0 automatic, 1 dark, 2 light
     int cell, gap, monitor;
     bool right, locked, fahrenheit;
     std::vector<WidgetCfg> widgets;
     wstring city, rss, photoDir, ical, haUrl, haToken;
     int photoMin;
-    int wallMode, wallEvery, wallFps;  // 0 tắt, 1 chụp định kỳ, 2 chuyển động
+    int wallMode, wallEvery, wallFps;  // 0 off, 1 periodic snapshot, 2 moving
     std::vector<wstring> stocks, haEntities;
     std::vector<NamePair> shortcuts, clocks;
 };
 static Settings S;
 static bool g_vi = true;
-static unsigned g_kinds = 0;  // các loại widget đang dùng
+static unsigned g_kinds = 0;  // widget kinds in use
 
 static const wchar_t* T(const wchar_t* vi, const wchar_t* en) { return g_vi ? vi : en; }
 
-struct Pix { int w = 0, h = 0; std::vector<uint32_t> px; };  // BGRA nhân sẵn alpha
+struct Pix { int w = 0, h = 0; std::vector<uint32_t> px; };  // premultiplied BGRA
 using PixP = std::shared_ptr<Pix>;
 
 struct Data {
-    // Hệ thống
+    // System
     int cpu = -1, gpu = -1, mem = -1, disk = -1, cpuT = -1, gpuT = -1, procs = 0, cpus = 0;
     double memUsed = 0, memTot = 0, diskFree = 0, diskTot = 0;
     double down = 0, up = 0;
@@ -349,21 +431,21 @@ struct Data {
     int bat = -1;
     struct Bt { wstring name; int bat; };
     std::vector<Bt> bt;
-    // Thời gian dùng máy
+    // Screen time
     int stTotal = 0;
     std::vector<std::pair<wstring, int>> stTop;
-    // Nhạc
+    // Music
     bool music = false, playing = false;
     wstring title, artist, app;
     double pos = 0, dur = 0;
     ULONGLONG posTick = 0;
     PixP art;
-    // Ghi chú, lời nhắc
+    // Notes, reminders
     struct Note { wstring path, title, body; };
     std::vector<Note> notes;
     struct Rem { wstring text; bool done; };
     std::vector<Rem> rems;
-    // Thời tiết (giờ địa phương của thành phố, tính bằng giây)
+    // Weather (local time of the city, in seconds)
     bool wx = false;
     wstring wxCity;
     double temp = 0, tmax = 0, tmin = 0;
@@ -373,18 +455,18 @@ struct Data {
     struct Hour { int64_t t; double temp; int code; bool day; };
     std::vector<Hour> hours;
     std::vector<int64_t> rise, set;
-    // Chứng khoán
+    // Stocks
     struct Stock { wstring sym, name; bool ok; double price, chg; std::vector<float> line; };
     std::vector<Stock> stocks;
-    // Tin tức
+    // News
     struct News { wstring title, link; PixP img; };
     std::vector<News> news;
-    // Ảnh
+    // Photos
     PixP photo;
     wstring photoCap, photoPath;
     bool photoNone = false;
-    // Lịch
-    struct Ev { int64_t t, e; bool allDay; wstring title; };  // giây, giờ địa phương
+    // Calendar
+    struct Ev { int64_t t, e; bool allDay; wstring title; };  // seconds, local time
     std::vector<Ev> evs;
     bool evOk = false;
     // Home Assistant
@@ -395,18 +477,18 @@ struct Data {
 static Data g_d;
 static std::mutex g_dMx;
 
-#define WM_DATA (WM_APP + 1)       // wParam: mặt nạ loại widget cần vẽ lại
+#define WM_DATA (WM_APP + 1)       // wParam: mask of the widget kinds to redraw
 #define WM_WALLPAPER (WM_APP + 2)
 #define WM_ZORDER (WM_APP + 3)
 #define WM_FRAME (WM_APP + 4)
 
 static std::atomic<HWND> g_main{nullptr};
 static HANDLE g_stopEv, g_sysWake, g_netWake, g_wallWake;
-static std::atomic<unsigned> g_visible{0};  // các loại đang nhìn thấy
-static std::atomic<bool> g_paused{false};   // khoá máy hoặc tắt màn hình
-static std::atomic<unsigned> g_refresh{0};  // các loại cần tải lại ngay
+static std::atomic<unsigned> g_visible{0};  // kinds that are visible
+static std::atomic<bool> g_paused{false};   // PC locked or display off
+static std::atomic<unsigned> g_refresh{0};  // kinds to reload right away
 static std::atomic<int> g_mediaCmd{0};
-static float g_scale = 1;                    // pixel trên một đơn vị vẽ
+static float g_scale = 1;                    // pixels per drawing unit
 static std::mutex g_haMx;
 static std::vector<wstring> g_haToggle;
 
@@ -416,7 +498,7 @@ static void Notify(unsigned mask) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Đọc cài đặt
+// Settings
 
 template <typename... A>
 static wstring StrSetting(PCWSTR fmt, A... a) {
@@ -495,7 +577,7 @@ static void LoadSettings() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Tiện ích
+// Utilities
 
 template <typename I>
 struct Com {
@@ -541,7 +623,7 @@ static wstring Trim(const wstring& s) {
     size_t a = s.find_first_not_of(L" \t\r\n\xFEFF\xA0"), b = s.find_last_not_of(L" \t\r\n\xA0");
     return a == wstring::npos ? L"" : s.substr(a, b - a + 1);
 }
-// Số với dấu thập phân theo ngôn ngữ
+// Number with the decimal separator of the language
 static wstring Num(double v, int dec, bool group = false) {
     wstring s = Fmt(L"%.*f", dec, v);
     if (group) {
@@ -586,7 +668,7 @@ static wstring DecodeText(const string& s) {
     if (v.starts_with("\xEF\xBB\xBF")) v.remove_prefix(3);
     return W8(v);
 }
-// Ghi qua tệp tạm để không mất dữ liệu nếu ghi dở
+// Written through a temporary file so that a partial write loses nothing
 static bool WriteFileSafe(const wstring& path, const string& s) {
     wstring tmp = path + L".tmp";
     HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
@@ -633,7 +715,7 @@ static wstring Dur(int64_t sec) {
     return Fmt(T(L"%d phút", L"%dm"), (int)m);
 }
 
-// Giải mã ảnh, phủ kín khung tw x th (cắt giữa)
+// Decodes an image to fill tw x th (centre crop)
 static Com<IWICImagingFactory> Wic() {
     Com<IWICImagingFactory> f;
     CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory, f.putv());
@@ -704,7 +786,7 @@ static PixP DecodeMem(IWICImagingFactory* f, const string& s, int w, int h) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Hình nền và hiệu ứng Liquid Glass
+// Wallpaper and the Liquid Glass effect
 
 struct Hit { D2D1_RECT_F r; int id, arg; };
 
@@ -712,24 +794,24 @@ struct GlassMap;
 
 struct Widget {
     Kind kind;
-    int idx = 0;              // thứ tự trong cùng loại, dùng làm khoá lưu
-    int cfgTr = -1, tr = -1;  // độ trong suốt riêng: theo cài đặt, đang dùng
+    int idx = 0;              // index among the same kind, part of the storage key
+    int cfgTr = -1, tr = -1;  // own transparency: from the settings, in use
     int c = -1, r = -1, cw = 1, ch = 1;
     HWND hwnd = nullptr;
-    int x = 0, y = 0, pw = 0, ph = 0;  // vị trí và kích thước thẻ (px)
-    std::vector<uint32_t> glass;  // nền kính (chưa có nội dung)
-    std::vector<uint32_t> ink;    // chữ và hình, nền trong suốt
+    int x = 0, y = 0, pw = 0, ph = 0;  // position and size of the card (px)
+    std::vector<uint32_t> glass;  // the glass, without content
+    std::vector<uint32_t> ink;    // text and images on a transparent background
     int inkKey = -1;
     ULONGLONG toneTick = 0;
     std::shared_ptr<GlassMap> map;
     int gx = INT_MIN, gy = INT_MIN;
     bool light = false, dirty = true, covered = false;
     std::vector<Hit> hits;
-    int ax = 0, ay = 0;  // điểm đầu khi trượt vào ô
+    int ax = 0, ay = 0;  // start point of the snap animation
 };
 
 static RECT g_mon{}, g_work{};
-static std::atomic<bool> g_wallOn{false};  // kính đang dùng hình nền động
+static std::atomic<bool> g_wallOn{false};  // the glass is showing a live wallpaper
 static int g_pad = 16;
 static int g_trOverride = -1;
 
@@ -739,7 +821,7 @@ struct Backdrop {
     wstring key;
 } static g_bd;
 
-// Làm mờ hộp một chiều; stride tính theo phần tử
+// One-dimensional box blur; the stride is in elements
 static void BoxBlur(uint32_t* p, int n, int stride, int r, std::vector<uint32_t>& tmp) {
     if (r < 1 || n < 2) return;
     tmp.resize(n);
@@ -757,7 +839,7 @@ static void BoxBlur(uint32_t* p, int n, int stride, int r, std::vector<uint32_t>
     }
 }
 
-// Thu nhỏ div lần đã làm mờ sẵn một chút
+// Scaling down by div already blurs a little
 static int BlurRadius(float blur, int div) { return max(0, (int)lround(blur / div * 0.8f - (div > 1 ? 0.35f : 0))); }
 
 static void BlurPixels(std::vector<uint32_t>& px, int W, int H, int r) {
@@ -769,7 +851,7 @@ static void BlurPixels(std::vector<uint32_t>& px, int W, int H, int r) {
     }
 }
 
-// Trả về true nếu nền thay đổi
+// Returns true if the backdrop changed
 static bool LoadBackdrop(IWICImagingFactory* wic, bool force) {
     int mw = g_mon.right - g_mon.left, mh = g_mon.bottom - g_mon.top;
     wstring path;
@@ -814,7 +896,7 @@ static bool LoadBackdrop(IWICImagingFactory* wic, bool force) {
     UINT iw = 0, ih = 0;
     if (!path.empty() && SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, dec.put())) &&
         SUCCEEDED(dec->GetFrame(0, fr.put())) && SUCCEEDED(fr->GetSize(&iw, &ih)) && iw && ih) {
-        // Khung đích của ảnh so với góc màn hình (px thật)
+        // Target frame of the image relative to the monitor corner (real px)
         double fw = mw, fh = mh, ox = 0, oy = 0;
         if (pos == DWPOS_SPAN) {
             fw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
@@ -835,7 +917,7 @@ static bool LoadBackdrop(IWICImagingFactory* wic, bool force) {
         if ((int64_t)sw * sh < 200000000 && SUCCEEDED(wic->CreateBitmapScaler(sc.put())) &&
             SUCCEEDED(sc->Initialize(fr, sw, sh, WICBitmapInterpolationModeFant)) && SUCCEEDED(wic->CreateFormatConverter(cv.put())) &&
             SUCCEEDED(cv->Initialize(sc, GUID_WICPixelFormat32bppBGR, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) {
-            // Chỉ đọc phần nằm trong màn hình
+            // Only read the part that is on the monitor
             int cx0 = max(0, -x0), cy0 = max(0, -y0), cx1 = min(sw, W - x0), cy1 = min(sh, H - y0);
             if (cx1 > cx0 && cy1 > cy0) {
                 int cw = cx1 - cx0, ch = cy1 - cy0;
@@ -862,7 +944,7 @@ static bool LoadBackdrop(IWICImagingFactory* wic, bool force) {
 }
 
 struct RGB3 { float r, g, b; };
-static inline RGB3 SampleBd(float x, float y) {  // toạ độ px trong màn hình
+static inline RGB3 SampleBd(float x, float y) {  // px coordinates on the monitor
     x = std::clamp((x + 0.5f) / g_bd.div - 0.5f, 0.f, g_bd.w - 1.001f);
     y = std::clamp((y + 0.5f) / g_bd.div - 0.5f, 0.f, g_bd.h - 1.001f);
     int ix = (int)x, iy = (int)y, fx = (int)((x - ix) * 256), fy = (int)((y - iy) * 256);
@@ -875,8 +957,8 @@ static inline RGB3 SampleBd(float x, float y) {  // toạ độ px trong màn h�
     return {ch(16), ch(8), ch(0)};
 }
 
-// Độ lệch khúc xạ theo khoảng cách từ mép (0: mép, 1: hết vát), chuẩn hoá về 1.
-// Mặt vát lồi f(t) = (1-(1-t)^4)^(1/4), định luật Snell với n = 1,5.
+// Refraction offset by distance from the edge (0: edge, 1: end of the bevel), normalised to 1.
+// Convex bevel f(t) = (1-(1-t)^4)^(1/4), Snell's law with n = 1.5.
 static const float* RefractLut() {
     static float lut[257];
     static bool once = [] {
@@ -897,7 +979,7 @@ static const float* RefractLut() {
 
 static int WidgetTr(const Widget& w) { return w.tr >= 0 ? w.tr : g_trOverride >= 0 ? g_trOverride : S.transparency; }
 
-// Khoảng cách có dấu tới mép thẻ, góc bo liên tục kiểu macOS; trả về cả pháp tuyến
+// Signed distance to the card edge with continuous corners as in macOS; also returns the normal
 static inline float CardSdf(float x, float y, float hw, float hh, float R, float& nx, float& ny) {
     float ax = fabsf(x) - (hw - R), ay = fabsf(y) - (hh - R), d;
     if (ax > 0 && ay > 0) {
@@ -907,7 +989,7 @@ static inline float CardSdf(float x, float y, float hw, float hh, float R, float
         d = len - R;
         float l = sqrtf(px * px + py * py) + 1e-6f;
         nx = px / l; ny = py / l;
-        // Chia cho độ dài gradient để độ dày viền đều ở góc
+        // Divided by the gradient length to keep the rim even around corners
         d /= max(l / powf(len, n - 1), 0.5f);
     } else if (ax > ay) { d = ax - R; nx = 1; ny = 0; }
     else { d = ay - R; nx = 0; ny = 1; }
@@ -916,11 +998,11 @@ static inline float CardSdf(float x, float y, float hw, float hh, float R, float
     return d;
 }
 
-// Bản đồ kính: mọi phép tính hình học của một thẻ, không phụ thuộc vị trí hay nội dung
-// hình nền, dùng chung cho các thẻ cùng cỡ. Nhờ vậy vẽ lại theo từng khung hình rất nhẹ.
+// Glass map: all the geometry of a card, independent of its position and of the wallpaper.
+// Shared by cards of the same size, which makes redrawing for every frame cheap.
 struct GlassMap {
-    struct Px { int16_t dx, dy; uint16_t q, t, w; uint8_t a, disp; };  // lệch 1/256 px; hệ số nền, màu phủ, trắng
-    struct Row { int x0, x1; uint32_t first; uint16_t q, t, w; };       // [x0, x1): phần phẳng ở giữa
+    struct Px { int16_t dx, dy; uint16_t q, t, w; uint8_t a, disp; };  // offset in 1/256 px; weights of backdrop, tint and white
+    struct Row { int x0, x1; uint32_t first; uint16_t q, t, w; };       // [x0, x1): the flat part in the middle
     int gw = 0, gh = 0, pw = 0, ph = 0, tr = 0;
     bool light = false;
     std::vector<Row> rows;
@@ -958,7 +1040,7 @@ static std::shared_ptr<GlassMap> GetGlassMap(int pw, int ph, bool light, int tr)
             o.w = (uint16_t)(h * cov * 65535);
         };
         coef(sheen, 1, row);
-        // Phần phẳng luôn là một đoạn liền, kể cả khi sai số làm tròn làm lẻ vài điểm
+        // The flat part is always one run, even if rounding leaves out a few pixels
         for (int gx = 0; gx < gw; gx++) {
             float nx, ny;
             if (-CardSdf(gx - P + 0.5f - hw, y, hw, hh, R, nx, ny) < bez) continue;
@@ -983,7 +1065,7 @@ static std::shared_ptr<GlassMap> GetGlassMap(int pw, int ph, bool light, int tr)
                 p.dx = (int16_t)std::clamp(-nx * k * 256, -32000.f, 32000.f);
                 p.dy = (int16_t)std::clamp(-ny * k * 256, -32000.f, 32000.f);
                 p.disp = S.dispersion > 0 && k > 0.4f;
-                // Ánh sáng từ góc trên trái, phản chiếu lại ở góc dưới phải
+                // Light from the top left, reflected at the bottom right
                 const float nl = nx * -0.6f + ny * -0.8f, spec = 0.22f + 0.78f * nl * nl;
                 const float edge = std::clamp(1 + d / (1.6f * s), 0.f, 1.f), g = 1 - t1;
                 coef(rim * (spec * edge * 0.85f + g * g * g * (0.05f + 0.13f * spec)) + sheen, cov, p);
@@ -1012,14 +1094,14 @@ static void BuildGlass(Widget& w) {
             lum += (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255;
         }
     lum /= max(cnt, 1);
-    // Có độ trễ để tông chữ không nhấp nháy theo hình nền động
+    // Hysteresis keeps the text from flickering over a live wallpaper
     const float lim = !w.map ? 0.60f : w.light ? 0.50f : 0.70f;
     const bool light = S.theme == 2 || (S.theme == 0 && lum > lim);
     const ULONGLONG now = GetTickCount64();
     if (!w.map || light == w.light || !g_wallOn) {
         w.light = light;
         w.toneTick = now;
-    } else if (now - w.toneTick > 5000) {  // nền động: chỉ đổi khi độ sáng đã khác hẳn trong 5 giây
+    } else if (now - w.toneTick > 5000) {  // live wallpaper: only after 5 seconds of clearly different brightness
         w.light = light;
         w.toneTick = now;
     }
@@ -1030,12 +1112,12 @@ static void BuildGlass(Widget& w) {
 
     const int dsp = S.dispersion * 90 / 100;  // 256 * 0.35 = 90
     const int bw = g_bd.w, lim_x = (bw - 1) * 256 - 1, lim_y = (g_bd.h - 1) * 256 - 1;
-    const int shift = g_bd.div == 4 ? 2 : g_bd.div == 2 ? 1 : 0, half = (128 << shift) - 128;  // nửa ô khi đổi tỉ lệ
+    const int shift = g_bd.div == 4 ? 2 : g_bd.div == 2 ? 1 : 0, half = (128 << shift) - 128;  // half a cell when scaling
     const uint32_t* bd = g_bd.px.data();
     const __m128i zero = _mm_setzero_si128(), sat = _mm_set1_epi16((short)(S.saturation * 4096 / 100));
     const __m128i luma = _mm_setr_epi16(19, 183, 54, 0, 0, 0, 0, 0), k255 = _mm_set1_epi16(255), white = _mm_set1_epi16(255 << 7);
     const __m128i tint = w.light ? _mm_setr_epi16(252 << 7, 250 << 7, 250 << 7, 0, 0, 0, 0, 0) : _mm_setr_epi16(28 << 7, 22 << 7, 22 << 7, 0, 0, 0, 0, 0);
-    // Nội suy hai chiều; kết quả là B, G, R, x dạng 16 bit
+    // Bilinear sample; the result is 16-bit B, G, R, x
     auto sample = [&](int x, int y) {
         x = std::clamp((x - half) >> shift, 0, lim_x);
         y = std::clamp((y - half) >> shift, 0, lim_y);
@@ -1046,7 +1128,7 @@ static void BuildGlass(Widget& w) {
         t = _mm_mullo_epi16(t, _mm_unpacklo_epi64(_mm_set1_epi16(256 - fx), _mm_set1_epi16(fx)));
         return _mm_srli_epi16(_mm_add_epi16(t, _mm_unpackhi_epi64(t, t)), 8);
     };
-    // Phần không phụ thuộc hình nền: màu phủ và ánh sáng (1/128)
+    // The part independent of the wallpaper: tint and light (1/128)
     auto base = [&](uint16_t t, uint16_t wh) {
         return _mm_add_epi16(_mm_add_epi16(_mm_mulhi_epu16(tint, _mm_set1_epi16((short)t)), _mm_mulhi_epu16(white, _mm_set1_epi16((short)wh))),
                              _mm_set1_epi16(64));
@@ -1093,18 +1175,18 @@ static void BuildGlass(Widget& w) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Hình nền động (Wallpaper Engine, Lively...): lấy hình từ cửa sổ của ứng dụng đó
+// Live wallpapers (Wallpaper Engine, Lively...): the picture is taken from the app's window
 
 static std::mutex g_wallMx;
-static Backdrop g_wallNew;          // khung mới, chờ luồng giao diện nhận (g_wallMx)
+static Backdrop g_wallNew;          // new frame, waiting for the UI thread (g_wallMx)
 static bool g_wallPending = false;  // (g_wallMx)
-static RECT g_wallMon{};            // màn hình và tỉ lệ đang dùng (g_wallMx)
+static RECT g_wallMon{};            // monitor and scale in use (g_wallMx)
 static float g_wallScale = 1;
-static std::atomic<int> g_wallGen{0};         // tăng lên khi cần gửi lại dù hình không đổi
+static std::atomic<int> g_wallGen{0};         // incremented to resend even if the picture is the same
 
 struct WallHost { HWND view = nullptr, print = nullptr, top = nullptr; };
 
-// Cửa sổ hình nền của ứng dụng khác nằm trong WorkerW/Progman
+// The wallpaper window that another app has put in WorkerW/Progman
 static WallHost FindWallHost(const RECT& mon) {
     struct Ctx { DWORD shell; POINT mid; HWND found; } cx{0, {(mon.left + mon.right) / 2, (mon.top + mon.bottom) / 2}, nullptr};
     HWND prog = FindWindowW(L"Progman", nullptr);
@@ -1129,7 +1211,7 @@ static WallHost FindWallHost(const RECT& mon) {
     if (!cx.found) return h;
     h.view = cx.found;
     h.top = GetAncestor(cx.found, GA_ROOT);
-    // WorkerW gần nhất: không có biểu tượng màn hình nền trong đó
+    // The nearest WorkerW doesn't contain the desktop icons
     for (HWND p = cx.found; p; p = GetAncestor(p, GA_PARENT)) {
         wchar_t c[16] = L"";
         GetClassNameW(p, c, 16);
@@ -1140,7 +1222,7 @@ static WallHost FindWallHost(const RECT& mon) {
     return h;
 }
 
-// Chụp một khung bằng PrintWindow, thu nhỏ div lần
+// Takes one frame with PrintWindow, scaled down by div
 static bool ShotWall(const WallHost& host, const RECT& mon, int div, Backdrop& out) {
     RECT wr;
     if (!GetWindowRect(host.print, &wr)) return false;
@@ -1181,7 +1263,7 @@ static bool ShotWall(const WallHost& host, const RECT& mon, int div, Backdrop& o
                 flat &= c == first;
                 out.px[(size_t)y * out.w + x] = c;
             }
-        ok = !flat;  // một màu duy nhất: ứng dụng không cho chụp kiểu này
+        ok = !flat;  // a single colour: the app can't be captured this way
     }
     if (bm) DeleteObject(bm);
     if (dc) DeleteDC(dc);
@@ -1191,7 +1273,7 @@ static bool ShotWall(const WallHost& host, const RECT& mon, int div, Backdrop& o
 namespace wgc = winrt::Windows::Graphics::Capture;
 namespace wgd = winrt::Windows::Graphics::DirectX;
 
-// Chụp liên tục trên GPU; chỉ có khung mới khi hình nền thật sự đổi
+// Continuous capture on the GPU; there's only a new frame when the wallpaper really changed
 struct LiveWall {
     HWND top = nullptr;
     int fw = 0, fh = 0, level = 0;
@@ -1225,7 +1307,7 @@ struct LiveWall {
             pool = wgc::Direct3D11CaptureFramePool::CreateFreeThreaded(insp.as<wgd::Direct3D11::IDirect3DDevice>(),
                                                                        wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized, 1, item.Size());
             ses = pool.CreateCaptureSession(item);
-            // Trước Windows 11 không bỏ được viền vàng: dùng cách chụp định kỳ
+            // The yellow border can't be turned off before Windows 11: falls back to snapshots
             ses.IsCursorCaptureEnabled(false);
             ses.IsBorderRequired(false);
 
@@ -1256,7 +1338,7 @@ struct LiveWall {
         return false;
     }
 
-    // 1: có khung mới, 0: hình chưa đổi, -1: phải mở lại
+    // 1: new frame, 0: no change, -1: must be reopened
     int Next(const RECT& mon, Backdrop& out) {
         try {
             auto f = pool.TryGetNextFrame();
@@ -1305,7 +1387,7 @@ static void WallThread() {
         ULONGLONG hostDue = 0, due = 0;
         while (!Stopping()) {
             HANDLE hs[] = {g_stopEv, g_wallWake};
-            if (!g_visible) {  // mọi widget đều bị che hoặc màn hình tắt
+            if (!g_visible) {  // all widgets are covered or the display is off
                 live.reset();
                 WaitForMultipleObjects(2, hs, FALSE, INFINITE);
                 due = hostDue = 0;
@@ -1341,7 +1423,7 @@ static void WallThread() {
             }
             if (!host.view) {
                 live.reset();
-                if (sent) {  // ứng dụng hình nền đã tắt: về lại ảnh của Windows
+                if (sent) {  // the wallpaper app was closed: back to the Windows wallpaper
                     sent = false;
                     g_wallOn = false;
                     if (HWND m = g_main) PostMessageW(m, WM_WALLPAPER, 0, 0);
@@ -1351,7 +1433,7 @@ static void WallThread() {
             }
             {
                 std::lock_guard lk(g_wallMx);
-                if (g_wallPending) continue;  // giao diện chưa vẽ xong khung trước
+                if (g_wallPending) continue;  // the UI hasn't drawn the previous frame yet
             }
             const float blur = S.blur * scale;
             const int want = blur < 1 ? 1 : wantLive && blur >= 6 ? 4 : 2;
@@ -1392,7 +1474,7 @@ static void WallThread() {
     winrt::uninit_apartment();
 }
 
-// Luồng giao diện nhận khung mới; trả về false nếu không có
+// The UI thread takes the new frame; returns false if there is none
 static bool TakeWallFrame(Backdrop& old) {
     std::lock_guard lk(g_wallMx);
     if (!g_wallPending) return false;
@@ -1405,7 +1487,7 @@ static bool TakeWallFrame(Backdrop& old) {
     return true;
 }
 
-// Vùng nền dưới thẻ có đổi giữa hai khung không
+// Whether the backdrop below a card differs between two frames
 static bool WallChanged(const Backdrop& a, const Widget& w) {
     const Backdrop& b = g_bd;
     if (a.w != b.w || a.h != b.h || a.div != b.div) return true;
@@ -1417,7 +1499,7 @@ static bool WallChanged(const Backdrop& a, const Widget& w) {
     return false;
 }
 
-// Báo cho luồng chụp biết màn hình đang dùng và yêu cầu gửi lại
+// Tells the capture thread which monitor is in use and asks for a new frame
 static void RestartWall() {
     {
         std::lock_guard lk(g_wallMx);
@@ -1563,7 +1645,7 @@ static void Text(const wstring& s, float x, float y, float w, float h, float siz
     if (!f) return;
     auto rc = D2D1::RectF(x, y, x + w, y + h);
     if (g_textShadow) {
-        // Quầng tối mềm để chữ trắng đọc được cả trên nền sáng
+        // A soft dark halo keeps white text readable on a light backdrop
         static const struct { float dx, dy, a; } k[] = {{0, 1.f, .26f}, {-1.f, .6f, .13f}, {1.f, .6f, .13f}, {0, -.6f, .10f}, {0, 2.f, .12f}};
         for (auto& o : k)
             g_rt->DrawText(s.c_str(), (UINT32)s.size(), f, D2D1::RectF(x + o.dx, y + o.dy, x + w + o.dx, y + h + o.dy), Br(Col(0, o.a * c.a)));
