@@ -1,113 +1,124 @@
 // ==WindhawkMod==
 // @id              cursor-scheme-extension
 // @name            Cursor Scheme Extension
-// @description     Extends the Windows cursor scheme with missing pointers, action indicators and transparency settings
-// @description:ru-RU Расширяет схему курсоров Windows, добавляя недостающие указатели, индикаторы действий и настройки прозрачности
-// @description:es-ES Amplía el esquema de punteros de Windows con los punteros que faltan, indicadores de acción y ajustes de transparencia
-// @description:de-DE Ergänzt das Windows-Mauszeigerschema um fehlende Zeiger, Aktionsanzeigen und Transparenzeinstellungen
-// @description:pt-BR Amplia o esquema de ponteiros do Windows com os ponteiros que faltam, indicadores de ação e configurações de transparência
-// @description:zh-CN 为 Windows 鼠标指针方案补充缺失的指针，并添加操作指示器和透明度设置
-// @version         1.6.6
+// @description     Extends the Windows cursor scheme to more system and app pointers, adds action indicators and lets you adjust smoothing and transparency
+// @description:ru-RU Дополняет схему Windows системными указателями и указателями приложений, добавляет индикаторы действий и позволяет настроить сглаживание и прозрачность
+// @description:es-ES Amplía el esquema de cursores de Windows a más punteros del sistema y de las aplicaciones, añade indicadores de acción y permite ajustar el suavizado y la transparencia
+// @description:de-DE Erweitert das Windows-Zeigerschema um weitere System- und Anwendungszeiger, ergänzt Aktionssymbole und ermöglicht die Anpassung von Kantenglättung und Transparenz
+// @description:pt-BR Estende o esquema de cursores do Windows a mais ponteiros do sistema e dos aplicativos, adiciona indicadores de ação e permite ajustar a suavização e a transparência
+// @description:zh-CN 将 Windows 指针方案应用于更多系统和应用程序指针，添加操作指示器，并支持调整平滑度和透明度
+// @version         2.0.0
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
+// @donateUrl       https://hipolink.net/ctravkin
 // @license         MIT
 // @include         *
 // @architecture    x86
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 62
+// Build: 104
 
 // ==WindhawkModReadme==
 /*
 # Cursor Scheme Extension
 
-**English** · [Русский](https://github.com/CTravkin/DSN_Windhawk_Mods/blob/main/Cursor_Scheme_Extension/README.ru.md)
+**English** · [Русский](https://github.com/CTravkin/DSN_Windhawk_Mods/blob/54643ae2951a3c61d5214d6f82bfd921ba6e2f2d/Cursor_Scheme_Extension/README.ru.md) · [GitHub](https://github.com/CTravkin/DSN_Windhawk_Mods/blob/54643ae2951a3c61d5214d6f82bfd921ba6e2f2d/Cursor_Scheme_Extension/README.md)
 
-Cursor Scheme Extension replaces built-in application pointers with pointers from the selected Windows scheme. This includes middle-button autoscroll, the pointing hand, resizing, and text and table selection.
+Cursor Scheme Extension applies the style of your Windows cursor scheme to system and application pointers the scheme doesn’t cover. The mod replaces legacy pointers with action indicators next to the cursor. You can also adjust pointer smoothing and transparency.
 
-The mod uses the scheme already selected in Windows and picks up changes to it automatically. Transformed pointers are created and cached in memory.
+![32 actions with the mod off and with Aero and Poise, including hovering over a link, resizing a pane, dragging and autoscrolling](https://raw.githubusercontent.com/CTravkin/DSN_Windhawk_Mods/54643ae2951a3c61d5214d6f82bfd921ba6e2f2d/Cursor_Scheme_Extension/Assets/Previews/Comparison.png)
+
+**Default** shows Microsoft’s original pointers with the mod off. Action indicators appear without a background in the **Aero** column and on a circular background in the **[Poise](https://github.com/CTravkin/Poise_Cursor)** column. Both examples use automatic colors and include all the illustrated replacements.
 
 ## Features
 
-![Nine pointers before and after applying Windows Aero, W11 Concept and Vision, including Unavailable, Copy and Link](https://raw.githubusercontent.com/CTravkin/DSN_Windhawk_Mods/933aca6353ba7f6b55752a0a5b2551fcec910326/Cursor_Scheme_Extension/Assets/Previews/Comparison.png)
-
-Cursor artwork: Windows and Office by Microsoft, [W11 Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Cursors-Concept-HD-v2-890672103) by jepriCreations, [Vision](https://www.deviantart.com/idarques/art/Vision-Cursor-911891424) by IDarques.
-
-| Setting | Controls |
+| Task | What changes |
 | --- | --- |
-| Hand | Pointing hand over buttons, links, and other interactive elements |
-| Resize | Resizing panels, rows, columns, and objects |
-| Move | Dragging cells, ranges, and objects |
-| Autoscroll activation | The pointer after a wheel-click, before choosing a scroll direction |
-| Autoscroll arrows | All eight scrolling directions |
-| Selection arrows | Selecting rows, columns, or an entire table |
-| Cell selection | The cross over cells and when selecting ranges |
-| Margin selection | Selecting text from the left page margin |
-| Vertical text input | The horizontal mouse pointer in areas with vertical text |
-| Unavailable | The scheme’s Unavailable pointer over a location that rejects a drop |
+| Navigate | The scheme supplies the arrow, pointing hand, help and unavailable pointers. |
+| Move and resize | The scheme applies when moving objects, cells, ranges and guides, resizing objects and dragging pane, row and column dividers. |
+| Drag and drop | A right arrow means move, a plus means copy and a diagonal arrow means create a link. If the application doesn’t specify an action, the mod shows the move indicator. |
+| Autoscroll | After a middle click, the pointer shows the available axes. Moving away from the starting point shows one of eight direction arrows. |
+| Write and select | The mod adapts the pen, crosshairs and upright or slanted cursors for horizontal and vertical text. It also replaces the mirrored margin arrow and the arrows for selecting rows, columns and tables. |
+| Use Windows controls | A small icon marks the context menu or a disc. The pointing hand can show a question mark or a prohibition sign. |
+| Adjust visibility | Set separate transparency levels for active use and idle time. Choose which pointer categories fade and how quickly they reappear. |
 
-At the start of autoscroll, the pointer indicates vertical, horizontal, or both axes. Direction arrows use **Alternate select** (`Up`) from the Windows scheme, rotated to match the scrolling direction. Selection arrows use the same role. Transforms account for the pointer hotspot, and animated pointers retain their frame order and timing.
+Under **Extras**, the mod can restore the scheme’s **Location Select** and **Person Select** pointers across the session if Windows substitutes Aero.
 
-### Additional features
+The mod rotates the scheme’s **Alternate Select** (`Up`) pointer for scrolling and selection arrows. It preserves the pointer hotspot and animation timing. Drag indicators stay in place relative to the click point when the action or animation frame changes. Thanks to [alkali210](https://github.com/alkali210) for the idea of replacing legacy OLE drag pointers.
 
-- **Action indicators** add a right arrow for moving, a plus for copying, or a diagonal arrow for linking to the scheme’s normal pointer during standard OLE drag and drop. Each action can be disabled separately. Thanks to [alkali210](https://github.com/alkali210) for the idea of replacing legacy OLE pointers!
-- **Indicator colors** follow the pointer’s accent, main color and outline by default. Each color field accepts `auto`, `cursor` (main color), `cursorAccent` (pointer accent), `outline` (pointer outline), `accent` (Windows accent), `highlight` (Windows selection color) or `#RRGGBB`. A low-contrast standalone outline is adjusted even for custom colors. An explicit frame color on a square or circle is preserved.
-- **Smoothing** softens the edges of autoscroll and selection pointers.
-- **Transparency** adjusts the visibility of recognized pointers, including the mod’s replacements, during active use and while idle.
-- **System cursor repair** restores the active scheme’s Location Select and Person Select pointers throughout the session when Windows falls back to Aero.
+## System requirements
 
-The interface is available in English, Russian, Spanish, German, Brazilian Portuguese, and Simplified Chinese.
-
-### Limitations
-
-- Action indicators use a static frame of the normal pointer. Applications that draw their own drag feedback keep it. Inverted pointers keep their XOR behavior with hard edges on the indicator.
-- System cursor repair uses files on local fixed drives. If Explorer exits before it can restore a repaired pointer, the pointer can stay in place until Windows reloads the scheme.
-- Replacement applies to recognized pointers displayed through Windows cursor APIs. The application controls whether autoscroll is available, its speed, and its direction.
-- Excel and Firefox draw their stationary autoscroll markers separately. These markers keep their original appearance.
-- Monochrome cursors that invert the background are drawn without smoothing. They keep their original appearance below 50% transparency and are hidden at 50% or above.
-- Each mod load creates at most 128 replacement instances per process. Returning to a previously used scheme or smoothing setting reuses matching instances. When the limit is reached, cursors that need a new replacement are shown in their original form.
-- Each mod load can create up to 256 transparency variants per process, with a total budget of 4.2 million pixels. Existing variants remain usable. If a needed variant cannot be created, the cursor is shown without added transparency.
-- After disabling, the application restores its pointer at its next cursor update, usually the next mouse move. Replacement cursor handles remain allocated until the process exits so that pointers still used by Windows stay valid.
-
-## Platforms
-
-Requires Windows 11. Runtime checks cover x86 and x64 processes on Windows 11 x64 with Windhawk 1.7.3. ARM64 has been compiled without a runtime check. Microsoft 365 and Qt WebEngine have not been verified.
+Windows 11 and [Windhawk](https://windhawk.net/). Microsoft 365 and Qt WebEngine remain unverified. The interface is available in English, Russian, Spanish, German, Brazilian Portuguese and Simplified Chinese.
 
 ### Compatibility
 
-Some of this mod's features may overlap with the following mods:
+| Pointer source | Examples |
+| --- | --- |
+| Windows | System pointers, standard controls and Windows Forms |
+| Office | Desktop Word, Excel, PowerPoint, classic Outlook and Visio |
+| Chromium | Chrome, Edge, Electron apps and embedded browsers |
+| Gecko | Firefox and other Gecko applications |
+| Qt | Pane dividers in applications such as VLC and VirtualBox |
+| VCL | VCL and compatible controls in applications such as Total Commander and FL Studio |
+| Other sources | Recognized pointers outside these groups |
 
-- [Chromium Cursor Remap](https://windhawk.net/mods/chromium-cursor-remap) — additional cursor replacement in Chromium and Electron.
-- [Cursor Override](https://windhawk.net/mods/cursor-override) — additional cursor replacement using `.cur` and `.ani` files.
-- [Cursor Idle Fade](https://windhawk.net/mods/cursor-idle-fade) — fades standard Windows cursors after a pause by updating them system-wide.
-- [Cursor auto-hide on idle](https://windhawk.net/mods/cursor-auto-hide) — hides standard Windows cursors after a pause and restores them on movement or click.
+Drag indicators cover OLE, common controls, Chromium, Gecko, MSHTML, EdgeHTML, VCL and selected Office pointers. In Chromium and Gecko, the mod replaces the closed hand during a drag with the move indicator. The open hand stays unchanged.
 
-When multiple mods replace the same cursors in one application, the final appearance can depend on the order of the replacements. When using a mod that also changes cursor visibility, turn off **Transparency** in Cursor Scheme Extension.
+If [Chromium Cursor Remap](https://windhawk.net/mods/chromium-cursor-remap) or [Cursor Override](https://windhawk.net/mods/cursor-override) replaces the same pointer, the result can depend on which mod acts last. Turn off **Transparency** when using [Cursor Idle Fade](https://windhawk.net/mods/cursor-idle-fade) or [Cursor auto-hide on idle](https://windhawk.net/mods/cursor-auto-hide).
+
+### Limitations
+
+- The mod recognizes pointers displayed through Windows cursor APIs. Applications control scrolling behavior and keep their own drag graphics and crop handles. Some applications, including Firefox and Excel, draw stationary autoscroll markers separately.
+- Monochrome pointers that invert the background keep sharp edges, including on indicators. They stay visible below 50% transparency and disappear at 50% or higher. Changing transparency can restart an animation.
+- Repairing Location Select and Person Select requires files on a local fixed drive. If Explorer exits before restoring a pointer, the repair can persist until Windows reloads the scheme.
+- If the mod reaches a per-process limit, it shows the original pointer when it cannot create a replacement and skips added transparency when it cannot create a variant. Disabling the mod restores the application’s pointer on its next cursor update, usually when the mouse moves.
+
+**Per-process limits and cursor lifetime**
+
+Each load of the mod allows up to 128 replacements and 256 transparency variants per process. Each pool has a separate limit of 4,194,304 pixels. They share 512 animation frames beyond the first frame of each pointer.
+
+The mod reuses matching replacements when you return to a scheme or smoothing setting. As the cache fills, wide transitions use fewer intermediate levels for new pointers. The mod never rounds the active or idle level to an intermediate step. Existing variants remain usable. Handles already handed to Windows remain valid until the process exits.
 
 ## Usage
 
-Select a pointer scheme in Windows, then open the mod's **Settings**. **Applications and processes** selects the application families, and **Pointer types** selects the shapes to replace. Both must be enabled for a replacement to apply.
+### Setup
 
-| Family | Coverage |
-| --- | --- |
-| Windows | Native Windows pointers, standard controls, and Windows Forms |
-| Office | Desktop Word, Excel, PowerPoint, and classic Outlook |
-| Chromium | Chrome, Edge, Electron, and compatible embedded browsers |
-| Gecko | Firefox and compatible apps: cell selection, resizing, and vertical text |
-| Qt | Panel splitters in applications with a Qt interface |
+Choose a [pointer scheme in Windows](https://support.microsoft.com/en-us/windows/hardware/input-devices/change-mouse-settings) and open the mod’s **Settings** in Windhawk. Pointers update automatically when you switch schemes. **Applications and processes** selects the sources. One application can use several sources. **Pointer types** and **Action indicators** control individual replacements.
 
-Under **Application exclusions**, below the family switches, add one executable name or full path per row. A name matches any installation of that executable; a full path matches one location.
+> **Important.** Enable both the source and the corresponding pointer type or action. **Office** and **Gecko** are off by default.
 
-**Smoothing** has separate switches for **Autoscroll activation**, **Autoscroll arrows**, and **Selection arrows**. Autoscroll smoothing covers all eight directions.
+- Turn off an action to restore its original pointer. The **Special pointers** option uses the scheme’s move and resize arrows without extra markings. It is off by default.
+- **Smoothing** has separate switches for autoscroll activation, all eight autoscroll arrows and selection arrows.
+- Use **Application exclusions** to disable replacements and transparency, including over excluded windows. Enter one executable name or full path per row. A name covers all installations, a path covers one location. Source switches alone affect only replacements.
 
-**Transparency** sets how visible recognized system and application pointers are during mouse activity and after a pause. Use the same value for constant transparency. Mouse movement, clicks, and scrolling return the pointer to the active level. **Pointer categories** and **Application exclusions** apply to both levels. The feature is off by default. It requires the mod in the pointer's owning process and access to its window message queue.
+**Selection, page margins and action indicators in Office**
 
-## Links
+- To replace the Excel crosshair, enable **Office** and **Pointer types → Input and selection → Cell selection**. Cell selection is off by default.
+- **Page margins** works independently of resizing and selection in Word and Excel. Inward arrows hide margins and outward arrows show them.
+- **Drag sheets** covers moving and copying sheets in Excel. One diamond means a single sheet, two mean a group and a plus marks a copy.
+- Indicators show object rotation and anchors. Format Painter adds a brush to the arrow, text cursor or crosshair. With cell selection off, it uses Excel’s own crosshair when available.
 
-- [Cursor Scheme Extension on GitHub](https://github.com/CTravkin/DSN_Windhawk_Mods/tree/main/Cursor_Scheme_Extension)
-- [DSN Windhawk Mods](https://github.com/CTravkin/DSN_Windhawk_Mods/blob/main/README.md)
+### Action indicators
+
+Under **Parameters**, enable **Background** to add an opaque circle. It is off by default. The mod checks every frame and expands the canvas when needed.
+
+**Icon**, **Background** and **Outline** accept `auto`, `cursor` (main color), `cursorAccent` (pointer accent), `outline` (pointer edge), `accent` (Windows accent), `highlight` (selection color) or `#RRGGBB`. Empty and invalid entries use `auto`.
+
+**How automatic colors and contrast work**
+
+The icon uses the pointer accent, then the Working in Background accent, Windows accent or selection color, in that order. The background uses the main pointer color or white. The `cursorAccent` and `cursor` presets follow those same rules. If the edge color is unavailable, `outline` falls back to the field’s default.
+
+Below 3∶1 contrast with the icon, the background changes automatically. A circle keeps an explicit border color. An automatic border contrasts with the final background. Without a circle, the outline must contrast with the icon even when set explicitly. If the edge color is missing or needs correction, the mod picks whichever of `#FFFFFF` and `#181818` gives more contrast. Saved settings stay unchanged.
+
+### Transparency
+
+Enable **Transparency** to adjust recognized system and application pointers, including replacements. It is off by default. The mod must run in the process that owns the pointer and have access to its window message queue.
+
+- **While active** and **While idle** range from 0% (fully visible) to 100% (hidden). Set both to the same value for constant transparency.
+- **Delay** and **Transition duration** control fading after a pause. Moving the mouse, clicking or scrolling returns the pointer to the active level over the **Restore duration**.
+- Select the groups for both levels under **Pointer categories**. **Move and resize** and **Autoscroll** are off by default. The former also covers dragging, copying and creating links.
 */
 // ==/WindhawkModReadme==
 
@@ -121,12 +132,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Windows"
       $name:pt-BR: "Windows"
       $name:zh-CN: "Windows"
-      $description: "System pointers in Windows and standard interface controls"
-      $description:ru-RU: "Системные указатели Windows и стандартных элементов интерфейса"
-      $description:es-ES: "Punteros del sistema en Windows y en los controles de interfaz estándar"
-      $description:de-DE: "Systemzeiger von Windows und Standard-Bedienelementen"
-      $description:pt-BR: "Ponteiros do sistema no Windows e nos controles de interface padrão"
-      $description:zh-CN: "Windows 及标准界面控件中的系统指针"
+      $description: "Windows system pointers and standard application controls"
+      $description:ru-RU: "Системные указатели Windows и стандартных компонентов приложений"
+      $description:es-ES: "Punteros de Windows y de controles estándar"
+      $description:de-DE: "Systemzeiger von Windows und Standardkomponenten"
+      $description:pt-BR: "Ponteiros do Windows e de controles padrão"
+      $description:zh-CN: "Windows 系统和标准应用控件的指针"
     - office: false
       $name: "Office"
       $name:ru-RU: "Office"
@@ -134,12 +145,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Office"
       $name:pt-BR: "Office"
       $name:zh-CN: "Office"
-      $description: "Desktop Word, Excel, PowerPoint, and classic Outlook"
-      $description:ru-RU: "Настольные Word, Excel, PowerPoint и классический Outlook"
-      $description:es-ES: "Versiones de escritorio de Word, Excel, PowerPoint y Outlook clásico"
-      $description:de-DE: "Desktopversionen von Word, Excel, PowerPoint und das klassische Outlook"
-      $description:pt-BR: "Versões para desktop do Word, Excel, PowerPoint e Outlook clássico"
-      $description:zh-CN: "桌面版 Word、Excel、PowerPoint 和经典 Outlook"
+      $description: "Desktop Word, Excel, PowerPoint, classic Outlook and Visio, including system autoscroll and dragging"
+      $description:ru-RU: "Указатели настольных Word, Excel, PowerPoint, Outlook и Visio, включая системную автопрокрутку и перетаскивание"
+      $description:es-ES: "Word, Excel, PowerPoint, Outlook clásico y Visio de escritorio, incluidos el desplazamiento automático y el arrastre del sistema"
+      $description:de-DE: "Word, Excel, PowerPoint, klassisches Outlook und Visio auf dem Desktop, einschließlich automatischem Bildlauf und Ziehen im System"
+      $description:pt-BR: "Word, Excel, PowerPoint, Outlook clássico e Visio para desktop, incluindo rolagem automática e arraste do sistema"
+      $description:zh-CN: "桌面版 Word、Excel、PowerPoint、经典 Outlook 和 Visio 的指针，包括系统自动滚动和拖动"
     - chromium: true
       $name: "Chromium"
       $name:ru-RU: "Chromium"
@@ -147,12 +158,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Chromium"
       $name:pt-BR: "Chromium"
       $name:zh-CN: "Chromium"
-      $description: "Chrome, Edge, Electron apps, and embedded Chromium browsers"
-      $description:ru-RU: "Chrome, Edge, приложения на Electron и встроенные браузеры на Chromium"
-      $description:es-ES: "Chrome, Edge, aplicaciones Electron y navegadores Chromium integrados"
-      $description:de-DE: "Chrome, Edge, Electron-Apps und eingebettete Chromium-Browser"
-      $description:pt-BR: "Chrome, Edge, aplicativos Electron e navegadores Chromium incorporados"
-      $description:zh-CN: "Chrome、Edge、Electron 应用和嵌入式 Chromium 浏览器"
+      $description: "Chromium pointers in Chrome, Edge, Electron apps and embedded browsers"
+      $description:ru-RU: "Указатели Chromium в Chrome, Edge, приложениях на Electron и встроенных браузерах"
+      $description:es-ES: "Punteros de Chromium en Chrome, Edge, Electron y navegadores integrados"
+      $description:de-DE: "Chromium-Zeiger in Chrome, Edge, Electron-Apps und eingebetteten Browsern"
+      $description:pt-BR: "Ponteiros do Chromium no Chrome, Edge, Electron e navegadores incorporados"
+      $description:zh-CN: "Chrome、Edge、Electron 应用和嵌入式浏览器中的 Chromium 指针"
     - gecko: false
       $name: "Gecko"
       $name:ru-RU: "Gecko"
@@ -160,12 +171,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Gecko"
       $name:pt-BR: "Gecko"
       $name:zh-CN: "Gecko"
-      $description: "Firefox and other applications based on Gecko"
-      $description:ru-RU: "Firefox и другие приложения на движке Gecko"
-      $description:es-ES: "Firefox y otras aplicaciones basadas en Gecko"
-      $description:de-DE: "Firefox und andere Anwendungen auf Gecko-Basis"
-      $description:pt-BR: "Firefox e outros aplicativos baseados no Gecko"
-      $description:zh-CN: "Firefox 和其他基于 Gecko 的应用"
+      $description: "Gecko pointers in Firefox and other Gecko apps"
+      $description:ru-RU: "Указатели Gecko в Firefox и других приложениях на этом движке"
+      $description:es-ES: "Punteros de Gecko en Firefox y otras aplicaciones Gecko"
+      $description:de-DE: "Gecko-Zeiger in Firefox und weiteren Gecko-Anwendungen"
+      $description:pt-BR: "Ponteiros do Gecko no Firefox e em outros aplicativos Gecko"
+      $description:zh-CN: "Firefox 和其他 Gecko 应用中的 Gecko 指针"
     - qt: true
       $name: "Qt"
       $name:ru-RU: "Qt"
@@ -173,12 +184,38 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Qt"
       $name:pt-BR: "Qt"
       $name:zh-CN: "Qt"
-      $description: "Applications with a Qt interface, such as VLC and VirtualBox"
-      $description:ru-RU: "Приложения с интерфейсом на Qt, например VLC и VirtualBox"
-      $description:es-ES: "Aplicaciones con interfaz Qt, como VLC y VirtualBox"
-      $description:de-DE: "Anwendungen mit Qt-Oberfläche, etwa VLC und VirtualBox"
-      $description:pt-BR: "Aplicativos com interface Qt, como VLC e VirtualBox"
-      $description:zh-CN: "使用 Qt 界面的应用，例如 VLC 和 VirtualBox"
+      $description: "Qt component pointers in apps such as VLC and VirtualBox"
+      $description:ru-RU: "Указатели компонентов Qt в таких приложениях, как VLC и VirtualBox"
+      $description:es-ES: "Punteros de componentes Qt en aplicaciones como VLC y VirtualBox"
+      $description:de-DE: "Zeiger von Qt-Komponenten in Anwendungen wie VLC und VirtualBox"
+      $description:pt-BR: "Ponteiros de componentes Qt em aplicativos como VLC e VirtualBox"
+      $description:zh-CN: "VLC 和 VirtualBox 等应用中的 Qt 组件指针"
+    - vcl: true
+      $name: "VCL"
+      $name:ru-RU: "VCL"
+      $name:es-ES: "VCL"
+      $name:de-DE: "VCL"
+      $name:pt-BR: "VCL"
+      $name:zh-CN: "VCL"
+      $description: "VCL and compatible pointers in apps such as Total Commander and FL Studio"
+      $description:ru-RU: "Указатели VCL и совместимых компонентов в Total Commander, FL Studio и других приложениях"
+      $description:es-ES: "Punteros de VCL y componentes compatibles en aplicaciones como Total Commander y FL Studio"
+      $description:de-DE: "Zeiger von VCL und kompatiblen Komponenten in Anwendungen wie Total Commander und FL Studio"
+      $description:pt-BR: "Ponteiros da VCL e de componentes compatíveis em aplicativos como Total Commander e FL Studio"
+      $description:zh-CN: "Total Commander 和 FL Studio 等应用中的 VCL 及兼容组件指针"
+    - other: true
+      $name: "Other sources"
+      $name:ru-RU: "Другие источники"
+      $name:es-ES: "Otras fuentes"
+      $name:de-DE: "Andere Quellen"
+      $name:pt-BR: "Outras fontes"
+      $name:zh-CN: "其他来源"
+      $description: "Pointers outside the listed sources"
+      $description:ru-RU: "Указатели, которые не относятся ни к одному из перечисленных источников"
+      $description:es-ES: "Punteros ajenos a las fuentes anteriores"
+      $description:de-DE: "Zeiger aus anderen als den aufgeführten Quellen"
+      $description:pt-BR: "Ponteiros de fontes fora da lista"
+      $description:zh-CN: "不属于上述来源的指针"
     - excludedApplications: [""]
       $name: "Application exclusions"
       $name:ru-RU: "Исключение приложений"
@@ -198,7 +235,26 @@ Under **Application exclusions**, below the family switches, add one executable 
   $name:de-DE: "Anwendungen und Prozesse"
   $name:pt-BR: "Aplicativos e processos"
   $name:zh-CN: "应用和进程"
+  $description: "The switches select pointer sources for replacements. One app can use several sources"
+  $description:ru-RU: "Переключатели определяют источники указателей для подмен, в работе одного приложения могут использоваться курсоры из разных источников"
+  $description:es-ES: "Los interruptores seleccionan las fuentes para las sustituciones. Una aplicación puede usar varias"
+  $description:de-DE: "Die Schalter wählen Zeigerquellen für den Ersatz aus. Eine App kann mehrere Quellen verwenden"
+  $description:pt-BR: "Os controles selecionam as fontes para substituição. Um aplicativo pode usar várias fontes"
+  $description:zh-CN: "开关用于选择替换的指针来源，一个应用可使用多个来源"
 - cursors:
+    - arrow: true
+      $name: "Normal select"
+      $name:ru-RU: "Обычная стрелка"
+      $name:es-ES: "Selección normal"
+      $name:de-DE: "Normale Auswahl"
+      $name:pt-BR: "Seleção normal"
+      $name:zh-CN: "正常选择"
+      $description: "Default arrow used in applications"
+      $description:ru-RU: "Основной вид указателя при его замене в приложениях"
+      $description:es-ES: "Flecha predeterminada en las aplicaciones"
+      $description:de-DE: "Standardpfeil in Anwendungen"
+      $description:pt-BR: "Seta padrão nos aplicativos"
+      $description:zh-CN: "应用程序中的默认箭头"
     - link: true
       $name: "Hand"
       $name:ru-RU: "Рука"
@@ -206,141 +262,258 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Hand"
       $name:pt-BR: "Mão"
       $name:zh-CN: "手形"
-      $description: "Pointing hand over buttons, links, and other interactive elements"
-      $description:ru-RU: "Указательный палец над кнопками, ссылками и другими активными элементами"
-      $description:es-ES: "Mano sobre botones, enlaces y otros elementos interactivos"
-      $description:de-DE: "Handzeiger über Schaltflächen, Links und anderen interaktiven Elementen"
-      $description:pt-BR: "Mão sobre botões, links e outros elementos interativos"
-      $description:zh-CN: "按钮、链接和其他交互元素上的手形指针"
-    - resize: true
-      $name: "Resize"
-      $name:ru-RU: "Изменение размеров"
-      $name:es-ES: "Cambiar tamaño"
-      $name:de-DE: "Größe ändern"
-      $name:pt-BR: "Redimensionar"
-      $name:zh-CN: "调整大小"
-      $description: "Resize panels, rows, columns, and objects"
-      $description:ru-RU: "Изменение размеров панелей, строк, столбцов и объектов"
-      $description:es-ES: "Cambiar el tamaño de paneles, filas, columnas y objetos"
-      $description:de-DE: "Größe von Bereichen, Zeilen, Spalten und Objekten ändern"
-      $description:pt-BR: "Redimensionamento de painéis, linhas, colunas e objetos"
-      $description:zh-CN: "调整面板、行、列和对象的大小"
-    - move: true
-      $name: "Move"
-      $name:ru-RU: "Перемещение"
-      $name:es-ES: "Mover"
-      $name:de-DE: "Verschieben"
-      $name:pt-BR: "Mover"
-      $name:zh-CN: "移动"
-      $description: "Pointer for dragging cells, ranges, and objects"
-      $description:ru-RU: "Указатель при перетаскивании ячеек, диапазонов и объектов"
-      $description:es-ES: "Puntero para arrastrar celdas, rangos y objetos"
-      $description:de-DE: "Zeiger beim Ziehen von Zellen, Bereichen und Objekten"
-      $description:pt-BR: "Ponteiro ao arrastar células, intervalos e objetos"
-      $description:zh-CN: "拖动单元格、区域和对象时的指针"
-    - autoscrollOrigin: true
-      $name: "Autoscroll activation"
-      $name:ru-RU: "Включение автопрокрутки"
-      $name:es-ES: "Inicio del desplazamiento automático"
-      $name:de-DE: "Start des automatischen Scrollens"
-      $name:pt-BR: "Início da rolagem automática"
-      $name:zh-CN: "启动自动滚动"
-      $description: "Pointer after pressing the mouse wheel, before choosing a scroll direction"
-      $description:ru-RU: "Указатель после нажатия на колесико, до выбора направления прокрутки"
-      $description:es-ES: "Puntero al pulsar la rueda del mouse, antes de elegir la dirección de desplazamiento"
-      $description:de-DE: "Zeiger nach dem Drücken des Mausrads, vor der Wahl der Scrollrichtung"
-      $description:pt-BR: "Ponteiro após pressionar a roda do mouse, antes de escolher a direção da rolagem"
-      $description:zh-CN: "按下鼠标滚轮后、选择滚动方向前的指针"
-    - autoscrollArrows: true
-      $name: "Autoscroll arrows"
-      $name:ru-RU: "Стрелки автопрокрутки"
-      $name:es-ES: "Flechas de desplazamiento automático"
-      $name:de-DE: "Pfeile für automatisches Scrollen"
-      $name:pt-BR: "Setas de rolagem automática"
-      $name:zh-CN: "自动滚动箭头"
-      $description: "Arrows showing the autoscroll direction as the mouse moves away from the starting point"
-      $description:ru-RU: "Стрелки направления автопрокрутки при отведении мыши"
-      $description:es-ES: "Flechas que indican la dirección del desplazamiento automático al alejar el mouse del punto inicial"
-      $description:de-DE: "Pfeile für die automatische Scrollrichtung beim Bewegen der Maus vom Startpunkt weg"
-      $description:pt-BR: "Setas que indicam a direção da rolagem automática ao afastar o mouse do ponto inicial"
-      $description:zh-CN: "鼠标移离起点时指示自动滚动方向的箭头"
-    - selectionArrows: true
-      $name: "Selection arrows"
-      $name:ru-RU: "Стрелки выделения"
-      $name:es-ES: "Flechas de selección"
-      $name:de-DE: "Auswahlpfeile"
-      $name:pt-BR: "Setas de seleção"
-      $name:zh-CN: "选择箭头"
-      $description: "Arrows for selecting rows, columns, or the entire table"
-      $description:ru-RU: "Стрелки для выделения строк, столбцов или всей таблицы"
-      $description:es-ES: "Flechas para seleccionar filas, columnas o toda la tabla"
-      $description:de-DE: "Pfeile zur Auswahl von Zeilen, Spalten oder der gesamten Tabelle"
-      $description:pt-BR: "Setas para selecionar linhas, colunas ou a tabela inteira"
-      $description:zh-CN: "用于选择行、列或整个表格的箭头"
-    - cell: false
-      $name: "Cell selection"
-      $name:ru-RU: "Выбор ячейки"
-      $name:es-ES: "Selección de celdas"
-      $name:de-DE: "Zellauswahl"
-      $name:pt-BR: "Seleção de células"
-      $name:zh-CN: "单元格选择"
-      $description: "Cross-shaped pointer over cells and when selecting ranges"
-      $description:ru-RU: "Крестик при наведении на ячейки и выделении диапазонов"
-      $description:es-ES: "Puntero en forma de cruz sobre las celdas y al seleccionar rangos"
-      $description:de-DE: "Kreuzzeiger über Zellen und beim Auswählen von Bereichen"
-      $description:pt-BR: "Ponteiro em forma de cruz sobre células e ao selecionar intervalos"
-      $description:zh-CN: "悬停在单元格上或选择区域时的十字指针"
-    - marginSelection: true
-      $name: "Margin selection"
-      $name:ru-RU: "Выделение снаружи"
-      $name:es-ES: "Selección desde el margen"
-      $name:de-DE: "Auswahl vom Seitenrand"
-      $name:pt-BR: "Seleção pela margem"
-      $name:zh-CN: "从页边距选择"
-      $description: "Arrow for selecting text from the left page margin"
-      $description:ru-RU: "Стрелка для выделения текста при наведении на левое поле страницы"
-      $description:es-ES: "Flecha para seleccionar texto desde el margen izquierdo de la página"
-      $description:de-DE: "Pfeil zur Textauswahl vom linken Seitenrand"
-      $description:pt-BR: "Seta para selecionar texto pela margem esquerda da página"
-      $description:zh-CN: "从页面左侧边距选择文本时的箭头"
-    - verticalText: true
-      $name: "Vertical text input"
-      $name:ru-RU: "Вертикальный ввод"
-      $name:es-ES: "Entrada de texto vertical"
-      $name:de-DE: "Vertikale Texteingabe"
-      $name:pt-BR: "Entrada de texto vertical"
-      $name:zh-CN: "竖排文本输入"
-      $description: "Horizontal mouse pointer in areas with vertical text"
-      $description:ru-RU: "Горизонтальный курсор мыши в областях с вертикальным текстом"
-      $description:es-ES: "Puntero horizontal del mouse en áreas con texto vertical"
-      $description:de-DE: "Waagerechter Mauszeiger in Bereichen mit vertikalem Text"
-      $description:pt-BR: "Ponteiro horizontal do mouse em áreas com texto vertical"
-      $description:zh-CN: "竖排文本区域中的水平鼠标指针"
+      $description: "Pointing finger over links, buttons and other interactive elements"
+      $description:ru-RU: "Указательный палец над ссылками, кнопками и другими активными элементами"
+      $description:es-ES: "Dedo sobre vínculos, botones y otros elementos interactivos"
+      $description:de-DE: "Zeigefinger über Links, Schaltflächen und anderen aktiven Elementen"
+      $description:pt-BR: "Dedo sobre links, botões e outros elementos interativos"
+      $description:zh-CN: "悬停在链接、按钮等可操作元素上时显示手形"
+    - help: true
+      $name: "Help select"
+      $name:ru-RU: "Справка"
+      $name:es-ES: "Selección de Ayuda"
+      $name:de-DE: "Hilfeauswahl"
+      $name:pt-BR: "Seleção da Ajuda"
+      $name:zh-CN: "帮助选择"
+      $description: "Arrow with a question mark"
+      $description:ru-RU: "Стрелка с вопросительным знаком"
+      $description:es-ES: "Flecha con un signo de interrogación"
+      $description:de-DE: "Pfeil mit Fragezeichen"
+      $description:pt-BR: "Seta com um ponto de interrogação"
+      $description:zh-CN: "带问号的箭头"
     - unavailable: true
       $name: "Unavailable"
       $name:ru-RU: "Недоступно"
       $name:es-ES: "No disponible"
       $name:de-DE: "Nicht verfügbar"
-      $name:pt-BR: "Indisponível"
+      $name:pt-BR: "Não disponível"
       $name:zh-CN: "不可用"
-      $description: "Pointer when dragging an object to a location where it cannot be dropped"
-      $description:ru-RU: "Указатель при перетаскивании объекта в место, недоступное для размещения"
-      $description:es-ES: "Puntero al arrastrar un objeto a un lugar donde no se puede soltar"
-      $description:de-DE: "Zeiger beim Ziehen eines Objekts an eine Stelle, an der es nicht abgelegt werden kann"
-      $description:pt-BR: "Ponteiro ao arrastar um objeto para um local onde não é possível soltá-lo"
-      $description:zh-CN: "将对象拖到无法放置的位置时显示的指针"
+      $description: "Slashed circle when an action is not allowed"
+      $description:ru-RU: "Перечеркнутый круг, если действие запрещено"
+      $description:es-ES: "Círculo tachado cuando una acción no está permitida"
+      $description:de-DE: "Durchgestrichener Kreis bei unzulässigen Aktionen"
+      $description:pt-BR: "Círculo riscado quando a ação não é permitida"
+      $description:zh-CN: "操作被禁止时显示禁止符号"
+    - input:
+        - text: true
+          $name: "Text select"
+          $name:ru-RU: "Текстовый ввод"
+          $name:es-ES: "Selección de texto"
+          $name:de-DE: "Textauswahl"
+          $name:pt-BR: "Seleção de texto"
+          $name:zh-CN: "文本选择"
+          $description: "Upright and slanted pointers for horizontal and vertical text"
+          $description:ru-RU: "Обычные и наклонные указатели для горизонтального и вертикального текста"
+          $description:es-ES: "Punteros rectos e inclinados para texto horizontal y vertical"
+          $description:de-DE: "Gerade und geneigte Zeiger für horizontalen und vertikalen Text"
+          $description:pt-BR: "Ponteiros retos e inclinados para texto horizontal e vertical"
+          $description:zh-CN: "水平和垂直文本的直立与倾斜指针"
+        - pen: true
+          $name: "Handwriting"
+          $name:ru-RU: "Рукописный ввод"
+          $name:es-ES: "Escritura a mano"
+          $name:de-DE: "Handschrift"
+          $name:pt-BR: "Manuscrito"
+          $name:zh-CN: "手写"
+          $description: "Pencil for handwriting and drawing"
+          $description:ru-RU: "Карандаш для рукописного ввода и рисования"
+          $description:es-ES: "Lápiz para escribir a mano y dibujar"
+          $description:de-DE: "Stift für Handschrift und Zeichnen"
+          $description:pt-BR: "Lápis para escrever à mão e desenhar"
+          $description:zh-CN: "用于手写和绘图的铅笔"
+        - precision: true
+          $name: "Precision select"
+          $name:ru-RU: "Графическое выделение"
+          $name:es-ES: "Selección de precisión"
+          $name:de-DE: "Präzisionsauswahl"
+          $name:pt-BR: "Seleção de precisão"
+          $name:zh-CN: "精确选择"
+          $description: "Crosshair for drawing and selecting an area"
+          $description:ru-RU: "Перекрестие при рисовании и выборе области"
+          $description:es-ES: "Cruz para dibujar y seleccionar un área"
+          $description:de-DE: "Fadenkreuz zum Zeichnen und Auswählen eines Bereichs"
+          $description:pt-BR: "Mira para desenhar e selecionar uma área"
+          $description:zh-CN: "用于绘图和区域选择的十字线"
+        - marginSelection: true
+          $name: "Margin selection"
+          $name:ru-RU: "Выделение с поля"
+          $name:es-ES: "Selección desde el margen"
+          $name:de-DE: "Randauswahl"
+          $name:pt-BR: "Seleção pela margem"
+          $name:zh-CN: "页边距选择"
+          $description: "Mirrored arrow for selecting text from the left margin"
+          $description:ru-RU: "Зеркальная стрелка для выделения текста с левого поля страницы"
+          $description:es-ES: "Flecha invertida para seleccionar texto desde el margen izquierdo"
+          $description:de-DE: "Gespiegelter Pfeil zur Textauswahl am linken Seitenrand"
+          $description:pt-BR: "Seta espelhada para selecionar texto pela margem esquerda"
+          $description:zh-CN: "在左页边距选择文本时显示镜像箭头"
+        - selectionArrows: true
+          $name: "Selection arrows"
+          $name:ru-RU: "Стрелки выделения"
+          $name:es-ES: "Flechas de selección"
+          $name:de-DE: "Auswahlpfeile"
+          $name:pt-BR: "Setas de seleção"
+          $name:zh-CN: "选择箭头"
+          $description: "Arrows for selecting rows, columns or an entire table"
+          $description:ru-RU: "Стрелки для выделения строк, столбцов или всей таблицы"
+          $description:es-ES: "Flechas para seleccionar filas, columnas o toda la tabla"
+          $description:de-DE: "Pfeile zur Auswahl von Zeilen, Spalten oder der gesamten Tabelle"
+          $description:pt-BR: "Setas para selecionar linhas, colunas ou toda a tabela"
+          $description:zh-CN: "选择行、列或整个表格的箭头"
+        - cell: false
+          $name: "Cell selection"
+          $name:ru-RU: "Выбор ячейки"
+          $name:es-ES: "Selección de celdas"
+          $name:de-DE: "Zellenauswahl"
+          $name:pt-BR: "Seleção de células"
+          $name:zh-CN: "单元格选择"
+          $description: "Cross for selecting cells and ranges"
+          $description:ru-RU: "Крест при выборе ячеек и диапазонов"
+          $description:es-ES: "Cruz para seleccionar celdas y rangos"
+          $description:de-DE: "Kreuz zur Auswahl von Zellen und Bereichen"
+          $description:pt-BR: "Cruz para selecionar células e intervalos"
+          $description:zh-CN: "选择单元格和区域的十字指针"
+      $name: "Input and selection"
+      $name:ru-RU: "Ввод и выделение"
+      $name:es-ES: "Entrada y selección"
+      $name:de-DE: "Eingabe und Auswahl"
+      $name:pt-BR: "Entrada e seleção"
+      $name:zh-CN: "输入和选择"
+      $description: "Pointers for typing, drawing and selection"
+      $description:ru-RU: "Указатели для ввода текста, рисования и выделения"
+      $description:es-ES: "Punteros de escritura, dibujo y selección"
+      $description:de-DE: "Zeiger für Eingabe, Zeichnen und Auswahl"
+      $description:pt-BR: "Ponteiros para digitar, desenhar e selecionar"
+      $description:zh-CN: "用于输入、绘图和选择的指针"
+    - movement:
+        - move: true
+          $name: "Move"
+          $name:ru-RU: "Перемещение"
+          $name:es-ES: "Mover"
+          $name:de-DE: "Verschieben"
+          $name:pt-BR: "Mover"
+          $name:zh-CN: "移动"
+          $description: "Four-way arrow for dragging cells, ranges and objects"
+          $description:ru-RU: "Четырехсторонняя стрелка при перетаскивании ячеек, диапазонов и объектов"
+          $description:es-ES: "Flecha de cuatro puntas para arrastrar celdas, rangos y objetos"
+          $description:de-DE: "Vierfachpfeil zum Ziehen von Zellen, Bereichen und Objekten"
+          $description:pt-BR: "Seta de quatro pontas ao arrastar células, intervalos e objetos"
+          $description:zh-CN: "拖动单元格、区域和对象时显示四向箭头"
+        - resize: true
+          $name: "Resize"
+          $name:ru-RU: "Изменение размеров"
+          $name:es-ES: "Cambiar tamaño"
+          $name:de-DE: "Größe ändern"
+          $name:pt-BR: "Redimensionar"
+          $name:zh-CN: "调整大小"
+          $description: "Two-way arrows for resizing objects and moving guides"
+          $description:ru-RU: "Двунаправленные стрелки при изменении размеров объектов и перемещении направляющих"
+          $description:es-ES: "Flechas dobles para cambiar el tamaño de objetos y mover guías"
+          $description:de-DE: "Doppelpfeile zum Ändern der Objektgröße und Verschieben von Hilfslinien"
+          $description:pt-BR: "Setas duplas para redimensionar objetos e mover guias"
+          $description:zh-CN: "调整对象大小和移动参考线时显示双向箭头"
+        - splitters: true
+          $name: "Splitters"
+          $name:ru-RU: "Разделители"
+          $name:es-ES: "Separadores"
+          $name:de-DE: "Trennlinien"
+          $name:pt-BR: "Divisores"
+          $name:zh-CN: "分隔条"
+          $description: "Resize panes, rows and columns"
+          $description:ru-RU: "Изменение размеров панелей, строк и столбцов"
+          $description:es-ES: "Cambiar el tamaño de paneles, filas y columnas"
+          $description:de-DE: "Größe von Bereichen, Zeilen und Spalten ändern"
+          $description:pt-BR: "Redimensionamento de painéis, linhas e colunas"
+          $description:zh-CN: "调整窗格、行和列的大小"
+        - pages: true
+          $name: "Page margins"
+          $name:ru-RU: "Поля страниц"
+          $name:es-ES: "Márgenes de página"
+          $name:de-DE: "Seitenränder"
+          $name:pt-BR: "Margens da página"
+          $name:zh-CN: "页边距"
+          $description: "Arrows point inward to hide margins and outward to show them"
+          $description:ru-RU: "Стрелки внутрь для скрытия полей и наружу для их отображения"
+          $description:es-ES: "Flechas hacia dentro para ocultar márgenes y hacia fuera para mostrarlos"
+          $description:de-DE: "Pfeile nach innen zum Ausblenden und nach außen zum Einblenden der Ränder"
+          $description:pt-BR: "Setas para dentro para ocultar as margens e para fora para exibi-las"
+          $description:zh-CN: "向内箭头隐藏页边距，向外箭头显示页边距"
+        - special: false
+          $name: "Special pointers"
+          $name:ru-RU: "Специальные указатели"
+          $name:es-ES: "Punteros especiales"
+          $name:de-DE: "Spezielle Zeiger"
+          $name:pt-BR: "Ponteiros especiais"
+          $name:zh-CN: "特殊指针"
+          $description: "Application-specific arrows without extra marks"
+          $description:ru-RU: "Отображение специфичных стрелок приложений без дополнительных меток"
+          $description:es-ES: "Flechas específicas de la aplicación sin marcas adicionales"
+          $description:de-DE: "Anwendungsspezifische Pfeile ohne zusätzliche Markierungen"
+          $description:pt-BR: "Setas específicas de aplicativos sem marcas adicionais"
+          $description:zh-CN: "显示应用专用箭头，不带附加标记"
+      $name: "Move and resize"
+      $name:ru-RU: "Перемещение и изменение размеров"
+      $name:es-ES: "Mover y cambiar tamaño"
+      $name:de-DE: "Verschieben und Größenänderung"
+      $name:pt-BR: "Mover e redimensionar"
+      $name:zh-CN: "移动和调整大小"
+      $description: "Arrows for objects and layout elements"
+      $description:ru-RU: "Стрелки для работы с объектами и элементами разметки"
+      $description:es-ES: "Flechas para objetos y elementos de diseño"
+      $description:de-DE: "Pfeile für Objekte und Layoutelemente"
+      $description:pt-BR: "Setas para objetos e elementos de layout"
+      $description:zh-CN: "用于对象和布局元素的箭头"
+    - scroll:
+        - origin: true
+          $name: "Origin"
+          $name:ru-RU: "Начальная точка"
+          $name:es-ES: "Punto de inicio"
+          $name:de-DE: "Ausgangspunkt"
+          $name:pt-BR: "Ponto inicial"
+          $name:zh-CN: "起点"
+          $description: "Pointer before a scrolling direction is selected"
+          $description:ru-RU: "Указатель до выбора направления прокрутки"
+          $description:es-ES: "Puntero antes de elegir la dirección de desplazamiento"
+          $description:de-DE: "Zeiger vor Auswahl der Bildlaufrichtung"
+          $description:pt-BR: "Ponteiro antes de escolher a direção de rolagem"
+          $description:zh-CN: "选择滚动方向之前的指针"
+        - direction: true
+          $name: "Direction"
+          $name:ru-RU: "Направление"
+          $name:es-ES: "Dirección"
+          $name:de-DE: "Richtung"
+          $name:pt-BR: "Direção"
+          $name:zh-CN: "方向"
+          $description: "Arrow as the mouse moves away from the origin"
+          $description:ru-RU: "Стрелка при отведении мыши от начальной точки"
+          $description:es-ES: "Flecha al alejar el mouse del punto de inicio"
+          $description:de-DE: "Pfeil beim Bewegen der Maus vom Ausgangspunkt weg"
+          $description:pt-BR: "Seta ao afastar o mouse do ponto inicial"
+          $description:zh-CN: "鼠标离开起点时显示箭头"
+      $name: "Autoscroll"
+      $name:ru-RU: "Автопрокрутка"
+      $name:es-ES: "Desplazamiento automático"
+      $name:de-DE: "Automatischer Bildlauf"
+      $name:pt-BR: "Rolagem automática"
+      $name:zh-CN: "自动滚动"
+      $description: "Pointers after pressing the mouse wheel"
+      $description:ru-RU: "Указатели после нажатия на колесико мыши"
+      $description:es-ES: "Punteros tras pulsar la rueda del mouse"
+      $description:de-DE: "Zeiger nach dem Drücken des Mausrads"
+      $description:pt-BR: "Ponteiros após pressionar a roda do mouse"
+      $description:zh-CN: "按下鼠标滚轮后显示的指针"
   $name: "Pointer types"
-  $name:ru-RU: "Виды курсоров"
+  $name:ru-RU: "Виды указателей"
   $name:es-ES: "Tipos de puntero"
   $name:de-DE: "Zeigertypen"
   $name:pt-BR: "Tipos de ponteiro"
   $name:zh-CN: "指针类型"
-  $description: "Replace selected pointer types with pointers from the current Windows scheme"
-  $description:ru-RU: "Подмена выбранных видов курсоров на курсоры текущей схемы Windows"
-  $description:es-ES: "Sustituir los tipos de puntero seleccionados por los del esquema actual de Windows"
-  $description:de-DE: "Ausgewählte Zeigertypen durch Zeiger des aktuellen Windows-Schemas ersetzen"
-  $description:pt-BR: "Substituição dos tipos de ponteiro selecionados pelos do esquema atual do Windows"
-  $description:zh-CN: "将选定类型的指针替换为当前 Windows 方案中的指针"
+  $description: "Replace application and system pointers using the current Windows scheme"
+  $description:ru-RU: "Подмена указателей в приложениях и системе на основе текущей схемы Windows"
+  $description:es-ES: "Sustituir los punteros de aplicaciones y del sistema con el esquema actual de Windows"
+  $description:de-DE: "Anwendungs- und Systemzeiger durch das aktuelle Windows-Schema ersetzen"
+  $description:pt-BR: "Substituir ponteiros de aplicativos e do sistema pelo esquema atual do Windows"
+  $description:zh-CN: "根据当前 Windows 方案替换应用和系统指针"
 - indicators:
     - move: true
       $name: "Move"
@@ -349,12 +522,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Verschieben"
       $name:pt-BR: "Mover"
       $name:zh-CN: "移动"
-      $description: "Arrow when changing the position of an object"
-      $description:ru-RU: "Стрелка при изменении положения объекта"
-      $description:es-ES: "Flecha al cambiar la posición de un objeto"
-      $description:de-DE: "Pfeil beim Verschieben eines Objekts"
-      $description:pt-BR: "Seta ao mudar a posição de um objeto"
-      $description:zh-CN: "移动对象时显示的箭头"
+      $description: "Arrow for moving or dragging without a specified operation"
+      $description:ru-RU: "Стрелка при перемещении и перетаскивании без указания операции"
+      $description:es-ES: "Flecha al mover o arrastrar sin una operación especificada"
+      $description:de-DE: "Pfeil beim Verschieben oder Ziehen ohne festgelegte Aktion"
+      $description:pt-BR: "Seta ao mover ou arrastar sem operação definida"
+      $description:zh-CN: "移动或未指定操作的拖动箭头"
     - copy: true
       $name: "Copy"
       $name:ru-RU: "Копирование"
@@ -381,44 +554,124 @@ Under **Application exclusions**, below the family switches, add one executable 
       $description:de-DE: "Diagonaler Pfeil, wenn beim Ziehen eine Verknüpfung zum Objekt erstellt wird"
       $description:pt-BR: "Seta diagonal quando um vínculo para o objeto é criado ao arrastá-lo"
       $description:zh-CN: "拖动对象以创建链接时显示的斜箭头"
+    - sheets: true
+      $name: "Drag sheets"
+      $name:ru-RU: "Перетаскивание листов"
+      $name:es-ES: "Arrastrar hojas"
+      $name:de-DE: "Blätter ziehen"
+      $name:pt-BR: "Arrastar planilhas"
+      $name:zh-CN: "拖动工作表"
+      $description: "One diamond for a sheet, two for a group, with a plus sign when copying"
+      $description:ru-RU: "Один ромб для отдельного листа, два для группы, при копировании добавляется плюс"
+      $description:es-ES: "Un rombo para una hoja, dos para un grupo y un signo más al copiar"
+      $description:de-DE: "Eine Raute für ein Blatt, zwei für eine Gruppe, beim Kopieren mit Pluszeichen"
+      $description:pt-BR: "Um losango para uma planilha, dois para um grupo e um sinal de mais ao copiar"
+      $description:zh-CN: "单个工作表显示一个菱形，工作表组显示两个，复制时加上加号"
+    - rotate: true
+      $name: "Rotation"
+      $name:ru-RU: "Поворот"
+      $name:es-ES: "Giro"
+      $name:de-DE: "Drehung"
+      $name:pt-BR: "Rotação"
+      $name:zh-CN: "旋转"
+      $description: "Circular arrow on hover and a double arrow while rotating"
+      $description:ru-RU: "Круговая стрелка при наведении и двойная при повороте"
+      $description:es-ES: "Flecha circular al señalar y doble al girar"
+      $description:de-DE: "Kreispfeil beim Zeigen und Doppelpfeil beim Drehen"
+      $description:pt-BR: "Seta circular ao apontar e dupla ao girar"
+      $description:zh-CN: "悬停时显示环形箭头，旋转时显示双箭头"
+    - formatPainter: true
+      $name: "Format Painter"
+      $name:ru-RU: "Формат по образцу"
+      $name:es-ES: "Copiar formato"
+      $name:de-DE: "Format übertragen"
+      $name:pt-BR: "Pincel de Formatação"
+      $name:zh-CN: "格式刷"
+      $description: "Brush when copying formatting between text, cells or objects"
+      $description:ru-RU: "Кисть при переносе форматирования текста, ячеек и объектов"
+      $description:es-ES: "Pincel al copiar el formato de texto, celdas y objetos"
+      $description:de-DE: "Pinsel beim Übertragen der Formatierung von Text, Zellen und Objekten"
+      $description:pt-BR: "Pincel ao copiar a formatação de texto, células e objetos"
+      $description:zh-CN: "复制文本、单元格或对象格式时显示画笔"
+    - contextMenu: true
+      $name: "Context menu"
+      $name:ru-RU: "Контекстное меню"
+      $name:es-ES: "Menú contextual"
+      $name:de-DE: "Kontextmenü"
+      $name:pt-BR: "Menu de contexto"
+      $name:zh-CN: "上下文菜单"
+      $description: "Three bars when an application requests a context menu pointer"
+      $description:ru-RU: "Три полосы при вызове указателя контекстного меню приложением"
+      $description:es-ES: "Tres barras cuando una aplicación solicita el puntero de menú contextual"
+      $description:de-DE: "Drei Balken beim Kontextmenüzeiger einer Anwendung"
+      $description:pt-BR: "Três barras quando o aplicativo solicita o ponteiro de menu de contexto"
+      $description:zh-CN: "应用请求上下文菜单指针时显示三条横线"
+    - handHelp: true
+      $name: "Help"
+      $name:ru-RU: "Справка"
+      $name:es-ES: "Ayuda"
+      $name:de-DE: "Hilfe"
+      $name:pt-BR: "Ajuda"
+      $name:zh-CN: "帮助"
+      $description: "Question mark beside the hand pointer"
+      $description:ru-RU: "Вопросительный знак рядом с указателем в виде руки"
+      $description:es-ES: "Signo de interrogación junto al puntero de mano"
+      $description:de-DE: "Fragezeichen neben dem Handzeiger"
+      $description:pt-BR: "Ponto de interrogação ao lado do ponteiro de mão"
+      $description:zh-CN: "手形指针旁显示问号"
+    - handBlocked: true
+      $name: "Action unavailable"
+      $name:ru-RU: "Действие запрещено"
+      $name:es-ES: "Acción no permitida"
+      $name:de-DE: "Aktion nicht zulässig"
+      $name:pt-BR: "Ação não permitida"
+      $name:zh-CN: "禁止操作"
+      $description: "Prohibition symbol beside the hand pointer"
+      $description:ru-RU: "Знак запрета рядом с указателем в виде руки"
+      $description:es-ES: "Símbolo de prohibición junto al puntero de mano"
+      $description:de-DE: "Verbotszeichen neben dem Handzeiger"
+      $description:pt-BR: "Símbolo de proibição ao lado do ponteiro de mão"
+      $description:zh-CN: "手形指针旁显示禁止符号"
+    - anchor: true
+      $name: "Object anchor"
+      $name:ru-RU: "Привязка объекта"
+      $name:es-ES: "Ancla de objeto"
+      $name:de-DE: "Objektanker"
+      $name:pt-BR: "Âncora de objeto"
+      $name:zh-CN: "对象锚点"
+      $description: "Anchor when moving an object anchor to another paragraph"
+      $description:ru-RU: "Якорь при переносе привязки объекта к другому абзацу"
+      $description:es-ES: "Ancla al vincular un objeto a otro párrafo"
+      $description:de-DE: "Anker beim Verschieben einer Objektverankerung in einen anderen Absatz"
+      $description:pt-BR: "Âncora ao mover o vínculo de um objeto para outro parágrafo"
+      $description:zh-CN: "将对象锚点移到其他段落时显示锚点"
+    - disc: true
+      $name: "Compact disc"
+      $name:ru-RU: "Компакт-диск"
+      $name:es-ES: "Disco compacto"
+      $name:de-DE: "CD"
+      $name:pt-BR: "Disco compacto"
+      $name:zh-CN: "光盘"
+      $description: "Disc when accessing optical media"
+      $description:ru-RU: "Круглый диск при обращении к носителю"
+      $description:es-ES: "Disco al acceder a un medio óptico"
+      $description:de-DE: "Scheibe beim Zugriff auf optische Medien"
+      $description:pt-BR: "Disco ao acessar uma mídia óptica"
+      $description:zh-CN: "访问光学介质时显示圆盘"
     - parameters:
-        - shape: none
-          $name: "Background shape"
-          $name:ru-RU: "Форма подложки"
-          $name:es-ES: "Forma del fondo"
-          $name:de-DE: "Hintergrundform"
-          $name:pt-BR: "Forma do fundo"
-          $name:zh-CN: "底板形状"
-          $description: "Shape of the background behind the icon"
-          $description:ru-RU: "Форма подложки, на которой отображается иконка"
-          $description:es-ES: "Forma del fondo sobre el que se muestra el icono"
-          $description:de-DE: "Form des Hintergrunds, auf dem das Symbol erscheint"
-          $description:pt-BR: "Forma do fundo em que o ícone aparece"
-          $description:zh-CN: "图标所在底板的形状"
-          $options:
-          - none: "No background"
-          - square: "Square"
-          - circle: "Circle"
-          $options:ru-RU:
-          - none: "Без подложки"
-          - square: "Квадрат"
-          - circle: "Круг"
-          $options:es-ES:
-          - none: "Sin fondo"
-          - square: "Cuadrado"
-          - circle: "Círculo"
-          $options:de-DE:
-          - none: "Ohne Hintergrund"
-          - square: "Quadrat"
-          - circle: "Kreis"
-          $options:pt-BR:
-          - none: "Sem fundo"
-          - square: "Quadrado"
-          - circle: "Círculo"
-          $options:zh-CN:
-          - none: "无底板"
-          - square: "方形"
-          - circle: "圆形"
+        - backplate: false
+          $name: "Background"
+          $name:ru-RU: "Подложка"
+          $name:es-ES: "Fondo"
+          $name:de-DE: "Hintergrund"
+          $name:pt-BR: "Fundo"
+          $name:zh-CN: "底板"
+          $description: "Show the indicator on an opaque circle"
+          $description:ru-RU: "Индикатор располагается на непрозрачной круглой подложке"
+          $description:es-ES: "El indicador aparece sobre un círculo opaco"
+          $description:de-DE: "Der Indikator erscheint auf einem undurchsichtigen Kreis"
+          $description:pt-BR: "O indicador aparece sobre um círculo opaco"
+          $description:zh-CN: "在不透明的圆形底板上显示指示符"
         - color:
             - icon: auto
               $name: "Icon"
@@ -561,12 +814,12 @@ Under **Application exclusions**, below the family switches, add one executable 
   $name:de-DE: "Aktionsanzeigen"
   $name:pt-BR: "Indicadores de ação"
   $name:zh-CN: "操作指示器"
-  $description: "Icons next to the current scheme’s normal pointer that show the action being performed"
-  $description:ru-RU: "Значки рядом со стандартным указателем текущей схемы, показывающие выполняемое действие"
-  $description:es-ES: "Iconos junto al puntero normal del esquema actual que indican la acción en curso"
-  $description:de-DE: "Symbole neben dem Standardzeiger des aktuellen Schemas, die die ausgeführte Aktion anzeigen"
-  $description:pt-BR: "Ícones ao lado do ponteiro padrão do esquema atual que indicam a ação em andamento"
-  $description:zh-CN: "在当前方案的常规指针旁显示表示当前操作的图标"
+  $description: "Show action icons beside or in place of the current scheme’s pointer"
+  $description:ru-RU: "Отрисовка значков действий рядом с указателем текущей схемы или вместо него"
+  $description:es-ES: "Iconos de acción junto al puntero del esquema actual o en su lugar"
+  $description:de-DE: "Aktionssymbole neben oder anstelle des Zeigers im aktuellen Schema"
+  $description:pt-BR: "Ícones de ação ao lado do ponteiro do esquema atual ou no lugar dele"
+  $description:zh-CN: "在当前方案的指针旁显示操作图标，或用图标替代指针"
 - smoothing:
     - autoscrollOrigin: true
       $name: "Autoscroll activation"
@@ -608,12 +861,12 @@ Under **Application exclusions**, below the family switches, add one executable 
   $name:de-DE: "Transparenz"
   $name:pt-BR: "Transparência"
   $name:zh-CN: "透明度"
-  $description: "At 0% the pointer is fully visible, at 100% it is hidden"
-  $description:ru-RU: "При 0% указатель полностью виден, при 100% скрыт"
-  $description:es-ES: "Con 0 % el puntero es totalmente visible, con 100 % queda oculto"
-  $description:de-DE: "Bei 0 % ist der Zeiger vollständig sichtbar, bei 100 % ist er ausgeblendet"
-  $description:pt-BR: "Com 0%, o ponteiro fica totalmente visível, com 100%, fica oculto"
-  $description:zh-CN: "0% 时指针完全可见，100% 时隐藏"
+  $description: "At 0% the pointer is fully visible, at 100% it is hidden. Excluded applications are unaffected"
+  $description:ru-RU: "При 0% указатель полностью виден, при 100% скрыт. Настройки не применяются к исключенным приложениям"
+  $description:es-ES: "Al 0 % el puntero es visible y al 100 % se oculta. No se aplica a aplicaciones excluidas"
+  $description:de-DE: "Bei 0 % ist der Zeiger sichtbar, bei 100 % ausgeblendet. Ausgeschlossene Apps bleiben unverändert"
+  $description:pt-BR: "Com 0% o ponteiro fica visível e com 100% fica oculto. Não se aplica a aplicativos excluídos"
+  $description:zh-CN: "0% 时指针完全可见，100% 时隐藏。排除的应用不受影响"
 - transparency:
   - activePercent: 0
     $name: "While active (%)"
@@ -796,6 +1049,7 @@ Under **Application exclusions**, below the family switches, add one executable 
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <psapi.h>
 #include <windhawk_utils.h>
 
 #include <algorithm>
@@ -812,13 +1066,16 @@ Under **Application exclusions**, below the family switches, add one executable 
 #include <string>
 #include <string_view>
 #include <utility>
+#include <type_traits>
 #include <vector>
 
 namespace {
 
 enum class Role : size_t {
     Vertical, Horizontal, Move, Up, Arrow, Link, Cross, Text, ResizeNwse, ResizeNesw,
-    Unavailable, Indicator, Count,
+    Unavailable, Help, Pen, SlantedText, Pages,
+    Indicator, WordCopy, TextBrush, CellBrush, HelpHand, BlockedHand, RotateHover, RotateActive,
+    Count,
 };
 
 enum class CursorType {
@@ -835,9 +1092,19 @@ enum class CursorType {
     DragMove,
     DragCopy,
     DragLink,
+    Rotate, Brush, Menu, HandHelp, HandBlocked, Anchor, Disc,
+    Sheet, SheetGroup, SheetCopy, SheetGroupCopy,
+    Arrow, Help, Pen, Precision, Splitters, Pages, Special,
 };
+static_assert(unsigned(CursorType::Special) < 32);
+
+constexpr bool SheetAction(CursorType type) {
+    return type >= CursorType::Sheet && type <= CursorType::SheetGroupCopy;
+}
 
 constexpr uint32_t TypeBit(CursorType type) {
+    // Four identities share a single preference, never a single cache slot.
+    if (SheetAction(type)) type = CursorType::Sheet;
     return uint32_t{1} << static_cast<unsigned>(type);
 }
 
@@ -847,6 +1114,9 @@ struct CursorMapping {
     CursorType type;
     unsigned eighthTurns = 0;
     bool mirror = false;
+    // Optional clean resource from the same module as the incoming cursor.
+    WORD cleanId = 0;
+    CursorType baseType = CursorType::Move;
 };
 
 constexpr WORD kFirstAutoscrollId = 32652;
@@ -862,10 +1132,18 @@ constexpr WORD kMoveId = 32646;
 constexpr WORD kLinkId = 32649;
 constexpr int kShapeSize = 32;
 constexpr unsigned kTransparencySteps = 255;
+constexpr unsigned kRampIntervals = 32;
 constexpr unsigned kResetTransparencyStep = kTransparencySteps + 1;
 constexpr DWORD kTransparencyMessageMaxAgeMs = 250;
 constexpr unsigned kMaxTransparencyVariants = 256;
 constexpr size_t kMaxTransparencyPixels = 4 * 1024 * 1024;
+constexpr size_t kMaxReplacementPixels = 4 * 1024 * 1024;
+constexpr size_t kMaxInputAnimationPixels = 512 * 1024;
+// Four 129-step animations already cost 520 USER and 1548 GDI objects.
+// Reserve one frame per static handle and bound additional frames separately.
+constexpr size_t kMaxExtraFrames = 512;
+size_t g_extraFrames;
+size_t g_replacementPixels;
 constexpr ULONGLONG kCursorSourceProbeIntervalMs = 1000;
 constexpr size_t kRecentTransparencySources = 8;
 constexpr DWORD kTransparencyFrameMs = 10;
@@ -901,8 +1179,17 @@ constexpr PointerGroup PointerGroupForSystemId(WORD id) {
 
 constexpr PointerGroup PointerGroupForType(CursorType type) {
     switch (type) {
-    case CursorType::Unavailable:
+    case CursorType::Unavailable: case CursorType::HandBlocked: case CursorType::Disc:
         return PointerGroup::BusyAndUnavailable;
+    case CursorType::Arrow: return PointerGroup::Normal;
+    case CursorType::Help: return PointerGroup::LinksAndButtons;
+    case CursorType::Splitters: case CursorType::Pages: case CursorType::Special:
+    case CursorType::Sheet: case CursorType::SheetGroup:
+    case CursorType::SheetCopy: case CursorType::SheetGroupCopy:
+    case CursorType::Rotate: case CursorType::Anchor:
+        return PointerGroup::MoveAndResize;
+    case CursorType::Menu: case CursorType::HandHelp:
+        return PointerGroup::LinksAndButtons;
     case CursorType::DragMove: case CursorType::DragCopy: case CursorType::DragLink:
         return PointerGroup::MoveAndResize;
     case CursorType::AutoscrollOrigin: case CursorType::AutoscrollArrows:
@@ -997,8 +1284,7 @@ unsigned PointerTransparencyStep(TransparencyRamp& ramp, const PointerTransparen
     }
     // Limit cached images per transition while keeping native alpha precision
     // for small changes.
-    constexpr unsigned maxIntervals = 32;
-    const unsigned interval = (high - low + maxIntervals - 1) / maxIntervals;
+    const unsigned interval = (high - low + kRampIntervals - 1) / kRampIntervals;
     return low + ((requested - low) / interval) * interval;
 }
 
@@ -1029,9 +1315,49 @@ constexpr std::array kMappings = {
     CursorMapping{kCrossId, Role::Cross, CursorType::Cell},
     CursorMapping{kTextId, Role::Text, CursorType::VerticalText, 2},
     CursorMapping{0, Role::Unavailable, CursorType::Unavailable},
+    CursorMapping{0, Role::Arrow, CursorType::Arrow},
+    CursorMapping{0, Role::Help, CursorType::Help},
+    CursorMapping{0, Role::Pen, CursorType::Pen},
+    CursorMapping{0, Role::Cross, CursorType::Precision},
+    CursorMapping{0, Role::Text, CursorType::VerticalText},
+    CursorMapping{0, Role::SlantedText, CursorType::VerticalText},
+    CursorMapping{0, Role::SlantedText, CursorType::VerticalText, 2},
+    CursorMapping{0, Role::Up, CursorType::SelectionArrows},
+    CursorMapping{0, Role::Up, CursorType::SelectionArrows, 1},
+    CursorMapping{0, Role::Horizontal, CursorType::Splitters},
+    CursorMapping{0, Role::Vertical, CursorType::Splitters},
+    CursorMapping{0, Role::Horizontal, CursorType::Special},
+    CursorMapping{0, Role::Vertical, CursorType::Special},
+    CursorMapping{0, Role::Move, CursorType::Special},
+    // Page axes are clockwise from horizontal. The opposite half-turn
+    // changes the pair from inward to outward.
+    CursorMapping{0, Role::Pages, CursorType::Pages, 0},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 1},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 2},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 3},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 4},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 5},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 6},
+    CursorMapping{0, Role::Pages, CursorType::Pages, 7},
     CursorMapping{0, Role::Indicator, CursorType::DragMove},
     CursorMapping{0, Role::Indicator, CursorType::DragCopy},
     CursorMapping{0, Role::Indicator, CursorType::DragLink},
+    CursorMapping{0, Role::Indicator, CursorType::Sheet},
+    CursorMapping{0, Role::Indicator, CursorType::SheetGroup},
+    CursorMapping{0, Role::Indicator, CursorType::SheetCopy},
+    CursorMapping{0, Role::Indicator, CursorType::SheetGroupCopy},
+    CursorMapping{0, Role::Indicator, CursorType::Rotate},
+    CursorMapping{0, Role::Indicator, CursorType::Brush},
+    CursorMapping{0, Role::Indicator, CursorType::Anchor},
+    CursorMapping{0, Role::Indicator, CursorType::Disc},
+    CursorMapping{0, Role::Indicator, CursorType::Menu},
+    CursorMapping{0, Role::TextBrush, CursorType::Brush},
+    CursorMapping{0, Role::CellBrush, CursorType::Brush, 0, false, 257, CursorType::Cell},
+    CursorMapping{0, Role::HelpHand, CursorType::HandHelp},
+    CursorMapping{0, Role::BlockedHand, CursorType::HandBlocked},
+    CursorMapping{0, Role::RotateHover, CursorType::Rotate},
+    CursorMapping{0, Role::RotateActive, CursorType::Rotate},
+    CursorMapping{0, Role::WordCopy, CursorType::DragCopy, 0, false, 1340, CursorType::Move},
 };
 
 struct ResourceMapping {
@@ -1075,11 +1401,6 @@ constexpr std::array kChromiumCursors = {
     CursorFingerprint{0xae4a396c7f94f919, kTextId, 9, 3},
 };
 
-constexpr std::array kGeckoResources = {
-    ResourceMapping{4103, kCrossId}, ResourceMapping{4108, kHorizontalResizeId},
-    ResourceMapping{4109, kVerticalResizeId}, ResourceMapping{4110, kTextId},
-};
-
 constexpr std::array kWinFormsCursors = {
     CursorFingerprint{0x3d2b81e973cf56e9, 32658, 10, 14},
     CursorFingerprint{0xd93d0fd3350a3d65, kVerticalResizeId, 15, 15},
@@ -1106,8 +1427,19 @@ constexpr std::array kOfficeResizeCursors = {
 
 const std::array kRoleIds = {
     IDC_SIZENS, IDC_SIZEWE, IDC_SIZEALL, IDC_UPARROW, IDC_ARROW, IDC_HAND, IDC_CROSS, IDC_IBEAM,
-    IDC_SIZENWSE, IDC_SIZENESW, IDC_NO, IDC_ARROW,
+    IDC_SIZENWSE, IDC_SIZENESW, IDC_NO, IDC_HELP, MAKEINTRESOURCEW(32631), IDC_IBEAM, IDC_UPARROW,
+    IDC_ARROW, IDC_SIZEALL,
+    IDC_IBEAM, IDC_CROSS, IDC_HAND, IDC_HAND, IDC_ARROW, IDC_ARROW,
 };
+static_assert(kRoleIds.size() == size_t(Role::Count));
+
+constexpr bool IsComposite(Role role) {
+    return role >= Role::Indicator && role < Role::Count;
+}
+
+constexpr bool IsStandaloneRotation(Role role) {
+    return role == Role::RotateHover || role == Role::RotateActive;
+}
 constexpr size_t kRoleCount = static_cast<size_t>(Role::Count);
 constexpr size_t kUnknownSlot = kMappings.size();
 constexpr int kMaxSourceSize = 512;
@@ -1115,7 +1447,7 @@ constexpr int kMaxSourceSize = 512;
 consteval size_t OleTypeSlot(CursorType type) {
     size_t slot = kUnknownSlot;
     for (size_t i = 0; i < kMappings.size(); ++i) {
-        if (kMappings[i].type != type) continue;
+        if (kMappings[i].type != type || kMappings[i].cleanId) continue;
         if (slot != kUnknownSlot) return kUnknownSlot;
         slot = i;
     }
@@ -1137,6 +1469,15 @@ constexpr size_t OleSlot(WORD id) {
     return id >= 2 && id <= 7 ? kOleSlots[1 + (id - 2) % 3] : kUnknownSlot;
 }
 
+constexpr size_t MappingSlot(Role role, CursorType type, unsigned turns = 0, bool mirror = false) {
+    for (size_t i = 0; i < kMappings.size(); ++i) {
+        const auto& entry = kMappings[i];
+        if (entry.role == role && entry.type == type &&
+            entry.eighthTurns == turns && entry.mirror == mirror) return i;
+    }
+    return kUnknownSlot;
+}
+
 constexpr size_t SystemSlot(WORD id) {
     if (!id) {
         return kUnknownSlot;
@@ -1147,6 +1488,10 @@ constexpr size_t SystemSlot(WORD id) {
         }
     }
     return kUnknownSlot;
+}
+
+constexpr size_t SplitterSlot(WORD axis) {
+    return MappingSlot(axis == kVerticalResizeId ? Role::Vertical : Role::Horizontal, CursorType::Splitters);
 }
 
 constexpr size_t SelectionSlot(unsigned eighthTurns) {
@@ -1216,7 +1561,7 @@ CursorImage MakeTransparentImage(const CursorImage& original, unsigned step) {
     return image;
 }
 
-enum class IndicatorShape { None, Square, Circle };
+enum class IndicatorShape { None, Circle };
 struct IndicatorStyle {
     IndicatorShape shape = IndicatorShape::None;
     uint32_t icon = 0, background = 0, border = 0;
@@ -1257,6 +1602,7 @@ struct Replacement {
     HCURSOR cursor = nullptr;
     bool smooth = false;
     uint64_t generation = 0;
+    size_t pixels = 0;
 };
 
 struct CursorInstance {
@@ -1266,6 +1612,7 @@ struct CursorInstance {
     size_t slot;
     bool smooth;
     std::shared_ptr<const CursorSource> source;
+    ULONGLONG cleanUntil = 0;
 };
 
 struct TransparencyVariant {
@@ -1273,6 +1620,8 @@ struct TransparencyVariant {
     HCURSOR original;
     std::shared_ptr<const CursorSource> source;
     unsigned step;
+    uint8_t stride;
+    bool firstForSource;
 };
 
 struct TransparencySourceCacheEntry {
@@ -1287,6 +1636,7 @@ struct HostWindow {
     HWND root = nullptr;
     DWORD processId = 0;
     std::wstring path;
+    ULONGLONG retryAfter = 0;
 };
 
 struct CursorShape {
@@ -1358,42 +1708,50 @@ constexpr std::array kOfficeShapes = {
         0x1fc0, 0x1fc0, 0x1f80, 0x1f00, 0x1f80, 0x1dc0, 0x18e3, 0x77,
         0x3f, 0x1f, 0x3f, 0x7f, 0x7f,
     }}},
-    std::pair{SystemSlot(kHorizontalResizeId), CursorShape{17, 15, {
+    std::pair{SplitterSlot(kHorizontalResizeId), CursorShape{17, 15, {
         0x6c0, 0x6c0, 0x6c0, 0x6c0, 0x36d8, 0x76dc, 0xfefe, 0x1feff,
         0xfefe, 0x76dc, 0x36d8, 0x6c0, 0x6c0, 0x6c0, 0x6c0,
     }}},
-    std::pair{SystemSlot(kVerticalResizeId), CursorShape{15, 17, {
+    std::pair{SplitterSlot(kVerticalResizeId), CursorShape{15, 17, {
         0x80, 0x1c0, 0x3e0, 0x7f0, 0x7f0, 0x1c0, 0x7fff, 0x7fff,
         0x0, 0x7fff, 0x7fff, 0x1c0, 0x7f0, 0x7f0, 0x3e0, 0x1c0, 0x80,
     }}},
     // Worksheet headers have variants with different separator thicknesses.
-    std::pair{SystemSlot(kHorizontalResizeId), CursorShape{18, 18, {
+    std::pair{SplitterSlot(kHorizontalResizeId), CursorShape{18, 18, {
         0x780, 0x780, 0x780, 0x780, 0x780, 0x6798, 0xe79c, 0x1fffe,
         0x3ffff, 0x3ffff, 0x1fffe, 0xe79c, 0x6798, 0x780, 0x780, 0x780,
         0x780, 0x780,
     }}},
-    std::pair{SystemSlot(kVerticalResizeId), CursorShape{18, 18, {
+    std::pair{SplitterSlot(kVerticalResizeId), CursorShape{18, 18, {
         0x300, 0x780, 0xfc0, 0x1fe0, 0x1fe0, 0x780, 0x780, 0x3ffff,
         0x3ffff, 0x3ffff, 0x3ffff, 0x780, 0x780, 0x1fe0, 0x1fe0, 0xfc0,
         0x780, 0x300,
     }}},
-    std::pair{SystemSlot(kHorizontalResizeId), CursorShape{18, 18, {
+    std::pair{SplitterSlot(kHorizontalResizeId), CursorShape{18, 18, {
         0xfc0, 0xfc0, 0xfc0, 0xfc0, 0xfc0, 0x6fd8, 0xefdc, 0x1fffe,
         0x3ffff, 0x3ffff, 0x1fffe, 0xefdc, 0x6fd8, 0xfc0, 0xfc0, 0xfc0,
         0xfc0, 0xfc0,
     }}},
-    std::pair{SystemSlot(kVerticalResizeId), CursorShape{18, 18, {
+    std::pair{SplitterSlot(kVerticalResizeId), CursorShape{18, 18, {
         0x300, 0x780, 0xfc0, 0x1fe0, 0x1fe0, 0x780, 0x3ffff, 0x3ffff,
         0x3ffff, 0x3ffff, 0x3ffff, 0x3ffff, 0x780, 0x1fe0, 0x1fe0, 0xfc0,
         0x780, 0x300,
     }}},
 };
 
-enum class Target { Windows, Chromium, Gecko, Qt, Office };
+enum class Target { Windows, Chromium, Gecko, Qt, Office, Vcl, Other };
 
+enum class Gesture { None, Drag };
+
+// Keep the original handle (including unnamed cursors) and resource ID even
+// when no automatic slot exists. Named resources are addressable via the
+// original handle without retaining an unloaded module or heap-owned TLS.
 struct CursorMatch {
     size_t slot = kUnknownSlot;
-    Target target = Target::Windows;
+    Target target = Target::Other;
+    Gesture gesture = Gesture::None;
+    HCURSOR original = nullptr;
+    WORD resourceId = 0;
 };
 
 std::array<CursorShape, kLastAutoscrollId - kFirstAutoscrollId + 1> g_referenceShapes;
@@ -1523,6 +1881,79 @@ bool IsChromiumChildProcess() {
     return type && chromiumHandle;
 }
 
+// Walk only bounded UTF-16 blocks in the module's own RT_VERSION. A module
+// may be loaded as data or renamed on disk. Never reopen a path for metadata.
+struct VersionBlock {
+    std::wstring_view key, text, children;
+
+    static VersionBlock Next(std::wstring_view& rest) {
+        const auto data = std::exchange(rest, {});
+        if (data.size() < 4) return {};
+        const size_t bytes = data[0];
+        if (bytes < 8 || bytes % 2 || bytes / 2 > data.size()) return {};
+        const auto block = data.substr(0, bytes / 2);
+        const auto end = block.find(L'\0', 3);
+        if (end == block.npos) return {};
+        const auto align = [](size_t n) { return (n + 1) & ~size_t(1); };
+        const size_t offset = align(end + 1);
+        const size_t units = block[2] == 1 ? block[1] : (size_t(block[1]) + 1) / 2;
+        if (units && offset + units > block.size()) return {};
+        VersionBlock result{block.substr(3, end - 3)};
+        if (block[2] == 1 && units && !block[offset + units - 1])
+            result.text = block.substr(offset, units - 1);
+        if (align(offset + units) < block.size()) result.children = block.substr(align(offset + units));
+        if (align(block.size()) < data.size()) rest = data.substr(align(block.size()));
+        return result;
+    }
+};
+
+struct ModuleIdentity {
+    std::wstring_view original, product, company;
+
+    bool Office() const {
+        return company.starts_with(L"Microsoft") &&
+            (product.starts_with(L"Microsoft Office") || product == L"Microsoft Outlook" ||
+             product == L"Microsoft OneNote" || product == L"Office Controls" ||
+             product.starts_with(L"Microsoft 365") || product == L"Visual Basic Environment" ||
+             product == L"Microsoft Visual Basic for Applications" || product == L"Microsoft® Forms");
+    }
+
+    bool Gecko() const {
+        // Independent of the installed filename and individual cursor IDs.
+        return company.starts_with(L"Mozilla") &&
+            (HasModuleName(original, L"xul.dll") || product == L"Firefox" || product == L"Thunderbird");
+    }
+};
+
+ModuleIdentity ReadIdentity(HMODULE module) {
+    if (!module) return {};
+    auto resource = FindResourceW(module, MAKEINTRESOURCEW(1), RT_VERSION);
+    if (!resource) return {};
+    const auto length = SizeofResource(module, resource);
+    auto data = static_cast<PCWSTR>(LockResource(LoadResource(module, resource)));
+    if (!data || length < 8 || reinterpret_cast<uintptr_t>(data) % alignof(wchar_t)) return {};
+    std::wstring_view view(data, length / sizeof(wchar_t));
+    auto root = VersionBlock::Next(view);
+    if (root.key != L"VS_VERSION_INFO") return {};
+    while (!root.children.empty()) {
+        auto group = VersionBlock::Next(root.children);
+        if (group.key != L"StringFileInfo") continue;
+        while (!group.children.empty()) {
+            auto table = VersionBlock::Next(group.children);
+            ModuleIdentity result;
+            while (!table.children.empty()) {
+                const auto field = VersionBlock::Next(table.children);
+                if (field.text.find(L'\0') != field.text.npos) continue;
+                if (field.key == L"OriginalFilename") result.original = field.text;
+                if (field.key == L"ProductName") result.product = field.text;
+                if (field.key == L"CompanyName") result.company = field.text;
+            }
+            if (!result.product.empty() || !result.original.empty()) return result;
+        }
+    }
+    return {};
+}
+
 bool ObserveOffice() {
     if (g_isOffice.load(std::memory_order_relaxed)) {
         return true;
@@ -1534,7 +1965,8 @@ bool ObserveOffice() {
     }
     nextProbe = now + 250;
     // The common Office runtime can be loaded after the mod starts.
-    if (GetModuleHandleW(L"mso20win32client.dll")) {
+    static const bool officeHost = ReadIdentity(GetModuleHandleW(nullptr)).Office();
+    if (officeHost || GetModuleHandleW(L"mso20win32client.dll") || GetModuleHandleW(L"mso.dll")) {
         g_isOffice.store(true, std::memory_order_relaxed);
         return true;
     }
@@ -1755,6 +2187,16 @@ size_t FindOfficeSlot(const CursorShape& shape) {
     return kUnknownSlot;
 }
 
+uint64_t CursorPixels(const CursorImage& image) {
+    uint64_t hash = 0xcbf29ce484222325;
+    for (const auto* plane : {&image.mask, &image.color}) {
+        for (uint32_t pixel : *plane) {
+            hash = (hash ^ pixel) * 0x100000001b3;
+        }
+    }
+    return hash;
+}
+
 template <size_t N>
 size_t FindFingerprintSlot(const CursorImage& image,
                            const std::array<CursorFingerprint, N>& fingerprints) {
@@ -1767,14 +2209,11 @@ size_t FindFingerprintSlot(const CursorImage& image,
     if (std::none_of(fingerprints.begin(), fingerprints.end(), matchesHotspot)) {
         return kUnknownSlot;
     }
-    uint64_t hash = 0xcbf29ce484222325;
-    for (const auto* plane : {&image.mask, &image.color}) {
-        for (uint32_t pixel : *plane) {
-            hash = (hash ^ pixel) * 0x100000001b3;
-        }
-    }
+    const auto hash = CursorPixels(image);
     for (const auto& known : fingerprints) {
         if (known.pixels == hash && matchesHotspot(known)) {
+            if (known.systemId == kHorizontalResizeId || known.systemId == kVerticalResizeId)
+                return SplitterSlot(known.systemId);
             return SystemSlot(known.systemId);
         }
     }
@@ -1808,43 +2247,904 @@ size_t FindQtSplitterSlot(const CursorImage& image) {
     for (const auto& splitter : splitters) {
         if (splitter.size == image.width && splitter.hotX == image.hotX &&
             splitter.hotY == image.hotY && splitter.mask == mask) {
-            return SystemSlot(splitter.systemId);
+            return SplitterSlot(splitter.systemId);
         }
     }
     return kUnknownSlot;
 }
 
-BOOL CALLBACK FindChromiumPanningResource(HMODULE module, LPCWSTR, LPWSTR name, LONG_PTR data) {
-    auto& found = *reinterpret_cast<bool*>(data);
+bool OfficeResourceModule(PCWSTR path) {
+    constexpr PCWSTR names[] = {
+        L"EXCEL.EXE", L"excelcnv.exe", L"GRAPH.EXE", L"WWLIB.DLL", L"VISLIB.DLL", L"OART.DLL",
+        L"PPINTL.DLL", L"MSACCESS.EXE", L"MSQRY32.EXE", L"MSORES.DLL", L"OUTLLIBR.COMMON.DLL",
+        L"WINPROJ.EXE", L"ONINTL.DLL", L"VBE7.DLL", L"VBEUIRES.DLL", L"VVIEWER.DLL",
+        L"VVIEWRES.DLL", L"CMAX20.DLL", L"IETAG.DLL", L"MERES.DLL", L"MSCOMCTL.OCX",
+        L"MSO99LRES.DLL", L"ORGCHART.EXE", L"SGRES.DLL", L"STSLIST.DLL", L"mso20win32client.dll",
+        L"accwiz.dll", L"fm20enu.dll", L"mapir.dll",
+    };
+    for (auto name : names) if (HasModuleName(path, name)) return true;
+    return false;
+}
+
+bool OfficeShapeCandidate(PCWSTR path, WORD id) {
+    if (OfficeResourceModule(path)) return true;
+    if (HasModuleName(path, L"GrooveIntlResource.dll")) return id == 1 || id == 20;
+    if (HasModuleName(path, L"riched20.dll")) {
+        return id == 107 || id == 108 || (id >= 112 && id <= 122);
+    }
+    if (HasModuleName(path, L"mfc140.dll") || HasModuleName(path, L"mfc140u.dll")) {
+        return id == 16919 || id == 30983 || id == 30984 || id == 30987 ||
+               (id >= 30998 && id <= 31008);
+    }
+    return false;
+}
+
+size_t OfficeDragSlot(PCWSTR module, WORD id) {
+    if (id == 1360 && HasModuleName(module, L"wwlib.dll"))
+        return MappingSlot(Role::WordCopy, CursorType::DragCopy);
+    if ((id == 1020 && HasModuleName(module, L"wwlib.dll")) ||
+        (id == 269 && HasModuleName(module, L"excel.exe")) ||
+        (id == 264 && HasModuleName(module, L"graph.exe")) ||
+        (id == 10001 && HasModuleName(module, L"vislib.dll")) ||
+        (id == 2025 && HasModuleName(module, L"oart.dll"))) return OleSlot(3);
+    return kUnknownSlot;
+}
+
+// These rasters also occur in Office. Check engine provenance separately.
+size_t WebDragSlot(const CursorImage& image) {
+    if (image.width != 32 || image.height != 32 || image.hotX != 7 || image.hotY != 4)
+        return kUnknownSlot;
+    const auto hash = CursorPixels(image);
+    if (hash == 0x374a7669e46be5b1) return OleSlot(3);
+    if (hash == 0xe10e1764c91e4385) return OleSlot(4);
+    return kUnknownSlot;
+}
+
+// Browser grab and grabbing are a pair. Only the latter represents an
+// ongoing drag. Use the complete 32px resource and hotspot, never its ID.
+enum class WebHand { None, Grab, Grabbing, GeckoGrab, GeckoGrabbing };
+
+WebHand BrowserHand(const CursorImage& image) {
+    if (image.width != 32 || image.height != 32 || image.hotX != image.hotY) return WebHand::None;
+    if (image.hotX == 13) {
+        const auto pixels = CursorPixels(image);
+        if (pixels == 0x3d163551137159e7) return WebHand::Grab;
+        if (pixels == 0x83eef4e7b6af943a) return WebHand::Grabbing;
+    } else if (image.hotX == 15) {
+        const auto pixels = CursorPixels(image);
+        if (pixels == 0xa1c08baf25b1f7fb) return WebHand::GeckoGrab;
+        if (pixels == 0x2cda4f5c102a2c12) return WebHand::GeckoGrabbing;
+    }
+    return WebHand::None;
+}
+
+// Several Office programs contain a byte-identical browser cursor. Check
+// independent roles in this resource pack. For Chromium in an Office host
+// keep the stronger requirement of two panning directions.
+struct WebFamily {
+    unsigned directions = 0;
+    bool action = false;
+    bool office = false;
+    unsigned hands = 0;
+    bool complete = true;
+
+    Target Engine() const {
+        if ((hands & 12) == 12 && !(hands & 3) && !directions) return Target::Gecko;
+        if (!(hands & 12) && ((directions & (directions - 1)) ||
+            (!office && ((directions && action) || ((hands & 3) == 3 && action)))))
+            return Target::Chromium;
+        return Target::Other;
+    }
+};
+
+BOOL CALLBACK FindWebResource(HMODULE module, LPCWSTR, LPWSTR name, LONG_PTR data) {
+    auto& family = *reinterpret_cast<WebFamily*>(data);
     try {
-        const auto image = LoadResourceImage(module, name);
-        if (image) {
-            const auto slot = FindFingerprintSlot(*image, kChromiumCursors);
-            if (slot != kUnknownSlot && kMappings[slot].systemId >= kFirstAutoscrollId) {
-                found = true;
-                return FALSE;
+        if (const auto image = LoadResourceImage(module, name)) {
+            const auto hand = BrowserHand(*image);
+            if (hand != WebHand::None) {
+                family.hands |= 1u << (unsigned(hand) - 1);
+            } else {
+                const auto slot = FindFingerprintSlot(*image, kChromiumCursors);
+                if (slot != kUnknownSlot) {
+                    const auto id = kMappings[slot].systemId;
+                    if (id >= kFirstAutoscrollId && id <= kLastAutoscrollId)
+                        family.directions |= 1u << (id - kFirstAutoscrollId);
+                    else family.action = true;
+                } else if (WebDragSlot(*image) != kUnknownSlot) {
+                    family.action = true;
+                }
             }
+        } else {
+            family.complete = false;
         }
         return TRUE;
     } catch (...) {
+        family = {};
         return FALSE;
     }
 }
 
-bool HasChromiumPanningResources(PCWSTR name) {
-    // IdentifyCursor already caches recognition; no heap-owned TLS may outlive
-    // this DLL on a host UI thread.
-    bool matches = false;
-    HMODULE module = nullptr;
-    if (*name && GetModuleHandleExW(0, name, &module)) {
-        EnumResourceNamesW(module, MAKEINTRESOURCEW(12), FindChromiumPanningResource,
-                           reinterpret_cast<LONG_PTR>(&matches));
-        FreeLibrary(module);
+// Keep only the evidence from one complete scan per thread. Neither an
+// HMODULE nor a path identifies the same resources after a reload. Check
+// both the group directories and the actual cursor data on every lookup.
+struct WebResources {
+    uint64_t hash = 0xcbf29ce484222325;
+    unsigned count = 0;
+    size_t bytes = 0;
+
+    bool operator==(const WebResources&) const = default;
+
+    void Add(uint64_t value) {
+        hash = (hash ^ value) * 0x100000001b3;
     }
-    return matches;
+
+    static BOOL CALLBACK Visit(HMODULE module, LPCWSTR type, LPWSTR name, LONG_PTR data) {
+        auto& key = *reinterpret_cast<WebResources*>(data);
+        const auto resource = FindResourceW(module, name, type);
+        const DWORD size = resource ? SizeofResource(module, resource) : 0;
+        // Large or incomplete packs use the ordinary decoding path.
+        if (!size || ++key.count > 256 || size > 512 * 1024 - key.bytes) return FALSE;
+        const auto* p = static_cast<const BYTE*>(LockResource(LoadResource(module, resource)));
+        if (!p) return FALSE;
+        key.bytes += size;
+        key.Add(reinterpret_cast<uintptr_t>(type));
+        if (IS_INTRESOURCE(name)) {
+            key.Add(reinterpret_cast<uintptr_t>(name));
+        } else {
+            key.Add(0x10000);
+            for (auto c : std::wstring_view(name)) key.Add(c);
+        }
+        key.Add(size);
+        for (DWORD i = 0; i < size; ++i) key.Add(p[i]);
+        return TRUE;
+    }
+
+    bool Read(HMODULE module) {
+        return EnumResourceNamesW(module, RT_GROUP_CURSOR, Visit, reinterpret_cast<LONG_PTR>(this)) &&
+               EnumResourceNamesW(module, RT_CURSOR, Visit, reinterpret_cast<LONG_PTR>(this));
+    }
+};
+
+Target WebEngine(HMODULE module, bool office) {
+    if (!module) return Target::Other;
+    struct LastScan {
+        WebResources resources;
+        WebFamily family;
+    };
+    thread_local LastScan last;
+    WebResources resources;
+    const bool reusable = resources.Read(module);
+    if (reusable && resources == last.resources) {
+        auto family = last.family;
+        family.office = office;  // Host policy is independent of the artwork.
+        return family.Engine();
+    }
+    WebFamily family{0, false, office};
+    if (!EnumResourceNamesW(module, RT_GROUP_CURSOR, FindWebResource,
+                            reinterpret_cast<LONG_PTR>(&family))) return Target::Other;
+    if (reusable && family.complete) last = {resources, family};
+    return family.Engine();
 }
 
-CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
+// Within the approved four-resource sheet set, distinguish the two
+// silhouettes by area and move/copy by the added plus, regardless of order.
+bool AddedPlus(const CursorImage& base, const CursorImage& marked) {
+    if (base.width != marked.width || base.height != marked.height ||
+        base.hotX != marked.hotX || base.hotY != marked.hotY ||
+        !base.color.empty() || !marked.color.empty()) return false;
+    const size_t plane = size_t(base.width) * base.height;
+    if (base.mask.size() != 2 * plane || marked.mask.size() != 2 * plane) return false;
+    int left = base.width, top = base.height, right = -1, bottom = -1;
+    size_t count = 0;
+    for (size_t i = 0; i < plane; ++i) {
+        if (base.mask[i] != marked.mask[i]) return false;
+        if (base.mask[plane+i] == marked.mask[plane+i]) continue;
+        if (base.mask[i] || !base.mask[plane+i] || marked.mask[plane+i]) return false;
+        const int x = int(i % base.width), y = int(i / base.width);
+        left = (std::min)(left, x);
+        right = (std::max)(right, x);
+        top = (std::min)(top, y);
+        bottom = (std::max)(bottom, y);
+        ++count;
+    }
+    if (right - left < 2 || right - left != bottom - top || (right - left) % 2 ||
+        count != size_t(2 * (right - left) + 1)) return false;
+    const int midX = (left + right) / 2, midY = (top + bottom) / 2;
+    for (int i = 0; i <= right - left; ++i) {
+        for (auto pixel : {midY * base.width + left + i, (top + i) * base.width + midX})
+            if (base.mask[plane + pixel] == marked.mask[plane + pixel]) return false;
+    }
+    return true;
+}
+
+std::optional<WORD> MatchSheet(const std::array<CursorImage, 4>& sheet, WORD id) {
+    if (id < 272 || id > 275) return {};
+    std::array<int, 4> area{};
+    std::array<bool, 4> copy{};
+    for (unsigned i = 0; i < sheet.size(); ++i) {
+        unsigned pairs = 0;
+        for (unsigned j = 0; j < sheet.size(); ++j) {
+            if (i == j) continue;
+            if (AddedPlus(sheet[j], sheet[i])) {
+                copy[i] = true;
+                ++pairs;
+            } else if (AddedPlus(sheet[i], sheet[j])) ++pairs;
+        }
+        if (pairs != 1) return {};
+        const auto& mask = sheet[i].mask;
+        area[i] = int(std::count(mask.begin(), mask.begin() + mask.size() / 2, 0u));
+    }
+    const auto [small, large] = std::minmax_element(area.begin(), area.end());
+    if (*small == *large) return {};
+    const auto i = id - 272;
+    return WORD(272 + (area[i] == *large) + 2 * copy[i]);
+}
+
+std::optional<WORD> SheetRole(HMODULE module, WORD id) {
+    std::array<CursorImage, 4> sheet;
+    for (unsigned i = 0; i < sheet.size(); ++i) {
+        auto image = LoadResourceImage(module, MAKEINTRESOURCEW(272 + i));
+        if (!image) return {};
+        sheet[i] = std::move(*image);
+    }
+    return MatchSheet(sheet, id);
+}
+
+PCWSTR ComponentName(PCWSTR path, const ModuleIdentity& identity) {
+    if (identity.Office() && !identity.original.empty()) {
+        if (HasModuleName(identity.original, L"outllibr.dll")) return L"outllibr.common.dll";
+        if (identity.product == L"Microsoft® Forms" && HasModuleName(path, L"fm20enu.dll"))
+            return path;
+        // The converter shares Excel's original filename, but not its roles.
+        if (HasModuleName(path, L"excelcnv.exe") && HasModuleName(identity.original, L"excel.exe"))
+            return path;
+        return identity.original.data();
+    }
+    return path;
+}
+
+// Windows can report a resource mapping as U+0001 followed by its
+// tagged module handle. Never infer the originating DLL from the ID alone.
+DWORD MappedResourcePath(std::wstring_view name, wchar_t (&path)[1024]) {
+    // WOW64 also returns a 16-digit string. Reject addresses that would
+    // truncate in this process instead of aliasing an unrelated mapping.
+    if ((name.size() != 17 && name.size() != 1+2*sizeof(uintptr_t)) || name.front() != 1)
+        return 0;
+    uint64_t handle = 0;
+    for (auto c : name.substr(1)) {
+        handle <<= 4;
+        if (c >= L'0' && c <= L'9') handle |= c-L'0';
+        else if (c >= L'a' && c <= L'f') handle |= c-L'a'+10;
+        else if (c >= L'A' && c <= L'F') handle |= c-L'A'+10;
+        else return 0;
+    }
+    if (!(handle & 3) || handle > UINTPTR_MAX) return 0;
+    auto address = reinterpret_cast<void*>(uintptr_t(handle) & ~uintptr_t{3});
+    MEMORY_BASIC_INFORMATION region{};
+    if (!address || !VirtualQuery(address, &region, sizeof(region)) ||
+        region.AllocationBase != address || (region.Type != MEM_IMAGE && region.Type != MEM_MAPPED))
+        return 0;
+    const auto length = K32GetMappedFileNameW(GetCurrentProcess(), address, path, ARRAYSIZE(path));
+    return length < ARRAYSIZE(path) ? length : 0;
+}
+
+// Hold a reference for the whole lookup, including DPI retries and clean bases.
+// GetIconInfoExW can return a tagged datafile or a truncated module path.
+class CursorResource {
+    HMODULE module_ = nullptr;
+    std::wstring path_;
+
+    bool ResolvePrefix(std::wstring_view prefix) {
+        std::vector<HMODULE> modules(128);
+        DWORD bytes = 0;
+        for (;;) {
+            if (!K32EnumProcessModules(GetCurrentProcess(), modules.data(),
+                                       DWORD(modules.size() * sizeof(HMODULE)), &bytes)) return false;
+            if (bytes <= modules.size() * sizeof(HMODULE)) break;
+            if (bytes / sizeof(HMODULE) > 65536) return false;
+            modules.resize(bytes / sizeof(HMODULE));
+        }
+        std::wstring path(32768, L'\0');
+        for (size_t i = 0; i < bytes / sizeof(HMODULE); ++i) {
+            auto candidate = modules[i];
+            DWORD n = GetModuleFileNameW(candidate, path.data(), DWORD(path.size()));
+            if (n < prefix.size() || n >= path.size() ||
+                CompareStringOrdinal(prefix.data(), int(prefix.size()), path.data(),
+                                     int(prefix.size()), TRUE) != CSTR_EQUAL) continue;
+            if (module_) return false;  // An identical prefix is ambiguous even for a valid ID.
+            path_.assign(path, 0, n);
+            if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                    reinterpret_cast<PCWSTR>(candidate), &module_)) return false;
+            n = GetModuleFileNameW(module_, path.data(), DWORD(path.size()));
+            if (module_ != candidate || n != path_.size() ||
+                path_ != std::wstring_view(path.data(), n)) return false;
+        }
+        return module_ != nullptr;
+    }
+
+    bool Reopen(std::wstring_view tag) {
+        wchar_t path[1024];
+        const auto length = MappedResourcePath(tag, path);
+        const std::wstring_view device(path, length);
+        if (!device.starts_with(L"\\Device\\HarddiskVolume")) return false;
+        path_ = L"\\\\?\\GLOBALROOT";
+        path_.append(device);
+        module_ = LoadLibraryExW(path_.c_str(), nullptr,
+                                 LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!module_) return false;
+        // Check the original mapping again after the open. Never dereference a
+        // datafile handle supplied by a cursor that may outlive the mapping.
+        wchar_t current[1024];
+        const auto n = MappedResourcePath(tag, current);
+        return device == std::wstring_view(current, n);
+    }
+
+public:
+    CursorResource() = default;
+    CursorResource(const CursorResource&) = delete;
+    CursorResource& operator=(const CursorResource&) = delete;
+    ~CursorResource() { if (module_) FreeLibrary(module_); }
+
+    HMODULE module() const { return module_; }
+    PCWSTR name(const ICONINFOEXW& info) const {
+        return path_.empty() ? info.szModName : path_.c_str();
+    }
+
+    bool Resolve(const ICONINFOEXW& info, HCURSOR input) {
+        const std::wstring_view raw(info.szModName);
+        if (raw.empty()) return true;
+        if (raw.front() == 1) {
+            if (!Reopen(raw)) return false;
+        } else if (raw.size() == ARRAYSIZE(info.szModName) / sizeof(wchar_t) - 1 ||
+                   raw.size() == ARRAYSIZE(info.szModName) - 1) {
+            // Some Windows builds report only the first 129 wide characters.
+            if (!ResolvePrefix(raw)) return false;
+        } else {
+            return GetModuleHandleExW(0, info.szModName, &module_) != FALSE;
+        }
+
+        // The reported path may be stale or may now identify a different
+        // mapping. Require the original resource, pixels and hotspot to agree.
+        auto image = ReadCursor(input, false);
+        if (!image || (!info.wResID && !*info.szResName)) return false;
+        PCWSTR key = info.wResID ? MAKEINTRESOURCEW(info.wResID) : info.szResName;
+        auto copy = static_cast<HCURSOR>(LoadImageW(module_, key, IMAGE_CURSOR,
+                                                     image->width, image->height, 0));
+        if (!copy) return false;
+        struct Release { HCURSOR h; ~Release() { DestroyCursor(h); } } release{copy};
+        return ReadCursor(copy, false) == image;
+    }
+};
+
+// The built-in VCL cursors are stored as ordinals, not as the Delphi
+// identifiers crDrag etc. Only interpret that layout in a confirmed family.
+enum class VclOrdinal : WORD {
+    HandPoint = 32761, SqlWait, MultiDrag, VSplit, HSplit, Drag, NoDrop
+};
+
+// Origin axes followed by compass directions in Windows panning order.
+constexpr std::wstring_view kVclDirections[] = {
+    L"NS", L"EW", L"ALL", L"N", L"S", L"W", L"E", L"NW", L"NE", L"SW", L"SE"
+};
+static_assert(ARRAYSIZE(kVclDirections) == kLastAutoscrollId - kFirstAutoscrollId + 1);
+
+CursorMatch VclRole(WORD id, std::wstring_view name) {
+    constexpr CursorMatch drag{kUnknownSlot, Target::Vcl, Gesture::Drag};
+    constexpr CursorMatch horizontal{SplitterSlot(kHorizontalResizeId), Target::Vcl};
+    constexpr CursorMatch vertical{SplitterSlot(kVerticalResizeId), Target::Vcl};
+    constexpr CursorMatch forbidden{OleSlot(1), Target::Vcl};
+    constexpr CursorMatch link{SystemSlot(kLinkId), Target::Vcl};
+    if (id) {
+        switch (VclOrdinal(id)) {
+        case VclOrdinal::HandPoint: return link;
+        case VclOrdinal::SqlWait: return {kUnknownSlot, Target::Vcl};
+        case VclOrdinal::MultiDrag: case VclOrdinal::Drag: return drag;
+        case VclOrdinal::VSplit: return vertical;
+        case VclOrdinal::HSplit: return horizontal;
+        case VclOrdinal::NoDrop: return forbidden;
+        default: return {};
+        }
+    }
+
+    // Ignore a component namespace, never a partial word. Resource names
+    // are case insensitive. A changed theme doesn't change the action.
+    const auto separator = name.find_last_of(L"_.");
+    if (separator != name.npos) name.remove_prefix(separator + 1);
+    wchar_t token[24];
+    if (name.empty() || name.size() > ARRAYSIZE(token)) return {};
+    for (size_t i = 0; i < name.size(); ++i) {
+        auto c = name[i];
+        token[i] = c >= L'a' && c <= L'z' ? c - L'a' + L'A' : c;
+    }
+    name = {token, name.size()};
+    if (name.starts_with(L"CR")) name.remove_prefix(2);
+    if (name == L"HSPLIT" || name == L"HEADERSPLIT") return horizontal;
+    if (name == L"VSPLIT" || name == L"VERTSPLIT") return vertical;
+    if (name == L"HANDPOINT") return link;
+    if (name == L"SQLWAIT") return {kUnknownSlot, Target::Vcl};
+    if (name == L"NODROP" || name == L"DRAGNO") return forbidden;
+    if (name == L"DRAG" || name == L"MULTIDRAG") return drag;
+    if (name == L"DRAGMOVE") return {OleSlot(2), Target::Vcl};
+    if (name == L"DRAGCOPY") return {OleSlot(3), Target::Vcl};
+    if (name == L"DRAGLINK") return {OleSlot(4), Target::Vcl};
+    if (!name.starts_with(L"MOVE")) return {};
+    name.remove_prefix(4);
+    for (WORD i = 0; i < ARRAYSIZE(kVclDirections); ++i) {
+        if (name == kVclDirections[i]) return {SystemSlot(kFirstAutoscrollId + i), Target::Vcl};
+    }
+    return {};
+}
+
+// Delphi and compatible form streams start with TPF0. Check resources of
+// the cursor's own module, not frameworks loaded elsewhere in the process.
+BOOL CALLBACK FindFormStream(HMODULE module, PCWSTR type, PWSTR name, LONG_PTR data) {
+    auto res = FindResourceW(module, name, type);
+    if (!res || SizeofResource(module, res) < 4) return TRUE;
+    auto bytes = static_cast<const char*>(LockResource(LoadResource(module, res)));
+    if (!bytes || std::string_view(bytes, 4) != "TPF0") return TRUE;
+    *reinterpret_cast<bool*>(data) = true;
+    return FALSE;
+}
+
+// MOVEALL alone can mean moving objects. Require both axes and the four
+// cardinal directions in the same namespace before treating it as panning.
+bool HasPanningFamily(HMODULE module, std::wstring_view name, WORD systemId) {
+    const auto suffix = kVclDirections[systemId - kFirstAutoscrollId];
+    if (name.size() < suffix.size()) return false;
+    const auto stem = name.substr(0, name.size() - suffix.size());
+    wchar_t sibling[MAX_PATH];
+    if (stem.size() + 3 >= ARRAYSIZE(sibling)) return false;
+    stem.copy(sibling, stem.size());
+    for (std::wstring_view direction : {L"NS", L"EW", L"ALL", L"N", L"S", L"W", L"E"}) {
+        direction.copy(sibling + stem.size(), direction.size());
+        sibling[stem.size() + direction.size()] = 0;
+        if (!FindResourceW(module, sibling, RT_GROUP_CURSOR)) return false;
+    }
+    return true;
+}
+
+bool HasVclResources(HMODULE module, WORD id, PCWSTR name, size_t slot) {
+    if (!FindResourceW(module, id ? MAKEINTRESOURCEW(id) : name, RT_GROUP_CURSOR)) return false;
+    if (id) {
+        // The hand pointer is absent in older versions. A single matching
+        // ordinal in an otherwise unrelated cursor collection is insufficient.
+        for (WORD key = WORD(VclOrdinal::SqlWait); key <= WORD(VclOrdinal::NoDrop); ++key) {
+            if (!FindResourceW(module, MAKEINTRESOURCEW(key), RT_GROUP_CURSOR)) return false;
+        }
+    } else if (slot < kMappings.size()) {
+        const auto systemId = kMappings[slot].systemId;
+        if (systemId >= kFirstAutoscrollId && systemId <= kLastAutoscrollId &&
+            !HasPanningFamily(module, name, systemId)) return false;
+    }
+    if (auto marker = FindResourceW(module, L"DVCLAL", RT_RCDATA);
+        marker && SizeofResource(module, marker) == 16) return true;
+    bool found = false;
+    EnumResourceNamesExW(module, RT_RCDATA, FindFormStream, reinterpret_cast<LONG_PTR>(&found),
+                         RESOURCE_ENUM_LN, 0);
+    return found;
+}
+
+CursorMatch VclResource(const ICONINFOEXW& info, HMODULE module) {
+    if (!module) return {};
+    const auto role = VclRole(info.wResID, info.szResName);
+    if (role.target != Target::Vcl) return {};
+    return HasVclResources(module, info.wResID, info.szResName, role.slot) ? role : CursorMatch{};
+}
+
+bool IsNamedNoDrop(const ICONINFOEXW& info, bool office, PCWSTR owner) {
+    return office && !info.wResID && !_wcsicmp(info.szResName, L"IDC_NODROP") &&
+           HasModuleName(owner, L"mscomctl.ocx");
+}
+
+// Exact module/resource pairs only. Office numbers recur in unrelated files.
+CursorMatch ActionResource(PCWSTR module, WORD id, bool office) {
+    if (id == 9817 && (HasModuleName(module, L"mshtml.dll") || HasModuleName(module, L"edgehtml.dll")))
+        return {MappingSlot(Role::Indicator, CursorType::Menu), Target::Windows};
+    if (id == 1002 && HasModuleName(module, L"shell32.dll"))
+        return {MappingSlot(Role::HelpHand, CursorType::HandHelp), Target::Windows};
+    if (id == 103 && HasModuleName(module, L"explorerframe.dll"))
+        return {MappingSlot(Role::BlockedHand, CursorType::HandBlocked), Target::Windows};
+    if (id == 32663 && (HasModuleName(module, L"user32.dll") || HasModuleName(module, L"USER32")))
+        return {MappingSlot(Role::Indicator, CursorType::Disc), Target::Windows};
+    if (!office) return {};
+    if (HasModuleName(module, L"wwlib.dll")) {
+        switch (id) {
+        case 1225: return {MappingSlot(Role::Indicator, CursorType::Brush), Target::Office};
+        case 1200: return {MappingSlot(Role::TextBrush, CursorType::Brush), Target::Office};
+        case 1424: return {MappingSlot(Role::Indicator, CursorType::Rotate), Target::Office};
+        case 1330: return {MappingSlot(Role::Indicator, CursorType::Anchor), Target::Office};
+        }
+    }
+    if (id == 3868 && HasModuleName(module, L"ppintl.dll"))
+        return {MappingSlot(Role::Indicator, CursorType::Brush), Target::Office};
+    if (id >= 272 && id <= 275 && HasModuleName(module, L"excel.exe")) {
+        constexpr CursorType sheets[] = {CursorType::Sheet, CursorType::SheetGroup,
+                                        CursorType::SheetCopy, CursorType::SheetGroupCopy};
+        return {MappingSlot(Role::Indicator, sheets[id-272]), Target::Office};
+    }
+    if (id == 290 && HasModuleName(module, L"excel.exe"))
+        return {MappingSlot(Role::CellBrush, CursorType::Brush), Target::Office};
+    if (HasModuleName(module, L"oart.dll")) {
+        switch (id) {
+        case 2031: return {MappingSlot(Role::Indicator, CursorType::Rotate), Target::Office};
+        case 2032: return {MappingSlot(Role::RotateHover, CursorType::Rotate), Target::Office};
+        case 2030: return {MappingSlot(Role::RotateActive, CursorType::Rotate), Target::Office};
+        }
+    }
+    return {};
+}
+
+// Scope application resource IDs to their owner. Some numbers recur in
+// completely different tools or identify a different pointer in a sibling DLL.
+CursorMatch PointerResource(PCWSTR module, WORD id, bool office) {
+    if (!id || !*module) return {};
+    const auto common = office ? Target::Office : Target::Windows;
+    if (HasModuleName(module, L"comctl32.dll")) {
+        switch (id) {
+        case 106: case 107: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        case 108: return {SystemSlot(kLinkId), Target::Windows};
+        case 135: return {SplitterSlot(kVerticalResizeId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"explorerframe.dll")) {
+        switch (id) {
+        case 512: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"uiribbonres.dll")) {
+        switch (id) {
+        case 1005: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        case 1006: return {SplitterSlot(kVerticalResizeId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"imjptip.dll")) {
+        switch (id) {
+        case 1: return {SystemSlot(kTextId), Target::Windows};
+        case 2: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        case 3: return {SplitterSlot(kVerticalResizeId), Target::Windows};
+        case 4: return {MappingSlot(Role::Horizontal, CursorType::Special), Target::Windows};
+        case 5: return {MappingSlot(Role::Vertical, CursorType::Special), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"mshtml.dll") ||
+        HasModuleName(module, L"edgehtml.dll") ||
+        HasModuleName(module, L"webruntimemanager.dll")) {
+        switch (id) {
+        case 2025: return {SystemSlot(32654), Target::Windows};
+        case 9801: return {SystemSlot(kLinkId), Target::Windows};
+        case 9803: return {SystemSlot(kTextId), Target::Windows};
+        case 9804: return {SplitterSlot(kVerticalResizeId), Target::Windows};
+        case 9805: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        case 9806: return {SystemSlot(32656), Target::Windows};
+        case 9807: return {SystemSlot(32655), Target::Windows};
+        case 9808: return {SystemSlot(32658), Target::Windows};
+        case 9809: return {SystemSlot(32657), Target::Windows};
+        case 9810: return {SystemSlot(32662), Target::Windows};
+        case 9811: return {SystemSlot(32661), Target::Windows};
+        case 9812: return {SystemSlot(32660), Target::Windows};
+        case 9813: return {SystemSlot(32659), Target::Windows};
+        case 9814: return {SystemSlot(32653), Target::Windows};
+        case 9815: return {SystemSlot(32652), Target::Windows};
+        case 9816: return {SystemSlot(32654), Target::Windows};
+        case 9818: return {SystemSlot(kCrossId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"mshtml.dll")) {
+        switch (id) {
+        case 2008: return {SystemSlot(kArrowId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"riched20.dll")) {
+        switch (id) {
+        case 105: return {SystemSlot(kLinkId), Target::Windows};
+        case 111: return {OleSlot(1), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"riched20.dll") ||
+        HasModuleName(module, L"msftedit.dll") ||
+        HasModuleName(module, L"winuiedit.dll")) {
+        switch (id) {
+        case 106: return {MappingSlot(Role::SlantedText, CursorType::VerticalText), common};
+        case 107: return {SystemSlot(kArrowId), common};
+        case 108: return {SystemSlot(kMoveId), common};
+        case 112: return {SystemSlot(32653), common};
+        case 113: return {SystemSlot(32652), common};
+        case 114: return {SystemSlot(32654), common};
+        case 115: return {SystemSlot(32658), common};
+        case 116: return {SystemSlot(32660), common};
+        case 117: return {SystemSlot(32655), common};
+        case 118: return {SystemSlot(32659), common};
+        case 119: return {SystemSlot(32662), common};
+        case 120: return {SystemSlot(32656), common};
+        case 121: return {SystemSlot(32661), common};
+        case 122: return {SystemSlot(32657), common};
+        case 129: return {SystemSlot(kTextId), common};
+        case 130: return {MappingSlot(Role::SlantedText, CursorType::VerticalText, 2), common};
+        case 131: return {SplitterSlot(kHorizontalResizeId), common};
+        case 132: return {SplitterSlot(kVerticalResizeId), common};
+        }
+    }
+    if (id == 16919 || (id >= 30977 && id <= 31008)) {
+        constexpr PCWSTR modules[] = {
+            L"mfc40.dll", L"mfc40u.dll", L"mfc42.dll", L"mfc42u.dll",
+            L"mfc100.dll", L"mfc100u.dll", L"mfc110.dll", L"mfc110u.dll",
+            L"mfc120.dll", L"mfc120u.dll", L"mfc140.dll", L"mfc140u.dll",
+        };
+        for (auto candidate : modules) {
+            if (!HasModuleName(module,candidate)) continue;
+            switch (id) {
+            case 30977: return {MappingSlot(Role::Help, CursorType::Help), common};
+            case 30979: case 30987: return {SystemSlot(kMoveId), common};
+            case 30980: return {SplitterSlot(kHorizontalResizeId), common};
+            case 30981: return {SplitterSlot(kVerticalResizeId), common};
+            case 30982: return {OleSlot(1), common};
+            case 30983: return {SystemSlot(kNwseResizeId), common};
+            case 30984: return {SystemSlot(kNeswResizeId), common};
+            case 30985: return {SystemSlot(kVerticalResizeId), common};
+            case 30986: return {SystemSlot(kHorizontalResizeId), common};
+            case 16919: return {SystemSlot(kLinkId), common};
+            case 30998: return {SystemSlot(32659), common};
+            case 30999: return {SystemSlot(32655), common};
+            case 31000: return {SystemSlot(32660), common};
+            case 31001: return {SystemSlot(32657), common};
+            case 31002: return {SystemSlot(32654), common};
+            case 31003: return {SystemSlot(32658), common};
+            case 31004: return {SystemSlot(32661), common};
+            case 31005: return {SystemSlot(32656), common};
+            case 31006: return {SystemSlot(32662), common};
+            case 31007: return {SystemSlot(32653), common};
+            case 31008: return {SystemSlot(32652), common};
+            }
+        }
+    }
+    if (HasModuleName(module, L"cryptui.dll")) {
+        switch (id) {
+        case 104: case 4113: return {SystemSlot(kLinkId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"hhctrl.ocx")) {
+        switch (id) {
+        case 105: return {SystemSlot(kLinkId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"ieframe.dll")) {
+        switch (id) {
+        case 642: return {OleSlot(1), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"regedit.exe")) {
+        switch (id) {
+        case 100: return {SplitterSlot(kHorizontalResizeId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"mmc.exe")) {
+        switch (id) {
+        case 186: return {SystemSlot(kLinkId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"mscorsecR.dll")) {
+        switch (id) {
+        case 166: return {SystemSlot(kLinkId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"wmploc.dll")) {
+        switch (id) {
+        case 400: return {SystemSlot(kLinkId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"sysmon.ocx")) {
+        switch (id) {
+        case 1000: return {SystemSlot(kVerticalResizeId), Target::Windows};
+        case 1001: return {SystemSlot(kHorizontalResizeId), Target::Windows};
+        case 1002: return {SystemSlot(kNwseResizeId), Target::Windows};
+        case 1003: return {SystemSlot(kNeswResizeId), Target::Windows};
+        case 1004: return {SystemSlot(kMoveId), Target::Windows};
+        }
+    }
+    if (HasModuleName(module, L"itunesresources.dll")) {
+        switch (id) {
+        case 1026: return {SplitterSlot(kVerticalResizeId), Target::Other};
+        case 1029: return {SplitterSlot(kHorizontalResizeId), Target::Other};
+        case 1034: return {SystemSlot(kLinkId), Target::Other};
+        }
+    }
+    if (HasModuleName(module, L"msvbvm60.dll")) {
+        switch (id) {
+        case 1101: return {OleSlot(1), Target::Other};
+        }
+    }
+    if (!office) return {};
+    if (HasModuleName(module, L"excel.exe")) {
+        switch (id) {
+        case 259: return {MappingSlot(Role::Help, CursorType::Help), Target::Office};
+        case 265: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        case 271: return {OleSlot(1), Target::Office};
+        case 276: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        case 277: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 282: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 283: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 289: case 338: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 305: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 328: return {SystemSlot(kTextId), Target::Office};
+        case 344: return {MappingSlot(Role::Pages, CursorType::Pages, 0), Target::Office};
+        case 345: return {MappingSlot(Role::Pages, CursorType::Pages, 2), Target::Office};
+        case 346: return {MappingSlot(Role::Pages, CursorType::Pages, 3), Target::Office};
+        case 347: return {MappingSlot(Role::Pages, CursorType::Pages, 4), Target::Office};
+        case 348: return {MappingSlot(Role::Pages, CursorType::Pages, 6), Target::Office};
+        case 349: return {MappingSlot(Role::Pages, CursorType::Pages, 7), Target::Office};
+        case 350: return {MappingSlot(Role::Pages, CursorType::Pages, 1), Target::Office};
+        case 351: return {MappingSlot(Role::Pages, CursorType::Pages, 5), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"wwlib.dll")) {
+        switch (id) {
+        case 1080: case 1090: return {MappingSlot(Role::SlantedText, CursorType::VerticalText), Target::Office};
+        case 1280: case 1447: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 1370: return {SystemSlot(kTextId), Target::Office};
+        case 1423: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 1460: return {SelectionSlot(1), Target::Office};
+        case 1461: return {MappingSlot(Role::Pages, CursorType::Pages, 6), Target::Office};
+        case 1462: return {MappingSlot(Role::Pages, CursorType::Pages, 2), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"oart.dll")) {
+        switch (id) {
+        case 2014: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 2026: return {OleSlot(1), Target::Office};
+        case 2033: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 2038: return {SystemSlot(kTextId), Target::Office};
+        case 2057: return {SelectionSlot(0), Target::Office};
+        case 2060: case 2067: return {SelectionSlot(1), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"graph.exe")) {
+        switch (id) {
+        case 259: return {MappingSlot(Role::Help, CursorType::Help), Target::Office};
+        case 261: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        case 267: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 268: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 270: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 272: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 276: return {SystemSlot(kMoveId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"vislib.dll")) {
+        switch (id) {
+        case 10000: case 10041: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        case 10002: return {SystemSlot(kMoveId), Target::Office};
+        case 10003: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 10004: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 10005: return {SystemSlot(kNeswResizeId), Target::Office};
+        case 10006: return {SystemSlot(kNwseResizeId), Target::Office};
+        case 10007: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 10008: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 10030: case 10066: return {OleSlot(1), Target::Office};
+        case 10036: return {MappingSlot(Role::Horizontal, CursorType::Special), Target::Office};
+        case 10042: return {MappingSlot(Role::Help, CursorType::Help), Target::Office};
+        case 10047: case 10077: case 10078: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 10048: case 10079: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        case 10062: return {SystemSlot(kTextId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"ppintl.dll")) {
+        switch (id) {
+        case 3840: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        case 3850: return {SystemSlot(kMoveId), Target::Office};
+        case 3853: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 3854: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 3855: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 3857: return {MappingSlot(Role::Pen, CursorType::Pen), Target::Office};
+        case 3865: return {OleSlot(1), Target::Office};
+        case 3875: return {SystemSlot(kTextId), Target::Office};
+        case 3881: return {SystemSlot(kLinkId), Target::Office};
+        case 3899: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"msaccess.exe")) {
+        switch (id) {
+        case 262: return {MappingSlot(Role::Help, CursorType::Help), Target::Office};
+        case 264: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        case 265: return {MappingSlot(Role::Move, CursorType::Special), Target::Office};
+        case 267: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        case 268: return {OleSlot(1), Target::Office};
+        case 271: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        case 274: return {SystemSlot(kLinkId), Target::Office};
+        case 299: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 300: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 309: return {SystemSlot(kTextId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"winproj.exe")) {
+        switch (id) {
+        case 1: case 3: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 2: case 4: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        case 1026: return {MappingSlot(Role::Horizontal, CursorType::Special), Target::Office};
+        case 1030: case 1045: return {OleSlot(1), Target::Office};
+        case 1033: case 1043: return {SystemSlot(kMoveId), Target::Office};
+        case 1034: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 1035: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 1044: return {MappingSlot(Role::Vertical, CursorType::Special), Target::Office};
+        case 32000: return {MappingSlot(Role::Help, CursorType::Help), Target::Office};
+        case 32007: return {MappingSlot(Role::Cross, CursorType::Precision), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"onintl.dll")) {
+        switch (id) {
+        case 1002: return {SystemSlot(32654), Target::Office};
+        case 1005: return {MappingSlot(Role::SlantedText, CursorType::VerticalText), Target::Office};
+        case 1017: return {MappingSlot(Role::Text, CursorType::VerticalText), Target::Office};
+        case 1023: return {SystemSlot(32660), Target::Office};
+        case 1024: return {SystemSlot(32659), Target::Office};
+        case 1025: return {SystemSlot(32662), Target::Office};
+        case 1026: return {SystemSlot(32661), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"outllibr.common.dll")) {
+        switch (id) {
+        case 7000: case 7061: return {OleSlot(1), Target::Office};
+        case 7043: return {SystemSlot(kMoveId), Target::Office};
+        case 7044: return {SystemSlot(kVerticalResizeId), Target::Office};
+        case 7049: return {SystemSlot(kHorizontalResizeId), Target::Office};
+        case 7098: return {SystemSlot(32652), Target::Office};
+        case 7099: return {SystemSlot(32653), Target::Office};
+        case 7100: return {SystemSlot(32654), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"cmax20.dll")) {
+        switch (id) {
+        case 30000: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 30001: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        case 30002: return {SystemSlot(kMoveId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"accwiz.dll")) {
+        switch (id) {
+        case 22: return {OleSlot(1), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"fm20enu.dll")) {
+        switch (id) {
+        case 2000: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 2001: return {SplitterSlot(kVerticalResizeId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"mapir.dll")) {
+        switch (id) {
+        case 29854: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"meres.dll")) {
+        switch (id) {
+        case 5265: case 18707: return {SplitterSlot(kHorizontalResizeId), Target::Office};
+        case 8224: return {OleSlot(1), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"msqry32.exe")) {
+        switch (id) {
+        case 268: return {OleSlot(1), Target::Office};
+        case 271: return {MappingSlot(Role::Arrow, CursorType::Arrow), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"orgchart.exe")) {
+        switch (id) {
+        case 1010: return {SystemSlot(kMoveId), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"stslist.dll")) {
+        switch (id) {
+        case 266: return {OleSlot(1), Target::Office};
+        }
+    }
+    if (HasModuleName(module, L"vbe7.dll")) {
+        switch (id) {
+        case 6: return {SystemSlot(kLinkId), Target::Office};
+        }
+    }
+    return {};
+}
+
+CursorMatch ClassifyCursor(HCURSOR cursor, bool office, WORD& resourceId) {
     ICONINFOEXW info{sizeof(info)};
     if (!GetIconInfoExW(cursor, &info)) {
         return {};
@@ -1859,26 +3159,74 @@ CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
     if (info.fIcon) {
         return {};
     }
-    if (HasModuleName(info.szModName, L"USER32") ||
-        HasModuleName(info.szModName, L"user32.dll")) {
+    CursorResource resourceOwner;
+    if (!resourceOwner.Resolve(info, cursor)) return {};
+    const auto identity = ReadIdentity(resourceOwner.module());
+    const auto owner = ComponentName(resourceOwner.name(info), identity);
+    // Exact component roles have their own evidence even when common Office
+    // libraries have not loaded. This does not change the host's OLE context.
+    const bool ownOffice = identity.Office();
+    const bool component = OfficeResourceModule(owner) || HasModuleName(owner, L"GrooveIntlResource.dll");
+    const bool officeRules = ownOffice || (office && !component);
+    resourceId = info.wResID;
+    if (ownOffice && resourceId == 21 && HasModuleName(owner, L"GrooveIntlResource.dll"))
+        return {kUnknownSlot, Target::Office};
+    if (ownOffice && resourceId >= 272 && resourceId <= 275 && HasModuleName(owner, L"excel.exe")) {
+        const auto role = SheetRole(resourceOwner.module(), resourceId);
+        return role ? ActionResource(owner, *role, true) : CursorMatch{kUnknownSlot, Target::Office};
+    }
+    if (IsNamedNoDrop(info, officeRules, owner)) return {OleSlot(1), Target::Office};
+    const auto action = ActionResource(owner, resourceId, officeRules);
+    if (action.slot != kUnknownSlot) return action;
+    const auto pointer = PointerResource(owner,resourceId,officeRules);
+    if (pointer.slot != kUnknownSlot) return pointer;
+    // A scheme file can erase the USER32 name. Compare only the system handle.
+    if (!resourceId && cursor == LoadCursorW(nullptr, MAKEINTRESOURCEW(32663)))
+        return {MappingSlot(Role::Indicator, CursorType::Disc), Target::Windows};
+    if (HasModuleName(owner, L"USER32") ||
+        HasModuleName(owner, L"user32.dll")) {
         // Native move and resize handles already use the active Windows scheme.
         return info.wResID >= kFirstAutoscrollId && info.wResID <= kLastAutoscrollId
             ? CursorMatch{SystemSlot(info.wResID), office ? Target::Office : Target::Windows}
-            : CursorMatch{};
+            : CursorMatch{kUnknownSlot, Target::Windows};
     }
-    if (HasModuleName(info.szModName, L"ole32.dll")) {
+    if (HasModuleName(owner, L"ole32.dll")) {
         return {OleSlot(info.wResID), office ? Target::Office : Target::Windows};
     }
-    if (HasModuleName(info.szModName, L"comctl32.dll")) {
+    if (HasModuleName(owner, L"comctl32.dll")) {
+        if (info.wResID == 104 || info.wResID == 105) {
+            return {OleSlot(info.wResID == 104 ? 3 : 2), Target::Windows};
+        }
         return {ResourceSlot(info.wResID, kCommonControlsResources),
                 office ? Target::Office : Target::Windows};
     }
-    const bool named = *info.szModName;
-    const bool gecko = HasModuleName(info.szModName, L"xul.dll");
-    const size_t geckoSlot = gecko ? ResourceSlot(info.wResID, kGeckoResources) : kUnknownSlot;
-    if (gecko && geckoSlot == kUnknownSlot) {
-        return {};
+    if (HasModuleName(owner, L"mshtml.dll") || HasModuleName(owner, L"edgehtml.dll")) {
+        return {info.wResID == 9819 ? OleSlot(3) : info.wResID == 9820 ? OleSlot(4) : kUnknownSlot,
+                Target::Windows};
     }
+    if (officeRules) {
+        const auto drag = OfficeDragSlot(owner, info.wResID);
+        if (drag != kUnknownSlot) return {drag, Target::Office};
+    }
+    const auto vcl = VclResource(info, resourceOwner.module());
+    if (vcl.target == Target::Vcl) return vcl;
+    const bool named = *owner;
+    std::optional<Target> browser;
+    if (identity.Gecko()) browser = Target::Gecko;
+    const auto engine = [&] {
+        if (!browser) browser = WebEngine(resourceOwner.module(), office);
+        return *browser;
+    };
+    const auto fallback = [&]() -> CursorMatch {
+        if (ownOffice) return {kUnknownSlot, Target::Office};
+        // If the current image is not a known web cursor and a complete
+        // VCL family is present, do not decode every unrelated resource.
+        // A positive web candidate always gets its own engine check before this fallback.
+        if (named && !browser && HasVclResources(resourceOwner.module(),
+                WORD(VclOrdinal::SqlWait), L"", kUnknownSlot)) return {};
+        if (named && engine() != Target::Other) return {kUnknownSlot, *browser};
+        return {};
+    };
     const bool qtCandidate = !named && bitmaps.hbmColor &&
         (info.xHotspot == 11 || info.xHotspot == 16 || info.xHotspot == 22);
     const bool winForms = !named &&
@@ -1888,10 +3236,19 @@ CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
     }
 
     const auto findSlot = [&](const CursorImage& image) -> CursorMatch {
-        const auto chromiumSlot = named ? FindFingerprintSlot(image, kChromiumCursors)
-                                        : kUnknownSlot;
-        if (gecko) {
-            return {chromiumSlot == geckoSlot ? geckoSlot : kUnknownSlot, Target::Gecko};
+        if (named && !ownOffice) {
+            const auto drag = WebDragSlot(image);
+            const auto role = drag != kUnknownSlot ? drag : FindFingerprintSlot(image, kChromiumCursors);
+            const auto hand = BrowserHand(image);
+            if (role != kUnknownSlot || hand != WebHand::None) {
+                const auto target = engine();
+                if (target == Target::Gecko || target == Target::Chromium) {
+                    if ((target == Target::Gecko && hand == WebHand::GeckoGrabbing) ||
+                        (target == Target::Chromium && hand == WebHand::Grabbing))
+                        return {kUnknownSlot, target, Gesture::Drag};
+                    return {role, target};
+                }
+            }
         }
         if (qtCandidate) {
             const auto qtSlot = FindQtSplitterSlot(image);
@@ -1905,20 +3262,17 @@ CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
                 return {formsSlot, Target::Windows};
             }
         }
-        if (chromiumSlot != kUnknownSlot &&
-            (!office || HasChromiumPanningResources(info.szModName))) {
-            return {chromiumSlot, Target::Chromium};
-        }
-        if (office) {
+        if (officeRules && OfficeShapeCandidate(owner, info.wResID)) {
             const auto slot = FindFingerprintSlot(image, kOfficeResizeCursors);
-            return {slot != kUnknownSlot ? slot : FindOfficeSlot(MakeShape(image)), Target::Office};
+            const auto found = slot != kUnknownSlot ? slot : FindOfficeSlot(MakeShape(image));
+            if (found != kUnknownSlot) return {found, Target::Office};
         }
-        return {};
+        return fallback();
     };
     const auto image = ReadCursorBitmaps(cursor, bitmaps, false, kShapeSize * 2);
     if (image) {
         const auto match = findSlot(*image);
-        if (match.slot != kUnknownSlot ||
+        if (match.slot != kUnknownSlot || match.gesture == Gesture::Drag ||
             (!office && image->width == kShapeSize && image->height == kShapeSize)) {
             return match;
         }
@@ -1926,21 +3280,17 @@ CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
 
     // A DPI-specific copy can differ from the original resource's 32px raster.
     PCWSTR name = info.wResID ? MAKEINTRESOURCEW(info.wResID) : info.szResName;
-    HMODULE module = nullptr;
-    if (!named || (!info.wResID && !*name) ||
-        !GetModuleHandleExW(0, info.szModName, &module)) {
-        return {};
-    }
+    if (!resourceOwner.module() || (!info.wResID && !*name)) return fallback();
+    const auto resource = LoadResourceImage(resourceOwner.module(), name);
+    return resource ? findSlot(*resource) : fallback();
+}
 
-    std::optional<CursorImage> resource;
-    try {
-        resource = LoadResourceImage(module, name);
-    } catch (...) {
-        FreeLibrary(module);
-        throw;
-    }
-    FreeLibrary(module);
-    return resource ? findSlot(*resource) : CursorMatch{};
+CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
+    WORD id = 0;
+    auto match = ClassifyCursor(cursor, office, id);
+    match.original = cursor;
+    match.resourceId = id;
+    return match;
 }
 
 CursorMatch IdentifyCursor(HCURSOR cursor) {
@@ -1949,19 +3299,32 @@ CursorMatch IdentifyCursor(HCURSOR cursor) {
     }
 
     struct Lookup {
-        HCURSOR cursor = nullptr;
         CursorMatch match;
         bool office = false;
+        ULONGLONG nextProbe = 0;
     };
-    // Bounded per GUI thread. Normal mouse movement usually hits the same slot.
+    // A short MRU list keeps the same 32 slots and has no collision cases.
+    // CursorMatch already carries its input handle. Hits do not renew the
+    // deadline, so a recycled value cannot stay classified indefinitely.
     thread_local std::array<Lookup, 32> entries;
-    const uintptr_t key = reinterpret_cast<uintptr_t>(cursor);
-    auto& entry = entries[(key ^ (key >> 16)) % entries.size()];
     const bool office = ObserveOffice();
-    if (entry.cursor != cursor || entry.office != office) {
-        entry = {cursor, ReadResourceSlot(cursor, office), office};
+    const auto now = GetTickCount64();
+    auto entry = entries.begin();
+    for (; entry != entries.end() && entry->match.original; ++entry) {
+        if (entry->match.original == cursor) break;
     }
-    return entry.match;
+    if (entry == entries.end() || entry->match.original != cursor ||
+        entry->office != office || now >= entry->nextProbe) {
+        const auto match = ReadResourceSlot(cursor, office);
+        if (entry == entries.end()) --entry;
+        *entry = {match, office, now + kCursorSourceProbeIntervalMs};
+    }
+    if (entry != entries.begin()) {
+        const auto newest = *entry;
+        std::move_backward(entries.begin(), entry, entry + 1);
+        entries.front() = newest;
+    }
+    return entries.front().match;
 }
 
 uint32_t SampleSmooth(const CursorImage& source, double centerX, double centerY,
@@ -2335,13 +3698,11 @@ IndicatorColor ParseIndicatorColor(std::wstring_view text) {
 }
 
 IndicatorSettings ReadIndicatorSettings() {
-    auto shape = WindhawkUtils::StringSetting::make(L"indicators.parameters.shape");
     auto icon = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.icon");
     auto background = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.background");
     auto outline = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.outline");
-    const std::wstring_view value(shape.get());
-    return {value == L"square" ? IndicatorShape::Square :
-            value == L"circle" ? IndicatorShape::Circle : IndicatorShape::None,
+    return {Wh_GetIntSetting(L"indicators.parameters.backplate")
+                ? IndicatorShape::Circle : IndicatorShape::None,
             ParseIndicatorColor(icon.get()), ParseIndicatorColor(background.get()),
             ParseIndicatorColor(outline.get())};
 }
@@ -2366,6 +3727,7 @@ uint32_t ContrastPaper(uint32_t icon) {
 
 // Ignore translucent shadows and edges. Give flat areas more weight than the outline.
 std::optional<uint32_t> PointerColor(const CursorImage& image, bool accent) {
+    if (!image.colorHasAlpha) return std::nullopt;
     struct Bin { unsigned weight, r, g, b; };
     std::array<Bin, 512> bins{};
     const int w = image.width;
@@ -2556,137 +3918,173 @@ IndicatorStyle ResolveIndicator(const CursorImage& image, const IndicatorSetting
     return style;
 }
 
-// All three actions share one footprint so toggling Ctrl or Shift never moves the badge.
-constexpr double kIndicatorCorner = 4.;
-struct IndicatorBox { int x, y, size, shiftUp; };
-
-IndicatorBox LocateIndicator(const CursorImage& image) {
-    const int w = image.width, h = image.height, n = std::min(w, h);
-    if (n < 16) return {};
-    int size = int(std::lround(n * .5));
-    // Keep straight stems aligned with the pixel grid, including 150% scaling.
-    if ((size ^ int(std::lround(n / 16.))) & 1) ++size;
-
-    // Work toward the side opposite the hotspot, including left-handed arrows.
-    const bool mirror = image.hotX * 2 >= w;
-    const int hotX = mirror ? w-1-image.hotX : image.hotX;
-    int left = w, right = 0, top = h, bottom = 0, empty = h;
-    std::vector<int> edge(h);
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const int i = y*w + (mirror ? w-1-x : x);
-            const unsigned alpha = image.colorHasAlpha ? image.color[i] >> 24 :
-                (!(image.mask[i] & 0xFFFFFF) || (image.color[i] & 0xFFFFFF) ? 255 : 0);
-            if (!alpha) continue;
-            empty = std::min(empty, y);
-            if (alpha < 96) continue;
-            edge[y] = x+1;
-            left = std::min(left, x);
-            right = std::max(right, x+1);
-            top = std::min(top, y);
-            bottom = y+1;
-        }
-    }
-    if (!right) return {};
-
-    // Reuse transparent top rows only when the badge fits beside the arrow.
-    // This keeps oversized pointers from switching corners as the size changes.
-    const int extra = right+size <= w ? std::min(empty, image.hotY) : 0;
-    const double gap = 1.5 * n / 32.;
-    const double radius = size * kIndicatorCorner / 16.;
-    const double outer = radius + gap;
-    const double diagonal = (left + right - top - bottom) * .5;
-    IndicatorBox best{};
-    double cost = 1e30;
-    for (int y = 0; y <= h-size+extra; ++y) {
-        // The rounded square bounds all shapes. Expand its radius by the
-        // target gap and solve for the nearest clear X at this height.
-        double limit = 0;
-        for (int j = top; j < bottom; ++j) {
-            if (!edge[j]) continue;
-            const double v = std::max(0., std::max(y-j-1, j-y-size) + radius);
-            if (v < outer)
-                limit = std::max(limit, edge[j]-radius + std::sqrt(outer*outer-v*v));
-        }
-        const double desired = y + diagonal;
-        int x = std::min(w-size, int(std::lround(std::max(limit, desired))));
-        if (hotX >= x && hotX < x+size && image.hotY >= y && image.hotY < y+size) {
-            if (hotX+size >= w) continue;
-            x = hotX+1;
-        }
-        const double overlap = std::max(0., limit-x-gap);
-        const double score = std::abs(limit-desired) + (w+h)*overlap;
-        if (score < cost) {
-            const int shift = std::max(0, y+size-h);
-            best = {mirror ? w-size-x : x, y-shift, size, shift};
-            cost = score;
-        }
-    }
-    return best;
-}
-
 double RoundBox(double x, double y, double w, double h, double radius) {
     const double u = std::abs(x)-w+radius, v = std::abs(y)-h+radius;
     if (u <= 0 || v <= 0) return std::max(u,v)-radius;
     return std::sqrt(u*u+v*v)-radius;
 }
 
-double IndicatorGlyph(CursorType action, double x, double y, double stroke, bool circle) {
-    const auto line = [](double x, double y, double start, double end) {
-        const double p = std::clamp((x-y)*.5, start, end);
-        x -= p;
-        y += p;
-        return std::sqrt(x*x+y*y);
-    };
-    const double radius = std::min(.8, stroke);
-    if (action == CursorType::DragCopy) {
-        return RoundBox(std::max(std::abs(x),std::abs(y)),
-                        std::min(std::abs(x),std::abs(y)), 5, stroke, radius);
-    }
-    if (action == CursorType::DragLink) {
-        return std::min({line(x,y,circle ? -3.18 : -3.58,3)-stroke,
-                         RoundBox(x-.5,y+3,3.5,stroke,radius),
-                         RoundBox(x-3,y+.5,stroke,3.5,radius)});
-    }
-    return std::min(RoundBox(x+.48,y,4.52,stroke,radius),
-                    line(x,std::abs(y)-3.74,.06,3.74)-stroke);
+double Segment(double x, double y, double a, double b, double c, double d) {
+    const double u = c-a, v = d-b;
+    x -= a;
+    y -= b;
+    const double t = std::clamp((x*u+y*v)/(u*u+v*v), 0., 1.);
+    return std::hypot(x-t*u, y-t*v);
 }
 
-std::optional<CursorImage> DrawIndicator(const CursorImage& base, CursorType action,
-                                         const IndicatorStyle& style) {
-    const auto box = LocateIndicator(base);
-    if (!box.size) return std::nullopt;
-    auto result = base;
-    if (box.shiftUp) {
-        // Move only empty rows below the arrow. Keep every pixel relative to the click.
-        const int offset = box.shiftUp * base.width;
-        std::rotate(result.color.begin(), result.color.begin()+offset, result.color.end());
-        std::rotate(result.mask.begin(), result.mask.begin()+offset, result.mask.end());
-        result.hotY -= box.shiftUp;
+struct RotationGlyph {
+    static constexpr double tipX = 4.75, tipY = -1, center = (tipX-tipY)*.5;
+    const double radius = center*std::sqrt(2.);
+    double endX = 0, endY = 0;
+
+    static double Head(double x, double y) {
+        const double u = tipX-x, v = tipY-y;
+        const double a = std::max(u,v);
+        return std::hypot(std::min(u,v), a < 0 ? a : std::max(0., a-2.5));
     }
-    const bool circle = style.shape == IndicatorShape::Circle;
-    const double scale = 16. / box.size;
-    const double stroke = std::round(box.size / 8.) * .5 * scale;
-    // Integrate coverage in straight BGRA. Only the badge is rasterized.
+
+    explicit RotationGlyph(double stroke) {
+        // Find the circular endpoint with a 1.6-unit gap to the arrowhead.
+        double lo = 0, hi = 1.5707963267948966;
+        for (int i = 0; i < 40; ++i) {
+            const double angle = (lo+hi)*.5;
+            endX = radius*std::cos(angle);
+            endY = radius*std::sin(angle);
+            if (Head(endX,endY)-2*stroke < 1.6) lo = angle;
+            else hi = angle;
+        }
+    }
+
+    double Distance(double x, double y, bool active) const {
+        auto tip = [](double u, double v) {
+            return std::min(Head(u,v), Segment(u,v,center,-center,tipX,tipY));
+        };
+        double d = tip(x,y);
+        if (active) d = std::min(d, tip(-x,-y));
+        if (active && x < 0) { x = -x; y = -y; }
+        const bool gap = x >= 0 && x+y > 0 && y*endX < x*endY;
+        return std::min(d, gap ? std::min(std::hypot(x-endX,y-endY), std::hypot(x-center,y+center))
+                               : std::abs(std::hypot(x,y)-radius));
+    }
+};
+
+double HelpGlyph(double x, double y, double s) {
+    constexpr double q = .7071067811865475, r = 2.5;
+    const double end = 5-1.2-2*s;
+    // At intermediate scales rounding can consume the whole straight stem.
+    // Shorten the fillet just enough to retain the 1.2-unit gap above the dot.
+    const double fillet = std::clamp(end/(1/q-1)-r, 0., 1.);
+    const double start = std::min(end, (r+fillet)*(1/q-1));
+    double d = std::min(std::hypot(x,y-5), std::hypot(x,y-std::clamp(y,start,end)));
+    const double b = y+r;
+    if (b <= 0 || (x >= 0 && b <= x)) {
+        d = std::min(d, std::abs(std::hypot(x,b)-r));
+    } else {
+        d = std::min(d, std::hypot(x+r,b));
+    }
+    d = std::min(d, Segment(x,y,r*q,r*q-r,fillet*(1-q),start-fillet*q));
+    if (x <= fillet && y <= start && x-fillet <= y-start)
+        d = std::min(d, std::abs(std::hypot(x-fillet,y-start)-fillet));
+    return d-s;
+}
+
+double SheetGlyph(double x, double y, double stroke, bool group, bool copy) {
+    constexpr double slope = 5./6.5;
+    x = std::abs(x);
+    auto diamond = [x](double y) {
+        y = std::abs(y);
+        const double d = Segment(x,y,0,5,6.5,0);
+        return y+slope*x > 5 ? d : -d;
+    };
+    const double front = group ? y+2 : y;
+    double d = diamond(front);
+    if (group) {
+        const double gap = 1.65-(slope*x+front-5)/std::sqrt(1+slope*slope);
+        d = std::min(d, std::max(diamond(y-2),gap));
+    }
+    if (!copy) return d;
+    const double a = std::abs(front);
+    return std::max(d, -RoundBox(std::max(x,a),std::min(x,a),3,stroke,stroke));
+}
+
+// Signed distances in the 16-unit glyph grid. End caps are half the actual
+// rounded stroke width. Neither the grid nor the stroke depends on the plate.
+double IndicatorGlyph(CursorType action, double x, double y, double stroke) {
+    const double a = std::abs(x), b = std::abs(y);
+    switch (action) {
+    case CursorType::Sheet: case CursorType::SheetGroup:
+    case CursorType::SheetCopy: case CursorType::SheetGroupCopy:
+        return SheetGlyph(x,y,stroke,action == CursorType::SheetGroup || action == CursorType::SheetGroupCopy,
+                          action == CursorType::SheetCopy || action == CursorType::SheetGroupCopy);
+    case CursorType::Brush: {
+        const double u = std::abs(x+y)*.7071067811865475, v = (y-x)*.7071067811865475;
+        const double bar = -.25-stroke, bristles = v-.95-1.5*stroke;
+        return std::min({Segment(u,v,0,-5.5+stroke,0,bar)-stroke,
+                         RoundBox(u,v-bar,3,stroke,v < bar ? stroke : 0),
+                         RoundBox(u,bristles,3,1.5*stroke,bristles > 0 ? stroke : 0)});
+    }
+    case CursorType::Menu: return RoundBox(x,std::min(b,std::abs(b-2*stroke-1.2)),4,stroke,stroke);
+    case CursorType::HandHelp: return HelpGlyph(x,y,stroke);
+    case CursorType::HandBlocked:
+        return std::min(std::abs(std::hypot(x,y)-5), Segment(x,y,-3.54,-3.54,3.54,3.54))-1;
+    case CursorType::Disc: return std::abs(std::hypot(x,y)-3.5)-2;
+    case CursorType::Anchor:
+        return std::min({std::abs(std::hypot(x,y+3)-(1+stroke))-stroke,
+                         RoundBox(x,y-1.5,stroke,3.5,0), Segment(a,y,0,5,4,2)-stroke});
+    default: break;
+    }
+    const double corner = std::min(.8, stroke);
+    if (action == CursorType::DragCopy) {
+        return RoundBox(std::max(std::abs(x),std::abs(y)),
+                        std::min(std::abs(x),std::abs(y)), 5, stroke, stroke);
+    }
+    if (action == CursorType::DragLink) {
+        return std::min({Segment(x,y,3,-3,-3.18,3.18)-stroke,
+                         RoundBox(x-.5,y+3,3.5,stroke,x<.5 ? stroke : corner),
+                         RoundBox(x-3,y+.5,stroke,3.5,y>-.5 ? stroke : corner)});
+    }
+    return std::min(RoundBox(x+.48,y,4.52,stroke,x<0 ? stroke : corner),
+                    Segment(x,std::abs(y),3.74,0,.06,3.68)-stroke);
+}
+
+struct Badge {
+    int size;
+    std::vector<uint32_t> pixels;
+};
+
+Badge RasterBadge(int grid, CursorType action, const IndicatorStyle& style,
+                  Role role = Role::Indicator) {
+    const bool plate = style.shape == IndicatorShape::Circle;
+    // Keep the glyph on the same pixel grid in both modes. The 27-unit
+    // circle at grid 24 has two half-covered edges on a 28-pixel canvas.
+    const int size = grid + (plate ? 2*int(std::ceil(grid/16.)) : 0);
+    Badge badge{size, std::vector<uint32_t>(size*size)};
+    const double scale = 16. / grid;
+    const double stroke = std::round(grid / 8.) * .5 * scale;
+    std::optional<RotationGlyph> rotation;
+    if (action == CursorType::Rotate) rotation.emplace(stroke);
     constexpr int samples = 4, total = samples*samples;
-    for (int v = 0; v < box.size; ++v) {
-        for (int u = 0; u < box.size; ++u) {
+    for (int v = 0; v < size; ++v) {
+        for (int u = 0; u < size; ++u) {
             unsigned r = 0, g = 0, b = 0, coverage = 0;
             for (int j = 0; j < samples; ++j) {
                 for (int i = 0; i < samples; ++i) {
-                    const double x = (u+(i+.5)/samples)*scale-8;
-                    const double y = (v+(j+.5)/samples)*scale-8;
-                    const double d = IndicatorGlyph(action,x,y,stroke,circle);
+                    const double x = (u+(i+.5)/samples-size*.5)*scale;
+                    const double y = (v+(j+.5)/samples-size*.5)*scale;
+                    const double d = rotation
+                        ? rotation->Distance(x,y,role == Role::RotateActive)-stroke
+                        : IndicatorGlyph(action,x,y,stroke);
                     uint32_t color = style.icon;
                     if (d > 0) {
-                        if (style.shape == IndicatorShape::None) {
-                            if (d > .8) continue;
+                        if (!plate) {
+                            // Leave the optical disc's 3-unit aperture open.
+                            if (d > .8 || (action == CursorType::Disc && std::hypot(x,y) < 1.5))
+                                continue;
                             color = style.border;
                         } else {
-                            const double edge = circle ? std::sqrt(x*x+y*y)-8
-                                                       : RoundBox(x,y,8,8,kIndicatorCorner);
+                            const double edge = std::hypot(x,y)-9;
                             if (edge > 0) continue;
-                            color = edge <= -.75 ? style.background : style.border;
+                            color = edge <= -.5 ? style.background : style.border;
                         }
                     }
                     r += (color >> 16) & 255;
@@ -2695,35 +4093,354 @@ std::optional<CursorImage> DrawIndicator(const CursorImage& base, CursorType act
                     ++coverage;
                 }
             }
-            if (!coverage) continue;
-            const auto index = (box.y+v)*base.width + box.x+u;
-            const auto old = result.color[index];
-            if (!base.colorHasAlpha) {
-                // Preserve AND/XOR inversion outside the badge. Partial opacity
-                // cannot be mixed with XOR in a native Win32 cursor.
-                if (coverage*2 < total) continue;
-                result.color[index] = (r/coverage << 16) | (g/coverage << 8) | (b/coverage);
-                result.mask[index] = 0;
-                continue;
+            if (coverage) {
+                badge.pixels[v*size+u] = ((coverage*255+total/2)/total << 24) |
+                    (r/coverage << 16) | (g/coverage << 8) | (b/coverage);
             }
-            const auto remaining = (total-coverage)*(old >> 24);
-            const auto alpha = coverage*255 + remaining;
-            const auto channel = [&](unsigned value, int shift) {
-                return ((value*255 + remaining*((old >> shift)&255) + alpha/2) / alpha) << shift;
-            };
-            result.color[index] = ((alpha+total/2)/total << 24) |
-                                  channel(r,16) | channel(g,8) | channel(b,0);
-            result.mask[index] = 0;
         }
+    }
+    return badge;
+}
+
+enum class BaseLayout { Arrow, Hand, Centered };
+
+BaseLayout LayoutFor(Role role) {
+    if (role == Role::Indicator) return BaseLayout::Arrow;
+    if (role == Role::HelpHand || role == Role::BlockedHand) return BaseLayout::Hand;
+    return BaseLayout::Centered;
+}
+struct Span {
+    int left = 10000, right = -10000;
+    void include(int x) {
+        left = std::min(left, x);
+        right = std::max(right, x);
+    }
+};
+struct Footprint {
+    explicit Footprint(int size = 0) : rows(size), painted(size) {}
+    std::vector<Span> rows, painted;
+    Span x, y;  // All painted samples, including the soft edges below alpha 96.
+};
+
+void AddContour(Footprint& footprint, const Badge& badge) {
+    for (int y = 0; y < badge.size; ++y) {
+        for (int x = 0; x < badge.size; ++x) {
+            const auto alpha = badge.pixels[y*badge.size+x] >> 24;
+            if (alpha >= 96) footprint.rows[y].include(x);
+            if (alpha) {
+                footprint.painted[y].include(x);
+                footprint.x.include(x);
+                footprint.y.include(y);
+            }
+        }
+    }
+}
+
+// Accessed under the replacement lock. Cache only row extents, independent
+// of theme colors, modifiers, the active source and its transparency.
+const Footprint& DragContour(int grid) {
+    static std::array<Footprint, kMaxSourceSize/2+1> contours;
+    auto& rows = contours[grid];
+    if (rows.rows.empty()) {
+        Footprint combined(grid);
+        for (auto type : {CursorType::DragCopy, CursorType::DragMove, CursorType::DragLink})
+            AddContour(combined, RasterBadge(grid, type, {}));
+        rows = std::move(combined);
+    }
+    return rows;
+}
+
+struct BadgePosition { int x, y; }; // top left relative to the click
+std::optional<BadgePosition> LocateIndicator(const CursorSource& source, BaseLayout layout,
+                                             const Footprint& contour, double scale) {
+    constexpr int origin = kMaxSourceSize;
+    std::array<Span, 2*origin> rows;
+    Span horizontal, vertical;
+    for (const auto& frame : source.frames) {
+        const auto& im = frame.image;
+        if (im.width > origin || im.height > origin ||
+            unsigned(im.hotX) >= unsigned(im.width) || unsigned(im.hotY) >= unsigned(im.height) ||
+            im.color.size() != size_t(im.width)*im.height || im.mask.size() < im.color.size())
+            return std::nullopt;
+        for (int y = 0; y < im.height; ++y) {
+            for (int x = 0; x < im.width; ++x) {
+                const int i = y*im.width+x;
+                if (im.colorHasAlpha ? im.color[i] >> 24 < 96 :
+                    (im.mask[i] & 0xffffff) && !(im.color[i] & 0xffffff)) continue;
+                horizontal.include(x-im.hotX);
+                vertical.include(y-im.hotY);
+                rows[origin+y-im.hotY].include(x-im.hotX);
+            }
+        }
+    }
+    if (vertical.left > vertical.right) return std::nullopt;
+    const bool mirror = layout != BaseLayout::Centered && horizontal.left+horizontal.right < 0;
+    const int size = int(contour.rows.size());
+    const double cx = (horizontal.left+horizontal.right)*.5*(mirror ? -1 : 1);
+    const double cy = (vertical.left+vertical.right)*.5;
+    const double half = (size-1)*.5;
+    const double gap = 1.5*scale;
+    const int radius = int(std::ceil(3*scale));
+    // Rightmost allowed obstacle in each row, dilated by the Euclidean gap.
+    // The hand protects the fingertip; only the palm may overlap the badge.
+    std::vector<int> edge(2*(origin+radius+size), -10000);
+    const int offset = int(edge.size()/2);
+    for (int row = vertical.left; row <= vertical.right; ++row) {
+        const auto& span = rows[origin+row];
+        if (span.left > span.right || (layout == BaseLayout::Hand && row > cy)) continue;
+        const int right = mirror ? -span.left : span.right;
+        for (int dy = 0; dy <= int(std::ceil(gap)); ++dy) {
+            const double y = std::max(0, dy-1);
+            const int x = right+1+int(std::ceil(std::sqrt(gap*gap-y*y)));
+            for (int sign : {-1,1}) {
+                auto& limit = edge[offset+row+sign*dy];
+                limit = std::max(limit, x);
+            }
+        }
+    }
+    // Intersect the usable canvas in hotspot coordinates across all frames.
+    int minX = -origin, maxX = origin, minY = -origin, maxY = origin;
+    for (const auto& frame : source.frames) {
+        const auto& im = frame.image;
+        minX = std::max(minX, -im.hotX-contour.x.left);
+        maxX = std::min(maxX, im.width-1-im.hotX-contour.x.right);
+        minY = std::max(minY, -im.hotY-contour.y.left);
+        maxY = std::min(maxY, im.height-1-im.hotY-contour.y.right);
+    }
+    if (mirror) {
+        std::swap(minX, maxX);
+        minX = 1-size-minX;
+        maxX = 1-size-maxX;
+    }
+    BadgePosition best{};
+    double score = 1e12;
+    const int end = std::max(vertical.right+int(std::ceil(gap)), radius)+1;
+    const int start = int(std::ceil(cy-half));
+    for (int y = std::min(start, minY); y <= end; ++y) {
+        const double dy = y+half-cy;
+        int x = int(std::ceil(cx-half));
+        if (layout == BaseLayout::Hand)
+            x = std::max(x, int(std::round(std::max(horizontal.right,-horizontal.left)-half)));
+        for (int i = 0; i < size; ++i) {
+            // Protect the click even from a faint antialiased fringe.
+            const auto& ink = contour.painted[i];
+            if (std::abs(y+i) <= radius && ink.left <= ink.right) {
+                const int first = mirror ? size-1-ink.right : ink.left;
+                const int safe = 1+int(std::sqrt(radius*radius-(y+i)*(y+i)));
+                x = std::max(x, safe-first);
+            }
+            if (contour.rows[i].left > contour.rows[i].right) continue;
+            const int first = mirror ? size-1-contour.rows[i].right : contour.rows[i].left;
+            x = std::max(x, edge[offset+y+i]-first);
+        }
+        const bool fits = y >= minY && y <= maxY && std::max(x,minX) <= maxX;
+        // Use the upper side only if the lower side would need extra space.
+        if (y < start && !fits) continue;
+        const int preferred = int(std::round(cx+dy-half));
+        x = fits ? std::clamp(preferred, std::max(x,minX), maxX) : std::max(x,preferred);
+        const double dx = x+half-cx;
+        const double cost = (!fits ? 1e9 : y < start ? 1e8 : 0) + dx*dx + dy*dy + 2*(dx-dy)*(dx-dy);
+        if (cost < score) {
+            best = {mirror ? 1-size-x : x, y};
+            score = cost;
+        }
+    }
+    return best;
+}
+
+void PaintBadge(CursorImage& out, const Badge& badge, BadgePosition pos) {
+    for (int y = 0; y < badge.size; ++y) {
+        for (int x = 0; x < badge.size; ++x) {
+            const auto pixel = badge.pixels[y*badge.size+x];
+            const auto a = pixel >> 24;
+            if (!a) continue;
+            const int i = (pos.y+out.hotY+y)*out.width+pos.x+out.hotX+x;
+            if (!out.colorHasAlpha) {
+                if (a < 128) continue;
+                out.color[i] = pixel & 0xffffff;
+            } else {
+                const auto old = out.color[i];
+                const auto remaining = (255-a)*(old >> 24);
+                const auto alpha = a*255 + remaining;
+                const auto channel = [&](int shift) {
+                    return ((a*255*((pixel >> shift)&255) + remaining*((old >> shift)&255)
+                             + alpha/2) / alpha) << shift;
+                };
+                out.color[i] = ((alpha+127)/255 << 24) | channel(16) | channel(8) | channel(0);
+            }
+            out.mask[i] = 0;
+        }
+    }
+}
+
+CursorSource ComposeIndicator(const CursorSource& source, CursorType action, BaseLayout layout) {
+    if (source.frames.empty()) return {};
+    const auto& first = source.frames.front().image;
+    const int grid = (std::min(first.width, first.height)+1)/2;
+    if (grid < 8 || grid > kMaxSourceSize/2) return {};
+    const auto badge = RasterBadge(grid, action, source.indicator);
+    const bool shared = layout == BaseLayout::Arrow && source.indicator.shape == IndicatorShape::None &&
+        (action == CursorType::DragCopy || action == CursorType::DragMove || action == CursorType::DragLink);
+    Footprint rows(badge.size);
+    // Ctrl only cuts a plus out of the front sheet. Measure the solid
+    // silhouette in both modes, including the antialiased outer border.
+    if (action == CursorType::SheetCopy || action == CursorType::SheetGroupCopy) {
+        AddContour(rows, RasterBadge(grid, action == CursorType::SheetCopy ? CursorType::Sheet
+                                       : CursorType::SheetGroup, source.indicator));
+    } else if (!shared) {
+        AddContour(rows, badge);
+    }
+    const auto& bounds = shared ? DragContour(grid) : rows;
+    const auto pos = LocateIndicator(source, layout, bounds, grid/16.);
+    if (!pos) return {};
+
+    // Pad only where needed. The click and each frame's artwork move together.
+    CursorSource result;
+    size_t pixels = 0;
+    for (const auto& frame : source.frames) {
+        const auto& base = frame.image;
+        const int dx = std::max(0, -base.hotX-pos->x-bounds.x.left);
+        const int dy = std::max(0, -base.hotY-pos->y-bounds.y.left);
+        CursorImage out;
+        out.width = dx+std::max(base.width, base.hotX+pos->x+bounds.x.right+1);
+        out.height = dy+std::max(base.height, base.hotY+pos->y+bounds.y.right+1);
+        const int limit = source.frames.size() > 1 ? 256 : kMaxSourceSize;
+        pixels += size_t(out.width)*out.height;
+        if (out.width > limit || out.height > limit || pixels > kMaxReplacementPixels) return {};
+        out.hotX = base.hotX+dx;
+        out.hotY = base.hotY+dy;
+        out.colorHasAlpha = base.colorHasAlpha;
+        out.mask.assign(out.width*out.height, 0xffffff);
+        out.color.resize(out.mask.size());
+        for (int y = 0; y < base.height; ++y) {
+            const int at = (y+dy)*out.width+dx;
+            std::copy_n(base.color.begin()+y*base.width, base.width, out.color.begin()+at);
+            std::copy_n(base.mask.begin()+y*base.width, base.width, out.mask.begin()+at);
+        }
+        PaintBadge(out, badge, *pos);
+        result.frames.push_back({std::move(out), frame.duration});
     }
     return result;
 }
 
+// Keep the insertion point fixed while shearing the I-beam by one pixel
+// per five rows. Move complete rows, including both planes of XOR cursors.
+CursorImage SlantText(const CursorImage& image, unsigned turns) {
+    auto offset = [&](int y) { return int(std::round((image.hotY-y)*.2)); };
+    const int left = -offset(image.height-1);
+    CursorImage out{image.width+left+offset(0),image.height,image.hotX+left,image.hotY};
+    const int plane = out.width*out.height;
+    const bool mono = image.color.empty();
+    out.mask.assign(plane,0xffffff);
+    if (mono) out.mask.resize(plane*2);
+    else out.color.resize(plane);
+    out.colorHasAlpha = image.colorHasAlpha;
+    for (int y = 0; y < image.height; ++y) {
+        const int src = y*image.width, dst = y*out.width+left+offset(y);
+        std::copy_n(image.mask.begin()+src,image.width,out.mask.begin()+dst);
+        if (mono)
+            std::copy_n(image.mask.begin()+src+image.width*image.height,image.width,out.mask.begin()+dst+plane);
+        else
+            std::copy_n(image.color.begin()+src,image.width,out.color.begin()+dst);
+    }
+    return turns ? Rotate(out,turns,false) : std::move(out);
+}
+
+CursorImage PageArrows(const CursorImage& src, unsigned direction) {
+    const int n = std::min(src.width,src.height);
+    if (n < 16) return {};
+    const bool invert = src.smoothPixels.empty();
+    const bool mono = src.color.empty();
+    const int plane = src.width*src.height;
+    Span xs, ys;
+    for (int i = 0; i < plane; ++i) {
+        if (invert ? (src.mask[i] & 0xffffff) && !((mono ? src.mask[plane+i] : src.color[i]) & 0xffffff)
+                   : (src.smoothPixels[i] >> 24) < 96) continue;
+        xs.include(i%src.width);
+        ys.include(i/src.width);
+    }
+    if (xs.left > xs.right) return {};
+    const double cx = (xs.left+xs.right)*.5, cy = (ys.left+ys.right)*.5;
+    const double scale = n/32., height = ys.right-ys.left+1, width = xs.right-xs.left+1;
+    const double angle = (direction%4)*.7853981633974483;
+    const double dx = std::cos(angle), dy = std::sin(angle);
+    const double gap = 4*scale;
+    // D: retain short arrows, reduce long ones to 12 units. Also fit wide
+    // custom schemes on the diagonal instead of clipping their shoulders.
+    const double extent = std::max(std::abs(dx),std::abs(dy));
+    const double across = std::min(std::abs(dx),std::abs(dy));
+    const double room = n*.5-std::max(1.,scale)-gap*.5*extent;
+    const double fit = std::min(room/(extent*height+across*width*.5),
+        (room+gap*.5*(extent-across))/(across*height+extent*width*.5));
+    const double factor = std::min(fit, height <= 13*scale ? 1. : 12*scale/height);
+    const double length = height*factor;
+    const double d = (length+gap)*.5;
+    const bool exact = direction%2 == 0 && factor == 1.;
+    CursorImage out{n,n,n/2,n/2};
+    out.colorHasAlpha = !invert;
+    out.color.resize(n*n);
+    out.mask.assign(n*n,0xffffff);
+    for (int i = 0; i < n*n; ++i) {
+        const double x = i%n+.5-n*.5, y = i/n+.5-n*.5;
+        const double u = x*dx+y*dy, v = -x*dy+y*dx;
+        const double sign = (u < 0 ? -1. : 1.)*(direction >= 4 ? -1. : 1.);
+        const double sx = cx-sign*v/factor;
+        const double sy = cy+sign*(u-(u < 0 ? -d : d))/factor;
+        if (std::abs(u) > length+gap*.5+scale || std::abs(u) < gap*.5-.5) continue;
+        if (exact || invert) {
+            const int ix = int(std::floor(sx+.5+sign*.00001)), iy = int(std::floor(sy+.50001));
+            if (ix < 0 || iy < 0 || ix >= src.width || iy >= src.height) continue;
+            const int j = iy*src.width+ix;
+            if (invert) {
+                out.mask[i] = src.mask[j];
+                out.color[i] = (mono ? src.mask[plane+j] : src.color[j]) & 0xffffff;
+                continue;
+            }
+            out.color[i] = src.smoothPixels[j];
+        } else {
+            out.color[i] = SampleSmooth(src,sx,sy,-sign*dy/factor,sign*dx/factor);
+        }
+        if (out.color[i] >> 24) out.mask[i] = 0;
+    }
+    return out;
+}
+
 HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping, bool smooth) {
-    if (mapping.role == Role::Indicator) {
+    if (mapping.role == Role::SlantedText || mapping.role == Role::Pages) {
+        CursorSource result;
+        size_t pixels = 0;
+        for (const auto& frame : source.frames) {
+            const auto& im = frame.image;
+            if (unsigned(im.hotX) >= unsigned(im.width) || unsigned(im.hotY) >= unsigned(im.height))
+                return nullptr;
+            auto out = mapping.role == Role::Pages ? PageArrows(im,mapping.eighthTurns)
+                                                   : SlantText(im,mapping.eighthTurns);
+            const int limit = source.frames.size() == 1 ? kMaxSourceSize : 256;
+            pixels += size_t(out.width)*out.height;
+            if (out.width <= 0 || out.height <= 0 || out.width > limit || out.height > limit ||
+                pixels > kMaxReplacementPixels) return nullptr;
+            result.frames.push_back({std::move(out),frame.duration});
+        }
+        return MakeCursorSequence(result, [](const CursorImage& im) -> const CursorImage& { return im; });
+    }
+    if (IsStandaloneRotation(mapping.role)) {
         if (source.frames.empty()) return nullptr;
-        auto image = DrawIndicator(source.frames.front().image, mapping.type, source.indicator);
-        return image ? MakeCursor(*image) : nullptr;
+        const auto& arrow = source.frames.front().image;
+        const int grid = int(std::round(.75*std::min(arrow.width,arrow.height)));
+        if (grid < 12) return nullptr;
+        auto badge = RasterBadge(grid, mapping.type, source.indicator, mapping.role);
+        CursorImage out{badge.size, badge.size, badge.size/2, badge.size/2};
+        out.color = std::move(badge.pixels);
+        out.colorHasAlpha = true;
+        out.mask.reserve(out.color.size());
+        for (auto pixel : out.color) out.mask.push_back(pixel >> 24 ? 0 : 0xffffff);
+        return MakeCursor(out);
+    }
+    if (IsComposite(mapping.role)) {
+        auto rendered = ComposeIndicator(source, mapping.type, LayoutFor(mapping.role));
+        return MakeCursorSequence(rendered, [](const CursorImage& image) -> const CursorImage& {
+            return image;
+        });
     }
     return MakeCursorSequence(source, [&](const CursorImage& image) {
         return TransformCursor(image, mapping, smooth);
@@ -2770,10 +4487,10 @@ void CheckCursorSettings() {
 }
 
 CursorSource ReadCursorSource(HCURSOR cursor, bool prepareSmoothing, HCURSOR firstFrame,
-                              DWORD steps, GetCursorFrameInfoFn frameInfo) {
+                              DWORD steps, GetCursorFrameInfoFn frameInfo,
+                              size_t maxPixels = kMaxInputAnimationPixels) {
     CursorSource source;
     if (firstFrame && steps > 1) {
-        constexpr size_t maxPixels = 512 * 1024;
         size_t pixels = 0;
         source.firstAnimationFrame = firstFrame;
         for (DWORD step = 0; step < steps && steps <= kMaxAnimationSteps; ++step) {
@@ -2799,9 +4516,52 @@ CursorSource ReadCursorSource(HCURSOR cursor, bool prepareSmoothing, HCURSOR fir
     return source;
 }
 
-bool RefreshSource(Role role) {
+std::optional<CursorImage> CleanResource(HCURSOR input, PCWSTR expectedModule, WORD id) {
+    ICONINFOEXW info{sizeof(info)};
+    if (!input || !GetIconInfoExW(input, &info)) return std::nullopt;
+    IconBitmaps bits;
+    bits.hbmMask = info.hbmMask;
+    bits.hbmColor = info.hbmColor;
+    BITMAP mask{};
+    CursorResource owner;
+    if (!owner.Resolve(info, input)) return std::nullopt;
+    const auto identity = ReadIdentity(owner.module());
+    if (!identity.Office() || !HasModuleName(ComponentName(owner.name(info), identity), expectedModule) ||
+        !GetObjectW(bits.hbmMask, sizeof(mask), &mask)) return std::nullopt;
+    const int width = mask.bmWidth, height = mask.bmHeight / (bits.hbmColor ? 1 : 2);
+    if (width <= 0 || height <= 0 || width > kMaxSourceSize || height > kMaxSourceSize) return std::nullopt;
+    if (!owner.module()) return std::nullopt;
+    const auto cursor = static_cast<HCURSOR>(LoadImageW(owner.module(), MAKEINTRESOURCEW(id),
+                                                       IMAGE_CURSOR, width, height, 0));
+    if (!cursor) return std::nullopt;
+    struct Release { HCURSOR h; ~Release() { DestroyCursor(h); } } release{cursor};
+    return ReadCursor(cursor, false);
+}
+
+std::array<HCURSOR, kRoleCount> g_compositeInputs{};
+
+void PrepareIndicatorBase(CursorImage& image) {
+    if (image.colorHasAlpha) return;
+    auto pixels = MaskToAlphaPixels(image);
+    if (!pixels.empty()) {
+        image.color = std::move(pixels);
+        image.colorHasAlpha = true;
+    } else if (image.color.empty()) {
+        image.color.assign(image.mask.begin() + image.mask.size()/2, image.mask.end());
+        for (auto& pixel : image.color) pixel &= 0xFFFFFF;
+    }
+    image.mask.resize(image.color.size());
+}
+
+bool RefreshSource(Role role, HCURSOR input = nullptr) {
     const size_t index = static_cast<size_t>(role);
-    const bool prepareSmoothing = std::any_of(
+    if (g_needsRefresh[index] && (role == Role::WordCopy || role == Role::CellBrush)) {
+        // A settings or scheme change invalidates all DPI variants, including
+        // those which are not currently the last source of their role.
+        for (auto& instance : g_instances)
+            if (kMappings[instance.slot].role == role) instance.cleanUntil = 0;
+    }
+    const bool prepareSmoothing = role == Role::Pages || std::any_of(
         kMappings.begin(), kMappings.end(), [role](const CursorMapping& mapping) {
             return mapping.role == role && (g_smoothingTypes & TypeBit(mapping.type));
         });
@@ -2814,7 +4574,8 @@ bool RefreshSource(Role role) {
     DWORD steps = 1;
     DWORD duration = 0;
     HCURSOR firstFrame = frameInfo ? frameInfo(cursor, 0, 0, &duration, &steps) : cursor;
-    const bool animated = role != Role::Indicator && firstFrame && steps > 1;
+    const bool composite = IsComposite(role);
+    const bool animated = !composite && firstFrame && steps > 1;
     auto& previous = g_sources[index];
     if (!g_needsRefresh[index] && animated && previous &&
         previous->firstAnimationFrame == firstFrame) {
@@ -2822,23 +4583,39 @@ bool RefreshSource(Role role) {
         return true;
     }
     CursorSource source;
-    if (role == Role::Indicator) {
-        // Use only the first arrow frame. Never flatten an XOR cursor into opaque pixels.
-        auto image = ReadCursor(firstFrame ? firstFrame : cursor, false);
-        if (!image) return false;
-        if (!image->colorHasAlpha) {
-            auto pixels = MaskToAlphaPixels(*image);
-            if (!pixels.empty()) {
-                image->color = std::move(pixels);
-                image->colorHasAlpha = true;
-            } else if (image->color.empty()) {
-                image->color.assign(image->mask.begin() + image->mask.size()/2, image->mask.end());
-                for (auto& pixel : image->color) pixel &= 0xFFFFFF;
+    if (composite) {
+        if (IsStandaloneRotation(role)) {
+            auto arrow = ReadCursor(firstFrame ? firstFrame : cursor, false);
+            if (!arrow) return false;
+            source.frames.push_back({std::move(*arrow), 0});
+        } else if (role == Role::WordCopy || role == Role::CellBrush) {
+            const auto& mapping = kMappings[MappingSlot(role,
+                role == Role::WordCopy ? CursorType::DragCopy : CursorType::Brush)];
+            if (!(g_enabledTypes.load() & TypeBit(mapping.baseType))) {
+                auto module = role == Role::WordCopy ? L"wwlib.dll" : L"excel.exe";
+                if (auto clean = CleanResource(input, module, mapping.cleanId))
+                    source.frames.push_back({std::move(*clean), 0});
             }
-            image->mask.resize(image->color.size());
         }
-        source.indicator = ResolveIndicator(*image, g_indicators);
-        source.frames.push_back({std::move(*image), 0});
+        if (source.frames.empty())
+            source = ReadCursorSource(cursor, false, firstFrame, steps, frameInfo);
+        if (source.frames.empty()) return false;
+        for (auto& frame : source.frames) PrepareIndicatorBase(frame.image);
+        if (role == Role::WordCopy || role == Role::CellBrush || role == Role::TextBrush) {
+            // The palette donor is independent of the base and its animation budget.
+            const auto arrow = LoadCursorW(nullptr, IDC_ARROW);
+            DWORD rate = 0, count = 0;
+            auto first = arrow && frameInfo ? frameInfo(arrow, 0, 0, &rate, &count) : nullptr;
+            auto sample = ReadCursor(first ? first : arrow, false);
+            if (sample) PrepareIndicatorBase(*sample);
+            source.indicator = ResolveIndicator(sample ? *sample : source.frames.front().image,
+                                                g_indicators);
+        } else {
+            auto colors = g_indicators;
+            if (role == Role::BlockedHand && colors.icon.mode == ColorMode::Auto)
+                colors.icon = {ColorMode::Custom, 0xdf0000};
+            source.indicator = ResolveIndicator(source.frames.front().image, colors);
+        }
     } else {
         source = ReadCursorSource(cursor, prepareSmoothing, firstFrame, steps, frameInfo);
     }
@@ -2856,16 +4633,12 @@ bool RefreshSource(Role role) {
         previous = std::make_shared<const CursorSource>(std::move(source));
     }
 
+    g_compositeInputs[index] = input;
     g_needsRefresh[index] = false;
     // Registry notifications refresh immediately. A bounded fallback also sees
     // SetSystemCursor changes and works when the registry watch is unavailable.
     g_nextSourceProbe[index] = GetTickCount64() + kCursorSourceProbeIntervalMs;
     return true;
-}
-
-BOOL CALLBACK FindThreadWindow(HWND window, LPARAM data) {
-    *reinterpret_cast<HWND*>(data) = window;
-    return FALSE;
 }
 
 struct ChildWindowSearch {
@@ -2882,36 +4655,34 @@ BOOL CALLBACK FindOwnedChild(HWND window, LPARAM data) {
     return TRUE;
 }
 
-BOOL CALLBACK FindChildInHost(HWND host, LPARAM data) {
-    EnumChildWindows(host, FindOwnedChild, data);
-    return !reinterpret_cast<ChildWindowSearch*>(data)->window;
-}
-
 HWND CursorWindowAtPointer() {
     POINT point{};
     return GetCursorPos(&point) ? WindowFromPoint(point) : nullptr;
 }
 
-HWND FindCursorWindow(DWORD threadId, HWND atPointer, HWND previous, bool enumerate) {
-    // A window can set its cursor under the mouse without gaining focus.
-    GUITHREADINFO info{sizeof(info)};
-    GetGUIThreadInfo(threadId, &info);
-    for (HWND window : {info.hwndCapture, atPointer, previous, info.hwndFocus, info.hwndActive}) {
-        if (window && GetWindowThreadProcessId(window, nullptr) == threadId) {
-            return window;
-        }
+HWND FindCursorWindow(DWORD threadId, HWND atPointer) {
+    if (!atPointer || GetWindowThreadProcessId(atPointer, nullptr) == threadId) {
+        return atPointer;
     }
-    if (!enumerate) {
-        return nullptr;
+    // Only the current host can establish an exclusion. A single GUI thread
+    // may have embedded children in several unrelated top-level windows.
+    const HWND root = GetAncestor(atPointer, GA_ROOT);
+    if (!root) return nullptr;
+    thread_local HWND previousChild;
+    thread_local HWND previousRoot;
+    if (previousRoot == root && previousChild &&
+        GetWindowThreadProcessId(previousChild, nullptr) == threadId &&
+        GetAncestor(previousChild, GA_ROOT) == root) {
+        return previousChild;
     }
-    HWND window = nullptr;
-    EnumThreadWindows(threadId, FindThreadWindow, reinterpret_cast<LPARAM>(&window));
-    if (window) {
-        return window;
-    }
-    // An embedded engine might only own a child of another process's window.
+    thread_local ULONGLONG retryAfter;
+    const auto now = GetTickCount64();
+    if (previousRoot == root && now < retryAfter) return nullptr;
     ChildWindowSearch search{threadId};
-    EnumWindows(FindChildInHost, reinterpret_cast<LPARAM>(&search));
+    EnumChildWindows(root, FindOwnedChild, reinterpret_cast<LPARAM>(&search));
+    previousRoot = root;
+    previousChild = search.window;
+    retryAfter = search.window ? 0 : now + 250;
     return search.window;
 }
 
@@ -2993,8 +4764,10 @@ bool IsExcludedHostWindow(HWND window) {
 
     // The caller holds g_mutex; this cache is cleared during unload.
     auto& host = g_hostWindow;
-    if (host.root != root || host.processId != processId) {
-        host = {root, processId, {}};
+    const auto now = GetTickCount64();
+    if (host.root != root || host.processId != processId ||
+        (host.path.empty() && now >= host.retryAfter)) {
+        host = {root, processId, {}, now + 500};
         if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId)) {
             try {
                 host.path = ProcessImagePath(process);
@@ -3008,10 +4781,23 @@ bool IsExcludedHostWindow(HWND window) {
     return IsExcluded(host.path, g_excludedApplications);
 }
 
+// Callers may supply a resolved rule without changing the recognized input.
+// The current release has no user-defined rules.
+size_t SelectSlot(CursorMatch match, bool excludedHost, size_t assigned = kUnknownSlot) {
+    if (excludedHost || g_processExcluded.load(std::memory_order_acquire) ||
+        !(g_enabledTargets.load(std::memory_order_acquire) & TargetBit(match.target))) {
+        return kUnknownSlot;
+    }
+    if (assigned < kMappings.size()) return assigned;
+    const auto automatic = match.slot == kUnknownSlot && match.gesture == Gesture::Drag
+        ? OleSlot(2) : match.slot;
+    return automatic < kMappings.size() &&
+        (g_enabledTypes.load(std::memory_order_acquire) & TypeBit(kMappings[automatic].type))
+        ? automatic : kUnknownSlot;
+}
+
 bool ReplacementEnabled(CursorMatch match) {
-    return match.slot != kUnknownSlot && !g_processExcluded.load(std::memory_order_acquire) &&
-           (g_enabledTargets.load(std::memory_order_acquire) & TargetBit(match.target)) &&
-           (g_enabledTypes.load(std::memory_order_acquire) & TypeBit(kMappings[match.slot].type));
+    return SelectSlot(match, false) != kUnknownSlot;
 }
 
 const TransparencyVariant* FindTransparencyVariant(HCURSOR cursor) {
@@ -3040,8 +4826,10 @@ PointerGroup ReadSystemPointerGroup(HCURSOR cursor) {
     IconBitmaps bitmaps;
     bitmaps.hbmMask = info.hbmMask;
     bitmaps.hbmColor = info.hbmColor;
-    if (!info.fIcon && (HasModuleName(info.szModName, L"USER32") ||
-                        HasModuleName(info.szModName, L"user32.dll"))) {
+    CursorResource owner;
+    if (!info.fIcon && owner.Resolve(info, cursor) &&
+        (HasModuleName(owner.name(info), L"USER32") ||
+         HasModuleName(owner.name(info), L"user32.dll"))) {
         return PointerGroupForSystemId(info.wResID);
     }
     // Custom schemes can load a system role from a cursor file.
@@ -3072,6 +4860,7 @@ SystemPointerGroupCacheEntry* FindSystemPointerGroup(HCURSOR cursor) {
 }
 
 std::optional<PointerGroup> KnownPointerGroup(HCURSOR cursor, CursorMatch match) {
+    if (match.gesture == Gesture::Drag && match.slot == kUnknownSlot) return PointerGroup::MoveAndResize;
     if (match.slot != kUnknownSlot) {
         return PointerGroupForType(kMappings[match.slot].type);
     }
@@ -3104,11 +4893,7 @@ PointerGroup PointerGroupForCursor(HCURSOR cursor, CursorMatch match) {
 PointerGroup IdentifyPointerGroup(HCURSOR cursor) {
     {
         std::lock_guard lock(g_mutex);
-        for (const auto& instance : g_instances) {
-            if (instance.cursor == cursor) {
-                return PointerGroupForType(kMappings[instance.slot].type);
-            }
-        }
+        cursor = LogicalCursor(cursor);
     }
     return PointerGroupForCursor(cursor, IdentifyCursor(cursor));
 }
@@ -3124,7 +4909,23 @@ bool TransparencySourceIsCurrent(const TransparencySourceCacheEntry& entry, ULON
     return entry.schemeRevision == g_schemeRevision.load(std::memory_order_relaxed) && now < entry.nextProbe;
 }
 
-const std::shared_ptr<const CursorSource>& RefreshTransparencySource(HCURSOR original) {
+// A sample can only reject a candidate. Exact frame equality (including
+// hotspots, both planes and ANI timing) remains mandatory before sharing.
+bool SameTransparencyFrames(const CursorSource& a, const CursorSource& b) {
+    if (a.frames.size() != b.frames.size()) return false;
+    if (a.frames.empty()) return true;
+    const auto& x = a.frames.back().image;
+    const auto& y = b.frames.back().image;
+    const auto similar = [](const auto& p, const auto& q) {
+        return p.size() == q.size() &&
+               (p.empty() || (p.front() == q.front() && p.back() == q.back() &&
+                              p[p.size() / 2] == q[q.size() / 2]));
+    };
+    return x.width == y.width && x.height == y.height && x.hotX == y.hotX && x.hotY == y.hotY &&
+           similar(x.color, y.color) && similar(x.mask, y.mask) && a.frames == b.frames;
+}
+
+std::shared_ptr<const CursorSource> RefreshTransparencySource(HCURSOR original) {
     const auto now = GetTickCount64();
     auto* entry = FindTransparencySource(original);
     if (entry && TransparencySourceIsCurrent(*entry, now)) {
@@ -3140,7 +4941,17 @@ const std::shared_ptr<const CursorSource>& RefreshTransparencySource(HCURSOR ori
     DWORD steps = 1;
     DWORD rate = 0;
     const HCURSOR first = frameInfo ? frameInfo(original, 0, 0, &rate, &steps) : original;
-    auto image = ReadCursorSource(original, false, first, steps, frameInfo);
+    if (first && steps > 1 && steps - 1 > kMaxExtraFrames - g_extraFrames &&
+        std::none_of(g_transparencyVariants.begin(), g_transparencyVariants.end(),
+                     [original](const auto& variant) { return variant.original == original; })) {
+        // No published variant can be reused, and this animation cannot fit.
+        return {};
+    }
+    // Published composites can have a larger canvas than the input ANI.
+    const bool owned = std::any_of(g_instances.begin(), g_instances.end(),
+        [original](const auto& item) { return item.cursor == original; });
+    auto image = ReadCursorSource(original, false, first, steps, frameInfo,
+                                  owned ? kMaxTransparencyPixels : kMaxInputAnimationPixels);
     for (auto& frame : image.frames) {
         // Mask-derived pixels have binary alpha, so the same pixels also work for smoothing.
         if (!frame.image.colorHasAlpha) {
@@ -3151,18 +4962,14 @@ const std::shared_ptr<const CursorSource>& RefreshTransparencySource(HCURSOR ori
     std::shared_ptr<const CursorSource> source;
     if (!image.frames.empty()) {
         const auto* previous = entry->cursor == original ? entry->source.get() : nullptr;
-        if (previous && previous->frames == image.frames) {
+        if (previous && SameTransparencyFrames(*previous, image)) {
             source = entry->source;
         } else {
-            std::array<const CursorSource*, kMaxTransparencyVariants> compared;
-            auto end = compared.begin();
+            // One representative per published source, with no quadratic
+            // duplicate search and no additional owning index.
             for (const auto& variant : g_transparencyVariants) {
-                if (variant.original != original || variant.source.get() == previous ||
-                    std::find(compared.begin(), end, variant.source.get()) != end) {
-                    continue;
-                }
-                *end++ = variant.source.get();
-                if (variant.source->frames == image.frames) {
+                if (variant.firstForSource && variant.source.get() != previous &&
+                    SameTransparencyFrames(*variant.source, image)) {
                     source = variant.source;
                     break;
                 }
@@ -3177,7 +4984,39 @@ const std::shared_ptr<const CursorSource>& RefreshTransparencySource(HCURSOR ori
     return entry->source;
 }
 
-HCURSOR TransparentCursorFor(HCURSOR original, unsigned step) {
+// A published HCURSOR must map back to exactly one original, even when
+// multiple applications' cursors have identical pixels. Spend fewer native
+// handles on intermediate levels as the per-process budgets fill. Keep a
+// stable grid for each published input so reversing a ramp retraces it.
+uint8_t NewRampStride(bool animated) {
+    const auto used = (std::max)({4 * g_transparencyVariants.size() / kMaxTransparencyVariants,
+                                   4 * g_transparencyPixels / kMaxTransparencyPixels,
+                                   animated ? 4 * g_extraFrames / kMaxExtraFrames : size_t(0)});
+    return uint8_t(1 + (std::min)(used, size_t(3)));
+}
+
+unsigned BudgetedStep(unsigned step, unsigned stride, const PointerTransparencySettings& settings) {
+    if (stride <= 1) return step;
+    const auto active = TransparencyStepForPercent(settings.activePercent);
+    const auto idle = TransparencyStepForPercent(settings.idlePercent);
+    const auto [low, high] = std::minmax(active, idle);
+    if (step <= low || step >= high || high - low <= kRampIntervals) return step;
+    const auto unit = (high - low + kRampIntervals - 1) / kRampIntervals;
+    if ((step - low) % unit) return step;
+    const auto index = (step - low) / unit;
+    const auto last = (high - low - 1) / unit;
+    const auto nearest = 1 + ((index - 1 + stride / 2) / stride) * stride;
+    return low + (std::min)(nearest, last) * unit;
+}
+
+HCURSOR TransparentCursorFor(HCURSOR original, unsigned step, bool ramp = false) {
+    // A new handle cannot acquire a variant after saturation. Avoid even
+    // reading its bitmaps. Existing originals may still have reusable levels.
+    if ((g_transparencyVariants.size() >= kMaxTransparencyVariants ||
+         g_transparencyPixels >= kMaxTransparencyPixels) &&
+        std::none_of(g_transparencyVariants.begin(), g_transparencyVariants.end(),
+                     [original](const auto& variant) { return variant.original == original; }))
+        return original;
     const auto source = RefreshTransparencySource(original);
     if (!source) {
         return original;
@@ -3191,10 +5030,32 @@ HCURSOR TransparentCursorFor(HCURSOR original, unsigned step) {
         }
         step = kTransparencySteps;
     }
+    bool firstForSource = true;
+    auto stride = NewRampStride(frames.size() > 1);
+    const auto active = TransparencyStepForPercent(g_pointerTransparency.activePercent);
+    const auto idle = TransparencyStepForPercent(g_pointerTransparency.idlePercent);
+    const bool intermediate = ramp && !usesInversion &&
+        step > (std::min)(active, idle) && step < (std::max)(active, idle);
+    bool needActive = intermediate && active;
+    bool needIdle = intermediate && idle;
+    HCURSOR exact = nullptr;
+    bool foundGrid = false;
+    const auto requested = step;
+    if (ramp && !usesInversion) step = BudgetedStep(requested, stride, g_pointerTransparency);
     for (const auto& variant : g_transparencyVariants) {
-        if (variant.original == original && variant.source == source && variant.step == step) {
-            return variant.cursor;
+        if (variant.source != source) continue;
+        firstForSource = false;
+        if (variant.original != original) continue;
+        if (!foundGrid) {
+            foundGrid = true;
+            stride = variant.stride;
+            if (ramp && !usesInversion)
+                step = BudgetedStep(requested, stride, g_pointerTransparency);
         }
+        if (variant.step == step) return variant.cursor;
+        if (variant.step == requested) exact = variant.cursor;
+        if (variant.step == active) needActive = false;
+        if (variant.step == idle) needIdle = false;
     }
     // Published handles can still be selected in an attached input queue.
     // Keep them valid, and cap the number created per process.
@@ -3202,23 +5063,29 @@ HCURSOR TransparentCursorFor(HCURSOR original, unsigned step) {
     for (const auto& frame : frames) {
         pixels += size_t(frame.image.width) * frame.image.height;
     }
-    if (g_transparencyVariants.size() >= kMaxTransparencyVariants ||
-        pixels > kMaxTransparencyPixels - g_transparencyPixels) {
-        return original;
+    // Leave space for this pointer's missing endpoints before spending the
+    // last handles, pixels or ANI frames on intermediate levels. An old exact
+    // level may still exist after a settings change moved the grid.
+    const size_t slots = 1 + needActive + needIdle;
+    if (frames.empty() || frames.size() - 1 > (kMaxExtraFrames - g_extraFrames) / slots ||
+        slots > kMaxTransparencyVariants - g_transparencyVariants.size() ||
+        pixels > (kMaxTransparencyPixels - g_transparencyPixels) / slots) {
+        return exact ? exact : original;
     }
     const HCURSOR cursor = MakeCursorSequence(*source, [step](const CursorImage& image) {
         return MakeTransparentImage(image, step);
     });
     if (!cursor) {
-        return original;
+        return exact ? exact : original;
     }
     try {
-        g_transparencyVariants.push_back({cursor, original, source, step});
+        g_transparencyVariants.push_back({cursor, original, source, step, stride, firstForSource});
     } catch (...) {
         DestroyCursor(cursor);
         throw;
     }
     g_transparencyPixels += pixels;
+    g_extraFrames += frames.size() - 1;
     g_hasTransparencyVariants.store(true);
     return cursor;
 }
@@ -3254,14 +5121,15 @@ std::optional<unsigned> ObservedPointerTransparencyStep() {
 }
 
 // Called with g_mutex held.
-HCURSOR SelectTransparencyVariant(HCURSOR original, unsigned step, PointerGroup group, HWND window) {
+HCURSOR SelectTransparencyVariant(HCURSOR original, unsigned step, PointerGroup group, HWND window,
+                                  bool hostChecked = false) {
     if (!step || !window || g_stopping || !g_pointerTransparency.HasEffect() || g_processExcluded.load() ||
         !(g_pointerTransparency.groups & GroupBit(group)) ||
-        (g_hasExclusions.load() && IsExcludedHostWindow(window))) {
+        (!hostChecked && g_hasExclusions.load() && IsExcludedHostWindow(window))) {
         return original;
     }
     CheckCursorSettings();
-    return TransparentCursorFor(original, step);
+    return TransparentCursorFor(original, step, true);
 }
 
 void DisplayPointerTransparency(HWND window, HCURSOR current, HCURSOR original, HCURSOR display) {
@@ -3333,7 +5201,10 @@ void RefreshDisplayedPointerTransparency(HWND window, unsigned step, bool repeat
     HCURSOR display;
     {
         std::lock_guard lock(g_mutex);
-        display = SelectTransparencyVariant(original, step, group, window);
+        const bool excluded = g_processExcluded.load() ||
+            (g_hasExclusions.load() && IsExcludedHostWindow(window));
+        if (excluded) original = LogicalCursor(original);
+        display = excluded ? original : SelectTransparencyVariant(original, step, group, window, true);
         const auto* entry = display != original ? FindTransparencySource(original) : nullptr;
         applied = entry
             ? AppliedTransparency{window, display, original, entry->source.get(),
@@ -3486,10 +5357,33 @@ LRESULT WINAPI DispatchMessageAHook(const MSG* message) {
     return HandlePointerTransparencyMessage(message) ? 0 : g_dispatchMessageAOriginal(message);
 }
 
+// Inspect the rendered dimensions, including rotation and expanded canvases.
+// Only invoked for a new native instance, never for a cached cursor.
+size_t OutputPixels(HCURSOR cursor, size_t count) {
+    auto frameInfo = count > 1 ? CursorFrameInfo() : nullptr;
+    if (!count || (count > 1 && !frameInfo)) return 0;
+    size_t total = 0;
+    for (DWORD i = 0; i < count; ++i) {
+        DWORD steps = 1, rate = 0;
+        HCURSOR frame = frameInfo ? frameInfo(cursor, 0, i, &rate, &steps) : cursor;
+        IconBitmaps bits;
+        BITMAP mask{};
+        if (!frame || steps != count || !GetIconInfo(frame, &bits) ||
+            !GetObjectW(bits.hbmMask, sizeof(mask), &mask) || mask.bmWidth <= 0 || mask.bmHeight <= 0) return 0;
+        total += size_t(mask.bmWidth) * (mask.bmHeight / (bits.hbmColor ? 1 : 2));
+        if (total > kMaxReplacementPixels) return 0;
+    }
+    return total;
+}
+
 HCURSOR InstanceFor(Replacement& image, HCURSOR original,
                     const CursorSource& source, const CursorMapping& mapping) {
-    for (const auto& instance : g_instances) {
+    const size_t role = static_cast<size_t>(mapping.role);
+    const auto cleanUntil = mapping.cleanId && g_compositeInputs[role] == original
+        ? g_nextSourceProbe[role] : 0;
+    for (auto& instance : g_instances) {
         if (instance.generation == image.generation && instance.original == original) {
+            instance.cleanUntil = cleanUntil;
             return instance.cursor;
         }
     }
@@ -3501,28 +5395,69 @@ HCURSOR InstanceFor(Replacement& image, HCURSOR original,
             // Reuse a previous appearance without invalidating any handle that
             // an attached or inherited input queue may still be displaying.
             instance.generation = image.generation;
+            instance.cleanUntil = cleanUntil;
             return instance.cursor;
         }
     }
     // Keep a pathological application from accumulating unlimited native handles.
     constexpr size_t maxInstances = 128;
-    if (g_instances.size() >= maxInstances) {
-        return nullptr;
+    const auto count = source.frames.size();
+    if (g_instances.size() >= maxInstances || !count ||
+        count - 1 > kMaxExtraFrames - g_extraFrames) return nullptr;
+    if (g_replacementPixels == kMaxReplacementPixels ||
+        image.pixels > kMaxReplacementPixels - g_replacementPixels) return nullptr;
+    // Grow the bounded registry before allocating a native template. Moving a
+    // CursorInstance into reserved storage cannot allocate or throw.
+    static_assert(std::is_nothrow_move_constructible_v<CursorInstance>);
+    if (g_instances.empty()) g_instances.reserve(maxInstances);
+    // Never retain an extra native ANI template. CopyImage would flatten it.
+    HCURSOR cursor = nullptr;
+    if (count > 1) {
+        cursor = MakeReplacement(source, mapping, image.smooth);
+    } else {
+        // Defer static templates until after cache lookup and admission. Keep
+        // only templates which have yielded a published instance.
+        if (!image.cursor) {
+            image.cursor = MakeReplacement(source, mapping, image.smooth);
+            if (!image.cursor) return nullptr;
+            image.pixels = OutputPixels(image.cursor, 1);
+            if (!image.pixels || image.pixels > kMaxReplacementPixels - g_replacementPixels) {
+                DestroyCursor(image.cursor);
+                image.cursor = nullptr;
+                return nullptr;
+            }
+        }
+        cursor = static_cast<HCURSOR>(CopyImage(image.cursor, IMAGE_CURSOR, 0, 0, 0));
+        if (!cursor) {
+            DestroyCursor(image.cursor);
+            image.cursor = nullptr;
+            return nullptr;
+        }
     }
-    // CopyImage flattens ANI, so animations must be instantiated from their frames.
-    const bool animated = source.frames.size() > 1;
-    const HCURSOR cursor = animated ? MakeReplacement(source, mapping, image.smooth)
-        : static_cast<HCURSOR>(CopyImage(image.cursor, IMAGE_CURSOR, 0, 0, 0));
     if (cursor) {
         try {
+            if (!image.pixels) image.pixels = OutputPixels(cursor, count);
+            if (!image.pixels || image.pixels > kMaxReplacementPixels - g_replacementPixels) {
+                DestroyCursor(cursor);
+                return nullptr;
+            }
             g_instances.push_back({cursor, original, image.generation, slot, image.smooth,
-                                   g_sources[static_cast<size_t>(mapping.role)]});
+                                   g_sources[role], cleanUntil});
+            g_replacementPixels += image.pixels;
+            g_extraFrames += count - 1;
         } catch (...) {
             DestroyCursor(cursor);
             throw;
         }
     }
     return cursor;
+}
+
+HCURSOR RecentComposite(HCURSOR input, size_t slot, bool smooth, ULONGLONG now) {
+    for (const auto& instance : g_instances)
+        if (instance.original == input && instance.slot == slot &&
+            instance.smooth == smooth && now < instance.cleanUntil) return instance.cursor;
+    return nullptr;
 }
 
 class ActiveCursorCall {
@@ -3548,9 +5483,9 @@ HCURSOR WINAPI GetCursorHook() {
     return LogicalCursor(g_getCursorOriginal());
 }
 
-HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
+HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match, size_t assigned = kUnknownSlot) {
     try {
-        const bool enabled = ReplacementEnabled(match);
+        const bool enabled = SelectSlot(match, false, assigned) != kUnknownSlot;
         const auto observedStep = ObservedPointerTransparencyStep();
         const auto groups = g_transparencyGroups.load();
         const bool hasTransparency = cursor && g_transparencyMessage && groups && !g_processExcluded.load() &&
@@ -3561,14 +5496,13 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             return g_setCursorOriginal(cursor);
         }
 
-        // Only embedded Chromium exclusions need a host window. Keep User32
+        // Resolve the owner once for both effects. Keep User32
         // queries outside the shared-state lock: they can synchronously reenter.
         HWND hostWindow = nullptr;
         bool hostReady = true;
-        thread_local HWND previousWindow;
+        HWND pointerOwner = nullptr;
         thread_local bool findingHostWindow;
-        thread_local ULONGLONG nextWindowProbe;
-        const bool checkHost = enabled && match.target == Target::Chromium && g_hasExclusions.load();
+        const bool checkHost = (enabled || checkTransparency) && g_hasExclusions.load();
         if (checkHost && findingHostWindow) {
             // A nested callback must not bypass an exclusion being resolved by
             // the outer query. Still translate its returned previous handle.
@@ -3577,59 +5511,62 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             findingHostWindow = true;
             HWND atPointer = GetCapture();
             if (!atPointer) {
-                atPointer = CursorWindowAtPointer();
+                atPointer = PointerOwnerWindow();
             }
-            const auto now = GetTickCount64();
-            const bool enumerate = now >= nextWindowProbe;
-            hostWindow = FindCursorWindow(GetCurrentThreadId(), atPointer, previousWindow, enumerate);
-            if (!hostWindow && enumerate) {
-                nextWindowProbe = now + 250;
-            }
-            previousWindow = hostWindow;
+            hostWindow = FindCursorWindow(GetCurrentThreadId(), atPointer);
+            if (checkTransparency && hostWindow == atPointer) pointerOwner = hostWindow;
             findingHostWindow = false;
         }
-        const auto pointerOwner = checkTransparency && hostReady ? PointerOwnerOnCurrentThread() : nullptr;
+        if (checkTransparency && !checkHost) pointerOwner = PointerOwnerOnCurrentThread();
         const auto pointerGroup = pointerOwner
             ? (knownGroup ? *knownGroup : PointerGroupForCursor(cursor, match)) : PointerGroup::Unknown;
 
         std::unique_lock lock(g_mutex);
         HCURSOR display = cursor;
-        if (!g_stopping && ReplacementEnabled(match) && hostReady) {
-            const bool excludedHost = hostWindow && match.target == Target::Chromium &&
-                !g_excludedApplications.empty() && IsExcludedHostWindow(hostWindow);
-            if (!excludedHost) {
-                const auto& mapping = kMappings[match.slot];
-                const size_t role = static_cast<size_t>(mapping.role);
-                CheckCursorSettings();
-                if ((!g_needsRefresh[role] && g_sources[role] &&
-                     GetTickCount64() < g_nextSourceProbe[role]) ||
-                    RefreshSource(mapping.role)) {
-                    const auto& source = *g_sources[role];
-                    const bool smooth = (g_smoothingTypes & TypeBit(mapping.type)) != 0;
-                    auto& image = g_replacements[match.slot];
-                    if (image && image->smooth != smooth) {
-                        if (image->cursor) {
-                            g_retired.push_back(image->cursor);
-                        }
-                        image.reset();
-                    }
-                    if (!image) {
-                        image = Replacement{MakeReplacement(source, mapping, smooth),
-                                            smooth, ++g_nextGeneration};
-                    }
+        // The first exclusion can arrive between the fast check and this
+        // lock. Skip both effects for this event if we skipped the lookup.
+        // A lookup that ran but found no window still permits substitution.
+        const bool excludedHost = !g_excludedApplications.empty() &&
+                                  (!checkHost || IsExcludedHostWindow(hostWindow));
+        const auto slot = SelectSlot(match, excludedHost, assigned);
+        if (!g_stopping && hostReady && slot != kUnknownSlot) {
+            const auto& mapping = kMappings[slot];
+            const size_t role = static_cast<size_t>(mapping.role);
+            CheckCursorSettings();
+            const bool applicationBase = mapping.cleanId && !(g_enabledTypes.load() & TypeBit(mapping.baseType));
+            const auto input = applicationBase ? cursor : nullptr;
+            const bool smooth = (g_smoothingTypes & TypeBit(mapping.type)) != 0;
+            const auto now = GetTickCount64();
+            // Use a published instance only for its own original and appearance.
+            // Alternating inputs must not postpone each other's source probes.
+            const auto recent = input && !g_needsRefresh[role]
+                ? RecentComposite(input, slot, smooth, now) : nullptr;
+            if (recent) {
+                display = recent;
+            } else if ((!g_needsRefresh[role] && g_sources[role] && g_compositeInputs[role] == input &&
+                        now < g_nextSourceProbe[role]) ||
+                       RefreshSource(mapping.role, input)) {
+                const auto& source = *g_sources[role];
+                auto& image = g_replacements[slot];
+                if (image && image->smooth != smooth) {
                     if (image->cursor) {
-                        if (HCURSOR instance = InstanceFor(*image, cursor, source, mapping)) {
-                            display = instance;
-                            g_hasInstances.store(true);
-                        }
+                        g_retired.push_back(image->cursor);
                     }
+                    image.reset();
+                }
+                if (!image) {
+                    image = Replacement{nullptr, smooth, ++g_nextGeneration};
+                }
+                if (HCURSOR instance = InstanceFor(*image, cursor, source, mapping)) {
+                    display = instance;
+                    g_hasInstances.store(true);
                 }
             }
         }
 
         const auto base = display;
         display = SelectTransparencyVariant(base, observedStep.value_or(g_activeTransparencyStep.load()),
-                                            pointerGroup, pointerOwner);
+                                            pointerGroup, excludedHost ? nullptr : pointerOwner, checkHost);
         ActiveCursorCall active;
         lock.unlock();
         // SetCursor emits synchronous WinEvents. No shared-state lock may span it.
@@ -3652,7 +5589,8 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
     }
 }
 
-HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
+using RuleLookup = size_t (*)(const CursorMatch&);
+HCURSOR SetCursorWithRules(HCURSOR cursor, RuleLookup lookup) {
     try {
         // Also accept handles obtained through a visual snapshot API.
         if (g_hasInstances.load() || g_hasTransparencyVariants.load()) {
@@ -3660,15 +5598,21 @@ HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
             cursor = LogicalCursor(cursor);
         }
         const bool hasReplacements = g_enabledTargets.load(std::memory_order_acquire) &&
-                                     g_enabledTypes.load(std::memory_order_acquire);
-        const bool shouldIdentify = !g_processExcluded.load(std::memory_order_acquire) &&
+                                     (lookup || g_enabledTypes.load(std::memory_order_acquire));
+        const bool shouldIdentify = cursor && !g_processExcluded.load(std::memory_order_acquire) &&
             (hasReplacements || (g_transparencyMessage && g_transparencyGroups.load() &&
              ObservedPointerTransparencyStep().value_or(g_activeTransparencyStep.load())));
         const auto match = shouldIdentify ? IdentifyCursor(cursor) : CursorMatch{};
-        return SetCursorForMatch(cursor, match);
+        const auto assigned = lookup && shouldIdentify &&
+            (g_enabledTargets.load() & TargetBit(match.target)) ? lookup(match) : kUnknownSlot;
+        return SetCursorForMatch(cursor, match, assigned);
     } catch (...) {
         return g_setCursorOriginal(cursor);
     }
+}
+
+HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
+    return SetCursorWithRules(cursor, nullptr);
 }
 
 PointerTransparencySettings ReadPointerTransparencySettings() {
@@ -4205,22 +6149,39 @@ void UpdateSettings() {
         std::pair{Target::Chromium, L"targets.chromium"},
         std::pair{Target::Gecko, L"targets.gecko"},
         std::pair{Target::Qt, L"targets.qt"},
+        std::pair{Target::Vcl, L"targets.vcl"},
+        std::pair{Target::Other, L"targets.other"},
         std::pair{Target::Office, L"targets.office"},
     };
     constexpr std::array cursorSettings = {
-        std::pair{CursorType::AutoscrollOrigin, L"cursors.autoscrollOrigin"},
-        std::pair{CursorType::AutoscrollArrows, L"cursors.autoscrollArrows"},
+        std::pair{CursorType::AutoscrollOrigin, L"cursors.scroll.origin"},
+        std::pair{CursorType::AutoscrollArrows, L"cursors.scroll.direction"},
+        std::pair{CursorType::Move, L"cursors.movement.move"},
+        std::pair{CursorType::Resize, L"cursors.movement.resize"},
+        std::pair{CursorType::MarginSelection, L"cursors.input.marginSelection"},
+        std::pair{CursorType::SelectionArrows, L"cursors.input.selectionArrows"},
+        std::pair{CursorType::Cell, L"cursors.input.cell"},
+        std::pair{CursorType::VerticalText, L"cursors.input.text"},
+        std::pair{CursorType::Arrow, L"cursors.arrow"},
+        std::pair{CursorType::Help, L"cursors.help"},
+        std::pair{CursorType::Pen, L"cursors.input.pen"},
+        std::pair{CursorType::Precision, L"cursors.input.precision"},
+        std::pair{CursorType::Splitters, L"cursors.movement.splitters"},
+        std::pair{CursorType::Pages, L"cursors.movement.pages"},
+        std::pair{CursorType::Special, L"cursors.movement.special"},
         std::pair{CursorType::Link, L"cursors.link"},
-        std::pair{CursorType::Move, L"cursors.move"},
-        std::pair{CursorType::Resize, L"cursors.resize"},
-        std::pair{CursorType::MarginSelection, L"cursors.marginSelection"},
-        std::pair{CursorType::SelectionArrows, L"cursors.selectionArrows"},
-        std::pair{CursorType::Cell, L"cursors.cell"},
-        std::pair{CursorType::VerticalText, L"cursors.verticalText"},
         std::pair{CursorType::Unavailable, L"cursors.unavailable"},
         std::pair{CursorType::DragMove, L"indicators.move"},
         std::pair{CursorType::DragCopy, L"indicators.copy"},
         std::pair{CursorType::DragLink, L"indicators.link"},
+        std::pair{CursorType::Sheet, L"indicators.sheets"},
+        std::pair{CursorType::Rotate, L"indicators.rotate"},
+        std::pair{CursorType::Brush, L"indicators.formatPainter"},
+        std::pair{CursorType::Menu, L"indicators.contextMenu"},
+        std::pair{CursorType::HandHelp, L"indicators.handHelp"},
+        std::pair{CursorType::HandBlocked, L"indicators.handBlocked"},
+        std::pair{CursorType::Anchor, L"indicators.anchor"},
+        std::pair{CursorType::Disc, L"indicators.disc"},
     };
     uint32_t enabledTypes = 0;
     for (const auto& [type, name] : cursorSettings) {
@@ -4242,7 +6203,7 @@ void UpdateSettings() {
     const auto indicators = ReadIndicatorSettings();
     std::lock_guard lock(g_mutex);
     g_indicators = indicators;
-    g_needsRefresh[static_cast<size_t>(Role::Indicator)] = true;
+    std::fill(g_needsRefresh.begin()+size_t(Role::Indicator), g_needsRefresh.end(), true);
     const uint32_t changedSmoothing = g_smoothingTypes ^ smoothingTypes;
     if (changedSmoothing) {
         for (const auto& mapping : kMappings) {
@@ -4252,6 +6213,7 @@ void UpdateSettings() {
         }
         g_smoothingTypes = smoothingTypes;
     }
+    g_hostWindow = {};
     g_excludedApplications = std::move(exclusions);
     g_hasExclusions.store(!g_excludedApplications.empty());
     g_processExcluded.store(processExcluded, std::memory_order_release);
@@ -4340,7 +6302,9 @@ void Wh_ModUninit() {
     // queue. They contain no mod callbacks and remain valid until process exit.
     // Windhawk can unload this DLL normally; the next native SetCursor restores
     // the application's pointer without running code from an unloaded image.
+    g_compositeInputs.fill(nullptr);
     g_instances.clear();
+    g_extraFrames = g_replacementPixels = 0;
     g_hasInstances.store(false);
     g_transparencyVariants.clear();
     g_transparencyPixels = 0;
