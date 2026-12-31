@@ -11,11 +11,48 @@
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
-/*...*/
+/*
+# Start11 + StartAllBack compatibility fixes
+
+Fixes two conflicts between Start11 3.x and StartAllBack 3.9.x when the
+StartAllBack taskbar is used together with the Start11 menu.
+
+* **The search button returns to the taskbar.** With the StartAllBack taskbar,
+  Start11 takes the code path it has for the Windows 10 taskbar. If the Start11
+  search is off, and the search button is hidden, it turns the button back on by
+  writing `SearchboxTaskbarMode = 1` to the registry. The mod ignores these
+  writes, so only the choice of the user counts.
+* **The menu opens at the left edge of the screen.** The same code path aligns
+  the menu to the left without checking where the Start button is. The mod moves
+  the menu to the button.
+
+The mod does nothing if StartAllBack isn't active.
+
+Tested with Start11 3.0.0.9 and StartAllBack 3.9.30. The mod relies on the names
+of modules, window classes and registry values, not on addresses inside of the
+programs, so it can survive their minor updates.
+*/
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
-/*...*/
+/*
+- blockSearchButton: true
+  $name: Don't let Start11 show the search button
+  $name:ru-RU: Не давать Start11 возвращать кнопку поиска
+- menuPosition: button
+  $name: Position of the Start11 menu
+  $name:ru-RU: Положение меню Start11
+  $options:
+  - button: Centered above the Start button
+  - buttonLeft: Aligned to the left edge of the Start button
+  - screen: Centered on the screen
+  - default: Don't change
+  $options:ru-RU:
+  - button: По центру над кнопкой Пуск
+  - buttonLeft: По левому краю кнопки Пуск
+  - screen: По центру экрана
+  - default: Не менять
+*/
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
