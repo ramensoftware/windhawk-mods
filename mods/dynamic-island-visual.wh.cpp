@@ -187,7 +187,6 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
 */
 // ==/WindhawkModSettings==
 
-#include <winsock2.h>
 #include <windows.h>
 #include <windowsx.h>
 #include <iphlpapi.h>
