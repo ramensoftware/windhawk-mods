@@ -37,8 +37,9 @@ once and then reused, so it doesn't slow your desktop down.
 Want them larger, or closer together? Switch on the right-click menus as well, then
 right-click the desktop and choose **Show View Options**: the icons follow while you drag.
 
-Have better pictures? Put them as PNG files in `%APPDATA%\Mac Menu Bar\Desktop icons`,
-which the mod makes for you:
+Have better pictures? Put them as PNG files in the mod's `Desktop icons` folder
+(inside Windhawk's mod storage folder, created when Mac-style icons are on), or
+choose your own folder in the settings:
 
 | File | Used for |
 |---|---|
@@ -146,7 +147,8 @@ All of these are in the **Settings** tab.
   ran as administrator are left out.
 * Windows of programs that run as administrator can't be pulled down from the
   bar. Use their own title bar.
-* On Windows 11, everything shows up in screenshots, recordings and screen sharing. On
+* On Windows 11, everything shows up in screenshots, recordings and screen sharing; live
+  Liquid Glass and the hidden tray overflow list also require Windows 11. On
   Windows 10, open menus with Liquid Glass and the "Blurred and faded" look don't. While
   NVIDIA's Instant Replay is on there, or a game fills the screen, they do not follow
   what moves behind them: NVIDIA stops recording when a window is hidden from it.
@@ -170,7 +172,7 @@ If you tick "Reopen windows" before a restart, the bar writes down which apps, f
 and documents are open. That list stays on your PC, and goes away at the next sign-in.
 
 Otherwise the bar keeps no history, and it sends nothing anywhere unless you add the Weather
-item, which is off at first. Then it asks [Open-Meteo](https://open-meteo.com) for
+item or switch on Send, both of which are off at first. With Weather on, it asks [Open-Meteo](https://open-meteo.com) for
 the forecast every 15 minutes, with the names of the cities you chose and your
 place rounded to about 10 km. Where you are comes from Windows, and only if you
 set no city. Your notifications are read
@@ -181,7 +183,9 @@ Send is off until you switch it on. While it is on, it listens on TCP/UDP port 5
 all active networks (including public networks), sends multicast announcements (`224.0.0.167`)
 so nearby devices can see the name of your PC, and scans private `/24` subnets on port 53317
 while the device list is open. Files go straight to the other device, encrypted, and never
-through the internet.
+through the internet. A single key file (`MacMenuBarSend`) is stored in
+`%APPDATA%\Microsoft\Crypto\Keys` while Send is on and removed on a clean stop (it stays
+after an unclean exit or removal until Send runs again).
 
 ## How it runs
 The bar runs in its own Windhawk process, so if it ever fails, the taskbar and the
@@ -415,7 +419,7 @@ the bar runs.
     $description: >-
       A folder with PNG pictures. One with the same name as an icon on the desktop
       is used for that icon, for example "Steam.png". Empty means
-      %APPDATA%\Mac Menu Bar\Desktop icons. Finished Mac icons are shown as they
+      the mod's storage folder (Desktop icons) when Mac-style icons are on. Finished Mac icons are shown as they
       are, others get the glass look. "Folder.png", "Trash Empty.png" and "Trash Full.png"
       stand for plain folders and the Recycle Bin. Changes show after changing a setting here
       or restarting Explorer.
@@ -18449,7 +18453,7 @@ void Leave() {
         g_leftAt = GetTickCount64();
     }
     const wchar_t* how = what == Command::restart    ? L"/r /t 0"
-                         : what == Command::shutDown ? L"/s /t 0"
+                         : what == Command::shutDown ? L"/s /hybrid /t 0"
                                                      : L"/l";
     ShellExecuteW(nullptr, nullptr, L"shutdown.exe", how, nullptr, SW_HIDE);
 }
@@ -18800,7 +18804,7 @@ std::atomic<bool> g_modal{false};  // only its own buttons close it
 
 // Closes the dropdown on a click anywhere else.
 LRESULT CALLBACK OutsideClickHook(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && g_watched && !g_modal &&
+    if (code == HC_ACTION && g_watched &&
         (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
          wParam == WM_MBUTTONDOWN)) {
         HWND under = WindowFromPoint(((MSLLHOOKSTRUCT*)lParam)->pt);
@@ -18808,7 +18812,10 @@ LRESULT CALLBACK OutsideClickHook(int code, WPARAM wParam, LPARAM lParam) {
         if (under) GetClassNameW(under, cls, ARRAYSIZE(cls));
         if (wcscmp(cls, kMenuClass) && wcscmp(cls, kBarClass) &&
             wcscmp(cls, kGalleryClass)) {
-            PostMessageW(g_watched, WM_CLOSE, 0, 0);
+            if (g_modal)
+                g_frontWhenOpened = nullptr;  // stop taking Enter from the app underneath
+            else
+                PostMessageW(g_watched, WM_CLOSE, 0, 0);
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -27727,6 +27734,7 @@ void BarThread() {
     RegisterClassW(&optionsClass);
 
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    HideOsd(false);  // recover a popup left hidden by a crashed run
     HWND host = CreateWindowExW(WS_EX_TOOLWINDOW, kHostClass, L"", WS_POPUP, 0,
                                 0, 0, 0, nullptr, nullptr, barClass.hInstance,
                                 nullptr);
@@ -27798,6 +27806,7 @@ void BarThread() {
     UnregisterClassW(kViewOptionsClass, barClass.hInstance);
     UnregisterClassW(kViewShadowClass, barClass.hInstance);
     UnregisterClassW(kHostClass, barClass.hInstance);
+    UnregisterClassW(kShieldClass, barClass.hInstance);
     CoUninitialize();
 }
 
@@ -28751,8 +28760,7 @@ std::wstring PlacesFile() {
     }
     if (Wh_GetModStoragePath(path, MAX_PATH) && *path)
         return std::wstring(path) + L"\\Desktop places.txt";
-    ExpandEnvironmentStringsW(L"%APPDATA%\\Mac Menu Bar\\Desktop places.txt", path, MAX_PATH);
-    return path;
+    return L"";
 }
 
 bool ReadPlaces(DesktopPlaces* places) {
@@ -29330,6 +29338,15 @@ LRESULT CALLBACK DesktopProc(HWND view, UINT message, WPARAM wParam, LPARAM lPar
     if (message == g_desk.ask && message) {
         if (wParam > kDoFirst) {
             DoDesktop(view, (UINT)(wParam - kDoFirst), (int)lParam);
+        } else if (wParam == kDoFirst - 2) {  // restore icon size on the desktop thread
+            if (int was = Wh_GetIntValue(L"viewWas", 0); was > 0 && g_desk.list) {
+                if (auto* folder = (IFolderView2*)DesktopView(view)) {
+                    int now = IconUnit(g_desk.list);
+                    if (now && now != was) folder->SetViewModeAndIconSize(FVM_ICON, was);
+                    folder->Release();
+                }
+                Wh_SetIntValue(L"viewWas", 0);
+            }
         } else if (wParam == kDoFirst - 1) {
             SetTimer(view, kNameTimer, 60, nullptr);
         } else if (wParam == 2) {  // look after their places in a moment
@@ -29910,26 +29927,23 @@ void DesktopThread() {
     if (SUCCEEDED(com)) CoUninitialize();
 }
 
-void StopDesktopIcons() {
+void StopDesktopIcons(bool restore = false) {
     SetDeskMenus(false);
     if (!g_deskThread.joinable()) return;
+    if (restore)
+        if (HWND view = g_desk.view) SendMessageW(view, g_desk.ask, kDoFirst - 2, 0);
     SetEvent(g_desk.stop);
     g_deskThread.join();
     if (HWND view = g_desk.view) {
         HWND list = g_desk.list;
+        KillTimer(view, kPlacesTimer);
+        KillTimer(view, kStyleTimer);
+        KillTimer(view, kNameTimer);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, DesktopListProc);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(view, DesktopProc);
         g_desk.view = nullptr;
         g_desk.list = nullptr;
         if (g_look.style.grid) SendMessageW(list, LVM_SETICONSPACING, 0, -1);
-        if (int was = Wh_GetIntValue(L"viewWas", 0); was > 0) {
-            if (auto* folder = (IFolderView2*)DesktopView(view)) {
-                int now = IconUnit(list);
-                if (now && now != was) folder->SetViewModeAndIconSize(FVM_ICON, was);
-                folder->Release();
-            }
-            Wh_SetIntValue(L"viewWas", 0);
-        }
         InvalidateRect(list, nullptr, TRUE);
     }
     for (auto& [key, item] : g_desk.items) DropItem(item);
@@ -29986,8 +30000,6 @@ void StartDesktopIcons() {
         ExpandEnvironmentStringsW(folder, path, MAX_PATH);
     } else if (Wh_GetModStoragePath(path, MAX_PATH) && *path) {
         wcscat_s(path, L"\\Desktop icons");
-    } else {
-        ExpandEnvironmentStringsW(L"%APPDATA%\\Mac Menu Bar\\Desktop icons", path, MAX_PATH);
     }
     Wh_FreeStringSetting(folder);
     g_desk.folder = path;
@@ -30077,9 +30089,9 @@ std::wstring DeskPath(IFolderView2* folder) {
         path = text;
     CoTaskMemFree(text);
     text = nullptr;
-    if (path.empty() && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &text)))
+    if (path.empty() && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &text)) && text)
         path = text;
-    if (path.size() && text) CoTaskMemFree(text);
+    if (text) CoTaskMemFree(text);
     return path;
 }
 
@@ -31022,7 +31034,8 @@ void TrayThread() {
     }
     for (HWND taskbar : taken) {
         if (!IsWindow(taskbar)) continue;
-        SendMessageW(taskbar, g_trayAsk, 0, 0);
+        DWORD_PTR answer = 0;
+        SendMessageTimeoutW(taskbar, g_trayAsk, 0, 0, SMTO_ABORTIFHUNG, 2000, &answer);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(taskbar, TaskbarProc);
     }
     if (window) DestroyWindow(window);
@@ -31660,7 +31673,7 @@ void Wh_ModSettingsChanged() {
 void Wh_ModUninit() {
     if (g_insideExplorer) {
         StopTrayPart();
-        StopDesktopIcons();
+        StopDesktopIcons(true);
         StopDeskMenus();
     }
     if (g_isToolModProcessLauncher || g_insideExplorer) {
