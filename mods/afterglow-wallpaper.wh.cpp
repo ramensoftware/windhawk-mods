@@ -3,55 +3,52 @@
 // @name            Afterglow Wallpaper
 // @description     Ambient desktop light that matches album artwork and pulses with playback.
 // @version         0.13.0
-// @author          Afterglow contributors
+// @author          dishitavaswani
 // @github          https://github.com/dishitavaswani
 // @license         MIT
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -lole32 -luuid -lruntimeobject -lwindowscodecs -lshcore -lcomdlg32 -lshell32 -lwinhttp -lgdiplus -ldwmapi -lcomctl32 -lcrypt32 -ladvapi32
+// @compilerOptions -lgdi32 -lole32 -luuid -lruntimeobject -lwindowscodecs -lshcore -lcomdlg32 -lshell32 -lgdiplus -ldwmapi -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Afterglow Wallpaper
 
-Click the palette beside Forward 15 seconds to open Styles. Select Original,
-Microdots, Codestyle, Headliner or Stitch for the desktop and poster
-independently. Choose Left or Right to assign a thumbnail, then drag the divider
-directly on the desktop. Use Intensity and Density to fine-tune textures. Keep
-left or right applies that style for the session. Set defaults below to persist
-your choices.
+Afterglow lights the screen edges with album colours and turns cover art
+into a textured wallpaper. A compact player sits above the taskbar.
+Music sync follows the playback mix while a Windows media session plays.
 
-Turn off other live wallpapers before enabling this mod. Show the desktop
-with Win+D. The light runs behind icons and spans the virtual desktop.
+![Afterglow with sample cover art and playback controls](https://raw.githubusercontent.com/dishitavaswani/windhawk-mods/afterglow-screenshots/player.png)
 
-The bottom row controls the current Windows media session. Click to jump back 15
-seconds, go to the previous track, play or pause, go to the next track or jump
-ahead 15 seconds. Unsupported actions are dimmed. Desktop icons take priority
-over buttons. Playback controls remain available during comparisons. Drag the
-timeline to seek when supported.
+## Getting started
 
-Windows media controls supply artwork and track details. Click Player in the
-tray panel to personalize the artwork and text. Player layout preferences are
-stored locally. Use the Now Playing setting to change the startup visibility.
-Paused tracks keep their details when available.
+Disable other live wallpapers, start music, then press Win+D. Use the player
+to skip tracks, play or pause, jump 15 seconds or drag the timeline. Controls
+depend on the current Windows media session. Desktop icons take priority.
 
-Beat detection analyzes the default playback mix in memory,
-including notifications. No microphone or audio recording.
-Click the tray icon for the floating panel. Drag either color wheel to override
-the artwork. Beats uses local WASAPI loopback for bass and transient detection.
-Set beat intensity to zero for volume only. Panel edits apply for this session.
-Save defaults in Windhawk. Spotify linking requires a separate optional
-Connect-Spotify utility, which is not included with the Windhawk installation.
-When linked, missing-artist titles go to api.spotify.com for public catalog
-search. Disconnect in the utility. No audio or artwork is requested from
-Spotify. Optional artist matching sends missing-artist titles from the current
-Windows media session (including browser media) to musicbrainz.org. If Apple
-backup is also enabled, titles go to itunes.apple.com during outages. Duration
-comparison and temporary caching stay local. Optional version checks read only
-the published mod header at raw.githubusercontent.com. No automatic
-installation. Display 0 spans the desktop, 1 selects the primary monitor. Set
-response to zero for ambient motion alone. Disable to remove the effect.
+Click the palette to style the wallpaper or poster. Choose a thumbnail or turn
+on Compare, select Left or Right and drag the divider. Keep either side to
+apply it. Playback controls remain available during comparisons.
+
+Open the notification icon for lighting and player layout. Save startup
+defaults in Windhawk. Display 0 spans the desktop with the player on the
+primary monitor. Select a display number to restrict both to one monitor.
+
+## Privacy and performance
+
+The mod makes no network requests and uses no account credentials. Artwork
+and titles come from Windows media sessions, including browser tabs. Missing
+credits can be inferred from titles or matched to another local Spotify
+session. Turn off Now Playing to hide track details when sharing your screen.
+
+Beat detection processes the default output mix, including notifications, in
+memory using WASAPI loopback. No microphone or recording is used. Set Response
+to zero to disable audio analysis. Keep display awake is off by default and
+only applies during active playback. Windhawk manages updates.
+
+Developed by dishitavaswani with assistance from OpenAI Codex.
 */
+
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
@@ -109,14 +106,10 @@ response to zero for ambient motion alone. Disable to remove the effect.
   $name: Keep display awake while media plays
 - Tray: true
   $name: Show Afterglow in the notification area
-- CheckUpdates: false
-  $name: Check the Windhawk catalog on GitHub daily
+
 - AlbumColors: true
   $name: Match current album art
-- AppleBackup: false
-  $name: Send titles to Apple iTunes Search during MusicBrainz outages
-- ArtistLookup: false
-  $name: Find missing artists online (send track titles to MusicBrainz)
+
 - PlayerControls: true
   $name: Show clickable playback buttons on the desktop
 - NowPlaying: true
@@ -148,13 +141,11 @@ response to zero for ambient motion alone. Disable to remove the effect.
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <commdlg.h>
-#include <winhttp.h>
-#include <wincrypt.h>
+
+#include <shellscalingapi.h>
 #include <atomic>
 #include <deque>
-#ifndef PREVIEW
 #include <windhawk_utils.h>
-#endif
 #include <cstdio>
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <algorithm>
@@ -164,7 +155,7 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <string>
 #include <roapi.h>
 #include <winstring.h>
-#include <windows.data.json.h>
+
 #include <asyncinfo.h>
 #include <wrl/client.h>
 #include <shcore.h>
@@ -176,8 +167,7 @@ struct Options {
     int gradient = 4, animation = 0, thickness = 100, balance = 60, display = 0;
     int levels[2] = {100, 100};
     COLORREF customColors[2] = {RGB(131, 59, 255), RGB(255, 88, 124)};
-    bool custom = false, notch = false, awake = false, tray = true,
-         updates = false;
+    bool custom = false, notch = false, awake = false, tray = true;
     int palette = 0, response = 70, brightness = 85, speed = 100, spread = 100;
 } opt;
 
@@ -266,22 +256,16 @@ struct Settings {
     int& operator[](int index) { return values[index]; }
 } prefs;
 void load() {
-#ifndef PREVIEW
     for (int i = 0; i < Count; i++) {
         const auto& f = fields[i];
         prefs[i] = std::clamp(Wh_GetIntValue(f.key, f.initial), f.lo, f.hi);
     }
-#endif
 }
 bool save() {
-#ifndef PREVIEW
     bool ok = true;
     for (int i = 0; i < Count; i++)
         ok = Wh_SetIntValue(fields[i].key, prefs[i]) && ok;
     return ok;
-#else
-    return true;
-#endif
 }
 }  // namespace card
 
@@ -656,7 +640,20 @@ bool send(Manager* manager, const Action& action) {
 }
 }  // namespace transport
 
-bool readSong(Manager* manager, Song& song) {
+struct ArtworkCache {
+    std::wstring app, title, artist;
+    Palette palette{};
+    std::vector<DWORD> pixels;
+    bool reuse(Song& song) const {
+        if (pixels.empty() || app != song.player.app || title != song.title ||
+            artist != song.artist)
+            return false;
+        song.cover = pixels;
+        song.palette = palette;
+        return true;
+    }
+};
+bool readSong(Manager* manager, Song& song, ArtworkCache& artwork) {
     ComPtr<Session> session;
     if (FAILED(manager->Current(&session)))
         return false;
@@ -687,6 +684,8 @@ bool readSong(Manager* manager, Song& song) {
         props->Subtitle(&subtitle);
         song.artist = takeText(subtitle);
     }
+    if (artwork.reuse(song))
+        return true;
     ComPtr<Thumbnail> thumb;
     ComPtr<Operation<IInspectable>> open;
     ComPtr<IInspectable> random;
@@ -696,14 +695,15 @@ bool readSong(Manager* manager, Song& song) {
         SUCCEEDED(CreateStreamOverRandomAccessStream(random.Get(),
                                                      IID_PPV_ARGS(&stream))))
         decode(stream.Get(), song);
+    artwork = {song.player.app, song.title, song.artist, song.palette,
+               song.cover};
     return true;
 }
 
 // Automatic credits stay separate from the player's metadata. They never
 // replace an explicit edit or cause an edit to expire.
 namespace credits {
-using namespace ABI::Windows::Data::Json;
-std::atomic<bool> online{false}, backup{false};
+
 struct Key {
     std::wstring title;
     int seconds = 0, fractionMs = 0;
@@ -713,12 +713,9 @@ struct Entry {
     Key key;
     std::wstring artist;
     ULONGLONG expires;
-    bool fromSpotify = false;
 };
 std::deque<Entry> cache;
-SRWLOCK guard = SRWLOCK_INIT;
-Key wanted;
-HANDLE wake = nullptr;
+
 std::wstring clean(std::wstring s) {
     auto first = s.find_first_not_of(L" \t\r\n");
     if (first == s.npos)
@@ -756,558 +753,16 @@ Key keyFor(const Song& song) {
     return {title, int(duration),
             int(((song.player.high - song.player.low) / 10000) % 1000)};
 }
-std::wstring encode(const std::wstring& title, bool apple = false) {
-    std::wstring q = L"recording:\"";
-    for (auto c : title) {
-        if (c == '"' || c == '\\')
-            q += L'\\';
-        q += c;
-    }
-    q += L'"';
-    if (apple)
-        q = title;
-    int count =
-        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, q.data(),
-                            int(q.size()), nullptr, 0, nullptr, nullptr);
-    if (!count)
-        return {};
-    std::string bytes(count, 0);
-    WideCharToMultiByte(CP_UTF8, 0, q.data(), int(q.size()), bytes.data(),
-                        count, nullptr, nullptr);
-    constexpr auto hex = L"0123456789ABCDEF";
-    std::wstring result;
-    for (unsigned char c : bytes) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-            (c >= '0' && c <= '9'))
-            result += c;
-        else {
-            result += '%';
-            result += hex[c >> 4];
-            result += hex[c & 15];
-        }
-    }
-    return result;
-}
-struct StringRef {
-    HSTRING_HEADER header{};
-    HSTRING value = nullptr;
-    StringRef(PCWSTR s) {
-        WindowsCreateStringReference(s, UINT32(wcslen(s)), &header, &value);
-    }
-    operator HSTRING() const { return value; }
-};
-std::wstring field(IJsonObject* obj, PCWSTR name) {
-    HSTRING text = nullptr;
-    if (!obj || FAILED(obj->GetNamedString(StringRef(name), &text)))
-        return {};
-    return takeText(text);
-}
-std::wstring parse(const Key& key,
-                   const std::wstring& body,
-                   bool apple = false,
-                   bool* valid = nullptr) {
-    if (valid)
-        *valid = false;
-    ComPtr<IJsonValueStatics> statics;
-    ComPtr<IJsonValue> value;
-    ComPtr<IJsonObject> root;
-    ComPtr<IJsonArray> results;
-    if (FAILED(RoGetActivationFactory(StringRef(L"Windows.Data.Json.JsonValue"),
-                                      IID_PPV_ARGS(&statics))) ||
-        FAILED(statics->Parse(StringRef(body.c_str()), &value)) || !value ||
-        FAILED(value->GetObject(&root)) || !root ||
-        FAILED(root->GetNamedArray(
-            StringRef(apple ? L"results" : L"recordings"), &results)) ||
-        !results)
-        return {};
-    if (valid)
-        *valid = true;
-    auto expected = folded(key.title);
-    std::wstring winner, precise;
-    bool conflict = false, preciseConflict = false;
-    for (unsigned i = 0; i < 50; i++) {
-        ComPtr<IJsonObject> item;
-        if (FAILED(results->GetObjectAt(i, &item)) || !item)
-            break;
-        if (apple && field(item.Get(), L"kind") != L"song")
-            continue;
-        if (folded(field(item.Get(), apple ? L"trackName" : L"title")) !=
-            expected)
-            continue;
-        double ms = 0;
-        if (FAILED(item->GetNamedNumber(
-                StringRef(apple ? L"trackTimeMillis" : L"length"), &ms)) ||
-            !std::isfinite(ms) ||
-            std::abs(ms - key.seconds * 1000 - key.fractionMs) >
-                (apple ? 2000. : 3500.))
-            continue;
-        std::wstring artist;
-        if (apple)
-            artist = field(item.Get(), L"artistName");
-        else {
-            ComPtr<IJsonArray> list;
-            if (FAILED(
-                    item->GetNamedArray(StringRef(L"artist-credit"), &list)) ||
-                !list)
-                continue;
-            for (unsigned j = 0; j < 10; j++) {
-                ComPtr<IJsonObject> entry;
-                if (FAILED(list->GetObjectAt(j, &entry)) || !entry)
-                    break;
-                auto name = field(entry.Get(), L"name");
-                if (name.empty()) {
-                    ComPtr<IJsonObject> nested;
-                    entry->GetNamedObject(StringRef(L"artist"), &nested);
-                    name = field(nested.Get(), L"name");
-                }
-                if (name.empty())
-                    break;
-                artist += name + field(entry.Get(), L"joinphrase");
-            }
-        }
-        artist = clean(artist);
-        if (artist.empty() || artist.size() > 220 || artist == L"[unknown]" ||
-            artist == L"Various Artists")
-            continue;
-        // Whole-second timestamps are too coarse to break a tie.
-        if (apple && key.fractionMs &&
-            std::abs(ms - key.seconds * 1000 - key.fractionMs) <= 150) {
-            if (!precise.empty() && folded(artist) != folded(precise))
-                preciseConflict = true;
-            precise = artist;
-        }
-        if (!winner.empty() && folded(artist) != folded(winner))
-            conflict = true;
-        winner = artist;
-    }
-    if (!precise.empty() && !preciseConflict)
-        return precise;
-    return conflict ? L"" : winner;
-}
-struct Http {
-    HINTERNET h;
-    ~Http() {
-        if (h)
-            WinHttpCloseHandle(h);
-    }
-};
-std::wstring fetch(const Key& key, bool& retry, bool apple = false) {
-    retry = true;
-    auto query = encode(key.title, apple);
-    if (query.empty())
-        return {};
-    Http net{WinHttpOpen(
-        L"AfterglowWallpaper/0.13.0 (Windhawk desktop mod afterglow-wallpaper)",
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)};
-    if (!net.h)
-        return {};
-    WinHttpSetTimeouts(net.h, 2500, 2500, 2500, 4000);
-    Http server{WinHttpConnect(
-        net.h, apple ? L"itunes.apple.com" : L"musicbrainz.org", 443, 0)};
-    if (!server.h)
-        return {};
-    auto path = apple
-                    ? L"/search?media=music&entity=song&attribute=songTerm&"
-                      L"limit=50&term=" +
-                          query
-                    : L"/ws/2/recording?query=" + query + L"&limit=50&fmt=json";
-    Http req{WinHttpOpenRequest(server.h, L"GET", path.c_str(), nullptr,
-                                nullptr, nullptr, WINHTTP_FLAG_SECURE)};
-    if (!req.h)
-        return {};
-    DWORD disable = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES;
-    DWORD status = 0, n = sizeof(status);
-    if (!WinHttpSetOption(req.h, WINHTTP_OPTION_DISABLE_FEATURE, &disable,
-                          sizeof(disable)) ||
-        !online || (apple && !backup) ||
-        !WinHttpSendRequest(req.h, nullptr, 0, nullptr, 0, 0, 0) ||
-        !WinHttpReceiveResponse(req.h, nullptr) ||
-        !WinHttpQueryHeaders(
-            req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            nullptr, &status, &n, nullptr) ||
-        status != 200)
-        return {};
-    std::string bytes;
-    char buffer[8192];
-    while (online && WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
-        if (!WinHttpReadData(req.h, buffer, sizeof(buffer), &n))
-            return {};
-        if (!n)
-            break;
-        if (bytes.size() + n > 2 * 1024 * 1024)
-            return {};
-        bytes.append(buffer, n);
-    }
-    if (bytes.empty() || !online)
-        return {};
-    int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(),
-                                   int(bytes.size()), nullptr, 0);
-    if (!size)
-        return {};
-    std::wstring body(size, 0);
-    MultiByteToWideChar(CP_UTF8, 0, bytes.data(), int(bytes.size()),
-                        body.data(), size);
-    bool valid = false;
-    auto artist = parse(key, body, apple, &valid);
-    retry = !valid;
-    return artist;
-}
-// The optional Windows setup utility handles consent in the system browser.
-// Only the current user's DPAPI-protected grant is persisted.
-namespace spotify {
-constexpr auto location = L"Software\\Afterglow\\Spotify";
-std::vector<BYTE> grant() {
-    DWORD n = 0;
-    if (RegGetValueW(HKEY_CURRENT_USER, location, L"Grant", RRF_RT_REG_BINARY,
-                     nullptr, nullptr, &n) ||
-        !n || n > 32768)
-        return {};
-    std::vector<BYTE> data(n);
-    if (RegGetValueW(HKEY_CURRENT_USER, location, L"Grant", RRF_RT_REG_BINARY,
-                     nullptr, data.data(), &n))
-        return {};
-    data.resize(n);
-    return data;
-}
-std::wstring decrypt(std::vector<BYTE>& data) {
-    DATA_BLOB in{DWORD(data.size()), data.data()}, out{};
-    if (data.empty() ||
-        !CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr,
-                            CRYPTPROTECT_UI_FORBIDDEN, &out))
-        return {};
-    std::wstring s(reinterpret_cast<wchar_t*>(out.pbData),
-                   out.cbData / sizeof(wchar_t));
-    SecureZeroMemory(out.pbData, out.cbData);
-    LocalFree(out.pbData);
-    return s;
-}
-void wipe(std::wstring& s) {
-    if (!s.empty())
-        SecureZeroMemory(s.data(), s.size() * sizeof(wchar_t));
-    s.clear();
-}
-bool rotate(std::vector<BYTE>& saved, std::wstring text) {
-    DATA_BLOB in{DWORD(text.size() * sizeof(wchar_t)),
-                 reinterpret_cast<BYTE*>(text.data())},
-        out{};
-    BOOL ok = CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr,
-                               CRYPTPROTECT_UI_FORBIDDEN, &out);
-    wipe(text);
-    if (!ok)
-        return false;
-    bool written = grant() == saved &&
-                   !RegSetKeyValueW(HKEY_CURRENT_USER, location, L"Grant",
-                                    REG_BINARY, out.pbData, out.cbData);
-    if (written)
-        saved.assign(out.pbData, out.pbData + out.cbData);
-    LocalFree(out.pbData);
-    return written;
-}
-ComPtr<IJsonObject> json(const std::wstring& body) {
-    ComPtr<IJsonValueStatics> statics;
-    ComPtr<IJsonValue> value;
-    ComPtr<IJsonObject> root;
-    if (!body.empty() &&
-        SUCCEEDED(
-            RoGetActivationFactory(StringRef(L"Windows.Data.Json.JsonValue"),
-                                   IID_PPV_ARGS(&statics))) &&
-        SUCCEEDED(statics->Parse(StringRef(body.c_str()), &value)) && value)
-        value->GetObject(&root);
-    return root;
-}
-std::wstring artistFor(const Key& key, IJsonObject* root) {
-    ComPtr<IJsonObject> tracks;
-    ComPtr<IJsonArray> items;
-    if (!root || FAILED(root->GetNamedObject(StringRef(L"tracks"), &tracks)) ||
-        !tracks || FAILED(tracks->GetNamedArray(StringRef(L"items"), &items)) ||
-        !items)
-        return {};
-    std::wstring winner;
-    for (unsigned i = 0; i < 10; i++) {
-        ComPtr<IJsonObject> item;
-        if (FAILED(items->GetObjectAt(i, &item)) || !item)
-            break;
-        if (folded(field(item.Get(), L"name")) != folded(key.title))
-            continue;
-        double ms = 0;
-        if (FAILED(item->GetNamedNumber(StringRef(L"duration_ms"), &ms)) ||
-            !std::isfinite(ms) ||
-            std::abs(ms - key.seconds * 1000 - key.fractionMs) > 2000)
-            continue;
-        ComPtr<IJsonArray> artists;
-        if (FAILED(item->GetNamedArray(StringRef(L"artists"), &artists)) ||
-            !artists)
-            continue;
-        std::wstring names;
-        for (unsigned j = 0; j < 10; j++) {
-            ComPtr<IJsonObject> artist;
-            if (FAILED(artists->GetObjectAt(j, &artist)) || !artist)
-                break;
-            auto name = clean(field(artist.Get(), L"name"));
-            if (name.empty())
-                continue;
-            if (!names.empty())
-                names += L", ";
-            names += name;
-        }
-        if (names.empty() || names.size() > 220)
-            continue;
-        if (!winner.empty() && folded(winner) != folded(names))
-            return {};
-        winner = names;
-    }
-    return winner;
-}
-struct Client {
-    std::vector<BYTE> saved;
-    std::wstring token;
-    ULONGLONG expires = 0, ready = 0;
-    ~Client() { wipe(token); }
-    ComPtr<IJsonObject> request(bool refresh,
-                                const std::wstring& path,
-                                std::string& body) {
-        Http net{WinHttpOpen(L"AfterglowWallpaper/0.13.0",
-                             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr,
-                             nullptr, 0)};
-        if (!net.h)
-            return {};
-        WinHttpSetTimeouts(net.h, 2000, 2500, 3000, 4000);
-        Http server{WinHttpConnect(
-            net.h, refresh ? L"accounts.spotify.com" : L"api.spotify.com", 443,
-            0)};
-        if (!server.h)
-            return {};
-        Http req{WinHttpOpenRequest(server.h, refresh ? L"POST" : L"GET",
-                                    path.c_str(), nullptr, nullptr, nullptr,
-                                    WINHTTP_FLAG_SECURE)};
-        if (!req.h)
-            return {};
-        DWORD disable = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES,
-              status = 0, n = sizeof(status);
-        if (!WinHttpSetOption(req.h, WINHTTP_OPTION_DISABLE_FEATURE, &disable,
-                              sizeof(disable)) ||
-            grant() != saved ||
-            WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT)
-            return {};
-        std::wstring header =
-            refresh ? L"Content-Type: application/x-www-form-urlencoded"
-                    : L"Authorization: Bearer " + token;
-        BOOL sent =
-            WinHttpSendRequest(req.h, header.c_str(), DWORD(header.size()),
-                               body.empty() ? nullptr : body.data(),
-                               DWORD(body.size()), DWORD(body.size()), 0);
-        wipe(header);
-        if (!sent || !WinHttpReceiveResponse(req.h, nullptr) ||
-            !WinHttpQueryHeaders(
-                req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                nullptr, &status, &n, nullptr))
-            return {};
-        if (status != 200) {
-            if (status == 401)
-                expires = 0;
-            DWORD seconds = 60;
-            if (status == 429) {
-                wchar_t buf[32]{};
-                n = sizeof(buf);
-                if (WinHttpQueryHeaders(req.h, WINHTTP_QUERY_RETRY_AFTER,
-                                        nullptr, buf, &n, nullptr))
-                    seconds =
-                        std::clamp(wcstoul(buf, nullptr, 10), 60UL, 86400UL);
-            }
-            ready = GetTickCount64() + seconds * 1000ULL;
-            return {};
-        }
-        std::string data;
-        char buffer[8192];
-        while (WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
-            if (!WinHttpReadData(req.h, buffer, sizeof(buffer), &n))
-                return {};
-            if (!n)
-                break;
-            if (data.size() + n > 1024 * 1024)
-                return {};
-            data.append(buffer, n);
-        }
-        int count =
-            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, data.data(),
-                                int(data.size()), nullptr, 0);
-        if (!count)
-            return {};
-        std::wstring text(count, 0);
-        MultiByteToWideChar(CP_UTF8, 0, data.data(), int(data.size()),
-                            text.data(), count);
-        auto result = json(text);
-        wipe(text);
-        SecureZeroMemory(data.data(), data.size());
-        return result;
-    }
-    bool refresh() {
-        auto secret = decrypt(saved);
-        if (secret.size() < 34 || secret[32] != L'\n') {
-            wipe(secret);
-            return false;
-        }
-        auto id = secret.substr(0, 32);
-        auto fields = L"grant_type=refresh_token&client_id=" +
-                      encode(id, true) + L"&refresh_token=" +
-                      encode(secret.substr(33), true);
-        wipe(secret);
-        std::string form(fields.begin(), fields.end());
-        wipe(fields);
-        auto result = request(true, L"/api/token", form);
-        SecureZeroMemory(form.data(), form.size());
-        if (!result || grant() != saved)
-            return false;
-        auto replacement = field(result.Get(), L"refresh_token");
-        if (!replacement.empty()) {
-            bool ok = rotate(saved, id + L"\n" + replacement);
-            wipe(replacement);
-            if (!ok)
-                return false;
-        }
-        wipe(token);
-        token = field(result.Get(), L"access_token");
-        double lifetime = 3600;
-        result->GetNamedNumber(StringRef(L"expires_in"), &lifetime);
-        expires = GetTickCount64() +
-                  ULONGLONG(std::clamp(lifetime - 60, 10., 3600.) * 1000);
-        return !token.empty() &&
-               token.find_first_of(L"\r\n") == std::wstring::npos;
-    }
-    std::wstring search(const Key& key) {
-        auto now = GetTickCount64();
-        if (saved.empty() || now < ready)
-            return {};
-        ready = now + 5000;
-        if ((token.empty() || now >= expires) && !refresh()) {
-            ready = std::max<ULONGLONG>(ready, now + 60000);
-            return {};
-        }
-        std::string blank;
-        auto result = request(false,
-                              L"/v1/search?type=track&limit=10&q=track%3A" +
-                                  encode(key.title, true),
-                              blank);
-        if (grant() != saved)
-            return {};
-        return artistFor(key, result.Get());
-    }
-};
-}  // namespace spotify
 
-std::atomic<bool> connected{false};
-void remember(const Key& k,
-              const std::wstring& artist,
-              ULONGLONG ttl,
-              bool fromSpotify = false) {
-    AcquireSRWLockExclusive(&guard);
+void remember(const Key& k, const std::wstring& artist, ULONGLONG ttl) {
     std::erase_if(cache, [&](const Entry& e) {
         return e.key == k || e.expires < GetTickCount64();
     });
-    cache.push_front({k, artist, GetTickCount64() + ttl, fromSpotify});
+    cache.push_front({k, artist, GetTickCount64() + ttl});
     if (cache.size() > 96)
         cache.pop_back();
-    ReleaseSRWLockExclusive(&guard);
 }
-struct Schedule {
-    ULONGLONG primaryReady = 0, backupReady = 0;
-    DWORD primaryDelay = 30000, backupDelay = 30000;
-    bool unavailable = false;
-    // A valid empty or ambiguous result is not a service outage.
-    template <class Query, class Current>
-    void lookup(const Key& key, Query query, Current current) {
-        auto now = GetTickCount64();
-        if (!online || !current())
-            return;
-        if (now >= primaryReady) {
-            bool failed = true;
-            auto name = query(key, failed, false);
-            now = GetTickCount64();
-            unavailable = failed;
-            primaryReady = now + (failed ? primaryDelay : 1500);
-            if (!failed) {
-                primaryDelay = 30000;
-                if (online && current())
-                    remember(key, name, name.empty() ? 600000 : 21600000);
-                return;
-            }
-            primaryDelay = std::min(300000UL, primaryDelay * 2);
-        }
-        if (!unavailable || !online || !backup || now < backupReady ||
-            !current())
-            return;
-        bool failed = true;
-        auto name = query(key, failed, true);
-        backupReady = GetTickCount64() + (failed ? backupDelay : 3500);
-        if (failed)
-            backupDelay = std::min(300000UL, backupDelay * 2);
-        else {
-            backupDelay = 30000;
-            if (online && backup && current())
-                remember(key, name, name.empty() ? 30000 : 21600000);
-        }
-    }
-};
-DWORD WINAPI worker(void*) {
-    if (FAILED(RoInitialize(RO_INIT_MULTITHREADED)))
-        return 1;
-    HANDLE events[] = {stopEvent, wake};
-    Schedule schedule;
-    spotify::Client catalog;
-    Key attempted;
-    ULONGLONG retryAfter = 0;
-    for (;;) {
-        auto signal = WaitForMultipleObjects(2, events, FALSE, 2500);
-        if (signal != WAIT_OBJECT_0 + 1 && signal != WAIT_TIMEOUT)
-            break;
-        auto grant = spotify::grant();
-        if (grant != catalog.saved) {
-            catalog.saved = std::move(grant);
-            spotify::wipe(catalog.token);
-            catalog.ready = catalog.expires = 0;
-            connected = !catalog.saved.empty();
-            attempted = {};
-            AcquireSRWLockExclusive(&guard);
-            std::erase_if(cache, [](const Entry& e) {
-                return e.fromSpotify || e.artist.empty();
-            });
-            ReleaseSRWLockExclusive(&guard);
-        }
-        if (!online && !connected)
-            continue;
-        if (WaitForSingleObject(stopEvent, 850) != WAIT_TIMEOUT)
-            break;
-        AcquireSRWLockShared(&guard);
-        Key key = wanted;
-        ReleaseSRWLockShared(&guard);
-        if (key.title.empty())
-            continue;
-        auto current = [&] {
-            AcquireSRWLockShared(&guard);
-            bool valid =
-                wanted == key &&
-                !std::any_of(cache.begin(), cache.end(), [&](const Entry& e) {
-                    return e.key == key && e.expires > GetTickCount64();
-                });
-            ReleaseSRWLockShared(&guard);
-            return valid && WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT;
-        };
-        if (connected && current() &&
-            (attempted != key || GetTickCount64() >= retryAfter) &&
-            GetTickCount64() >= catalog.ready) {
-            attempted = key;
-            auto name = catalog.search(key);
-            retryAfter = GetTickCount64() + 60000;
-            if (!name.empty() && current()) {
-                remember(key, name, 1800000, true);
-                continue;
-            }
-        }
-        schedule.lookup(key, fetch, current);
-    }
-    RoUninitialize();
-    return 0;
-}
+
 std::wstring spotifyCredit(Manager* manager, const Key& key) {
     if (!manager || key.title.empty())
         return {};
@@ -1383,19 +838,14 @@ void resolve(Song& song, Manager* manager = nullptr) {
     }
     if (!song.artist.empty())
         key = {};
-    bool found = false;
-    AcquireSRWLockExclusive(&guard);
+
     if (!key.title.empty())
         for (auto& e : cache)
             if (e.key == key && e.expires > GetTickCount64()) {
                 song.credit = e.artist;
-                found = true;
+
                 break;
             }
-    wanted = key;
-    ReleaseSRWLockExclusive(&guard);
-    if (!found && !key.title.empty() && wake && (online || connected))
-        SetEvent(wake);
 }
 }  // namespace credits
 
@@ -1405,6 +855,7 @@ DWORD WINAPI monitorMedia(void*) {
         return 1;
     {
         ComPtr<Manager> manager;
+        ArtworkCache artwork;
         HANDLE events[] = {stopEvent, transport::wake};
         DWORD wait = WAIT_TIMEOUT;
         do {
@@ -1429,8 +880,10 @@ DWORD WINAPI monitorMedia(void*) {
             if (!wantMedia)
                 manager.Reset();
             else if ((!manager && !connect(manager)) ||
-                     !readSong(manager.Get(), update))
+                     !readSong(manager.Get(), update, artwork))
                 manager.Reset();
+            if (!update.player.available)
+                artwork = {};
             credits::resolve(update, manager.Get());
             AcquireSRWLockExclusive(&songLock);
             pending = std::move(update);
@@ -1444,49 +897,29 @@ DWORD WINAPI monitorMedia(void*) {
     return 0;
 }
 
-#ifdef PREVIEW
-bool demo = false;
-Song demoSong;
-void makeDemo() {
-    auto& mock = demoSong.player;
-    mock.available = true;
-    mock.high = 210 * transport::second;
-    mock.position = 40 * transport::second;
-    std::fill_n(mock.allowed, 5, 1);
-    demoSong.title = L"Solar Tide";
-    demoSong.artist = L"Afterglow  /  Palette demo";
-    for (int j = 0; j < side; j++)
-        for (int i = 0; i < side; i++) {
-            float x = float(i) / side, y = float(j) / side;
-            float dx = x - .55f, dy = y - .43f;
-            DWORD color = 0xff7849;
-            if (dx * dx + dy * dy < .075f)
-                color = 0xffe0a5;
-            if (y > .51f + .065f * std::sin(5 * x + 1))
-                color = 0xdb3b51;
-            if (y > .62f + .08f * std::sin(6 * x - 1))
-                color = 0x822054;
-            if (y > .74f + .075f * std::cos(6 * x + 1))
-                color = 0x3c194c;
-            if (y > .86f + .06f * std::sin(5 * x))
-                color = 0x1d1334;
-            demoSong.cover.push_back(color);
-        }
-    demoSong.palette = extract(demoSong.cover);
-}
-#endif
 int countColors() {
     return opt.custom && opt.gradient == 4 ? 2 : opt.gradient;
 }
+bool dirty = true;
+ULONGLONG crossfadeUntil = 0;
 void fade() {
     AcquireSRWLockExclusive(&songLock);
-#ifdef PREVIEW
-    if (demo) {
-        if (playing.title != demoSong.title)
-            playing = demoSong;
-    } else
-#endif
-        if (changed) {
+    if (changed) {
+        if (playing.cover != pending.cover)
+            crossfadeUntil = GetTickCount64() + 850;
+        if (playing.title != pending.title ||
+            playing.artist != pending.artist ||
+            playing.credit != pending.credit ||
+            playing.player.app != pending.player.app ||
+            playing.active != pending.active ||
+            playing.player.available != pending.player.available ||
+            playing.player.high != pending.player.high ||
+            playing.player.low != pending.player.low ||
+            playing.player.position != pending.player.position ||
+            !std::equal(std::begin(playing.player.allowed),
+                        std::end(playing.player.allowed),
+                        std::begin(pending.player.allowed)))
+            dirty = true;
         playing = std::move(pending);
         changed = false;
     }
@@ -1508,6 +941,12 @@ void fade() {
             target = {target.r * scale, target.g * scale, target.b * scale};
         }
         auto& c = current[i];
+        if (std::max({std::abs(target.r - c.r), std::abs(target.g - c.g),
+                      std::abs(target.b - c.b)}) < .25f) {
+            c = target;
+            continue;
+        }
+        dirty = true;
         c.r += (target.r - c.r) * .075f;
         c.g += (target.g - c.g) * .075f;
         c.b += (target.b - c.b) * .075f;
@@ -1796,6 +1235,9 @@ struct Layout {
     bool showStyles = false;
     RECT divider{};
     int dividerX = 0;
+    POINT origin{};
+    int dpi = 96;
+    int local(int v) const { return MulDiv(v, 96, dpi); }
     int stylesX() const { return cx + 154; }
     int fraction(int x) const {
         return std::clamp((x - cx + half) * 5000 / half, 0, 10000);
@@ -1805,6 +1247,8 @@ struct Layout {
         return key == 2 ? 28 : key == 1 || key == 3 ? 21 : 18;
     }
     int hit(POINT point) const {
+        POINT screen = point;
+        point = {local(point.x - origin.x), local(point.y - origin.y)};
         if (visible && showStyles) {
             int dx = point.x - stylesX(), dy = point.y - cy;
             if (std::abs(dx) <= 19 && std::abs(dy) <= 19 &&
@@ -1821,8 +1265,8 @@ struct Layout {
                     dx * dx + dy * dy <= radius(k) * radius(k))
                     return k;
             }
-        if (!IsRectEmpty(&divider) && std::abs(point.x - dividerX) <= 17 &&
-            point.y >= divider.top && point.y < divider.bottom)
+        if (!IsRectEmpty(&divider) && std::abs(screen.x - dividerX) <= 17 &&
+            screen.y >= divider.top && screen.y < divider.bottom)
             return 7;
         return -1;
     }
@@ -1859,15 +1303,6 @@ void slide(int phase, int fraction) {
         return;
     int value = scrub;
     scrub = -1;
-#ifdef PREVIEW
-    if (demo) {
-        state.position =
-            state.low + INT64((state.high - state.low) * (value / 10000.));
-        state.stamp = ticks();
-        demoSong = playing;
-        return;
-    }
-#endif
     AcquireSRWLockExclusive(&songLock);
     if (wake && queue.size() < 8) {
         queue.push_back({0, state.app, value, state.high - state.low});
@@ -1882,27 +1317,6 @@ void act(int key) {
         return;
     flash = key;
     flashEnd = GetTickCount64() + 180;
-#ifdef PREVIEW
-    if (demo) {
-        static int index = 0;
-        constexpr PCWSTR titles[] = {L"Solar Tide", L"Night Ferry",
-                                     L"First Light"};
-        auto now = ticks();
-        state.position = state.at(now);
-        if (key == 0 || key == 4)
-            state.position = state.seek(key, state.stamp);
-        if (key == 2)
-            state.active = !state.active;
-        if (key == 1 || key == 3) {
-            index = (index + (key == 1 ? 2 : 1)) % 3;
-            state.position = 0;
-            playing.title = titles[index];
-        }
-        state.stamp = now;
-        demoSong = playing;
-        return;
-    }
-#endif
     AcquireSRWLockExclusive(&songLock);
     if (wake && queue.size() < 8) {
         queue.push_back({key, state.app});
@@ -2027,13 +1441,6 @@ void paint(HDC dc, Layout row) {
     }
 }
 
-#ifdef PREVIEW
-Layout local(HWND window) {
-    RECT rect{};
-    GetClientRect(window, &rect);
-    return layout(rect, 0);
-}
-#else
 // The wallpaper itself remains disabled. Explorer's icon view receives the
 // mouse first. Only take a click when it starts and ends on a vacant button.
 HWND list = nullptr;
@@ -2060,7 +1467,8 @@ desktopProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR target) {
         AcquireSRWLockShared(&rowLock);
         bool dividing = desktopDown == 7;
         int value = dividing ? looks::percentage(desktopRow.divider, pt.x)
-                             : desktopRow.fraction(pt.x);
+                             : desktopRow.fraction(desktopRow.local(
+                                   pt.x - desktopRow.origin.x));
         ReleaseSRWLockShared(&rowLock);
         PostMessageW((HWND)target, dividing ? dividerMessage : slideMessage,
                      phase, value);
@@ -2141,46 +1549,7 @@ void detach() {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, desktopProc);
     list = nullptr;
 }
-#endif
-int bottomInset(HWND window, RECT rect) {
-#ifdef PREVIEW
-    return 0;
-#else
-    POINT origin{};
-    ClientToScreen(window, &origin);
-    MONITORINFO mi{sizeof(mi)};
-    POINT anchor{origin.x + rect.right / 2, origin.y + rect.bottom - 1};
-    if (GetMonitorInfoW(MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST),
-                        &mi))
-        return std::clamp(int(origin.y + rect.bottom - mi.rcWork.bottom), 0,
-                          180);
-    return 64;
-#endif
-}
-void draw(HWND window, HDC dc, RECT rect, int inset = 0) {
-    auto row = layout(rect, inset);
-#ifdef PREVIEW
-    paint(dc, row);
-#else
-    POINT origin{};
-    ClientToScreen(window, &origin);
-    if (!list)
-        row.visible = false;
-    paint(dc, row);
-    if (looks::compare && !playing.cover.empty()) {
-        row.divider = looks::bounds;
-        OffsetRect(&row.divider, origin.x, origin.y);
-        row.dividerX =
-            row.divider.left +
-            (row.divider.right - row.divider.left) * looks::split / 100;
-    }
-    row.cx += origin.x;
-    row.cy += origin.y;
-    AcquireSRWLockExclusive(&rowLock);
-    desktopRow = row;
-    ReleaseSRWLockExclusive(&rowLock);
-#endif
-}
+
 }  // namespace transport
 
 // Blur the already rendered wallpaper inside the card, leaving icons untouched.
@@ -2236,17 +1605,9 @@ void playerGlass(HDC dc, int cx, int top, int bottom, int width) {
 
 void drawSong(HDC dc, RECT r, int inset = 0) {
     using namespace card;
-    looks::bounds = r;
-    if (looks::active(0)) {
-        looks::bounds.bottom = std::max(48L, r.bottom - inset - 140);
-        looks::divider(dc);
-    }
+
     const bool compare = looks::active(1);
     bool paused = playing.player.available && !playing.active;
-#ifdef PREVIEW
-    if (demo)
-        paused = false;
-#endif
     if (!compare && (!showSong || (paused && !prefs[Paused])))
         return;
     const auto row = transport::layout(r, inset);
@@ -2675,15 +2036,20 @@ struct Rhythm {
 struct Audio {
     Rhythm rhythm;
     float beat = 0;
-    PeakMeter* meter = nullptr;
+    ComPtr<PeakMeter> meter;
     ULONGLONG refresh = 0;
     float level = 0;
-    ~Audio() {
-        if (meter)
-            meter->Release();
-    }
+
     float poll() {
         beat = 0;
+        if (!playing.active) {
+            if (rhythm.client)
+                rhythm.close();
+            meter.Reset();
+            refresh = 0;
+            level = 0;
+            return 0;
+        }
         if (opt.animation != 0 || !opt.beat || !opt.response) {
             if (rhythm.client)
                 rhythm.close();
@@ -2694,10 +2060,7 @@ struct Audio {
         auto now = GetTickCount64();
         if (now >= refresh) {
             refresh = now + 5000;
-            if (meter) {
-                meter->Release();
-                meter = nullptr;
-            }
+            meter.Reset();
             IMMDeviceEnumerator* devices = nullptr;
             if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator),
                                            nullptr, CLSCTX_INPROC_SERVER,
@@ -2705,8 +2068,9 @@ struct Audio {
                 IMMDevice* device = nullptr;
                 if (SUCCEEDED(devices->GetDefaultAudioEndpoint(
                         eRender, eMultimedia, &device))) {
-                    device->Activate(meterId, CLSCTX_INPROC_SERVER, nullptr,
-                                     (void**)&meter);
+                    device->Activate(
+                        meterId, CLSCTX_INPROC_SERVER, nullptr,
+                        reinterpret_cast<void**>(meter.GetAddressOf()));
                     device->Release();
                 }
                 devices->Release();
@@ -2741,16 +2105,6 @@ std::vector<RECT> displays() {
 }
 void positionDisplay(HWND window) {
     auto list = displays();
-#ifdef PREVIEW
-    if (opt.display > 0 && opt.display <= int(list.size())) {
-        RECT r = list[opt.display - 1], old{};
-        GetWindowRect(window, &old);
-        int w = std::min(old.right - old.left, r.right - r.left);
-        int h = std::min(old.bottom - old.top, r.bottom - r.top);
-        SetWindowPos(window, nullptr, (r.left + r.right - w) / 2,
-                     (r.top + r.bottom - h) / 2, w, h, SWP_NOZORDER);
-    }
-#else
     HWND host = GetParent(window);
     RECT area{}, old{};
     if (!GetClientRect(host, &area))
@@ -2780,7 +2134,6 @@ void positionDisplay(HWND window) {
         SetWindowPos(window, nullptr, area.left, area.top,
                      area.right - area.left, area.bottom - area.top,
                      SWP_NOZORDER | SWP_NOACTIVATE);
-#endif
 }
 
 constexpr UINT trayMessage = WM_APP + 12;
@@ -2793,100 +2146,9 @@ void updatePower() {
                              ES_CONTINUOUS | (want ? ES_DISPLAY_REQUIRED : 0)))
         awake = want;
 }
-bool newer(const char* header) {
-    auto tag = strstr(header, "@version");
-    int a = 0, b = 0, c = 0;
-    return tag && sscanf(tag + 8, "%d.%d.%d", &a, &b, &c) == 3 &&
-           std::array<int, 3>{a, b, c} > std::array<int, 3>{0, 13, 0};
-}
-HANDLE checker = nullptr;
-std::atomic<int> checkResult{0};
-bool manual = false;
-ULONGLONG nextCheck = 0;
-DWORD WINAPI checkCatalog(void*) {
-    int result = -1;
-    auto net =
-        WinHttpOpen(L"Afterglow/0.13.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                    nullptr, nullptr, 0);
-    if (net) {
-        WinHttpSetTimeouts(net, 2000, 2000, 2000, 3000);
-        auto server = WinHttpConnect(net, L"raw.githubusercontent.com", 443, 0);
-        if (server) {
-            auto req = WinHttpOpenRequest(server, L"GET",
-                                          L"/ramensoftware/windhawk-mods/main/"
-                                          L"mods/afterglow-wallpaper.wh.cpp",
-                                          nullptr, nullptr, nullptr,
-                                          WINHTTP_FLAG_SECURE);
-            if (req) {
-                DWORD disable =
-                    WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES;
-                WinHttpSetOption(req, WINHTTP_OPTION_DISABLE_FEATURE, &disable,
-                                 sizeof(disable));
-                DWORD status = 0, size = sizeof(status);
-                if (WinHttpSendRequest(req, nullptr, 0, nullptr, 0, 0, 0) &&
-                    WinHttpReceiveResponse(req, nullptr) &&
-                    WinHttpQueryHeaders(
-                        req,
-                        WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                        nullptr, &status, &size, nullptr)) {
-                    if (status == 404)
-                        result = 1;
-                    if (status == 200) {
-                        char header[2049]{};
-                        DWORD used = 0, n = 0;
-                        while (used < 2048 &&
-                               WinHttpReadData(req, header + used, 2048 - used,
-                                               &n) &&
-                               n)
-                            used += n;
-                        if (strstr(header, "@version"))
-                            result = newer(header) ? 3 : 2;
-                    }
-                }
-                WinHttpCloseHandle(req);
-            }
-            WinHttpCloseHandle(server);
-        }
-        WinHttpCloseHandle(net);
-    }
-    checkResult = result;
-    return 0;
-}
-void checkUpdates(bool now = false) {
-    if (now)
-        manual = true;
-    if (checker && WaitForSingleObject(checker, 0) == WAIT_OBJECT_0) {
-        CloseHandle(checker);
-        checker = nullptr;
-        int result = checkResult.load();
-        if (manual || result == 3) {
-            auto text =
-                result == 1   ? L"Afterglow is not yet in the Windhawk catalog."
-                : result == 2 ? L"No newer catalog version found."
-                : result == 3
-                    ? L"New version available. Open Windhawk to review it."
-                    : L"Catalog check failed. Try again later.";
-            if (icon.hWnd) {
-                icon.uFlags = NIF_INFO;
-                lstrcpynW(icon.szInfoTitle, L"Afterglow 0.13.0", 64);
-                lstrcpynW(icon.szInfo, text, 256);
-                Shell_NotifyIconW(NIM_MODIFY, &icon);
-            }
-#ifdef PREVIEW
-            else
-                SetWindowTextW(surface, text);
-#endif
-        }
-        manual = false;
-    }
-    if (!checker &&
-        (manual || (opt.updates && GetTickCount64() >= nextCheck))) {
-        nextCheck = GetTickCount64() + 86400000;
-        checker = CreateThread(nullptr, 0, checkCatalog, nullptr, 0, nullptr);
-    }
-}
 
 void popup(HWND owner) {
+    dirty = true;
     HMENU menu = CreatePopupMenu();
     auto item = [](HMENU m, int id, PCWSTR text, bool checked = false) {
         AppendMenuW(m, MF_STRING | (checked ? MF_CHECKED : 0), id, text);
@@ -2897,7 +2159,7 @@ void popup(HWND owner) {
         return child;
     };
     auto sep = [&]() { AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); };
-    AppendMenuW(menu, MF_DISABLED, 0, L"AFTERGLOW    /    0.13.0");
+    AppendMenuW(menu, MF_DISABLED, 0, L"Afterglow Wallpaper");
     sep();
     item(menu, 1, L"Match album art", automatic && !opt.custom);
     item(menu, 2, L"Use custom colors", opt.custom);
@@ -2934,9 +2196,7 @@ void popup(HWND owner) {
     }
     sep();
     auto screens = sub(L"Display");
-#ifndef PREVIEW
     item(screens, 300, L"Span desktop", opt.display == 0);
-#endif
     int number = 0;
     for (auto r : displays()) {
         ++number;
@@ -2949,18 +2209,10 @@ void popup(HWND owner) {
     item(menu, 5, L"Camera notch clearance", opt.notch);
     item(menu, 6, L"Now Playing", showSong);
     item(menu, 15, L"Playback controls", transport::enabled);
-    AppendMenuW(menu, MF_DISABLED, 0,
-                credits::connected
-                    ? L"Spotify catalog  /  Linked"
-                    : L"Spotify catalog  /  Run Connect-Spotify to link");
-    item(menu, 17, L"Apple backup during MusicBrainz outages (send titles)",
-         credits::backup);
-    item(menu, 16, L"Look up missing artists (send titles to MusicBrainz)",
-         credits::online);
+
     item(menu, 7, L"Keep display awake during playback", opt.awake);
     sep();
-    item(menu, 8, L"Check catalog now (GitHub)");
-    item(menu, 9, L"Check daily (GitHub)", opt.updates);
+
     item(menu, 10, L"Quit Afterglow");
     POINT point{};
     GetCursorPos(&point);
@@ -2968,6 +2220,7 @@ void popup(HWND owner) {
     int id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, point.x,
                             point.y, 0, owner, nullptr);
     DestroyMenu(menu);
+    dirty = true;
     PostMessageW(owner, WM_NULL, 0, 0);
     if (!id)
         return;
@@ -2997,16 +2250,10 @@ void popup(HWND owner) {
         showSong = !showSong;
     if (id == 15)
         transport::enabled = !transport::enabled;
-    if (id == 17)
-        credits::backup = !credits::backup;
-    if (id == 16)
-        credits::online = !credits::online;
+
     if (id == 7)
         opt.awake = !opt.awake;
-    if (id == 8)
-        checkUpdates(true);
-    if (id == 9)
-        opt.updates = !opt.updates;
+
     if (id == 10) {
         PostMessageW(surface, WM_CLOSE, 0, 0);
         return;
@@ -3050,6 +2297,7 @@ HWND inputs[2]{};
 HFONT editFont = nullptr;
 card::Track editing;
 void endEdit(HWND hwnd, bool apply) {
+    dirty = true;
     if (!inputs[0])
         return;
     if (apply && editing == card::track()) {
@@ -3512,6 +2760,10 @@ void adjust(int x, int y) {
     }
 }
 LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP ||
+        (msg == WM_MOUSEMOVE && drag >= 0) || msg == WM_KEYDOWN ||
+        msg == WM_CLOSE || msg == WM_COMMAND)
+        dirty = true;
     int x = int(short(LOWORD(lp)) / scale), y = int(short(HIWORD(lp)) / scale);
     switch (msg) {
         case WM_ERASEBKGND:
@@ -3707,11 +2959,6 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 looks::finish(-1);
                 ShowWindow(hwnd, SW_HIDE);
             }
-#ifdef PREVIEW
-            else if (wp == 'P' || wp == 'C' || wp == 'D' || wp == 'N' ||
-                     wp == 'M' || wp == 'A' || (wp >= '1' && wp <= '3'))
-                PostMessageW(surface, WM_KEYDOWN, wp, lp);
-#endif
             return 0;
         case WM_CLOSE:
             looks::finish(-1);
@@ -3770,17 +3017,9 @@ void place(HWND hwnd) {
     int x = r.right - w - 14, y = (r.top + r.bottom - h) / 2;
     if (compactStyles()) {
         int cx = (r.left + r.right) / 2;
-        if (surface) {
-            RECT client{};
-            GetClientRect(surface, &client);
-            POINT anchor{client.right / 2, 0};
-            ClientToScreen(surface, &anchor);
-            if (anchor.x >= r.left && anchor.x < r.right)
-                cx = anchor.x;
-        }
-        x = std::min(x, cx + 218);
+        x = std::min(x, cx + int(218 * scale));
         y = r.bottom - h - 14;
-        if (x < cx + 195)
+        if (x < cx + int(195 * scale))
             y = std::max(int(r.top) + 8, int(r.bottom) - h - 142);
     }
     SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
@@ -3807,7 +3046,18 @@ void shutdown() {
 }
 }  // namespace panel
 
+UINT taskbarCreated = 0;
+bool trayAdded = false;
+void restoreTray() {
+    if (icon.hWnd && !trayAdded)
+        trayAdded = Shell_NotifyIconW(NIM_ADD, &icon) != FALSE;
+}
 LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (taskbarCreated && msg == taskbarCreated) {
+        trayAdded = false;
+        restoreTray();
+        return 0;
+    }
     if (msg == trayMessage && (lp == WM_RBUTTONUP || lp == WM_LBUTTONUP)) {
         panel::open(hwnd);
         return 0;
@@ -3832,15 +3082,200 @@ void playerClick(HWND window, int key) {
     if (panel::handle)
         InvalidateRect(panel::handle, nullptr, FALSE);
 }
+struct Buffer {
+    HDC dc = nullptr;
+    HBITMAP image = nullptr;
+    HGDIOBJ saved = nullptr;
+    int w = 0, h = 0;
+    void reset() {
+        if (saved)
+            SelectObject(dc, saved);
+        if (image)
+            DeleteObject(image);
+        if (dc)
+            DeleteDC(dc);
+        dc = nullptr;
+        image = nullptr;
+        saved = nullptr;
+    }
+    bool ensure(HDC ref, int width, int height) {
+        if (dc && w == width && h == height)
+            return true;
+        reset();
+        if (width <= 0 || height <= 0)
+            return false;
+        w = width;
+        h = height;
+        dc = CreateCompatibleDC(ref);
+        image = CreateCompatibleBitmap(ref, w, h);
+        if (dc && image)
+            saved = SelectObject(dc, image);
+        if (!saved) {
+            reset();
+            return false;
+        }
+        SetStretchBltMode(dc, HALFTONE);
+        SetBrushOrgEx(dc, 0, 0, nullptr);
+        return true;
+    }
+} frameBuffer, playerBuffer;
+
+struct PlayerArea {
+    RECT screen;
+    int dpi;
+    int width, height;
+};
+PlayerArea playerArea(RECT work, int dpi) {
+    int w = std::min(680, MulDiv(work.right - work.left, 96, dpi));
+    int h = std::min(740, MulDiv(work.bottom - work.top, 96, dpi));
+    int width = MulDiv(w, dpi, 96), height = MulDiv(h, dpi, 96);
+    int left = work.left + (work.right - work.left - width) / 2;
+    return {{left, work.bottom - height, left + width, work.bottom}, dpi, w, h};
+}
+void paintPlayer(HWND window, HDC dc, RECT rect) {
+    POINT offset{};
+    ClientToScreen(window, &offset);
+    RECT physical = rect;
+    OffsetRect(&physical, offset.x, offset.y);
+    HMONITOR monitor =
+        opt.display > 0 ? MonitorFromRect(&physical, MONITOR_DEFAULTTOPRIMARY)
+                        : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{sizeof(mi)};
+    RECT work{};
+    if (!GetMonitorInfoW(monitor, &mi) ||
+        !IntersectRect(&work, &mi.rcWork, &physical))
+        return;
+    UINT dpi = 96, dy = 96;
+    if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dy)) ||
+        dpi < 96)
+        dpi = 96;
+    auto area = playerArea(work, int(dpi));
+    auto box = area.screen;
+    RECT logical{0, 0, area.width, area.height};
+    int x = box.left - offset.x, y = box.top - offset.y;
+    int w = box.right - box.left, h = box.bottom - box.top;
+    auto row = transport::layout(logical, 0);
+    row.origin = {box.left, box.top};
+    row.dpi = area.dpi;
+    if (!transport::list)
+        row.visible = false;
+    looks::bounds = {};
+    if (looks::active(0) && !playing.cover.empty()) {
+        looks::bounds = rect;
+        looks::bounds.bottom =
+            std::max(1L, work.bottom - offset.y - MulDiv(140, dpi, 96));
+        looks::divider(dc);
+        row.divider = looks::bounds;
+        OffsetRect(&row.divider, offset.x, offset.y);
+    }
+    if ((row.visible || showSong || looks::active(1)) &&
+        playerBuffer.ensure(dc, area.width, area.height)) {
+        auto layer = playerBuffer.dc;
+        StretchBlt(layer, 0, 0, area.width, area.height, dc, x, y, w, h,
+                   SRCCOPY);
+        drawSong(layer, logical);
+        transport::paint(layer, row);
+        // Copy back only the player region, not the rest of the monitor.
+        if (looks::active(1) && !playing.cover.empty()) {
+            auto b = looks::bounds;
+            row.divider = {box.left + MulDiv(b.left, dpi, 96),
+                           box.top + MulDiv(b.top, dpi, 96),
+                           box.left + MulDiv(b.right, dpi, 96),
+                           box.top + MulDiv(b.bottom, dpi, 96)};
+        }
+        StretchBlt(dc, x, y, w, h, layer, 0, 0, area.width, area.height,
+                   SRCCOPY);
+    } else
+        row.visible = false;
+    row.dividerX = row.divider.left +
+                   (row.divider.right - row.divider.left) * looks::split / 100;
+    AcquireSRWLockExclusive(&transport::rowLock);
+    transport::desktopRow = row;
+    ReleaseSRWLockExclusive(&transport::rowLock);
+}
+// Conservatively suspend when a foreground window covers all work areas.
+bool covered(HWND window) {
+    HWND fg = GetForegroundWindow();
+    RECT bounds{}, surfaceRect{};
+    if (!fg || fg == GetAncestor(window, GA_ROOT) || fg == GetShellWindow() ||
+        IsIconic(fg) || !IsWindowVisible(fg) ||
+        (GetWindowLongPtrW(fg, GWL_EXSTYLE) &
+         (WS_EX_LAYERED | WS_EX_TRANSPARENT)) ||
+        !GetWindowRect(fg, &bounds) || !GetWindowRect(window, &surfaceRect))
+        return false;
+    bool any = false;
+    for (auto display : displays()) {
+        MONITORINFO info{sizeof(info)};
+        RECT part{};
+        if (!GetMonitorInfoW(MonitorFromRect(&display, MONITOR_DEFAULTTONULL),
+                             &info))
+            return false;
+        if (!IntersectRect(&part, &surfaceRect, &info.rcWork))
+            continue;
+        any = true;
+        if (bounds.left > part.left || bounds.top > part.top ||
+            bounds.right < part.right || bounds.bottom < part.bottom)
+            return false;
+    }
+    return any;
+}
+bool sleeping = false;
+void animate(HWND window) {
+    static ULONGLONG checkAt = 0, nextTime = 0;
+    static float previousPulse = 0;
+    static bool wasHot = false;
+    auto now = GetTickCount64();
+    if (now >= checkAt) {
+        checkAt = now + 500;
+        bool hidden = covered(window) &&
+                      !(panel::handle && IsWindowVisible(panel::handle));
+        if (sleeping != hidden) {
+            sleeping = hidden;
+            dirty = true;
+            SetTimer(window, 1, hidden ? 500 : 40, nullptr);
+            if (hidden && audio->rhythm.client)
+                audio->rhythm.close();
+        }
+    }
+    if (sleeping)
+        return;
+    float pulse = audio->poll();
+    if (pulse < .005f)
+        pulse = 0;
+    bool motion = opt.animation != 3 && opt.speed &&
+                  (playing.active || opt.animation == 1 || opt.animation == 2);
+    bool hot =
+        now < transport::flashEnd || now < transport::failureUntil.load();
+    bool timer = transport::enabled && playing.player.active && now >= nextTime;
+    if (timer)
+        nextTime = now + 500;
+    bool draw = dirty || motion || pulse != previousPulse ||
+                now < crossfadeUntil || hot != wasHot || timer;
+    previousPulse = pulse;
+    wasHot = hot;
+    if (!draw)
+        return;
+    if (motion)
+        clockSeconds += .04f * opt.speed * .01f;
+    canvas.render(clockSeconds, pulse);
+    dirty = false;
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == transport::slideMessage || msg == transport::clickMessage ||
+        msg == transport::dividerMessage || msg == WM_SIZE ||
+        msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE ||
+        msg == WM_SETTINGCHANGE)
+        dirty = true;
     switch (msg) {
         case WM_SIZE:
             canvas.resize(LOWORD(lp), HIWORD(lp));
             canvas.render(clockSeconds, 0);
             return 0;
         case WM_TIMER:
-#ifndef PREVIEW
             if (wp == 2) {
+                restoreTray();
                 positionDisplay(window);
                 if (transport::enabled || looks::compare)
                     transport::attach(window);
@@ -3848,18 +3283,21 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                     transport::detach();
                 return 0;
             }
-#endif
             if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
                 EndMenu();
-                if (icon.hWnd) {
-                    HWND child = GetLastActivePopup(icon.hWnd);
-                    if (child && child != icon.hWnd)
+                for (HWND owner : {window, icon.hWnd, panel::handle}) {
+                    if (!owner)
+                        continue;
+                    auto child = GetLastActivePopup(owner);
+                    if (child && child != owner && child != panel::handle)
                         PostMessageW(child, WM_CLOSE, 0, 0);
                 }
                 return 0;
             }
             wantMedia = (automatic && !opt.custom) || showSong || opt.awake ||
-                        looks::backdrop || looks::compare || transport::enabled;
+                        looks::backdrop || looks::compare ||
+                        transport::enabled ||
+                        (opt.animation == 0 && opt.response > 0);
             fade();
             if (playing.cover.empty()) {
                 if (!looks::wallpaper.source.empty())
@@ -3868,9 +3306,8 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                     looks::cover = {};
             }
             updatePower();
-            checkUpdates();
-            clockSeconds += .04f * opt.speed * .01f;
-            canvas.render(clockSeconds, audio->poll());
+
+            animate(window);
             if (panel::inputs[0] && !(panel::editing == card::track()))
                 panel::endEdit(panel::handle, false);
             if (panel::handle && IsWindowVisible(panel::handle)) {
@@ -3883,7 +3320,7 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                     nextPaint = GetTickCount64() + 350;
                 }
             }
-            InvalidateRect(window, nullptr, FALSE);
+
             return 0;
         case WM_ERASEBKGND:
             return 1;
@@ -3892,33 +3329,14 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             HDC output = BeginPaint(window, &paint);
             RECT r;
             GetClientRect(window, &r);
-            HDC buffer = nullptr;
-            HBITMAP bitmap = nullptr;
-            HGDIOBJ original = nullptr;
-            if ((transport::enabled && playing.player.available) ||
-                ((showSong || looks::compare) &&
-                 (!playing.title.empty() || !playing.cover.empty()))) {
-                buffer = CreateCompatibleDC(output);
-                if (buffer)
-                    bitmap = CreateCompatibleBitmap(output, r.right, r.bottom);
-                if (bitmap)
-                    original = SelectObject(buffer, bitmap);
+            bool buffered = frameBuffer.ensure(output, r.right, r.bottom);
+            HDC dc = buffered ? frameBuffer.dc : output;
+            if (r.right > 0 && r.bottom > 0) {
+                canvas.paint(dc, r);
+                paintPlayer(window, dc, r);
+                if (buffered)
+                    BitBlt(output, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
             }
-            HDC dc = original ? buffer : output;
-            SetStretchBltMode(dc, HALFTONE);
-            SetBrushOrgEx(dc, 0, 0, nullptr);
-            canvas.paint(dc, r);
-            int inset = transport::bottomInset(window, r);
-            drawSong(dc, r, inset);
-            transport::draw(window, dc, r, inset);
-            if (original) {
-                BitBlt(output, 0, 0, r.right, r.bottom, buffer, 0, 0, SRCCOPY);
-                SelectObject(buffer, original);
-            }
-            if (bitmap)
-                DeleteObject(bitmap);
-            if (buffer)
-                DeleteDC(buffer);
             EndPaint(window, &paint);
             return 0;
         }
@@ -3936,131 +3354,29 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             playerClick(window, int(wp));
             return 0;
         case WM_DESTROY:
+            frameBuffer.reset();
+            playerBuffer.reset();
             PostQuitMessage(0);
             return 0;
-#ifdef PREVIEW
-        case WM_LBUTTONDOWN: {
-            POINT pt{short(LOWORD(lp)), short(HIWORD(lp))};
-            transport::pressed = transport::local(window).hit(pt);
-            if (transport::pressed >= 0) {
-                SetCapture(window);
-                if (transport::pressed == 5)
-                    transport::slide(0,
-                                     transport::local(window).fraction(pt.x));
-                return 0;
-            }
-            if (!looks::compare || !PtInRect(&looks::bounds, pt))
-                break;
-            looks::sliding = true;
-            SetCapture(window);
-            [[fallthrough]];
-        }
-        case WM_MOUSEMOVE:
-            if (transport::pressed == 5)
-                transport::slide(
-                    1, transport::local(window).fraction(short(LOWORD(lp))));
-            if (looks::sliding && looks::compare) {
-                auto r = looks::bounds;
-                looks::split =
-                    std::clamp(int((short(LOWORD(lp)) - r.left) * 100 /
-                                   std::max(1L, r.right - r.left)),
-                               0, 100);
-                if (panel::handle)
-                    InvalidateRect(panel::handle, nullptr, FALSE);
-            }
-            return 0;
-        case WM_LBUTTONUP:
-            if (transport::pressed == 5)
-                transport::slide(
-                    2, transport::local(window).fraction(short(LOWORD(lp))));
-            else if (transport::pressed >= 0 &&
-                     transport::pressed ==
-                         transport::local(window).hit(
-                             {short(LOWORD(lp)), short(HIWORD(lp))}))
-                playerClick(window, transport::pressed);
-            transport::pressed = -1;
-            if (GetCapture() == window)
-                ReleaseCapture();
-            looks::sliding = false;
-            return 0;
-        case WM_CAPTURECHANGED:
-            transport::scrub = -1;
-            transport::pressed = -1;
-            looks::sliding = false;
-            return 0;
-        case WM_SETCURSOR: {
-            POINT pt{};
-            GetCursorPos(&pt);
-            ScreenToClient(window, &pt);
-            if (LOWORD(lp) == HTCLIENT &&
-                transport::local(window).hit(pt) >= 0) {
-                SetCursor(LoadCursorW(nullptr, IDC_HAND));
-                return TRUE;
-            }
-            break;
-        }
-        case WM_CONTEXTMENU:
-            panel::open(window);
-            return 0;
-        case WM_KEYDOWN:
-            if (wp == 'P') {
-                looks::finish(-1);
-                looks::page = false;
-                card::page = true;
-                panel::open(window);
-            }
-            if (wp == 'C') {
-                card::page = false;
-                looks::page = true;
-                if (looks::compare)
-                    looks::finish(-1);
-                else
-                    looks::begin();
-                panel::open(window);
-            }
-            if (wp == 'S')
-                panel::open(window);
-            if (wp == VK_ESCAPE)
-                DestroyWindow(window);
-            if (wp >= '1' && wp <= '3') {
-                automatic = false;
-                opt.custom = false;
-                opt.palette = wp - '1';
-            }
-            if (wp == 'A') {
-                automatic = true;
-                opt.custom = false;
-            }
-            if (wp == 'D') {
-                if (demoSong.cover.empty())
-                    makeDemo();
-                demo = !demo;
-                automatic = true;
-                opt.custom = false;
-                showSong = true;
-                if (!demo)
-                    playing = Song{};
-            }
-            if (wp == 'N')
-                showSong = !showSong;
-            if (wp == 'M')
-                opt.response = opt.response ? 0 : 70;
-            return 0;
-#else
         case WM_NCHITTEST:
             return HTTRANSPARENT;
-#endif
     }
     return DefWindowProcW(window, msg, wp, lp);
 }
 
-#ifndef PREVIEW
 HANDLE worker = nullptr;
 BOOL CALLBACK findWallpaperHost(HWND w, LPARAM data) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid != GetCurrentProcessId())
+        return TRUE;
     if (!FindWindowExW(w, nullptr, L"SHELLDLL_DefView", nullptr))
         return TRUE;
-    *reinterpret_cast<HWND*>(data) =
-        FindWindowExW(nullptr, w, L"WorkerW", nullptr);
+    HWND host = FindWindowExW(nullptr, w, L"WorkerW", nullptr);
+    if (!host || !GetWindowThreadProcessId(host, &pid) ||
+        pid != GetCurrentProcessId())
+        return TRUE;
+    *reinterpret_cast<HWND*>(data) = host;
     return FALSE;
 }
 HWND desktopHost(HWND shell, HWND& insertAfter) {
@@ -4076,15 +3392,13 @@ HWND desktopHost(HWND shell, HWND& insertAfter) {
     EnumWindows(findWallpaperHost, reinterpret_cast<LPARAM>(&host));
     return host;
 }
-#endif
 
 DWORD WINAPI run(void*) {
     HWND parent = nullptr, after = HWND_TOP;
     DWORD style = WS_OVERLAPPEDWINDOW, ex = 0;
     int x = CW_USEDEFAULT, y = CW_USEDEFAULT, w = 1080, h = 660;
-#ifndef PREVIEW
     HWND shell = nullptr;
-    for (int attempt = 0; attempt < 30 && !shell; attempt++) {
+    while (!shell) {
         shell = FindWindowW(L"Progman", nullptr);
         if (!shell && WaitForSingleObject(stopEvent, 500) != WAIT_TIMEOUT)
             return 0;
@@ -4093,9 +3407,9 @@ DWORD WINAPI run(void*) {
     if (!shell || !GetWindowThreadProcessId(shell, &pid) ||
         pid != GetCurrentProcessId())
         return 1;
-    for (int attempt = 0; attempt < 10 && !parent; attempt++) {
+    while (!parent && IsWindow(shell)) {
         parent = desktopHost(shell, after);
-        if (!parent && WaitForSingleObject(stopEvent, 500) != WAIT_TIMEOUT)
+        if (!parent && WaitForSingleObject(stopEvent, 2000) != WAIT_TIMEOUT)
             return 0;
     }
     if (!parent) {
@@ -4111,7 +3425,6 @@ DWORD WINAPI run(void*) {
     x = y = 0;
     w = area.right;
     h = area.bottom;
-#endif
     WNDCLASSW wc{};
     wc.hInstance = (HINSTANCE)&__ImageBase;
     wc.lpfnWndProc = wallpaperProc;
@@ -4126,11 +3439,9 @@ DWORD WINAPI run(void*) {
         std::copy_n(colors[opt.palette], 4, current.begin());
         Audio levels;
         audio = &levels;
-        HWND window = CreateWindowExW(
-            ex, wc.lpszClassName,
-            L"Afterglow   |   Right-click for settings    D Demo    C Compare  "
-            L"  P Player    N Hide details    Esc Quit",
-            style, x, y, w, h, parent, nullptr, wc.hInstance, nullptr);
+        HWND window =
+            CreateWindowExW(ex, wc.lpszClassName, L"Afterglow Wallpaper", style,
+                            x, y, w, h, parent, nullptr, wc.hInstance, nullptr);
         if (window) {
             if (ex & WS_EX_LAYERED)
                 SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
@@ -4138,9 +3449,6 @@ DWORD WINAPI run(void*) {
                 window, after, 0, 0, 0, 0,
                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             surface = window;
-#ifdef PREVIEW
-            showSong = true;
-#else
             positionDisplay(window);
             if (transport::enabled || looks::compare)
                 transport::attach(window);
@@ -4159,29 +3467,21 @@ DWORD WINAPI run(void*) {
                 icon.uCallbackMessage = trayMessage;
                 icon.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
                 lstrcpynW(icon.szTip, L"Afterglow  |  Click for settings", 128);
-                if (icon.hWnd)
-                    Shell_NotifyIconW(NIM_ADD, &icon);
+                taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+                restoreTray();
             }
-#endif
             wantMedia = (automatic && !opt.custom) || showSong || opt.awake ||
-                        looks::backdrop || looks::compare || transport::enabled;
+                        looks::backdrop || looks::compare ||
+                        transport::enabled ||
+                        (opt.animation == 0 && opt.response > 0);
             transport::wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            credits::wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            HANDLE lookup = credits::wake
-                                ? CreateThread(nullptr, 0, credits::worker,
-                                               nullptr, 0, nullptr)
-                                : nullptr;
+
             HANDLE monitor = transport::wake
                                  ? CreateThread(nullptr, 0, monitorMedia,
                                                 nullptr, 0, nullptr)
                                  : nullptr;
             SetTimer(window, 1, 40, nullptr);
-#ifdef PREVIEW
-            panel::open(window);
-#endif
-#ifndef PREVIEW
             SetTimer(window, 2, 2000, nullptr);
-#endif
             MSG msg;
             bool done = false;
             while (!done && MsgWaitForMultipleObjects(1, &stopEvent, FALSE,
@@ -4212,12 +3512,9 @@ DWORD WINAPI run(void*) {
                 }
             }
             SetEvent(stopEvent);
-#ifndef PREVIEW
             transport::detach();
-#endif
             if (awake)
                 SetThreadExecutionState(ES_CONTINUOUS);
-#ifndef PREVIEW
             if (icon.hWnd) {
                 Shell_NotifyIconW(NIM_DELETE, &icon);
                 DestroyWindow(icon.hWnd);
@@ -4225,27 +3522,16 @@ DWORD WINAPI run(void*) {
             }
             if (opt.tray)
                 UnregisterClassW(helper.lpszClassName, wc.hInstance);
-#endif
-            if (checker) {
-                WaitForSingleObject(checker, INFINITE);
-                CloseHandle(checker);
-            }
+            if (IsWindow(window))
+                DestroyWindow(window);
             if (monitor) {
                 WaitForSingleObject(monitor, INFINITE);
                 CloseHandle(monitor);
             }
-            if (lookup) {
-                WaitForSingleObject(lookup, INFINITE);
-                CloseHandle(lookup);
-            }
-            if (credits::wake)
-                CloseHandle(credits::wake);
-            credits::wake = nullptr;
+
             if (transport::wake)
                 CloseHandle(transport::wake);
             transport::wake = nullptr;
-            if (IsWindow(window))
-                DestroyWindow(window);
         }
         panel::shutdown();
         audio = nullptr;
@@ -4257,11 +3543,9 @@ DWORD WINAPI run(void*) {
 }
 }  // namespace
 
-#ifndef PREVIEW
 BOOL Wh_ModInit() {
     card::load();
-    credits::backup = Wh_GetIntSetting(L"AppleBackup") != 0;
-    credits::online = Wh_GetIntSetting(L"ArtistLookup") != 0;
+
     automatic = Wh_GetIntSetting(L"AlbumColors") != 0;
     transport::enabled = Wh_GetIntSetting(L"PlayerControls") != 0;
     showSong = Wh_GetIntSetting(L"NowPlaying") != 0;
@@ -4291,7 +3575,7 @@ BOOL Wh_ModInit() {
     opt.display = setting(L"Display", 0, 128);
     opt.awake = setting(L"KeepAwake", 0, 1);
     opt.tray = setting(L"Tray", 0, 1);
-    opt.updates = setting(L"CheckUpdates", 0, 1);
+
     for (int i = 0; i < 2; i++) {
         opt.levels[i] =
             setting(i ? L"SecondaryLevel" : L"PrimaryLevel", 0, 100);
@@ -4329,4 +3613,3 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     *reload = TRUE;
     return TRUE;
 }
-#endif
