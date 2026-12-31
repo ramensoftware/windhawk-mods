@@ -3723,27 +3723,47 @@ static std::vector<ModRequirement> CheckRequirements() {
     return out;
 }
 
-static bool AllRequirementsMet(const std::vector<ModRequirement>& reqs) {
+static bool IsRequirementOptionalOnCurrentOs(const ModRequirement& r) {
+    // MultiWM Animations is Windows 11 only; don't block Windows 10 users from reaching ready state.
+    return (!IsWindows11OrLater() && r.id && wcscmp(r.id, L"multiwm-animations") == 0);
+}
+
+static int CountRequiredMods(const std::vector<ModRequirement>& reqs) {
+    int c = 0;
     for (const auto& r : reqs) {
+        if (!IsRequirementOptionalOnCurrentOs(r)) ++c;
+    }
+    return c;
+}
+
+static bool AllRequirementsMet(const std::vector<ModRequirement>& reqs) {
+    int required = 0;
+    for (const auto& r : reqs) {
+        if (IsRequirementOptionalOnCurrentOs(r)) continue;
+        ++required;
         if (!r.installed || !r.enabled || !r.versionOk) return false;
     }
-    return !reqs.empty();
+    return required > 0;
 }
 
 static int CountRequirementsMet(const std::vector<ModRequirement>& reqs) {
     int c = 0;
     for (const auto& r : reqs) {
+        if (IsRequirementOptionalOnCurrentOs(r)) continue;
         if (r.installed && r.enabled && r.versionOk) ++c;
     }
     return c;
 }
 
 static int CountModsEnabled(const std::vector<ModRequirement>& reqs) {
-    int c = 0;
+    // Only the core MultiWM mod blocks Built-in / third-party tiling.
+    // Users running multiwm-animations or multiwm-companion standalone are not blocked.
     for (const auto& r : reqs) {
-        if (r.installed && r.enabled) ++c;
+        if (r.id && wcscmp(r.id, L"multiwm") == 0 && r.installed && r.enabled) {
+            return 1;
+        }
     }
-    return c;
+    return 0;
 }
 
 static bool AnyModEnabledCached() {
@@ -3827,51 +3847,101 @@ struct PendingMwmEntry {
 };
 
 static std::mutex s_pendingMwmMutex;
+static std::mutex s_commitMwmMutex;
 static std::unordered_map<std::wstring, PendingMwmEntry> s_pendingMwmEntries;
 
-static std::wstring EscapeRegFileString(const std::wstring& value) {
+static std::wstring EncodeBase64Utf16Le(const std::wstring& text) {
+    static const wchar_t kB64[] =
+        L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(text.data());
+    const size_t len = text.size() * sizeof(wchar_t);
     std::wstring out;
-    out.reserve(value.size() + 8);
-    for (wchar_t c : value) {
-        if (c == L'\\' || c == L'"') out += L'\\';
-        if (c != L'\r' && c != L'\n') out += c;
+    out.reserve(((len + 2) / 3) * 4);
+    for (size_t i = 0; i < len; i += 3) {
+        uint32_t v = static_cast<uint32_t>(bytes[i]) << 16;
+        if (i + 1 < len) v |= static_cast<uint32_t>(bytes[i + 1]) << 8;
+        if (i + 2 < len) v |= static_cast<uint32_t>(bytes[i + 2]);
+        out.push_back(kB64[(v >> 18) & 0x3F]);
+        out.push_back(kB64[(v >> 12) & 0x3F]);
+        out.push_back((i + 1 < len) ? kB64[(v >> 6) & 0x3F] : L'=');
+        out.push_back((i + 2 < len) ? kB64[v & 0x3F] : L'=');
     }
     return out;
 }
 
-static bool WriteUtf16RegFile(const std::wstring& path, const std::wstring& text) {
-    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
-                               CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) return false;
-    const wchar_t bom = 0xFEFF;
-    DWORD written = 0;
-    const bool ok =
-        WriteFile(hFile, &bom, sizeof(bom), &written, nullptr) &&
-        WriteFile(hFile, text.data(), static_cast<DWORD>(text.size() * sizeof(wchar_t)),
-                  &written, nullptr);
-    CloseHandle(hFile);
-    return ok;
+static std::wstring EscapePsSingleQuoted(const std::wstring& value) {
+    std::wstring out;
+    out.reserve(value.size() + 4);
+    for (wchar_t c : value) {
+        if (c == L'\r' || c == L'\n' || c == L'\0') continue;
+        if (c == L'\'') out += L"''";
+        else out += c;
+    }
+    return out;
 }
 
-static DWORD RunElevatedRegImport(const std::wstring& regFilePath, HWND hOwnerWnd) {
-    wchar_t sysDir[MAX_PATH]{};
-    if (!GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir))) return GetLastError();
-    std::wstring regExe = std::wstring(sysDir) + L"\\reg.exe";
-    std::wstring params = L"import \"" + regFilePath + L"\"";
+static bool IsValidStringChoice(const std::wstring& val, std::initializer_list<const wchar_t*> allowed) {
+    for (const wchar_t* a : allowed) {
+        if (_wcsicmp(val.c_str(), a) == 0) return true;
+    }
+    return false;
+}
+
+static bool ValidatePendingEntry(const std::wstring& key, PendingMwmEntry& e) {
+    if (key == L"windowBehavior.MouseMoveBehavior") {
+        if (!e.isString) return false;
+        return IsValidStringChoice(e.strVal, { L"float", L"swap" });
+    }
+    if (key == L"general.DefaultWindowManagementMode") {
+        if (!e.isString) return false;
+        return IsValidStringChoice(e.strVal, { L"automatic", L"manual" });
+    }
+    if (key == L"workspace.DefaultLayout") {
+        if (!e.isString) return false;
+        return IsValidStringChoice(e.strVal, {
+            L"master_stack", L"columns", L"rows", L"master_stack_h",
+            L"dwindle", L"monocle", L"floating", L"bsp"
+        });
+    }
+    if (key == L"workspace.TileGap") {
+        if (e.isString) return false;
+        e.intVal = std::clamp(e.intVal, 0, 48);
+        return true;
+    }
+    if (key == L"workspace.MasterPercent") {
+        if (e.isString) return false;
+        e.intVal = std::clamp(e.intVal, 20, 80);
+        return true;
+    }
+    if (key == L"appearance.BorderColor.Enabled") {
+        if (e.isString) return false;
+        e.intVal = (e.intVal != 0) ? 1 : 0;
+        return true;
+    }
+    return false;
+}
+
+static DWORD RunElevatedPowerShellEncodedMwm(const std::wstring& psScript, HWND hOwnerWnd) {
+    const std::wstring encoded = EncodeBase64Utf16Le(psScript);
+    const std::wstring params =
+        L"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded;
     SHELLEXECUTEINFOW ei{};
     ei.cbSize = sizeof(ei);
     ei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
     ei.hwnd = hOwnerWnd;
     ei.lpVerb = L"runas";
-    ei.lpFile = regExe.c_str();
+    ei.lpFile = L"powershell.exe";
     ei.lpParameters = params.c_str();
     ei.nShow = SW_HIDE;
     if (!ShellExecuteExW(&ei)) return GetLastError();
     if (!ei.hProcess) return ERROR_GEN_FAILURE;
-    WaitForSingleObject(ei.hProcess, INFINITE);
+    DWORD waitRes = WaitForSingleObject(ei.hProcess, 30000);
     DWORD exitCode = 1;
-    GetExitCodeProcess(ei.hProcess, &exitCode);
+    if (waitRes == WAIT_OBJECT_0) {
+        GetExitCodeProcess(ei.hProcess, &exitCode);
+    }
     CloseHandle(ei.hProcess);
+    if (waitRes != WAIT_OBJECT_0) return ERROR_TIMEOUT;
     return (exitCode == 0) ? ERROR_SUCCESS : ERROR_GEN_FAILURE;
 }
 
@@ -3943,14 +4013,20 @@ static int ReadSettingInt(const wchar_t* key, int defVal) {
 
 static void QueuePendingSettingStr(const wchar_t* key, const std::wstring& val) {
     if (!key || !*key) return;
+    PendingMwmEntry entry{ true, val, 0 };
+    std::wstring kStr(key);
+    if (!ValidatePendingEntry(kStr, entry)) return;
     std::lock_guard<std::mutex> lk(s_pendingMwmMutex);
-    s_pendingMwmEntries[key] = PendingMwmEntry{ true, val, 0 };
+    s_pendingMwmEntries[std::move(kStr)] = std::move(entry);
 }
 
 static void QueuePendingSettingInt(const wchar_t* key, int val) {
     if (!key || !*key) return;
+    PendingMwmEntry entry{ false, {}, val };
+    std::wstring kStr(key);
+    if (!ValidatePendingEntry(kStr, entry)) return;
     std::lock_guard<std::mutex> lk(s_pendingMwmMutex);
-    s_pendingMwmEntries[key] = PendingMwmEntry{ false, {}, val };
+    s_pendingMwmEntries[std::move(kStr)] = std::move(entry);
 }
 
 static size_t GetPendingSettingsCount() {
@@ -3963,15 +4039,17 @@ static void DiscardPendingSettings() {
     s_pendingMwmEntries.clear();
 }
 
-// Follows Explorer Command Bar's exact pattern:
+// Batched, allowlisted MultiWM settings commit:
 // - Never writes to HKCU (Windhawk ignores it).
-// - Never writes per slider tick; batches pending edits and commits once on Save.
-// - Writes directly to HKLM if elevated, otherwise imports a temp UTF-16LE .reg
-//   via elevated reg.exe and bumps SettingsChangeTime so Windhawk invokes
-//   MultiWM's Wh_ModSettingsChanged.
+// - Serialized via s_commitMwmMutex; commits once on explicit Save.
+// - Validates every key against the fixed 6-key allowlist and value ranges.
+// - Writes directly to HKLM when already elevated, otherwise passes validated
+//   commands via elevated PowerShell -EncodedCommand (no user-writable temp file)
+//   and bumps SettingsChangeTime so Windhawk invokes MultiWM's Wh_ModSettingsChanged.
 // - For portable Windhawk (no HKLM mod key), writes the .ini once and bumps
-//   SettingsChangeTime in [Mod] / [Settings] header.
+//   SettingsChangeTime in [Mod].
 static bool CommitPendingSettings(HWND hOwnerWnd, std::wstring& outError) {
+    std::lock_guard<std::mutex> commitLk(s_commitMwmMutex);
     std::unordered_map<std::wstring, PendingMwmEntry> pending;
     {
         std::lock_guard<std::mutex> lk(s_pendingMwmMutex);
@@ -3980,6 +4058,12 @@ static bool CommitPendingSettings(HWND hOwnerWnd, std::wstring& outError) {
     if (pending.empty()) {
         outError.clear();
         return true;
+    }
+    for (auto& [k, e] : pending) {
+        if (!ValidatePendingEntry(k, e)) {
+            outError = L"Invalid MultiWM setting key or value: " + k;
+            return false;
+        }
     }
 
     const std::wstring modId = GetActiveMultiWmModId();
@@ -4034,49 +4118,38 @@ static bool CommitPendingSettings(HWND hOwnerWnd, std::wstring& outError) {
             return false;
         }
 
-        // Standard Explorer Command Bar path: temp UTF-16LE .reg + elevated reg.exe import.
-        wchar_t tempDir[MAX_PATH]{};
-        if (!GetTempPathW(ARRAYSIZE(tempDir), tempDir)) {
-            outError = L"The temporary folder was not found.";
-            return false;
-        }
-        std::wstring regPath = std::wstring(tempDir) + L"windhawk-topbar-mwm-" +
-                               std::to_wstring(GetTickCount64()) + L".reg";
-        const std::wstring fullKey = L"HKEY_LOCAL_MACHINE\\" + modPath;
-        std::wstring reg = L"Windows Registry Editor Version 5.00\r\n\r\n";
-        reg += L"[" + fullKey + L"\\Settings]\r\n";
+        // Elevated PowerShell -EncodedCommand path (no user-writable temp file).
+        const std::wstring psModPath = L"HKLM:\\" + EscapePsSingleQuoted(modPath);
+        const std::wstring psSetPath = psModPath + L"\\Settings";
+        std::wstring ps = L"$ErrorActionPreference='Stop'; ";
+        ps += L"$sp='" + psSetPath + L"'; ";
+        ps += L"$mp='" + psModPath + L"'; ";
+        ps += L"if (!(Test-Path $sp)) { New-Item -Path $sp -Force | Out-Null }; ";
         for (const auto& [k, e] : pending) {
-            reg += L"\"" + EscapeRegFileString(k) + L"\"=";
+            const std::wstring ek = EscapePsSingleQuoted(k);
             if (e.isString) {
-                reg += L"\"" + EscapeRegFileString(e.strVal) + L"\"\r\n";
+                const std::wstring ev = EscapePsSingleQuoted(e.strVal);
+                ps += L"New-ItemProperty -Path $sp -Name '" + ek + L"' -Value '" + ev + L"' -PropertyType String -Force | Out-Null; ";
             } else {
-                wchar_t num[16]{};
-                swprintf_s(num, L"dword:%08x", static_cast<DWORD>(e.intVal));
-                reg += num;
-                reg += L"\r\n";
+                ps += L"New-ItemProperty -Path $sp -Name '" + ek + L"' -Value " +
+                      std::to_wstring(static_cast<DWORD>(e.intVal)) +
+                      L" -PropertyType DWord -Force | Out-Null; ";
             }
         }
-        wchar_t timeBuf[16]{};
-        swprintf_s(timeBuf, L"dword:%08x", newChangeTime);
-        reg += L"\r\n[" + fullKey + L"]\r\n\"SettingsChangeTime\"=";
-        reg += timeBuf;
-        reg += L"\r\n";
+        ps += L"New-ItemProperty -Path $mp -Name 'SettingsChangeTime' -Value " +
+              std::to_wstring(newChangeTime) +
+              L" -PropertyType DWord -Force | Out-Null;";
 
-        if (!WriteUtf16RegFile(regPath, reg)) {
-            outError = L"Could not write temporary .reg file.";
-            return false;
-        }
-        const DWORD err = RunElevatedRegImport(regPath, hOwnerWnd);
-        DeleteFileW(regPath.c_str());
+        const DWORD err = RunElevatedPowerShellEncodedMwm(ps, hOwnerWnd);
         if (err == ERROR_SUCCESS) {
             DiscardPendingSettings();
             outError.clear();
             return true;
         }
         if (err == ERROR_CANCELLED) {
-            outError = L"Administrator prompt was canceled. Windhawk protects mod settings in HKLM.";
+            outError = L"Administrator prompt was canceled. No changes were saved.";
         } else {
-            outError = L"Importing MultiWM settings failed (error " + std::to_wstring(err) + L").";
+            outError = L"Saving MultiWM settings failed (error " + std::to_wstring(err) + L").";
         }
         return false;
     }
@@ -4109,17 +4182,6 @@ static bool CommitPendingSettings(HWND hOwnerWnd, std::wstring& outError) {
     outError = L"MultiWM mod settings were not found in HKLM or portable .ini.";
     return false;
 }
-
-static bool WriteSettingStr(const wchar_t* key, const std::wstring& val, HWND hOwnerWnd, std::wstring& outError) {
-    QueuePendingSettingStr(key, val);
-    return CommitPendingSettings(hOwnerWnd, outError);
-}
-
-static bool WriteSettingInt(const wchar_t* key, int val, HWND hOwnerWnd, std::wstring& outError) {
-    QueuePendingSettingInt(key, val);
-    return CommitPendingSettings(hOwnerWnd, outError);
-}
-
 
 static void OpenWindhawkApp() {
     ShellExecuteW(nullptr, L"open", L"windhawk://", nullptr, nullptr, SW_SHOWNORMAL);
@@ -12612,7 +12674,30 @@ FrameworkElement WifiIcon(int signal, bool connected) {
     return Glyph(glyph, 20);
 }
 
-FrameworkElement BluetoothIcon(bool on) {
+FrameworkElement BluetoothIcon(bool on, bool available = true) {
+    if (!available) {
+        wuxc::Grid wrap;
+        wrap.Width(18);
+        wrap.Height(18);
+        wrap.HorizontalAlignment(HorizontalAlignment::Center);
+        wrap.VerticalAlignment(VerticalAlignment::Center);
+        auto base = Glyph(L"\uE702", 16);
+        if (base) {
+            base.Opacity(0.4);
+            base.HorizontalAlignment(HorizontalAlignment::Center);
+            base.VerticalAlignment(VerticalAlignment::Center);
+            wrap.Children().Append(base);
+        }
+        auto badge = Glyph(L"\uF140", 9.5); // StatusCircleBlock
+        if (badge) {
+            badge.Opacity(0.95);
+            badge.HorizontalAlignment(HorizontalAlignment::Right);
+            badge.VerticalAlignment(VerticalAlignment::Bottom);
+            badge.Margin(Thickness{ 0, 0, -1, -1 });
+            wrap.Children().Append(badge);
+        }
+        return wrap;
+    }
     auto g = Glyph(L"\uE702", 16);
     if (g) g.Opacity(on ? 1.0 : 0.4);
     return g;
@@ -16154,7 +16239,12 @@ public:
 
 static void RegisterTopBarPinDropTarget(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
-    OleInitialize(nullptr);
+    thread_local bool s_oleInitialized = false;
+    if (!s_oleInitialized) {
+        if (SUCCEEDED(OleInitialize(nullptr))) {
+            s_oleInitialized = true;
+        }
+    }
     auto* dt = new TopBarPinDropTarget();
     if (FAILED(RegisterDragDrop(hwnd, dt))) {
         dt->Release();
@@ -19658,7 +19748,7 @@ std::vector<Device> Enumerate(bool includeUnpaired) {
     params.fReturnConnected = TRUE;
     params.fReturnUnknown = includeUnpaired ? TRUE : FALSE;
     params.fIssueInquiry = includeUnpaired ? TRUE : FALSE;
-    params.cTimeoutMultiplier = includeUnpaired ? 2 : 0;
+    params.cTimeoutMultiplier = includeUnpaired ? 3 : 0;
     params.hRadio = radio.radio;
 
     BLUETOOTH_DEVICE_INFO info{};
@@ -19713,6 +19803,70 @@ std::vector<Device> Enumerate(bool includeUnpaired) {
         device.connected = rec.leConnected || rec.classicConnected;
         addOrMergeDevice(std::move(device));
     }
+
+    // Independent unpaired discovery via WinRT AEP (Classic + BLE), matching Windows Quick Settings
+    // so unpaired/just-unpaired devices reappear in TopBar without opening Action Center first.
+#if TOPBAR_HAS_BLUETOOTH_LE
+    if (includeUnpaired) {
+        try {
+            using namespace winrt::Windows::Devices::Enumeration;
+            using namespace winrt::Windows::Devices::Bluetooth;
+            using namespace winrt::Windows::Foundation;
+            Collections::IVector<winrt::hstring> props = winrt::single_threaded_vector<winrt::hstring>({
+                L"System.Devices.Aep.DeviceAddress",
+                L"System.Devices.Aep.IsPaired"
+            });
+            auto parseMacStr = [](const std::wstring& s) -> uint64_t {
+                uint64_t mac = 0;
+                int hexCount = 0;
+                for (wchar_t ch : s) {
+                    uint64_t d = 0;
+                    if (ch >= L'0' && ch <= L'9') d = ch - L'0';
+                    else if (ch >= L'a' && ch <= L'f') d = 10 + (ch - L'a');
+                    else if (ch >= L'A' && ch <= L'F') d = 10 + (ch - L'A');
+                    else continue;
+                    mac = (mac << 4) | d;
+                    ++hexCount;
+                }
+                return (hexCount == 12) ? mac : 0;
+            };
+            auto scanUnpaired = [&](winrt::hstring const& selector) {
+                try {
+                    auto list = DeviceInformation::FindAllAsync(selector, props).get();
+                    for (auto const& di : list) {
+                        std::wstring name = std::wstring(di.Name());
+                        if (name.empty()) continue;
+                        auto pm = di.Properties();
+                        bool isPaired = di.Pairing().IsPaired();
+                        if (!isPaired && pm.HasKey(L"System.Devices.Aep.IsPaired")) {
+                            if (auto pv = pm.Lookup(L"System.Devices.Aep.IsPaired").try_as<IPropertyValue>()) {
+                                if (pv.Type() == PropertyType::Boolean) isPaired = pv.GetBoolean();
+                            }
+                        }
+                        if (isPaired) continue;
+                        uint64_t mac = 0;
+                        if (pm.HasKey(L"System.Devices.Aep.DeviceAddress")) {
+                            if (auto pv = pm.Lookup(L"System.Devices.Aep.DeviceAddress").try_as<IPropertyValue>()) {
+                                if (pv.Type() == PropertyType::String) {
+                                    mac = parseMacStr(std::wstring(pv.GetString()));
+                                }
+                            }
+                        }
+                        if (!mac || seenMacs.count(mac)) continue;
+                        Device cand;
+                        cand.address.ullLong = mac;
+                        cand.name = std::move(name);
+                        cand.paired = false;
+                        cand.connected = false;
+                        addOrMergeDevice(std::move(cand));
+                    }
+                } catch (...) {}
+            };
+            scanUnpaired(BluetoothDevice::GetDeviceSelectorFromPairingState(false));
+            scanUnpaired(BluetoothLEDevice::GetDeviceSelectorFromPairingState(false));
+        } catch (...) {}
+    }
+#endif
 
     // Defer ActiveAudioState COM query so we only pay for it when at least one device is connected.
     bool anyConnected = false;
@@ -20011,7 +20165,7 @@ bool SetConnected(const BLUETOOTH_ADDRESS& address, bool connect) {
         };
         auto ws = std::make_shared<DiscWait>();
         BLUETOOTH_ADDRESS addrCopy = address;
-        std::thread([addrCopy, ws]() {
+        RunInBackground([addrCopy, ws]() {
             bool resultOk = false;
             try {
                 MtaComGuard workerCom;
@@ -20067,7 +20221,7 @@ bool SetConnected(const BLUETOOTH_ADDRESS& address, bool connect) {
                 ws->done = true;
             }
             ws->cv.notify_one();
-        }).detach();
+        });
         std::unique_lock<std::mutex> lk(ws->mtx);
         if (ws->cv.wait_for(lk, std::chrono::milliseconds(4500), [&] { return ws->done; })) {
             return ws->ok;
@@ -23327,7 +23481,7 @@ static void StartOverflowDragWatchdog(std::function<void()> cb) {
     try { g_overflowDragTimer.Start(); } catch (...) {}
 }
 
-void PopulateTaskOverflowPanel() {
+__attribute__((noinline)) void PopulateTaskOverflowPanel() {
     if (!g_taskOverflowPanel) return;
     if (g_taskOverflowDragActive) return;
 
@@ -28224,11 +28378,43 @@ FrameworkElement BuildWifiIcon(double size, int signal, bool connected) {
     }
 }
 
+static bool HasInternetAccessCached() {
+    static ULONGLONG s_lastCheck = 0;
+    static bool s_cached = true;
+    const ULONGLONG now = GetTickCount64();
+    if (s_lastCheck == 0 || (now - s_lastCheck) > 2500) {
+        s_lastCheck = now;
+        bool hasNet = false;
+        try {
+            using namespace winrt::Windows::Networking::Connectivity;
+            auto profile = NetworkInformation::GetInternetConnectionProfile();
+            if (profile) {
+                auto lvl = profile.GetNetworkConnectivityLevel();
+                hasNet = (lvl == NetworkConnectivityLevel::InternetAccess);
+            }
+        } catch (...) {
+            hasNet = true;
+        }
+        s_cached = hasNet;
+    }
+    return s_cached;
+}
+
 void RefreshWifiButtonIcon() {
     if (!g_wifiButton) {
         return;
     }
     auto status = wifi::GetStatus();
+    if (status.connected && status.radioOn && !HasInternetAccessCached()) {
+        wuxc::FontIcon warnIcon;
+        warnIcon.Glyph(L"\uF384"); // WifiWarning (no internet)
+        warnIcon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+        warnIcon.FontSize(15);
+        warnIcon.Foreground(IsTopBarLightMode() ? MakeBrush(0xFF, 0x9A, 0x5B, 0x00)
+                                                : MakeBrush(0xFF, 0xF5, 0x9E, 0x0B));
+        g_wifiButton.Content(warnIcon);
+        return;
+    }
     if (auto icon = iconpacks::WifiIcon(status.signal, status.connected && status.radioOn)) {
         g_wifiButton.Content(icon);
     }
@@ -28774,8 +28960,20 @@ __attribute__((noinline)) void PopulateWifiPanel() {
                          return a.signal > b.signal;
                      });
 
+    const bool wifiHasInternet = HasInternetAccessCached();
     for (const auto& network : g_wifiNetworks) {
-        auto icon = iconpacks::WifiIcon(network.signal, true);
+        FrameworkElement icon{nullptr};
+        if (network.connected && !wifiHasInternet) {
+            wuxc::FontIcon wi;
+            wi.Glyph(L"\uF384"); // WifiWarning (no internet)
+            wi.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
+            wi.FontSize(16);
+            wi.Foreground(IsTopBarLightMode() ? MakeBrush(0xFF, 0x9A, 0x5B, 0x00)
+                                              : MakeBrush(0xFF, 0xF5, 0x9E, 0x0B));
+            icon = wi;
+        } else {
+            icon = iconpacks::WifiIcon(network.signal, true);
+        }
         const bool isConnecting = (network.ssid == g_wifiConnectingSSID);
         const bool isDisconnecting = (network.ssid == g_wifiDisconnectingSSID);
         std::wstring subtitle;
@@ -28784,7 +28982,7 @@ __attribute__((noinline)) void PopulateWifiPanel() {
         } else if (isDisconnecting) {
             subtitle = L"Disconnecting...";
         } else if (network.connected) {
-            subtitle = L"Connected";
+            subtitle = wifiHasInternet ? L"Connected" : L"Connected, no internet";
         } else if (network.hasProfile) {
             subtitle = network.secured ? L"Saved, secured" : L"Saved";
         } else if (network.secured) {
@@ -28828,11 +29026,7 @@ __attribute__((noinline)) void PopulateWifiPanel() {
                 });
             });
 
-            auto forgetBtn = MakeActionChip(nullptr, L"Forget",
-                                            [captured, forgetNow] { forgetNow(captured); });
-
             btnStack.Children().Append(discBtn);
-            btnStack.Children().Append(forgetBtn);
             topTrailing = btnStack;
         } else if (network.hasProfile) {
             wuxc::StackPanel btnStack;
@@ -28842,11 +29036,7 @@ __attribute__((noinline)) void PopulateWifiPanel() {
 
             auto connectBtn = MakeActionChip(nullptr, L"Connect",
                                              [captured, connectNow] { connectNow(captured); });
-            auto forgetBtn = MakeActionChip(nullptr, L"Forget",
-                                            [captured, forgetNow] { forgetNow(captured); });
-
             btnStack.Children().Append(connectBtn);
-            btnStack.Children().Append(forgetBtn);
             topTrailing = btnStack;
         } else {
             // Every network that is not connected gets a Connect button, so
@@ -29085,7 +29275,21 @@ __attribute__((noinline)) void PopulateWifiPanel() {
                 syncCbVisual(next);
                 SetWifiAutoConnectAsync(profKey, next);
             });
-            expStack.Children().Append(acRow);
+            wuxc::Grid expFooterRow;
+            expFooterRow.HorizontalAlignment(HorizontalAlignment::Stretch);
+            wuxc::ColumnDefinition efc0, efc1;
+            efc0.Width(GridLength{ 1, GridUnitType::Star });
+            efc1.Width(GridLength{ 0, GridUnitType::Auto });
+            expFooterRow.ColumnDefinitions().Append(efc0);
+            expFooterRow.ColumnDefinitions().Append(efc1);
+            wuxc::Grid::SetColumn(acRow, 0);
+            expFooterRow.Children().Append(acRow);
+            auto forgetDropBtn = MakeActionChip(nullptr, L"Forget",
+                                                [captured, forgetNow] { forgetNow(captured); });
+            forgetDropBtn.VerticalAlignment(VerticalAlignment::Center);
+            wuxc::Grid::SetColumn(forgetDropBtn, 1);
+            expFooterRow.Children().Append(forgetDropBtn);
+            expStack.Children().Append(expFooterRow);
             cardStack.Children().Append(expStack);
 
             auto expandedFlag = std::make_shared<bool>(isExpanded);
@@ -29182,7 +29386,8 @@ void RefreshBluetoothButtonIcon() {
             }
         }
     }
-    auto btIcon = iconpacks::BluetoothIcon(radioOn);
+    const bool btAvailable = bluetooth::Available();
+    auto btIcon = iconpacks::BluetoothIcon(radioOn, btAvailable);
     if (radioOn && connectedBattery >= 0 && btIcon) {
         int levelIdx = std::clamp((connectedBattery + 5) / 10, 0, 10);
         wchar_t battGlyph[2] = { static_cast<wchar_t>(0xF5F2 + levelIdx), L'\0' };
@@ -32989,7 +33194,7 @@ static void ResetToFresh() {
 
 } // namespace speedtest
 
-void PopulateSpeedTestPanel() {
+__attribute__((noinline)) void PopulateSpeedTestPanel() {
     if (!g_speedTestPanel) return;
 
     g_populatingPanel = true;
@@ -34285,7 +34490,7 @@ static void PopulateOptimizerTabBody(bool animateBody);
 
 } // namespace optimizer
 
-void optimizer::PopulateOptimizerTabBody(bool animateBody) {
+__attribute__((noinline)) void optimizer::PopulateOptimizerTabBody(bool animateBody) {
     if (!g_optTabBody || !g_optimizerPanel) return;
     const uint64_t gen = ++g_panelGen;
     const int tabIdx = std::clamp(g_activeTab.load(), 0, 2);
@@ -36831,7 +37036,7 @@ void BuildWeatherLocationPicker(const wf::Collections::IVector<UIElement>& child
 
 static std::function<void()> g_restoreCurrentHourOutline;
 
-void BuildWeatherView(const wf::Collections::IVector<UIElement>& children) {
+__attribute__((noinline)) void BuildWeatherView(const wf::Collections::IVector<UIElement>& children) {
     wuxc::Grid header;
 
     wuxc::ColumnDefinition leftCol;
@@ -37686,7 +37891,7 @@ static void PromptSelectWallpaperFolder() {
     }).detach();
 }
 
-void PopulateWallpaperPanel() {
+__attribute__((noinline)) void PopulateWallpaperPanel() {
     if (!g_wallpaperPanel) return;
 
     const int slideDir = g_wallpaperSlideDir;
@@ -38891,7 +39096,7 @@ void ResetRecycleBinPanelState() {
     }
 }
 
-void PopulateRecycleBinPanel() {
+__attribute__((noinline)) void PopulateRecycleBinPanel() {
     if (!g_recycleBinPanel) return;
 
     g_populatingPanel = true;
@@ -42823,13 +43028,50 @@ struct AppEntry {
     std::vector<uint8_t> logoBytes;
 };
 
-std::vector<AppEntry>& GetCachedApps() {
-    static std::vector<AppEntry> s_apps;
-    static std::mutex s_mutex;
-    static bool s_loaded = false;
-    std::lock_guard<std::mutex> lock(s_mutex);
-    if (s_loaded) return s_apps;
+static uint64_t ComputeStartMenuSignature() {
+    static const GUID kProgramsFolder =
+        {0xA77F5D77, 0x2E2B, 0x44C3, {0xA6, 0xA2, 0xAB, 0xA6, 0x01, 0x05, 0x4A, 0x51}};
+    static const GUID kCommonProgramsFolder =
+        {0x0139D44E, 0x6AFE, 0x49F2, {0x86, 0x90, 0x3D, 0xAF, 0xCA, 0xE6, 0xFF, 0xB8}};
 
+    uint64_t hash = 1469598103934665603ULL;
+    auto mix = [&](uint64_t v) {
+        hash ^= v;
+        hash *= 1099511628211ULL;
+    };
+
+    for (const GUID* id : { &kProgramsFolder, &kCommonProgramsFolder }) {
+        PWSTR folder = nullptr;
+        if (FAILED(SHGetKnownFolderPath(*id, 0, nullptr, &folder))) continue;
+        std::vector<std::wstring> stack;
+        stack.push_back(folder);
+        CoTaskMemFree(folder);
+        while (!stack.empty()) {
+            std::wstring dir = std::move(stack.back());
+            stack.pop_back();
+            WIN32_FIND_DATAW fd{};
+            HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+            if (find == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (wcscmp(fd.cFileName, L".") == 0 ||
+                    wcscmp(fd.cFileName, L"..") == 0) continue;
+                mix(static_cast<uint64_t>(fd.ftLastWriteTime.dwHighDateTime) << 32 |
+                    fd.ftLastWriteTime.dwLowDateTime);
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                    stack.push_back(dir + L"\\" + fd.cFileName);
+                } else {
+                    mix(static_cast<uint64_t>(fd.nFileSizeLow));
+                    for (const wchar_t* p = fd.cFileName; *p; ++p) mix(static_cast<uint64_t>(*p));
+                }
+            } while (FindNextFileW(find, &fd));
+            FindClose(find);
+        }
+    }
+    return hash;
+}
+
+static std::vector<AppEntry> ScanInstalledAppsFresh() {
+    std::vector<AppEntry> apps;
     static const GUID kProgramsFolder =
         {0xA77F5D77, 0x2E2B, 0x44C3, {0xA6, 0xA2, 0xAB, 0xA6, 0x01, 0x05, 0x4A, 0x51}};
     static const GUID kCommonProgramsFolder =
@@ -42896,7 +43138,7 @@ std::vector<AppEntry>& GetCachedApps() {
                     entry.target = full;
                     entry.args.clear();
                     entry.lnkPath = full;
-                    s_apps.push_back(std::move(entry));
+                    apps.push_back(std::move(entry));
                     continue;
                 }
 
@@ -42920,7 +43162,7 @@ std::vector<AppEntry>& GetCachedApps() {
                 entry.target = target;
                 entry.args = args;
                 entry.lnkPath = full;
-                s_apps.push_back(std::move(entry));
+                apps.push_back(std::move(entry));
             } while (FindNextFileW(find, &fd));
             FindClose(find);
         }
@@ -42959,10 +43201,7 @@ std::vector<AppEntry>& GetCachedApps() {
                     entry.target = L"shell:AppsFolder\\" + aumid;
                     entry.args.clear();
                     entry.lnkPath = entry.target;
-                    // Defer UWP logo loading to LoadStartMenuIconPixels (IShellItemImageFactory +
-                    // disk cache) so boot-time enumeration finishes in ~150ms instead of blocking
-                    // on 100+ synchronous WinRT stream reads.
-                    s_apps.push_back(std::move(entry));
+                    apps.push_back(std::move(entry));
                 }
             } catch (...) {}
         }
@@ -42970,12 +43209,72 @@ std::vector<AppEntry>& GetCachedApps() {
     }
 #endif
 
-    TopBarSort(s_apps.begin(), s_apps.end(),
+    TopBarSort(apps.begin(), apps.end(),
               [](const AppEntry& a, const AppEntry& b) {
                   return ToLowerCopy(a.name) < ToLowerCopy(b.name);
               });
+    return apps;
+}
 
-    s_loaded = true;
+std::vector<AppEntry> GetCachedApps() {
+    static std::vector<AppEntry> s_apps;
+    static std::mutex s_mutex;
+    static bool s_loaded = false;
+    static uint64_t s_lastSig = 0;
+    static ULONGLONG s_lastCheckTick = 0;
+    static ULONGLONG s_lastFullScanTick = 0;
+    static std::atomic<bool> s_refreshing{false};
+
+    const ULONGLONG now = GetTickCount64();
+    bool needInitial = false;
+    bool needBgCheck = false;
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        if (!s_loaded) {
+            needInitial = true;
+        } else if (now - s_lastCheckTick >= 3000 && !s_refreshing.load()) {
+            s_lastCheckTick = now;
+            needBgCheck = true;
+        }
+    }
+
+    if (needInitial) {
+        auto fresh = ScanInstalledAppsFresh();
+        const uint64_t sig = ComputeStartMenuSignature();
+        std::lock_guard<std::mutex> lock(s_mutex);
+        s_apps = std::move(fresh);
+        s_lastSig = sig;
+        s_lastCheckTick = now;
+        s_lastFullScanTick = now;
+        s_loaded = true;
+        return s_apps;
+    }
+
+    if (needBgCheck && !s_refreshing.exchange(true)) {
+        RunInBackground([] {
+            HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            try {
+                const ULONGLONG tNow = GetTickCount64();
+                const uint64_t sig = ComputeStartMenuSignature();
+                bool shouldRescan = false;
+                {
+                    std::lock_guard<std::mutex> lock(s_mutex);
+                    shouldRescan = (sig != s_lastSig) || (tNow - s_lastFullScanTick >= 60000);
+                }
+                if (shouldRescan) {
+                    auto fresh = ScanInstalledAppsFresh();
+                    std::lock_guard<std::mutex> lock(s_mutex);
+                    s_apps = std::move(fresh);
+                    s_lastSig = sig;
+                    s_lastFullScanTick = GetTickCount64();
+                }
+            } catch (...) {}
+            if (SUCCEEDED(hrCo)) CoUninitialize();
+            s_refreshing.store(false);
+        });
+    }
+
+    std::lock_guard<std::mutex> lock(s_mutex);
     return s_apps;
 }
 }
@@ -51416,11 +51715,14 @@ void ExecuteShortcutAction(const std::wstring& action) {
             } else if (action == L"tiling_float_active") {
                 tiling_manager::ToggleFloatFocused();
             } else if (action == L"tiling_scroll_left") {
-                tiling_manager::ScrollSlides(-1);
+                if (g_settings.tilingBackend == L"multiwm") vdesktop::SwitchRelative(-1);
+                else tiling_manager::ScrollSlides(-1);
             } else if (action == L"tiling_scroll_right") {
-                tiling_manager::ScrollSlides(+1);
+                if (g_settings.tilingBackend == L"multiwm") vdesktop::SwitchRelative(+1);
+                else tiling_manager::ScrollSlides(+1);
             } else if (action == L"tiling_add_slide") {
-                tiling_manager::AddSlide(true);
+                if (g_settings.tilingBackend == L"multiwm") vdesktop::CreateNewDesktop();
+                else tiling_manager::AddSlide(true);
             } else if (action == L"tiling_move_app_left") {
                 tiling_manager::MoveFocusedWindowToSlide(-1);
             } else if (action == L"tiling_move_app_right") {
@@ -55760,7 +56062,7 @@ __attribute__((noinline)) void BuildLayoutPage(wuxc::StackPanel& p) {
         { L"\uE8D6", L"Media Player",     L"Media button, song name, controls, visualizer" },
         { L"\uE9D9", L"Resource Monitor", L"CPU, RAM, GPU, Disk indicators and labels" },
         { L"\uE753", L"Weather",          L"Temperature unit and condition text" },
-        { L"\uEA8F", L"Notifications",    L"Popups, auto-dismiss, blocked apps, system tray" },
+        { L"\uEA8F", L"Notifications & Tray",    L"Popups, auto-dismiss, blocked apps, system tray" },
     };
     static constexpr int kSubCount = 5;
 
@@ -57829,8 +58131,7 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
 
         wuxc::TextBlock mwmBlockText;
         mwmBlockText.Text(
-            L"MultiWM mods are enabled (" + std::to_wstring(mwmEnabledCount) +
-            L"/3). Can't use Built-in or other tiling managers until you disable MultiWM in Windhawk.");
+            L"MultiWM is enabled. Can't use Built-in or other tiling managers until you disable MultiWM in Windhawk.");
         mwmBlockText.FontSize(12);
         mwmBlockText.TextWrapping(TextWrapping::Wrap);
         mwmBlockText.VerticalAlignment(VerticalAlignment::Center);
@@ -58233,10 +58534,12 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
         hdr.Children().Append(chgBtn);
         p.Children().Append(hdr);
 
+        const int totalReq = multiwm_bridge::CountRequiredMods(reqs);
         std::wstring statusMsg = !allReady
-            ? (L"Setup required (" + std::to_wstring(metCount) + L"/3 mods ready) \u2022 Built-in TopBar tiling hooks are disabled.")
-            : (running ? L"All 3 mods enabled & MultiWM is running \u2022 Built-in TopBar tiling hooks are disabled."
-                       : L"All 3 mods enabled \u2022 Waiting for MultiWM tray window.");
+            ? (L"Setup required (" + std::to_wstring(metCount) + L"/" + std::to_wstring(totalReq) +
+               L" mods ready) \u2022 Built-in TopBar tiling hooks are disabled.")
+            : (running ? (L"All " + std::to_wstring(totalReq) + L" required mods enabled & MultiWM is running \u2022 Built-in TopBar tiling hooks are disabled.")
+                       : (L"All " + std::to_wstring(totalReq) + L" required mods enabled \u2022 Waiting for MultiWM tray window."));
         auto sLbl = MakeLabel(statusMsg.c_str(), 12, false, 0.75);
         sLbl.TextWrapping(TextWrapping::Wrap);
         sLbl.HorizontalAlignment(HorizontalAlignment::Left);
@@ -58360,6 +58663,47 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
         // Real MultiWM Settings (reads/writes Windhawk mod settings directly for Standard & Portable installs)
         p.Children().Append(MakeHeading(L"MultiWM Behavior & Layout Settings", 15));
         {
+            wuxc::TextBlock saveStatus;
+            saveStatus.FontSize(12);
+            saveStatus.TextWrapping(TextWrapping::Wrap);
+            saveStatus.VerticalAlignment(VerticalAlignment::Center);
+            saveStatus.Foreground(MakeBrush(0xCC, 0xFF, 0xFF, 0xFF));
+
+            wuxc::Button saveBtn;
+            saveBtn.Content(winrt::box_value(winrt::hstring(L"Save")));
+            saveBtn.Padding(Thickness{ 16, 7, 16, 7 });
+            saveBtn.CornerRadius(MakeCorner(6));
+            saveBtn.Background(accBrush);
+            saveBtn.Foreground(accFgBrush);
+
+            wuxc::Button discardBtn;
+            discardBtn.Content(winrt::box_value(winrt::hstring(L"Discard")));
+            discardBtn.Padding(Thickness{ 14, 7, 14, 7 });
+            discardBtn.CornerRadius(MakeCorner(6));
+
+            auto isSaving = std::make_shared<std::atomic<bool>>(false);
+            auto refreshPendingUi = [saveStatus, saveBtn, discardBtn, isSaving]() {
+                const size_t cnt = multiwm_bridge::GetPendingSettingsCount();
+                const bool busy = isSaving->load();
+                saveBtn.IsEnabled(!busy && cnt > 0);
+                discardBtn.IsEnabled(!busy && cnt > 0);
+                if (busy) {
+                    saveStatus.Text(L"Saving changes to MultiWM\u2026");
+                    saveStatus.Foreground(MakeBrush(0xDD, 0xFF, 0xFF, 0xFF));
+                } else if (cnt > 0) {
+                    saveStatus.Text(std::to_wstring(cnt) + (cnt == 1 ? L" unsaved change." : L" unsaved changes."));
+                    saveStatus.Foreground(MakeBrush(0xFF, 0xF5, 0x9E, 0x0B));
+                }
+            };
+            {
+                const size_t initCnt = multiwm_bridge::GetPendingSettingsCount();
+                saveBtn.IsEnabled(initCnt > 0);
+                discardBtn.IsEnabled(initCnt > 0);
+                saveStatus.Text(initCnt > 0
+                    ? (std::to_wstring(initCnt) + (initCnt == 1 ? L" unsaved change." : L" unsaved changes."))
+                    : L"Changes apply when you click Save (one administrator prompt if required).");
+            }
+
             auto addMwmChoice = [&](const wchar_t* title, const wchar_t* desc, const wchar_t* key,
                                     const wchar_t* defVal, std::vector<std::pair<const wchar_t*, const wchar_t*>> opts) {
                 auto card = MakeCard();
@@ -58396,18 +58740,14 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
                 }
                 cb.SelectedIndex(selIdx);
                 std::wstring kStr(key);
-                cb.SelectionChanged([kStr](auto&& sender, auto&&) {
+                cb.SelectionChanged([kStr, refreshPendingUi](auto&& sender, auto&&) {
                     auto box = sender.template try_as<wuxc::ComboBox>();
                     if (!box) return;
                     if (auto item = box.SelectedItem().template try_as<wuxc::ComboBoxItem>()) {
                         auto tag = winrt::unbox_value_or<winrt::hstring>(item.Tag(), L"");
                         if (!tag.empty()) {
-                            HWND hOwner = s_hwnd;
-                            std::wstring vStr(tag.c_str());
-                            RunInBackground([kStr, vStr, hOwner] {
-                                std::wstring err;
-                                multiwm_bridge::WriteSettingStr(kStr.c_str(), vStr, hOwner, err);
-                            });
+                            multiwm_bridge::QueuePendingSettingStr(kStr.c_str(), tag.c_str());
+                            refreshPendingUi();
                         }
                     }
                 });
@@ -58444,14 +58784,10 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
                 ts.VerticalAlignment(VerticalAlignment::Center);
                 ts.IsOn(multiwm_bridge::ReadSettingInt(key, defVal) != 0);
                 std::wstring kStr(key);
-                ts.Toggled([kStr](auto&& sender, auto&&) {
+                ts.Toggled([kStr, refreshPendingUi](auto&& sender, auto&&) {
                     if (auto sw = sender.template try_as<wuxc::ToggleSwitch>()) {
-                        HWND hOwner = s_hwnd;
-                        const int v = sw.IsOn() ? 1 : 0;
-                        RunInBackground([kStr, v, hOwner] {
-                            std::wstring err;
-                            multiwm_bridge::WriteSettingInt(kStr.c_str(), v, hOwner, err);
-                        });
+                        multiwm_bridge::QueuePendingSettingInt(kStr.c_str(), sw.IsOn() ? 1 : 0);
+                        refreshPendingUi();
                     }
                 });
                 wuxc::Grid::SetColumn(ts, 1);
@@ -58498,14 +58834,11 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
                 ApplyWinUI3SliderStyle(sl, false, [suf](double val) {
                     return std::to_wstring(static_cast<int>(std::lround(val))) + suf;
                 });
-                sl.ValueChanged([kStr, suf, valLbl](auto&&, auto&& args) {
+                sl.ValueChanged([kStr, suf, valLbl, refreshPendingUi](auto&&, auto&& args) {
                     int v = static_cast<int>(std::lround(args.NewValue()));
                     valLbl.Text(std::to_wstring(v) + suf);
-                    HWND hOwner = s_hwnd;
-                    RunInBackground([kStr, v, hOwner] {
-                        std::wstring err;
-                        multiwm_bridge::WriteSettingInt(kStr.c_str(), v, hOwner, err);
-                    });
+                    multiwm_bridge::QueuePendingSettingInt(kStr.c_str(), v);
+                    refreshPendingUi();
                 });
                 sRow.Children().Append(sl);
                 sRow.Children().Append(valLbl);
@@ -58540,7 +58873,65 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
             addMwmToggle(L"Active window border color", L"Show MultiWM's accent border around focused tiled windows.",
                 L"appearance.BorderColor.Enabled", 1);
 
-            // Immediate save enabled: changes are written directly via HKLM/reg.exe (or portable .ini).
+            wuxc::Border saveBar;
+            saveBar.CornerRadius(MakeCorner(8));
+            saveBar.BorderThickness(Thickness{ 1, 1, 1, 1 });
+            saveBar.BorderBrush(MakeBrush(0x28, 0xFF, 0xFF, 0xFF));
+            saveBar.Background(MakeBrush(0x14, 0xFF, 0xFF, 0xFF));
+            saveBar.Padding(Thickness{ 14, 10, 14, 10 });
+            saveBar.Margin(Thickness{ 0, 6, 0, 0 });
+
+            wuxc::Grid sg;
+            sg.ColumnSpacing(10);
+            wuxc::ColumnDefinition sc0, sc1, sc2;
+            sc0.Width(GridLength{ 1, GridUnitType::Star });
+            sc1.Width(GridLength{ 0, GridUnitType::Auto });
+            sc2.Width(GridLength{ 0, GridUnitType::Auto });
+            sg.ColumnDefinitions().Append(sc0);
+            sg.ColumnDefinitions().Append(sc1);
+            sg.ColumnDefinitions().Append(sc2);
+
+            wuxc::Grid::SetColumn(saveStatus, 0);
+            sg.Children().Append(saveStatus);
+            wuxc::Grid::SetColumn(discardBtn, 1);
+            sg.Children().Append(discardBtn);
+            wuxc::Grid::SetColumn(saveBtn, 2);
+            sg.Children().Append(saveBtn);
+            saveBar.Child(sg);
+            p.Children().Append(saveBar);
+
+            discardBtn.Click([isSaving](auto&&, auto&&) {
+                if (isSaving->load()) return;
+                multiwm_bridge::DiscardPendingSettings();
+                ShowPage(s_currentPage);
+            });
+
+            saveBtn.Click([saveStatus, saveBtn, discardBtn, isSaving](auto&&, auto&&) {
+                if (isSaving->load() || multiwm_bridge::GetPendingSettingsCount() == 0) return;
+                isSaving->store(true);
+                saveBtn.IsEnabled(false);
+                discardBtn.IsEnabled(false);
+                saveStatus.Text(L"Saving changes to MultiWM\u2026");
+                saveStatus.Foreground(MakeBrush(0xDD, 0xFF, 0xFF, 0xFF));
+                HWND hOwner = s_hwnd;
+                RunInBackground([hOwner, saveStatus, saveBtn, discardBtn, isSaving] {
+                    std::wstring err;
+                    const bool ok = multiwm_bridge::CommitPendingSettings(hOwner, err);
+                    RunOnUiThread([ok, err, saveStatus, saveBtn, discardBtn, isSaving] {
+                        isSaving->store(false);
+                        const size_t rem = multiwm_bridge::GetPendingSettingsCount();
+                        saveBtn.IsEnabled(rem > 0);
+                        discardBtn.IsEnabled(rem > 0);
+                        if (ok) {
+                            saveStatus.Text(L"Saved to MultiWM.");
+                            saveStatus.Foreground(MakeBrush(0xFF, 0x3C, 0xCB, 0x5A));
+                        } else {
+                            saveStatus.Text(err.empty() ? L"Failed to save MultiWM settings." : err);
+                            saveStatus.Foreground(MakeBrush(0xFF, 0xF8, 0x71, 0x71));
+                        }
+                    });
+                });
+            });
         }
 
         // Slides & Drop Switcher (uses TopBar's native WinUI 3 settings rows)
@@ -62909,8 +63300,8 @@ static void ActivateBackendAndClose(const std::wstring& bk) {
             const std::wstring mgrName = (bk == L"komorebi") ? L"Komorebi"
                 : (bk == L"glazewm") ? L"GlazeWM"
                 : (bk == L"builtin") ? L"Built-in" : bk;
-            s_statusText = L"MultiWM mods are enabled (" + std::to_wstring(mwmOn) +
-                           L"/3), can't use " + mgrName + L" tiling manager. Disable them in Windhawk first.";
+            s_statusText = L"MultiWM is enabled. Can't use " + mgrName +
+                           L" tiling manager. Disable MultiWM in Windhawk first.";
             s_statusDone = true;
             s_statusOk = false;
             RebuildContent();
@@ -70928,6 +71319,7 @@ static std::vector<RECT> s_lastComputedSlots;
 static std::vector<HWND> s_lastComputedSlotHwnds;
 static std::atomic<bool> s_switchingSlide{false};
 static std::atomic<ULONGLONG> s_lastSlideSwitchEndTick{0};
+static std::atomic<ULONGLONG> s_lastActiveSlideWinCloseTick{0};
 static ULONGLONG s_autoSwitchWindowStartTick = 0;
 static int s_autoSwitchBurstCount = 0;
 static ULONGLONG s_autoSwitchSuppressUntilTick = 0;
@@ -71364,10 +71756,6 @@ static void HideManagedWindow(HWND h) {
         // MultiWM actively pulls visible non-minimized off-screen windows back onto the monitor.
         // Minimize cleanly without activating so MultiWM ignores inactive-slide windows!
         if (g_settings.tilingBackend == L"multiwm") {
-            s_lastSelfPlacementTick.store(GetTickCount64());
-            SetDwmTransitionsDisabled(h, true);
-            ShowWindowAsync(h, SW_HIDE);
-            SetDwmTransitionsDisabled(h, false);
             return;
         }
         // Maximized windows ignore off-screen SetWindowPos moves completely,
@@ -71376,9 +71764,7 @@ static void HideManagedWindow(HWND h) {
         // ShowManagedWindow() restores SW_SHOWMAXIMIZED on return.
         if (IsZoomed(h)) {
             s_lastSelfPlacementTick.store(GetTickCount64());
-            SetDwmTransitionsDisabled(h, true);
             ShowWindowAsync(h, SW_SHOWMINNOACTIVE);
-            SetDwmTransitionsDisabled(h, false);
             return;
         }
         RECT curRaw{};
@@ -71432,16 +71818,12 @@ static void ShowManagedWindow(HWND h) {
     s_hiddenManagedWindows.erase(h);
     if (IsIconic(h)) {
         s_lastSelfPlacementTick.store(GetTickCount64());
-        SetDwmTransitionsDisabled(h, true);
         auto itS = s_savedSlideState.find(h);
         const bool wantZoomed = (itS != s_savedSlideState.end() && itS->second.zoomed);
         ShowWindowAsync(h, wantZoomed ? SW_SHOWMAXIMIZED : SW_RESTORE);
-        SetDwmTransitionsDisabled(h, false);
     } else if (!IsWindowVisible(h)) {
         s_lastSelfPlacementTick.store(GetTickCount64());
-        SetDwmTransitionsDisabled(h, true);
         ShowWindowAsync(h, SW_SHOWNOACTIVATE);
-        SetDwmTransitionsDisabled(h, false);
     }
 }
 
@@ -72420,7 +72802,7 @@ static void RebalanceRectsForMinSizes(const std::vector<HWND>& wins, const RECT&
 // =========================================================================
 
 // =========================================================================
-// MULTIWM SMOOTH SPRING PHYSICS (ported from multiwm-animations / curves.h)
+// MULTIWM SMOOTH SPRING PHYSICS (ported from multiwm-animations / curves.h by Meteoni, MIT License)
 // =========================================================================
 enum TilingAnimCurve {
     kMultiWmSpring = 0,       // Hyprland default "easy" spring (unit mass)
@@ -73271,7 +73653,7 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
             monSpanW = std::max<int>(640, monMi.rcWork.right - monMi.rcWork.left);
         }
     }
-    const bool animateWholeSlide = (g_settings.tilingBackend != L"multiwm" && GetSystemMetrics(SM_CMONITORS) <= 1);
+    const bool animateWholeSlide = (!g_settings.tilingDisableSlideAnimations && g_settings.tilingBackend != L"multiwm" && GetSystemMetrics(SM_CMONITORS) <= 1);
     std::vector<SlideAnimItem> slideAnims;
 
     // Capture full state & slide outgoing windows smoothly off-screen (never SW_HIDE / SW_SHOWMINNOACTIVE!)
@@ -73382,9 +73764,6 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
         });
     } else if (!nextIsManual) {
         PerformRetileOnUiThread(true);
-        if (!s_pendingOutgoingSlideAnims.empty()) {
-            StartSlideAnimationOnUiThread({}, 165);
-        }
         if (focusCandidate && IsWindow(focusCandidate) && IsWindowVisible(focusCandidate)) {
             DWORD pid = 0;
             GetWindowThreadProcessId(focusCandidate, &pid);
@@ -73393,9 +73772,6 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
             UpdateActiveWindowBorderOnUiThread(focusCandidate);
         }
     } else if (focusCandidate && IsWindow(focusCandidate)) {
-        if (!s_pendingOutgoingSlideAnims.empty()) {
-            StartSlideAnimationOnUiThread({}, 165);
-        }
         DWORD pid = 0;
         GetWindowThreadProcessId(focusCandidate, &pid);
         if (pid) AllowSetForegroundWindow(pid);
@@ -73432,26 +73808,24 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
         });
     }
 
-    // Smooth horizontal slide-in scroll animation (niri / PaperWM style) on single-monitor setups
+    // Smooth side-by-side horizontal scroll animation (both outgoing and incoming slides move together)
     if (!g_settings.tilingDisableSlideAnimations && barMon && GetSystemMetrics(SM_CMONITORS) <= 1 && targetIdx != oldIdx) {
-        MONITORINFO smi{};
-        smi.cbSize = sizeof(smi);
-        if (GetMonitorInfoW(barMon, &smi)) {
-            const int monW = std::max<int>(640, smi.rcMonitor.right - smi.rcMonitor.left);
-            const int shiftX = ((targetIdx > oldIdx) ? 1 : -1) * std::min<int>(monW / 2, 420);
-            std::vector<SlideAnimItem> slideInItems;
-            for (HWND h : revealOrder) {
-                if (!h || !IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) || IsZoomed(h)) continue;
-                RECT endRaw{};
-                if (!GetWindowRect(h, &endRaw)) continue;
-                RECT startRaw = endRaw;
-                OffsetRect(&startRaw, shiftX, 0);
-                slideInItems.push_back({ h, startRaw, endRaw, false, {} });
-            }
-            if (!slideInItems.empty()) {
-                StartSlideAnimationOnUiThread(std::move(slideInItems), 175);
-            }
+        const int slideSpanX = monSpanW + 64;
+        const int incomingStartShiftX = -slideDir * slideSpanX;
+        std::vector<SlideAnimItem> slideInItems;
+        for (HWND h : revealOrder) {
+            if (!h || !IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) || IsZoomed(h)) continue;
+            RECT endRaw{};
+            if (!GetWindowRect(h, &endRaw)) continue;
+            RECT startRaw = endRaw;
+            OffsetRect(&startRaw, incomingStartShiftX, 0);
+            slideInItems.push_back({ h, startRaw, endRaw, false, {} });
         }
+        if (!slideInItems.empty() || !s_pendingOutgoingSlideAnims.empty()) {
+            StartSlideAnimationOnUiThread(std::move(slideInItems), 185);
+        }
+    } else if (!s_pendingOutgoingSlideAnims.empty()) {
+        StartSlideAnimationOnUiThread({}, 185);
     }
 
     s_lastSelfPlacementTick.store(GetTickCount64());
@@ -73890,28 +74264,6 @@ static LRESULT CALLBACK DragDockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 
 static HWND CreateTopMostDragOverlayWindow(DWORD exStyle, LPCWSTR className, LPCWSTR windowName, DWORD style,
                                            int x, int y, int w, int h, HINSTANCE hInst) {
-    using CreateWindowInBandFn = HWND (WINAPI*)(
-        DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID, DWORD);
-    static CreateWindowInBandFn s_createInBand = nullptr;
-    static bool s_resolved = false;
-    if (!s_resolved) {
-        s_resolved = true;
-        if (HMODULE u32 = GetModuleHandleW(L"user32.dll")) {
-            s_createInBand = reinterpret_cast<CreateWindowInBandFn>(
-                GetProcAddress(u32, "CreateWindowInBand"));
-        }
-    }
-    if (s_createInBand) {
-        // Try highest safe desktop bands so the drop popup sits ABOVE MultiWM highlights
-        // and shell overlays, while remaining below the lock screen:
-        // 16 = ZBID_SYSTEM_TOOLS, 14 = ZBID_GENUINE_WINDOWS, 2 = ZBID_UIACCESS
-        static constexpr DWORD kBands[] = { 16, 14, 10, 6, 5, 4, 2 };
-        for (DWORD band : kBands) {
-            HWND hw = s_createInBand(exStyle, className, windowName, style,
-                                     x, y, w, h, nullptr, nullptr, hInst, nullptr, band);
-            if (hw) return hw;
-        }
-    }
     return CreateWindowExW(exStyle, className, windowName, style,
                            x, y, w, h, nullptr, nullptr, hInst, nullptr);
 }
@@ -74081,23 +74433,77 @@ static bool ShouldHideWindowsSnapBar() {
     return true;
 }
 
+static bool s_win11SnapBarOverridden = false;
+static bool s_win11SnapBarHadOrig = false;
+static DWORD s_win11SnapBarOrigVal = 1;
+
+static void SyncWin11SnapBarSetting(bool hide) {
+    if (!IsWindows11OrLater()) return;
+    static constexpr PCWSTR kAdvKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+    static constexpr PCWSTR kValName = L"EnableSnapBar";
+    if (hide) {
+        if (s_win11SnapBarOverridden) return;
+        HKEY hk = nullptr;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kAdvKey, 0, nullptr, 0,
+                            KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &hk, nullptr) != ERROR_SUCCESS) {
+            return;
+        }
+        DWORD type = 0, val = 1, cb = sizeof(val);
+        LSTATUS qst = RegQueryValueExW(hk, kValName, nullptr, &type, reinterpret_cast<LPBYTE>(&val), &cb);
+        const bool hadOrig = (qst == ERROR_SUCCESS && type == REG_DWORD);
+        if (hadOrig && val == 0) {
+            // User already disabled Snap Bar in Windows Settings; leave it alone.
+            RegCloseKey(hk);
+            return;
+        }
+        s_win11SnapBarHadOrig = hadOrig;
+        s_win11SnapBarOrigVal = hadOrig ? val : 1;
+        DWORD zero = 0;
+        if (RegSetValueExW(hk, kValName, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&zero), sizeof(zero)) == ERROR_SUCCESS) {
+            s_win11SnapBarOverridden = true;
+        }
+        RegCloseKey(hk);
+    } else if (s_win11SnapBarOverridden) {
+        HKEY hk = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, kAdvKey, 0, KEY_SET_VALUE, &hk) == ERROR_SUCCESS) {
+            if (s_win11SnapBarHadOrig) {
+                RegSetValueExW(hk, kValName, 0, REG_DWORD,
+                               reinterpret_cast<const BYTE*>(&s_win11SnapBarOrigVal), sizeof(s_win11SnapBarOrigVal));
+            } else {
+                RegDeleteValueW(hk, kValName);
+            }
+            RegCloseKey(hk);
+        }
+        s_win11SnapBarOverridden = false;
+    }
+}
+
 static void RestoreHiddenWindowsSnapBars() {
+    SyncWin11SnapBarSetting(false);
     for (HWND h : s_cloakedSnapBars) {
         if (h && IsWindow(h)) {
             BOOL cloakOff = FALSE;
             DwmSetWindowAttribute(h, DWMWA_CLOAK, &cloakOff, sizeof(cloakOff));
-            ShowWindowAsync(h, SW_SHOWNA);
         }
     }
     s_cloakedSnapBars.clear();
 }
 
 static void HideWindowsSnapBarsOnMonitor(const RECT& monRc, double dpi) {
+    if (IsWindows11OrLater()) {
+        SyncWin11SnapBarSetting(true);
+        return;
+    }
+    DWORD explorerPid = 0;
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        GetWindowThreadProcessId(tray, &explorerPid);
+    }
+    if (explorerPid == 0) return;
     struct Ctx {
         RECT monRc;
         double dpi;
-        DWORD selfPid;
-    } ctx{ monRc, dpi, GetCurrentProcessId() };
+        DWORD explorerPid;
+    } ctx{ monRc, dpi, explorerPid };
 
     EnumWindows([](HWND h, LPARAM lp) -> BOOL {
         auto* c = reinterpret_cast<Ctx*>(lp);
@@ -74124,12 +74530,10 @@ static void HideWindowsSnapBarsOnMonitor(const RECT& monRc, double dpi) {
 
         DWORD pid = 0;
         GetWindowThreadProcessId(h, &pid);
-        const bool isSameShell = (pid == c->selfPid);
+        if (pid != c->explorerPid) return TRUE;
         const bool isSnapPopupClass =
-            StrStrIW(cls, L"Snap") != nullptr ||
-            _wcsicmp(cls, L"MultitaskingViewFrame") == 0 ||
-            _wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
-            (isSameShell && _wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0);
+            _wcsicmp(cls, L"SnapAssistFrame") == 0 ||
+            _wcsicmp(cls, L"SnapLayoutsFrame") == 0;
         if (!isSnapPopupClass) return TRUE;
 
         RECT rc{};
@@ -74162,7 +74566,6 @@ static void HideWindowsSnapBarsOnMonitor(const RECT& monRc, double dpi) {
             hgt <= maxHeight) {
             BOOL cloakOn = TRUE;
             DwmSetWindowAttribute(h, DWMWA_CLOAK, &cloakOn, sizeof(cloakOn));
-            ShowWindowAsync(h, SW_HIDE);
             if (std::find(s_cloakedSnapBars.begin(), s_cloakedSnapBars.end(), h) == s_cloakedSnapBars.end()) {
                 s_cloakedSnapBars.push_back(h);
             }
@@ -74987,15 +75390,6 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
 
         if (g_settings.tilingBackend == L"multiwm") {
             if (dropTarget == kDropTargetNewSlide || dropTarget >= 0) {
-                // Instantly hide (<1ms, works cross-process, keeps IApplicationView alive).
-                const LONG_PTR origEx = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                const bool hadLayered = (origEx & WS_EX_LAYERED) != 0;
-                if (!hadLayered) {
-                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, origEx | WS_EX_LAYERED);
-                    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                }
-                const bool didHide = SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA) != FALSE;
                 const bool redirect = g_settings.tilingDropRedirect;
                 auto vdsSnap = vdesktop::Enumerate();
                 int curIdx = 0;
@@ -75004,26 +75398,13 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                 }
                 if (dropTarget >= 0 && dropTarget < static_cast<int>(vdsSnap.size())) {
                     const GUID targetId = vdsSnap[static_cast<size_t>(dropTarget)].id;
-                    const bool moved = vdesktop::MoveWindowToDesktopIndex(hwnd, dropTarget, targetId);
+                    vdesktop::MoveWindowToDesktopIndex(hwnd, dropTarget, targetId);
                     if (redirect && dropTarget != curIdx) {
                         vdesktop::SwitchRelative(dropTarget - curIdx);
                     }
                     RefreshTilingButtonContent();
-                    if (didHide) {
-                        RunInBackground([hwnd, moved, redirect, origEx, hadLayered] {
-                            Sleep(moved ? (redirect ? 180 : 280) : 10);
-                            if (IsWindow(hwnd)) {
-                                SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-                                if (!hadLayered) {
-                                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, origEx);
-                                    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                                }
-                            }
-                        });
-                    }
                 } else {
-                    RunInBackground([hwnd, redirect, didHide, origEx, hadLayered, vdsSnap = std::move(vdsSnap), curIdx]() mutable {
+                    RunInBackground([hwnd, redirect, vdsSnap = std::move(vdsSnap), curIdx]() mutable {
                         const int beforeCnt = static_cast<int>(vdsSnap.size());
                         vdesktop::CreateNewDesktop();
                         for (int tries = 0; tries < 10; ++tries) {
@@ -75031,23 +75412,11 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                             vdsSnap = vdesktop::Enumerate();
                             if (static_cast<int>(vdsSnap.size()) > beforeCnt) break;
                         }
-                        bool moved = false;
                         const int dstIdx = static_cast<int>(vdsSnap.size()) - 1;
                         if (dstIdx >= 0 && dstIdx < static_cast<int>(vdsSnap.size())) {
-                            moved = vdesktop::MoveWindowToDesktopIndex(hwnd, dstIdx, vdsSnap[static_cast<size_t>(dstIdx)].id);
+                            vdesktop::MoveWindowToDesktopIndex(hwnd, dstIdx, vdsSnap[static_cast<size_t>(dstIdx)].id);
                             if (redirect && dstIdx != curIdx) {
                                 vdesktop::SwitchRelative(dstIdx - curIdx);
-                            }
-                        }
-                        if (didHide) {
-                            Sleep(moved ? (redirect ? 180 : 280) : 10);
-                            if (IsWindow(hwnd)) {
-                                SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-                                if (!hadLayered) {
-                                    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, origEx);
-                                    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                                }
                             }
                         }
                         Sleep(60);
@@ -75419,6 +75788,15 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                 if (own) slideIdx = FindWindowSlideIndex(own);
             }
             if (slideIdx >= 0 && slideIdx != s_activeSlide) {
+                const ULONGLONG nowTick = GetTickCount64();
+                const ULONGLONG lastCloseTick = s_lastActiveSlideWinCloseTick.load();
+                if (lastCloseTick != 0 && (nowTick - lastCloseTick) < 900) {
+                    // Do not auto-redirect to another slide when Windows shifts foreground
+                    // focus after closing a window on the active slide.
+                    RefreshTilingButtonContent();
+                    RefreshFlyoutIfOpen();
+                    return;
+                }
                 SwitchSlideOnUiThread(slideIdx, hwnd);
                 return;
             }
@@ -75535,6 +75913,10 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
             std::find(s_slides[static_cast<size_t>(s_activeSlide)].windows.begin(),
                       s_slides[static_cast<size_t>(s_activeSlide)].windows.end(),
                       hwnd) != s_slides[static_cast<size_t>(s_activeSlide)].windows.end());
+        if (wasInActiveSlide && !wasInStrip &&
+            (event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_HIDE || event == EVENT_OBJECT_CLOAKED)) {
+            s_lastActiveSlideWinCloseTick.store(GetTickCount64());
+        }
         if (event == EVENT_OBJECT_DESTROY) {
             s_floatingWindows.erase(hwnd);
             s_autoOverflowFloated.erase(hwnd);
@@ -75624,7 +76006,7 @@ static void SyncHooksOnUiThread() {
         s_borderedHwnd = nullptr;
         RestoreAllHiddenManagedWindowsOnUiThread();
         UnhookAllOnUiThread();
-        if (!ShouldHideWindowsSnapBar()) RestoreHiddenWindowsSnapBars();
+        if (ShouldHideWindowsSnapBar()) SyncWin11SnapBarSetting(true); else RestoreHiddenWindowsSnapBars();
         if (!g_settings.tilingBackend.empty() && (g_settings.tilingShowDropSwitcher || ShouldHideWindowsSnapBar()) && !s_hookMoveMinimize) {
             s_hookMoveMinimize = SetWinEventHook(
                 EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MINIMIZEEND,
@@ -76311,8 +76693,18 @@ void RemoveSlide(int slideIdx) {
 
 void SwitchSlide(int targetIdx) {
     RunOnUiThread([targetIdx] {
-        const bool isMultiWm = (g_settings.tilingBackend == L"multiwm");
-        if (!isMultiWm && (!g_settings.tilingEnabled || s_paused.load())) return;
+        if (g_settings.tilingBackend == L"multiwm") {
+            auto vds = vdesktop::Enumerate();
+            int curIdx = 0;
+            for (size_t i = 0; i < vds.size(); ++i) {
+                if (vds[i].isCurrent) { curIdx = static_cast<int>(i); break; }
+            }
+            if (targetIdx >= 0 && targetIdx < static_cast<int>(vds.size()) && targetIdx != curIdx) {
+                vdesktop::SwitchRelative(targetIdx - curIdx);
+            }
+            return;
+        }
+        if (!g_settings.tilingEnabled || s_paused.load()) return;
         SwitchSlideOnUiThread(targetIdx);
     });
 }
@@ -76326,6 +76718,21 @@ void ScrollSlides(int delta) {
 
 void MoveFocusedWindowToSlide(int delta) {
     RunOnUiThread([delta] {
+        if (g_settings.tilingBackend == L"multiwm") {
+            HWND fg = GetForegroundWindow();
+            if (!fg || !IsWindow(fg)) return;
+            auto vds = vdesktop::Enumerate();
+            int curIdx = 0;
+            for (size_t i = 0; i < vds.size(); ++i) {
+                if (vds[i].isCurrent) { curIdx = static_cast<int>(i); break; }
+            }
+            const int dstIdx = curIdx + (delta >= 0 ? 1 : -1);
+            if (dstIdx >= 0 && dstIdx < static_cast<int>(vds.size())) {
+                vdesktop::MoveWindowToDesktopIndex(fg, dstIdx, vds[static_cast<size_t>(dstIdx)].id);
+                vdesktop::SwitchRelative(dstIdx - curIdx);
+            }
+            return;
+        }
         if (!g_settings.tilingEnabled) {
             g_settings.tilingEnabled = true;
             Wh_SetStringValue(L"tilingEnabled", L"1");
@@ -76441,6 +76848,9 @@ static bool CanAutoSwitchSlideForExternalEvent(HWND hwnd) {
     const ULONGLONG now = GetTickCount64();
     // Ignore stale activation signals fired right after our own slide switch.
     if (now - s_lastSlideSwitchEndTick.load() < 650) return false;
+    // Ignore automatic foreground fallback fired right after closing a window on the active slide.
+    const ULONGLONG lastCloseTick = s_lastActiveSlideWinCloseTick.load();
+    if (lastCloseTick != 0 && (now - lastCloseTick) < 900) return false;
     // Circuit breaker: if two apps ping-ponged slides, pause auto-switching briefly.
     if (now < s_autoSwitchSuppressUntilTick) return false;
     // Ignore stale activation events for a window we just hid/minimized on another slide.
@@ -78932,7 +79342,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         const auto mwmReqsChooser = multiwm_bridge::CheckRequirements();
         const int mwmEnabledCnt = multiwm_bridge::CountModsEnabled(mwmReqsChooser);
         const bool otherWmsBlockedByMultiWm = (mwmEnabledCnt > 0);
-        const std::wstring mwmBlockMsg = L"Blocked (" + std::to_wstring(mwmEnabledCnt) + L"/3 MultiWM mods on)";
+        const std::wstring mwmBlockMsg = L"Blocked (MultiWM is enabled)";
 
         // Separate warning row at the bottom of the flyout picker when MultiWM mods are enabled.
         const double accLumFly = (0.299 * accCol.R + 0.587 * accCol.G + 0.114 * accCol.B) / 255.0;
@@ -78967,8 +79377,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
 
         wuxc::TextBlock flyMwmWarnText;
         flyMwmWarnText.Text(
-            L"MultiWM mods are enabled (" + std::to_wstring(mwmEnabledCnt) +
-            L"/3). Can't use Built-in or other tiling managers until disabled in Windhawk.");
+            L"MultiWM is enabled. Can't use Built-in or other tiling managers until disabled in Windhawk.");
         flyMwmWarnText.FontSize(11);
         flyMwmWarnText.TextWrapping(TextWrapping::Wrap);
         flyMwmWarnText.HorizontalAlignment(HorizontalAlignment::Stretch);
@@ -79465,7 +79874,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
 
         wuxc::TextBlock sub;
         sub.Text(!allReady
-            ? (std::to_wstring(metCount) + L"/3 mods ready")
+            ? (std::to_wstring(metCount) + L"/" + std::to_wstring(multiwm_bridge::CountRequiredMods(reqs)) + L" mods ready")
             : (running ? std::wstring(L"Running \u00B7 ") + multiwm_bridge::kLayoutShortCodes[curIdx] : L"Waiting for MultiWM"));
         sub.FontSize(11.5);
         applyFlyoutFont(sub);
@@ -87099,17 +87508,24 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
     if (!g_topBarPopup || !g_topBarPopupAnchor) return;
 
     if (g_fullScreenAppActive) {
-        DemoteTopBarForFullscreen();
-        if (!g_topBarPopupRetryTimer) {
-            g_topBarPopupRetryTimer = DispatcherTimer();
-            g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
-                try { EnsureTopBarPopupShown(); } catch (...) {}
-            });
+        if (!s_popupEverShown && !s_popupStartupFlagCleared && g_barStartTick != 0 &&
+            (GetTickCount64() - g_barStartTick) > 30000) {
+            Wh_Log(L"EnsureTopBarPopupShown: clearing stale startup fullscreen flag after 30s");
+            s_popupStartupFlagCleared = true;
+            g_fullScreenAppActive = false;
+        } else {
+            DemoteTopBarForFullscreen();
+            if (!g_topBarPopupRetryTimer) {
+                g_topBarPopupRetryTimer = DispatcherTimer();
+                g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                    try { EnsureTopBarPopupShown(); } catch (...) {}
+                });
+            }
+            g_topBarPopupRetryTimer.Interval(std::chrono::milliseconds(200));
+            g_topBarPopupRetryTimer.Stop();
+            g_topBarPopupRetryTimer.Start();
+            return;
         }
-        g_topBarPopupRetryTimer.Interval(std::chrono::milliseconds(200));
-        g_topBarPopupRetryTimer.Stop();
-        g_topBarPopupRetryTimer.Start();
-        return;
     }
 
     bool popupOpen = false;
@@ -90838,9 +91254,17 @@ void RestartTopBarThreadForScaleChange() {
 void WaitForShellReadyIfColdBoot() {
     if (!IsRecentColdBoot()) return;
 
-    for (int i = 0; i < 300; i++) {
-        if (FindWindowW(L"Shell_TrayWnd", nullptr)) break;
+    // Wait up to 120s (matching ExplorerModAfterInit) for Shell_TrayWnd to exist and become visible.
+    HWND tray = nullptr;
+    for (int i = 0; i < 1200; i++) {
+        tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+        if (tray && IsWindowVisible(tray)) break;
         if (WaitForSingleObject(g_stopEvent, 100) == WAIT_OBJECT_0) return;
+    }
+    if (!tray) {
+        Wh_Log(L"TopBar: cold boot wait timed out before Shell_TrayWnd appeared");
+    } else if (!IsWindowVisible(tray)) {
+        Wh_Log(L"TopBar: cold boot wait saw hidden Shell_TrayWnd %p after timeout", tray);
     }
     for (int i = 0; i < 20; i++) {
         if (WaitForSingleObject(g_stopEvent, 100) == WAIT_OBJECT_0) return;
