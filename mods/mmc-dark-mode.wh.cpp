@@ -2,7 +2,7 @@
 // @id              mmc-dark-mode
 // @name            MMC Dark Mode
 // @description     Dark theme for the console snap-ins: Device Manager, Event Viewer, Services, Task Scheduler and Disk Management.
-// @version         1.1.1
+// @version         1.2
 // @author          metanoid18
 // @github          https://github.com/Metanoid18
 // @license         MIT
@@ -34,6 +34,11 @@ The mod themes MMC windows in the `mmc.exe` process, including common trees,
 list views, property sheets and chrome. It also contains targeted handling for
 Services, Event Viewer, Task Scheduler and Disk Management. Existing menus and
 toolbars remain available. Some embedded content draws itself and is not themed.
+
+The background colour can be customized with the `Background color` setting
+using a six-digit hexadecimal RGB value (for example `#101013`). The default is
+`#202020`, and invalid values fall back to the default. Changes apply to running
+MMC windows without restarting.
 
 Switching the mod off restores native styles, colours and painting without
 altering the system-wide colour table. If every view of an embedded host class
@@ -69,6 +74,13 @@ host keep the dark background until MMC restarts.
   and their buttons can remain light.
 
 ## Changelog
+
+### 1.2
+
+* Added a `Background color` setting (`backgroundColor`, default `#202020`) to
+  customize the dark background using a six-digit hexadecimal RGB value (for
+  example `#101013`). Changes apply to running MMC windows without restarting.
+  Invalid values fall back to `#202020`.
 
 ### 1.1.1
 
@@ -140,6 +152,9 @@ host keep the dark background until MMC restarts.
 - darkStatusBar: true
   $name: Dark status bar
   $description: Repaints the status bar at the bottom of the console in the dark colours
+- backgroundColor: "#202020"
+  $name: Background color
+  $description: "Hexadecimal RGB colour for the dark background (for example #101013). Falls back to #202020 if invalid"
 */
 // ==/WindhawkModSettings==
 
@@ -157,6 +172,7 @@ host keep the dark background until MMC restarts.
 #include <cstring>
 #include <cwchar>
 #include <mutex>
+#include <new>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -272,7 +288,7 @@ constexpr DWORD kDwmwaTextColor = 36;
 // Palette: neutral greys in the Windows 11 dark layering, with blue reserved for
 // selection and the accent. Text contrast against the background is 4.8:1 or
 // better for every text colour.
-constexpr COLORREF kColorBackground = RGB(32, 32, 32);    // windows, dialogs, lists
+constexpr COLORREF kColorBackground = RGB(32, 32, 32);    // default windows, dialogs, lists
 constexpr COLORREF kColorSurface = RGB(43, 43, 43);       // raised: buttons, selected tab
 constexpr COLORREF kColorHover = RGB(56, 56, 56);
 constexpr COLORREF kColorPressed = RGB(66, 66, 66);
@@ -441,6 +457,58 @@ struct Settings {
 
 Settings g_settings;
 
+struct BackgroundState {
+    COLORREF color;
+    HBRUSH brush;
+    const BackgroundState* prev;
+};
+
+const BackgroundState kDefaultBackgroundState{kColorBackground, nullptr, nullptr};
+std::atomic<const BackgroundState*> g_backgroundState{&kDefaultBackgroundState};
+
+BackgroundState CurrentBackgroundState() {
+    return *g_backgroundState.load(std::memory_order_acquire);
+}
+
+COLORREF BackgroundColor() {
+    return CurrentBackgroundState().color;
+}
+
+int HexDigitValue(WCHAR c) {
+    if (c >= L'0' && c <= L'9') {
+        return c - L'0';
+    }
+    if (c >= L'a' && c <= L'f') {
+        return 10 + (c - L'a');
+    }
+    if (c >= L'A' && c <= L'F') {
+        return 10 + (c - L'A');
+    }
+    return -1;
+}
+
+COLORREF ParseHexColor(PCWSTR text, COLORREF fallback) {
+    if (!text) {
+        return fallback;
+    }
+    if (text[0] == L'#') {
+        ++text;
+    }
+    int digits[6] = {};
+    for (int i = 0; i < 6; ++i) {
+        digits[i] = HexDigitValue(text[i]);
+        if (digits[i] < 0) {
+            return fallback;
+        }
+    }
+    if (text[6] != L'\0') {
+        return fallback;
+    }
+    return RGB((digits[0] << 4) | digits[1],
+               (digits[2] << 4) | digits[3],
+               (digits[4] << 4) | digits[5]);
+}
+
 LRESULT SendToControl(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 // Scale a 96-DPI pixel value for the window's DPI.
@@ -490,12 +558,50 @@ std::mutex g_stateLock;
 std::unordered_set<HWND> g_subclassed;
 std::unordered_set<HWND> g_adding;
 
-HBRUSH g_backgroundBrush = nullptr;
+std::atomic<HBRUSH> g_backgroundBrush{nullptr};
 HBRUSH g_hoverBrush = nullptr;
 HBRUSH g_lineBrush = nullptr;
 HBRUSH g_tabSelectedBrush = nullptr;
 HBRUSH g_pressedBrush = nullptr;
 HBRUSH g_accentBrush = nullptr;
+
+bool IsOwnedBackgroundBrush(ULONG_PTR brush) {
+    if (!brush) {
+        return false;
+    }
+    const HBRUSH target = reinterpret_cast<HBRUSH>(brush);
+    for (const BackgroundState* state = g_backgroundState.load(std::memory_order_acquire);
+         state; state = state->prev) {
+        if (state->brush == target) {
+            return true;
+        }
+    }
+    return false;
+}
+
+HBRUSH EnsureBackgroundBrush() {
+    const BackgroundState current = CurrentBackgroundState();
+    if (current.brush) {
+        return current.brush;
+    }
+    std::lock_guard<std::mutex> lock(g_stateLock);
+    const BackgroundState* existing = g_backgroundState.load(std::memory_order_acquire);
+    if (existing->brush) {
+        return existing->brush;
+    }
+    HBRUSH brush = CreateSolidBrush(existing->color);
+    if (!brush) {
+        return nullptr;
+    }
+    const auto* next = new (std::nothrow) BackgroundState{existing->color, brush, existing};
+    if (!next) {
+        DeleteObject(brush);
+        return nullptr;
+    }
+    g_backgroundBrush.store(brush, std::memory_order_release);
+    g_backgroundState.store(next, std::memory_order_release);
+    return brush;
+}
 
 // Caches are thread-local and populated on each window's owning thread.
 
@@ -648,10 +754,11 @@ LRESULT HandleStatusBar(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == WM_PAINT) {
         PAINTSTRUCT ps = {};
         HDC dc = BeginPaint(hWnd, &ps);
-        if (dc && g_backgroundBrush) {
+        const BackgroundState bg = CurrentBackgroundState();
+        if (dc && bg.brush) {
             RECT client = {};
             GetClientRect(hWnd, &client);
-            FillRect(dc, &client, g_backgroundBrush);
+            FillRect(dc, &client, bg.brush);
 
             HBRUSH line = LineBrush();
             if (line) {
@@ -687,7 +794,7 @@ LRESULT HandleStatusBar(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
                     DrawTextOn(dc, cache.text[part], &partRect,
                                DT_LEFT | DT_VCENTER | DT_SINGLELINE |
                                    DT_END_ELLIPSIS | DT_NOPREFIX,
-                               kColorText, kColorBackground);
+                               kColorText, bg.color);
                 }
                 if (oldFont) {
                     SelectObject(dc, oldFont);
@@ -783,7 +890,7 @@ void SetDarkTitleBar(HWND hWnd, bool dark) {
 // Caption colours make the title bar blend with the client area; the default
 // value hands control back to the system.
 void SetCaptionColours(HWND hWnd, bool dark) {
-    COLORREF caption = dark ? kColorBackground : DWMWA_COLOR_DEFAULT;
+    COLORREF caption = dark ? BackgroundColor() : DWMWA_COLOR_DEFAULT;
     COLORREF text = dark ? kColorText : DWMWA_COLOR_DEFAULT;
     DwmSetWindowAttribute(hWnd, kDwmwaCaptionColor, &caption, sizeof(caption));
     DwmSetWindowAttribute(hWnd, kDwmwaTextColor, &text, sizeof(text));
@@ -803,9 +910,7 @@ void ApplyToTopLevel(HWND hWnd) {
     COLORREF border = kColorLine;
     DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
 
-    if (!g_backgroundBrush) {
-        g_backgroundBrush = CreateSolidBrush(kColorBackground);
-    }
+    EnsureBackgroundBrush();
     SubclassWith(hWnd, WindowKind::Backdrop);
     if (GetMenu(hWnd)) {
         DrawMenuBar(hWnd);
@@ -977,29 +1082,52 @@ bool ChangeHostedWinFormsList(HWND hWnd, COLORREF expectedBackground,
 // Mark only palettes that this paint-time retry actually changed. A list may
 // later be parked outside the host tree, so unload also checks the marker.
 constexpr PCWSTR kPaintListProperty = L"MMC Dark Mode: paint list {57E42678-DA28-4E67-BAD6-15AA3E713D7B}";
+constexpr ULONG_PTR kPaintListMarkerBit = 0x01000000u;
+
+HANDLE EncodePaintListColor(COLORREF color) {
+    return reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(color & 0x00ffffffu) |
+                                    kPaintListMarkerBit);
+}
+
+bool DecodePaintListColor(HANDLE prop, COLORREF* color) {
+    if (!prop || !color) {
+        return false;
+    }
+    *color = static_cast<COLORREF>(reinterpret_cast<ULONG_PTR>(prop) & 0x00ffffffu);
+    return true;
+}
 
 void RetryHostedListPalette(HWND hWnd) {
     if (!IsHostedWinFormsList(hWnd)) return;
+    const COLORREF targetBackground = BackgroundColor();
+    COLORREF appliedBackground = 0;
+    if (DecodePaintListColor(GetPropW(hWnd, kPaintListProperty), &appliedBackground)) {
+        if (appliedBackground != targetBackground &&
+            ChangeHostedWinFormsList(hWnd, appliedBackground, kColorText,
+                                     targetBackground, kColorText)) {
+            SetPropW(hWnd, kPaintListProperty, EncodePaintListColor(targetBackground));
+        }
+        return;
+    }
     const COLORREF nativeBackground = RealSystemColour(COLOR_WINDOW);
     const COLORREF nativeText = RealSystemColour(COLOR_WINDOWTEXT);
-    const bool marked = GetPropW(hWnd, kPaintListProperty) != nullptr;
-    if (!marked) {
-        COLORREF background = 0, text = 0, textBackground = 0;
-        if (!ReadHostedListColour(hWnd, LVM_GETBKCOLOR, &background) ||
-            !ReadHostedListColour(hWnd, LVM_GETTEXTCOLOR, &text) ||
-            !ReadHostedListColour(hWnd, LVM_GETTEXTBKCOLOR, &textBackground) ||
-            background != nativeBackground || text != nativeText ||
-            textBackground != CLR_NONE ||
-            !SetPropW(hWnd, kPaintListProperty, reinterpret_cast<HANDLE>(1))) return;
+    COLORREF background = 0, text = 0, textBackground = 0;
+    if (!ReadHostedListColour(hWnd, LVM_GETBKCOLOR, &background) ||
+        !ReadHostedListColour(hWnd, LVM_GETTEXTCOLOR, &text) ||
+        !ReadHostedListColour(hWnd, LVM_GETTEXTBKCOLOR, &textBackground) ||
+        background != nativeBackground || text != nativeText ||
+        textBackground != CLR_NONE ||
+        !SetPropW(hWnd, kPaintListProperty, EncodePaintListColor(targetBackground))) return;
+    if (!ChangeHostedWinFormsList(hWnd, nativeBackground, nativeText,
+                                  targetBackground, kColorText)) {
+        RemovePropW(hWnd, kPaintListProperty);
     }
-    const bool changed = ChangeHostedWinFormsList(
-        hWnd, nativeBackground, nativeText, kColorBackground, kColorText);
-    if (!changed && !marked) RemovePropW(hWnd, kPaintListProperty);
 }
 
 void RestorePaintListPalette(HWND hWnd) {
-    if (!GetPropW(hWnd, kPaintListProperty)) return;
-    ChangeHostedWinFormsList(hWnd, kColorBackground, kColorText,
+    COLORREF appliedBackground = 0;
+    if (!DecodePaintListColor(GetPropW(hWnd, kPaintListProperty), &appliedBackground)) return;
+    ChangeHostedWinFormsList(hWnd, appliedBackground, kColorText,
                              RealSystemColour(COLOR_WINDOW),
                              RealSystemColour(COLOR_WINDOWTEXT));
     RemovePropW(hWnd, kPaintListProperty);
@@ -1011,8 +1139,9 @@ void ColourClassicControl(HWND hWnd, bool dark) {
         return;
     }
 
+    const COLORREF darkBackground = BackgroundColor();
     const COLORREF background =
-        dark ? kColorBackground : RealSystemColour(COLOR_WINDOW);
+        dark ? darkBackground : RealSystemColour(COLOR_WINDOW);
     const COLORREF text = dark ? kColorText : RealSystemColour(COLOR_WINDOWTEXT);
 
     if (IsHostedWinFormsList(hWnd)) {
@@ -1026,12 +1155,12 @@ void ColourClassicControl(HWND hWnd, bool dark) {
             }
         } else {
             RestorePaintListPalette(hWnd);
-            ChangeHostedWinFormsList(hWnd, kColorBackground, kColorText,
+            ChangeHostedWinFormsList(hWnd, darkBackground, kColorText,
                                      background, text);
         }
     } else if (wcscmp(className, L"SysTreeView32") == 0) {
         SendToControl(hWnd, TVM_SETBKCOLOR, 0,
-                      dark ? kColorBackground
+                      dark ? darkBackground
                            : static_cast<LPARAM>(static_cast<COLORREF>(-1)));
         SendToControl(hWnd, TVM_SETTEXTCOLOR, 0,
                       dark ? kColorText
@@ -1336,10 +1465,12 @@ LRESULT CALLBACK WizardColourSubclass(HWND page, UINT message, WPARAM wParam,
     if (!gotBrush || colour == CLR_INVALID || !IsNeutralColour(colour)) return result;
     const bool whiteSolid = brush.lbStyle == BS_SOLID && IsNeutralColour(brush.lbColor);
     if (!whiteSolid && !IsBlankWizardPattern(child, dc, reinterpret_cast<HBRUSH>(result), brush)) return result;
+    const BackgroundState bg = CurrentBackgroundState();
+    if (!bg.brush) return result;
     SetBkMode(dc, OPAQUE);
-    SetBkColor(dc, kColorBackground);
+    SetBkColor(dc, bg.color);
     SetTextColor(dc, IsWindowEnabled(child) ? kColorText : kColorTextDisabled);
-    return reinterpret_cast<LRESULT>(g_backgroundBrush);
+    return reinterpret_cast<LRESULT>(bg.brush);
 }
 
 // Wizard97 exterior pages let comctl32 answer WM_CTLCOLORSTATIC, so the page
@@ -2405,8 +2536,9 @@ void PaintTabStrip(HWND hWnd) {
     }
     RECT client = {};
     GetClientRect(hWnd, &client);
-    if (g_backgroundBrush) {
-        FillRect(dc, &client, g_backgroundBrush);
+    const BackgroundState bg = CurrentBackgroundState();
+    if (bg.brush) {
+        FillRect(dc, &client, bg.brush);
     }
 
     TabEntry* entry = TabEntryFor(hWnd, false);
@@ -2438,7 +2570,7 @@ void PaintTabStrip(HWND hWnd) {
             DrawTextOn(dc, entry->labels[i], &label,
                        DT_CENTER | DT_SINGLELINE | DT_VCENTER,
                        selected ? kColorText : kColorTabText,
-                       selected ? kColorTabSelected : kColorBackground);
+                       selected ? kColorTabSelected : bg.color);
         }
     }
 
@@ -2778,7 +2910,7 @@ BOOL WINAPI DrawEdge_Hook(HDC dc, LPRECT rect, UINT edge, UINT flags) {
         g_lineBrush && g_backgroundBrush && g_hoverBrush) {
         RECT inner = *rect;
         InflateRect(&inner, -1, -1);
-        HBRUSH innerBrush = edge == EDGE_SUNKEN ? g_hoverBrush : g_backgroundBrush;
+        HBRUSH innerBrush = edge == EDGE_SUNKEN ? g_hoverBrush : g_backgroundBrush.load(std::memory_order_acquire);
         if (FrameRect(dc, rect, g_lineBrush) && FrameRect(dc, &inner, innerBrush)) {
             return TRUE;
         }
@@ -2855,9 +2987,7 @@ void DressExtraChrome(HWND hWnd, bool dark) {
         return;
     }
 
-    if (!g_backgroundBrush) {
-        g_backgroundBrush = CreateSolidBrush(kColorBackground);
-    }
+    EnsureBackgroundBrush();
 
     SubclassWith(hWnd, isStatusBar ? WindowKind::StatusBar : WindowKind::Strip);
     if (isStatusBar) {
@@ -3103,8 +3233,8 @@ bool IsFormsReadOnlyEdit(HWND parent, HWND edit) {
 
 // Preserve custom brushes and unusual foreground colours; only replace the
 // standard light WinForms edit palette after its own colour handler has run.
-bool ColourFormsReadOnlyEdit(HDC dc, HBRUSH nativeBrush) {
-    if (!dc || !nativeBrush || !g_backgroundBrush) return false;
+bool ColourFormsReadOnlyEdit(HDC dc, HBRUSH nativeBrush, COLORREF background) {
+    if (!dc || !nativeBrush) return false;
     LOGBRUSH brush = {};
     if (GetObjectW(nativeBrush, sizeof(brush), &brush) != static_cast<int>(sizeof(brush)) ||
         brush.lbStyle != BS_SOLID) return false;
@@ -3117,7 +3247,7 @@ bool ColourFormsReadOnlyEdit(HDC dc, HBRUSH nativeBrush) {
          text != RealSystemColour(COLOR_BTNTEXT) && text != kColorText)) return false;
     const COLORREF oldText = SetTextColor(dc, kColorText);
     if (oldText == CLR_INVALID) return false;
-    const COLORREF oldBk = SetBkColor(dc, kColorBackground);
+    const COLORREF oldBk = SetBkColor(dc, background);
     if (oldBk == CLR_INVALID) {
         SetTextColor(dc, oldText);
         return false;
@@ -3173,18 +3303,18 @@ bool IsFormsDisabledEdit(HWND parent, HWND edit) {
            !(GetWindowLongPtrW(edit, GWL_STYLE) & ES_PASSWORD);
 }
 
-bool ColourFormsDisabledEdit(HDC dc, HBRUSH nativeBrush) {
-    if (!dc || !nativeBrush || !g_backgroundBrush) return false;
+bool ColourFormsDisabledEdit(HDC dc, HBRUSH nativeBrush, COLORREF background) {
+    if (!dc || !nativeBrush) return false;
     LOGBRUSH brush = {};
     if (GetObjectW(nativeBrush, sizeof(brush), &brush) != static_cast<int>(sizeof(brush)) ||
         brush.lbStyle != BS_SOLID ||
         (brush.lbColor != RealSystemColour(COLOR_WINDOW) &&
          brush.lbColor != RealSystemColour(COLOR_BTNFACE))) return false;
     const COLORREF gray = RealSystemColour(COLOR_GRAYTEXT);
-    // RGB(106,106,106) has at least 3:1 contrast against RGB(32,32,32).
+    // RGB(106,106,106) has at least 3:1 contrast against the default RGB(32,32,32).
     // Require each component to meet the bound, including unusual colours.
     if (GetRValue(gray) < 106 || GetGValue(gray) < 106 || GetBValue(gray) < 106) return false;
-    const COLORREF oldBk = SetBkColor(dc, kColorBackground);
+    const COLORREF oldBk = SetBkColor(dc, background);
     if (oldBk == CLR_INVALID) return false;
     if (!SetBkMode(dc, OPAQUE)) {
         SetBkColor(dc, oldBk);
@@ -3262,18 +3392,25 @@ bool IsViewChainClass(HWND hWnd) {
 }
 
 void DarkenHostClass(HWND hWnd) {
-    if (!g_active || !g_backgroundBrush || !OnOwningThread(hWnd) ||
+    const HBRUSH bgBrush = CurrentBackgroundState().brush;
+    if (!g_active || !bgBrush || !OnOwningThread(hWnd) ||
         !IsViewChainClass(hWnd)) return;
     const ATOM atom = static_cast<ATOM>(GetClassLongPtrW(hWnd, GCW_ATOM));
     const ULONG_PTR current = GetClassLongPtrW(hWnd, GCLP_HBRBACKGROUND);
-    if (!atom || current == reinterpret_cast<ULONG_PTR>(g_backgroundBrush)) return;
-    if (!IsLightClassBrush(current)) return;
+    if (!atom || current == reinterpret_cast<ULONG_PTR>(bgBrush)) return;
+    bool tracked = false;
     {
         std::lock_guard<std::mutex> lock(g_stateLock);
-        if (g_hostClassBrushes.count(atom)) return;
+        tracked = g_hostClassBrushes.count(atom) != 0;
+    }
+    if (tracked) {
+        if (!IsOwnedBackgroundBrush(current)) return;
+    } else {
+        if (!IsLightClassBrush(current)) return;
+        std::lock_guard<std::mutex> lock(g_stateLock);
         g_hostClassBrushes[atom] = {hWnd, current};
     }
-    SetClassLongPtrW(hWnd, GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(g_backgroundBrush));
+    SetClassLongPtrW(hWnd, GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(bgBrush));
     InvalidateRect(hWnd, nullptr, TRUE);
 }
 
@@ -3316,8 +3453,7 @@ void RestoreHostClassBrushes() {
             Wh_Log(L"could not find a window to restore class brush atom %u", (unsigned)entry.first);
             continue;
         }
-        if (GetClassLongPtrW(window, GCLP_HBRBACKGROUND) ==
-            reinterpret_cast<ULONG_PTR>(g_backgroundBrush)) {
+        if (IsOwnedBackgroundBrush(GetClassLongPtrW(window, GCLP_HBRBACKGROUND))) {
             SetClassLongPtrW(window, GCLP_HBRBACKGROUND, static_cast<LONG_PTR>(entry.second.original));
         }
     }
@@ -4164,8 +4300,9 @@ void PaintGroupBox(HWND hWnd) {
 
     RECT client = {};
     GetClientRect(hWnd, &client);
-    if (g_backgroundBrush) {
-        FillRect(dc, &client, g_backgroundBrush);
+    const BackgroundState bg = CurrentBackgroundState();
+    if (bg.brush) {
+        FillRect(dc, &client, bg.brush);
     }
 
     HFONT font = GroupFontOf(hWnd);
@@ -4198,17 +4335,17 @@ void PaintGroupBox(HWND hWnd) {
 
     Rectangle(dc, client.left, lineY, client.right, client.bottom);
 
-    if (caption[0] && g_backgroundBrush) {
+    if (caption[0] && bg.brush) {
         const int inset = ScaleForWindow(hWnd, 6);
         const int gap = ScaleForWindow(hWnd, 4);
         RECT captionRect = {client.left + inset, client.top, 0,
                             client.top + textSize.cy + ScaleForWindow(hWnd, 2)};
         captionRect.right = captionRect.left + textSize.cx + 2 * gap;
-        FillRect(dc, &captionRect, g_backgroundBrush);
+        FillRect(dc, &captionRect, bg.brush);
         captionRect.left += gap;
         DrawTextOn(dc, caption, &captionRect, DT_LEFT | DT_SINGLELINE | DT_VCENTER,
                    IsWindowEnabled(hWnd) ? kColorText : kColorTextDisabled,
-                   kColorBackground);
+                   bg.color);
     }
 
     SelectObject(dc, oldBrush);
@@ -4439,13 +4576,14 @@ LRESULT HandleDialog(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
         // they stand out from the page; everything else keeps the page colour.
         const bool field = message == WM_CTLCOLOREDIT && lParam &&
                            GetParent(reinterpret_cast<HWND>(lParam)) == hWnd;
-        HBRUSH brush = field ? TabSelectedBrush() : g_backgroundBrush;
+        const BackgroundState bg = CurrentBackgroundState();
+        HBRUSH brush = field ? TabSelectedBrush() : bg.brush;
         if (wParam) {
             HDC dc = reinterpret_cast<HDC>(wParam);
             // Opaque text backgrounds provide a known colour for ClearType blending.
             SetBkMode(dc, OPAQUE);
             SetTextColor(dc, kColorText);
-            SetBkColor(dc, field ? kColorSurface : kColorBackground);
+            SetBkColor(dc, field ? kColorSurface : bg.color);
         }
         return reinterpret_cast<LRESULT>(brush);
     }
@@ -4552,9 +4690,7 @@ void ThemeDialog(HWND hWnd) {
         InvalidateRect(parent, nullptr, TRUE);
         hWnd = parent;
     }
-    if (!g_backgroundBrush) {
-        g_backgroundBrush = CreateSolidBrush(kColorBackground);
-    }
+    EnsureBackgroundBrush();
     SubclassWith(hWnd, WindowKind::Dialog);
     ApplyToWindow(hWnd);
     EnumChildWindows(hWnd, ReapplyChild, 0);
@@ -5012,7 +5148,20 @@ constexpr int kColBtnHighlight = 20;
 constexpr int kCol3DDkShadow = 21;
 constexpr int kCol3DLight = 22;
 
-HBRUSH g_sysBrushes[kSysColourCount];
+std::atomic<HBRUSH> g_sysBrushes[kSysColourCount];
+
+bool IsBackgroundSystemColour(int index) {
+    switch (index) {
+    case kColWindow:
+    case kColScrollbar:
+    case kColBtnFace:
+    case kColBtnHighlight:
+    case kCol3DLight:
+        return true;
+    default:
+        return false;
+    }
+}
 
 HBRUSH MappedPseudoBrush(HBRUSH brush) {
     const ULONG_PTR value = reinterpret_cast<ULONG_PTR>(brush);
@@ -5020,7 +5169,7 @@ HBRUSH MappedPseudoBrush(HBRUSH brush) {
         value > static_cast<ULONG_PTR>(kSysColourCount)) {
         return brush;
     }
-    HBRUSH mapped = g_sysBrushes[value - 1];
+    HBRUSH mapped = g_sysBrushes[value - 1].load(std::memory_order_acquire);
     return mapped ? mapped : brush;
 }
 
@@ -5031,7 +5180,7 @@ COLORREF MapSystemColour(int index) {
     case kColBtnFace:
     case kColBtnHighlight:
     case kCol3DLight:
-        return kColorBackground;
+        return BackgroundColor();
     case kColWindowText:
     case kColMenuText:
     case kColBtnText:
@@ -5450,7 +5599,7 @@ HRESULT WINAPI DrawThemeBackground_Hook(HTHEME theme, HDC dc, int part, int stat
             part == BP_GROUPBOX && (state == GBS_NORMAL || state == GBS_DISABLED);
         const bool pageBody = pagePart && ThemeClassIs(theme, L"Tab");
         const bool groupFrame = groupPart && ThemeClassIs(theme, L"Button");
-        HBRUSH brush = pageBody ? g_backgroundBrush : groupFrame ? g_lineBrush : nullptr;
+        HBRUSH brush = pageBody ? g_backgroundBrush.load(std::memory_order_acquire) : groupFrame ? g_lineBrush : nullptr;
         const int saved = brush ? SaveDC(dc) : 0;
         if (saved) {
             const bool clipOk = !clip || IntersectClipRect(
@@ -5606,7 +5755,7 @@ int WINAPI DrawTextExW_Hook(HDC dc, LPWSTR text, int count, LPRECT rect,
         }
     }
     if (g_active && g_drawingSummaryTitle && dc && !(format & DT_CALCRECT) &&
-        GetTextColor(dc) == kColorBackground) {
+        GetTextColor(dc) == BackgroundColor()) {
         COLORREF previous = SetTextColor(dc, kColorText);
         if (previous != CLR_INVALID) {
             int result = pDrawTextExW(dc, text, count, rect, format, params);
@@ -5623,7 +5772,7 @@ int WINAPI DrawTextExW_Hook(HDC dc, LPWSTR text, int count, LPRECT rect,
         const bool lightBk = GetBkMode(dc) == OPAQUE && IsLightSolidColour(GetBkColor(dc));
         if (darkText || lightBk) {
             COLORREF oldText = darkText ? SetTextColor(dc, kColorText) : CLR_INVALID;
-            COLORREF oldBk = lightBk ? SetBkColor(dc, kColorBackground) : CLR_INVALID;
+            COLORREF oldBk = lightBk ? SetBkColor(dc, BackgroundColor()) : CLR_INVALID;
             int result = pDrawTextExW(dc, text, count, rect, format, params);
             if (oldText != CLR_INVALID) SetTextColor(dc, oldText);
             if (oldBk != CLR_INVALID) SetBkColor(dc, oldBk);
@@ -5644,15 +5793,15 @@ DWORD WINAPI GetSysColor_Hook(int nIndex) {
         return kColorText;
     }
     if (g_active && g_actionsPanePaint && IsActionsCaptionColour(nIndex)) {
-        return (nIndex == kColCaptionText || nIndex == 19) ? kColorText : kColorBackground;
+        return (nIndex == kColCaptionText || nIndex == 19) ? kColorText : BackgroundColor();
     }
     if (g_active && g_drawingActionsContent && IsActionsCaptionColour(nIndex) &&
         IsDirectUiCaller(__builtin_return_address(0))) {
-        return nIndex == kColCaptionText ? kColorText : kColorBackground;
+        return nIndex == kColCaptionText ? kColorText : BackgroundColor();
     }
     if (g_active && (nIndex == kColActiveCaption || nIndex == kColCaptionText) &&
         IsExtendedViewColourCaller(__builtin_return_address(0))) {
-        return nIndex == kColCaptionText ? kColorText : kColorBackground;
+        return nIndex == kColCaptionText ? kColorText : BackgroundColor();
     }
     COLORREF mapped = g_active ? MapSystemColour(nIndex) : kNotMapped;
     if (mapped != kNotMapped) {
@@ -5667,27 +5816,30 @@ GetSysColorBrush_t pGetSysColorBrush = nullptr;
 HBRUSH WINAPI GetSysColorBrush_Hook(int nIndex) {
     if (g_nativeFormsBrushScope) return pGetSysColorBrush(nIndex);
     if (g_active && g_actionsPanePaint && IsActionsCaptionColour(nIndex)) {
-        HBRUSH brush = g_sysBrushes[(nIndex == kColCaptionText || nIndex == 19) ? kColWindowText : kColWindow];
+        HBRUSH brush = g_sysBrushes[(nIndex == kColCaptionText || nIndex == 19) ? kColWindowText : kColWindow].load(std::memory_order_acquire);
         if (brush) {
             return brush;
         }
     }
     if (g_active && g_drawingActionsContent && IsActionsCaptionColour(nIndex) &&
         IsDirectUiCaller(__builtin_return_address(0))) {
-        HBRUSH brush = g_sysBrushes[nIndex == kColCaptionText ? kColWindowText : kColWindow];
+        HBRUSH brush = g_sysBrushes[nIndex == kColCaptionText ? kColWindowText : kColWindow].load(std::memory_order_acquire);
         if (brush) {
             return brush;
         }
     }
     if (g_active && (nIndex == kColActiveCaption || nIndex == kColCaptionText) &&
         IsExtendedViewColourCaller(__builtin_return_address(0))) {
-        HBRUSH brush = g_sysBrushes[nIndex == kColCaptionText ? kColWindowText : kColWindow];
+        HBRUSH brush = g_sysBrushes[nIndex == kColCaptionText ? kColWindowText : kColWindow].load(std::memory_order_acquire);
         if (brush) {
             return brush;
         }
     }
-    if (g_active && nIndex >= 0 && nIndex < kSysColourCount && g_sysBrushes[nIndex]) {
-        return g_sysBrushes[nIndex];
+    if (g_active && nIndex >= 0 && nIndex < kSysColourCount) {
+        HBRUSH brush = g_sysBrushes[nIndex].load(std::memory_order_acquire);
+        if (brush) {
+            return brush;
+        }
     }
     return pGetSysColorBrush(nIndex);
 }
@@ -6160,10 +6312,11 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
             if (!g_active || !IsWindow(hWnd) || !IsMmcSummaryComboPart(combo, part)) {
                 return native;
             }
+            const BackgroundState bg = CurrentBackgroundState();
             HDC dc = reinterpret_cast<HDC>(wParam);
             SetTextColor(dc, IsWindowEnabled(combo) ? kColorText : kColorTextDisabled);
-            SetBkColor(dc, kColorBackground);
-            return reinterpret_cast<LRESULT>(g_backgroundBrush);
+            SetBkColor(dc, bg.color);
+            return reinterpret_cast<LRESULT>(bg.brush);
         }
     }
 
@@ -6183,14 +6336,15 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
             HBRUSH replacement = nullptr;
             COLORREF replacementColour = kNotMapped;
             for (int index = 0; nativeBrush && index < kSysColourCount; ++index) {
-                if (g_sysBrushes[index] &&
+                HBRUSH sysBrush = g_sysBrushes[index].load(std::memory_order_acquire);
+                if (sysBrush &&
                     nativeBrush == pGetSysColorBrush(index)) {
                     COLORREF colour = MapSystemColour(index);
                     if (replacement && colour != replacementColour) {
                         replacement = nullptr;
                         break;
                     }
-                    replacement = g_sysBrushes[index];
+                    replacement = sysBrush;
                     replacementColour = colour;
                 }
             }
@@ -6212,11 +6366,12 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
         g_nativeFormsBrushScope = true;
         LRESULT native = DefSubclassProc(hWnd, message, wParam, lParam);
         g_nativeFormsBrushScope = previousBrushScope;
-        if (g_active && IsWindow(hWnd) &&
+        const BackgroundState bg = CurrentBackgroundState();
+        if (g_active && bg.brush && IsWindow(hWnd) &&
             IsFormsWritableMultilineEdit(hWnd, reinterpret_cast<HWND>(lParam)) &&
             ColourFormsReadOnlyEdit(reinterpret_cast<HDC>(wParam),
-                                    reinterpret_cast<HBRUSH>(native))) {
-            return reinterpret_cast<LRESULT>(g_backgroundBrush);
+                                    reinterpret_cast<HBRUSH>(native), bg.color)) {
+            return reinterpret_cast<LRESULT>(bg.brush);
         }
         return native;
     }
@@ -6230,11 +6385,12 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
         g_nativeFormsBrushScope = true;
         LRESULT native = DefSubclassProc(hWnd, message, wParam, lParam);
         g_nativeFormsBrushScope = previousBrushScope;
-        if (g_active && IsWindow(hWnd) &&
+        const BackgroundState bg = CurrentBackgroundState();
+        if (g_active && bg.brush && IsWindow(hWnd) &&
             IsFormsWritableSingleLineEdit(hWnd, reinterpret_cast<HWND>(lParam)) &&
             ColourFormsReadOnlyEdit(reinterpret_cast<HDC>(wParam),
-                                    reinterpret_cast<HBRUSH>(native))) {
-            return reinterpret_cast<LRESULT>(g_backgroundBrush);
+                                    reinterpret_cast<HBRUSH>(native), bg.color)) {
+            return reinterpret_cast<LRESULT>(bg.brush);
         }
         return native;
     }
@@ -6249,11 +6405,12 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
         g_nativeFormsBrushScope = true;
         LRESULT native = DefSubclassProc(hWnd, message, wParam, lParam);
         g_nativeFormsBrushScope = previousBrushScope;
-        if (g_active && IsWindow(hWnd) &&
+        const BackgroundState bg = CurrentBackgroundState();
+        if (g_active && bg.brush && IsWindow(hWnd) &&
             IsFormsReadOnlyEdit(hWnd, reinterpret_cast<HWND>(lParam)) &&
             ColourFormsReadOnlyEdit(reinterpret_cast<HDC>(wParam),
-                                    reinterpret_cast<HBRUSH>(native))) {
-            return reinterpret_cast<LRESULT>(g_backgroundBrush);
+                                    reinterpret_cast<HBRUSH>(native), bg.color)) {
+            return reinterpret_cast<LRESULT>(bg.brush);
         }
         return native;
     }
@@ -6268,11 +6425,12 @@ LRESULT ModSubclassInner(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
         g_nativeFormsBrushScope = true;
         LRESULT native = DefSubclassProc(hWnd, message, wParam, lParam);
         g_nativeFormsBrushScope = previousBrushScope;
-        if (g_active && IsWindow(hWnd) &&
+        const BackgroundState bg = CurrentBackgroundState();
+        if (g_active && bg.brush && IsWindow(hWnd) &&
             IsFormsDisabledEdit(hWnd, reinterpret_cast<HWND>(lParam)) &&
             ColourFormsDisabledEdit(reinterpret_cast<HDC>(wParam),
-                                    reinterpret_cast<HBRUSH>(native))) {
-            return reinterpret_cast<LRESULT>(g_backgroundBrush);
+                                    reinterpret_cast<HBRUSH>(native), bg.color)) {
+            return reinterpret_cast<LRESULT>(bg.brush);
         }
         return native;
     }
@@ -6653,10 +6811,55 @@ LRESULT CALLBACK ModSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
                               refData);
 }
 
-void LoadSettings() {
+bool RefreshBackgroundBrushes(COLORREF color) {
+    HBRUSH newBrush = CreateSolidBrush(color);
+    if (!newBrush) {
+        Wh_Log(L"could not create background brush for colour 0x%06X",
+               color & 0x00ffffffu);
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_stateLock);
+    const BackgroundState* existing = g_backgroundState.load(std::memory_order_acquire);
+    const auto* next = new (std::nothrow) BackgroundState{color, newBrush, existing};
+    if (!next) {
+        DeleteObject(newBrush);
+        return false;
+    }
+    g_backgroundBrush.store(newBrush, std::memory_order_release);
+    g_backgroundState.store(next, std::memory_order_release);
+    for (int i = 0; i < kSysColourCount; i++) {
+        if (IsBackgroundSystemColour(i)) {
+            g_sysBrushes[i].store(newBrush, std::memory_order_release);
+        }
+    }
+    return true;
+}
+
+bool LoadSettings() {
     g_settings.darkTitleBar = Wh_GetIntSetting(L"darkTitleBar") != 0;
     g_settings.roundCorners = Wh_GetIntSetting(L"roundCorners") != 0;
     g_settings.darkStatusBar = Wh_GetIntSetting(L"darkStatusBar") != 0;
+
+    PCWSTR backgroundSetting = Wh_GetStringSetting(L"backgroundColor");
+    const COLORREF parsedBackground =
+        ParseHexColor(backgroundSetting, kColorBackground);
+    Wh_FreeStringSetting(backgroundSetting);
+
+    const COLORREF previousBackground = BackgroundColor();
+    if (parsedBackground == previousBackground) {
+        return false;
+    }
+    if (g_active.load(std::memory_order_acquire)) {
+        return RefreshBackgroundBrushes(parsedBackground);
+    }
+    std::lock_guard<std::mutex> lock(g_stateLock);
+    const BackgroundState* existing = g_backgroundState.load(std::memory_order_acquire);
+    const auto* next = new (std::nothrow) BackgroundState{parsedBackground, nullptr, existing};
+    if (!next) {
+        return false;
+    }
+    g_backgroundState.store(next, std::memory_order_release);
+    return true;
 }
 
 // A hosted preview can be attached after its children were created. Retry
@@ -6845,9 +7048,10 @@ BOOL WINAPI ActionsGradient_Hook(HDC dc, PTRIVERTEX vertices, ULONG count,
         (mode == GRADIENT_FILL_RECT_H || mode == GRADIENT_FILL_RECT_V)) {
         bool allLight = true;
         TRIVERTEX copy[8] = {};
-        const COLOR16 bgR = static_cast<COLOR16>(GetRValue(kColorBackground) << 8);
-        const COLOR16 bgG = static_cast<COLOR16>(GetGValue(kColorBackground) << 8);
-        const COLOR16 bgB = static_cast<COLOR16>(GetBValue(kColorBackground) << 8);
+        const COLORREF bg = BackgroundColor();
+        const COLOR16 bgR = static_cast<COLOR16>(GetRValue(bg) << 8);
+        const COLOR16 bgG = static_cast<COLOR16>(GetGValue(bg) << 8);
+        const COLOR16 bgB = static_cast<COLOR16>(GetBValue(bg) << 8);
         for (ULONG i = 0; i < count; ++i) {
             if ((vertices[i].Red >> 8) < 190 || (vertices[i].Green >> 8) < 190 ||
                 (vertices[i].Blue >> 8) < 190) {
@@ -6892,7 +7096,7 @@ int WINAPI ActionsDrawText_Hook(HDC dc, LPCWSTR text, int length, LPRECT rect, U
             const bool lightBk = GetBkMode(dc) == OPAQUE && IsLightSolidColour(GetBkColor(dc));
             if (darkText || lightBk) {
                 COLORREF oldText = darkText ? SetTextColor(dc, kColorText) : CLR_INVALID;
-                COLORREF oldBk = lightBk ? SetBkColor(dc, kColorBackground) : CLR_INVALID;
+                COLORREF oldBk = lightBk ? SetBkColor(dc, BackgroundColor()) : CLR_INVALID;
                 int result = pActionsDrawText(dc, text, length, rect, format);
                 if (oldText != CLR_INVALID) SetTextColor(dc, oldText);
                 if (oldBk != CLR_INVALID) SetBkColor(dc, oldBk);
@@ -6972,7 +7176,7 @@ BOOL WINAPI ActionsExtText_Hook(HDC dc, int x, int y, UINT options, const RECT* 
                               GetGValue(textColour) < 80 &&
                               GetBValue(textColour) < 80;
         if (lightBk || darkText) {
-            COLORREF oldBk = lightBk ? SetBkColor(dc, kColorBackground) : CLR_INVALID;
+            COLORREF oldBk = lightBk ? SetBkColor(dc, BackgroundColor()) : CLR_INVALID;
             COLORREF oldText = darkText ? SetTextColor(dc, kColorText) : CLR_INVALID;
             BOOL result = pActionsExtText(dc, x, y, options, rect, text, count, dx);
             if (oldText != CLR_INVALID) SetTextColor(dc, oldText);
@@ -7186,13 +7390,17 @@ void InstallHooks() {
 }
 
 void Activate() {
-    if (!g_backgroundBrush) {
-        g_backgroundBrush = CreateSolidBrush(kColorBackground);
-    }
+    HBRUSH bgBrush = EnsureBackgroundBrush();
     for (int i = 0; i < kSysColourCount; i++) {
+        if (IsBackgroundSystemColour(i)) {
+            if (bgBrush && !g_sysBrushes[i].load(std::memory_order_relaxed)) {
+                g_sysBrushes[i].store(bgBrush, std::memory_order_release);
+            }
+            continue;
+        }
         COLORREF mapped = MapSystemColour(i);
-        if (mapped != kNotMapped && !g_sysBrushes[i]) {
-            g_sysBrushes[i] = CreateSolidBrush(mapped);
+        if (mapped != kNotMapped && !g_sysBrushes[i].load(std::memory_order_relaxed)) {
+            g_sysBrushes[i].store(CreateSolidBrush(mapped), std::memory_order_release);
         }
     }
 
@@ -7305,12 +7513,23 @@ void Wh_ModUninit() {
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
-    Wh_Log(L"settings changed: darkTitleBar=%d roundCorners=%d darkStatusBar=%d",
+    const bool backgroundChanged = LoadSettings();
+    const COLORREF background = BackgroundColor();
+    Wh_Log(L"settings changed: darkTitleBar=%d roundCorners=%d darkStatusBar=%d backgroundColor=#%02X%02X%02X",
            g_settings.darkTitleBar, g_settings.roundCorners,
-           g_settings.darkStatusBar);
+           g_settings.darkStatusBar, GetRValue(background),
+           GetGValue(background), GetBValue(background));
     if (!g_active) {
         return;
     }
+    if (backgroundChanged) {
+        NotifyDotNetSysColorChange();
+    }
     WalkEveryThread(false);
+    if (backgroundChanged) {
+        BroadcastSysColorChange();
+        QueueHostedFormsRepaint();
+        QueueMmcViewRepaint();
+        QueueDiskHeaderRepaint();
+    }
 }
