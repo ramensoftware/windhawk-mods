@@ -1,3 +1,10 @@
+## 1.6.0 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/42c7b35a97a378869edf5e6bc1c078bbc7c22230/mods/taskbar-mini-folders.wh.cpp))
+
+* Fixed an Explorer crash with display scales like 125%.
+* New position "Between the apps, as real taskbar buttons": every mini folder can be dragged and pinned separately, like the button of an app.
+* Items can be dragged out of the panel to the desktop, Explorer, another mini folder or a program.
+* Fixed the position "After the last taskbar app" on newer Windows 11 builds, where the mini folders were not visible.
+
 ## 1.4.0 ([Dec 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6074f0d378a83620f098a40b1a9e379e4ecda568/mods/taskbar-mini-folders.wh.cpp))
 
 * Added drag and drop: hold an item over a mini folder until its panel opens, then drop it inside. Hold it over a folder or the back button in the panel to go there. As in Explorer, items from the same drive are moved and items from another drive are copied. Ctrl copies, Alt creates a shortcut.

@@ -11707,24 +11707,22 @@
         "ratingUsers": 24,
         "reviews": 0,
         "trendingSorting": -1.084957557290522,
-        "updated": 1781771382000,
+        "updated": 1798718631000,
         "users": 673
       },
       "metadata": {
-        "architecture": [
-          "x86",
-          "x86-64"
-        ],
         "author": "Math Shamenson",
         "compilerOptions": "-lgdi32 -luxtheme -lole32 -loleaut32 -luuid -lshell32",
         "description": "On-cursor hover bubble with large text via UI Automation; optional pixel magnifier fallback.",
         "github": "https://github.com/insane66613",
         "include": [
-          "windhawk.exe"
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
         ],
         "license": "MIT",
         "name": "Hover Text Magnifier (macOS-style)",
-        "version": "1.3.4"
+        "version": "1.3.5"
       }
     },
     "hwinfo-registry-live-overlay": {
@@ -23020,7 +23018,7 @@
         "ratingUsers": 20,
         "reviews": 1,
         "trendingSorting": 0.9123752604029984,
-        "updated": 1798495357000,
+        "updated": 1798718637000,
         "users": 149
       },
       "metadata": {
@@ -23035,7 +23033,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Mini Folders",
-        "version": "1.4.0"
+        "version": "1.6.0"
       }
     },
     "taskbar-multi-tray": {

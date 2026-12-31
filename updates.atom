@@ -2,12 +2,53 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T11:02:24.000Z</updated>
+    <updated>2026-12-31T12:03:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Mini Folders 1.6.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-mini-folders#42c7b35a97a378869edf5e6bc1c078bbc7c22230</id>
+        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
+        <updated>2026-12-31T12:03:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed an Explorer crash with display scales like 125%.</li>
+<li>New position &quot;Between the apps, as real taskbar buttons&quot;: every mini folder can be dragged and pinned separately, like the button of an app.</li>
+<li>Items can be dragged out of the panel to the desktop, Explorer, another mini folder or a program.</li>
+<li>Fixed the position &quot;After the last taskbar app&quot; on newer Windows 11 builds, where the mini folders were not visible.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sanekx Arcs</name>
+            <uri>https://github.com/SanekxArcs</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Hover Text Magnifier (macOS-style) 1.3.5]]></title>
+        <id>https://windhawk.net/mods/hover-text-magnifier#d2c58cb98be3a73e09795a3de1e552d74354ac7e</id>
+        <link href="https://windhawk.net/mods/hover-text-magnifier"/>
+        <updated>2026-12-31T12:03:51.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed unreliable text extraction when UI Automation providers are slow, with safer caching and protected-field handling.</li>
+<li>Restored UI Automation text extraction on Windows 8+ by creating CUIAutomation8, which provides the required IUIAutomation2 timeout interface.</li>
+<li>Reduced stale-text bleed into adjacent controls, made protected UIA targets suppress the overlay, and repaired startup/shutdown state races.</li>
+<li>Validate per-operation UIA timeout support and apply a cooperative extraction budget; disable UIA text if timeout configuration is unavailable.</li>
+<li>Preserved legacy zoom and RGB settings, with UIAccess host compatibility.</li>
+<li>Fixed periodic no-text placeholder blinking and removed obsolete text-stability waiting; use 64-bit debounce timestamps to survive long system uptime.</li>
+<li>Preserved legacy unprefixed hex and space-delimited RGB color formats, alongside full-monitor magnifier capture and lower idle polling.</li>
+<li>Preserved pixel lens dimensions at monitor edges, corrected transition-time bubble sizing, and rejected UIA results returned long after the original request.</li>
+<li>Added Windhawk 2.0 UIAccess host selection while preserving standard-user behavior on 1.7.3.</li>
+<li>Required an explicitly verified non-protected UI Automation result before Auto mode can authorize pixel-lens fallback, failing closed on unclassified or over-budget targets.</li>
+<li>Added custom hold-to-show shortcuts, with a Trigger key option to use only them.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Math Shamenson</name>
+            <uri>https://github.com/insane66613</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Volume Percentage Indicator 1.12.1]]></title>
         <id>https://windhawk.net/mods/taskbar-volume-percentage#fef87c3c6f1cb603f3257cf85b78db2f8f565857</id>
@@ -458,38 +499,6 @@ An accent border on it also uses the same lighter shade as in dark mode.</li>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.3.1]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#84a757db63a11d5502b5a13caabdad640835980f</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-12-29T14:02:23.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New &quot;Force left-aligned icons&quot; option (on by default): taskbar icons are left-aligned while the mod is enabled without changing the Windows taskbar alignment setting, and your original alignment is restored automatically when disabled. Turn it off to follow your Windows alignment setting.</li>
-<li>Improve minimize/restore taskbar icon rectangle matching, including hooking <code>CTaskBand::_HandleGetTaskbarIconRect</code>, handling detached UWP <code>ApplicationFrameWindow</code> windows, and improving multi-monitor fallback.</li>
-<li>Hook <code>TaskListButton::put_IsMultiWindow</code> and <code>TaskListButton::put_IsRunning</code> so taskbar button highlight cleanup stays in sync as window states change.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tab Manager 1.1.1]]></title>
-        <id>https://windhawk.net/mods/explorer-tab-manager#b7e9d05a66210ece10dc69d5be89b8efd56555d8</id>
-        <link href="https://windhawk.net/mods/explorer-tab-manager"/>
-        <updated>2026-12-29T13:05:16.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a bug where a saved search tab could stop a workspace from saving changes and leave pinning and other tab commands unavailable.</li>
-<li>If Explorer can't reopen a tab, you can keep working with the others. Missing tabs stay in On demand for another try.</li>
-<li>Closing Explorer during an incomplete restore now preserves the saved tab order and active tab, even if only Home has loaded.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Maxxwell Quinn</name>
-            <uri>https://github.com/MXXQN</uri>
         </author>
     </entry>
 </feed>
