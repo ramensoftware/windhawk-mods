@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              start11-startallback-fixes
 // @name            Start11 + StartAllBack compatibility fixes
-// @description     Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button
-// @version         1.1
+// @description     Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button, optionally also with a click at the left edge of the taskbar
+// @version         1.2
 // @author          NDruce
 // @github          https://github.com/NDruce
 // @donateUrl       https://ko-fi.com/and_b/tip
@@ -29,14 +29,20 @@ StartAllBack taskbar is used together with the Start11 menu.
   the menu to the left without checking where the Start button is. The mod moves
   the menu to the button.
 
+The mod can also open the menu with a click at the left edge of the taskbar, like
+older versions of Start11 did, so that there's no need to aim at the Start
+button. It's off by default. To turn it on, set the width of the clickable area,
+for example 5.
+
 The mod does nothing if StartAllBack isn't active.
 
 ## Showing and hiding the search button
 
-While the option **Don't let Start11 show the search button** is on, the part of
-Start11 which runs inside of Explorer can neither show nor hide the button, no
-matter why it tries to. Use the settings of StartAllBack or Windows to show or
-hide the button. If you want Start11 to manage it, turn the option off.
+While the option **Don't let Start11 show the search button** is on, Start11 can
+neither show nor hide the button, no matter why it tries to. The only exception
+is its settings window, a separate program which the mod doesn't affect. Use the
+settings of StartAllBack or Windows to show or hide the button. If you want
+Start11 to manage it, turn the option off.
 
 ## Compatibility
 
@@ -64,6 +70,15 @@ programs, so it can survive their minor updates.
   - buttonLeft: По левому краю кнопки Пуск
   - screen: По центру экрана
   - default: Не менять
+- edgeClickWidth: 0
+  $name: Width of the clickable area at the left edge of the taskbar
+  $name:ru-RU: Ширина области для клика у левого края панели задач
+  $description: >-
+    A click there presses the Start button. In pixels at 100% scaling, 0 to turn
+    off
+  $description:ru-RU: >-
+    Клик по ней нажимает кнопку Пуск. В пикселях при масштабе 100%, 0 -
+    выключить
 */
 // ==/WindhawkModSettings==
 
@@ -78,6 +93,7 @@ enum class MenuPosition { button, buttonLeft, screen, unchanged };
 struct {
     std::atomic<bool> blockSearchButton;
     std::atomic<MenuPosition> menuPosition;
+    std::atomic<int> edgeClickWidth;
 } g_settings;
 
 // StartAllBack is a DLL inside of explorer.exe. In Start11_64.exe, it can only
@@ -284,9 +300,71 @@ MoveWindow_Hook(HWND hWnd, int x, int y, int width, int height, BOOL repaint) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Click at the left edge of the taskbar
+
+// Returns the Start button if the message is a click at the left edge of a
+// horizontal taskbar.
+HWND GetStartButtonForEdgeClick(const MSG* msg) {
+    int width = g_settings.edgeClickWidth;
+    if (width <= 0) {
+        return nullptr;
+    }
+
+    // The edge can belong to the taskbar itself or to one of its children.
+    HWND taskbar = GetAncestor(msg->hwnd, GA_ROOT);
+    WCHAR className[32];
+    if (!taskbar ||
+        !GetClassNameW(taskbar, className, ARRAYSIZE(className)) ||
+        (_wcsicmp(className, L"Shell_TrayWnd") != 0 &&
+         _wcsicmp(className, L"Shell_SecondaryTrayWnd") != 0)) {
+        return nullptr;
+    }
+
+    RECT rect;
+    if (!GetWindowRect(taskbar, &rect) ||
+        rect.right - rect.left < rect.bottom - rect.top) {
+        return nullptr;
+    }
+
+    rect.right = rect.left + MulDiv(width, GetDpiForWindow(taskbar), 96);
+    if (!PtInRect(&rect, msg->pt) || !IsStartAllBackActive()) {
+        return nullptr;
+    }
+
+    // If the button is at the edge, it handles the click on its own.
+    HWND button = FindWindowExW(taskbar, nullptr, L"Start", nullptr);
+    return button && button != msg->hwnd && IsWindowVisible(button) ? button
+                                                                    : nullptr;
+}
+
+using DispatchMessageW_t = decltype(&DispatchMessageW);
+DispatchMessageW_t DispatchMessageW_Original;
+LRESULT WINAPI DispatchMessageW_Hook(const MSG* msg) {
+    switch (msg ? msg->message : WM_NULL) {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+        case WM_NCLBUTTONDOWN:
+        case WM_NCLBUTTONDBLCLK:
+            if (HWND button = GetStartButtonForEdgeClick(msg)) {
+                Wh_Log(L"Pressing the Start button");
+                RECT rect;
+                GetClientRect(button, &rect);
+                LPARAM center = MAKELPARAM(rect.right / 2, rect.bottom / 2);
+                PostMessageW(button, WM_LBUTTONDOWN, MK_LBUTTON, center);
+                PostMessageW(button, WM_LBUTTONUP, 0, center);
+                return 0;
+            }
+            break;
+    }
+
+    return DispatchMessageW_Original(msg);
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 void LoadSettings() {
     g_settings.blockSearchButton = Wh_GetIntSetting(L"blockSearchButton");
+    g_settings.edgeClickWidth = Wh_GetIntSetting(L"edgeClickWidth");
 
     WindhawkUtils::StringSetting position =
         WindhawkUtils::StringSetting::make(L"menuPosition");
@@ -325,7 +403,10 @@ BOOL Wh_ModInit() {
            WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
                                           &SetWindowPos_Original) &&
            WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook,
-                                          &MoveWindow_Original);
+                                          &MoveWindow_Original) &&
+           WindhawkUtils::SetFunctionHook(DispatchMessageW,
+                                          DispatchMessageW_Hook,
+                                          &DispatchMessageW_Original);
 }
 
 void Wh_ModSettingsChanged() {
