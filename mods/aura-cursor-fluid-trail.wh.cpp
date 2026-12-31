@@ -1,20 +1,20 @@
 // ==WindhawkMod==
 // @id              aura-cursor-fluid-trail
 // @name            Aura Cursor - Trails & Click FX
-// @name:pt-PT      Aura Cursor - Rastros e Efeitos de Clique
+// @name:pt-PT      Aura Cursor - Rastos e Efeitos de Clique
 // @name:pt-BR      Aura Cursor - Rastros e Efeitos de Clique
 // @name:fr-FR      Aura Cursor - Traînées et effets de clic
 // @name:de-DE      Aura Cursor - Cursor-Spuren und Klickeffekte
 // @name:it-IT      Aura Cursor - Scie del cursore ed effetti di clic
 // @name:es-ES      Aura Cursor - Rastros y efectos de clic
-// @description     Customizable cursor trails, click effects and an original animated neon pointer, plus optional extras (all off by default): music reaction, file type label, info badges, seasonal themes.
-// @description:pt-PT Rastos de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original, mais extras opcionais (desligados por defeito): reação à música, tipo de ficheiro, avisos de informação, temas sazonais.
-// @description:pt-BR Rastros de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original, mais extras opcionais (desligados por padrão): reação à música, tipo de arquivo, avisos de informação, temas sazonais.
-// @description:fr-FR Traînées personnalisables, effets de clic et pointeur néon animé original, plus des extras optionnels (désactivés par défaut) : réaction à la musique, type de fichier, badges d'information, thèmes saisonniers.
-// @description:de-DE Anpassbare Cursor-Spuren, Klickeffekte und ein eigener animierter Neonzeiger, plus optionale Extras (standardmäßig aus): Musikreaktion, Dateityp, Info-Anzeigen, Jahreszeitenthemen.
-// @description:it-IT Scie personalizzabili, effetti di clic e un puntatore neon animato originale, più extra opzionali (disattivati di default): reazione alla musica, tipo di file, badge informativi, temi stagionali.
-// @description:es-ES Rastros personalizables, efectos de clic y un puntero de neón animado original, más extras opcionales (desactivados por defecto): reacción a la música, tipo de archivo, insignias de información, temas estacionales.
-// @version         2.17
+// @description     Neon cursor trails, click effects and an animated pointer in matching colors, with a full tray menu and optional extras.
+// @description:pt-PT Rastos neon, efeitos de clique e um ponteiro animado com as mesmas cores, com menu na bandeja e extras opcionais.
+// @description:pt-BR Rastros neon, efeitos de clique e um ponteiro animado com as mesmas cores, com menu na bandeja e extras opcionais.
+// @description:fr-FR Traînées néon, effets de clic et pointeur animé aux mêmes couleurs, avec un menu de notification et des extras facultatifs.
+// @description:de-DE Neonspuren, Klickeffekte und ein animierter Zeiger in denselben Farben, mit Tray-Menü und optionalen Extras.
+// @description:it-IT Scie neon, effetti di clic e un puntatore animato con gli stessi colori, con menu nella barra ed extra opzionali.
+// @description:es-ES Rastros neón, efectos de clic y un puntero animado con los mismos colores, con menú en la bandeja y extras opcionales.
+// @version         2.18
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -254,6 +254,49 @@
     - bubbles: Burbujas
     - leaves: Hojas a la deriva
     - hearts: Corazones flotantes
+  - TrailOrigin: bottom
+    $name: Trail Start Point
+    $name:pt-PT: Início do rasto
+    $name:pt-BR: Início do rastro
+    $name:fr-FR: Départ de la traînée
+    $name:de-DE: Beginn der Spur
+    $name:it-IT: Inizio della scia
+    $name:es-ES: Inicio del rastro
+    $description: Where the trail leaves the pointer. Away from the tip, it does not cover the text you are pointing at. Also in the tray menu.
+    $description:pt-PT: De onde sai o rasto. Longe da ponta, não tapa o texto para onde estás a apontar. Também no menu da bandeja.
+    $description:pt-BR: De onde sai o rastro. Longe da ponta, não cobre o texto para onde você aponta. Também no menu da bandeja.
+    $description:fr-FR: Endroit d'où part la traînée. Loin de la pointe, elle ne couvre pas le texte visé. Aussi dans le menu de la zone de notification.
+    $description:de-DE: Wo die Spur den Zeiger verlässt. Abseits der Spitze verdeckt sie den Text unter dem Zeiger nicht. Auch im Tray-Menü.
+    $description:it-IT: Da dove parte la scia. Lontano dalla punta non copre il testo indicato. Anche nel menu della barra.
+    $description:es-ES: De dónde sale el rastro. Lejos de la punta no tapa el texto al que apuntas. También en el menú de la bandeja.
+    $options:
+    - tip: At the tip
+    - middle: Middle of the pointer
+    - bottom: Bottom of the pointer
+    $options:pt-PT:
+    - tip: Na ponta
+    - middle: No meio do ponteiro
+    - bottom: Na parte de baixo do ponteiro
+    $options:pt-BR:
+    - tip: Na ponta
+    - middle: No meio do ponteiro
+    - bottom: Na parte de baixo do ponteiro
+    $options:fr-FR:
+    - tip: À la pointe
+    - middle: Au milieu du pointeur
+    - bottom: En bas du pointeur
+    $options:de-DE:
+    - tip: An der Spitze
+    - middle: In der Mitte des Zeigers
+    - bottom: Unten am Zeiger
+    $options:it-IT:
+    - tip: Sulla punta
+    - middle: Al centro del puntatore
+    - bottom: Nella parte bassa del puntatore
+    $options:es-ES:
+    - tip: En la punta
+    - middle: En el centro del puntero
+    - bottom: En la parte inferior del puntero
   - TrailDensity: 100
     $name: Trail Density
     $name:pt-PT: Densidade do rasto
@@ -1715,351 +1758,292 @@
 /*
 # Aura Cursor - Trails & Click FX
 
-![Aura Cursor demo: neon trail, click effects and animated pointer](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+![Aura Cursor demo: neon trails, click effects, drag badge and music reaction](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
 
-Adds a translucent, click-through desktop overlay that draws a customizable
-cursor trail and procedural click animations. Choose a trail style, match it
-to three colors, and adjust its density, size, lifetime, glow, brightness and
-motion. The three colors can be selected with the color pickers, and the
-animated pointer has an independent size control. Click effects include
-pulses, orbiting orbs, particles, radial bursts, rockets, energy arcs,
-shockwaves, supernovas and rings. Choose a separate animation for left,
-middle and right clicks, or turn each one off.
+*Português (Portugal) · Português (Brasil) · Français · Deutsch · Italiano · Español: see below.*
 
-For supported cursor roles, the mod draws an original outline for the arrow,
-busy spinner, text beam, precision crosshair, move/resize arrows, unavailable
-mark, icon selection, or link hand. The general size cursor and the four-way
-move cursor have distinct animations. Neon color flows along each outline,
-with optional orbiting accents. It replaces supported Windows system cursor
-IDs while active; the current Windows cursor scheme is reloaded when disabled.
-Cursors that an application draws itself stay under that application's control.
+Neon trails, click effects and an animated pointer that always share the same colors. Everything is drawn on a transparent layer that never blocks your clicks.
 
-The Galaxy design (default) keeps animated, role-specific pointer shapes:
-comet sweeps, spinners, breathing crosshairs, nudging resize arrows and more.
-The optional "Outline + rotating gradient" supplement adds a hollow neon
-contour and flowing gradient made from your three selected colors. The
-pointer stays transparent by default; "Pointer Fill" can add a soft tint or
-the old dark glass. The Classic design keeps the original Aura treatment. Orbital adds
-moving particles around either design, while Pulse draws expanding energy
-rings.
+### Main features
 
-Visual reference for the general animated-cursor concept: Galaxy Cursor by
-Sebastian Heder. This mod contains original procedural artwork and does not use
-that project's cursor files: https://github.com/sebastianheder01/Galaxy-Cursor
+- **Trail:** 8 styles, from neon to snow, stars and hearts. It starts at the bottom of the pointer, so it does not cover the text you are pointing at; it can also start in the middle or at the tip.
+- **Clicks:** 9 animations, with a separate choice for the left, middle and right buttons.
+- **Animated pointer:** its shape follows what is under it (arrow, link, text, resize, busy and more). Choose the design, the fill and the size.
+- **Colors:** 7 ready-made palettes, or your own three colors.
 
-Use the tray icon to pause or resume the effects, or open its context menu and
-choose Exit to close the mod.
+### Tray menu
 
-If the tray icon does not appear, restart Explorer or sign out and back in.
+- Right-click the tray icon to pause the effects or to change the palette, trail, clicks, pointer size, music reaction, seasonal theme and smart helpers.
+- The menu follows the light or dark mode of Windows.
+- These choices are remembered until you change the same option in the mod settings. One menu entry undoes them all.
+- **Exit** closes the mod. If the icon does not appear, restart Explorer or sign out and back in.
 
-How it differs from similar mods: Mouse Trail and Simple Cursor Trail draw
-trails behind the system cursor, and Mouse Cursor Themes replaces the cursor
-artwork. Aura Cursor combines a continuously animated, role-aware neon pointer
-with trails, click effects and ready-made color palettes in one mod, so the
-pointer and the effects always share the same colors.
-The optional extras (music reaction, file type label, shake to find, keyboard layout and Caps Lock badges, color picker and the other info badges) are small helpers shown next to the pointer, drawn in the same style and colors as the cursor, and are all off by default. Dedicated mods for some of them exist (for example Shake to Find Cursor, Language Cursor, Lock Keys Notifier or Color Picker / Eyedropper Tool); they are included here so people who want the whole experience can run a single mod with a single palette instead of several overlays.
+### Optional extras (all off by default)
 
-Credits: splitting the work into a tool process plus a small band window in Explorer follows the design of the Simple Cursor Trail mod (MIT license).
+- **Music:** the pointer pulses with the sound, or its whole outline ripples like an audio spectrum.
+- **Smart helpers:** file type label, copy/move badge while dragging, Caps Lock badge and shake to find the pointer.
+- **Info badges:** pressed keys, keyboard language, volume, network, battery, notifications, color picker, focus timer and more.
+- **Seasons:** 10 themes for the seasons and holidays, chosen by hand or by date.
 
-Smart extras (each one has its own on/off setting, grouped in the mod settings; all of them are off by default, so the mod behaves as a pure cursor mod until you turn one on):
-- Music reaction: the pointer, its glow and the trail pulse with the audio that is playing (the pulse reads the loudness level of the default output and the visualizer analyses the output audio in memory to draw the spectrum; nothing is recorded, stored or sent). It can also be toggled from the tray menu. Choose Pulse, Visualizer (the lines of the pointer vibrate like an audio spectrum) or Both.
-- File type label: a small neon pill with the extension (for example PNG) or type appears next to the cursor over files in File Explorer, the desktop and file dialogs.
-- Caps Lock badge: a CAPS pill shows next to the cursor while Caps Lock is on.
-- Shake to find: shake the mouse quickly and the pointer briefly grows with pulse rings.
-- Info badges (each can be switched off): held keys, keyboard language, copy/move/link while dragging files, "not responding" warning, window size while resizing, double/triple click counter, monitor change, and hold-a-hotkey tools: Ctrl+Shift = app and control under the cursor, Ctrl+Alt = color picker (copied on release), Ctrl+Shift+Alt = time, date and battery.
-- More badges (same group, off by default): messages for shortcuts (Copied, Cut, Pasted, Undo, Saved...), progress of file operations, drives connected or removed, charger and low battery, network up/down, notifications, microphone/camera in use, volume changes, and a focus timer started from the tray menu. They are temporary hints, useful for everyday work or for debugging the PC.
-- Seasonal and festive themes: spring, summer, autumn, winter, New Year, Valentine's Day, Carnival, Easter, Halloween and Christmas change the colors, the trail (leaves, snow, hearts, fireworks...) and the click animation. "Automatic" picks the theme from the date; there is also a tray menu toggle.
-- The tray icon is a generated neon cursor in your palette colors: the triangular pointer, or a classic arrow (Pointer settings).
+### Good to know
+
+- Over taskbar previews, fullscreen apps and administrator windows, your normal Windows cursor is shown.
+- Cursors drawn by an app itself stay as that app draws them.
+- Your Windows cursors come back when the mod is turned off.
+- Music is analyzed in memory only. Nothing is recorded, stored or sent.
+
+### Similar mods and credits
+
+- Mouse Trail and Simple Cursor Trail draw trails behind the system cursor, and Mouse Cursor Themes replaces the cursor images. Aura Cursor joins a pointer that is always animated, trails and clicks in one palette.
+- Some extras also exist as separate mods: Shake to Find Cursor, Language Cursor, Lock Keys Notifier and Color Picker / Eyedropper Tool.
+- The tool process with a small window in Explorer follows the design of Simple Cursor Trail (MIT license).
+- The idea of an animated cursor was inspired by [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor) by Sebastian Heder. All the artwork here is original.
+
+---
 
 ## Português (Portugal)
 
-# Aura Cursor - Rastros e Efeitos de Clique
+Rastos neon, efeitos de clique e um ponteiro animado, sempre com as mesmas cores. Tudo é desenhado numa camada transparente que nunca bloqueia os cliques.
 
-![Demonstração do Aura Cursor: rastro neon, efeitos de clique e ponteiro animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Funções principais
 
-Cria uma sobreposição translúcida no ambiente de trabalho que não bloqueia o
-cursor e desenha rastos personalizáveis e animações procedurais de clique.
-Escolhe um estilo de rasto, combina três cores e ajusta a densidade, o tamanho,
-a duração, o brilho e o movimento. Os efeitos de clique incluem pulsos, orbes
-em órbita, partículas, expansões radiais, foguetes, arcos de energia, ondas de
-choque, supernovas e anéis. As três cores podem ser escolhidas com os
-seletores de cor, e o tamanho do ponteiro animado pode ser ajustado
-independentemente do rasto. Também é possível escolher uma animação diferente
-para os cliques esquerdo, do meio e direito, ou desativar cada um.
-O design base do ponteiro pode ser Galaxy ou Clássico. Como complemento,
-escolhe nenhuma animação, contorno neon com degradé rotativo, Orbital
-(partículas em órbita) ou Pulse (anéis de energia expansivos).
+- **Rasto:** 8 estilos, do neon à neve, às estrelas e aos corações. Começa na parte de baixo do ponteiro, para não tapar o texto para onde apontas; também pode começar no meio ou na ponta.
+- **Cliques:** 9 animações, com escolha separada para os botões esquerdo, do meio e direito.
+- **Ponteiro animado:** a forma muda com o que está por baixo (seta, ligação, texto, redimensionar, ocupado e outras). Escolhe o desenho, o preenchimento e o tamanho.
+- **Cores:** 7 paletas prontas, ou três cores à tua escolha.
 
-Para os estados suportados, o mod desenha contornos originais para a seta, o
-indicador de ocupado, o cursor de texto, a mira de precisão, as setas de
-movimento/redimensionamento, o símbolo de indisponível e a mão de ligação. As
-cores neon percorrem os contornos, incluindo cursores próprios para seleção de
-ícones e redimensionamento em várias direções. Os cursores de movimento e de
-redimensionamento têm animações distintas, com efeitos orbitais opcionais.
-Substitui os cursores de sistema suportados enquanto está ativo; ao desativá-lo,
-o esquema atual do Windows é recarregado. Os cursores que uma aplicação
-desenha por si mesma continuam sob o controlo dessa aplicação.
+### Menu da bandeja
 
-Referência visual para o conceito geral de cursores animados: Galaxy Cursor,
-de Sebastian Heder. Este mod usa arte procedural original e não inclui ficheiros
-de cursor desse projeto: https://github.com/sebastianheder01/Galaxy-Cursor
+- Clica com o botão direito no ícone para pausar os efeitos ou mudar a paleta, o rasto, os cliques, o tamanho do ponteiro, a reação à música, o tema sazonal e as ajudas inteligentes.
+- O menu segue o modo claro ou escuro do Windows.
+- As escolhas ficam guardadas até mudares a mesma opção nas definições do mod. Uma entrada do menu anula-as todas.
+- **Sair** fecha o mod. Se o ícone não aparecer, reinicia o Explorador ou termina e volta a iniciar a sessão.
 
-Usa o ícone da área de notificação para pausar ou retomar os efeitos. Abre o
-menu de contexto do ícone e escolhe Sair para fechar o mod.
+### Extras opcionais (todos desligados de início)
 
-Se o ícone não aparecer, reinicia o Explorer ou termina e inicia sessão.
+- **Música:** o ponteiro pulsa com o som, ou todo o contorno ondula como um espetro de áudio.
+- **Ajudas inteligentes:** etiqueta do tipo de ficheiro, aviso de copiar/mover ao arrastar, aviso de Caps Lock e abanar para encontrar o ponteiro.
+- **Avisos de informação:** teclas premidas, idioma do teclado, volume, rede, bateria, notificações, seletor de cores, temporizador de foco e outros.
+- **Estações:** 10 temas para as estações e festividades, escolhidos à mão ou pela data.
 
-Diferença para mods semelhantes: o Mouse Trail e o Simple Cursor Trail desenham
-rastos atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
-cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
-conforme a função, com rastos, efeitos de clique e paletas de cores prontas,
-por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
+### Bom saber
 
-Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
+- Nas pré-visualizações da barra de tarefas, em ecrã inteiro e nas janelas de administrador aparece o teu cursor normal do Windows.
+- Os cursores desenhados por uma aplicação ficam como ela os desenha.
+- Os teus cursores do Windows voltam quando desligas o mod.
+- A música é analisada apenas na memória. Nada é gravado, guardado ou enviado.
 
-Extras inteligentes (cada um com a sua opção de ligar/desligar, agrupados nas definições do mod; todos vêm desligados por defeito):
-- Reação à música: o ponteiro, o brilho e o rasto pulsam com o áudio que está a tocar (o pulso lê o nível de volume da saída predefinida e o visualizador analisa o áudio de saída em memória para desenhar o espetro; nada é gravado, guardado ou enviado). Também se liga/desliga no menu da bandeja. Escolhe Pulso, Visualizador (as linhas do ponteiro vibram como um espetro de áudio) ou Ambos.
-- Etiqueta do tipo de ficheiro: uma pequena pílula neon com a extensão (por exemplo PNG) ou o tipo aparece junto ao cursor sobre ficheiros no Explorador de Ficheiros, no ambiente de trabalho e em janelas de ficheiros.
-- Aviso de Caps Lock: aparece uma pílula CAPS junto ao cursor enquanto o Caps Lock estiver ligado.
-- Abanar para encontrar: abana o rato rapidamente e o ponteiro cresce por instantes com anéis de pulso.
-- Avisos de informação (cada um pode ser desligado): teclas premidas, idioma do teclado, copiar/mover/atalho ao arrastar ficheiros, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de ecrã, e ferramentas por atalho: Ctrl+Shift = app e controlo debaixo do cursor, Ctrl+Alt = conta-gotas de cor (copiada ao largar), Ctrl+Shift+Alt = hora, data e bateria.
-- Mais avisos (no mesmo grupo, desligados por defeito): mensagens para atalhos (Copiado, Cortado, Colado, Anular, Guardado...), progresso de operações com ficheiros, unidades ligadas ou removidas, carregador e bateria fraca, rede ligada/desligada, notificações, microfone/câmara em uso, alterações de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
-- Temas sazonais e festivos: primavera, verão, outono, inverno, Ano Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rasto (folhas, neve, corações, fogo de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
-- O ícone da bandeja é um cursor neon gerado nas cores da tua paleta: o ponteiro triangular ou uma seta clássica (definições do ponteiro).
+### Mods parecidos e créditos
+
+- O Mouse Trail e o Simple Cursor Trail desenham rastos atrás do cursor do sistema, e o Mouse Cursor Themes troca as imagens do cursor. O Aura Cursor junta um ponteiro sempre animado, rastos e cliques numa só paleta.
+- Alguns extras também existem como mods separados: Shake to Find Cursor, Language Cursor, Lock Keys Notifier e Color Picker / Eyedropper Tool.
+- O processo próprio com uma pequena janela no Explorador segue o desenho do Simple Cursor Trail (licença MIT).
+- A ideia de um cursor animado foi inspirada no [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor), de Sebastian Heder. Todos os desenhos deste mod são originais.
+
+---
 
 ## Português (Brasil)
 
-# Aura Cursor - Rastros e Efeitos de Clique
+Rastros neon, efeitos de clique e um ponteiro animado, sempre com as mesmas cores. Tudo é desenhado em uma camada transparente que nunca bloqueia os cliques.
 
-![Demonstração do Aura Cursor: rastro neon, efeitos de clique e ponteiro animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Recursos principais
 
-Cria uma sobreposição translúcida na área de trabalho que não bloqueia o
-cursor e desenha rastros personalizáveis e animações procedurais de clique.
-Escolha um estilo de rastro, combine três cores e ajuste a densidade, o tamanho,
-a duração, o brilho e o movimento. Os efeitos de clique incluem pulsos, orbes
-em órbita, partículas, explosões radiais, foguetes, arcos de energia, ondas de
-choque, supernovas e anéis. Escolha uma animação separada para os cliques
-esquerdo, do meio e direito, ou desative cada uma.
+- **Rastro:** 8 estilos, do neon à neve, às estrelas e aos corações. Começa na parte de baixo do ponteiro, para não cobrir o texto para onde você aponta; também pode começar no meio ou na ponta.
+- **Cliques:** 9 animações, com escolha separada para os botões esquerdo, do meio e direito.
+- **Ponteiro animado:** a forma muda com o que está embaixo (seta, link, texto, redimensionar, ocupado e outras). Escolha o desenho, o preenchimento e o tamanho.
+- **Cores:** 7 paletas prontas, ou três cores à sua escolha.
 
-Para os estados compatíveis, o mod desenha contornos originais para a seta,
-indicador ocupado, barra de texto, mira de precisão, setas de movimento
-e redimensionamento, símbolo de indisponível, seleção de ícones e mão de link.
-O design Galaxy (padrão) mantém formas animadas específicas para cada função.
-O complemento opcional "Contorno + gradiente rotativo" adiciona um contorno neon
-oco e um gradiente com as três cores selecionadas. O ponteiro fica transparente
-por padrão; o "Preenchimento do ponteiro" permite um tom suave ou o vidro escuro.
-Orbital adiciona partículas ao redor de ambos os designs, e Pulse desenha anéis
-de energia expansivos.
+### Menu da bandeja
 
-Use o ícone da bandeja para pausar ou retomar os efeitos, ou abra o menu de
-contexto e escolha Sair para fechar o mod. Se o ícone não aparecer, reinicie o Explorer ou encerre e inicie a sessão.
+- Clique com o botão direito no ícone para pausar os efeitos ou mudar a paleta, o rastro, os cliques, o tamanho do ponteiro, a reação à música, o tema sazonal e as ajudas inteligentes.
+- O menu segue o modo claro ou escuro do Windows.
+- As escolhas ficam guardadas até você mudar a mesma opção nas configurações do mod. Uma entrada do menu desfaz todas elas.
+- **Sair** fecha o mod. Se o ícone não aparecer, reinicie o Explorer ou encerre e inicie a sessão.
 
-Diferença para mods semelhantes: o Mouse Trail e o Simple Cursor Trail desenham
-rastros atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
-cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
-conforme a função, com rastros, efeitos de clique e paletas de cores prontas,
-por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
+### Extras opcionais (todos desligados por padrão)
 
-Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
+- **Música:** o ponteiro pulsa com o som, ou todo o contorno ondula como um espectro de áudio.
+- **Ajudas inteligentes:** etiqueta do tipo de arquivo, aviso de copiar/mover ao arrastar, aviso de Caps Lock e balançar para encontrar o ponteiro.
+- **Avisos de informação:** teclas pressionadas, idioma do teclado, volume, rede, bateria, notificações, seletor de cores, temporizador de foco e outros.
+- **Estações:** 10 temas para as estações e datas festivas, escolhidos à mão ou pela data.
 
-Extras inteligentes (cada um com sua própria opção de ligar/desligar, agrupados nas configurações do mod; todos vêm desligados por padrão):
-- Reação à música: o ponteiro, o brilho e o rastro pulsam com o áudio que está tocando (o pulso lê o nível de volume da saída padrão e o visualizador analisa o áudio de saída na memória para desenhar o espectro; nada é gravado, guardado ou enviado). Também liga/desliga no menu da bandeja. Escolha Pulso, Visualizador (as linhas do ponteiro vibram como um espectro de áudio) ou Ambos.
-- Etiqueta do tipo de arquivo: uma pequena pílula neon com a extensão (por exemplo PNG) ou o tipo aparece junto ao cursor sobre arquivos no Explorador de Arquivos, na área de trabalho e em janelas de arquivos.
-- Aviso de Caps Lock: aparece uma pílula CAPS junto ao cursor enquanto o Caps Lock estiver ligado.
-- Balançar para encontrar: balance o mouse rapidamente e o ponteiro cresce por instantes com anéis de pulso.
-- Avisos de informação (cada um pode ser desligado): teclas pressionadas, idioma do teclado, copiar/mover/atalho ao arrastar arquivos, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de monitor, e ferramentas por atalho: Ctrl+Shift = app e controle sob o cursor, Ctrl+Alt = conta-gotas de cor (copiada ao soltar), Ctrl+Shift+Alt = hora, data e bateria.
-- Mais avisos (no mesmo grupo, desligados por padrão): mensagens para atalhos (Copiado, Recortado, Colado, Desfazer, Salvo...), progresso de operações com arquivos, unidades conectadas ou removidas, carregador e bateria fraca, rede conectada/desconectada, notificações, microfone/câmera em uso, mudanças de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
-- Temas sazonais e festivos: primavera, verão, outono, inverno, Ano-Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rastro (folhas, neve, corações, fogos de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
-- O ícone da bandeja é um cursor neon gerado nas cores da sua paleta: o ponteiro triangular ou uma seta clássica (configurações do ponteiro).
+### Bom saber
+
+- Nas miniaturas da barra de tarefas, em tela cheia e nas janelas de administrador aparece o seu cursor normal do Windows.
+- Os cursores desenhados por um aplicativo ficam como ele os desenha.
+- Os seus cursores do Windows voltam quando o mod é desligado.
+- A música é analisada apenas na memória. Nada é gravado, armazenado ou enviado.
+
+### Mods parecidos e créditos
+
+- O Mouse Trail e o Simple Cursor Trail desenham rastros atrás do cursor do sistema, e o Mouse Cursor Themes troca as imagens do cursor. O Aura Cursor reúne um ponteiro sempre animado, rastros e cliques em uma só paleta.
+- Alguns extras também existem como mods separados: Shake to Find Cursor, Language Cursor, Lock Keys Notifier e Color Picker / Eyedropper Tool.
+- O processo próprio com uma pequena janela no Explorer segue o projeto do Simple Cursor Trail (licença MIT).
+- A ideia de um cursor animado foi inspirada no [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor), de Sebastian Heder. Todos os desenhos deste mod são originais.
+
+---
 
 ## Français
 
-# Aura Cursor - Traînées et effets de clic
+Des traînées néon, des effets de clic et un pointeur animé, toujours aux mêmes couleurs. Tout est dessiné sur un calque transparent qui ne bloque jamais les clics.
 
-![Démo d'Aura Cursor : traînée néon, effets de clic et pointeur animé](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Fonctions principales
 
-Crée une superposition translucide sur le bureau, traversable par les clics,
-qui dessine une traînée de curseur personnalisable et des animations de clic
-procédurales. Choisissez un style de traînée, associez-lui trois couleurs et
-réglez sa densité, sa taille, sa durée, sa luminosité et son mouvement. Les
-effets de clic comprennent des impulsions, des orbes en orbite, des particules,
-des éclats radiaux, des fusées, des arcs d'énergie, des ondes de choc, des
-supernovas et des anneaux.
+- **Traînée :** 8 styles, du néon à la neige, aux étoiles et aux cœurs. Elle part du bas du pointeur pour ne pas couvrir le texte visé ; elle peut aussi partir du milieu ou de la pointe.
+- **Clics :** 9 animations, avec un choix séparé pour les boutons gauche, central et droit.
+- **Pointeur animé :** sa forme suit ce qui se trouve dessous (flèche, lien, texte, redimensionnement, occupé, etc.). Choisissez le design, le remplissage et la taille.
+- **Couleurs :** 7 palettes prêtes à l'emploi, ou trois couleurs de votre choix.
 
-Pour les rôles pris en charge, le mod dessine des contours originaux : flèche,
-indicateur d'activité, curseur texte, réticule de précision, flèches de
-déplacement/redimensionnement, symbole d'indisponibilité et main de lien. Les
-couleurs néon parcourent les contours, avec des accents orbitaux facultatifs.
-Les curseurs système pris en charge sont remplacés pendant l'activation ; la
-désactivation recharge le schéma Windows actuel. Les états propres à une
-application restent contrôlés par celle-ci.
+### Menu de la zone de notification
 
-Référence visuelle pour le concept général de curseurs animés : Galaxy Cursor,
-de Sebastian Heder. Ce mod utilise des graphismes procéduraux originaux et
-n'inclut aucun fichier de curseur de ce projet :
-https://github.com/sebastianheder01/Galaxy-Cursor
+- Faites un clic droit sur l'icône pour suspendre les effets ou changer la palette, la traînée, les clics, la taille du pointeur, la réaction à la musique, le thème saisonnier et les aides intelligentes.
+- Le menu suit le mode clair ou sombre de Windows.
+- Ces choix sont conservés jusqu'à ce que vous changiez la même option dans les paramètres du mod. Une entrée du menu les annule tous.
+- **Quitter** ferme le mod. Si l'icône n'apparaît pas, redémarrez l'Explorateur ou reconnectez-vous.
 
-Utilisez l'icône de la zone de notification pour mettre les effets en pause ou
-les reprendre. Ouvrez son menu contextuel et choisissez Quitter pour fermer le mod.
+### Extras facultatifs (tous désactivés par défaut)
 
-Si l'icône n'apparaît pas, redémarrez Explorer ou fermez puis rouvrez votre session.
+- **Musique :** le pointeur pulse avec le son, ou tout son contour ondule comme un spectre audio.
+- **Aides intelligentes :** étiquette du type de fichier, badge copier/déplacer pendant le glissement, indicateur Verr. Maj et secousse pour retrouver le pointeur.
+- **Badges d'information :** touches enfoncées, langue du clavier, volume, réseau, batterie, notifications, pipette à couleurs, minuteur de concentration, etc.
+- **Saisons :** 10 thèmes pour les saisons et les fêtes, choisis à la main ou selon la date.
 
-Différence avec des mods similaires : Aura Cursor réunit dans un seul mod un
-pointeur néon animé, adapté à chaque rôle, avec des traînées, des effets de
-clic et des palettes prêtes à l'emploi.
+### Bon à savoir
 
-Crédits : la séparation en un processus dédié et une petite fenêtre dans Explorer s'inspire du mod Simple Cursor Trail (licence MIT).
+- Sur les aperçus de la barre des tâches, en plein écran et sur les fenêtres administrateur, votre curseur Windows normal est affiché.
+- Les curseurs dessinés par une application restent tels quels.
+- Vos curseurs Windows reviennent quand le mod est désactivé.
+- La musique est analysée uniquement en mémoire. Rien n'est enregistré, conservé ni envoyé.
 
-Extras intelligents (chacun avec son propre réglage, regroupés dans les paramètres du mod ; tous sont désactivés par défaut) :
-- Réaction à la musique : le pointeur, sa lueur et la traînée pulsent avec l'audio en cours (l'impulsion lit le niveau sonore de la sortie par défaut et le visualiseur analyse l'audio de sortie en mémoire pour dessiner le spectre ; rien n'est enregistré, stocké ni envoyé). Aussi activable depuis le menu de la zone de notification. Choisissez Impulsion, Visualiseur (les lignes du pointeur vibrent comme un spectre audio) ou Les deux.
-- Étiquette du type de fichier : une petite pastille néon avec l'extension (par exemple PNG) ou le type apparaît près du curseur sur les fichiers dans l'Explorateur, le Bureau et les boîtes de dialogue.
-- Indicateur Verr. Maj : une pastille CAPS s'affiche près du curseur tant que Verr. Maj est actif.
-- Secouer pour retrouver : secouez la souris et le pointeur grossit brièvement avec des anneaux d'impulsion.
-- Badges d'information (désactivables un par un) : touches maintenues, langue du clavier, copier/déplacer/lien pendant le glissement, alerte « ne répond pas », taille de la fenêtre au redimensionnement, compteur de double/triple clic, changement d'écran, et outils par raccourci : Ctrl+Maj = application et contrôle sous le curseur, Ctrl+Alt = pipette de couleur (copiée au relâchement), Ctrl+Maj+Alt = heure, date et batterie.
-- Autres badges (même groupe, désactivés par défaut) : messages pour les raccourcis (Copié, Coupé, Collé, Annuler, Enregistré...), progression des opérations sur fichiers, lecteurs connectés ou retirés, chargeur et batterie faible, réseau connecté/déconnecté, notifications, micro/caméra utilisés, changements de volume et minuteur de concentration lancé depuis le menu de la zone de notification. Ce sont des indications temporaires, utiles au quotidien ou pour diagnostiquer le PC.
-- Thèmes saisonniers et festifs : printemps, été, automne, hiver, Nouvel An, Saint-Valentin, Carnaval, Pâques, Halloween et Noël changent couleurs, traînée (feuilles, neige, cœurs, feux d'artifice...) et animation de clic. « Automatique » choisit selon la date ; un bouton existe aussi dans le menu de la zone de notification.
-- L'icône de la zone de notification est un curseur néon généré aux couleurs de votre palette : le pointeur triangulaire ou une flèche classique (réglages du pointeur).
+### Mods similaires et crédits
+
+- Mouse Trail et Simple Cursor Trail dessinent des traînées derrière le curseur du système, et Mouse Cursor Themes remplace les images du curseur. Aura Cursor réunit un pointeur toujours animé, des traînées et des clics dans une même palette.
+- Certains extras existent aussi en mods séparés : Shake to Find Cursor, Language Cursor, Lock Keys Notifier et Color Picker / Eyedropper Tool.
+- Le processus dédié avec une petite fenêtre dans l'Explorateur suit la conception de Simple Cursor Trail (licence MIT).
+- L'idée d'un curseur animé est inspirée de [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor) de Sebastian Heder. Tous les dessins de ce mod sont originaux.
+
+---
 
 ## Deutsch
 
-# Aura Cursor - Cursor-Spuren und Klickeffekte
+Neonspuren, Klickeffekte und ein animierter Zeiger, immer in denselben Farben. Alles wird auf einer transparenten Ebene gezeichnet, die Klicks nie blockiert.
 
-![Aura-Cursor-Demo: Neon-Spur, Klickeffekte und animierter Zeiger](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Hauptfunktionen
 
-Erstellt ein durchklickbares, durchsichtiges Desktop-Overlay mit anpassbaren
-Cursor-Spuren und prozeduralen Klickanimationen. Wähle einen Spurstil, kombiniere
-drei Farben und passe Dichte, Größe, Lebensdauer, Leuchteffekt, Helligkeit und
-Bewegung an. Zu den Klickanimationen gehören Impulswellen, kreisende Kugeln,
-Partikel, radiale Ausbrüche, Raketen, Energiebögen, Schockwellen, Sternenexplosionen
-und Ringe.
+- **Spur:** 8 Stile, von Neon bis Schnee, Sterne und Herzen. Sie beginnt unten am Zeiger und verdeckt so nicht den Text, auf den du zeigst; sie kann auch in der Mitte oder an der Spitze beginnen.
+- **Klicks:** 9 Animationen, getrennt wählbar für linke, mittlere und rechte Taste.
+- **Animierter Zeiger:** Die Form richtet sich nach dem, was darunter liegt (Pfeil, Link, Text, Größenänderung, Beschäftigt und mehr). Design, Füllung und Größe sind wählbar.
+- **Farben:** 7 fertige Paletten oder drei eigene Farben.
 
-Für unterstützte Cursorrollen zeichnet das Mod eigene Konturen: Pfeil,
-Aktivitätsanzeige, Textcursor, Fadenkreuz, Verschiebe-/Größenänderungspfeile,
-Nicht-verfügbar-Symbol und Link-Hand. Neonfarben fließen entlang der Konturen;
-optionale Akzente kreisen um den Zeiger. Unterstützte Windows-Systemcursor
-werden ersetzt, solange das Mod aktiv ist; beim Deaktivieren wird das aktuelle
-Windows-Schema neu geladen. Anwendungsspezifische Cursorzustände bleiben unter
-der Kontrolle ihrer Anwendung.
+### Tray-Menü
 
-Visuelle Referenz für das allgemeine Konzept animierter Cursor: Galaxy Cursor
-von Sebastian Heder. Dieses Mod verwendet eigene prozedurale Grafiken und
-enthält keine Cursor-Dateien aus diesem Projekt:
-https://github.com/sebastianheder01/Galaxy-Cursor
+- Ein Rechtsklick auf das Symbol pausiert die Effekte oder ändert Palette, Spur, Klicks, Zeigergröße, Musikreaktion, Jahreszeiten-Thema und intelligente Helfer.
+- Das Menü folgt dem hellen oder dunklen Modus von Windows.
+- Diese Auswahl bleibt gespeichert, bis du dieselbe Option in den Mod-Einstellungen änderst. Ein Menüeintrag verwirft alle Änderungen.
+- **Beenden** schließt das Mod. Falls das Symbol fehlt, starte den Explorer neu oder melde dich ab und wieder an.
 
-Über das Infobereichssymbol kannst du die Effekte pausieren oder fortsetzen.
-Öffne das Kontextmenü des Symbols und wähle Beenden, um das Mod zu schließen.
+### Optionale Extras (alle standardmäßig aus)
 
-Wenn das Symbol nicht erscheint, starte Explorer neu oder melde dich ab und wieder an.
+- **Musik:** Der Zeiger pulsiert mit dem Ton, oder seine ganze Kontur schwingt wie ein Audiospektrum.
+- **Intelligente Helfer:** Dateityp-Beschriftung, Kopieren/Verschieben-Anzeige beim Ziehen, Feststelltaste-Anzeige und Schütteln zum Finden des Zeigers.
+- **Info-Anzeigen:** gedrückte Tasten, Tastatursprache, Lautstärke, Netzwerk, Akku, Benachrichtigungen, Farbpipette, Fokus-Timer und mehr.
+- **Jahreszeiten:** 10 Themen für Jahreszeiten und Feste, von Hand oder nach Datum gewählt.
 
-Unterschied zu ähnlichen Mods: Aura Cursor vereint einen animierten, an die
-jeweilige Rolle angepassten Neonzeiger mit Spuren, Klickeffekten und fertigen
-Farbpaletten in einem Mod.
+### Gut zu wissen
 
-Danksagung: Die Aufteilung in einen eigenen Prozess und ein kleines Fenster in Explorer folgt dem Design des Mods Simple Cursor Trail (MIT-Lizenz).
+- Über Taskleistenvorschauen, in Vollbild-Apps und über Administratorfenstern erscheint dein normaler Windows-Cursor.
+- Cursor, die eine App selbst zeichnet, bleiben unverändert.
+- Deine Windows-Cursor kehren zurück, wenn das Mod deaktiviert wird.
+- Musik wird nur im Arbeitsspeicher analysiert. Nichts wird aufgenommen, gespeichert oder gesendet.
 
-Intelligente Extras (jedes mit eigenem Schalter, in den Mod-Einstellungen gruppiert; alle sind standardmäßig aus):
-- Musikreaktion: Zeiger, Leuchten und Spur pulsieren mit der laufenden Wiedergabe (der Puls liest den Lautstärkepegel des Standardausgangs, der Visualizer analysiert das Ausgabeaudio im Speicher für das Spektrum; nichts wird aufgenommen, gespeichert oder gesendet). Auch im Tray-Menü schaltbar. Wählbar: Puls, Visualizer (die Linien des Zeigers vibrieren wie ein Audiospektrum) oder Beides.
-- Dateityp-Beschriftung: Eine kleine Neon-Pille mit der Erweiterung (z. B. PNG) oder dem Typ erscheint neben dem Cursor über Dateien im Explorer, auf dem Desktop und in Dateidialogen.
-- Feststelltaste-Anzeige: Eine CAPS-Pille erscheint neben dem Cursor, solange die Feststelltaste aktiv ist.
-- Schütteln zum Finden: Schnelles Schütteln der Maus lässt den Zeiger kurz mit Impulsringen wachsen.
-- Info-Anzeigen (einzeln abschaltbar): gedrückte Tasten, Tastatursprache, Kopieren/Verschieben/Verknüpfen beim Ziehen, Warnung bei hängendem Programm, Fenstergröße beim Ändern, Doppel-/Dreifachklick-Zähler, Monitorwechsel sowie Tastenkombinationen: Strg+Umschalt = App und Steuerelement unter dem Cursor, Strg+Alt = Farbpipette (wird beim Loslassen kopiert), Strg+Umschalt+Alt = Uhrzeit, Datum und Akku.
-- Weitere Anzeigen (gleiche Gruppe, standardmäßig aus): Meldungen für Tastenkombinationen (Kopiert, Ausgeschnitten, Eingefügt, Rückgängig, Gespeichert...), Fortschritt von Dateivorgängen, Laufwerke angeschlossen oder entfernt, Ladegerät und niedriger Akku, Netzwerk verbunden/getrennt, Benachrichtigungen, Mikrofon/Kamera in Benutzung, Lautstärkeänderungen und ein Fokus-Timer über das Tray-Menü. Es sind vorübergehende Hinweise, nützlich im Alltag oder zur Fehlersuche am PC.
-- Jahreszeiten- und Festtagsthemen: Frühling, Sommer, Herbst, Winter, Neujahr, Valentinstag, Karneval, Ostern, Halloween und Weihnachten ändern Farben, Spur (Blätter, Schnee, Herzen, Feuerwerk...) und Klickanimation. „Automatisch" wählt nach Datum; es gibt auch einen Schalter im Tray-Menü.
-- Das Tray-Symbol ist ein generierter Neon-Cursor in Ihren Palettenfarben: der dreieckige Zeiger oder ein klassischer Pfeil (Zeigereinstellungen).
+### Ähnliche Mods und Danksagung
+
+- Mouse Trail und Simple Cursor Trail zeichnen Spuren hinter dem Systemcursor, und Mouse Cursor Themes ersetzt die Cursorbilder. Aura Cursor vereint einen ständig animierten Zeiger, Spuren und Klicks in einer Palette.
+- Einige Extras gibt es auch als eigene Mods: Shake to Find Cursor, Language Cursor, Lock Keys Notifier und Color Picker / Eyedropper Tool.
+- Der eigene Prozess mit einem kleinen Fenster im Explorer folgt dem Aufbau von Simple Cursor Trail (MIT-Lizenz).
+- Die Idee eines animierten Cursors wurde von [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor) von Sebastian Heder inspiriert. Alle Zeichnungen in diesem Mod sind eigene Werke.
+
+---
 
 ## Italiano
 
-# Aura Cursor - Scie del cursore ed effetti di clic
+Scie neon, effetti di clic e un puntatore animato, sempre con gli stessi colori. Tutto è disegnato su un livello trasparente che non blocca mai i clic.
 
-![Demo di Aura Cursor: scia neon, effetti di clic e puntatore animato](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Funzioni principali
 
-Crea una sovrapposizione traslucida sul desktop, che lascia passare i clic, e
-disegna scie del cursore personalizzabili e animazioni procedurali al clic.
-Scegli uno stile, abbina tre colori e regola densità, dimensione, durata,
-bagliore, luminosità e movimento. Gli effetti di clic includono impulsi, sfere
-in orbita, particelle, esplosioni radiali, razzi, archi di energia, onde d'urto,
-supernove e anelli.
+- **Scia:** 8 stili, dal neon alla neve, alle stelle e ai cuori. Parte dalla zona bassa del puntatore, così non copre il testo indicato; può partire anche dal centro o dalla punta.
+- **Clic:** 9 animazioni, con scelta separata per i pulsanti sinistro, centrale e destro.
+- **Puntatore animato:** la forma segue ciò che si trova sotto (freccia, link, testo, ridimensionamento, occupato e altro). Scegli il design, il riempimento e la dimensione.
+- **Colori:** 7 tavolozze pronte, o tre colori a tua scelta.
 
-Per i ruoli supportati, la mod disegna contorni originali: freccia, indicatore
-di attività, cursore di testo, mirino di precisione, frecce di spostamento/
-ridimensionamento, simbolo di non disponibile e mano per i collegamenti. I
-colori neon scorrono lungo i contorni, con accenti orbitanti facoltativi. I
-cursori di sistema supportati vengono sostituiti mentre la mod è attiva; alla
-disattivazione viene ricaricato lo schema Windows corrente. Gli stati specifici
-delle applicazioni restano gestiti dalle rispettive applicazioni.
+### Menu nell'area di notifica
 
-Riferimento visivo per il concetto generale di cursori animati: Galaxy Cursor
-di Sebastian Heder. Questa mod usa grafica procedurale originale e non include
-file di cursore di quel progetto:
-https://github.com/sebastianheder01/Galaxy-Cursor
+- Fai clic destro sull'icona per mettere in pausa gli effetti o cambiare tavolozza, scia, clic, dimensione del puntatore, reazione alla musica, tema stagionale e aiuti intelligenti.
+- Il menu segue la modalità chiara o scura di Windows.
+- Queste scelte restano salvate finché non cambi la stessa opzione nelle impostazioni della mod. Una voce del menu le annulla tutte.
+- **Esci** chiude la mod. Se l'icona non appare, riavvia Esplora file oppure disconnettiti e accedi di nuovo.
 
-Usa l'icona nell'area di notifica per mettere in pausa o riprendere gli effetti.
-Apri il menu contestuale dell'icona e scegli Esci per chiudere la mod.
+### Extra opzionali (tutti disattivati di default)
 
-Se l'icona non appare, riavvia Explorer oppure esci e accedi di nuovo.
+- **Musica:** il puntatore pulsa con il suono, oppure tutto il contorno ondeggia come uno spettro audio.
+- **Aiuti intelligenti:** etichetta del tipo di file, avviso copia/sposta durante il trascinamento, indicatore Bloc Maiusc e scuotimento per trovare il puntatore.
+- **Badge informativi:** tasti premuti, lingua della tastiera, volume, rete, batteria, notifiche, selettore di colori, timer di concentrazione e altro.
+- **Stagioni:** 10 temi per stagioni e festività, scelti a mano o in base alla data.
 
-Differenza rispetto a mod simili: Aura Cursor riunisce in un solo mod un
-puntatore neon animato, adatto a ogni ruolo, con scie, effetti di clic e
-tavolozze pronte.
+### Buono a sapersi
 
-Crediti: la divisione in un processo dedicato e una piccola finestra in Explorer segue il design del mod Simple Cursor Trail (licenza MIT).
+- Sulle anteprime della barra delle applicazioni, a schermo intero e sulle finestre di amministratore appare il tuo normale cursore di Windows.
+- I cursori disegnati da un'app restano come li disegna l'app.
+- I tuoi cursori di Windows tornano quando la mod viene disattivata.
+- La musica è analizzata solo in memoria. Nulla viene registrato, salvato o inviato.
 
-Extra intelligenti (ognuno con la propria opzione, raggruppati nelle impostazioni del mod; tutti disattivati di default):
-- Reazione alla musica: puntatore, bagliore e scia pulsano con l'audio in riproduzione (l'impulso legge il livello del volume dell'uscita predefinita e il visualizzatore analizza l'audio in uscita in memoria per disegnare lo spettro; nulla viene registrato, salvato o inviato). Attivabile anche dal menu della barra. Scegli Impulso, Visualizzatore (le linee del puntatore vibrano come uno spettro audio) o Entrambi.
-- Etichetta del tipo di file: una piccola pillola neon con l'estensione (ad es. PNG) o il tipo compare accanto al cursore sui file in Esplora file, sul desktop e nelle finestre di dialogo.
-- Badge Bloc Maiusc: una pillola CAPS compare accanto al cursore finché Bloc Maiusc è attivo.
-- Scuoti per trovare: scuotendo rapidamente il mouse il puntatore si ingrandisce un attimo con anelli di impulso.
-- Badge informativi (disattivabili singolarmente): tasti premuti, lingua della tastiera, copia/sposta/collega durante il trascinamento, avviso di programma bloccato, dimensione della finestra durante il ridimensionamento, contatore di doppio/triplo clic, cambio di monitor e strumenti da scorciatoia: Ctrl+Maiusc = app e controllo sotto il cursore, Ctrl+Alt = contagocce colore (copiato al rilascio), Ctrl+Maiusc+Alt = ora, data e batteria.
-- Altri badge (stesso gruppo, disattivati di default): messaggi per le scorciatoie (Copiato, Tagliato, Incollato, Annulla, Salvato...), avanzamento delle operazioni sui file, unità collegate o rimosse, caricabatterie e batteria scarica, rete connessa/disconnessa, notifiche, microfono/fotocamera in uso, variazioni del volume e un timer di concentrazione avviato dal menu della barra. Sono indicazioni temporanee, utili nell'uso quotidiano o per diagnosticare il PC.
-- Temi stagionali e festivi: primavera, estate, autunno, inverno, Capodanno, San Valentino, Carnevale, Pasqua, Halloween e Natale cambiano colori, scia (foglie, neve, cuori, fuochi d'artificio...) e animazione del clic. "Automatico" sceglie in base alla data; c'è anche un interruttore nel menu della barra.
-- L'icona nella barra è un cursore neon generato con i colori della tavolozza: il puntatore triangolare o una freccia classica (impostazioni del puntatore).
+### Mod simili e crediti
+
+- Mouse Trail e Simple Cursor Trail disegnano scie dietro il cursore di sistema, e Mouse Cursor Themes sostituisce le immagini del cursore. Aura Cursor unisce un puntatore sempre animato, scie e clic in un'unica tavolozza.
+- Alcuni extra esistono anche come mod separate: Shake to Find Cursor, Language Cursor, Lock Keys Notifier e Color Picker / Eyedropper Tool.
+- Il processo dedicato con una piccola finestra in Esplora file segue la struttura di Simple Cursor Trail (licenza MIT).
+- L'idea di un cursore animato è ispirata a [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor) di Sebastian Heder. Tutti i disegni di questa mod sono originali.
+
+---
 
 ## Español
 
-# Aura Cursor - Rastros y efectos de clic
+Rastros neón, efectos de clic y un puntero animado, siempre con los mismos colores. Todo se dibuja en una capa transparente que nunca bloquea los clics.
 
-![Demostración de Aura Cursor: rastro de neón, efectos de clic y puntero animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+### Funciones principales
 
-Crea una superposición translúcida en el escritorio que permite hacer clic a
-través de ella y dibuja rastros personalizables del cursor y animaciones
-procedurales al hacer clic. Elige un estilo, combina tres colores y ajusta la
-densidad, el tamaño, la duración, el resplandor, el brillo y el movimiento.
-Los efectos de clic incluyen pulsos, orbes en órbita, partículas, estallidos
-radiales, cohetes, arcos de energía, ondas de choque, supernovas y anillos.
+- **Rastro:** 8 estilos, del neón a la nieve, las estrellas y los corazones. Sale de la parte inferior del puntero para no tapar el texto al que apuntas; también puede salir del centro o de la punta.
+- **Clics:** 9 animaciones, con elección separada para los botones izquierdo, central y derecho.
+- **Puntero animado:** la forma cambia según lo que hay debajo (flecha, enlace, texto, redimensionar, ocupado y más). Elige el diseño, el relleno y el tamaño.
+- **Colores:** 7 paletas listas, o tres colores a tu elección.
 
-Para los roles compatibles, el mod dibuja contornos originales: flecha,
-indicador de actividad, cursor de texto, punto de mira, flechas de movimiento/
-redimensionamiento, símbolo de no disponible y mano para enlaces. Los colores
-neón recorren los contornos, con acentos orbitales opcionales. Sustituye los
-cursores de sistema compatibles mientras está activo; al desactivarlo se
-recarga el esquema actual de Windows. Los estados propios de cada aplicación
-siguen bajo el control de esta.
+### Menú de la bandeja
 
-Referencia visual del concepto general de cursores animados: Galaxy Cursor,
-de Sebastian Heder. Este mod usa gráficos procedurales originales y no incluye
-archivos de cursor de ese proyecto:
-https://github.com/sebastianheder01/Galaxy-Cursor
+- Haz clic derecho en el icono para pausar los efectos o cambiar la paleta, el rastro, los clics, el tamaño del puntero, la reacción a la música, el tema estacional y las ayudas inteligentes.
+- El menú sigue el modo claro u oscuro de Windows.
+- Estas elecciones se guardan hasta que cambies la misma opción en los ajustes del mod. Una entrada del menú las deshace todas.
+- **Salir** cierra el mod. Si el icono no aparece, reinicia el Explorador o cierra e inicia sesión.
 
-Usa el icono del área de notificación para pausar o reanudar los efectos. Abre
-su menú contextual y elige Salir para cerrar el mod.
+### Extras opcionales (todos desactivados por defecto)
 
-Si el icono no aparece, reinicia Explorer o cierra y vuelve a iniciar sesión.
+- **Música:** el puntero late con el sonido, o todo su contorno ondula como un espectro de audio.
+- **Ayudas inteligentes:** etiqueta del tipo de archivo, aviso de copiar/mover al arrastrar, aviso de Bloq Mayús y agitar para encontrar el puntero.
+- **Insignias de información:** teclas pulsadas, idioma del teclado, volumen, red, batería, notificaciones, selector de color, temporizador de concentración y más.
+- **Estaciones:** 10 temas para las estaciones y fiestas, elegidos a mano o según la fecha.
 
-Diferencia con mods similares: Aura Cursor reúne en un solo mod un puntero de
-neón animado, adaptado a cada rol, con rastros, efectos de clic y paletas
-listas para usar.
+### Conviene saber
 
-Créditos: la división en un proceso propio y una pequeña ventana en Explorer sigue el diseño del mod Simple Cursor Trail (licencia MIT).
+- En las vistas previas de la barra de tareas, a pantalla completa y en las ventanas de administrador aparece tu cursor normal de Windows.
+- Los cursores que dibuja una aplicación se quedan como ella los dibuja.
+- Tus cursores de Windows vuelven al desactivar el mod.
+- La música se analiza solo en memoria. Nada se graba, se guarda ni se envía.
 
-Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del mod; todos vienen desactivados por defecto):
-- Reacción a la música: el puntero, su brillo y el rastro laten con el audio que suena (el pulso lee el nivel de volumen de la salida predeterminada y el visualizador analiza el audio de salida en memoria para dibujar el espectro; no se graba, guarda ni envía nada). También se activa desde el menú de la bandeja. Elige Pulso, Visualizador (las líneas del puntero vibran como un espectro de audio) o Ambos.
-- Etiqueta del tipo de archivo: una pequeña píldora neón con la extensión (por ejemplo PNG) o el tipo aparece junto al cursor sobre archivos en el Explorador, el escritorio y los cuadros de diálogo.
-- Insignia de Bloq Mayús: una píldora CAPS aparece junto al cursor mientras Bloq Mayús está activado.
-- Agitar para encontrar: agita el ratón rápidamente y el puntero crece un instante con anillos de pulso.
-- Insignias de información (se pueden desactivar una a una): teclas pulsadas, idioma del teclado, copiar/mover/vincular al arrastrar, aviso de programa sin respuesta, tamaño de la ventana al redimensionar, contador de doble/triple clic, cambio de monitor y herramientas por atajo: Ctrl+Mayús = app y control bajo el cursor, Ctrl+Alt = cuentagotas de color (copiado al soltar), Ctrl+Mayús+Alt = hora, fecha y batería.
-- Más insignias (mismo grupo, desactivadas por defecto): mensajes para atajos (Copiado, Cortado, Pegado, Deshacer, Guardado...), progreso de operaciones con archivos, unidades conectadas o retiradas, cargador y batería baja, red conectada/desconectada, notificaciones, micrófono/cámara en uso, cambios de volumen y un temporizador de enfoque desde el menú de la bandeja. Son indicaciones temporales, útiles en el día a día o para diagnosticar el PC.
-- Temas estacionales y festivos: primavera, verano, otoño, invierno, Año Nuevo, San Valentín, Carnaval, Pascua, Halloween y Navidad cambian colores, rastro (hojas, nieve, corazones, fuegos artificiales...) y animación de clic. "Automático" elige según la fecha; también hay un botón en el menú de la bandeja.
-- El icono de la bandeja es un cursor neón generado con los colores de tu paleta: el puntero triangular o una flecha clásica (ajustes del puntero).
+### Mods parecidos y créditos
+
+- Mouse Trail y Simple Cursor Trail dibujan rastros detrás del cursor del sistema, y Mouse Cursor Themes sustituye las imágenes del cursor. Aura Cursor reúne un puntero siempre animado, rastros y clics en una sola paleta.
+- Algunos extras también existen como mods separados: Shake to Find Cursor, Language Cursor, Lock Keys Notifier y Color Picker / Eyedropper Tool.
+- El proceso propio con una pequeña ventana en el Explorador sigue el diseño de Simple Cursor Trail (licencia MIT).
+- La idea de un cursor animado se inspiró en [Galaxy Cursor](https://github.com/sebastianheder01/Galaxy-Cursor), de Sebastian Heder. Todos los dibujos de este mod son originales.
 */
 // ==/WindhawkModReadme==
 
@@ -2096,10 +2080,10 @@ constexpr UINT kApplyPointerMessage = WM_APP + 3;
 constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kMenuToggle = 2001;
-constexpr UINT kMenuMusic = 2003;
-constexpr UINT kMenuSeason = 2004;
 constexpr UINT kMenuFocus = 2005;
 constexpr UINT kMenuExit = 2002;
+constexpr UINT kMenuReset = 2006;
+constexpr UINT kMenuChoice = 0x4000;  // + 256 * TrayChoice + value
 constexpr int kTimerIntervalMs = 16;
 constexpr float kTrailSpacing = 6.0f;
 
@@ -2126,6 +2110,12 @@ enum TrailStyle {
     kTrailBubbles,
     kTrailLeaves,
     kTrailHearts,
+};
+
+enum TrailOrigin {
+    kTrailOriginTip,
+    kTrailOriginMiddle,
+    kTrailOriginBottom,
 };
 
 enum CursorDesign {
@@ -2174,6 +2164,23 @@ enum CursorRole {
     kCursorPen,
 };
 
+// Settings that can also be changed in the tray menu.
+enum TrayChoice {
+    kChoicePreset,
+    kChoiceTrailStyle,
+    kChoiceTrailOrigin,
+    kChoiceClickEffect,
+    kChoicePointerSize,
+    kChoicePointer,
+    kChoiceMusic,
+    kChoiceSeason,
+    kChoiceFileType,
+    kChoiceDragBadge,
+    kChoiceCapsLock,
+    kChoiceShake,
+    kChoiceCount,
+};
+
 struct Color { BYTE r, g, b; };
 struct Settings {
     // Darkwave neon defaults: hot magenta, ultraviolet and electric cyan.
@@ -2181,6 +2188,7 @@ struct Settings {
     Color secondary{123, 47, 255};
     Color tertiary{0, 229, 255};
     int trailStyle = kTrailNeon;
+    int trailOrigin = kTrailOriginBottom;
     int trailDensity = 100;
     int size = 100;
     int durationMs = 1250;
@@ -2237,6 +2245,10 @@ struct Settings {
     bool seasonColors = true;
     bool seasonTrail = true;
     bool seasonClick = true;
+
+    Color customColors[3]{};  // the color pickers, used by the Custom preset
+    // The TrayChoice values from the mod settings, before the tray choices.
+    std::array<int, kChoiceCount> configured{};
 };
 struct TrailPoint { float x, y, vx, vy, phase, age; bool burst, drifting; };
 struct ClickAnimation { float x, y, age, phase; int style; };
@@ -2682,6 +2694,92 @@ void ApplySeasonTheme(Settings& settings) {
     }
 }
 
+int GetTrayChoice(const Settings& settings, int choice) {
+    switch (choice) {
+    case kChoicePreset: return settings.colorPreset;
+    case kChoiceTrailStyle: return settings.trailStyle;
+    case kChoiceTrailOrigin: return settings.trailOrigin;
+    case kChoiceClickEffect: return settings.clickEffect;
+    case kChoicePointerSize: return settings.cursorSize;
+    case kChoicePointer: return settings.useAnimatedCursors;
+    case kChoiceMusic: return settings.musicReactive;
+    case kChoiceSeason: return settings.seasonTheme;
+    case kChoiceFileType: return settings.fileTypeLabel;
+    case kChoiceDragBadge: return settings.dragBadge;
+    case kChoiceCapsLock: return settings.capsLockBadge;
+    case kChoiceShake: return settings.shakeToFind;
+    }
+    return 0;
+}
+
+bool IsTrayChoiceValid(int choice, int value) {
+    switch (choice) {
+    case kChoicePreset: return value >= 0 && value < static_cast<int>(ARRAYSIZE(kColorPresets));
+    case kChoiceTrailStyle: return value >= kTrailNeon && value <= kTrailHearts;
+    case kChoiceTrailOrigin: return value >= kTrailOriginTip && value <= kTrailOriginBottom;
+    case kChoiceClickEffect: return value >= kClickEffectOff && value <= kClickEffectRings;
+    case kChoicePointerSize: return value >= 40 && value <= 220;
+    case kChoiceSeason: return value >= kSeasonOff && value < kSeasonCount;
+    default: return choice >= 0 && choice < kChoiceCount && (value == 0 || value == 1);
+    }
+}
+
+void SetTrayChoice(Settings& settings, int choice, int value) {
+    switch (choice) {
+    case kChoicePreset: {
+        settings.colorPreset = value;
+        const Color* colors = value > 0 ? kColorPresets[value] : settings.customColors;
+        settings.primary = colors[0];
+        settings.secondary = colors[1];
+        settings.tertiary = colors[2];
+        break;
+    }
+    case kChoiceTrailStyle: settings.trailStyle = value; break;
+    case kChoiceTrailOrigin: settings.trailOrigin = value; break;
+    case kChoiceClickEffect: settings.clickEffect = value; break;
+    case kChoicePointerSize: settings.cursorSize = value; break;
+    case kChoicePointer: settings.useAnimatedCursors = value != 0; break;
+    case kChoiceMusic: settings.musicReactive = value != 0; break;
+    case kChoiceSeason: settings.seasonTheme = value; break;
+    case kChoiceFileType: settings.fileTypeLabel = value != 0; break;
+    case kChoiceDragBadge: settings.dragBadge = value != 0; break;
+    case kChoiceCapsLock: settings.capsLockBadge = value != 0; break;
+    case kChoiceShake: settings.shakeToFind = value != 0; break;
+    }
+}
+
+// Names of the stored values, indexed by TrayChoice.
+constexpr PCWSTR kTrayChoiceNames[kChoiceCount] = {
+    L"Tray.ColorPreset", L"Tray.TrailStyle", L"Tray.TrailOrigin",
+    L"Tray.ClickEffect", L"Tray.CursorSize", L"Tray.UseAnimatedCursors",
+    L"Tray.MusicReactive", L"Tray.SeasonTheme", L"Tray.FileTypeLabel",
+    L"Tray.DragBadge", L"Tray.CapsLockBadge", L"Tray.ShakeToFind",
+};
+
+// A choice made in the tray menu is remembered until the same setting is
+// changed in the mod settings. It is stored together with the setting it
+// replaces: 1 + value + 256 * setting; 0 = no tray choice.
+void StoreTrayChoice(int choice, int value, int configured) {
+    Wh_SetIntValue(kTrayChoiceNames[choice],
+                   value == configured ? 0 : 1 + value + 256 * configured);
+}
+
+void ApplyTrayChoices(Settings& settings) {
+    for (int choice = 0; choice < kChoiceCount; ++choice) {
+        const int configured = GetTrayChoice(settings, choice);
+        settings.configured[choice] = configured;
+        const int stored = Wh_GetIntValue(kTrayChoiceNames[choice], 0);
+        if (stored == 0) continue;
+        const int value = (stored - 1) % 256;
+        if (stored > 0 && (stored - 1) / 256 == configured &&
+            IsTrayChoiceValid(choice, value)) {
+            SetTrayChoice(settings, choice, value);
+        } else {
+            Wh_SetIntValue(kTrayChoiceNames[choice], 0);
+        }
+    }
+}
+
 Settings ReadSettings() {
     Settings settings;
     const auto primarySetting = WindhawkUtils::StringSetting::make(L"colors.PrimaryColor");
@@ -2693,6 +2791,9 @@ Settings ReadSettings() {
     settings.primary = ParseColor(primary, settings.primary);
     settings.secondary = ParseColor(secondary, settings.secondary);
     settings.tertiary = ParseColor(tertiary, settings.tertiary);
+    settings.customColors[0] = settings.primary;
+    settings.customColors[1] = settings.secondary;
+    settings.customColors[2] = settings.tertiary;
     const auto colorPresetSetting = WindhawkUtils::StringSetting::make(L"colors.ColorPreset");
     PCWSTR colorPreset = colorPresetSetting.get();
     settings.colorPreset = ParseColorPreset(colorPreset);
@@ -2720,6 +2821,11 @@ Settings ReadSettings() {
         ParseClickEffect(middleClickEffect, kClickEffectInherit, true);
     settings.rightClickEffect =
         ParseClickEffect(rightClickEffect, kClickEffectInherit, true);
+    const auto trailOriginSetting = WindhawkUtils::StringSetting::make(L"trail.TrailOrigin");
+    settings.trailOrigin =
+        lstrcmpiW(trailOriginSetting.get(), L"tip") == 0 ? kTrailOriginTip
+        : lstrcmpiW(trailOriginSetting.get(), L"middle") == 0 ? kTrailOriginMiddle
+                                                              : kTrailOriginBottom;
     settings.trailDensity = std::clamp(
         Wh_GetIntSetting(L"trail.TrailDensity"), 50, 200);
     settings.size = std::clamp(Wh_GetIntSetting(L"trail.Size"), 40, 220);
@@ -2798,6 +2904,7 @@ Settings ReadSettings() {
     settings.seasonColors = Wh_GetIntSetting(L"seasons.SeasonColors") != 0;
     settings.seasonTrail = Wh_GetIntSetting(L"seasons.SeasonTrail") != 0;
     settings.seasonClick = Wh_GetIntSetting(L"seasons.SeasonClick") != 0;
+    ApplyTrayChoices(settings);
     return settings;
 }
 
@@ -2873,10 +2980,16 @@ HCURSOR CreateTransparentCursor() {
                         andMask.data(), xorMask.data());
 }
 
-// Swaps between the user's real cursors and the invisible ones without
-// reloading the whole Windows cursor scheme (cheap, no flicker).
+// Swaps between the user's real cursors and the invisible ones.
 void SetTemporaryNativeCursors(bool native) {
     if (g_nativeCursorHidden) {
+        // Let Windows load the scheme again: CopyCursor drops the smooth edges,
+        // the animation and the larger sizes, so the saved copies look rough
+        // and are only a fallback. Nothing is broadcast to other programs.
+        if (native && SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
+            PostCursorRoleRefresh();
+            return;
+        }
         bool changed = false;
         for (size_t i = 0; i < g_savedSystemCursors.size(); ++i) {
             HCURSOR replacement = native
@@ -3262,34 +3375,52 @@ struct GalaxyPainter {
         return {(p.x * c - p.y * sn) * s, (p.x * sn + p.y * c) * s};
     }
 
+    // Audio visualizer: a copy of the outline with evenly spaced points, each
+    // moved sideways. Every stretch follows a different frequency band, so the
+    // straight sides ripple as well. Empty for shapes too small to vibrate.
+    Path Vibrate(const Path& unit, bool closed) const {
+        const size_t n = unit.size();
+        const size_t segs = closed ? n : n - 1;
+        std::vector<float> cum(segs + 1, 0.0f);
+        for (size_t i = 0; i < segs; ++i) {
+            const Vec2 a = unit[i], b = unit[(i + 1) % n];
+            cum[i + 1] = cum[i] + std::hypot(b.x - a.x, b.y - a.y);
+        }
+        const float total = cum[segs];
+        if (total < 10.0f) return {};
+        const int count = static_cast<int>(std::ceil(total / 1.5f));
+        const float waves = std::max(1.0f, std::round(total / 7.0f));
+        Path out;
+        out.reserve(count + 1);
+        size_t seg = 0;
+        for (int i = 0; i < count + (closed ? 0 : 1); ++i) {
+            const float u = static_cast<float>(i) / count;
+            const float d = u * total;
+            while (seg + 1 < segs && cum[seg + 1] < d) ++seg;
+            const Vec2 a = unit[seg], b = unit[(seg + 1) % n];
+            const float len = std::max(cum[seg + 1] - cum[seg], 1e-4f);
+            Vec2 q = GxLerp(a, b, GxClamp01((d - cum[seg]) / len));
+            const float pos = u * (kVizBands - 1);
+            const int band = std::min(kVizBands - 2, static_cast<int>(pos));
+            const float level = g_vizBands[band] +
+                (g_vizBands[band + 1] - g_vizBands[band]) * (pos - band);
+            const float shift = g_vizAmount * level * 2.4f *
+                std::sin(tm * 46.0f + u * waves * kGxTau);
+            q.x += -(b.y - a.y) / len * shift;
+            q.y += (b.x - a.x) / len * shift;
+            out.push_back(q);
+        }
+        return out;
+    }
+
     template <class F>
     void Stroke(const Path& unit, bool closed, float hwUnits, F&& gain) {
-        const size_t n = unit.size();
-        if (n < 2) return;
+        if (unit.size() < 2) return;
+        const Path shaken = g_vizAmount > 0.001f ? Vibrate(unit, closed) : Path{};
+        const Path& path = shaken.empty() ? unit : shaken;
+        const size_t n = path.size();
         std::vector<Vec2> px(n);
-        for (size_t i = 0; i < n; ++i) {
-            Vec2 q = unit[i];
-            if (g_vizAmount > 0.001f) {
-                // Audio visualizer: shake every point sideways, each stretch
-                // of the outline follows a different frequency band.
-                const Vec2 before = unit[closed ? (i + n - 1) % n : (i > 0 ? i - 1 : i)];
-                const Vec2 after = unit[closed ? (i + 1) % n : (i + 1 < n ? i + 1 : i)];
-                const float tx = after.x - before.x, ty = after.y - before.y;
-                const float tl = std::sqrt(tx * tx + ty * ty);
-                if (tl > 1e-4f) {
-                    const float u = static_cast<float>(i) / static_cast<float>(n);
-                    const float pos = u * (kVizBands - 1);
-                    const int b0 = std::min(kVizBands - 2, static_cast<int>(pos));
-                    const float level = g_vizBands[b0] +
-                        (g_vizBands[b0 + 1] - g_vizBands[b0]) * (pos - b0);
-                    const float wobble = std::sin(tm * 46.0f + u * 55.0f + i * 1.9f);
-                    const float amplitude = g_vizAmount * level * 2.4f * wobble;
-                    q.x += -ty / tl * amplitude;
-                    q.y += tx / tl * amplitude;
-                }
-            }
-            px[i] = X(q);
-        }
+        for (size_t i = 0; i < n; ++i) px[i] = X(path[i]);
         const size_t segs = closed ? n : n - 1;
         std::vector<float> cum(segs + 1, 0.0f);
         for (size_t i = 0; i < segs; ++i) {
@@ -3547,6 +3678,8 @@ void GalaxyPaintRole(GalaxyPainter& g, CursorRole role, float tm) {
     }
 }
 
+float g_pointerLean = 0.0f;  // rotation of the Galaxy pointer in the last frame
+
 // Draws the current pointer role into the premultiplied-alpha pixel buffer.
 void DrawCursorStateGalaxy(std::uint32_t* pixels, int width, int height,
                            int left, int top, POINT cursor, CursorRole role,
@@ -3581,6 +3714,7 @@ void DrawCursorStateGalaxy(std::uint32_t* pixels, int width, int height,
     const bool swaying = role == kCursorArrow || role == kCursorUnknown ||
                          role == kCursorWorking || role == kCursorLink;
     painter.rot = swaying ? swayState : 0.0f;
+    g_pointerLean = painter.rot;
     GalaxyPaintRole(painter, role, tm);
 
     // Colour field: a gradient whose direction rotates and whose phase flows.
@@ -6486,9 +6620,9 @@ const UiStrings& GetUiStrings() {
         L"Pulse with the music", L"Seasonal theme (auto)"
     };
     static constexpr UiStrings portuguese{
-        L"Aura Cursor - Rastros e Efeitos de Clique",
-        L"Aura Cursor - Rastros e Efeitos de Clique - Ativo",
-        L"Aura Cursor - Rastros e Efeitos de Clique - Pausado",
+        L"Aura Cursor - Rastos e Efeitos de Clique",
+        L"Aura Cursor - Rastos e Efeitos de Clique - Ativo",
+        L"Aura Cursor - Rastos e Efeitos de Clique - Pausado",
         L"Pausar efeitos", L"Retomar efeitos", L"Sair",
         L"Vibrar com a música", L"Tema sazonal (automático)"
     };
@@ -6542,6 +6676,197 @@ const UiStrings& GetUiStrings() {
     }
 }
 
+// Tray menu texts, the same words as in the mod settings.
+struct TrayStrings {
+    PCWSTR palette, trailStyle, trailOrigin, clickEffect, pointerSize, pointer;
+    PCWSTR helpers, fileType, dragBadge, capsLock, shake, reset;
+    PCWSTR presets[8];        // indexed like kColorPresets
+    PCWSTR trailStyles[8];    // indexed by TrailStyle
+    PCWSTR trailOrigins[3];   // indexed by TrailOrigin
+    PCWSTR clickEffects[10];  // indexed by ClickEffectStyle
+};
+
+constexpr TrayStrings kTrayStrings[] = {
+    {   // en-US
+        L"Color Preset",
+        L"Trail Style",
+        L"Trail Start Point",
+        L"Click animation",
+        L"Pointer size",
+        L"Animated Neon Pointer",
+        L"Smart helpers",
+        L"File type label",
+        L"Drag operation badge",
+        L"Caps Lock badge",
+        L"Shake to find",
+        L"Undo changes made in this menu",
+        {L"Custom", L"Darkwave Neon", L"Synthwave Sunset",
+         L"Cyberpunk", L"Vaporwave", L"Aurora", L"Neon Fire", L"Ghost Ice"},
+        {L"Neon Fluid", L"Snowflakes", L"Ember Sparks", L"Butterfly Flutter",
+         L"Twinkling Stars", L"Bubbles", L"Drifting Leaves", L"Floating Hearts"},
+        {L"At the tip", L"Middle of the pointer", L"Bottom of the pointer"},
+        {L"Off", L"Pulse Burst", L"Orbiting Orbs", L"Particle Burst", L"Radial Burst",
+         L"Rocket Fireworks", L"Energy Arcs", L"Double Shockwave", L"Starburst",
+         L"Triple Rings"}
+    },
+    {   // pt-PT
+        L"Paleta de cores",
+        L"Estilo do rasto",
+        L"Início do rasto",
+        L"Animação de clique",
+        L"Tamanho do ponteiro",
+        L"Ponteiro neon animado",
+        L"Ajudas inteligentes",
+        L"Etiqueta do tipo de ficheiro",
+        L"Aviso de copiar/mover ao arrastar",
+        L"Aviso de Caps Lock",
+        L"Abanar para encontrar",
+        L"Anular as alterações deste menu",
+        {L"Personalizada", L"Neon Darkwave", L"Synthwave pôr do sol",
+         L"Cyberpunk", L"Vaporwave", L"Aurora", L"Fogo neon", L"Gelo fantasma"},
+        {L"Neon fluido", L"Flocos de neve", L"Rasto de brasas",
+         L"Borboletas esvoaçantes", L"Estrelas cintilantes", L"Bolhas",
+         L"Folhas à deriva", L"Corações flutuantes"},
+        {L"Na ponta", L"No meio do ponteiro", L"Na parte de baixo do ponteiro"},
+        {L"Desativada", L"Pulso expansivo", L"Orbes em órbita",
+         L"Explosão de partículas", L"Expansão radial",
+         L"Foguetes e fogo de artifício", L"Arcos de energia",
+         L"Dupla onda de choque", L"Explosão estelar", L"Três anéis"}
+    },
+    {   // pt-BR
+        L"Paleta de cores",
+        L"Estilo do rastro",
+        L"Início do rastro",
+        L"Animação de clique",
+        L"Tamanho do ponteiro",
+        L"Ponteiro neon animado",
+        L"Ajudas inteligentes",
+        L"Etiqueta do tipo de arquivo",
+        L"Aviso de copiar/mover ao arrastar",
+        L"Aviso de Caps Lock",
+        L"Balançar para encontrar",
+        L"Desfazer as alterações deste menu",
+        {L"Personalizada", L"Neon Darkwave", L"Synthwave pôr do sol",
+         L"Cyberpunk", L"Vaporwave", L"Aurora", L"Fogo neon", L"Gelo fantasma"},
+        {L"Neon fluido", L"Flocos de neve", L"Rastro de brasas",
+         L"Borboletas esvoaçantes", L"Estrelas cintilantes", L"Bolhas",
+         L"Folhas à deriva", L"Corações flutuantes"},
+        {L"Na ponta", L"No meio do ponteiro", L"Na parte de baixo do ponteiro"},
+        {L"Desativado", L"Pulso expansivo", L"Orbes em órbita",
+         L"Explosão de partículas", L"Expansão radial",
+         L"Foguetes e fogo de artifício", L"Arcos de energia",
+         L"Dupla onda de choque", L"Explosão estelar", L"Três anéis"}
+    },
+    {   // fr-FR
+        L"Palette de couleurs",
+        L"Style de traînée",
+        L"Départ de la traînée",
+        L"Animation du clic",
+        L"Taille du pointeur",
+        L"Pointeur néon animé",
+        L"Aides intelligentes",
+        L"Étiquette du type de fichier",
+        L"Opération de glisser",
+        L"Indicateur Verr. Maj",
+        L"Secouer pour retrouver",
+        L"Annuler les choix faits dans ce menu",
+        {L"Personnalisée", L"Néon Darkwave",
+         L"Synthwave coucher de soleil", L"Cyberpunk", L"Vaporwave", L"Aurore",
+         L"Feu néon", L"Glace fantôme"},
+        {L"Néon fluide", L"Flocons de neige", L"Étincelles",
+         L"Papillons virevoltants", L"Étoiles scintillantes", L"Bulles",
+         L"Feuilles flottantes", L"Cœurs flottants"},
+        {L"À la pointe", L"Au milieu du pointeur", L"En bas du pointeur"},
+        {L"Désactivée", L"Impulsion", L"Orbes en orbite", L"Explosion de particules",
+         L"Éclat radial", L"Feux d'artifice", L"Arcs d'énergie",
+         L"Double onde de choc", L"Supernova", L"Trois anneaux"}
+    },
+    {   // de-DE
+        L"Farbvorlage",
+        L"Spurstil",
+        L"Beginn der Spur",
+        L"Klickanimation",
+        L"Zeigergröße",
+        L"Animierter Neonzeiger",
+        L"Intelligente Helfer",
+        L"Dateityp-Beschriftung",
+        L"Ziehen-Aktion",
+        L"Feststelltaste-Anzeige",
+        L"Schütteln zum Finden",
+        L"Änderungen aus diesem Menü verwerfen",
+        {L"Benutzerdefiniert", L"Darkwave-Neon",
+         L"Synthwave-Sonnenuntergang", L"Cyberpunk", L"Vaporwave", L"Aurora",
+         L"Neon-Feuer", L"Geister-Eis"},
+        {L"Fließendes Neon", L"Schneeflocken", L"Glutfunken",
+         L"Flatternde Schmetterlinge", L"Funkelnde Sterne", L"Blasen",
+         L"Treibende Blätter", L"Schwebende Herzen"},
+        {L"An der Spitze", L"In der Mitte des Zeigers", L"Unten am Zeiger"},
+        {L"Aus", L"Impulswelle", L"Kreisende Energiekugeln", L"Partikelausbruch",
+         L"Radialer Ausbruch", L"Raketenfeuerwerk", L"Energiebögen",
+         L"Doppelte Schockwelle", L"Sternenexplosion", L"Dreifachringe"}
+    },
+    {   // it-IT
+        L"Tavolozza colori",
+        L"Stile della scia",
+        L"Inizio della scia",
+        L"Animazione del clic",
+        L"Dimensione del puntatore",
+        L"Puntatore neon animato",
+        L"Aiuti intelligenti",
+        L"Etichetta del tipo di file",
+        L"Operazione di trascinamento",
+        L"Indicatore Bloc Maiusc",
+        L"Scuoti per trovare",
+        L"Annulla le modifiche di questo menu",
+        {L"Personalizzata", L"Neon Darkwave", L"Synthwave tramonto",
+         L"Cyberpunk", L"Vaporwave", L"Aurora", L"Fuoco neon", L"Ghiaccio spettrale"},
+        {L"Neon fluido", L"Fiocchi di neve", L"Scintille", L"Farfalle svolazzanti",
+         L"Stelle scintillanti", L"Bolle", L"Foglie fluttuanti", L"Cuori fluttuanti"},
+        {L"Sulla punta", L"Al centro del puntatore", L"Nella parte bassa del puntatore"},
+        {L"Disattivata", L"Impulso", L"Sfere in orbita", L"Esplosione di particelle",
+         L"Esplosione radiale", L"Fuochi d'artificio a razzo", L"Archi di energia",
+         L"Doppia onda d'urto", L"Supernova", L"Tre anelli"}
+    },
+    {   // es-ES
+        L"Paleta de colores",
+        L"Estilo del rastro",
+        L"Inicio del rastro",
+        L"Animación del clic",
+        L"Tamaño del puntero",
+        L"Puntero de neón animado",
+        L"Ayudas inteligentes",
+        L"Etiqueta del tipo de archivo",
+        L"Operación de arrastre",
+        L"Aviso de Bloq Mayús",
+        L"Agitar para encontrar",
+        L"Deshacer los cambios de este menú",
+        {L"Personalizada", L"Neón Darkwave", L"Synthwave atardecer",
+         L"Cyberpunk", L"Vaporwave", L"Aurora", L"Fuego neón", L"Hielo fantasma"},
+        {L"Neón fluido", L"Copos de nieve", L"Chispas", L"Mariposas revoloteando",
+         L"Estrellas centelleantes", L"Burbujas", L"Hojas a la deriva",
+         L"Corazones flotantes"},
+        {L"En la punta", L"En el centro del puntero",
+         L"En la parte inferior del puntero"},
+        {L"Desactivado", L"Pulso expansivo", L"Orbes en órbita",
+         L"Explosión de partículas", L"Estallido radial",
+         L"Fuegos artificiales con cohetes", L"Arcos de energía",
+         L"Doble onda de choque", L"Supernova", L"Triple anillo"}
+    },
+};
+
+const TrayStrings& GetTrayStrings() {
+    const LANGID language = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(language)) {
+    case LANG_PORTUGUESE:
+        return kTrayStrings[SUBLANGID(language) == SUBLANG_PORTUGUESE_BRAZILIAN ? 2 : 1];
+    case LANG_FRENCH: return kTrayStrings[3];
+    case LANG_GERMAN: return kTrayStrings[4];
+    case LANG_ITALIAN: return kTrayStrings[5];
+    case LANG_SPANISH: return kTrayStrings[6];
+    default: return kTrayStrings[0];
+    }
+}
+
 PCWSTR GetAppName() {
     return GetUiStrings().appName;
 }
@@ -6569,17 +6894,93 @@ void ToggleEnabled() {
     UpdateTrayIcon(SnapshotSettings());
 }
 
-void ShowTrayMenu(HWND hwnd) {
+constexpr UINT TrayChoiceId(int choice, int value) {
+    return kMenuChoice + 256 * choice + value;
+}
+
+// Adds a submenu with one entry per text; the entry of the current value is
+// marked. A null `values` means that the values are 0, 1, 2...
+void AppendChoiceMenu(HMENU menu, PCWSTR title, int choice, int current,
+                      const PCWSTR* texts, const int* values, int count,
+                      bool enabled) {
+    HMENU submenu = CreatePopupMenu();
+    if (!submenu) return;
+    for (int i = 0; i < count; ++i) {
+        const int value = values ? values[i] : i;
+        const UINT id = TrayChoiceId(choice, value);
+        AppendMenuW(submenu, MF_STRING, id, texts[i]);
+        if (value == current) {
+            CheckMenuRadioItem(submenu, id, id, id, MF_BYCOMMAND);
+        }
+    }
+    // The parent menu owns the submenu and destroys it.
+    if (!AppendMenuW(menu, MF_POPUP | (enabled ? 0 : MF_GRAYED),
+                     reinterpret_cast<UINT_PTR>(submenu), title)) {
+        DestroyMenu(submenu);
+    }
+}
+
+void AppendToggle(HMENU menu, PCWSTR text, int choice, bool on) {
+    AppendMenuW(menu, MF_STRING | (on ? MF_CHECKED : 0),
+                TrayChoiceId(choice, on ? 0 : 1), text);
+}
+
+HMENU BuildTrayMenu() {
     HMENU menu = CreatePopupMenu();
-    if (!menu) return;
+    if (!menu) return nullptr;
     const UiStrings& strings = GetUiStrings();
+    const TrayStrings& texts = GetTrayStrings();
+    // Without the seasonal theme applied: the menu shows the user's choices.
+    AcquireSRWLockShared(&g_settingsLock);
+    const Settings current = g_settings;
+    ReleaseSRWLockShared(&g_settingsLock);
+    const bool season = current.seasonTheme != kSeasonOff;
+
     AppendMenuW(menu, MF_STRING | (g_enabled ? MF_CHECKED : 0), kMenuToggle,
                 g_enabled ? strings.pause : strings.resume);
-    const Settings current = SnapshotSettings();
-    AppendMenuW(menu, MF_STRING | (current.musicReactive ? MF_CHECKED : 0),
-                kMenuMusic, strings.music);
-    AppendMenuW(menu, MF_STRING | (current.seasonTheme != kSeasonOff ? MF_CHECKED : 0),
-                kMenuSeason, strings.season);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    // A seasonal theme brings its own colors, trail and click animation.
+    AppendChoiceMenu(menu, texts.palette, kChoicePreset, current.colorPreset,
+                     texts.presets, nullptr, ARRAYSIZE(texts.presets),
+                     !(season && current.seasonColors));
+    AppendChoiceMenu(menu, texts.trailStyle, kChoiceTrailStyle, current.trailStyle,
+                     texts.trailStyles, nullptr, ARRAYSIZE(texts.trailStyles),
+                     !(season && current.seasonTrail));
+    AppendChoiceMenu(menu, texts.trailOrigin, kChoiceTrailOrigin,
+                     current.trailOrigin, texts.trailOrigins, nullptr,
+                     ARRAYSIZE(texts.trailOrigins), true);
+    AppendChoiceMenu(menu, texts.clickEffect, kChoiceClickEffect,
+                     current.clickEffect, texts.clickEffects, nullptr,
+                     ARRAYSIZE(texts.clickEffects),
+                     !(season && current.seasonClick));
+    static constexpr int sizes[] = {75, 100, 125, 150, 200};
+    static constexpr PCWSTR sizeTexts[] = {L"75%", L"100%", L"125%", L"150%", L"200%"};
+    AppendChoiceMenu(menu, texts.pointerSize, kChoicePointerSize,
+                     current.cursorSize, sizeTexts, sizes, ARRAYSIZE(sizes),
+                     current.useAnimatedCursors);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    AppendToggle(menu, texts.pointer, kChoicePointer, current.useAnimatedCursors);
+    AppendToggle(menu, strings.music, kChoiceMusic, current.musicReactive);
+    // Turning the theme on again returns to the one from the mod settings.
+    const int configuredSeason = current.configured[kChoiceSeason];
+    AppendMenuW(menu, MF_STRING | (season ? MF_CHECKED : 0),
+                TrayChoiceId(kChoiceSeason,
+                             season ? kSeasonOff
+                             : configuredSeason != kSeasonOff ? configuredSeason
+                                                              : kSeasonAuto),
+                strings.season);
+    if (HMENU helpers = CreatePopupMenu()) {
+        AppendToggle(helpers, texts.fileType, kChoiceFileType, current.fileTypeLabel);
+        AppendToggle(helpers, texts.dragBadge, kChoiceDragBadge, current.dragBadge);
+        AppendToggle(helpers, texts.capsLock, kChoiceCapsLock, current.capsLockBadge);
+        AppendToggle(helpers, texts.shake, kChoiceShake, current.shakeToFind);
+        if (!AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(helpers),
+                         texts.helpers)) {
+            DestroyMenu(helpers);
+        }
+    }
     {
         const InfoStrings& info = GetInfoStrings();
         const std::wstring focusLabel = std::wstring(info.focus) + L" (" +
@@ -6588,7 +6989,87 @@ void ShowTrayMenu(HWND hwnd) {
                     focusLabel.c_str());
     }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+
+    bool changed = false;
+    for (int choice = 0; choice < kChoiceCount; ++choice) {
+        changed |= GetTrayChoice(current, choice) != current.configured[choice];
+    }
+    AppendMenuW(menu, MF_STRING | (changed ? 0 : MF_GRAYED), kMenuReset, texts.reset);
     AppendMenuW(menu, MF_STRING, kMenuExit, strings.exit);
+    return menu;
+}
+
+// Applies one tray choice, or with choice = -1 goes back to the mod settings.
+void PickTrayChoice(int choice, int value) {
+    if (choice >= 0 && !IsTrayChoiceValid(choice, value)) return;
+    AcquireSRWLockExclusive(&g_settingsLock);
+    const bool hadPointer = g_settings.useAnimatedCursors;
+    for (int i = 0; i < kChoiceCount; ++i) {
+        if (choice >= 0 && i != choice) continue;
+        const int configured = g_settings.configured[i];
+        const int next = choice >= 0 ? value : configured;
+        SetTrayChoice(g_settings, i, next);
+        StoreTrayChoice(i, next, configured);
+    }
+    const bool hasPointer = g_settings.useAnimatedCursors;
+    ReleaseSRWLockExclusive(&g_settingsLock);
+    const Settings settings = SnapshotSettings();
+    if (hadPointer != hasPointer) ApplyCustomPointer(settings);
+    UpdateTrayIcon(settings);
+}
+
+// The taskbar is dark when Windows is in dark mode (Settings > Colors).
+bool IsTaskbarDark() {
+    DWORD light = 1;
+    DWORD size = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER,
+                 L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                 L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return light == 0;
+}
+
+// Gives the menus of this process (the mod's own tool process) the light or
+// dark look of the taskbar. Windows has no documented way to do this; the
+// uxtheme functions are only exported by number, with this meaning since
+// Windows 10 1903. On older versions the menu keeps its standard look.
+void ApplyMenuTheme(bool dark) {
+    using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
+    using SetPreferredAppMode_t = int(WINAPI*)(int);
+    using FlushMenuThemes_t = void(WINAPI*)();
+    static SetPreferredAppMode_t setPreferredAppMode = nullptr;
+    static FlushMenuThemes_t flushMenuThemes = nullptr;
+    static bool initialized = false;
+    if (!initialized) {
+        initialized = true;
+        const auto rtlGetVersion = reinterpret_cast<RtlGetVersion_t>(
+            reinterpret_cast<void*>(GetProcAddress(
+                GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")));
+        OSVERSIONINFOW version{};
+        version.dwOSVersionInfoSize = sizeof(version);
+        if (rtlGetVersion && rtlGetVersion(&version) == 0 &&
+            version.dwBuildNumber >= 18362) {
+            if (HMODULE uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr,
+                                                 LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+                setPreferredAppMode = reinterpret_cast<SetPreferredAppMode_t>(
+                    reinterpret_cast<void*>(
+                        GetProcAddress(uxtheme, MAKEINTRESOURCEA(135))));
+                flushMenuThemes = reinterpret_cast<FlushMenuThemes_t>(
+                    reinterpret_cast<void*>(
+                        GetProcAddress(uxtheme, MAKEINTRESOURCEA(136))));
+            }
+        }
+    }
+    if (!setPreferredAppMode || !flushMenuThemes) return;
+    constexpr int kForceDark = 2;
+    constexpr int kForceLight = 3;
+    setPreferredAppMode(dark ? kForceDark : kForceLight);
+    flushMenuThemes();
+}
+
+void ShowTrayMenu(HWND hwnd) {
+    HMENU menu = BuildTrayMenu();
+    if (!menu) return;
+    ApplyMenuTheme(IsTaskbarDark());
     POINT point{};
     GetCursorPos(&point);
     SetForegroundWindow(hwnd);
@@ -6827,6 +7308,75 @@ void EnsureNativeCursorsHidden(const Settings& settings) {
     HideNativeSystemCursors();
 }
 
+// Where the trail leaves the pointer, relative to the hotspot, in pixels.
+CursorPoint GetTrailOriginOffset(const Settings& settings, CursorRole role) {
+    if (settings.trailOrigin == kTrailOriginTip) return {0.0f, 0.0f};
+    const bool neon = settings.useAnimatedCursors && !g_nativeModeActive;
+    const bool galaxy = neon && settings.cursorDesign == kCursorDesignGalaxy;
+    CursorPoint middle{0.0f, 0.0f};
+    CursorPoint bottom{0.0f, 0.0f};
+    switch (role) {
+    case kCursorUnknown:
+    case kCursorArrow:
+    case kCursorWorking:
+        // The triangle leans to the left, so its bottom is the middle of the
+        // side opposite the tip. The other arrows end in a tail.
+        middle = {8.5f, 14.0f};
+        bottom = galaxy ? CursorPoint{13.3f, 22.0f} : CursorPoint{15.0f, 30.0f};
+        break;
+    case kCursorLink:
+        if (neon && !galaxy) {  // the Classic hand is centered on the hotspot
+            middle = {1.0f, 3.0f};
+            bottom = {2.0f, 16.0f};
+        } else {
+            middle = {5.0f, 18.0f};
+            bottom = {8.0f, 32.0f};
+        }
+        break;
+    case kCursorAlternate:
+        middle = {0.0f, 16.0f};
+        bottom = {0.0f, 30.0f};
+        break;
+    // The body of these two lies above the hotspot: use its far end.
+    case kCursorPen:
+        middle = {10.0f, -10.0f};
+        bottom = {19.0f, -19.0f};
+        break;
+    case kCursorPin:
+        middle = {0.0f, -14.0f};
+        bottom = {0.0f, -27.0f};
+        break;
+    // Centered on the hotspot.
+    case kCursorText:
+    case kCursorHelp:
+    case kCursorBusy:
+    case kCursorUnavailable:
+    case kCursorPrecision:
+    case kCursorIcon:
+    case kCursorPerson:
+        bottom = {0.0f, 15.0f};
+        break;
+    case kCursorMove:
+    case kCursorResizeAll:
+    case kCursorResizeVertical:
+        bottom = {0.0f, 21.0f};
+        break;
+    default:
+        break;
+    }
+    // The Windows pointers are smaller than the neon ones.
+    const float scale = neon
+        ? settings.cursorSize / 100.0f
+        : 0.62f * GetSystemMetrics(SM_CYCURSOR) / 32.0f;
+    const CursorPoint& offset =
+        settings.trailOrigin == kTrailOriginMiddle ? middle : bottom;
+    // The Galaxy pointer leans while it moves: stay on the same spot of it.
+    const float lean = galaxy ? g_pointerLean : 0.0f;
+    const float c = std::cos(lean) * scale;
+    const float s = std::sin(lean) * scale;
+    return {offset.x * c - offset.y * s, offset.x * s + offset.y * c};
+}
+
 void Tick() {
     const Settings settings = SnapshotSettings();
     POINT point{};
@@ -6846,12 +7396,20 @@ void Tick() {
     const float dx = static_cast<float>(point.x - g_lastPoint.x);
     const float dy = static_cast<float>(point.y - g_lastPoint.y);
     const float distance = std::sqrt(dx * dx + dy * dy);
-    const float startX = static_cast<float>(g_lastPoint.x);
-    const float startY = static_cast<float>(g_lastPoint.y);
+    static CursorPoint trailOffset{0.0f, 0.0f};
+    const float startX = g_lastPoint.x + trailOffset.x;
+    const float startY = g_lastPoint.y + trailOffset.y;
     const DWORD now = GetTickCount();
     const float elapsed = g_lastTick ? std::min((now - g_lastTick) / 1000.0f, 0.1f) : 0.016f;
     g_phase += elapsed * 3.0f;
     g_lastTick = now;
+    {
+        // Ease between pointer shapes so the trail stays in one piece.
+        const CursorPoint target = GetTrailOriginOffset(settings, g_cursorRole);
+        const float step = std::min(1.0f, elapsed * 16.0f);
+        trailOffset.x += (target.x - trailOffset.x) * step;
+        trailOffset.y += (target.y - trailOffset.y) * step;
+    }
     UpdateMusic(settings, elapsed);
     UpdateOverlayExtras(settings, point, elapsed);
     {
@@ -6931,9 +7489,11 @@ void Tick() {
         const float speed = std::min(distance, 60.0f);
         const float vx = dx / std::max(distance, 1.0f) * speed;
         const float vy = dy / std::max(distance, 1.0f) * speed;
+        const float pathX = point.x + trailOffset.x - startX;
+        const float pathY = point.y + trailOffset.y - startY;
         for (int i = 1; i <= steps; ++i) {
             const float t = static_cast<float>(i) / steps;
-            g_trail.push_back({startX + dx * t, startY + dy * t,
+            g_trail.push_back({startX + pathX * t, startY + pathY * t,
                                vx, vy, g_phase + t * 0.45f, 0.0f, false, false});
         }
     }
@@ -7068,27 +7628,21 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
         }
         return 0;
     case WM_COMMAND:
+        if (LOWORD(wParam) >= kMenuChoice) {
+            const int picked = LOWORD(wParam) - kMenuChoice;
+            PickTrayChoice(picked / 256, picked % 256);
+            return 0;
+        }
         switch (LOWORD(wParam)) {
         case kMenuToggle:
             ToggleEnabled();
             break;
-        case kMenuMusic: {
-            const bool next = !SnapshotSettings().musicReactive;
-            AcquireSRWLockExclusive(&g_settingsLock);
-            g_settings.musicReactive = next;
-            ReleaseSRWLockExclusive(&g_settingsLock);
+        case kMenuReset:
+            PickTrayChoice(-1, 0);
             break;
-        }
         case kMenuFocus:
             ToggleFocusTimer(SnapshotSettings().focusMinutes);
             break;
-        case kMenuSeason: {
-            const bool next = SnapshotSettings().seasonTheme == kSeasonOff;
-            AcquireSRWLockExclusive(&g_settingsLock);
-            g_settings.seasonTheme = next ? kSeasonAuto : kSeasonOff;
-            ReleaseSRWLockExclusive(&g_settingsLock);
-            break;
-        }
         case kMenuExit:
             // Exit from the tray: hand the user's cursors back first.
             g_enabled = false;
