@@ -50,8 +50,10 @@ once and shared across views. Moving a shortcut changes its position everywhere.
   off **Animations** for immediate transitions.
 - The trigger follows the Windows work area. With a bottom taskbar, the lower
   dock appears just above it. Only the primary monitor is supported. The dock follows changes to its display scale.
-- **Hide in full screen** hides the dock when the foreground window covers the
-  primary display. Dragging from an elevated app may be blocked by Windows.
+- **Hide in full screen** also disables edge triggers for maximized apps by default.
+  Choose **Full screen only** under **When to hide** to keep the dock available
+  in maximized windows. Restore the window or return to the desktop to use the dock.
+- Dragging from an elevated app may be blocked by Windows.
 - The dock runs in a dedicated Windhawk process. When using a custom process
   allowlist, allow the Windhawk tool host. A separate copy of the original dock
   can overlap these panels. Disable it first.
@@ -92,8 +94,8 @@ sampling, and English and Simplified Chinese controls.
 - 默认采用神灯展开。只有鼠标指向的图标会放大，中心位置保持不变。关闭 **悬停放大** 可单独保留展开动画。
   关闭 **动画** 后，状态直接切换。
 - 收纳栏沿主显示器的工作区边缘显示。任务栏在底部时，下方收纳栏会出现在任务栏上方。切换主屏或更改显示缩放时，图标和触发范围会自动调整。
-- **全屏时隐藏** 会在前台窗口覆盖整个主屏幕时隐藏收纳栏。
-  Windows 可能阻止从以管理员身份运行的程序拖入文件。
+- **全屏时隐藏** 默认在前台应用全屏或最大化时禁用边缘触发。还原窗口或回到桌面后恢复。若希望在最大化时使用收纳栏，可将 **隐藏范围** 设为 **仅全屏**。
+- Windows 可能阻止从以管理员身份运行的程序拖入文件。
 - 模块由 Windhawk 独立进程运行。如果设置了进程白名单，请允许 Windhawk 的工具宿主。
   原版与增强版同时启用时可能重叠，建议先禁用原版。
 
@@ -167,8 +169,19 @@ SOFTWARE.
   $description: "Move to the handle at the centre of the selected edge to reopen."
   $description:zh-CN: "将鼠标移近所选边缘中间的短条即可展开。"
 - hideInFullscreen: true
-  $name: "Hide in full screen"
-  $name:zh-CN: "全屏时隐藏"
+  $name: Hide in full screen
+  $name:zh-CN: 全屏时隐藏
+- fullscreenScope: "includeMaximized"
+  $name: When to hide
+  $name:zh-CN: 隐藏范围
+  $description: Requires the switch above. Restore the window or return to the desktop to use the dock.
+  $description:zh-CN: 开启上方开关后生效。还原窗口或回到桌面即可恢复触发。
+  $options:
+  - includeMaximized: "Full screen and maximized"
+  - fullscreenOnly: "Full screen only"
+  $options:zh-CN:
+  - includeMaximized: "全屏和最大化"
+  - fullscreenOnly: "仅全屏"
 - showPlus: true
   $name: "Show the + button"
   $name:zh-CN: "显示添加按钮"
@@ -655,6 +668,7 @@ static struct {
     int icon = 36;
     bool autoHide = true;
     bool hideFs = true;
+    bool hideMaximized = true;
     bool anim = true;
     int opacity = 100;
     bool glass = false;
@@ -1016,6 +1030,11 @@ static void LoadSettings() {
     g_cfg.wrapAfter = limit > 0 ? std::clamp(limit, 1, 100) : 15;
     g_cfg.icon = std::clamp((int)Wh_GetIntSetting(L"iconSize"), 16, 96);
     g_cfg.autoHide = Wh_GetIntSetting(L"autoHide") != 0;
+    // Older settings editors may omit new keys when saving unrelated changes.
+    PCWSTR scope = Wh_GetStringSetting(L"fullscreenScope");
+    g_cfg.hideMaximized = !scope || wcscmp(scope, L"fullscreenOnly") != 0;
+    if (scope)
+        Wh_FreeStringSetting(scope);
     g_cfg.hideFs = Wh_GetIntSetting(L"hideInFullscreen") != 0;
     g_cfg.anim = Wh_GetIntSetting(L"animations") != 0;
     g_cfg.opacity = std::clamp((int)Wh_GetIntSetting(L"opacity"), 10, 100);
@@ -3757,10 +3776,7 @@ static void ExpandOnEntry() {
     RefreshRunning();
 }
 
-static void OnTick() {
-    if (g_modal || !P->hwnd)
-        return;
-
+static bool HideForForeground() {
     bool hide = false;
     if (g_cfg.hideFs) {
         HWND fg = GetForegroundWindow();
@@ -3773,20 +3789,33 @@ static void OnTick() {
                 HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
                 if (mon == PrimaryMon()) {
                     RECT r{};
-                    if (!GetWindowRect(fg, &r))
-                        return;
                     MONITORINFO mi{};
                     mi.cbSize = sizeof(mi);
-                    GetMonitorInfoW(mon, &mi);
-                    hide = r.left <= mi.rcMonitor.left &&
-                           r.top <= mi.rcMonitor.top &&
-                           r.right >= mi.rcMonitor.right &&
-                           r.bottom >= mi.rcMonitor.bottom;
+                    if (!GetWindowRect(fg, &r) || !GetMonitorInfoW(mon, &mi))
+                        return !IsWindowVisible(P->hwnd);
+                    auto covers = [&](const RECT& area) {
+                        return r.left <= area.left + 1 &&
+                               r.top <= area.top + 1 &&
+                               r.right >= area.right - 1 &&
+                               r.bottom >= area.bottom - 1;
+                    };
+                    hide = !IsIconic(fg) &&
+                           (covers(mi.rcMonitor) ||
+                            (g_cfg.hideMaximized &&
+                             (IsZoomed(fg) || covers(mi.rcWork))));
                 }
             }
         }
     }
 
+    return hide;
+}
+
+static void OnTick() {
+    if (g_modal || !P->hwnd)
+        return;
+
+    bool hide = HideForForeground();
     bool vis = IsWindowVisible(P->hwnd);
     if (hide && vis)
         ShowWindow(P->hwnd, SW_HIDE);
@@ -4077,7 +4106,8 @@ static Panel* CreatePanel(int edge) {
     pn->hwnd = hwnd;
     g_panels.push_back(pn);
     Relayout();
-    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    if (!HideForForeground())
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     return pn;
 }
 
