@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              ring-clock
-// @name            Ring Clock
+// @id              desktop-lockscreen-clock-gauges
+// @name            Desktop & Lock Screen Clock & Gauges
 // @description     Minimal clock & date plus circular CPU, RAM, GPU, Battery, and Disk gauges with alert glow, network speed, theme presets, and optional frosted cards on BOTH Windows 11 Lock Screen and Desktop.
 // @version         1.2.0
 // @author          Ashok Maru
@@ -14,7 +14,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Ring Clock
+# Desktop & Lock Screen Clock & Gauges
 
 A lightweight **Windhawk** mod for Windows 11 that displays a clean **Clock & Date** widget, optional **Greeting**, **circular system ring gauges** (CPU, RAM, GPU, Battery, and Disk) with built-in vector icons and automatic **high-usage / low-battery highlight glow**, and a compact **live network speed readout** on **both**:
 
@@ -24,22 +24,22 @@ A lightweight **Windhawk** mod for Windows 11 that displays a clean **Clock & Da
 ## Preview
 
 ### Default Crimson & Ivory — All 5 Gauges, Greeting, Alert Glow & Network Speed
-![Ring Clock All Features](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-all-gauges.jpg)
+![Desktop & Lock Screen Clock & Gauges All Features](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-all-gauges.jpg)
 
 ### Cyber Cyan — Frosted Card Backdrop, Acrylic / Glass Sheen, Inside Ring % & Single Row
-![Ring Clock Cyber Cyan Frosted Card](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-cyber-cyan-glass.jpg)
+![Desktop & Lock Screen Clock & Gauges Cyber Cyan Frosted Card](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-cyber-cyan-glass.jpg)
 
 ### Monochrome White — Uppercase Spaced Typography & Minimal Gauges
-![Ring Clock Monochrome Spaced](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-monochrome-spaced.jpg)
+![Desktop & Lock Screen Clock & Gauges Monochrome Spaced](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-monochrome-spaced.jpg)
 
 ### Theme Presets, Date Formats & Alert States
-![Ring Clock Theme Presets and Layouts](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-presets-showcase.jpg)
+![Desktop & Lock Screen Clock & Gauges Theme Presets and Layouts](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-presets-showcase.jpg)
 
 ### Real Desktop Capture (`v1.0.0`)
-![Ring Clock Desktop Capture](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/preview.jpg)
+![Desktop & Lock Screen Clock & Gauges Desktop Capture](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/preview.jpg)
 
 ## Why a Separate Mod?
-Existing mods handle the Lock Screen and Desktop separately, with different styles and settings. **Ring Clock** combines both screens into one lightweight mod with matching circular vector ring gauges (CPU, RAM, GPU, Battery, Disk), automatic high-usage and low-battery alert glow, live network speed, shared theme presets/hex colors/fonts/date formats, and independent 9-point placement per screen.
+Existing mods handle the Lock Screen and Desktop separately, with different styles and settings. **Desktop & Lock Screen Clock & Gauges** combines both screens into one lightweight mod with matching circular vector ring gauges (CPU, RAM, GPU, Battery, Disk), automatic high-usage and low-battery alert glow, live network speed, shared theme presets/hex colors/fonts/date formats, and independent 9-point placement per screen.
 
 ## Features
 - **Both Screens:** Independent toggles and **9-point anchor positions** (`top`/`middle`/`bottom` × `left`/`center`/`right`) for the Lock Screen and Desktop. Groups sharing the same anchor stack cleanly.
@@ -85,7 +85,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
       $name: "Pause Desktop Updates in Fullscreen"
       $description: "Pause Desktop repaints during fullscreen games or presentation mode."
   $name: "General"
-  $description: "Choose where Ring Clock appears and power behavior."
+  $description: "Choose where Desktop & Lock Screen Clock & Gauges appears and power behavior."
 
 - Modules:
     - enableTime: true
@@ -1762,7 +1762,7 @@ static StatsSnapshot CollectStats(ModSettings const& cfg) {
 
 static wuxc::Grid BuildOverlay(ModSettings const& cfg, StatsSnapshot const& st) {
     wuxc::Grid root;
-    root.Name(L"WindhawkRingClock");
+    root.Name(L"WindhawkDesktopLockClockGauges");
     root.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
     root.VerticalAlignment(wux::VerticalAlignment::Stretch);
     root.IsHitTestVisible(false);
@@ -2126,7 +2126,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
 BOOL Init() {
     g_uiCfg = GetSettingsSnapshot();
-    g_runOnUiThreadMsg = RegisterWindowMessageW(L"Windhawk_RingClock_Lock_RunOnUi_v12");
+    g_runOnUiThreadMsg = RegisterWindowMessageW(L"Windhawk_DesktopLockClockGauges_Lock_RunOnUi_v12");
     if (!g_runOnUiThreadMsg) return FALSE;
     g_workerThread = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
     return g_workerThread != nullptr;
@@ -2162,7 +2162,7 @@ void Uninit() {
 namespace DesktopBackend {
 
 constexpr UINT_PTR kTimerId = 0xF1E9;
-constexpr wchar_t kWndClass[] = L"Windhawk_RingClock_DesktopOverlay_v12";
+constexpr wchar_t kWndClass[] = L"Windhawk_DesktopLockClockGauges_DesktopOverlay_v12";
 constexpr UINT kMsgSettingsChanged = WM_APP + 101;
 constexpr UINT kMsgDestroy = WM_APP + 102;
 
@@ -3024,7 +3024,7 @@ static DWORD WINAPI BootstrapThreadProc(LPVOID) {
 }
 
 BOOL Init() {
-    g_runMsg = RegisterWindowMessageW(L"Windhawk_RingClock_RunOnProgman_v12");
+    g_runMsg = RegisterWindowMessageW(L"Windhawk_DesktopLockClockGauges_RunOnProgman_v12");
     if (!g_runMsg) return FALSE;
     bool otherShell = false;
     HWND progman = FindOwnProgman(&otherShell);
