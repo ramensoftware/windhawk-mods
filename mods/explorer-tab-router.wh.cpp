@@ -1240,10 +1240,22 @@ struct RoutedTab {
     etr::OwnedPidl target;
     std::vector<HWND> before;
     HWND created{};
+    bool dispatched = false, ambiguous = false;
     bool used = false;
     HRESULT result = E_PENDING;
     std::atomic<bool> done{false};
 };
+// A delayed child is eligible only after a real native dispatch. The
+// originating command must not be sent a second time.
+static bool AcceptTabDispatch(RoutedTab& request, std::vector<HWND>& before,
+                              HWND& created, bool& direct) {
+    if (!request.done.load(std::memory_order_acquire) || !request.dispatched ||
+        request.ambiguous || (request.used && FAILED(request.result))) return false;
+    created = request.created;
+    direct = request.used;
+    if (!created) request.before.swap(before);
+    return true;
+}
 static std::mutex g_directMutex;
 static std::shared_ptr<RoutedTab> g_waitingTab;
 static void HandleRoutedTab(void* self, ULONG_PTR id) {
@@ -1260,6 +1272,7 @@ static void HandleRoutedTab(void* self, ULONG_PTR id) {
         FindWindowExW(r.frame, nullptr, L"ShellTabWindowClass", nullptr) == r.active &&
         etr::TabCount(r.frame) == static_cast<int>(r.before.size())) {
         DirectTabScope scope(self, r.target.get(), r.frame);
+        r.dispatched = true;
         FrameCommand_Original(self, kNewTabCommand, 0);
         r.used = scope.used;
         r.result = scope.result;
@@ -1268,7 +1281,7 @@ static void HandleRoutedTab(void* self, ULONG_PTR id) {
                  r.frame, tab, L"ShellTabWindowClass", nullptr));) {
             if (std::find(r.before.begin(), r.before.end(), tab) != r.before.end())
                 continue;
-            if (r.created) { r.created = nullptr; break; }
+            if (r.created) { r.ambiguous = true; break; }
             r.created = tab;
         }
         Wh_Log(L"Routed tab direct=%d hr=%08lx created=%p", r.used, r.result, r.created);
@@ -1280,9 +1293,14 @@ static bool DefaultNewTabFolder(PCIDLIST_ABSOLUTE pidl) {
     if (!pidl) return true;
     PWSTR raw = nullptr;
     const HRESULT hr = SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING, &raw);
-    const bool home = SUCCEEDED(hr) && raw && etr::IsHome(raw);
+    // Accept only known default shell locations. An arbitrary folder may
+    // belong to a nested open, even if it happens to be a configured start page.
+    const bool replace = SUCCEEDED(hr) && raw &&
+        (etr::IsHome(raw) ||
+         EqualName(raw, L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}") ||
+         EqualName(raw, L"shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"));
     CoTaskMemFree(raw);
-    return home;
+    return replace;
 }
 
 static void FrameCommand_Hook(void* self, WPARAM command, LPARAM parameter) {
@@ -1817,8 +1835,10 @@ static HRESULT AddTabAtIndex_Hook(void* self,
     } else {
         route = nullptr;
     }
-    const bool foreground = ConsumeFolderIntent(etr::IntentPropertyKind::Tab,
-                                                pidl, GetTickCount64());
+    // A routed tab must not claim a concurrent manual activation for the
+    // same folder. Completion already handles the router's own activation.
+    const bool foreground = !(route && route->used) &&
+        ConsumeFolderIntent(etr::IntentPropertyKind::Tab, pidl, GetTickCount64());
     Wh_Log(L"AddTabAtIndex self=%p entryPoint=%d index=%d foreground=%d", self,
            entryPoint, index, foreground);
     // Scope also clears an outer foreground call during unrelated/reentrant
@@ -2392,11 +2412,33 @@ class WindowPresentationStore final {
         // Preserve unrelated style changes made while waiting for navigation.
         LONG_PTR liveStyle = 0;
         constexpr LONG_PTR owned = InitialFrame::mask | WS_EX_LAYERED;
-        if (!ReadExStyle(entry->window, liveStyle) || !HasToken(*entry) ||
-            !WriteExStyle(entry->window, (liveStyle & ~owned) | (entry->exStyle & owned))) {
+        if (!ReadExStyle(entry->window, liveStyle) || !HasToken(*entry)) {
             SetState(entry, State::Staged);
             return false;
         }
+        // Explorer can set WS_VISIBLE before ShowWindow. The shell must see
+        // a fresh visibility transition with the original taskbar eligibility.
+        // SetWindowPos bypasses our deferred ShowWindow hook during restoration.
+        constexpr UINT position = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                                  SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        const bool transition = ((liveStyle ^ entry->exStyle) & InitialFrame::mask) &&
+                                IsWindowVisible(entry->window);
+        const bool hidden = transition &&
+            ::SetWindowPos(entry->window, nullptr, 0, 0, 0, 0, position | SWP_HIDEWINDOW);
+        auto failed = [&] {
+            const DWORD error = LastErrorOr(ERROR_INVALID_WINDOW_HANDLE);
+            if (hidden && HasToken(*entry))
+                (void)::SetWindowPos(entry->window, nullptr, 0, 0, 0, 0,
+                                     position | SWP_SHOWWINDOW);
+            if (HasToken(*entry)) SetState(entry, State::Staged);
+            else Finish(entry);
+            ::SetLastError(error);
+            return false;
+        };
+        // Hiding can re-enter Explorer and change unrelated style bits.
+        if ((hidden && !ReadExStyle(entry->window, liveStyle)) || !HasToken(*entry) ||
+            !WriteExStyle(entry->window, (liveStyle & ~owned) | (entry->exStyle & owned)))
+            return failed();
         if (!HasToken(*entry)) {
             Finish(entry);
             ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
@@ -2404,10 +2446,8 @@ class WindowPresentationStore final {
         }
         if ((entry->exStyle & WS_EX_LAYERED) &&
             !::SetLayeredWindowAttributes(entry->window, entry->colorKey,
-                                          entry->alpha, entry->layeredFlags)) {
-            SetState(entry, State::Staged);
-            return false;
-        }
+                                          entry->alpha, entry->layeredFlags))
+            return failed();
         if (!HasToken(*entry)) {
             Finish(entry);
             ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
@@ -2415,10 +2455,8 @@ class WindowPresentationStore final {
         }
         if (!::SetWindowPos(entry->window, nullptr, 0, 0, 0, 0,
                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                                SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
-            SetState(entry, State::Staged);
-            return false;
-        }
+                                SWP_NOACTIVATE | SWP_FRAMECHANGED))
+            return failed();
         std::vector<int> deferredShows;
         std::optional<DeferredForeground> foreground;
         {
@@ -2446,7 +2484,11 @@ class WindowPresentationStore final {
                 if (deferredShows.empty()) {
                     if (entry->initialShow != SW_HIDE && HasToken(*entry))
                         (void)::ShowWindow(entry->window, entry->initialShow);
-                } else {
+                    else if (hidden && HasToken(*entry))
+                        (void)::ShowWindow(entry->window, SW_SHOWNA);
+                } else if (!(hidden && deferredShows.back() == SW_HIDE)) {
+                    // A final hide wins. Do not expose the window again just
+                    // to hide it immediately after rebuilding the taskbar style.
                     for (int command : deferredShows) {
                         if (!HasToken(*entry))
                             break;
@@ -2565,6 +2607,40 @@ static bool CooperativeWait(DWORD ms) {
 }
 // Only the router STA accesses this slot. No COM objects cross requests.
 static std::unique_ptr<MergeRequest> g_spare;
+// The router STA owns the hook and receives its out-of-context events.
+class SpareWatch {
+    HWINEVENTHOOK hook_ = nullptr;
+    HWND frame_ = nullptr;
+    static void CALLBACK OnEvent(HWINEVENTHOOK, DWORD event, HWND window,
+                                 LONG object, LONG child, DWORD, DWORD) {
+        if ((event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_DESTROY) &&
+            object == OBJID_WINDOW && child == CHILDID_SELF && !g_stop &&
+            g_spare && window == g_spare->stagingFrame && g_wakeEvent)
+            SetEvent(g_wakeEvent);
+    }
+   public:
+    SpareWatch() = default;
+    SpareWatch(const SpareWatch&) = delete;
+    SpareWatch& operator=(const SpareWatch&) = delete;
+    ~SpareWatch() { Track(nullptr); }
+    void Track(HWND frame) {
+        if (frame == frame_) return;
+        if (hook_) UnhookWinEvent(hook_);
+        hook_ = nullptr;
+        frame_ = frame;
+        if (!frame) return;
+        DWORD pid = 0;
+        DWORD thread = GetWindowThreadProcessId(frame, &pid);
+        if (thread && pid == GetCurrentProcessId())
+            hook_ = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW,
+                nullptr, OnEvent, pid, thread, WINEVENT_OUTOFCONTEXT);
+        Wh_Log(L"Spare visibility notifications enabled=%d", !!hook_);
+    }
+    DWORD Wait(DWORD other) const {
+        return frame_ && !hook_ ? (std::min)(other, DWORD{500}) : other;
+    }
+};
+
 static MergeRequest* PollSpare() {
     if (!g_spare) return nullptr;
     HWND frame = g_spare->stagingFrame;
@@ -2577,6 +2653,9 @@ static MergeRequest* PollSpare() {
     if (g_settings.mergeWindows && !IsWindowVisible(frame) &&
         !g_presentations.RequestedDisplay(frame, token)) return nullptr;
     auto info = std::move(g_spare);
+    // Preloading may happen while Ctrl+W is down. Only the actual show
+    // request may opt out of reuse, not the creation of the idle frame.
+    info->skipReuse = false;
     HWND target = FastPrimary(frame);
     if (!target || g_stop || !g_settings.mergeWindows ||
         g_presentations.SeparateRequested(frame, token, info->skipReuse)) {
@@ -2599,11 +2678,14 @@ static DWORD WINAPI RouterWorker(void*) {
     if (FAILED(hr))
         return 1;
     CoEnableCallCancellation(nullptr);
+    SpareWatch watch;
     while (!g_stop) {
         DWORD closeWait = g_presentations.CheckClosures();
+        // Subscribe before checking visibility to cover the installation race.
+        watch.Track(g_spare ? g_spare->stagingFrame : nullptr);
         MergeRequest* next = PollSpare();
-        // ShowWindow wakes the worker. Only missed notifications need this watchdog.
-        if (g_spare) closeWait = (std::min)(closeWait, DWORD{500});
+        if (!g_spare) watch.Track(nullptr);
+        closeWait = watch.Wait(closeWait);
         bool focusPending = false;
         {
             std::lock_guard<std::mutex> lock(g_queueMutex);
@@ -2627,9 +2709,9 @@ static DWORD WINAPI RouterWorker(void*) {
         }
         PumpFocus();
         HANDLE handles[] = {g_stopEvent, g_wakeEvent};
-        if (MsgWaitForMultipleObjects(2, handles, FALSE,
-                                      focusPending ? (std::min)(closeWait, DWORD{25}) : closeWait,
-                                      QS_ALLINPUT) == WAIT_OBJECT_0)
+        if (MsgWaitForMultipleObjectsEx(2, handles,
+                focusPending ? (std::min)(closeWait, DWORD{25}) : closeWait,
+                QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0)
             break;
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -2637,6 +2719,7 @@ static DWORD WINAPI RouterWorker(void*) {
             DispatchMessageW(&message);
         }
     }
+    watch.Track(nullptr);
     std::deque<MergeRequest*> pending;
     {
         std::lock_guard<std::mutex> lock(g_queueMutex);
@@ -3401,6 +3484,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         const DWORD thread = GetWindowThreadProcessId(primary, &process);
         HWND created = nullptr;
         bool direct = false;
+        LASTINPUTINFO inputAtDispatch{sizeof(LASTINPUTINFO), 0};
+        const bool haveInputTime = GetLastInputInfo(&inputAtDispatch);
         if (process == GetCurrentProcessId() && thread && g_routeTabCommand &&
             FrameCommand_Original && AddTabAtIndex_Original) {
             static ULONG_PTR sequence = 0;  // Only the routing STA increments it.
@@ -3427,10 +3512,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                 std::lock_guard lock(g_directMutex);
                 if (g_waitingTab == request) g_waitingTab.reset();
             }
-            if (!request->done.load(std::memory_order_acquire) || !request->created ||
-                (request->used && FAILED(request->result))) return;
-            created = request->created;
-            direct = request->used;
+            if (!AcceptTabDispatch(*request, before, created, direct)) return;
         } else if (!PostMessageW(active, WM_COMMAND, kNewTabCommand, 0)) {
             return;
         }
@@ -3442,8 +3524,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         while (!g_stop && GetTickCount64() < creationDeadline &&
                etr::CanHostFrame(primary, source)) {
             if (!before.empty()) {
-                // With no local frame hook the native command is asynchronous.
-                // Do not choose arbitrarily between two racing tab creations.
+                // The native command may have returned before creating a tab.
+                // Never guess between two new children or reuse a replaced tab.
                 HWND candidate = nullptr;
                 for (HWND tab = nullptr; (tab = FindWindowExW(
                          primary, tab, L"ShellTabWindowClass", nullptr));) {
@@ -3452,6 +3534,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                     candidate = tab;
                 }
                 if (created && !candidate) return;
+                if (candidate && etr::TabCount(primary) !=
+                                     static_cast<int>(before.size() + 1)) return;
                 created = candidate;
             }
             if (created && GetTickCount64() >= nextBrowserProbe) {
@@ -3471,6 +3555,17 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         // Some Explorer builds expose no events. Missing events remain safe:
         // at most seven scheduled direct-view checks, without reenumeration.
         (void)events.Open(browser.Get());
+        if (!before.empty() && !direct) {
+            // A later input or a second new tab makes an async match unsafe.
+            LASTINPUTINFO latest{sizeof(LASTINPUTINFO), 0};
+            if (!haveInputTime || !GetLastInputInfo(&latest) ||
+                latest.dwTime != inputAtDispatch.dwTime ||
+                etr::TabCount(primary) != static_cast<int>(before.size() + 1) ||
+                FindWindowExW(primary, nullptr, L"ShellTabWindowClass", nullptr) != created)
+                return;
+            for (HWND old : before)
+                if (!IsWindow(old) || GetAncestor(old, GA_ROOT) != primary) return;
+        }
         if (!activeRequest() || !resumed.Matches(source, folder.get(), catalog) ||
             (!direct && FAILED(NavigateToPidl(shell.Get(), browser.Get(), folder.get())))) {
             Wh_Log(L"Navigation cancelled or rejected");
