@@ -28,7 +28,7 @@ A native Direct2D **Dynamic Island** for Windows 11 running as an isolated Windh
 - **Hardware Monitor**: Real-time sparkline graphs and telemetry for CPU, RAM, NVIDIA GPU (via NVML on 64-bit when available), network download/upload speeds, and logical disk usage.
 - **Productivity Shelf**:
   - Clipboard text & file history (respecting password-manager privacy opt-out formats) with one-click copy, plain-text paste, and QR code generator.
-  - Screenshot history with a built-in annotation & redaction editor (pen, highlighter, arrow, rectangle, mosaic/blur/blackout redaction, undo, copy, and PNG export).
+  - Screenshot history with a built-in annotation & redaction editor (pen, highlighter, arrow, rectangle, mosaic/blur/blackout redaction, undo, copy, Desktop PNG export, and "Edit in Paint" which saves a persistent `Screenshot_Edit_*.png` copy on the Desktop).
   - Quick inline Translator modal (translates only text you explicitly type or paste — never reads the clipboard automatically on open).
   - Notification history with real app icons and full-message preview modal.
 - **Smart OS Toasts & HUDs**: Native toasts for Volume, Brightness, Keyboard Layout, Caps/Num/Scroll Lock, Mic/Camera privacy, Bluetooth battery, USB plug/eject, Battery charging, Completed Downloads, Screenshots, and Windows toast notifications (with optional corner-banner suppression, disabled by default). Note: Windows toast banner capture and duplicate system-toast filtering currently support English and Russian Windows display languages.
@@ -46,7 +46,7 @@ All network requests use HTTPS (except the optional local loopback Veil bridge o
 | :--- | :--- | :--- | :--- |
 | `lrclib.net` (`/api/get`, `/api/search`) | Track title, artist, duration | On track change (and when track duration arrives) | **On by default** (`enableLyrics = false`) |
 | `itunes.apple.com` + `*.mzstatic.com` (allowlisted artwork CDN) | Track artist & title | Only when SMTC supplies no album art after 1.1 s | **Off by default** (`enableCoverArtFallback = false`) |
-| `get.geojs.io` (`/v1/ip/geo.json`) | Client IP (for city geolocation) | On start / city reset ONLY when `weatherCity` is empty (never called when a custom city fails lookup) | **On by default** when `weatherCity` is empty (`enableWeather = false` or set `weatherCity`) |
+| `get.geojs.io` (`/v1/ip/geo.json`) | Client IP (for city geolocation) | On start / city reset when `weatherCity` is empty or when `Auto (IP)` is picked in the island (never called when a custom city fails lookup) | **On by default** when `weatherCity` is empty (`enableWeather = false` or set `weatherCity`) |
 | `geocoding-api.open-meteo.com` | City name or typed search query | On custom city lookup or while typing in City Search | Active when `enableWeather = true` (`enableWeather = false`) |
 | `api.open-meteo.com` & `air-quality-api.open-meteo.com` | City coordinates (lat/lon) | On start, city switch, and every 20 min (Open-Meteo provider) | **On by default** (`enableWeather = false` or switch provider) |
 | `api.weather.yandex.ru` | City coordinates & your API key | Only when Yandex Weather provider is selected | Off unless Yandex provider is chosen (`weatherProvider` / `enableWeather = false`) |
@@ -214,8 +214,8 @@ Several great Dynamic Island mods already exist in the Windhawk repository, incl
 - hideWindowsToasts: false
   $name: Suppress Windows corner toast banners
   $name:ru-RU: Скрывать системные баннеры уведомлений Windows
-  $description: Hide and dismiss Windows corner toast banners once captured by Dynamic Island (off by default).
-  $description:ru-RU: Скрывать и закрывать стандартные баннеры Windows в углу экрана после перехвата островом (выкл. по умолчанию).
+  $description: Hide Windows corner toast banners once captured by Dynamic Island (off by default).
+  $description:ru-RU: Скрывать стандартные баннеры Windows в углу экрана после перехвата островом (выкл. по умолчанию).
 - enableVeilIntegration: false
   $name: Veil VPN local bridge integration
   $name:ru-RU: Интеграция с Veil VPN (локальный API)
@@ -481,20 +481,22 @@ static std::wstring GetUserStorageKey(const wchar_t* name) {
     return GetUserSidString() + L"_" + name;
 }
 
-static std::wstring GetModTempDir() {
+static std::wstring GetModTempDir(bool create = true) {
     wchar_t base[MAX_PATH] = {};
     if (Wh_GetModStoragePath(base, ARRAYSIZE(base)) > 0 && base[0] != L'\0') {
-        CreateDirectoryW(base, nullptr);
         std::wstring tmp = std::wstring(base) + L"\\temp_" + GetUserSidString();
-        CreateDirectoryW(tmp.c_str(), nullptr);
+        if (create) {
+            CreateDirectoryW(base, nullptr);
+            CreateDirectoryW(tmp.c_str(), nullptr);
+        }
         return tmp;
     }
     return {};
 }
 
 static void CleanupModTempDir() {
-    std::wstring dir = GetModTempDir();
-    if (dir.empty()) return;
+    std::wstring dir = GetModTempDir(false);
+    if (dir.empty() || GetFileAttributesW(dir.c_str()) == INVALID_FILE_ATTRIBUTES) return;
     WIN32_FIND_DATAW fd = {};
     HANDLE h = FindFirstFileW((dir + L"\\*.png").c_str(), &fd);
     if (h != INVALID_HANDLE_VALUE) {
@@ -505,6 +507,7 @@ static void CleanupModTempDir() {
         } while (FindNextFileW(h, &fd));
         FindClose(h);
     }
+    RemoveDirectoryW(dir.c_str());
 }
 
 enum class BgTaskSlot { Any = 0, Lyrics, CoverArt, CitySearch, Translate };
@@ -1342,7 +1345,7 @@ struct Spring {
 };
 
 // ============================================================================
-// Settings, In-Island Preferences (Persisted in HKCU) & Palettes
+// Settings, In-Island Preferences (Persisted via Wh_*Value) & Palettes
 // ============================================================================
 enum class AnimPreset { Smooth = 0, Snappy, Bouncy, Silky };
 enum class AccentTheme { Aurora, Emerald, Amber, Rose, Monochrome };
@@ -2436,7 +2439,21 @@ LrcCandidate PickBestLrclibMatch(const std::string& jsonArray, double targetDurS
 void FetchLyricsForTrack(const std::wstring& rawTitle, const std::wstring& rawArtist, double targetDurSec) {
     std::wstring title = CleanTrackPart(rawTitle);
     std::wstring artist = CleanTrackPart(rawArtist);
-    if (title.empty()) return;
+    if (title.empty()) {
+        bool cleared = false;
+        {
+            std::lock_guard<std::mutex> lock(g_mediaMutex);
+            if (g_media.title == rawTitle && g_media.artist == rawArtist && g_media.lyricsLoading) {
+                g_media.lyricsLoading = false;
+                cleared = true;
+            }
+        }
+        if (cleared) {
+            HWND hwnd = g_overlayHwnd.load();
+            if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_MEDIA_UPDATED, 0, 0);
+        }
+        return;
+    }
 
     std::vector<LyricLine> parsed;
     std::wstring plain;
@@ -6099,9 +6116,9 @@ public:
     HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
-    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole role, LPCWSTR) override {
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role, LPCWSTR) override {
         if (role == eConsole) {
-            g_loopbackReinitRequested.store(true);
+            if (flow == eRender) g_loopbackReinitRequested.store(true);
             HWND hwnd = g_overlayHwnd.load();
             if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_AUDIO_DEVICE_CHANGED, 0, 0);
         }
@@ -7610,6 +7627,20 @@ void DynamicIslandApp::HandleMediaUpdated(bool artChanged) {
     }
 }
 
+static std::wstring ReadClipboardUnicodeSafe(HANDLE hData) {
+    if (!hData) return {};
+    SIZE_T bytes = GlobalSize(hData);
+    size_t maxChars = bytes / sizeof(wchar_t);
+    if (maxChars == 0) return {};
+    if (maxChars > 65536) maxChars = 65536;
+    const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(hData));
+    if (!ptr) return {};
+    size_t len = wcsnlen(ptr, maxChars);
+    std::wstring out(ptr, len);
+    GlobalUnlock(hData);
+    return out;
+}
+
 void DynamicIslandApp::HandleClipboardUpdate() {
     if (m_ignoreNextClipUpdate) { m_ignoreNextClipUpdate = false; return; }
     if (!OpenClipboard(m_hwnd)) return;
@@ -7756,10 +7787,8 @@ void DynamicIslandApp::HandleClipboardUpdate() {
 
     HANDLE hData = GetClipboardData(CF_UNICODETEXT);
     if (hData) {
-        const wchar_t* txt = static_cast<const wchar_t*>(GlobalLock(hData));
-        if (txt) {
-            std::wstring s(txt);
-            GlobalUnlock(hData);
+        std::wstring s = ReadClipboardUnicodeSafe(hData);
+        if (!s.empty()) {
             for (wchar_t& ch : s) if (ch == L'\r' || ch == L'\n' || ch == L'\t') ch = L' ';
             size_t a = s.find_first_not_of(L' ');
             if (a != std::wstring::npos) {
@@ -7821,22 +7850,18 @@ void DynamicIslandApp::PasteWithoutFormatting() {
     std::wstring rawText;
     if (OpenClipboard(m_hwnd)) {
         if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-            if (hData) {
-                const wchar_t* txt = static_cast<const wchar_t*>(GlobalLock(hData));
-                if (txt) {
-                    rawText.assign(txt);
-                    GlobalUnlock(hData);
-                }
-            }
+            rawText = ReadClipboardUnicodeSafe(GetClipboardData(CF_UNICODETEXT));
         }
         CloseClipboard();
     }
 
-    if (rawText.empty() && !m_clipHistory.empty()) {
-        const std::wstring& item = m_clipHistory.front();
-        size_t eq = item.rfind(L" = ");
-        rawText = (eq != std::wstring::npos && eq + 3 < item.size()) ? item.substr(eq + 3) : item;
+    if (rawText.empty()) {
+        for (const auto& item : m_clipHistory) {
+            if (item.rfind(L"📁 ", 0) == 0) continue;
+            size_t eq = item.rfind(L" = ");
+            rawText = (eq != std::wstring::npos && eq + 3 < item.size()) ? item.substr(eq + 3) : item;
+            break;
+        }
     }
 
     if (rawText.empty()) {
@@ -7913,15 +7938,15 @@ void DynamicIslandApp::OpenQrForClipboard() {
     std::wstring txt;
     if (OpenClipboard(m_hwnd)) {
         if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-            if (hData) {
-                const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(hData));
-                if (ptr) { txt.assign(ptr); GlobalUnlock(hData); }
-            }
+            txt = ReadClipboardUnicodeSafe(GetClipboardData(CF_UNICODETEXT));
         }
         CloseClipboard();
     }
-    if (txt.empty() && !m_clipHistory.empty()) txt = m_clipHistory.front();
+    if (txt.empty()) {
+        for (const auto& entry : m_clipHistory) {
+            if (entry.rfind(L"📁 ", 0) != 0) { txt = entry; break; }
+        }
+    }
     txt = SanitizePlainText(txt);
     if (txt.empty()) {
         m_clipToastTitle = LText(L"QR Code", L"QR-код");
@@ -8200,7 +8225,10 @@ static DWORD WINAPI TranslateThreadProc(LPVOID param) {
         if (translated.empty()) {
             std::wstring mmPath = L"/get?q=" + UrlEncodeWide(src) + L"&langpair=Autodetect|" + tl;
             std::string mmJson = HttpGetUtf8(L"api.mymemory.translated.net", mmPath.c_str());
-            std::string mmTr = JsonExtractString(mmJson, "translatedText");
+            double mmStatus = 0.0;
+            bool statusOk = JsonExtractDouble(mmJson, "responseStatus", mmStatus) &&
+                            static_cast<int>(round(mmStatus)) == 200;
+            std::string mmTr = statusOk ? JsonExtractString(mmJson, "translatedText") : std::string();
             bool mmErr = mmTr.find("MYMEMORY WARNING") != std::string::npos ||
                          mmTr.find("QUERY LENGTH LIMIT") != std::string::npos ||
                          mmTr.find("INVALID LANGUAGE") != std::string::npos ||
@@ -8239,11 +8267,7 @@ void DynamicIslandApp::PasteClipboardIntoTranslator() {
     std::wstring txt;
     if (OpenClipboard(m_hwnd)) {
         if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-            if (hData) {
-                const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(hData));
-                if (ptr) { txt.assign(ptr); GlobalUnlock(hData); }
-            }
+            txt = ReadClipboardUnicodeSafe(GetClipboardData(CF_UNICODETEXT));
         }
         CloseClipboard();
     }
@@ -8404,11 +8428,7 @@ void DynamicIslandApp::PinAppFromClipboard() {
                 if (DragQueryFileW(hDrop, 0, path, MAX_PATH) > 0) txt = path;
             }
         } else if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-            if (hData) {
-                const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(hData));
-                if (ptr) { txt.assign(ptr); GlobalUnlock(hData); }
-            }
+            txt = ReadClipboardUnicodeSafe(GetClipboardData(CF_UNICODETEXT));
         }
         CloseClipboard();
     }
@@ -8536,15 +8556,15 @@ void DynamicIslandApp::AddWeatherCityFromClipboard() {
     std::wstring txt;
     if (OpenClipboard(m_hwnd)) {
         if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-            HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-            if (hData) {
-                const wchar_t* ptr = static_cast<const wchar_t*>(GlobalLock(hData));
-                if (ptr) { txt.assign(ptr); GlobalUnlock(hData); }
-            }
+            txt = ReadClipboardUnicodeSafe(GetClipboardData(CF_UNICODETEXT));
         }
         CloseClipboard();
     }
-    if (txt.empty() && !m_clipHistory.empty()) txt = m_clipHistory.front();
+    if (txt.empty()) {
+        for (const auto& entry : m_clipHistory) {
+            if (entry.rfind(L"📁 ", 0) != 0) { txt = entry; break; }
+        }
+    }
     if (!txt.empty()) {
         AddWeatherCity(txt);
         m_weatherCityPickerOpen = false;
@@ -11459,7 +11479,7 @@ DWORD DynamicIslandApp::GetDesiredFrameIntervalMs() const {
     if (m_state != IslandState::Idle && m_state != IslandState::Expanded) return 0;
     if (m_sideHudTimer > 0.0f || m_copiedShotTimer > 0.0f || m_sysConfirmTimer > 0.0f ||
         m_trCopiedTimer > 0.0f || m_citySearchDebounce > 0.0f || m_trDebounce > 0.0f ||
-        m_topEdgePeekHoldTimer > 0.0f) return 0;
+        (m_topEdgePeekHoldTimer > 0.0f && m_state == IslandState::Idle && !m_isHovered)) return 0;
 
     // Never animate when completely tucked away or hidden behind fullscreen apps
     if (IsIslandCompletelyHidden()) return INFINITE;
@@ -17449,13 +17469,11 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             float dx = static_cast<float>(GET_X_LPARAM(lp)) / m_totalScale;
             float dy = static_cast<float>(GET_Y_LPARAM(lp)) / m_totalScale;
             bool wasHov = m_isHovered;
-            int prevSl = m_hoveredSlider, prevMix = m_hoveredMixerIdx;
             m_rawMouseDipX = dx; m_rawMouseDipY = dy;
             m_isHovered = HitTestIsland(dx, dy);
             if (m_isHovered || wasHov || m_draggingSlider != 0 || m_drawingShotEdit || m_state == IslandState::Expanded) {
                 m_needsRepaint = true;
             }
-            (void)prevSl; (void)prevMix;
 
             m_hoveredSlider = 0;
             m_hoveredMixerIdx = -1;
@@ -17826,13 +17844,17 @@ void DynamicIslandApp::RunMessageLoop() {
 
         DWORD frameInterval = GetDesiredFrameIntervalMs();
         if (frameInterval == 0) {
-            DWORD tBefore = GetTickCount();
+            LARGE_INTEGER tBefore = {}, tAfter = {};
+            QueryPerformanceCounter(&tBefore);
             if (FAILED(DwmFlush())) {
                 if (WaitStopMs(16)) break;
             } else {
                 // Guard against DwmFlush returning immediately when display is off or session locked
-                DWORD elapsed = GetTickCount() - tBefore;
-                if (elapsed < 4) {
+                QueryPerformanceCounter(&tAfter);
+                double elapsedMs = (m_qpcFreq.QuadPart > 0)
+                    ? (static_cast<double>(tAfter.QuadPart - tBefore.QuadPart) * 1000.0 / static_cast<double>(m_qpcFreq.QuadPart))
+                    : 16.0;
+                if (elapsedMs < 2.0) {
                     if (WaitStopMs(12)) break;
                 }
             }
@@ -17889,13 +17911,16 @@ void DynamicIslandApp::RunMessageLoop() {
                 if (nowTick - m_deviceLostRetryTick < 500) continue;
                 m_deviceLostRetryTick = nowTick;
                 ReleaseD2DResources();
-                if (InitD2DResources()) {
+                if (InitD2DResources() && RecreateBackBuffer()) {
                     m_deviceLost = false;
-                    RecreateBackBuffer();
                     RebuildAlbumArtBitmap();
                     RebuildShotBitmaps();
                 } else {
-                    Wh_Log(L"Dynamic Island: D2D recovery failed, retrying...");
+                    static DWORD s_lastLostLogTick = 0;
+                    if (nowTick - s_lastLostLogTick > 5000) {
+                        s_lastLostLogTick = nowTick;
+                        Wh_Log(L"Dynamic Island: D2D recovery failed, retrying...");
+                    }
                     continue;
                 }
             }
