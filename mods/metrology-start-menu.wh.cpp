@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Start Menu with Live Tiles (Metrology)
 // @description     Bring back the Windows 10 Start menu and make it better: Live Tiles that work for every app, showing notifications, Markdown notes, Steam game art, RSS feeds and more
-// @version         1.0.11
+// @version         1.0.12
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -97,17 +97,21 @@ readable only by you, and is removed with the mod.
 - Reads the Windows notification database, for apps' live tiles, and
   Steam's local library and play times, for Steam tiles. It sends none of
   this anywhere.
-- Goes online only for tiles that need it, and sends no credentials. Its
-  requests carry the user agent `MetrologyStartMenu/<version>`.
-  - Feeds and calendars you add, refreshed on the interval set under Live
-    tiles.
+- Goes online only for tiles that need it. Its own requests carry the user
+  agent `MetrologyStartMenu/<version>` and send no credentials.
+  - Feeds and calendars on live tiles, refreshed on the interval set under
+    Live tiles. Turning a feed or the tile's live tile off stops its
+    requests.
   - Website tiles: the page, its web app manifest and up to 8 icons, from
     any host the page names; the site's own feed is added to the tile.
-  - Pictures that feeds, apps' notifications, custom tile icons and the
-    background picture point to.
-  - Steam tiles: news from `store.steampowered.com` and art missing from
-    Steam's local cache from `shared.akamai.steamstatic.com`.
-- Network use is turned on and off per tile, under Customize tile.
+  - Custom tile icons given as a URL.
+  - Steam tiles: news from `store.steampowered.com` while Steam news is on,
+    and art missing from Steam's local cache from
+    `shared.akamai.steamstatic.com` while Show game art or Show game logo
+    is on.
+- Pictures that feeds and apps' notifications point to, and a background
+  picture given as a URL, are downloaded by Windows' XAML framework, with
+  its own user agent.
 - Saves your layout, and caches of icons and art, in this mod's folder in
   Windhawk's storage, which only your account can open, and a log file
   there only when Troubleshooting > Write a log file is on.
@@ -4826,8 +4830,10 @@ std::wstring DownloadSteamArt(uint32_t appid, wchar_t const* name) {
 
 // STEAM ART FINDER
 // Finds game `appid`'s art of each kSteamArt kind into `info` as file URIs,
-// from Steam's library cache, else from the CDN (DownloadSteamArt).
-void FindSteamArt(std::wstring const& steam, uint32_t appid, SteamInfo& info) {
+// from Steam's library cache, else with `download` from the CDN
+// (DownloadSteamArt).
+void FindSteamArt(std::wstring const& steam, uint32_t appid, SteamInfo& info,
+                  bool download) {
     auto cache = ListSteamCache(steam, appid);
     std::wstring sources;
     for (auto const& kind : kSteamArt) {
@@ -4839,7 +4845,7 @@ void FindSteamArt(std::wstring const& steam, uint32_t appid, SteamInfo& info) {
             }
         }
         wchar_t const* from = L"cache";
-        if (path.empty() && kind.cdn) {
+        if (path.empty() && kind.cdn && download) {
             path = DownloadSteamArt(appid, kind.cdn);
             from = L"cdn";
         }
@@ -4975,9 +4981,11 @@ void PruneSteamArt(std::set<std::wstring> const& keep) {
 
 // STEAM TILES READER
 // Reads the art and play stats of the Steam games among tile ids `ids`, by
-// tile id, empty without Steam, and prunes the art cache of the rest unless
-// Steam's folder is not found, when the pinned games' art is kept for later.
-std::map<std::wstring, SteamInfo> ReadSteamTiles(std::vector<std::wstring> const& ids) {
+// tile id, empty without Steam, downloading missing art only for tiles in
+// `art`, and prunes the art cache of the rest unless Steam's folder is not
+// found, when the pinned games' art is kept for later.
+std::map<std::wstring, SteamInfo> ReadSteamTiles(std::vector<std::wstring> const& ids,
+                                                 std::set<std::wstring> const& art) {
     std::map<std::wstring, SteamInfo> tiles;
     bool any = std::any_of(ids.begin(), ids.end(),
                            [](std::wstring const& id) { return SteamAppId(id) != 0; });
@@ -4992,7 +5000,7 @@ std::map<std::wstring, SteamInfo> ReadSteamTiles(std::vector<std::wstring> const
             continue;
         }
         SteamInfo& info = tiles[id];
-        FindSteamArt(steam, appid, info);
+        FindSteamArt(steam, appid, info, art.contains(id));
         info.statsRead = statsRead;
         if (auto it = stats.find(appid); it != stats.end()) {
             info.lastPlayed = it->second.lastPlayed;
@@ -8874,6 +8882,7 @@ std::shared_ptr<LiveSnapshot> g_pendingLive;
 // An app tile's id and its app's name, as RenderTiles publishes them.
 struct TileApp {
     std::wstring id, name;
+    bool art = false;  // a Steam tile showing its game art or logo
 };
 
 // Feed URLs and app tiles on the layout, published by RenderTiles.
@@ -10056,13 +10065,15 @@ void PollLiveData(LiveSnapshot& last, std::string& lastSignature,
             Log(L"[live] keeping the last %zu apps' live data", snap->apps.size());
         }
         std::vector<std::wstring> ids;
+        std::set<std::wstring> art;
         for (auto const& app : tileApps) {
             if (g_unloading) break;
             std::wstring origin = WebAppOrigin(app.id);
             if (!origin.empty()) snap->webOrigins[app.id] = origin;
             ids.push_back(app.id);
+            if (app.art) art.insert(app.id);
         }
-        snap->steam = ReadSteamTiles(ids);
+        snap->steam = ReadSteamTiles(ids, art);
     }
 
     int64_t now = UnixNow();
@@ -20706,7 +20717,7 @@ void RenderTiles() {
     g_insertGroup = -1;
     g_hoverArea = -1;
     {
-        // Every feed, even one switched off, since the menu shows its title.
+        // Only feeds a live tile shows, so a feed switched off is not requested.
         std::vector<std::wstring> urls;
         std::vector<TileApp> apps;
         auto add = [&](std::wstring const& url) {
@@ -20717,10 +20728,13 @@ void RenderTiles() {
         for (auto const& g : g_layout.groups) {
             for (auto const& t : g.tiles) {
                 if (t.id.starts_with(L"rss:")) {
-                    add(t.id.substr(4));
+                    if (t.live && (TileSources(t) & kSourceFeed)) {
+                        add(t.id.substr(4));
+                    }
                 } else if (!IsAppless(t.id)) {
                     auto name = g_names.find(t.id);
-                    apps.push_back({t.id, name == g_names.end() ? L"" : name->second});
+                    apps.push_back({t.id, name == g_names.end() ? L"" : name->second,
+                                    t.steamArt || t.steamLogo});
                     // A Steam game's news, fetched only while it would show.
                     uint32_t appid = SteamAppId(t.id);
                     if (appid && t.live && (TileSources(t) & kSourceFeed)) {
@@ -20728,7 +20742,7 @@ void RenderTiles() {
                     }
                 }
                 for (auto const& f : t.feeds) {
-                    if (!BlankSource(f.url)) add(f.url);
+                    if (t.live && f.on && !BlankSource(f.url)) add(f.url);
                 }
             }
         }
