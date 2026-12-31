@@ -2,13 +2,13 @@
 // @id              quick-settings-media-progress-bar
 // @name            Quick Settings Media Progress Bar
 // @description     Adds a modern, interactive Fluent seek bar and live timestamps to the Windows 11 Quick Settings media player card.
-// @version         1.2.12
+// @version         1.3.0
 // @author          Peter2oo1
 // @github          https://github.com/Peter2oo1
 // @include         ShellHost.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject 
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid
 // @license         GPL-3.0-only
 // ==/WindhawkMod==
 
@@ -18,12 +18,15 @@
 
 Adds a modern, interactive seek bar and live playback timestamps directly to the default Windows 11 Quick Settings (`Win + A`) media player widget.
 
-![Preview](https://i.imgur.com/DGY7Rtj.png)
+| Before | After |
+| :---: | :---: |
+| ![Media card without the mod](https://i.imgur.com/SMFHAhP.png) | ![Media card with the progress bar](https://i.imgur.com/JyDBwUf.png) |
 
-### Features
-- **Interactive Seeking & Scrubbing:** Click or drag the progress bar thumb to seek smoothly within any playing track.
-- **Mouse Wheel Scrubbing:** Hover anywhere over the progress bar and scroll the mouse wheel to seek forward or backward.
-- **Accurate Timestamps:** Displays current playback time and total track duration (or remaining time).
+## Features
+- **Interactive Seeking & Scrubbing:** Click anywhere on the progress bar or drag the thumb to seek within the playing track.
+- **Mouse Wheel Scrubbing:** Hover anywhere over the progress bar and scroll the mouse wheel to skip 5 seconds, or 30 seconds while holding Shift. Both steps are configurable.
+- **Accurate Timestamps:** Displays current playback time and total track duration. Click the right timestamp to switch between total duration and remaining time.
+- **Excluded Apps:** Hide the progress bar for the media apps you choose.
 - **Smooth Playback Sync:** Automatically syncs with Windows System Media Transport Controls (SMTC) in real time across Spotify, Microsoft Edge, Google Chrome, Apple Music, VLC, Windows Media Player, and more.
 - **Accidental Click Protection:** Interacting with the progress bar or timestamps will not trigger the underlying card button that opens the media application.
 - **Native Fluent Styling:** Seamlessly matches Windows 11 Fluent design, with optional system accent color tracking and zero clipping of the media card.
@@ -31,7 +34,11 @@ Adds a modern, interactive seek bar and live playback timestamps directly to the
 - **Zero XAML Diagnostics Conflicts:** Uses direct COM-interface symbol hooks in `ControlCenter.dll`, completely avoiding XAML Diagnostics. Fully compatible with Windows 11 Taskbar Styler, Notification Center Styler, and File Explorer Styler.
 - **Auto-Restoring:** Cleanly restores the native media player card when the mod is disabled or unloaded.
 
-### Credits
+## Compatibility
+- Tested on Windows 11 26H2. Versions before 24H2 host Quick Settings in a different process (`ShellExperienceHost.exe`), where the mod is not tested.
+- [Refined Quick Settings, Sound & Separate Tray Icons](https://windhawk.net/mods/refined-quick-settings-and-sound) hides the media card by default since version 1.0.0. Turn off its **Hide the media widget** setting to use both mods together.
+
+## Credits
 - ControlCenter discovery logic adapted with appreciation from [Refined Quick Settings and Sound](https://windhawk.net/mods/refined-quick-settings-and-sound) by [HeyOkay](https://github.com/HeyOkay).
 */
 // ==/WindhawkModReadme==
@@ -55,21 +62,28 @@ Adds a modern, interactive seek bar and live playback timestamps directly to the
   $description: Show current time and total duration next to the progress bar.
 - remainingTime: false
   $name: Show Remaining Time
-  $description: Display remaining time (e.g. -2:45) instead of total duration on the right side.
+  $description: Display remaining time (e.g. -2:45) instead of total duration on the right side. You can also click the time itself to switch.
 - accentColorTrack: true
   $name: Use System Accent Color
   $description: Color the played portion of the progress bar with your Windows accent color.
 - seekStepSeconds: 5
   $name: Mouse Wheel Seek Step (seconds)
   $description: Number of seconds to jump per mouse wheel scroll notch.
+- seekStepLargeSeconds: 30
+  $name: Shift + Mouse Wheel Seek Step (seconds)
+  $description: Number of seconds to jump per scroll notch while holding Shift.
+- excludedApps: [""]
+  $name: Excluded Apps
+  $description: Media apps to hide the progress bar for, one per row. Part of the app's name is enough, e.g. Spotify.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
-#include <unknwn.h>
 #ifdef GetCurrentTime
 #undef GetCurrentTime
 #endif
+
+#include <shlobj.h>
 
 #include <windhawk_api.h>
 #include <windhawk_utils.h>
@@ -80,6 +94,7 @@ Adds a modern, interactive seek bar and live playback timestamps directly to the
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -106,6 +121,7 @@ void RefreshCurrentMediaSession();
 void UpdateProgressFromMedia();
 void StartTimer();
 void SeekTo(double positionSeconds);
+wux::FrameworkElement FindChildByName(wux::DependencyObject const& parent, std::wstring_view name);
 
 enum class ProgressBarPosition {
     BelowButtons,
@@ -117,27 +133,46 @@ struct Settings {
     int verticalOffsetAbove{33};
     int verticalOffsetBelow{-12};
     bool showTimestamps{true};
-    bool remainingTime{false};
+    bool remainingTime{false};         // What is shown now.
+    bool remainingTimeSetting{false};  // What the Windhawk setting says.
     bool accentColorTrack{true};
     int seekStepSeconds{5};
+    int seekStepLargeSeconds{30};
+    std::vector<std::wstring> excludedApps;
 } g_settings;
 
 void LoadSettings() {
-    PCWSTR positionStr = Wh_GetStringSetting(L"position");
-    if (positionStr && wcscmp(positionStr, L"belowButtons") == 0) {
-        g_settings.progressBarPosition = ProgressBarPosition::BelowButtons;
-    } else {
-        g_settings.progressBarPosition = ProgressBarPosition::AboveButtons;
-    }
-    Wh_FreeStringSetting(positionStr);
+    auto position = WindhawkUtils::StringSetting::make(L"position");
+    g_settings.progressBarPosition = wcscmp(position.get(), L"belowButtons") == 0
+                                         ? ProgressBarPosition::BelowButtons
+                                         : ProgressBarPosition::AboveButtons;
 
     g_settings.verticalOffsetAbove = Wh_GetIntSetting(L"verticalOffsetAbove");
     g_settings.verticalOffsetBelow = Wh_GetIntSetting(L"verticalOffsetBelow");
     g_settings.showTimestamps = Wh_GetIntSetting(L"showTimestamps") != 0;
-    g_settings.remainingTime = Wh_GetIntSetting(L"remainingTime") != 0;
+    g_settings.remainingTimeSetting = Wh_GetIntSetting(L"remainingTime") != 0;
+    g_settings.remainingTime = g_settings.remainingTimeSetting;
+    // A choice made by clicking the time holds until the setting itself is changed.
+    if (Wh_GetIntValue(L"clickedOverSetting", -1) == (int)g_settings.remainingTimeSetting) {
+        g_settings.remainingTime = !g_settings.remainingTimeSetting;
+    }
     g_settings.accentColorTrack = Wh_GetIntSetting(L"accentColorTrack") != 0;
     g_settings.seekStepSeconds = Wh_GetIntSetting(L"seekStepSeconds");
     if (g_settings.seekStepSeconds <= 0) g_settings.seekStepSeconds = 5;
+    g_settings.seekStepLargeSeconds = Wh_GetIntSetting(L"seekStepLargeSeconds");
+    if (g_settings.seekStepLargeSeconds <= 0) g_settings.seekStepLargeSeconds = 30;
+
+    g_settings.excludedApps.clear();
+    for (int i = 0;; i++) {
+        auto item = WindhawkUtils::StringSetting::make(L"excludedApps[%d]", i);
+        std::wstring name = item.get();
+        if (name.empty()) break;
+        // Apps are matched by name, which has no extension.
+        if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".exe") == 0) {
+            name.resize(name.size() - 4);
+        }
+        g_settings.excludedApps.push_back(std::move(name));
+    }
 }
 
 // Media Session and UI State
@@ -151,9 +186,210 @@ winrt::event_token g_sessionToken{};
 [[clang::no_destroy]] wux::DispatcherTimer g_updateTimer{nullptr};
 bool g_isUserScrubbing = false;
 bool g_isInternalValueUpdate = false;
-double g_currentDurationSeconds = 0.0;
-std::chrono::steady_clock::time_point g_lastSeekTime{};
-double g_targetSeekPosition = -1.0;
+
+// One reading of the session's timeline, in seconds.
+struct PlaybackSample {
+    double position = 0.0;
+    double duration = 0.0;
+    double age = 0.0;       // Time since the player published it, 0 if unknown.
+    int64_t timestamp = 0;  // LastUpdatedTime, 0 if the player never sets it.
+    double rate = 1.0;
+    bool playing = false;
+};
+
+// Tracks the playhead between timeline updates.
+//
+// Players publish their position rarely (browsers often only on play, pause and
+// seek), and not always correctly: after a seek some still publish the old
+// position once, and Firefox-based browsers can briefly publish an empty
+// timeline. So the clock runs on its own, and only a new and plausible sample
+// moves it.
+struct PlaybackClock {
+    static constexpr double kTolerance = 2.0;
+    static constexpr double kSeekSettleTime = 3.0;
+    static constexpr double kEmptyTimelineGrace = 3.0;
+
+    double duration = 0.0;
+    double rate = 1.0;
+    bool playing = false;
+
+    double base = 0.0;  // Position at baseTime.
+    double baseTime = 0.0;
+    bool hasSample = false;
+    int64_t lastTimestamp = 0;
+    double lastPosition = 0.0;
+    double lastValidTime = 0.0;
+
+    bool seekPending = false;
+    double seekTime = 0.0;
+    double preSeekPosition = 0.0;
+    bool seekArrived = false;  // The player has reported the target at least once.
+    bool hasHeld = false;      // A sample is waiting for the seek to settle.
+    double heldPosition = 0.0;
+
+    double Position(double now) const {
+        double position = base;
+        if (playing) position += (now - baseTime) * rate;
+        return std::clamp(position, 0.0, duration);
+    }
+
+    void Seek(double target, double now) {
+        // In a burst of wheel steps, keep tracking where the player was before the first one.
+        if (!seekPending || seekArrived) {
+            preSeekPosition = Position(now);
+        } else if (playing) {
+            preSeekPosition += (now - seekTime) * rate;
+        }
+        seekPending = true;
+        seekArrived = false;
+        hasHeld = false;
+        seekTime = now;
+        base = std::clamp(target, 0.0, duration);
+        baseTime = now;
+    }
+
+    // The player refused the seek: take whatever it reports next.
+    void CancelSeek() {
+        seekPending = false;
+        hasHeld = false;
+        hasSample = false;
+    }
+
+    void Update(PlaybackSample const& sample, double now) {
+        // Settle the time that passed under the previous state before changing it.
+        if (hasHeld && playing) heldPosition += (now - baseTime) * rate;
+        base = Position(now);
+        baseTime = now;
+        playing = sample.playing;
+        rate = sample.rate;
+
+        if (sample.duration <= 0.0) {
+            // Often just a gap while seeking or switching videos.
+            if (hasSample && now - lastValidTime < kEmptyTimelineGrace) return;
+            *this = {};
+            playing = sample.playing;
+            return;
+        }
+        lastValidTime = now;
+
+        bool newTrack = !hasSample || std::abs(sample.duration - duration) > 1.0;
+        bool newSample = sample.timestamp != 0 ? sample.timestamp != lastTimestamp
+                                               : sample.position != lastPosition;
+        duration = sample.duration;
+        lastTimestamp = sample.timestamp;
+        lastPosition = sample.position;
+        hasSample = true;
+
+        // Once a seek has settled, take the last position reported meanwhile.
+        if (seekPending && now - seekTime >= kSeekSettleTime) {
+            seekPending = false;
+            if (hasHeld) base = std::clamp(heldPosition, 0.0, duration);
+            hasHeld = false;
+        }
+
+        if (!newTrack && !newSample) return;
+
+        double reported = sample.position;
+        if (playing && sample.age > 0.0) {
+            double aged = sample.position + sample.age * rate;
+            // An age that leads past the end includes time spent paused. Clamping it
+            // would park the bar at the end until the next update.
+            if (aged <= duration + 1.0) reported = aged;
+        }
+
+        // While a seek settles, the bar stays on its target. Some players (Spotify)
+        // report every step of a wheel burst late, or go back and forth, which would
+        // make the thumb jump around.
+        if (!newTrack && seekPending) {
+            double withoutSeek = preSeekPosition + (playing ? (now - seekTime) * rate : 0.0);
+            bool arrived = std::abs(reported - base) <= kTolerance;
+            bool stale = std::abs(reported - withoutSeek) <= kTolerance;
+            bool zeroed = sample.position < 0.5;
+            if (arrived) seekArrived = true;
+            // Before the target was reported, an old or empty position means nothing.
+            hasHeld = seekArrived || (!stale && !zeroed);
+            heldPosition = reported;
+            Wh_Log(L"Timeline while seeking: reported %.2f, bar %.2f", reported, base);
+            return;
+        }
+
+        hasHeld = false;
+        seekPending = false;
+        base = std::clamp(reported, 0.0, duration);
+    }
+};
+
+PlaybackClock g_clock;
+
+// Adds up wheel movement into whole notches. High-resolution wheels and touchpads
+// report one notch as several small deltas.
+struct WheelAccumulator {
+    static constexpr double kMaxGap = 1.0;  // Older leftovers are dropped.
+
+    int pending = 0;
+    double lastTime = 0.0;
+
+    // Returns the number of full notches reached, negative when scrolling down.
+    int Add(int delta, double now) {
+        if (now - lastTime > kMaxGap || (pending > 0) != (delta > 0)) pending = 0;
+        lastTime = now;
+        pending += delta;
+        int notches = pending / WHEEL_DELTA;
+        pending %= WHEEL_DELTA;
+        return notches;
+    }
+};
+
+WheelAccumulator g_wheel;
+winrt::hstring g_sessionAppId;
+bool g_sessionExcluded = false;
+
+// The app's name as shown in the Start menu. Empty if it isn't listed there.
+std::wstring GetAppDisplayName(winrt::hstring const& appId) {
+    std::wstring name;
+    winrt::com_ptr<IShellItem> item;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, KF_FLAG_DONT_VERIFY,
+                                            appId.c_str(), IID_PPV_ARGS(item.put())))) {
+        PWSTR buffer = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &buffer))) {
+            name = buffer;
+            CoTaskMemFree(buffer);
+        }
+    }
+    return name;
+}
+
+// Some apps identify themselves with a hash (Firefox and Zen do), so the display
+// name is checked as well.
+void UpdateSessionExcluded() {
+    g_sessionExcluded = false;
+    if (g_sessionAppId.empty() || g_settings.excludedApps.empty()) return;
+
+    std::wstring displayName = GetAppDisplayName(g_sessionAppId);
+    for (auto const& excluded : g_settings.excludedApps) {
+        for (PCWSTR name : {g_sessionAppId.c_str(), displayName.c_str()}) {
+            if (FindStringOrdinal(FIND_FROMSTART, name, -1, excluded.c_str(), -1, TRUE) >= 0) {
+                g_sessionExcluded = true;
+            }
+        }
+    }
+    Wh_Log(L"Media app %s (%s) excluded: %d", g_sessionAppId.c_str(), displayName.c_str(),
+           g_sessionExcluded);
+}
+double g_timelineStartSeconds = 0.0;
+[[clang::no_destroy]] winrt::Windows::Foundation::IAsyncOperation<bool> g_seekOp{nullptr};
+
+// The timer survives this many ticks (250 ms each) of "hidden" or "not playing".
+// The flyout reports itself hidden while it is still opening, which can take a
+// while right after sign-in, and players stop for a moment between two videos.
+constexpr int kMaxHiddenTicks = 20;
+constexpr int kMaxIdleTicks = 40;
+int g_hiddenTicks = 0;
+int g_idleTicks = 0;
+
+double SteadySeconds() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 winrt::weak_ref<wux::FrameworkElement> g_weakMtc{nullptr};
 winrt::weak_ref<wux::Controls::Grid> g_attachedProgressGrid{nullptr};
@@ -162,6 +398,18 @@ winrt::weak_ref<wux::Controls::TextBlock> g_attachedElapsedText{nullptr};
 winrt::weak_ref<wux::Controls::TextBlock> g_attachedTotalText{nullptr};
 winrt::weak_ref<wux::FrameworkElement> g_weakRoot{nullptr};
 winrt::Windows::System::DispatcherQueue g_uiDispatcherQueue{nullptr};
+
+// Guards g_uiDispatcherQueue, and orders background callbacks against unloading:
+// whatever is queued through RunOnUiThread is queued before the teardown.
+std::mutex g_queueMutex;
+
+bool RunOnUiThread(winrt::Windows::System::DispatcherQueueHandler const& handler,
+                   winrt::Windows::System::DispatcherQueuePriority priority =
+                       winrt::Windows::System::DispatcherQueuePriority::Normal) {
+    std::lock_guard<std::mutex> lock(g_queueMutex);
+    if (g_unloading || !g_uiDispatcherQueue) return false;
+    return g_uiDispatcherQueue.TryEnqueue(priority, handler);
+}
 
 std::wstring FormatTime(double totalSeconds) {
     if (totalSeconds < 0.0) totalSeconds = 0.0;
@@ -179,6 +427,51 @@ std::wstring FormatTime(double totalSeconds) {
     return std::wstring(buf);
 }
 
+// Looks the labels up again, starting from the bar. Their weak references can
+// expire while the labels are still on screen, which used to freeze the time.
+void FindTimestamps(wux::Controls::TextBlock& elapsed, wux::Controls::TextBlock& total) {
+    try {
+        auto slider = g_attachedSlider.get();
+        if (!slider) return;
+        auto grid = wux::Media::VisualTreeHelper::GetParent(slider);
+        elapsed = FindChildByName(grid, L"WindhawkMediaElapsedText").try_as<wux::Controls::TextBlock>();
+        total = FindChildByName(grid, L"WindhawkMediaTotalText").try_as<wux::Controls::TextBlock>();
+        if (elapsed) g_attachedElapsedText = winrt::make_weak(elapsed);
+        if (total) g_attachedTotalText = winrt::make_weak(total);
+
+        // This may run on every tick, so log only some of the calls.
+        static int count = 0;
+        if (count++ % 100 == 0) {
+            Wh_Log(L"Time labels lost, looked up again: elapsed %d, total %d (lookup %d)",
+                   elapsed != nullptr, total != nullptr, count);
+        }
+    } catch (...) {
+        Wh_Log(L"FindTimestamps exception");
+    }
+}
+
+// Writes both labels for the given position. Used by playback, scrubbing and the wheel.
+void UpdateTimestamps(double positionSeconds) {
+    auto elapsed = g_attachedElapsedText.get();
+    auto total = g_attachedTotalText.get();
+    if (!elapsed || !total) FindTimestamps(elapsed, total);
+    if (!elapsed || !total) return;
+
+    if (g_clock.duration <= 0.0) {
+        elapsed.Text(L"0:00");
+        total.Text(L"0:00");
+        return;
+    }
+
+    elapsed.Text(FormatTime(positionSeconds));
+    if (g_settings.remainingTime) {
+        double rem = (std::max)(0.0, g_clock.duration - positionSeconds);
+        total.Text(L"-" + FormatTime(rem));
+    } else {
+        total.Text(FormatTime(g_clock.duration));
+    }
+}
+
 void SeekTo(double positionSeconds) {
     if (g_unloading || !g_currentSession) {
         Wh_Log(L"SeekTo: session is null or mod unloading");
@@ -186,19 +479,15 @@ void SeekTo(double positionSeconds) {
     }
 
     try {
-        if (g_currentDurationSeconds > 0.0) {
-            positionSeconds = std::clamp(positionSeconds, 0.0, g_currentDurationSeconds);
-        } else if (positionSeconds < 0.0) {
-            positionSeconds = 0.0;
-        }
-
-        int64_t ticks = static_cast<int64_t>(positionSeconds * 10'000'000.0);
-        g_lastSeekTime = std::chrono::steady_clock::now();
-        g_targetSeekPosition = positionSeconds;
+        if (g_clock.duration <= 0.0) return;
+        positionSeconds = std::clamp(positionSeconds, 0.0, g_clock.duration);
+        int64_t ticks = static_cast<int64_t>((g_timelineStartSeconds + positionSeconds) * 10'000'000.0);
+        g_clock.Seek(positionSeconds, SteadySeconds());
 
         Wh_Log(L"SeekTo: Requesting seek to %.2f seconds (%lld ticks)", positionSeconds, ticks);
 
-        g_currentSession.TryChangePlaybackPositionAsync(ticks);
+        // No completion handler, which could outlive the mod: ReadPlayback polls the result.
+        g_seekOp = g_currentSession.TryChangePlaybackPositionAsync(ticks);
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"SeekTo: HRESULT error 0x%08X: %ls", (uint32_t)ex.code(), ex.message().c_str());
     } catch (...) {
@@ -206,108 +495,120 @@ void SeekTo(double positionSeconds) {
     }
 }
 
-void UpdateProgressFromMedia() {
-    if (g_unloading || g_isUserScrubbing) return;
-
-    auto slider = g_attachedSlider.get();
-    auto elapsed = g_attachedElapsedText.get();
-    auto total = g_attachedTotalText.get();
-    if (!slider || !elapsed || !total) return;
-
+// Feeds the session's current state into g_clock.
+static void ReadPlayback() {
     if (!g_currentSession) {
-        g_isInternalValueUpdate = true;
-        slider.Value(0);
-        g_isInternalValueUpdate = false;
-        elapsed.Text(L"0:00");
-        total.Text(L"0:00");
+        g_clock = {};
         return;
     }
 
     try {
-        auto timeline = g_currentSession.GetTimelineProperties();
-        if (timeline) {
-            auto endTicks = timeline.EndTime().count();
-            auto posTicks = timeline.Position().count();
-            auto lastUpdated = timeline.LastUpdatedTime();
-
-            double durationSec = static_cast<double>(endTicks) / 10'000'000.0;
-            double positionSec = static_cast<double>(posTicks) / 10'000'000.0;
-
-            auto playbackInfo = g_currentSession.GetPlaybackInfo();
-            if (playbackInfo &&
-                playbackInfo.PlaybackStatus() == wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
-                auto now = winrt::clock::now();
-                auto diff = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastUpdated).count();
-                if (diff > 0 && lastUpdated.time_since_epoch().count() > 0) {
-                    positionSec += static_cast<double>(diff) / 1000.0;
-                }
-            }
-
-            if (positionSec > durationSec) positionSec = durationSec;
-            if (positionSec < 0.0) positionSec = 0.0;
-
-            g_currentDurationSeconds = durationSec;
-
-            // Post-seek grace period: protect the user-selected seek position from being overwritten
-            // by stale SMTC timeline data while the media player processes the asynchronous seek request
-            if (g_targetSeekPosition >= 0.0) {
-                auto nowSteady = std::chrono::steady_clock::now();
-                auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(nowSteady - g_lastSeekTime).count();
-                if (elapsedMs < 1500) {
-                    // If the player's timeline has updated and caught up to within 2 seconds of our target,
-                    // release the grace period and resume normal live tracking
-                    if (std::abs(positionSec - g_targetSeekPosition) < 2.0) {
-                        g_targetSeekPosition = -1.0;
-                    } else {
-                        // Player hasn't caught up yet: keep user's seek position and skip overwrite
-                        return;
-                    }
-                } else {
-                    // Grace period expired (1.5 seconds)
-                    g_targetSeekPosition = -1.0;
-                }
-            }
-
-            if (durationSec > 0.0) {
-                slider.Maximum(durationSec);
-                g_isInternalValueUpdate = true;
-                slider.Value(positionSec);
-                g_isInternalValueUpdate = false;
-
-                elapsed.Text(FormatTime(positionSec));
-                if (g_settings.remainingTime) {
-                    double rem = (std::max)(0.0, durationSec - positionSec);
-                    total.Text(L"-" + FormatTime(rem));
-                } else {
-                    total.Text(FormatTime(durationSec));
-                }
-            } else {
-                g_isInternalValueUpdate = true;
-                slider.Value(0);
-                g_isInternalValueUpdate = false;
-                elapsed.Text(L"0:00");
-                total.Text(L"0:00");
+        if (g_seekOp && g_seekOp.Status() != winrt::Windows::Foundation::AsyncStatus::Started) {
+            bool accepted = g_seekOp.Status() == winrt::Windows::Foundation::AsyncStatus::Completed &&
+                            g_seekOp.GetResults();
+            g_seekOp = nullptr;
+            if (!accepted) {
+                Wh_Log(L"The media app refused the seek");
+                g_clock.CancelSeek();
             }
         }
     } catch (...) {
+        g_seekOp = nullptr;
+        g_clock.CancelSeek();
+    }
+
+    try {
+        PlaybackSample sample;
+        if (auto info = g_currentSession.GetPlaybackInfo()) {
+            sample.playing = info.PlaybackStatus() ==
+                wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+            if (auto rate = info.PlaybackRate(); rate && rate.Value() > 0.0) {
+                sample.rate = rate.Value();
+            }
+        }
+        if (auto timeline = g_currentSession.GetTimelineProperties()) {
+            using Seconds = std::chrono::duration<double>;
+            double start = Seconds(timeline.StartTime()).count();
+            sample.duration = Seconds(timeline.EndTime()).count() - start;
+            sample.position = Seconds(timeline.Position()).count() - start;
+
+            auto lastUpdated = timeline.LastUpdatedTime();
+            sample.timestamp = lastUpdated.time_since_epoch().count();
+            if (sample.timestamp > 0) {
+                sample.age = Seconds(winrt::clock::now() - lastUpdated).count();
+            } else {
+                sample.timestamp = 0;
+            }
+            if (sample.duration > 0.0) g_timelineStartSeconds = start;
+        }
+        g_clock.Update(sample, SteadySeconds());
+    } catch (...) {
+        Wh_Log(L"ReadPlayback exception");
+    }
+}
+
+void UpdateProgressFromMedia() {
+    if (g_unloading) return;
+    ReadPlayback();
+    if (g_isUserScrubbing) return;
+
+    auto slider = g_attachedSlider.get();
+    if (!slider) return;
+
+    try {
+        if (auto grid = g_attachedProgressGrid.get()) {
+            auto visibility = g_sessionExcluded ? wux::Visibility::Collapsed : wux::Visibility::Visible;
+            if (grid.Visibility() != visibility) grid.Visibility(visibility);
+        }
+        if (g_sessionExcluded) return;
+
+        double position = g_clock.Position(SteadySeconds());
+        g_isInternalValueUpdate = true;
+        if (g_clock.duration > 0.0) slider.Maximum(g_clock.duration);
+        slider.Value(position);
+        g_isInternalValueUpdate = false;
+        UpdateTimestamps(position);
+    } catch (...) {
+        g_isInternalValueUpdate = false;
         Wh_Log(L"UpdateProgressFromMedia exception");
     }
 }
 
-static bool IsSessionPlaying() {
+// Switches the right label between total duration and remaining time, and remembers it.
+void ToggleRemainingTime() {
+    g_settings.remainingTime = !g_settings.remainingTime;
+    if (g_settings.remainingTime != g_settings.remainingTimeSetting) {
+        Wh_SetIntValue(L"clickedOverSetting", g_settings.remainingTimeSetting);
+    } else {
+        Wh_DeleteValue(L"clickedOverSetting");
+    }
+    if (!g_isUserScrubbing) UpdateTimestamps(g_clock.Position(SteadySeconds()));
+}
+
+// Ends a click or drag and sends the selected position to the player, once.
+void CommitScrub(wux::Controls::Slider const& slider) {
+    if (!slider || !g_isUserScrubbing) return;
+    g_isUserScrubbing = false;
+    double target = slider.Value();
+    Wh_Log(L"CommitScrub: Committing seek to %.2f seconds", target);
+    SeekTo(target);
+}
+
+// Whether the flyout is on screen. Assumes it is when XAML can't tell.
+static bool IsFlyoutVisible() {
     try {
-        if (g_currentSession) {
-            auto info = g_currentSession.GetPlaybackInfo();
-            return info && info.PlaybackStatus() ==
-                wmc::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+        if (auto slider = g_attachedSlider.get()) {
+            if (auto xamlRoot = slider.XamlRoot()) return xamlRoot.IsHostVisible();
         }
     } catch (...) {}
-    return false;
+    return true;
 }
 
 void StartTimer() {
     if (g_unloading) return;
     if (!g_sessionManager) InitSessionManager();
+    g_hiddenTicks = 0;
+    g_idleTicks = 0;
 
     if (!g_updateTimer) {
         try {
@@ -316,22 +617,21 @@ void StartTimer() {
 
             auto onTick = [](winrt::Windows::Foundation::IInspectable const&,
                              winrt::Windows::Foundation::IInspectable const&) {
+                // Retries when the media service wasn't ready yet, e.g. right after sign-in.
+                if (!g_sessionManager) InitSessionManager();
                 UpdateProgressFromMedia();
 
-                bool hidden = false;
-                try {
-                    if (auto slider = g_attachedSlider.get()) {
-                        if (auto xamlRoot = slider.XamlRoot()) {
-                            hidden = !xamlRoot.IsHostVisible();
-                        }
-                    }
-                } catch (...) {}
+                g_hiddenTicks = IsFlyoutVisible() ? 0 : g_hiddenTicks + 1;
+                g_idleTicks = g_clock.playing && !g_sessionExcluded ? 0 : g_idleTicks + 1;
 
-                // Nothing to animate while paused/stopped or while the flyout
-                // is hidden. Playback events and the next OnGotFocus restart it.
-                if ((hidden || !IsSessionPlaying()) && g_updateTimer) {
+                // Nothing to animate while the flyout is hidden or playback is
+                // stopped. Playback events and the next OnGotFocus restart it.
+                bool hidden = g_hiddenTicks >= kMaxHiddenTicks;
+                if ((hidden || g_idleTicks >= kMaxIdleTicks) && g_updateTimer) {
                     if (hidden) {
                         Wh_Log(L"Timer: flyout hidden, stopping");
+                        // A drag cut short by the flyout closing never gets its release event.
+                        g_isUserScrubbing = false;
                     }
                     try {
                         g_updateTimer.Stop();
@@ -353,18 +653,13 @@ void StartTimer() {
 void OnMediaStateChanged() {
     if (g_unloading) return;
     UpdateProgressFromMedia();
-    if (g_attachedSlider.get() && IsSessionPlaying()) {
+    if (g_attachedSlider.get() && g_clock.playing && !g_sessionExcluded && IsFlyoutVisible()) {
         StartTimer();
     }
 }
 
 void PostMediaStateChanged() {
-    if (g_uiDispatcherQueue) {
-        auto task = []() {
-            OnMediaStateChanged();
-        };
-        g_uiDispatcherQueue.TryEnqueue(task);
-    }
+    RunOnUiThread([]() { OnMediaStateChanged(); });
 }
 
 void RefreshCurrentMediaSession() {
@@ -386,6 +681,16 @@ void RefreshCurrentMediaSession() {
                 g_playbackToken = {};
             }
 
+            // Windows may hand out a new object for the same app. Keep the clock then, as
+            // this also runs on focus changes, including the one from clicking the slider.
+            winrt::hstring appId = session ? session.SourceAppUserModelId() : winrt::hstring{};
+            if (appId != g_sessionAppId) {
+                Wh_Log(L"Media app: %s", appId.c_str());
+                g_sessionAppId = appId;
+                g_clock = {};
+                g_seekOp = nullptr;
+                UpdateSessionExcluded();
+            }
             g_currentSession = session;
 
             if (g_currentSession) {
@@ -442,8 +747,8 @@ void InitSessionManager() {
             if (!g_unloading && status == winrt::Windows::Foundation::AsyncStatus::Completed) {
                 try {
                     auto manager = asyncInfo.GetResults();
-                    if (manager && g_uiDispatcherQueue) {
-                        handedOff = g_uiDispatcherQueue.TryEnqueue([manager]() {
+                    if (manager) {
+                        handedOff = RunOnUiThread([manager]() {
                             g_sessionManagerInitializing = false;
                             if (g_unloading || g_sessionManager) return;
 
@@ -451,11 +756,7 @@ void InitSessionManager() {
 
                             auto onSessionChanged = [](auto const&, auto const&) {
                                 // Also a background thread: just forward to the UI thread.
-                                if (g_uiDispatcherQueue) {
-                                    g_uiDispatcherQueue.TryEnqueue([]() {
-                                        RefreshCurrentMediaSession();
-                                    });
-                                }
+                                RunOnUiThread([]() { RefreshCurrentMediaSession(); });
                             };
                             g_sessionToken = g_sessionManager.CurrentSessionChanged(onSessionChanged);
 
@@ -575,6 +876,26 @@ wux::Controls::Slider FindNativeSlider(wux::DependencyObject const& parent) {
     return nullptr;
 }
 
+// Overlays added so far. The shell can keep more than one media card alive.
+[[clang::no_destroy]] std::vector<winrt::weak_ref<wux::Controls::Grid>> g_overlays;
+
+// Makes the given overlay the one that gets updated.
+void BindOverlay(wux::Controls::Grid const& grid) {
+    g_attachedProgressGrid = winrt::make_weak(grid);
+    g_attachedSlider = nullptr;
+    g_attachedElapsedText = nullptr;
+    g_attachedTotalText = nullptr;
+    if (auto slider = FindChildByName(grid, L"WindhawkMediaProgressSlider").try_as<wux::Controls::Slider>()) {
+        g_attachedSlider = winrt::make_weak(slider);
+    }
+    if (auto text = FindChildByName(grid, L"WindhawkMediaElapsedText").try_as<wux::Controls::TextBlock>()) {
+        g_attachedElapsedText = winrt::make_weak(text);
+    }
+    if (auto text = FindChildByName(grid, L"WindhawkMediaTotalText").try_as<wux::Controls::TextBlock>()) {
+        g_attachedTotalText = winrt::make_weak(text);
+    }
+}
+
 void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
     if (g_unloading || !mtc) return;
     if (!g_sessionManager) InitSessionManager();
@@ -582,6 +903,10 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
     try {
         auto existing = FindChildByName(mtc, L"WindhawkMediaProgressBarGrid");
         if (existing) {
+            // Quick Settings may have gone back to a card it created earlier.
+            if (existing != g_attachedProgressGrid.get()) {
+                BindOverlay(existing.as<wux::Controls::Grid>());
+            }
             RefreshCurrentMediaSession();
             StartTimer();
             return;
@@ -767,14 +1092,10 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
                         g_isUserScrubbing = true;
                     });
 
-                    thumb.DragCompleted([slider](winrt::Windows::Foundation::IInspectable const&, wux::Controls::Primitives::DragCompletedEventArgs const&) {
+                    // Weak: the slider owns the thumb, so a strong capture would be a cycle.
+                    thumb.DragCompleted([weakSlider = winrt::make_weak(slider)](winrt::Windows::Foundation::IInspectable const&, wux::Controls::Primitives::DragCompletedEventArgs const&) {
                         Wh_Log(L"HorizontalThumb: DragCompleted");
-                        if (g_isUserScrubbing) {
-                            g_isUserScrubbing = false;
-                            double target = slider.Value();
-                            Wh_Log(L"HorizontalThumb: Committing seek to %.2f seconds", target);
-                            SeekTo(target);
-                        }
+                        CommitScrub(weakSlider.get());
                     });
                 }
 
@@ -863,20 +1184,21 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
         // so the progress bar track cuts directly through the vertical center of the digits.
         totalText.Margin(wux::Thickness{4, 3.3, 0, 0});
         totalText.Opacity(0.75);
+        // A transparent, full-height border, so that the click target isn't just the digits
+        wux::Controls::Border totalHost;
+        totalHost.Background(wux::Media::SolidColorBrush{winrt::Windows::UI::Colors::Transparent()});
+        totalHost.Child(totalText);
         if (!g_settings.showTimestamps) {
-            totalText.Visibility(wux::Visibility::Collapsed);
+            totalHost.Visibility(wux::Visibility::Collapsed);
         }
-        wux::Controls::Grid::SetColumn(totalText, 2);
-        progressGrid.Children().Append(totalText);
-
-    auto commitSeek = [progressSlider]() {
-        if (g_isUserScrubbing) {
-            g_isUserScrubbing = false;
-            double target = progressSlider.Value();
-            Wh_Log(L"commitSeek: Committing seek to %.2f seconds", target);
-            SeekTo(target);
-        }
-    };
+        totalHost.PointerPressed([](auto const&, wux::Input::PointerRoutedEventArgs const& e) {
+            e.Handled(true);
+            if (e.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) {
+                ToggleRemainingTime();
+            }
+        });
+        wux::Controls::Grid::SetColumn(totalHost, 2);
+        progressGrid.Children().Append(totalHost);
 
     // Listen to PointerPressed to detect scrubbing and track clicks.
     // CRITICAL: DO NOT mark e.Handled(true)! WinUI Slider and Thumb MUST receive PointerPressed
@@ -886,104 +1208,61 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
         g_isUserScrubbing = true;
     });
 
-    auto releasedHandler = wux::Input::PointerEventHandler([commitSeek](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const&) {
-        Wh_Log(L"progressSlider: PointerReleased");
-        commitSeek();
+    // Released, capture lost and canceled all end the gesture. Only the first one commits.
+    auto endedHandler = wux::Input::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const& sender, wux::Input::PointerRoutedEventArgs const&) {
+        CommitScrub(sender.try_as<wux::Controls::Slider>());
     });
 
-    auto captureLostHandler = wux::Input::PointerEventHandler([commitSeek](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const&) {
-        Wh_Log(L"progressSlider: PointerCaptureLost");
-        commitSeek();
-    });
+    // The Slider marks these events as handled, so handledEventsToo is needed to see them.
+    // AddHandler takes a boxed delegate: a delegate itself is not an IInspectable, and
+    // .as<IInspectable>() on it throws E_NOINTERFACE.
+    auto boxedEndedHandler = winrt::box_value(endedHandler);
+    progressSlider.AddHandler(wux::UIElement::PointerPressedEvent(), winrt::box_value(pressedHandler), true);
+    progressSlider.AddHandler(wux::UIElement::PointerReleasedEvent(), boxedEndedHandler, true);
+    progressSlider.AddHandler(wux::UIElement::PointerCaptureLostEvent(), boxedEndedHandler, true);
+    progressSlider.AddHandler(wux::UIElement::PointerCanceledEvent(), boxedEndedHandler, true);
 
-    try {
-        progressSlider.AddHandler(
-            wux::UIElement::PointerPressedEvent(),
-            pressedHandler.as<winrt::Windows::Foundation::IInspectable>(),
-            true);
-        progressSlider.AddHandler(
-            wux::UIElement::PointerReleasedEvent(),
-            releasedHandler.as<winrt::Windows::Foundation::IInspectable>(),
-            true);
-        progressSlider.AddHandler(
-            wux::UIElement::PointerCaptureLostEvent(),
-            captureLostHandler.as<winrt::Windows::Foundation::IInspectable>(),
-            true);
-    } catch (...) {
-        Wh_Log(L"progressSlider: AddHandler fallback");
-        progressSlider.PointerPressed([](auto const&, wux::Input::PointerRoutedEventArgs const&) {
-            g_isUserScrubbing = true;
-        });
-        progressSlider.PointerReleased([commitSeek](auto const&, wux::Input::PointerRoutedEventArgs const&) {
-            commitSeek();
-        });
-        progressSlider.PointerCaptureLost([commitSeek](auto const&, wux::Input::PointerRoutedEventArgs const&) {
-            commitSeek();
-        });
-    }
-
-    progressSlider.ValueChanged([elapsedText, totalText](winrt::Windows::Foundation::IInspectable const&, wux::Controls::Primitives::RangeBaseValueChangedEventArgs const& e) {
+    progressSlider.ValueChanged([](winrt::Windows::Foundation::IInspectable const&, wux::Controls::Primitives::RangeBaseValueChangedEventArgs const& e) {
         if (g_isInternalValueUpdate) return;
-
-        double val = e.NewValue();
-        elapsedText.Text(FormatTime(val));
-        if (g_settings.remainingTime) {
-            double rem = (std::max)(0.0, g_currentDurationSeconds - val);
-            totalText.Text(L"-" + FormatTime(rem));
-        } else {
-            totalText.Text(FormatTime(g_currentDurationSeconds));
-        }
+        UpdateTimestamps(e.NewValue());
     });
 
     // Mouse wheel seek support across both progressSlider and progressGrid
-    auto wheelHandler = wux::Input::PointerEventHandler([progressSlider, elapsedText, totalText](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const& e) {
+    auto wheelHandler = wux::Input::PointerEventHandler([weakSlider = winrt::make_weak(progressSlider)](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const& e) {
         if (e.Handled() || g_isUserScrubbing) return;
         e.Handled(true);
 
-        auto pointerPoint = e.GetCurrentPoint(progressSlider);
-        int delta = pointerPoint.Properties().MouseWheelDelta();
-        if (delta != 0) {
-            double total = g_currentDurationSeconds;
-            if (total <= 0.0) return;
+        auto slider = weakSlider.get();
+        if (!slider) return;
 
-            double step = (delta > 0) ? g_settings.seekStepSeconds : -g_settings.seekStepSeconds;
-            double current = (g_targetSeekPosition >= 0.0) ? g_targetSeekPosition : progressSlider.Value();
-            double target = std::clamp(current + step, 0.0, total);
+        int delta = e.GetCurrentPoint(slider).Properties().MouseWheelDelta();
+        double total = g_clock.duration;
+        if (delta == 0 || total <= 0.0) return;
 
-            g_isInternalValueUpdate = true;
-            progressSlider.Value(target);
-            g_isInternalValueUpdate = false;
+        double now = SteadySeconds();
+        int notches = g_wheel.Add(delta, now);
+        Wh_Log(L"PointerWheelChanged: delta %d, full notches %d", delta, notches);
+        if (notches == 0) return;
 
-            elapsedText.Text(FormatTime(target));
-            if (g_settings.remainingTime) {
-                double rem = (std::max)(0.0, total - target);
-                totalText.Text(L"-" + FormatTime(rem));
-            } else {
-                totalText.Text(FormatTime(total));
-            }
+        bool shift = (e.KeyModifiers() & winrt::Windows::System::VirtualKeyModifiers::Shift) ==
+                     winrt::Windows::System::VirtualKeyModifiers::Shift;
+        double step = shift ? g_settings.seekStepLargeSeconds : g_settings.seekStepSeconds;
+        step *= notches;
+        double current = g_clock.Position(now);
+        double target = std::clamp(current + step, 0.0, total);
 
-            Wh_Log(L"PointerWheelChanged: seek to %.2f (step %+.1f)", target, step);
-            SeekTo(target);
-        }
+        g_isInternalValueUpdate = true;
+        slider.Value(target);
+        g_isInternalValueUpdate = false;
+        UpdateTimestamps(target);
+
+        Wh_Log(L"PointerWheelChanged: seek to %.2f (step %+.1f)", target, step);
+        SeekTo(target);
     });
 
-    try {
-        progressSlider.AddHandler(
-            wux::UIElement::PointerWheelChangedEvent(),
-            wheelHandler.as<winrt::Windows::Foundation::IInspectable>(),
-            true);
-        progressGrid.AddHandler(
-            wux::UIElement::PointerWheelChangedEvent(),
-            wheelHandler.as<winrt::Windows::Foundation::IInspectable>(),
-            true);
-    } catch (...) {
-        progressSlider.PointerWheelChanged([wheelHandler](auto const& sender, auto const& e) {
-            wheelHandler(sender, e);
-        });
-        progressGrid.PointerWheelChanged([wheelHandler](auto const& sender, auto const& e) {
-            wheelHandler(sender, e);
-        });
-    }
+    auto boxedWheelHandler = winrt::box_value(wheelHandler);
+    progressSlider.AddHandler(wux::UIElement::PointerWheelChangedEvent(), boxedWheelHandler, true);
+    progressGrid.AddHandler(wux::UIElement::PointerWheelChangedEvent(), boxedWheelHandler, true);
 
     rootGrid.Children().Append(progressGrid);
 
@@ -991,6 +1270,8 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
     g_attachedSlider = winrt::make_weak(progressSlider);
     g_attachedElapsedText = winrt::make_weak(elapsedText);
     g_attachedTotalText = winrt::make_weak(totalText);
+    std::erase_if(g_overlays, [](auto const& weak) { return !weak.get(); });
+    g_overlays.push_back(winrt::make_weak(progressGrid));
 
     StartTimer();
     RefreshCurrentMediaSession();
@@ -1002,7 +1283,9 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
 }
 
 void RestoreUI() {
-    if (auto grid = g_attachedProgressGrid.get()) {
+    for (auto const& weak : g_overlays) {
+        auto grid = weak.get();
+        if (!grid) continue;
         try {
             if (auto parent = wux::Media::VisualTreeHelper::GetParent(grid).try_as<wux::Controls::Panel>()) {
                 uint32_t index = 0;
@@ -1012,6 +1295,7 @@ void RestoreUI() {
             }
         } catch (...) {}
     }
+    g_overlays.clear();
 
     g_attachedProgressGrid = nullptr;
     g_attachedSlider = nullptr;
@@ -1033,8 +1317,11 @@ void OnControlCenterDiscovered(void* object) noexcept {
         auto element = unk.try_as<wux::FrameworkElement>();
         if (!element) return;
 
-        if (!g_uiDispatcherQueue) {
-            g_uiDispatcherQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+        {
+            std::lock_guard<std::mutex> lock(g_queueMutex);
+            if (!g_uiDispatcherQueue) {
+                g_uiDispatcherQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+            }
         }
 
         if (!g_sessionManager) {
@@ -1070,13 +1357,11 @@ void OnControlCenterDiscovered(void* object) noexcept {
         attachMedia(root);
 
         // Ensure attachment if MediaTransportControls is constructed with a brief delay
-        if (g_uiDispatcherQueue) {
-            g_uiDispatcherQueue.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, [weakRoot = winrt::make_weak(root), attachMedia]() {
-                if (auto r = weakRoot.get()) {
-                    attachMedia(r);
-                }
-            });
-        }
+        RunOnUiThread([weakRoot = winrt::make_weak(root), attachMedia]() {
+            if (auto r = weakRoot.get()) {
+                attachMedia(r);
+            }
+        }, winrt::Windows::System::DispatcherQueuePriority::Low);
     } catch (...) {
         Wh_Log(L"OnControlCenterDiscovered exception");
     }
@@ -1120,7 +1405,8 @@ static bool HookControlCenterInternal(HMODULE controlCenter, bool applyNow) {
     if (ok && applyNow) {
         ok = Wh_ApplyHookOperations();
     }
-    g_discoveryState = ok ? (applyNow ? 2 : 1) : 3;
+    // Hooks registered in Wh_ModInit are applied by Windhawk when it returns.
+    g_discoveryState = ok ? 2 : 3;
     Wh_Log(L"ControlCenter.dll discovery hooks: %s", ok ? L"ready" : L"failed");
     return ok;
 }
@@ -1131,19 +1417,6 @@ static bool HookControlCenter(HMODULE controlCenter, bool applyNow) {
         return expected != 3;
     }
     return HookControlCenterInternal(controlCenter, applyNow);
-}
-
-// Matches a path whose file name is ControlCenter.dll.
-static bool IsControlCenterPath(LPCWSTR path) {
-    if (!path) return false;
-    const wchar_t kName[] = L"ControlCenter.dll";
-    const size_t kLen = ARRAYSIZE(kName) - 1;
-    size_t len = wcslen(path);
-    if (len < kLen) return false;
-    if (_wcsicmp(path + len - kLen, kName) != 0) return false;
-    if (len == kLen) return true;
-    wchar_t sep = path[len - kLen - 1];
-    return sep == L'\\' || sep == L'/';
 }
 
 using LoadLibraryExW_t = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
@@ -1157,7 +1430,7 @@ static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, D
     if (module && !g_unloading && g_discoveryState == 0 &&
         !(dwFlags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
                      LOAD_LIBRARY_AS_IMAGE_RESOURCE)) &&
-        IsControlCenterPath(lpLibFileName)) {
+        module == GetModuleHandleW(L"ControlCenter.dll")) {
         int expected = 0;
         if (g_discoveryState.compare_exchange_strong(expected, 1)) {
             Wh_Log(L"ControlCenter.dll discovered by LoadLibraryExW hook");
@@ -1183,11 +1456,12 @@ BOOL Wh_ModInit() {
 
         // kernelbase, not kernel32: kernel32's export just forwards here.
         HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-        void* pLoadLibraryExW =
-            kernelBase ? (void*)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
+        auto pLoadLibraryExW = kernelBase
+            ? (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW")
+            : nullptr;
         if (pLoadLibraryExW) {
-            Wh_SetFunctionHook(pLoadLibraryExW, (void*)LoadLibraryExW_Hook,
-                               (void**)&LoadLibraryExW_Original);
+            WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook,
+                                           &LoadLibraryExW_Original);
         } else {
             Wh_Log(L"kernelbase!LoadLibraryExW not found, ControlCenter.dll will not be discovered");
         }
@@ -1200,11 +1474,7 @@ void Wh_ModAfterInit() {
     Wh_Log(L"Wh_ModAfterInit");
     if (g_unloading) return;
 
-    if (g_discoveryState == 1) {
-        bool ok = Wh_ApplyHookOperations();
-        g_discoveryState = ok ? 2 : 3;
-        Wh_Log(L"ControlCenter.dll discovery hooks applied post-init: %s", ok ? L"ready" : L"failed");
-    } else if (g_discoveryState == 0) {
+    if (g_discoveryState == 0) {
         // The DLL may have loaded after the check in Wh_ModInit but before
         // the LoadLibraryExW hook was armed.
         if (auto controlCenter = GetModuleHandleW(L"ControlCenter.dll")) {
@@ -1216,35 +1486,71 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed");
-    LoadSettings();
 
-    if (g_uiDispatcherQueue) {
-        g_uiDispatcherQueue.TryEnqueue([]() {
-            if (auto mtc = g_weakMtc.get()) {
-                auto root = g_weakRoot.get();
-                RestoreUI();
-                // RestoreUI clears these; put them back so the rebuild can
-                // find the native slider style/thumb size and so a later
-                // settings change still works.
-                g_weakMtc = winrt::make_weak(mtc);
-                if (root) g_weakRoot = winrt::make_weak(root);
-                SetupProgressBarUI(mtc);
-            }
-        });
-    }
+    // Load on the UI thread, which is the one that reads g_settings.
+    bool queued = RunOnUiThread([]() {
+        LoadSettings();
+        UpdateSessionExcluded();
+        if (auto mtc = g_weakMtc.get()) {
+            auto root = g_weakRoot.get();
+            RestoreUI();
+            // RestoreUI clears these; put them back so the rebuild can
+            // find the native slider style/thumb size and so a later
+            // settings change still works.
+            g_weakMtc = winrt::make_weak(mtc);
+            if (root) g_weakRoot = winrt::make_weak(root);
+            SetupProgressBarUI(mtc);
+        }
+    });
+
+    // Quick Settings wasn't opened yet, so nothing uses the settings.
+    if (!queued) LoadSettings();
+}
+
+// Revokes the media handlers and releases the session objects.
+static void ReleaseMediaState() {
+    // Cancel an in-flight RequestAsync so its completion handler
+    // fires now instead of after the DLL is unmapped.
+    try {
+        if (g_sessionManagerOp) g_sessionManagerOp.Cancel();
+    } catch (...) {}
+    g_sessionManagerOp = nullptr;
+    g_seekOp = nullptr;
+
+    try {
+        if (g_currentSession) {
+            if (g_timelineToken.value) g_currentSession.TimelinePropertiesChanged(g_timelineToken);
+            if (g_playbackToken.value) g_currentSession.PlaybackInfoChanged(g_playbackToken);
+        }
+    } catch (...) {}
+    g_timelineToken = {};
+    g_playbackToken = {};
+    g_currentSession = nullptr;
+
+    try {
+        if (g_sessionManager && g_sessionToken.value) {
+            g_sessionManager.CurrentSessionChanged(g_sessionToken);
+        }
+    } catch (...) {}
+    g_sessionToken = {};
+    g_sessionManager = nullptr;
 }
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L"BeforeUninit");
-    g_unloading = true;
+
+    winrt::Windows::System::DispatcherQueue uiQueue{nullptr};
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        g_unloading = true;
+        uiQueue = g_uiDispatcherQueue;
+    }
 
     // Wait for a ControlCenter hook install running on another thread.
     // HookControlCenterInternal re-checks g_unloading under this lock.
     { std::lock_guard<std::mutex> lock(g_discoveryInstallMutex); }
 
-    bool tornDown = false;
-
-    if (g_uiDispatcherQueue) {
+    if (uiQueue) {
         HANDLE hDone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
         auto teardown = [hDone]() {
@@ -1254,32 +1560,7 @@ void Wh_ModBeforeUninit() {
             } catch (...) {}
             g_updateTimer = nullptr;
 
-            // Cancel an in-flight RequestAsync so its completion handler
-            // fires now instead of after the DLL is unmapped.
-            try {
-                if (g_sessionManagerOp) g_sessionManagerOp.Cancel();
-            } catch (...) {}
-            g_sessionManagerOp = nullptr;
-
-            // SMTC state is owned by the UI thread: revoke handlers and
-            // release the session and manager here.
-            try {
-                if (g_currentSession) {
-                    if (g_timelineToken.value) g_currentSession.TimelinePropertiesChanged(g_timelineToken);
-                    if (g_playbackToken.value) g_currentSession.PlaybackInfoChanged(g_playbackToken);
-                }
-            } catch (...) {}
-            g_timelineToken = {};
-            g_playbackToken = {};
-            g_currentSession = nullptr;
-
-            try {
-                if (g_sessionManager && g_sessionToken.value) {
-                    g_sessionManager.CurrentSessionChanged(g_sessionToken);
-                }
-            } catch (...) {}
-            g_sessionToken = {};
-            g_sessionManager = nullptr;
+            ReleaseMediaState();
 
             try {
                 RestoreUI();
@@ -1290,25 +1571,26 @@ void Wh_ModBeforeUninit() {
 
         // Low priority: anything already queued at Low (setup retries,
         // delayed attach) runs before this, so nothing re-attaches after it.
-        bool enqueued = g_uiDispatcherQueue.TryEnqueue(
+        bool enqueued = uiQueue.TryEnqueue(
             winrt::Windows::System::DispatcherQueuePriority::Low, teardown);
 
-        if (enqueued && hDone) {
+        if (enqueued) {
             // No timeout: returning early would unmap code the lambda still runs.
-            WaitForSingleObject(hDone, INFINITE);
-            tornDown = true;
+            if (hDone) WaitForSingleObject(hDone, INFINITE);
+        } else {
+            // The UI thread is gone. The media objects aren't tied to it, so stop
+            // their callbacks from here. XAML objects have to be left alone.
+            ReleaseMediaState();
         }
         if (hDone) CloseHandle(hDone);
     }
 
     // The request was canceled above; wait for its completion handler to
-    // finish before the mod can be unmapped. Only safe if the cancel ran.
+    // finish before the mod can be unmapped.
     if (g_hSessionInitDone) {
-        if (tornDown || !g_uiDispatcherQueue) {
-            WaitForSingleObject(g_hSessionInitDone, INFINITE);
-            CloseHandle(g_hSessionInitDone);
-            g_hSessionInitDone = nullptr;
-        }
+        WaitForSingleObject(g_hSessionInitDone, INFINITE);
+        CloseHandle(g_hSessionInitDone);
+        g_hSessionInitDone = nullptr;
     }
 }
 
