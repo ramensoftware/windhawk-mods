@@ -3,7 +3,8 @@
 // @name            Liquid Glass Desktop Widgets
 // @description     macOS-style desktop widgets with a real Liquid Glass effect (refraction, dispersion, specular rim) and adjustable transparency
 // @version         1.1.0
-// @author          tamtc
+// @author          TNB
+// @github          https://github.com/Tranngocbao231
 // @license         MIT
 // @include         windhawk.exe
 // @compilerOptions -ld2d1 -ld3d11 -ldwrite -lwinhttp -lruntimeobject -lole32 -loleaut32 -lgdi32 -lshell32 -lwindowscodecs -lsetupapi -liphlpapi -luuid -ladvapi32 -lpdh -lwtsapi32 -lshlwapi -lpsapi -ldwmapi -lcomctl32 -lversion
