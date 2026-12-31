@@ -162,7 +162,7 @@ All of these are in the **Settings** tab.
   network: allow it on private networks, or no device can find this PC.
 * Hold the round Wi-Fi, Bluetooth or Send button in the Control Center to open its panel.
 * The switches for Focus, Night Light, HDR brightness and the sound
-  output use parts of Windows that Microsoft has not documented. An update of Windows can break
+  output, as well as Liquid Glass capture, use parts of Windows that Microsoft has not documented. An update of Windows can break
   them.
 
 ## Privacy
@@ -177,9 +177,11 @@ set no city. Your notifications are read
 from Windows to show them, and are only kept in memory. Clearing one here also
 clears it in Windows.
 
-Send is off until you switch it on. While it is on, other devices on your network can see
-the name of your PC and ask to send you something. Files go straight to the other device,
-encrypted, and never through the internet.
+Send is off until you switch it on. While it is on, it listens on TCP/UDP port 53317 on
+all active networks (including public networks), sends multicast announcements (`224.0.0.167`)
+so nearby devices can see the name of your PC, and scans private `/24` subnets on port 53317
+while the device list is open. Files go straight to the other device, encrypted, and never
+through the internet.
 
 ## How it runs
 The bar runs in its own Windhawk process, so if it ever fails, the taskbar and the
@@ -198,7 +200,10 @@ as you left them after you turn the mod off, and nothing changes unless you pres
 the switch:
 
 * **Dark mode**, for apps and for Windows itself
-* **Night Light**, **Focus** and **energy saver**
+* **Night Light**, **Focus** and **energy saver** (sets the battery threshold to 100% while on)
+* **Silent Mode** (creates a temporary power plan; if the bar process stops unexpectedly, that plan stays active until the bar runs again)
+* **Increase Contrast**, **Reduce Motion**, **Reduce Transparency** and **Color Filters** (change Windows' High Contrast theme, animations, transparency effects and color-filter type)
+* **Desktop icon size** when changed from View Options (if the mod is removed while Explorer isn't running, the desktop layout stays as set until the mod runs again)
 * **Wi-Fi**, **Bluetooth**, and which known network or headphones you connect to
 * **Volume**, **mute** and muting the **microphone**
 * **Brightness** and **HDR**
@@ -652,6 +657,7 @@ enum class Menu {
     module,  // right-clicked in the Control Center; always on top of it
     send,    // the devices nearby
     desktop,  // right-clicked on the desktop
+    overflow, // expands or collapses overflowing right-side bar items
     native = 100  // plus the position in the app's own menu bar
 };
 
@@ -812,6 +818,7 @@ struct Bar {
     int settle = 0;  // quick looks left after a change
     float tone[3] = {}, shown[3] = {}, cover = 0;
     Menu open = Menu::none;   // whose menu is showing
+    bool overflowOpen = false; // right-side items expanded over app menus
     Stripes stripes;          // of the Now Playing icon
     float turn = 0;           // flipping it over to its arrow, from 0 to 1
     float pillAt = -1;        // where that icon ends, while it is not there too
@@ -2071,11 +2078,31 @@ std::wstring ActiveAppName(const std::wstring& previous) {
 // in Windows' routing table; nothing is sent.
 bool Wired() {
     DWORD index = 0;
-    if (GetBestInterface(0x08080808, &index) != NO_ERROR) return false;
-    MIB_IFROW row{};
-    row.dwIndex = index;
-    return GetIfEntry(&row) == NO_ERROR &&
-           row.dwType == IF_TYPE_ETHERNET_CSMACD;
+    if (GetBestInterface(0x08080808, &index) == NO_ERROR) {
+        MIB_IFROW row{};
+        row.dwIndex = index;
+        if (GetIfEntry(&row) == NO_ERROR) {
+            if (row.dwType == IF_TYPE_ETHERNET_CSMACD) return true;
+            if (row.dwType == IF_TYPE_IEEE80211) return false;
+        }
+    }
+    // Over a VPN tunnel (e.g. WireGuard), check the underlying active adapter.
+    PMIB_IF_TABLE2 table = nullptr;
+    if (GetIfTable2(&table) != NO_ERROR || !table) return false;
+    bool hasEthernet = false, hasWifi = false;
+    for (ULONG i = 0; i < table->NumEntries; i++) {
+        const MIB_IF_ROW2& r = table->Table[i];
+        if (r.OperStatus != IfOperStatusUp || r.InterfaceAndOperStatusFlags.FilterInterface)
+            continue;
+        if (r.Type == IF_TYPE_IEEE80211 ||
+            r.PhysicalMediumType == NdisPhysicalMediumNative802_11) {
+            hasWifi = true;
+        } else if (r.PhysicalMediumType == NdisPhysicalMedium802_3) {
+            hasEthernet = true;
+        }
+    }
+    FreeMibTable(table);
+    return hasEthernet && !hasWifi;
 }
 
 void ReadClock(Status& status) {
@@ -3861,31 +3888,66 @@ void Render(Bar& bar, HDC dc) {
                     left = Px(left + w + 20 * s);
                 }
             };
-            title(Menu::app, g_status.app, bold);
-            if (g_settings.showMenus) {
-                bool own = false;
-                int help = HelpIndex(g_status.menus);  // always the last one
-                for (size_t i = 0; i < g_status.menus.size(); i++) {
-                    if (g_status.menus[i].empty() || left > bar.width * 0.55f ||
-                        (int)i == help)
-                        continue;
-                    title((Menu)((int)Menu::native + i), g_status.menus[i],
-                          regular);
-                    own = true;
+            if (bar.overflowOpen) {
+                if (auto* btn = layout(L"»", bold, 32 * s)) {
+                    DWRITE_TEXT_METRICS m{};
+                    btn->GetMetrics(&m);
+                    if (g_settings.textShadow)
+                        target->DrawTextLayout(D2D1::Point2F(left, s), btn, shadow);
+                    target->DrawTextLayout(D2D1::Point2F(left, 0), btn, white);
+                    btn->Release();
+                    bar.targets.push_back({Menu::overflow,
+                                           {(LONG)(left - 8 * s), 0,
+                                            (LONG)(left + m.width + 8 * s),
+                                            bar.height}});
+                    left = Px(left + m.width + 16 * s);
                 }
-                if (!own) {
-                    title(Menu::file, L"File", regular);
-                    title(Menu::edit, L"Edit", regular);
-                    title(Menu::view, L"View", regular);
-                    if (g_status.kind == AppKind::explorer)
-                        title(Menu::go, L"Go", regular);
+            } else {
+                title(Menu::app, g_status.app, bold);
+                if (g_settings.showMenus) {
+                    bool own = false;
+                    int help = HelpIndex(g_status.menus);  // always the last one
+                    for (size_t i = 0; i < g_status.menus.size(); i++) {
+                        if (g_status.menus[i].empty() || left > bar.width * 0.55f ||
+                            (int)i == help)
+                            continue;
+                        title((Menu)((int)Menu::native + i), g_status.menus[i],
+                              regular);
+                        own = true;
+                    }
+                    if (!own) {
+                        if (left <= bar.width * 0.65f) title(Menu::file, L"File", regular);
+                        if (left <= bar.width * 0.65f) title(Menu::edit, L"Edit", regular);
+                        if (left <= bar.width * 0.65f) title(Menu::view, L"View", regular);
+                        if (g_status.kind == AppKind::explorer && left <= bar.width * 0.65f)
+                            title(Menu::go, L"Go", regular);
+                    }
+                    if (left <= bar.width * 0.65f) title(Menu::window, L"Window", regular);
+                    if (left <= bar.width * 0.65f)
+                        title(Menu::help, help < 0 ? L"Help" : g_status.menus[help], regular);
                 }
-                title(Menu::window, L"Window", regular);
-                title(Menu::help, help < 0 ? L"Help" : g_status.menus[help], regular);
             }
 
-            // Right side, laid out from the edge inwards.
+            // Right side, laid out from the edge inwards. Stop and clip at `stop`
+            // so the two sides can never overlap, even during animations.
+            float stop = Px(left + 8 * s);
+            auto textWidth = [&](const std::wstring& text, IDWriteTextFormat* format,
+                                 bool even = false) {
+                float w = 0;
+                if (auto* item = layout(text, format, (float)bar.width)) {
+                    if (even) EvenDigits(item, text.size());
+                    DWRITE_TEXT_METRICS metrics{};
+                    item->GetMetrics(&metrics);
+                    w = metrics.widthIncludingTrailingWhitespace;
+                    item->Release();
+                }
+                return w;
+            };
             float x = Px(bar.width - 16 * s);
+            float rightClipLeft = stop;
+            target->PushAxisAlignedClip(
+                D2D1::RectF(std::min(rightClipLeft, (float)bar.width), 0, (float)bar.width, h),
+                D2D1_ANTIALIAS_MODE_ALIASED);
             auto put = [&](const std::wstring& text, IDWriteTextFormat* format,
                            float gap, bool clock = false) {
                 float w = 0;
@@ -3938,11 +4000,40 @@ void Render(Bar& bar, HDC dc) {
             bar.targets.push_back({Menu::clock, clockPlace});
             // The items, in the chosen order.
             bar.volume = {};
+            bool full = false;
             for (int item : g_order) {
                 target->SetTransform(D2D1::Matrix3x2F::Identity());
                 if (item == iPlaying) bar.pillAt = x;
                 bool dragged = g_barDrag.item == item;
                 if (!ItemShown(item) || (dragged && g_barDrag.out)) {
+                    bar.shifts.erase(item);
+                    continue;
+                }
+                float need = 0;
+                if (item == iBattery) {
+                    need = 26.5f * s;
+                } else if (item == iWeather) {
+                    need = textWidth(g_status.weather, regular) + 20.5f * s;
+                } else if (item == iLoad) {
+                    need = textWidth(g_status.load, regular, true) + 20 * s;
+                } else if (item == iInput) {
+                    size_t cut = std::min(g_status.input.find(L'\n'), g_status.input.size());
+                    std::wstring name = g_status.input.substr(std::min(cut + 1, g_status.input.size()));
+                    float there = SourceNameThere();
+                    need = 22 * s + (there > 0 && !name.empty()
+                                         ? (textWidth(name, regular) + 5 * s) * there
+                                         : 0);
+                } else if (item == iUser && g_items[iUser] == 1) {
+                    need = textWidth(g_status.user, regular);
+                } else if (item == iPlaying) {
+                    need = kPlayingWidth * s * PosePill().room;
+                } else {
+                    int pic = item == iWifi && g_status.wired ? kEthernet : item;
+                    need = IconWidth(pic) * s;
+                }
+                float reserve = !bar.overflowOpen ? 26 * s : 0;
+                if (!dragged && (full || x - need < stop + reserve)) {
+                    full = true;
                     bar.shifts.erase(item);
                     continue;
                 }
@@ -4067,6 +4158,22 @@ void Render(Bar& bar, HDC dc) {
                 x -= 17 * s;
             }
             target->SetTransform(D2D1::Matrix3x2F::Identity());
+            target->PopAxisAlignedClip();
+            if (full && !bar.overflowOpen) {
+                if (auto* btn = layout(L"«", bold, 32 * s)) {
+                    DWRITE_TEXT_METRICS m{};
+                    btn->GetMetrics(&m);
+                    float bx = Px(std::max(stop, x - m.width));
+                    if (g_settings.textShadow)
+                        target->DrawTextLayout(D2D1::Point2F(bx, s), btn, shadow);
+                    target->DrawTextLayout(D2D1::Point2F(bx, 0), btn, white);
+                    btn->Release();
+                    bar.targets.push_back({Menu::overflow,
+                                           {(LONG)(bx - 8 * s), 0,
+                                            (LONG)(bx + m.width + 8 * s),
+                                            bar.height}});
+                }
+            }
             if (faded) target->PopLayer();
             target->EndDraw();
         }
@@ -4943,6 +5050,21 @@ std::vector<HWND> DesktopWindows() {
     return found;
 }
 
+BOOL CALLBACK AddTaskbarWindow(HWND window, LPARAM param) {
+    wchar_t name[32] = L"";
+    GetClassNameW(window, name, ARRAYSIZE(name));
+    if (IsWindowVisible(window) &&
+        (!wcscmp(name, L"Shell_TrayWnd") || !wcscmp(name, L"Shell_SecondaryTrayWnd")))
+        ((std::vector<HWND>*)param)->push_back(window);
+    return TRUE;
+}
+
+std::vector<HWND> TaskbarWindows() {
+    std::vector<HWND> found;
+    EnumWindows(AddTaskbarWindow, (LPARAM)&found);
+    return found;
+}
+
 // One screen, seen without our windows. That picture shows what changes in the windows,
 // but not that one comes, goes or moves: then it has to be made anew, and is not whole at
 // first. So there are two, and the lower one is made anew and then put on top. The desktop
@@ -4963,7 +5085,8 @@ class PastScreen {
     bool Fits() const {
         MONITORINFO info{sizeof(info)};
         return GetMonitorInfoW(monitor_, &info) && EqualRect(&info.rcMonitor, &screen_) &&
-               std::all_of(desktops_.begin(), desktops_.end(), IsWindow);
+               std::all_of(desktops_.begin(), desktops_.end(), IsWindow) &&
+               std::all_of(taskbars_.begin(), taskbars_.end(), IsWindow);
     }
 
     // Whether the last picture leaves out all that it should.
@@ -5090,6 +5213,7 @@ class PastScreen {
         version_ = g_past.version;
         renewed_ = opened_;
         desktops_ = DesktopWindows();
+        taskbars_ = TaskbarWindows();
         for (int i = 0; i < 2; i++) {
             winrt::com_ptr<::IUnknown> all;
             if (FAILED(g_past.make(window_, composition_.get(), all.put_void(),
@@ -5102,6 +5226,7 @@ class PastScreen {
             layers_[i].Size({(float)w, (float)h});
             layers_[i].Children().InsertAtTop(visual);
             for (HWND desktop : desktops_) AddDesktop(layers_[i], desktop);
+            for (HWND taskbar : taskbars_) AddTaskbar(layers_[i], taskbar);
             inside_.Children().InsertAtBottom(layers_[i]);
         }
         // In light, the picture has a white of its own. This tells which.
@@ -5164,6 +5289,32 @@ class PastScreen {
         layer.Children().InsertAtBottom(visual);
     }
 
+    void AddTaskbar(const Compose::ContainerVisual& layer, HWND taskbar) {
+        RECT all{}, hit{};
+        if (!GetWindowRect(taskbar, &all) || !IntersectRect(&hit, &all, &screen_))
+            return;
+        int hitW = hit.right - hit.left, hitH = hit.bottom - hit.top;
+        DWM_THUMBNAIL_PROPERTIES how{};
+        how.dwFlags = DWM_TNP_SOURCECLIENTAREAONLY | DWM_TNP_VISIBLE |
+                      DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY;
+        how.opacity = 255;
+        how.fVisible = TRUE;
+        how.rcDestination = {0, 0, hitW, hitH};
+        how.rcSource = {hit.left - all.left, hit.top - all.top,
+                        hit.right - all.left, hit.bottom - all.top};
+        winrt::com_ptr<::IUnknown> made;
+        HTHUMBNAIL thumb = nullptr;
+        if (FAILED(g_past.thumb(window_, taskbar, 2, &how, composition_.get(),
+                                made.put_void(), &thumb)))
+            return;
+        thumbs_.push_back(thumb);
+        auto visual = made.as<Compose::Visual>();
+        visual.Size({(float)hitW, (float)hitH});
+        visual.Offset({(float)(hit.left - screen_.left),
+                       (float)(hit.top - screen_.top), 0});
+        layer.Children().InsertAtTop(visual);
+    }
+
     // The very first ones may still be empty, or without some windows.
     bool Filled(ID3D11Texture2D* picture) {
         if (Milliseconds() - started_ < 24) return false;
@@ -5210,6 +5361,7 @@ class PastScreen {
     RECT screen_{};
     double opened_ = 0, started_ = 0;
     std::vector<HWND> desktops_;
+    std::vector<HWND> taskbars_;
     std::vector<HTHUMBNAIL> thumbs_;
     bool sure_ = false;
     HWND window_ = nullptr;
@@ -5304,7 +5456,7 @@ struct Pane {
 struct Live {
     // Fixed from the start.
     int x = 0, y = 0;  // the panel's corner on the desktop
-    int width = 0, pad = 0;
+    int width = 0, pad = 0, viewBottom = 0;
     RECT screen{};
     HMONITOR monitor = nullptr;
     Menu menu = Menu::none;
@@ -5817,7 +5969,10 @@ class Painter {
         live.top = std::max((LONG)live.y - live.pad, live.screen.top);
         live.w = std::min((LONG)live.x + live.width + live.pad,
                           live.screen.right) - live.left;
-        live.h = live.screen.bottom - live.top;
+        LONG bottom = live.viewBottom
+                          ? std::min(live.screen.bottom, (LONG)live.viewBottom)
+                          : live.screen.bottom;
+        live.h = bottom - live.top;
         // Windows takes whatever covers a whole screen for an app in full screen, and
         // tells the bars to make way.
         if (live.left == live.screen.left && live.top == live.screen.top &&
@@ -6283,8 +6438,9 @@ class Painter {
     // The Notification Center scrolls as a whole. Past its ends it can be pulled
     // by about one notification, harder the further it goes, and comes back.
     bool Scroll(Live& live, double now, const LiveFrame& f) {
-        if (live.menu != Menu::clock) return false;
-        float most = std::max(f.panel[1] - live.h, 0.0f);
+        if (live.menu != Menu::clock && live.menu != Menu::control) return false;
+        float padBottom = live.menu == Menu::control ? 8 * live.scale : 0.0f;
+        float most = std::max(f.pad[1] + f.panel[1] + padBottom - live.h, 0.0f);
         float length = 78 * live.scale;
         float end = std::clamp(live.pulled, 0.0f, most);
         float over = std::clamp(live.pulled - end, -3 * length, 3 * length);
@@ -6358,6 +6514,7 @@ class Painter {
                                    0.69f, 0.56f, 0.45f, 0.33f, 0.25f, 0.17f, 0.11f,
                                    0.08f, 0.05f, 0.03f, 0.02f, 0.01f, 0};
             live.done = live.leaving && out >= (live.handing ? 317 : 250);
+            f.shift[1] = -live.scroll;
             if (f.count > 0 && (!live.leaving || live.handing)) {
                 f.field[0] = f.field[1] = 1e6f;
                 f.field[2] = f.field[3] = 0;
@@ -6653,12 +6810,14 @@ bool CanLive() {
 // Begins the glass for a panel that is about to open; null if the processor has
 // to do it.
 LivePtr StartLive(int x, int y, const RECT& screen, HMONITOR monitor, int width,
-                  Menu menu, float scale, bool pops, const RECT* tile = nullptr) {
+                  Menu menu, float scale, bool pops, const RECT* tile = nullptr,
+                  int viewBottom = 0) {
     if (!CanLive()) return nullptr;
     LivePtr live = std::make_shared<Live>();
     live->x = x;
     live->y = y;
     live->width = width;
+    live->viewBottom = viewBottom;
     live->screen = screen;
     live->monitor = monitor;
     live->menu = menu;
@@ -9310,8 +9469,7 @@ bool AskIncoming(lan::Share* share, const lan::Offer& offer) {
 
 std::shared_ptr<lan::Share> MakeShare(const std::wstring& name,
                                       const std::wstring& folder) {
-    auto share = std::make_shared<lan::Share>(
-        name, folder, L"MacMenuBarSend" + std::to_wstring(GetCurrentProcessId()));
+    auto share = std::make_shared<lan::Share>(name, folder, L"MacMenuBarSend");
     lan::Share* raw = share.get();
     share->accept = [raw](const lan::Offer& offer) { return AskIncoming(raw, offer); };
     share->peersChanged = WakeSend;
@@ -11612,9 +11770,18 @@ int MicrophoneSwitch(int set) {
 
 // The icons on the desktop.
 int IconsSwitch(int set) {
+    DWORD shellPid = 0;
+    if (HWND shell = GetShellWindow()) GetWindowThreadProcessId(shell, &shellPid);
     HWND view = nullptr, window = nullptr;
-    while (!view && (window = FindWindowExW(nullptr, window, nullptr, nullptr)))
+    while (!view && (window = FindWindowExW(nullptr, window, nullptr, nullptr))) {
+        wchar_t cls[32] = L"";
+        GetClassNameW(window, cls, ARRAYSIZE(cls));
+        if (wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW")) continue;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(window, &pid);
+        if (shellPid && pid != shellPid) continue;
         view = FindWindowExW(window, nullptr, L"SHELLDLL_DefView", nullptr);
+    }
     HWND list = view ? FindWindowExW(view, nullptr, L"SysListView32", nullptr)
                      : nullptr;
     if (!list) return -1;
@@ -13729,13 +13896,13 @@ void FitCards() {
 }
 
 // The same, by the graphics card where it can.
-void PrepareGlass(int x, int y, const RECT& screen) {
+void PrepareGlass(int x, int y, const RECT& screen, int viewBottom = 0) {
     bool grows = g_grown.on && g_menu.parents.empty();
     g_menu.live = StartLive(
         x, y, screen,
         MonitorFromPoint({screen.left, screen.top}, MONITOR_DEFAULTTONEAREST),
         g_menu.width, g_menu.menu, g_menu.scale, g_menu.pops || grows,
-        grows ? &g_grown.tile : nullptr);
+        grows ? &g_grown.tile : nullptr, viewBottom);
     if (!g_menu.live) {
         FitCards();
         PrepareBackdrop(x, y);
@@ -13782,9 +13949,12 @@ void ShowLive(DWORD* bits) {
         live.fresh = true;
     }
     SetEvent(g_glass.wake);
-    // The Notification Center moves under its window, so that takes clicks all
-    // over.
-    if (g_menu.menu == Menu::clock || (g_menu.menu == Menu::control && g_editing)) {
+    // The Notification Center (and a scrolling Control Center) moves under its
+    // window, so that takes clicks all over.
+    bool scrollsControls = g_menu.menu == Menu::control &&
+                           (g_editing || g_menu.height + (int)(8 * s) >
+                                             live.top + live.h - live.y);
+    if (g_menu.menu == Menu::clock || scrollsControls) {
         std::fill(bits, bits + count, 0x01000000);
         return;
     }
@@ -15424,10 +15594,21 @@ bool g_dismissed = false;
 LRESULT CALLBACK ControlProc(HWND hwnd, UINT message, WPARAM wParam,
                              LPARAM lParam) {
     float x = (float)GET_X_LPARAM(lParam), y = (float)GET_Y_LPARAM(lParam);
+    float rawY = y;
+    if (g_menu.live) y += g_menu.live->scrolled;
     auto inside = [&](const D2D1_RECT_F& r) {
         return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
     };
     switch (message) {
+        case WM_MOUSEWHEEL: {
+            if (g_menu.live && (!g_editing || g_cc.moving < 0)) {
+                float turned = GET_WHEEL_DELTA_WPARAM(wParam) / 120.0f;
+                std::lock_guard lock(g_menu.live->lock);
+                g_menu.live->push -= turned * 70 * g_menu.scale;
+                SetEvent(g_glass.wake);
+            }
+            return 0;
+        }
         case WM_RBUTTONUP: {
             int slot = SlotAt(x, y);
             if (slot >= 0 && g_cc.moving < 0 && g_cc.dragging == Hit::none)
@@ -15546,6 +15727,7 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT message, WPARAM wParam,
             POINT at;
             GetCursorPos(&at);
             ScreenToClient(hwnd, &at);
+            if (g_menu.live) at.y += (LONG)g_menu.live->scrolled;
             if (!g_editing || !OnGrip((float)at.x, (float)at.y)) break;
             SetCursor(LoadCursorW(nullptr, (LPCWSTR)IDC_SIZENWSE));
             return TRUE;
@@ -15572,7 +15754,7 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT message, WPARAM wParam,
                 g_cc.moving = -1;  // so that this is not taken for a cancel
                 ReleaseCapture();
                 if (g_carry.mod >= 0) {
-                    POINT at{(LONG)x, (LONG)y};
+                    POINT at{(LONG)x, (LONG)rawY};
                     ClientToScreen(hwnd, &at);
                     DropCarry(at);
                 } else {
@@ -17758,17 +17940,40 @@ ULONGLONG SecondsNow() {
     return now / 10000000;
 }
 
+std::wstring ReopenListKey() {
+    std::wstring key = kReopenList;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        BYTE buf[256]{};
+        DWORD size = 0;
+        if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &size)) {
+            PSID sid = ((TOKEN_USER*)buf)->User.Sid;
+            if (sid && IsValidSid(sid)) {
+                auto* auth = GetSidIdentifierAuthority(sid);
+                ULONGLONG id = 0;
+                for (int i = 0; i < 6; i++) id = (id << 8) | auth->Value[i];
+                key += L"_S-1-" + std::to_wstring(id);
+                BYTE count = *GetSidSubAuthorityCount(sid);
+                for (BYTE i = 0; i < count; i++)
+                    key += L"-" + std::to_wstring(*GetSidSubAuthority(sid, i));
+            }
+        }
+        CloseHandle(token);
+    }
+    return key;
+}
+
 void SaveOpened(const std::vector<Opened>& all) {
     std::wstring text = SignIn() + L"\t" + std::to_wstring(SecondsNow());
     for (const Opened& one : all) {
-        std::wstring line = std::wstring(L"\n") + one.kind + L"\t" + one.launch + L"\t" +
+        std::wstring line = std::wstring(L"\x1e") + one.kind + L"\t" + one.launch + L"\t" +
                             one.args + L"\t" + one.who + L"\t" + one.cls + L"\t" +
                             std::to_wstring(one.show);
         for (LONG side : {one.place.left, one.place.top, one.place.right, one.place.bottom})
             line += L"\t" + std::to_wstring(side);
         if (text.size() + line.size() < 30000) text += line;
     }
-    Wh_SetStringValue(kReopenList, all.empty() ? L"" : text.c_str());
+    Wh_SetStringValue(ReopenListKey().c_str(), all.empty() ? L"" : text.c_str());
 }
 
 std::vector<std::wstring> Split(const std::wstring& text, wchar_t at) {
@@ -17786,16 +17991,17 @@ std::vector<std::wstring> Split(const std::wstring& text, wchar_t at) {
 // has held up the restart, or only the bar has started anew.
 std::vector<Opened> TakeOpened() {
     std::vector<Opened> all;
+    std::wstring key = ReopenListKey();
     std::vector<wchar_t> saved(32768);
-    Wh_GetStringValue(kReopenList, saved.data(), saved.size());
+    Wh_GetStringValue(key.c_str(), saved.data(), saved.size());
     if (!saved[0]) return all;
-    std::vector<std::wstring> lines = Split(saved.data(), L'\n');
+    std::vector<std::wstring> lines = Split(saved.data(), L'\x1e');
     std::vector<std::wstring> head = Split(lines[0], L'\t');
     ULONGLONG started = SecondsNow() - GetTickCount64() / 1000;
     if (head.size() == 2 && head[0] == SignIn() &&
         started <= _wcstoui64(head[1].c_str(), nullptr, 10))
         return all;
-    Wh_SetStringValue(kReopenList, L"");
+    Wh_SetStringValue(key.c_str(), L"");
     for (size_t i = 1; i < lines.size(); i++) {
         std::vector<std::wstring> part = Split(lines[i], L'\t');
         if (part.size() != 10 || part[0].size() != 1) continue;
@@ -17936,7 +18142,8 @@ ULONGLONG g_leftAt = 0;  // when the list was written for the dialog
 
 // Another way of leaving was chosen since, so the list is not wanted any more.
 void SessionEnds() {
-    if (!g_leftAt || GetTickCount64() - g_leftAt > 300000) Wh_SetStringValue(kReopenList, L"");
+    if (!g_leftAt || GetTickCount64() - g_leftAt > 300000)
+        Wh_SetStringValue(ReopenListKey().c_str(), L"");
 }
 
 // The search field at the top of the Help menu.
@@ -18567,7 +18774,7 @@ void PaintMenu() {
         SIZE size{g_menu.width, g_menu.height};
         BYTE alpha = g_menu.live ? 255 : g_alpha;
         if (g_menu.live)
-            size.cy = std::min(size.cy, g_menu.live->screen.bottom - window.top);
+            size.cy = std::min<LONG>(size.cy, g_menu.live->top + g_menu.live->h - window.top);
         BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
         if (g_menu.live) ShowLive((DWORD*)bits);
         if (g_slide.window == g_menu.hwnd)
@@ -18588,6 +18795,7 @@ void PaintMenu() {
 
 // The menu that clicks and keys are watched for, or null.
 std::atomic<HWND> g_watched{nullptr};
+std::atomic<HWND> g_frontWhenOpened{nullptr};
 std::atomic<bool> g_modal{false};  // only its own buttons close it
 
 // Closes the dropdown on a click anywhere else.
@@ -19172,6 +19380,9 @@ void TypeHelp(DWORD key, LPARAM how) {
 
 LRESULT CALLBACK KeyHook(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION && g_watched) {
+        HWND front = GetForegroundWindow();
+        if (front != g_frontWhenOpened && front != g_watched)
+            return CallNextHookEx(nullptr, code, wParam, lParam);
         const KBDLLHOOKSTRUCT& hit = *(KBDLLHOOKSTRUCT*)lParam;
         DWORD key = hit.vkCode;
         auto held = [](int k) { return GetAsyncKeyState(k) < 0; };
@@ -19343,6 +19554,7 @@ void WatchInput(HWND menu) {
     g_modal = menu && g_menu.menu == Menu::leave;
     PlaceShields(menu && !g_modal);
     g_watched = menu;
+    g_frontWhenOpened = menu ? GetForegroundWindow() : nullptr;
     g_typing = menu && g_menu.menu == Menu::help;
     if (g_inputThreadId)
         PostThreadMessageW(g_inputThreadId, WM_WATCH, menu != nullptr, 0);
@@ -19372,12 +19584,17 @@ bool ShowControls(const Bar& bar, const RECT& barRect) {
     int x = barRect.right - g_menu.width, y = barRect.bottom;
     MONITORINFO screen{sizeof(screen)};
     GetMonitorInfoW(bar.monitor, &screen);
-    if (y + g_menu.height > screen.rcMonitor.bottom)
-        y = screen.rcMonitor.bottom - g_menu.height;
-    PrepareGlass(x, y, screen.rcMonitor);
+    bool live = CanLive();
+    if (!live && y + g_menu.height > screen.rcWork.bottom)
+        y = std::max((int)screen.rcWork.top, (int)(screen.rcWork.bottom - g_menu.height));
+    PrepareGlass(x, y, screen.rcMonitor, screen.rcWork.bottom);
+    int windowHeight = g_menu.live
+                           ? std::min<int>(g_menu.height,
+                                          std::max<int>(1, screen.rcWork.bottom - y))
+                           : g_menu.height;
     g_menu.hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-        kMenuClass, L"", WS_POPUP, x, y, g_menu.width, g_menu.height, nullptr,
+        kMenuClass, L"", WS_POPUP, x, y, g_menu.width, windowHeight, nullptr,
         nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!g_menu.hwnd) return false;
     WatchBehind();
@@ -20545,6 +20762,9 @@ void MenuKey(DWORD key) {
     if (g_menu.menu == Menu::desktop && DesktopBlinks()) return;
     if (g_editing && g_menu.menu != Menu::module) return GalleryKey(key);
     if (g_menu.menu == Menu::leave) {
+        HWND front = GetForegroundWindow();
+        if (key == VK_RETURN && front != g_frontWhenOpened && front != g_menu.hwnd)
+            return;
         if (key == VK_RETURN || key == VK_ESCAPE) PressLeave(key == VK_RETURN ? 2 : 1);
         return;
     }
@@ -21426,7 +21646,7 @@ void ShowGallery() {
     int y = bar.bottom + (int)(24 * s);
     g.width = (int)(577 * s);
     g.height = std::min((int)(705 * s),
-                        (int)(screen.rcMonitor.bottom - y - 12 * s));
+                        (int)(screen.rcWork.bottom - y - 12 * s));
     int x = std::max((int)(panel.left - g.width - 48 * s),
                      (int)(screen.rcMonitor.left + 8 * s));
     g.category = -1;
@@ -23636,6 +23856,17 @@ bool Press(const Element& element) {
 
 // Explorer makes its popup when it is first opened. Until then there is nothing
 // to read, so it is opened once, unseen, and closed again.
+void RestoreOverflowPopup() {
+    HWND popup = FindWindowW(kHiddenIconsClass, nullptr);
+    if (!popup) return;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    if ((GetWindowLongW(popup, GWL_EXSTYLE) & WS_EX_LAYERED) &&
+        GetLayeredWindowAttributes(popup, nullptr, &alpha, &flags) &&
+        (flags & LWA_ALPHA) && alpha == 0)
+        SetLayeredWindowAttributes(popup, 0, 255, LWA_ALPHA);
+}
+
 void MakePopup(IUIAutomation* automation) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     Element arrow;
@@ -23848,6 +24079,7 @@ std::vector<Element> Elements(IUIAutomation* automation, size_t* onTaskbar) {
 void Read() {
     std::vector<TrayIcon> icons;
     if (auto automation = Automation()) {
+        RestoreOverflowPopup();
         if (!FindWindowW(kHiddenIconsClass, nullptr)) MakePopup(automation.get());
         size_t onTaskbar = 0;
         for (const Element& one : Elements(automation.get(), &onTaskbar)) {
@@ -23972,10 +24204,22 @@ bool IsBanner(HWND window) {
 
 // Hides Windows' banner, or brings it back.
 void HideBanner(bool hide) {
-    if (hide == g_bannerHidden || !IsWindow(g_banner)) return;
-    HRGN nothing = hide ? CreateRectRgn(0, 0, 0, 0) : nullptr;
+    if (!IsWindow(g_banner)) return;
+    if (!hide) {
+        bool had = g_bannerHidden;
+        if (!had) {
+            HRGN check = CreateRectRgn(0, 0, 0, 0);
+            had = check && GetWindowRgn(g_banner, check) == NULLREGION;
+            if (check) DeleteObject(check);
+        }
+        if (had) SetWindowRgn(g_banner, nullptr, TRUE);
+        g_bannerHidden = false;
+        return;
+    }
+    if (g_bannerHidden) return;
+    HRGN nothing = CreateRectRgn(0, 0, 0, 0);
     if (SetWindowRgn(g_banner, nothing, TRUE))
-        g_bannerHidden = hide;
+        g_bannerHidden = true;
     else if (nothing)
         DeleteObject(nothing);
 }
@@ -25511,6 +25755,14 @@ LRESULT CALLBACK BarProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) 
             if (!click && (!g_menu.hwnd || !LeftMenu(g_menu.menu))) return 0;
             for (auto& [menu, rect] : bar->targets) {
                 if (!PtInRect(&rect, p)) continue;
+                if (menu == Menu::overflow) {
+                    if (click) {
+                        CloseMenu();
+                        bar->overflowOpen = !bar->overflowOpen;
+                        Draw(*bar);
+                    }
+                    return 0;
+                }
                 if (!click && !LeftMenu(menu)) return 0;
                 bool same = g_menu.hwnd && g_menu.menu == menu;
                 if (click && same)
@@ -26455,6 +26707,7 @@ void EndPicker() {
     g_pickSource = nullptr;
     EndLive(g_picker.live, false);
     if (g_picker.window) DestroyWindow(std::exchange(g_picker.window, nullptr));
+    if (IsWindow(g_picker.source)) SetWindowRgn(g_picker.source, nullptr, TRUE);
     g_picker.source = nullptr;
     g_picker.list.clear();
 }
@@ -26667,7 +26920,16 @@ HWND FindOsd() {
 
 void HideOsd(bool hide) {
     if (!hide) {
-        if (g_osdHidden && IsWindow(g_osd)) SetWindowRgn(g_osd, nullptr, TRUE);
+        HWND target = IsWindow(g_osd) ? g_osd : FindOsd();
+        if (IsWindow(target)) {
+            bool had = g_osdHidden;
+            if (!had) {
+                HRGN check = CreateRectRgn(0, 0, 0, 0);
+                had = check && GetWindowRgn(target, check) == NULLREGION;
+                if (check) DeleteObject(check);
+            }
+            if (had) SetWindowRgn(target, nullptr, TRUE);
+        }
         g_osdHidden = false;
         return;
     }
@@ -27751,6 +28013,7 @@ Sheet100 Placed(int n, const Raster& p, RECT from, float size, bool cover = fals
 
 // Already a filled square with rounded corners, or a plain one?
 bool IsSquare(const Raster& p, RECT r, DWORD* edge) {
+    if (p.w <= 0 || p.h <= 0 || p.bits.empty()) return false;
     float w = (float)(r.right - r.left), h = (float)(r.bottom - r.top);
     if (w < p.w * 0.25f || fabsf(w - h) > 0.06f * w) return false;
     int solid = 0;
@@ -27816,6 +28079,7 @@ constexpr float kTileHalf = 39;  // of an app's shape; a folder fills nearly eve
 
 // An icon as a Mac exports it: the rounded shape, with room for its shadow around it.
 bool IsFinished(const Raster& p, RECT r) {
+    if (p.w <= 0 || p.h <= 0 || p.bits.empty()) return false;
     DWORD edge;
     LONG room = std::min({r.left, r.top, (LONG)p.w - r.right, (LONG)p.h - r.bottom});
     return p.w == p.h && room > p.w / 20 && room < p.w / 6 && IsSquare(p, r, &edge) &&
@@ -27823,6 +28087,7 @@ bool IsFinished(const Raster& p, RECT r) {
 }
 
 void DrawApp(Sheet100& sheet, const Raster& p) {
+    if (p.w <= 0 || p.h <= 0 || p.bits.empty()) return;
     int n = sheet.n;
     RECT r = Content(p);
     if (IsFinished(p, r)) {  // nothing to add
@@ -28124,7 +28389,7 @@ struct DesktopJob {
 // How icons look now, in pixels. "tail" ends the key of a picture made for it.
 struct DesktopLook {
     int unit = 0, size = 0, width = 0;
-    float font = 0;
+    float font = 0, scale = 1;
     std::wstring tail;
 };
 
@@ -28239,8 +28504,9 @@ int IconUnit(HWND list) {
     return good ? unit : 0;
 }
 
-int IconSizeOf(int unit) {
-    if (g_look.style.size && unit == g_look.unit) return (int)lroundf(g_look.style.size * g_look.scale);
+int IconSizeOf(int unit, float scale = 0) {
+    float s = scale > 0 ? scale : g_look.scale;
+    if (g_look.style.size && unit == g_look.unit) return (int)lroundf(g_look.style.size * s);
     return (int)lroundf(unit * kCellOfIcon);
 }
 
@@ -28248,10 +28514,10 @@ int IconSizeOf(int unit) {
 // A name needs its room, however small the icon is. From 26 on the slider adds to it.
 float NarrowColumn(float points) { return std::max(82.0f, 1.6f + points * 1.19f); }
 
-SIZE SpacingOf(HWND list, int size) {
+SIZE SpacingOf(HWND list, int size, float scale = 0) {
     DWORD spacing = (DWORD)SendMessageW(list, LVM_GETITEMSPACING, FALSE, 0);
     const DesktopStyle& style = g_look.style;
-    float s = g_look.scale, points = size / s;
+    float s = scale > 0 ? scale : g_look.scale, points = size / s;
     if (!style.grid)
         return {std::max<int>(LOWORD(spacing), size), std::max<int>(HIWORD(spacing), size + (int)(48 * s))};
     float close = std::min(1.0f, (style.grid - 1) / 22.0f);
@@ -28268,14 +28534,44 @@ int GridNumber(int across, int size) {
     return more < 1 ? 23 : std::min((int)lroundf(26 + more / points / 0.02277f), 100);
 }
 
-DesktopLook LookOf(HWND list) {
+void RefreshDeskScale(HWND list) {
+    if (!list) return;
+    if (UINT dpi = GetDpiForWindow(list)) g_look.scale = dpi / 96.0f;
+}
+
+float ScaleForMonitor(HMONITOR mon, HWND list) {
+    if (mon) {
+        static auto getDpiForMonitor = (HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*))
+            GetProcAddress(GetModuleHandleW(L"shcore.dll"), "GetDpiForMonitor");
+        UINT dx = 0, dy = 0;
+        if (getDpiForMonitor && SUCCEEDED(getDpiForMonitor(mon, 0, &dx, &dy)) && dx)
+            return dx / 96.0f;
+    }
+    RefreshDeskScale(list);
+    return g_look.scale;
+}
+
+float ScaleAtPoint(HWND list, POINT clientPt) {
+    POINT screen = clientPt;
+    ClientToScreen(list, &screen);
+    return ScaleForMonitor(MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), list);
+}
+
+DesktopLook LookOf(HWND list, int index = -1) {
+    RefreshDeskScale(list);
     DesktopLook look;
     look.unit = IconUnit(list);
     if (!look.unit) return look;
-    const DesktopStyle& style = g_look.style;
     float s = g_look.scale;
-    look.size = IconSizeOf(look.unit);
-    int across = SpacingOf(list, look.size).cx;
+    if (index >= 0) {
+        POINT at{};
+        if (SendMessageW(list, LVM_GETITEMPOSITION, index, (LPARAM)&at))
+            s = ScaleAtPoint(list, at);
+    }
+    look.scale = s;
+    const DesktopStyle& style = g_look.style;
+    look.size = IconSizeOf(look.unit, s);
+    int across = SpacingOf(list, look.size, s).cx;
     look.width = style.right  ? across - look.size - (int)(12 * s)
                  // One line has the whole column: "My Projects" is 70 wide, as on a Mac.
                  : style.grid ? across + (int)((style.OneLine() ? 2 : -6) * s)
@@ -28320,7 +28616,7 @@ POINT BelowBar(HWND list, int size, POINT place) {
 
 // Where a name goes, below the icon or beside it.
 POINT NamePlace(const DesktopLook& look, POINT icon, int width, int height) {
-    float s = g_look.scale;
+    float s = look.scale;
     if (g_look.style.right)
         return {icon.x + look.size / 2 + (int)lroundf(10 * s) - (int)ceilf(look.font * 0.5f),
                 icon.y + (look.size - height + ShadowRoom(look.font)) / 2 + 1};
@@ -28341,7 +28637,7 @@ bool AreaOf(HWND list, int index, const DesktopLook& look, RECT* area) {
 }
 
 bool DrawDesktopItem(HWND view, HWND list, HDC dc, int index) {
-    DesktopLook look = LookOf(list);
+    DesktopLook look = LookOf(list, index);
     if (!look.unit) return false;
     std::wstring text, key = DesktopKey(list, index, look, &text);
     if (key.empty()) return false;
@@ -28392,8 +28688,10 @@ void AskForPictures(HWND view) {
     if (folder && SUCCEEDED(folder->GetFolder(IID_IShellFolder, (void**)&parent)))
         SHGetIDListFromObject(parent, &root);
     std::vector<DesktopJob> jobs;
-    DesktopLook look = LookOf(g_desk.list);
+    std::set<std::wstring> tails;
     for (auto& [index, key] : missing) {
+        DesktopLook look = LookOf(g_desk.list, index);
+        tails.insert(look.tail);
         std::wstring text;
         PITEMID_CHILD child = nullptr;
         // It may have moved on meanwhile.
@@ -28417,7 +28715,9 @@ void AskForPictures(HWND view) {
     {
         std::lock_guard lock(g_desk.lock);
         std::erase_if(g_desk.jobs, [&](DesktopJob& job) {  // nobody waits for those
-            if (job.key.ends_with(look.tail)) return false;
+            if (std::any_of(tails.begin(), tails.end(),
+                            [&](const std::wstring& t) { return job.key.ends_with(t); }))
+                return false;
             if (auto one = g_desk.items.find(job.key); one != g_desk.items.end() && !one->second.ready)
                 g_desk.items.erase(one);
             CoTaskMemFree(job.item);
@@ -28445,9 +28745,13 @@ struct DesktopPlaces {
 
 std::wstring PlacesFile() {
     wchar_t path[MAX_PATH] = L"";
-    ExpandEnvironmentStringsW(kDesktopTest ? L"%TEMP%\\Mac Menu Bar test places.txt"
-                                           : L"%APPDATA%\\Mac Menu Bar\\Desktop places.txt",
-                              path, MAX_PATH);
+    if (kDesktopTest) {
+        ExpandEnvironmentStringsW(L"%TEMP%\\Mac Menu Bar test places.txt", path, MAX_PATH);
+        return path;
+    }
+    if (Wh_GetModStoragePath(path, MAX_PATH) && *path)
+        return std::wstring(path) + L"\\Desktop places.txt";
+    ExpandEnvironmentStringsW(L"%APPDATA%\\Mac Menu Bar\\Desktop places.txt", path, MAX_PATH);
     return path;
 }
 
@@ -28548,13 +28852,14 @@ DesktopGrid GridOf(HWND list, int size, HMONITOR main = nullptr) {
     if (!main) main = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     if (kDesktopTest) main = MonitorFromWindow(list, MONITOR_DEFAULTTONEAREST);
     if (!GetMonitorInfoW(main, &screen) || !GetClientRect(list, &client)) return grid;
-    float s = GetDpiForWindow(list) / 96.0f;
+    float s = ScaleForMonitor(main, list);
+    int barH = Wh_GetIntSetting(L"bar.height");
+    if (barH < 20 || barH > 60) barH = 28;
     RECT area = screen.rcWork;
-    area.top = std::max<LONG>(area.top, screen.rcMonitor.top +
-                                            (int)(Wh_GetIntSetting(L"bar.height") * s));
+    area.top = std::max<LONG>(area.top, screen.rcMonitor.top + (int)(barH * s));
     MapWindowPoints(nullptr, list, (POINT*)&area, 2);
     if (!IntersectRect(&area, &area, &client)) return grid;
-    SIZE spacing = SpacingOf(list, size);
+    SIZE spacing = SpacingOf(list, size, s);
     grid.across = spacing.cx;
     grid.down = spacing.cy;
     grid.corner = {area.right, area.top};
@@ -29096,10 +29401,12 @@ LRESULT CALLBACK DesktopProc(HWND view, UINT message, WPARAM wParam, LPARAM lPar
 void PaintWhole(HWND list) {
     RECT now, area, both;
     if (!GetUpdateRect(list, &now, FALSE)) return;
-    DesktopLook look = LookOf(list);
-    int count = look.unit ? (int)SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) : 0;
-    for (int i = 0; i < count; i++)
-        if (AreaOf(list, i, look, &area) && IntersectRect(&both, &area, &now)) InvalidateRect(list, &area, FALSE);
+    int count = IconUnit(list) ? (int)SendMessageW(list, LVM_GETITEMCOUNT, 0, 0) : 0;
+    for (int i = 0; i < count; i++) {
+        DesktopLook look = LookOf(list, i);
+        if (look.unit && AreaOf(list, i, look, &area) && IntersectRect(&both, &area, &now))
+            InvalidateRect(list, &area, FALSE);
+    }
 }
 
 // A name beside its icon is no part of it for Windows, which has the name below.
@@ -29217,7 +29524,9 @@ LRESULT CALLBACK DesktopListProc(HWND list, UINT message, WPARAM wParam, LPARAM 
         message == LVM_SETITEMPOSITION32 || message == LVM_ARRANGE ||
         message == LVM_DELETEITEM || message == LVM_REDRAWITEMS || message == LVM_UPDATE ||
         message == LVM_SETICONSPACING || (message == WM_SETREDRAW && wParam))
-        InvalidateRect(list, nullptr, FALSE);
+        InvalidateRect(list, nullptr, TRUE);
+    if (message == WM_MOUSEMOVE && g_desk.draws && GetCapture() == list && (wParam & MK_LBUTTON))
+        InvalidateRect(list, nullptr, TRUE);
     if (message == WM_PAINT && (g_desk.places || g_desk.draws) && g_desk.view) {
         // Windows moves them without a message, but then they are drawn anew. It clears only
         // where it would have had them itself, and parts of our names would stay.
@@ -29229,7 +29538,7 @@ LRESULT CALLBACK DesktopListProc(HWND list, UINT message, WPARAM wParam, LPARAM 
             sum = sum * 31 + (size_t)at.x * 8191 + at.y;
         }
         if (std::exchange(g_kept.sum, sum) != sum) {
-            if (g_desk.draws) InvalidateRect(list, nullptr, FALSE);
+            if (g_desk.draws) InvalidateRect(list, nullptr, TRUE);
             if (g_desk.places) SetTimer(g_desk.view, kPlacesTimer, 500, nullptr);
         }
     }
@@ -29613,6 +29922,14 @@ void StopDesktopIcons() {
         g_desk.view = nullptr;
         g_desk.list = nullptr;
         if (g_look.style.grid) SendMessageW(list, LVM_SETICONSPACING, 0, -1);
+        if (int was = Wh_GetIntValue(L"viewWas", 0); was > 0) {
+            if (auto* folder = (IFolderView2*)DesktopView(view)) {
+                int now = IconUnit(list);
+                if (now && now != was) folder->SetViewModeAndIconSize(FVM_ICON, was);
+                folder->Release();
+            }
+            Wh_SetIntValue(L"viewWas", 0);
+        }
         InvalidateRect(list, nullptr, TRUE);
     }
     for (auto& [key, item] : g_desk.items) DropItem(item);
@@ -29665,11 +29982,16 @@ void StartDesktopIcons() {
     Wh_FreeStringSetting(tiles);
     PCWSTR folder = Wh_GetStringSetting(L"desktop.folder");
     wchar_t path[MAX_PATH] = L"";
-    ExpandEnvironmentStringsW(*folder ? folder : L"%APPDATA%\\Mac Menu Bar\\Desktop icons",
-                              path, MAX_PATH);
+    if (*folder) {
+        ExpandEnvironmentStringsW(folder, path, MAX_PATH);
+    } else if (Wh_GetModStoragePath(path, MAX_PATH) && *path) {
+        wcscat_s(path, L"\\Desktop icons");
+    } else {
+        ExpandEnvironmentStringsW(L"%APPDATA%\\Mac Menu Bar\\Desktop icons", path, MAX_PATH);
+    }
     Wh_FreeStringSetting(folder);
     g_desk.folder = path;
-    if (*path) SHCreateDirectoryExW(nullptr, path, nullptr);  // so it can be found
+    if (g_desk.draws && *path) SHCreateDirectoryExW(nullptr, path, nullptr);  // so it can be found
     g_desk.ask = RegisterWindowMessageW(L"MacMenuBarDesktop");
     g_desk.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_desk.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -30479,6 +30801,7 @@ void GiveSpacing(HWND list) {
 
 void SettleLook(HWND view) {
     HWND list = g_desk.list;
+    RefreshDeskScale(list);
     if (!std::exchange(g_cells.resting, true) && list) InvalidateRect(list, nullptr, FALSE);  // sharp ones
     if (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0) return;
     KillTimer(view, kStyleTimer);
@@ -30559,10 +30882,11 @@ bool FindTrayWays() {
          &g_ways.release},
     };
     if (!HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) return false;
-    // sub rsp,28h; add rcx,<where the element is>
+    // sub rsp,XXh; add rcx,<where the element is>
     const BYTE* code = (const BYTE*)g_ways.frameHeight;
-    const BYTE start[] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x83, 0xC1};
-    if (!code || memcmp(code, start, sizeof(start)) || code[7] > 0x7F || code[7] % 8)
+    if (!code || code[0] != 0x48 || code[1] != 0x83 || code[2] != 0xEC ||
+        code[4] != 0x48 || code[5] != 0x83 || code[6] != 0xC1 ||
+        code[7] > 0x7F || code[7] % 8)
         return false;
     g_ways.element = code[7];
     return true;
