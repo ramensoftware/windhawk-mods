@@ -302,9 +302,10 @@
   },
   "https://github.com/artllex": {
     "author": "Arkadiusz",
-    "github": "https://github.com/Artllex",
+    "github": "https://github.com/artllex",
     "githubId": 45765462,
     "homepages": [
+      "https://github.com/artllex/TaskbarSplit",
       "https://github.com/Artllex/taskbar-split"
     ]
   },
@@ -847,6 +848,7 @@
     "githubId": 256984880,
     "homepages": [
       "https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset",
+      "https://github.com/Dev-StudioCode/Edge-No-Bleed",
       "https://github.com/Dev-StudioCode/TimeTrack",
       "https://github.com/Dev-StudioCode/FluxDesk",
       "https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select",

@@ -1,3 +1,10 @@
+## 1.1.4 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d7a4401caf7c69e11a918123c65c01697e8b7376/mods/smart-process-priority-ram-optimizer.wh.cpp))
+
+- Verify each active app's identity before boosting its priority so a newly launched program cannot be boosted by mistake
+- Prevent audio monitoring glitches and missed audio cleanup when sound-playing apps start or exit
+- Prevent resource leaks during background memory cleanup and make mod shutdown more reliable
+- General bug fixes and stability improvements
+
 ## 1.1.3 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5321542ef5830511a92abdf90c5c68545937a33f/mods/smart-process-priority-ram-optimizer.wh.cpp))
 
 - React much faster when available RAM gets low instead of waiting too long at startup or between cleanup passes, and reclaim memory from idle browser tabs and inactive background apps sooner while keeping active apps and audio protected

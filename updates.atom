@@ -2,12 +2,76 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T18:04:28.000Z</updated>
+    <updated>2026-12-31T21:00:50.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[File Type Properties Customization 1.0.1]]></title>
+        <id>https://windhawk.net/mods/file-type-properties-customization#1746da6d75b54d91254770a8b40f964463e2f7b7</id>
+        <link href="https://windhawk.net/mods/file-type-properties-customization"/>
+        <updated>2026-12-31T21:00:50.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix custom type descriptions not appearing in Properties &gt; Details for some file types, including <code>.ahk</code>, <code>.msixbundle</code>, and <code>.psd</code>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Momo</name>
+            <uri>https://github.com/FreshP-0325</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.4]]></title>
+        <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#d7a4401caf7c69e11a918123c65c01697e8b7376</id>
+        <link href="https://windhawk.net/mods/smart-process-priority-ram-optimizer"/>
+        <updated>2026-12-31T21:00:45.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Verify each active app's identity before boosting its priority so a newly launched program cannot be boosted by mistake</li>
+<li>Prevent audio monitoring glitches and missed audio cleanup when sound-playing apps start or exit</li>
+<li>Prevent resource leaks during background memory cleanup and make mod shutdown more reliable</li>
+<li>General bug fixes and stability improvements</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Edge No Bleed 1.1]]></title>
+        <id>https://windhawk.net/mods/edge-no-bleed#af171290583d18d52109e202493b9e2958e15dc3</id>
+        <link href="https://windhawk.net/mods/edge-no-bleed"/>
+        <updated>2026-12-31T21:00:40.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added safety guards to skip non-resizable and DPI-unaware fixed-canvas windows during edge clamping</li>
+<li>Added optional &quot;Seal Bottom Client Inset&quot; setting to place a click-through, edge-matched cover strip over the 1-4px bottom client inset under maximized windows (hiding automatically on a dedicated low-level mouse hook thread when the cursor approaches the bottom edge)</li>
+<li>Added repository homepage link, manual DWM/PSR2/transparency troubleshooting steps for hardware overlay seams, and comparison notes with Explorer taskbar auto-hide mods</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Split: Running Left, Pinned Right 0.3.24]]></title>
+        <id>https://windhawk.net/mods/taskbar-split#4d65c79d054ccf9a75b6945e80c9278d3d01f8e2</id>
+        <link href="https://windhawk.net/mods/taskbar-split"/>
+        <updated>2026-12-31T21:00:34.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add an optional Running apps on the right setting to swap sections while preserving pinned icon scaling and section order. Thanks to magi44ken.</li>
+<li>Prevent long app lists from corrupting the saved section order in portable Windhawk.</li>
+<li>Log taskbar detection changes for troubleshooting.</li>
+<li>Restore the split layout on Windows 11 build 26300 and keep pinned icons clear of the system tray. Thanks to mgamerszone.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Arkadiusz</name>
+            <uri>https://github.com/artllex</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Mouse Trail 3.5.7]]></title>
         <id>https://windhawk.net/mods/mouse-trail#7a957fe83270d0c0ee2a81453356780c95c8562c</id>
@@ -432,76 +496,6 @@
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wireless Quick Settings 1.2.0]]></title>
-        <id>https://windhawk.net/mods/wireless-quick-settings#dc6b3671f2cf24dba658728e708292630a4c0b1d</id>
-        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
-        <updated>2026-12-30T15:00:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a Windows 10 visual style.</li>
-<li>Added a &quot;Window corners&quot; option, from square to 16 px.</li>
-<li>Added a &quot;Custom tray icon&quot; option that takes a single icon or a folder with one for each state.</li>
-<li>Visual tweaks</li>
-<li>Lower memory usage.</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Language Cursor 1.1.1]]></title>
-        <id>https://windhawk.net/mods/language-cursor#92a10c1a4c7074689e99b670337506fd8d17c951</id>
-        <link href="https://windhawk.net/mods/language-cursor"/>
-        <updated>2026-12-30T14:03:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the badge flickering or not showing over the File Explorer search box and address bar when <strong>Show badge</strong> is set to <strong>Only over text fields</strong>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Helper 2.8.0]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-helper#1d6a97852e0b92dc53643f29eb1fba65ed627cd4</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-helper"/>
-        <updated>2026-12-30T10:00:27.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed Explorer crash risk when desktops are reordered, including Create inserting to the right and creating a desktop with the active window.</li>
-<li>Hardened the Explorer reorder lock installation with a <code>LoadLibraryExW</code> module-load hook, symbol compatibility, hook result checks, standard ARM64 ABI calls, and a cross-process ready/active-event handshake; only the mod's own reorders take the lock, while other callers pass through.</li>
-<li>If the reorder lock is unavailable or fails validation, Create now appends the new desktop at the end instead of inserting to the right; existing settings keys and features are preserved.</li>
-<li>Refactored shared COM, settings, and hotkey helpers, reducing code size and hotkey-path COM overhead.</li>
-</ul>
-]]></content>
-        <author>
-            <name>u2x1</name>
-            <uri>https://github.com/u2x1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.5]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#49747925ba8a3a36939860fbf59dd8c9a9d24a9d</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-30T00:04:54.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New options, all off by default: skip files that are already the same, verify copies, continue a cancelled copy of a big file, copy permissions, and speed up pasting onto and from phones.</li>
-<li>Safer moves: a source is removed only after its copy was checked again, and after Windows has moved its part. Cancel works until the end.</li>
-<li>Moved files keep their creation date.</li>
-<li>Big files that grow while they wait are copied completely.</li>
-<li>Named streams of folders are copied, too little free space is reported early, and the PC stays awake during a copy.</li>
-<li>Copying a folder into itself through a junction or <code>subst</code> drive is recognised.</li>
-<li>More reliable undo and queue.</li>
-<li>Faster copies of folders of unequal size.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
         </author>
     </entry>
 </feed>

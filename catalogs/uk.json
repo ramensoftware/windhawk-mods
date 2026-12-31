@@ -7203,20 +7203,21 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0.8002605353805562,
-        "updated": 1795320211000,
+        "updated": 1798750840000,
         "users": 219
       },
       "metadata": {
         "author": "Dev-StudioCode",
-        "compilerOptions": "-ldwmapi",
+        "compilerOptions": "-ldwmapi -lgdi32 -lshell32",
         "description": "Eliminates 1-2px screen edge gaps where desktop wallpaper bleeds behind maximized windows.",
         "github": "https://github.com/Dev-StudioCode",
+        "homepage": "https://github.com/Dev-StudioCode/Edge-No-Bleed",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Edge No Bleed",
-        "version": "1.0.0"
+        "version": "1.1"
       }
     },
     "edge-snap-throw": {
@@ -10147,7 +10148,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.11978150460502796,
-        "updated": 1794963821000,
+        "updated": 1798750850000,
         "users": 180
       },
       "metadata": {
@@ -10164,7 +10165,7 @@
         ],
         "license": "MIT",
         "name": "File Type Properties Customization",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "files-2-folders": {
@@ -19783,7 +19784,7 @@
         "ratingUsers": 117,
         "reviews": 1,
         "trendingSorting": 7.821113724366706,
-        "updated": 1797944521000,
+        "updated": 1798750845000,
         "users": 4183
       },
       "metadata": {
@@ -19797,7 +19798,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Smart Process Priority & RAM Optimizer",
-        "version": "1.1.3"
+        "version": "1.1.4"
       }
     },
     "smooth-desktop-icons-auto-hide": {
@@ -23753,7 +23754,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1790964217000,
+        "updated": 1798750834000,
         "users": 70
       },
       "metadata": {
@@ -23762,15 +23763,15 @@
         ],
         "author": "Arkadiusz",
         "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject",
-        "description": "Places running apps on the left and closed pinned apps on the right, with flexible empty space between them (Windows 11).",
-        "github": "https://github.com/Artllex",
-        "homepage": "https://github.com/Artllex/taskbar-split",
+        "description": "Separates running apps and closed pinned apps on opposite sides, with flexible empty space between them (Windows 11).",
+        "github": "https://github.com/artllex",
+        "homepage": "https://github.com/artllex/TaskbarSplit",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Split: Running Left, Pinned Right",
-        "version": "0.3.22"
+        "version": "0.3.24"
       }
     },
     "taskbar-start-button-colorizer": {
