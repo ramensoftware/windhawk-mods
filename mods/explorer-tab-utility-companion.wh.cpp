@@ -15,10 +15,11 @@
 /*
 # Explorer Tab Utility Companion
 
-Works together with this fork of
-[Explorer Tab Utility](https://github.com/dmatrix68-boop/ExplorerTabUtility) (ETU).
-The mod does nothing on its own. ETU detects it automatically and hands over the
-tasks that are faster or smoother from inside File Explorer:
+A helper for [this fork of Explorer Tab Utility](https://github.com/dmatrix68-boop/ExplorerTabUtility)
+(ETU), an app that turns File Explorer windows into tabs and adds hotkeys, tab
+sets, a history of closed windows and a tab search. The mod does nothing on its
+own. ETU detects it automatically and hands over the tasks that are faster or
+smoother from inside File Explorer:
 
 * **New windows** that become a tab are hidden before they are shown for the first
   time. ETU alone can only react after Explorer has reported the window.
@@ -28,17 +29,24 @@ tasks that are faster or smoother from inside File Explorer:
   opening the context menu of the tab.
 
 If the mod is disabled or a task is not possible, ETU does it the usual way. If
-ETU is closed or does not respond, the mod shows hidden windows again.
+ETU is closed or does not respond for a few seconds, the mod shows hidden windows
+again.
 
 ## Requirements
 
-* Windows 11 x64 with File Explorer tabs
-* Explorer Tab Utility from the fork linked above, newer than version 2.9.0
-
-Do not combine it with other mods that turn windows into tabs.
+* Windows 11 with File Explorer tabs. ARM64 is untested.
+* [Version 2.10.0 or newer of the fork](https://github.com/dmatrix68-boop/ExplorerTabUtility/releases).
+  The original Explorer Tab Utility by w4po does not use this mod.
 
 Switching and moving tabs use internal functions of File Explorer. After a Windows
 update they may be unavailable until Windhawk has loaded the new symbols.
+
+## Other mods for File Explorer tabs
+
+If you only want new windows to open as tabs, you do not need ETU or this mod. Use
+Explorer Tab Router, Explorer Single Window Tabs or Explorer Tab Manager, they do
+it without another app. This mod is for people who use ETU for its other features.
+Do not combine it with one of these mods, both would handle the same windows.
 */
 // ==/WindhawkModReadme==
 
@@ -88,9 +96,9 @@ SOFTWARE.
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <utility>
 #include <vector>
 
-namespace MUX = winrt::Microsoft::UI::Xaml;
 namespace MUXC = winrt::Microsoft::UI::Xaml::Controls;
 using winrt::Windows::Foundation::IInspectable;
 
@@ -182,8 +190,14 @@ UINT CountTabs(HWND frame) {
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
 
+thread_local bool t_ownCloak;
+
+// Calls the real function and not the trampoline, because this also runs in
+// Wh_ModUninit, after the hooks are removed
 void SetCloak(HWND frame, BOOL cloak) {
-    DwmSetWindowAttribute_Original(frame, DWMWA_CLOAK, &cloak, sizeof(cloak));
+    t_ownCloak = true;
+    DwmSetWindowAttribute(frame, DWMWA_CLOAK, &cloak, sizeof(cloak));
+    t_ownCloak = false;
 }
 
 // Explorer must not reveal a window that is still hidden for ETU
@@ -191,7 +205,8 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND window,
                                           DWORD attribute,
                                           LPCVOID value,
                                           DWORD size) {
-    if (attribute == DWMWA_CLOAK && value && size == sizeof(BOOL)) {
+    if (attribute == DWMWA_CLOAK && value && size == sizeof(BOOL) &&
+        !t_ownCloak) {
         std::lock_guard lock(g_framesLock);
         auto frame = g_frames.find(window);
         if (frame != g_frames.end()) {
@@ -233,7 +248,7 @@ bool HasOtherVisibleFrame(HWND except, bool sameDesktop) {
 
 bool ShouldHideNewFrame(HWND window) {
     HWND host = FindHost();
-    if (!host)
+    if (!host || IsHungAppWindow(host))
         return false;
     auto flags = reinterpret_cast<UINT_PTR>(GetPropW(host, kHostFlagsProp));
     if (!(flags & kHostHideNewWindows))
@@ -246,6 +261,8 @@ bool ShouldHideNewFrame(HWND window) {
 
 // Called in the thread of the window
 bool HideFrame(HWND window, bool confirmed) {
+    if (g_unloading)
+        return false;
     {
         std::lock_guard lock(g_framesLock);
         auto frame = g_frames.find(window);
@@ -261,7 +278,9 @@ bool HideFrame(HWND window, bool confirmed) {
     // Never hide a window that nothing would show again
     if (!SetTimer(window, kFailsafeTimer, kFailsafeIntervalMs, nullptr)) {
         std::lock_guard lock(g_framesLock);
-        g_frames[window].hidden = false;
+        auto frame = g_frames.find(window);
+        if (frame != g_frames.end())
+            frame->second.hidden = false;
         return false;
     }
     SetPropW(window, kHiddenProp, reinterpret_cast<HANDLE>(1));
@@ -307,6 +326,7 @@ void OnBeforeShow(HWND window) {
 }
 
 void OnFailsafeTimer(HWND window) {
+    HWND host = FindHost();
     ULONGLONG elapsed;
     bool confirmed;
     {
@@ -318,7 +338,8 @@ void OnFailsafeTimer(HWND window) {
         confirmed = frame->second.confirmed;
     }
     if (elapsed > kHiddenTimeoutMs ||
-        (!confirmed && elapsed > kConfirmTimeoutMs) || !FindHost()) {
+        (!confirmed && elapsed > kConfirmTimeoutMs) || !host ||
+        IsHungAppWindow(host)) {
         Wh_Log(L"No answer from Explorer Tab Utility");
         ShowFrame(window);
     }
@@ -383,7 +404,7 @@ void SelectTab(void* frameObject, HWND wanted) {
             return;
 
         // Larger than needed, only the start is known
-        alignas(16) BYTE record[256]{};
+        alignas(16) BYTE record[2048]{};
         if (FAILED(FrameGetBrowserTab_Original(frameObject, id, record)))
             return;
         BrowserTabStart start;
@@ -591,12 +612,15 @@ LRESULT CALLBACK FrameSubclassProc(HWND window,
 }
 
 void AttachFrame(HWND window) {
+    DWORD cloaked = 0;
+    DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
     {
         std::lock_guard lock(g_framesLock);
         auto [frame, added] = g_frames.try_emplace(window);
         if (!added)
             return;
         frame->second.wasShown = IsWindowVisible(window);
+        frame->second.explorerCloak = (cloaked & DWM_CLOAKED_APP) != 0;
     }
     if (WindhawkUtils::SetWindowSubclassFromAnyThread(window, FrameSubclassProc,
                                                       0)) {
