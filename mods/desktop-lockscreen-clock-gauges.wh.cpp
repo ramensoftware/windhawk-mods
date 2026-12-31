@@ -23,20 +23,17 @@ A lightweight **Windhawk** mod for Windows 11 that displays a clean **Clock & Da
 
 ## Preview
 
-### Default Crimson & Ivory — All 5 Gauges, Greeting, Alert Glow & Network Speed
-![Desktop & Lock Screen Clock & Gauges All Features](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-all-gauges.jpg)
+### Crimson & Ivory — Bahnschrift + Anurati, Greeting, Left Pill Icon, Seconds & Inside Ring %
+![Desktop & Lock Screen Clock & Gauges Preview](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/preview.jpg)
 
-### Cyber Cyan — Frosted Card Backdrop, Acrylic / Glass Sheen, Inside Ring % & Single Row
-![Desktop & Lock Screen Clock & Gauges Cyber Cyan Frosted Card](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-cyber-cyan-glass.jpg)
+### All 5 Gauges (`2-Col Grid`), GPU `>75%` Alert Glow, Charging Bolt & Network Speed
+![Desktop & Lock Screen Clock & Gauges All Features](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/all-features.jpg)
 
-### Monochrome White — Uppercase Spaced Typography & Minimal Gauges
-![Desktop & Lock Screen Clock & Gauges Monochrome Spaced](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-monochrome-spaced.jpg)
+### Cyber Cyan — Frosted Card Backdrop, Acrylic / Glass Sheen, 24-Hour Clock & Low-Battery Alert
+![Desktop & Lock Screen Clock & Gauges Cyber Cyan Frosted Card](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/cyber-cyan-glass.jpg)
 
-### Theme Presets, Date Formats & Alert States
-![Desktop & Lock Screen Clock & Gauges Theme Presets and Layouts](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/v1-2-presets-showcase.jpg)
-
-### Real Desktop Capture (`v1.0.0`)
-![Desktop & Lock Screen Clock & Gauges Desktop Capture](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/preview.jpg)
+### Theme Presets, Ring Thickness & Alert States
+![Desktop & Lock Screen Clock & Gauges Theme Presets and Layouts](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/presets-showcase.jpg)
 
 ## Why a Separate Mod?
 Existing mods handle the Lock Screen and Desktop separately, with different styles and settings. **Desktop & Lock Screen Clock & Gauges** combines both screens into one lightweight mod with matching circular vector ring gauges (CPU, RAM, GPU, Battery, Disk), automatic high-usage and low-battery alert glow, live network speed, shared theme presets/hex colors/fonts/date formats, and independent 9-point placement per screen.
