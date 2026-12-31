@@ -12320,6 +12320,31 @@
         "version": "1.4.0"
       }
     },
+    "keylens": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798758246000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798758246000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "jaderans",
+        "compilerOptions": "-ld2d1 -ld3d11 -ldwmapi -ldwrite -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -luser32",
+        "description": "Shows your keys, shortcuts and mouse clicks on screen in a glass overlay, for tutorials, recordings and screen sharing",
+        "github": "https://github.com/jaderans",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "KeyLens: A Keyboard Stroke Visualizer",
+        "version": "1.0.0"
+      }
+    },
     "langbar-tray-indicator": {
       "details": {
         "defaultSorting": 22,
@@ -14015,7 +14040,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 1, 10],
         "ratingUsers": 12,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 30.7,
         "updated": 1798545782000,
         "users": 307
@@ -16387,6 +16412,34 @@
         "version": "3.9.3"
       }
     },
+    "outlook-close-to-tray": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798758262000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798758262000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "lucaandreiqa",
+        "compilerOptions": "-lcomctl32 -lshell32",
+        "description": "The X button of the new Outlook hides it in the tray instead of closing it",
+        "github": "https://github.com/lucaandreiqa",
+        "include": [
+          "olk.exe"
+        ],
+        "license": "MIT",
+        "name": "Outlook: close to tray",
+        "version": "1.0.0"
+      }
+    },
     "outlook-refined": {
       "details": {
         "defaultSorting": 820,
@@ -16813,6 +16866,38 @@
         ],
         "license": "MIT",
         "name": "Per-monitor taskbar Peek",
+        "version": "1.0"
+      }
+    },
+    "perceived-volume-calibration": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798758251000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798758251000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Hosein",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwinmm",
+        "description": "Calibrate the Windows volume by ear, so 50 is your comfortable level and every step is a gentle one. Set up right inside Settings > System > Sound",
+        "github": "https://github.com/hosein8810",
+        "include": [
+          "explorer.exe",
+          "ShellHost.exe",
+          "ShellExperienceHost.exe",
+          "SystemSettings.exe",
+          "SndVol.exe"
+        ],
+        "license": "MIT",
+        "name": "Perceived Volume Calibration",
         "version": "1.0"
       }
     },
@@ -17912,6 +17997,33 @@
         ],
         "name": "Real-time Cast Shadow Wallpaper",
         "version": "1.0.3"
+      }
+    },
+    "recursive-folder-dates": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798758257000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798758257000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Roberto Gogoni",
+        "description": "Show a folder's true latest activity: its Date modified becomes the newest file deep inside, at any level. Display only, nothing is written to disk.",
+        "github": "https://github.com/robertogogoni",
+        "include": [
+          "explorer.exe",
+          "OneCommander.exe"
+        ],
+        "name": "Recursive Folder Dates",
+        "version": "1.0.0"
       }
     },
     "recycle-bin-file-preview": {

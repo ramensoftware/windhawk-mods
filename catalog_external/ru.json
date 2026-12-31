@@ -3018,35 +3018,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
       }
     },
-    "keylens": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1798452437407,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798452437407,
-        "users": 2
-      },
-      "metadata": {
-        "author": "jaderans",
-        "compilerOptions": "-ld2d1 -ld3d11 -ldwmapi -ldwrite -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -luser32",
-        "description": "Shows your keys, shortcuts and mouse clicks on screen in a glass overlay, for tutorials, recordings and screen sharing",
-        "github": "https://github.com/jaderans",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "KeyLens: A Keyboard Stroke Visualizer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9391",
-      "source": {
-        "sha256": "50c3c2634c3346804b846adc581fedf7d7c0aff0cb401a6cee70335d6b475dca",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/af4d1ab65b4fe7bf3927c3b71fcc4be2daa32bfe/mods/keylens.wh.cpp"
-      }
-    },
     "komorebi-taskbar-status": {
       "details": {
         "defaultSorting": 0,
@@ -4145,38 +4116,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6487c3be82bad6d56dd9290b7e05f851990e46c/mods/outdoor-temperature.wh.cpp"
       }
     },
-    "outlook-close-to-tray": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1798639691047,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798643224547,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "lucaandreiqa",
-        "compilerOptions": "-lcomctl32 -lshell32",
-        "description": "The X button of the new Outlook hides it in the tray instead of closing it",
-        "github": "https://github.com/lucaandreiqa",
-        "include": [
-          "olk.exe"
-        ],
-        "license": "MIT",
-        "name": "Outlook: close to tray",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9505",
-      "source": {
-        "sha256": "86eebc331d8618d9de0ebdf4e64732a7ae28784169395bead913e21c7e4b7700",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/06825394300a80090bbb356e3fe8ff148ce735bb/mods/outlook-close-to-tray.wh.cpp"
-      }
-    },
     "parallax-wallpaper-multi-monitor": {
       "details": {
         "defaultSorting": 0,
@@ -4233,42 +4172,6 @@
       "source": {
         "sha256": "acc259b95ebe99bccc9e28de1a8438c1c4b51357286116d72f89b569ed49433c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
-      }
-    },
-    "perceived-volume-calibration": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1798586232285,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798586232285,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Hosein",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwinmm",
-        "description": "Calibrate the Windows volume by ear, so 50 is your comfortable level and every step is a gentle one. Set up right inside Settings > System > Sound",
-        "github": "https://github.com/hosein8810",
-        "include": [
-          "explorer.exe",
-          "ShellHost.exe",
-          "ShellExperienceHost.exe",
-          "SystemSettings.exe",
-          "SndVol.exe"
-        ],
-        "license": "MIT",
-        "name": "Perceived Volume Calibration",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9470",
-      "source": {
-        "sha256": "8c88cc4100dcead43b9251e4d90ca2b1a2bbf28b1e97a26694cec113fc20f12a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/16464d551be5a1a2bba2d5719fc767375485690c/mods/perceived-volume-calibration.wh.cpp"
       }
     },
     "petrel-english-default-font": {
@@ -4548,37 +4451,6 @@
       "source": {
         "sha256": "88a71c1764b956719ccbc4c463fffacd66df91e4803ef1c1eeaa84e9766e3c62",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
-      }
-    },
-    "recursive-folder-dates": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1798625115177,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798625115177,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Roberto Gogoni",
-        "description": "Show a folder's true latest activity: its Date modified becomes the newest file deep inside, at any level. Display only, nothing is written to disk.",
-        "github": "https://github.com/robertogogoni",
-        "include": [
-          "explorer.exe",
-          "OneCommander.exe"
-        ],
-        "name": "Recursive Folder Dates",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9498",
-      "source": {
-        "sha256": "b08c5e9058bfb40558e076c2ea3ca9b4227b7ac9c1d3251857c8370f0b040d68",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88481942a37abcfa3aa7d2d2d73a32daf7036935/mods/recursive-folder-dates.wh.cpp"
       }
     },
     "remember-apps-in-tray": {

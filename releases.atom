@@ -2,12 +2,304 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-31T22:02:28.000Z</updated>
+    <updated>2026-12-31T23:04:22.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Outlook: close to tray 1.0.0]]></title>
+        <id>https://windhawk.net/mods/outlook-close-to-tray#9a34998b377a07adf701c526b270ff4cb38495f7</id>
+        <link href="https://windhawk.net/mods/outlook-close-to-tray"/>
+        <updated>2026-12-31T23:04:22.000Z</updated>
+        <content type="html"><![CDATA[<h1>Outlook: close to tray</h1>
+<p>Clicking X (or pressing Alt+F4) on the main window of the new Outlook for
+Windows (<code>olk.exe</code>) hides it in the notification area instead of closing it.
+Outlook keeps running, so reminders still arrive.</p>
+<p><img src="https://raw.githubusercontent.com/lucaandreiqa/windhawk-mods/ed8ad6c05a575282745695e347c25d73d3d0054e/images/outlook-close-to-tray.png" alt="Outlook's tray icon and its menu"></p>
+<ul>
+<li>Double-click the tray icon to bring Outlook back.</li>
+<li>Right-click the tray icon and choose Exit to really close Outlook.</li>
+<li>Only one window is kept in the tray. While one is there, or while another
+main Outlook window is open, X closes a window as usual. So do settings, new
+event and new message windows.</li>
+<li>Outlook's own tray icon is hidden while this mod's icon is shown.</li>
+</ul>
+<p>Disabling the mod brings a hidden window back.</p>
+<h2>Notes</h2>
+<ul>
+<li>Classic Outlook (<code>outlook.exe</code>) isn't supported.</li>
+<li>An email opened in its own window looks like a main window to the mod. If it's
+the last Outlook window left, X sends it to the tray too.</li>
+<li>If Outlook asks its own main window to close, it's sent to the tray too.</li>
+<li>The tray menu is in English only.</li>
+</ul>
+]]></content>
+        <author>
+            <name>lucaandreiqa</name>
+            <uri>https://github.com/lucaandreiqa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Recursive Folder Dates 1.0.0]]></title>
+        <id>https://windhawk.net/mods/recursive-folder-dates#998839d83b2cf545a1ed35794433f4d82c84ac44</id>
+        <link href="https://windhawk.net/mods/recursive-folder-dates"/>
+        <updated>2026-12-31T23:04:17.000Z</updated>
+        <content type="html"><![CDATA[<h1>Recursive Folder Dates</h1>
+<p>Show each folder's true latest activity in the <strong>Date modified</strong> column: the
+newest file or subfolder deep inside it, at any level (recursive folder date).
+Display only, nothing is written to disk.</p>
+<p>By default, Windows only updates a folder's <strong>Date modified</strong> when direct
+children are created, deleted, or renamed inside that folder. Editing a file
+two or more levels deep leaves the parent folders showing an older timestamp.</p>
+<p>This mod intercepts directory listings in memory and displays the most recent
+modification date found anywhere inside each folder, <strong>without modifying any
+timestamps on disk</strong>.</p>
+<h2>Supported file managers</h2>
+<p>Out of the box, the mod targets:</p>
+<ul>
+<li><strong>File Explorer</strong> (<code>explorer.exe</code>)</li>
+<li><strong>OneCommander</strong> (<code>OneCommander.exe</code>)</li>
+</ul>
+<p>To enable the mod in additional file managers (for example Total Commander,
+Directory Opus, Files, or Q-Dir):</p>
+<ol>
+<li>Open this mod in Windhawk and switch to the <strong>Advanced</strong> tab.</li>
+<li>Add the program's 64-bit executable name (such as <code>TOTALCMD64.EXE</code>) to the
+<strong>Custom process inclusion list</strong>.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p>This mod is built for 64-bit processes only.</p>
+<h2>How dates are computed</h2>
+<h3>Via &quot;Everything&quot; integration (recommended, enabled by default)</h3>
+<p>If <a href="https://www.voidtools.com/">Everything</a> (1.4 or 1.5) is running with
+<strong>Index date modified</strong> and <strong>Fast date modified sort</strong> enabled, the mod
+queries Everything over its local IPC for the single newest item under each
+folder. Within the configured time budget for each directory query, results
+appear immediately on the first view; any remaining folders in very large
+directories are resolved in the background and cached.</p>
+<p>To configure Everything:</p>
+<ol>
+<li>Open <strong>Everything</strong> and go to <strong>Tools &gt; Options &gt; Indexes</strong>.</li>
+<li>Enable <strong>Index date modified</strong> and <strong>Fast date modified sort</strong>.</li>
+<li>Click <strong>OK</strong>.</li>
+</ol>
+<h3>Bounded background scan fallback</h3>
+<p>When Everything is not running or does not return a date for a path, an
+optional background worker performs a bounded recursive scan (limited by depth,
+item count, and time per folder) and stores the result in an in-memory LRU
+cache. Directory listings never block waiting for a disk scan; once cached,
+the updated date appears on the next refresh or view update.</p>
+<h2>Settings</h2>
+<p>Settings are grouped in the mod's Settings tab. Changes apply immediately;
+refresh the folder view if a date does not update at once.</p>
+<h3>Everything integration</h3>
+<ul>
+<li><strong>Use Everything integration:</strong> Query a running Everything instance for
+recursive folder dates. Recommended; leave this on when Everything is
+installed.</li>
+<li><strong>Synchronous IPC budget per listing (ms):</strong> How long one directory query may
+wait for Everything before remaining folders are resolved in the background.
+Set to 0 to always query in the background.</li>
+<li><strong>Per-query IPC timeout (ms):</strong> How long to wait for a single Everything
+reply.</li>
+</ul>
+<h3>Fallback background scan</h3>
+<ul>
+<li><strong>Enable fallback background scan:</strong> Scan folders on a background thread when
+Everything is unavailable or has no indexed date.</li>
+<li><strong>Maximum recursion depth</strong>, <strong>Maximum items per folder</strong>, and <strong>Maximum scan
+time per folder (ms):</strong> Limits for that background scan.</li>
+</ul>
+<h3>Cache</h3>
+<ul>
+<li><strong>Cache TTL (seconds):</strong> How long a computed folder date is treated as fresh.
+After that, the last known date stays visible while a background refresh
+runs.</li>
+<li><strong>Maximum cached folders:</strong> How many folder dates are kept in memory.</li>
+</ul>
+<h3>Scope and exclusions</h3>
+<ul>
+<li><strong>Include network drives and UNC paths:</strong> Off by default.</li>
+<li><strong>Include removable and optical drives:</strong> Off by default.</li>
+<li><strong>Follow symlinks and junctions:</strong> Off by default, to avoid cycles and
+repeated scans of the same folders.</li>
+<li><strong>Excluded folder names:</strong> Folder names skipped when showing or scanning
+recursive dates. Defaults: <code>.git</code>, <code>node_modules</code>, <code>$RECYCLE.BIN</code>,
+<code>System Volume Information</code>.</li>
+</ul>
+<h2>Limitations</h2>
+<ul>
+<li><strong>Display-only:</strong> NTFS folder timestamps on disk are never modified.</li>
+<li><strong>Everything is recommended:</strong> Without Everything, dates come from the
+bounded background scan and may appear after a refresh, and very large trees
+can hit the scan limits.</li>
+<li><strong>Apps that preserve folder timestamps on copy:</strong> In File Explorer, copy and
+move operations are left on the raw NTFS dates when the shell copy engine can
+be identified. Other file managers, including OneCommander, may still read
+the displayed recursive date if they preserve folder modification dates.</li>
+<li><strong>Sync and backup tools:</strong> Sync clients (OneDrive, Google Drive, Dropbox) and
+backup tools are not targeted by default so they continue seeing real NTFS
+timestamps.</li>
+<li><strong>Skipped by default:</strong> Reparse points (symlinks/junctions), network shares,
+removable drives, and common noisy folders (<code>.git</code>, <code>node_modules</code>,
+<code>$RECYCLE.BIN</code>, <code>System Volume Information</code>) are skipped unless enabled in
+settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Roberto Gogoni</name>
+            <uri>https://github.com/robertogogoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Perceived Volume Calibration 1.0]]></title>
+        <id>https://windhawk.net/mods/perceived-volume-calibration#b82a848feb09ddec5cf13586d27489026d7b6f6c</id>
+        <link href="https://windhawk.net/mods/perceived-volume-calibration"/>
+        <updated>2026-12-31T23:04:11.000Z</updated>
+        <content type="html"><![CDATA[<h1>Perceived Volume Calibration</h1>
+<p>For speakers that are so loud that the whole useful range is squeezed into the
+first few volume steps.</p>
+<p><img src="https://raw.githubusercontent.com/hosein8810/windhawk-mods/screenshots/perceived-volume-calibration.png" alt="The calibration card in Settings"></p>
+<p>You choose three loudness levels by ear, and the mod rebuilds the volume scale
+around them:</p>
+<table>
+<thead>
+<tr>
+<th>Volume</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Silent</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The quietest level you can still hear</td>
+</tr>
+<tr>
+<td>50</td>
+<td>Your comfortable listening level</td>
+</tr>
+<tr>
+<td>100</td>
+<td>The loudest you ever want</td>
+</tr>
+</tbody>
+</table>
+<p>Between these points the level changes evenly in decibels, which matches how
+loudness is heard.</p>
+<h2>Setup</h2>
+<ol>
+<li>After enabling the mod, sign out and back in once (so that the taskbar and
+volume flyout pick up the new scale).</li>
+<li>Open <strong>Settings &gt; System &gt; Sound</strong>. Under <strong>Volume</strong>, press <strong>Calibrate</strong>.</li>
+<li>Follow the three steps and press <strong>Save</strong>.</li>
+</ol>
+<p>Calibration is stored per output device, so speakers and headphones each get
+their own. Devices you haven't calibrated, and microphones, are not changed.</p>
+<h2>Notes</h2>
+<ul>
+<li>The new scale is what the Windows volume controls show and use (volume keys,
+quick settings, Settings, the volume mixer). Other programs that read the
+system volume directly still see the original numbers.</li>
+<li><strong>Reset</strong> in Settings (or disabling the mod) returns to the standard Windows
+scale. Your current loudness doesn't change, only the number shown for it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Hosein</name>
+            <uri>https://github.com/hosein8810</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[KeyLens: A Keyboard Stroke Visualizer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/keylens#99796e743ce279b942c02d0a515dba08514bc158</id>
+        <link href="https://windhawk.net/mods/keylens"/>
+        <updated>2026-12-31T23:04:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>KeyLens: A Keyboard Stroke Visualizer</h1>
+<p>Shows the keys you press, what each shortcut does, and your mouse clicks, in a
+glass overlay that stays out of the way. Made for video tutorials, screen
+sharing and teaching.</p>
+<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/corner-keys.webp" alt="Corner keys"></p>
+<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/whole-keyboard.png" alt="Whole keyboard"></p>
+<h2>Two views</h2>
+<ul>
+<li><strong>Corner keys</strong> show only what you press, in the bottom right of the screen.</li>
+<li><strong>Whole keyboard</strong> docks a keyboard and mouse at the bottom. It reserves its
+own strip, the way the taskbar does, so windows shrink to fit and nothing is
+covered. Full-screen apps don't leave room for it, so corner keys show there
+instead.</li>
+</ul>
+<p>Press <strong>Ctrl+Alt+F10</strong> to switch between them and <strong>Ctrl+Alt+F11</strong> to pause. You can
+change both in the settings.</p>
+<h2>What it shows</h2>
+<ul>
+<li>Shortcuts with their meaning, such as &quot;Copy&quot; under Ctrl + C.</li>
+<li>Tools on a single key, such as &quot;Brush&quot; under B in Photoshop. They have no name
+while you're typing text.</li>
+<li>Repeats, such as Ctrl + Z ×3.</li>
+<li>Typing, or shortcuts only if you prefer.</li>
+<li>Clicks, double-clicks, drags and scrolling, with a ring at the pointer.</li>
+</ul>
+<h2>Apps it knows</h2>
+<ul>
+<li><strong>Adobe</strong>: Photoshop, Illustrator, InDesign, Premiere Pro, After Effects,
+Lightroom Classic, Audition, Acrobat</li>
+<li><strong>Art and design</strong>: Clip Studio Paint, Krita, GIMP, Inkscape, Figma, Blender,
+AutoCAD, Paint</li>
+<li><strong>Video and audio</strong>: DaVinci Resolve, CapCut, OBS Studio, Audacity, VLC, Spotify</li>
+<li><strong>Office and chat</strong>: Word, Excel, PowerPoint, Outlook, Teams, Slack, Discord,
+Telegram, Zoom, Notion</li>
+<li><strong>Code</strong>: Visual Studio Code and editors based on it, Visual Studio, IntelliJ
+IDEA and other JetBrains editors, Notepad++, Windows Terminal</li>
+<li><strong>Browsers and Windows</strong>: Chrome, Edge, Brave, Firefox, Opera, Vivaldi, File
+Explorer, and the shortcuts of Windows itself</li>
+</ul>
+<p>Other apps get the names that nearly all apps share, such as &quot;Save&quot;. All names
+are for the default shortcuts. If you changed yours, or miss a name, add your own
+in the settings.</p>
+<h2>Privacy</h2>
+<ul>
+<li>Keys are never saved, logged or sent anywhere. KeyLens has no internet code and
+writes no files.</li>
+<li>It only reads keys while it's on screen. A small dot shows that it's
+listening. Pausing stops the reading completely.</li>
+<li>Typing in password boxes is hidden. Not every password box can be recognized,
+a password prompt in a terminal for example, so pause KeyLens before typing
+one of those.</li>
+<li>It never shows in the apps you list in the settings. Common password managers
+are on the list already.</li>
+<li>Keys sent by other programs, such as a password manager filling in a form, are
+ignored unless you turn them on.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li><strong>Share or record the whole screen.</strong> If you share a single window, viewers
+see only that window and not KeyLens.</li>
+<li>A hotkey you choose stops working in other apps while KeyLens runs. If it types
+a character on your keyboard, as many do with Ctrl+Alt (AltGr), KeyLens doesn't
+take it and asks you to choose another.</li>
+<li>To recognize password boxes, KeyLens uses the accessibility features of the app
+in front. Browsers and apps built on one, such as Slack, may use a little more
+memory and processor time for it. Turning off &quot;Hide typing in password boxes&quot;
+avoids that.</li>
+<li>Windows notifications appear in the same corner. Turn on Do not disturb while
+recording, or choose another corner.</li>
+<li>Windows doesn't let KeyLens see keys pressed in apps that run as
+administrator.</li>
+<li>The blur needs Windows 11 with transparency effects turned on. Without it,
+panels are plain and slightly see-through.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jaderans</name>
+            <uri>https://github.com/jaderans</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Lock Screen All Monitors 0.9.7]]></title>
         <id>https://windhawk.net/mods/lock-screen-all-monitors#df39ae1807eb2b4b3b5badede5f8909653e09d26</id>
@@ -1383,205 +1675,6 @@ Blur</a> by sidlikesgrapess
         <author>
             <name>janu832</name>
             <uri>https://github.com/janu832</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Wallpaper Sync 1.0.0]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-sync#d898b41b935fa50f94437997be4a93f06ee40ffe</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-sync"/>
-        <updated>2026-12-25T12:00:58.000Z</updated>
-        <content type="html"><![CDATA[<h1>Virtual Desktop Wallpaper Sync</h1>
-<p>Synchronize picture wallpaper changes, including theme wallpapers, across all virtual
-desktops. Enabling the mod replaces other desktops' stored wallpapers with the
-active desktop's picture.</p>
-<p>By default, Windows assigns wallpaper only to currently focused virtual desktop,
-even with theme change. This mod fixes that by enforcing wallpaper change across
-every existing virtual desktop. Newly created desktops inherit the shared wallpaper.</p>
-<p>Requires Windows 11 24H2 (build 26100) or newer, x64. Undocumented virtual desktop
-interfaces may break after Windows updates. Picture paths only; solid colors,
-slideshow/Spotlight engines and per-monitor wallpaper layouts aren't synchronized.</p>
-<ul>
-<li><strong>Always use Desktop 1's wallpaper:</strong> off by default. When on, the first desktop
-in the current order supplies the wallpaper, overriding changes elsewhere.</li>
-<li><strong>Restore original wallpapers on disable:</strong> on by default. Original per-desktop
-paths are saved before syncing. Changes you make on a desktop update its saved
-path, so unloading undoes the mod's copies without undoing your own choices.
-Turn it off to keep the synced wallpapers after disabling. If Explorer is
-unavailable or restoration fails, synced paths may remain; backups are retained
-for another attempt after re-enabling and disabling. Backups cannot recover
-wallpapers overwritten by older mod versions before backups existed.</li>
-</ul>
-<p>Derived from <strong>Virtual Desktop Wallpaper Switch</strong> by
-<a href="https://github.com/Dev-StudioCode/FluxDesk">Dev-StudioCode</a>. Switch configures
-separate pictures per desktop; this mod follows your wallpaper changes to keep
-one shared picture without configuring folders or per-desktop overrides.
-Disable <strong>Virtual Desktop Wallpaper Switch</strong> and other wallpaper-assignment mods
-to avoid conflicts.</p>
-]]></content>
-        <author>
-            <name>Asteski</name>
-            <uri>https://github.com/Asteski</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Minimal Pattern Wallpapers 1.0]]></title>
-        <id>https://windhawk.net/mods/minimal-pattern-wallpapers#f0440b6d2ae81d3befc746ea757f1a56f097c9ff</id>
-        <link href="https://windhawk.net/mods/minimal-pattern-wallpapers"/>
-        <updated>2026-12-25T12:00:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Minimal Pattern Wallpapers</h1>
-<p><strong>After the mod is enabled, it sits in the system tray (notification area).</strong>
-<strong>It does not open a window by itself.</strong> Click its tray icon to open the editor.</p>
-<p>Creates brand-new wallpapers from simple lines, patterns and gradients, and
-applies them as your desktop background. It does not use ready-made images:
-every wallpaper is drawn by the mod from the settings you choose, by default in
-the style of dark &quot;carbon&quot; stripes with a soft light spot.</p>
-<p>All customization is done in a separate dark editor window with a live preview,
-which is easier than the Windhawk settings page.</p>
-<h2>Screenshots</h2>
-<p><img src="https://i.imgur.com/dgs0DRV.png" alt="Minimal Pattern Wallpapers - editor"></p>
-<p><img src="https://i.imgur.com/eNAopAE.png" alt="Minimal Pattern Wallpapers - presets and patterns"></p>
-<p><img src="https://i.imgur.com/zhyztYP.jpeg" alt="Minimal Pattern Wallpapers - result"></p>
-<h2>How to open the editor</h2>
-<ul>
-<li>When Windows or Windhawk starts, the mod only adds its icon to the system tray
-and shows a small notification that it is running (this can be turned off in
-the mod settings). If the icon is hidden, look in the &quot;hidden icons&quot; arrow of
-the taskbar.</li>
-<li>Click the tray icon to open the editor.</li>
-<li>Right-click the tray icon for more options, including &quot;Randomize and apply&quot;
-for a quick new wallpaper.</li>
-<li>If you prefer the editor to open on start, turn on &quot;Open the editor window
-when the mod starts&quot; in the mod settings.</li>
-</ul>
-<h2>What you can change</h2>
-<ul>
-<li><strong>Preset</strong>: Ready-made starting points (Carbon Dark, Midnight Blue, Crimson,
-Emerald, Violet, Graphite Light, Carbon Weave, Slate Lines, Crosshatch,
-Honeycomb, Ember Dots, Teal Ripples, Dusk Waves, Soft Checker, Facets,
-Brick Wall, Plus Grid, Gold Chevron, Spiral, Sunburst, Bubbles, Cubes,
-Brushed Steel).</li>
-<li><strong>Pattern</strong>: Diagonal lines, crosshatch, horizontal lines, vertical lines,
-triangles, honeycomb, carbon fiber weave, dot grid, checkerboard, waves,
-concentric rings, brick wall, plus signs, chevron, spiral, sunburst, bubbles,
-cubes, brushed metal, or no lines (gradient only). Rings, spiral and sunburst
-are centered on the light spot.</li>
-<li><strong>Angle, spacing, thickness, line opacity and line color</strong>: The look of the
-pattern.</li>
-<li><strong>Center color and edge color</strong>: The background gradient.</li>
-<li><strong>Light X / Y / size</strong>: Position and size of the light spot.</li>
-<li><strong>Vignette</strong>: Darkens the corners of the picture.</li>
-<li><strong>Grain</strong>: Adds fine noise.</li>
-<li><strong>Resolution</strong>: Your screen size (automatic) or a fixed size.</li>
-<li><strong>Randomize</strong>: Makes a new random wallpaper.</li>
-<li><strong>Apply as wallpaper</strong>: Draws the full-size picture and sets it as your wallpaper.</li>
-<li><strong>Save as BMP...</strong>: Saves the full-size picture to a file.</li>
-<li><strong>Restore original</strong>: Brings back the wallpaper you had before the first time
-you applied one.</li>
-</ul>
-<h2>Preview</h2>
-<p>Scroll the mouse wheel over the preview to zoom in and out (the zoom follows the
-mouse pointer), drag with the left mouse button to move around, and
-double-click to jump between &quot;fit&quot; and real pixels (1:1). Fine lines are hard to
-see in a small preview, so zoom in to see the real detail.</p>
-<h2>Appearance</h2>
-<p>The editor always uses a dark theme. On Windows 11 (22H2 or newer) it has a
-Mica background, cards, and your Windows accent color. On other systems it falls
-back to a solid dark background. The backdrop material (Mica, Mica Alt, Acrylic
-or none) can be chosen in the mod settings.</p>
-<h2>Notes</h2>
-<ul>
-<li>Your settings in the editor are remembered between sessions.</li>
-<li>Applying a wallpaper is a lasting change to your Windows settings. The wallpaper
-stays in place when you disable the mod. Use &quot;Restore original&quot; first if you
-want your old wallpaper back.</li>
-<li>The picture is set on all monitors. It replaces a Slideshow, a Windows
-Spotlight background, or different wallpapers on different monitors, and the
-fit style is switched to &quot;Fill&quot;. &quot;Restore original&quot; brings back the single
-wallpaper and fit style you had, not a Slideshow or Spotlight.</li>
-<li>Generated pictures are kept in the mod's own storage folder, in a separate
-subfolder for each Windows user. Only the latest one is kept. The folder is
-deleted together with the mod when you remove it, so use &quot;Restore original&quot;
-before removing the mod.</li>
-<li>Your editor settings and your saved original wallpaper are remembered
-separately for each Windows user.</li>
-<li>The editor is available in English, Turkish, Russian, Italian and German. By
-default the language follows your Windows display language (&quot;Automatic&quot;);
-you can also choose it in the mod settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DahaSakinOlamazdim</name>
-            <uri>https://github.com/DahaSakinOlamazdim</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
-        <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
-        <link href="https://windhawk.net/mods/terminal-browser-tabs"/>
-        <updated>2026-12-25T11:03:55.000Z</updated>
-        <content type="html"><![CDATA[<h1>Browser-Like Terminal Tabs</h1>
-<p>Windows Terminal drags its tabs with the drag and drop made for files: you move a
-label, and nothing happens until you let go. This makes them behave as tabs do in
-a web browser.</p>
-<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/terminal-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
-<ul>
-<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
-<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
-<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land.</li>
-<li><strong>What runs in the tab keeps running.</strong> The move is done by Terminal's own code.</li>
-<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
-<li><strong>Esc</strong> puts a pulled-out tab back.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>Made and tested on Windows Terminal 1.25 and Windows 11 26H2 (build 26300).</li>
-<li>It uses parts of Terminal that can change with an update. If one of them is
-missing, the mod does nothing and the tabs drag as they always did.</li>
-<li><strong>Turn it on or off while Terminal is closed</strong> if something important runs in it.
-All Terminal windows are one program, so a crash would close every tab.</li>
-<li>Made for tabs in the title bar, which is how Terminal comes.</li>
-<li>A window that was open before the mod was turned on may need to be reopened.</li>
-<li>While a tab is being carried you see a still picture of it.</li>
-<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
-part of the title bar still does.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Niccc2007</name>
-            <uri>https://github.com/uukjtisa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-browser-tabs#9ab517c764b0a61423a736a51355d584c0a4c7e5</id>
-        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
-        <updated>2026-12-25T11:03:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Browser-Like Explorer Tabs</h1>
-<p>File Explorer drags its tabs with the drag and drop made for files: you move a
-picture, and nothing happens until you let go. This makes them behave as tabs do
-in a web browser.</p>
-<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/explorer-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
-<ul>
-<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
-<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
-<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land, and the
-window already shows your folder while you hold it.</li>
-<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
-<li><strong>Esc</strong> puts a pulled-out tab back.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>For Windows 11 with File Explorer tabs. Made and tested on 26H2 (build 26300).</li>
-<li>A tab that moves to another window opens its folder there again, so its Back
-history starts over.</li>
-<li>Windows that were open before the mod was turned on may need to be reopened.</li>
-<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
-part of the title bar still does.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Niccc2007</name>
-            <uri>https://github.com/uukjtisa</uri>
         </author>
     </entry>
 </feed>

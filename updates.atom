@@ -2,12 +2,304 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T22:02:39.000Z</updated>
+    <updated>2026-12-31T23:04:22.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Outlook: close to tray 1.0.0]]></title>
+        <id>https://windhawk.net/mods/outlook-close-to-tray#9a34998b377a07adf701c526b270ff4cb38495f7</id>
+        <link href="https://windhawk.net/mods/outlook-close-to-tray"/>
+        <updated>2026-12-31T23:04:22.000Z</updated>
+        <content type="html"><![CDATA[<h1>Outlook: close to tray</h1>
+<p>Clicking X (or pressing Alt+F4) on the main window of the new Outlook for
+Windows (<code>olk.exe</code>) hides it in the notification area instead of closing it.
+Outlook keeps running, so reminders still arrive.</p>
+<p><img src="https://raw.githubusercontent.com/lucaandreiqa/windhawk-mods/ed8ad6c05a575282745695e347c25d73d3d0054e/images/outlook-close-to-tray.png" alt="Outlook's tray icon and its menu"></p>
+<ul>
+<li>Double-click the tray icon to bring Outlook back.</li>
+<li>Right-click the tray icon and choose Exit to really close Outlook.</li>
+<li>Only one window is kept in the tray. While one is there, or while another
+main Outlook window is open, X closes a window as usual. So do settings, new
+event and new message windows.</li>
+<li>Outlook's own tray icon is hidden while this mod's icon is shown.</li>
+</ul>
+<p>Disabling the mod brings a hidden window back.</p>
+<h2>Notes</h2>
+<ul>
+<li>Classic Outlook (<code>outlook.exe</code>) isn't supported.</li>
+<li>An email opened in its own window looks like a main window to the mod. If it's
+the last Outlook window left, X sends it to the tray too.</li>
+<li>If Outlook asks its own main window to close, it's sent to the tray too.</li>
+<li>The tray menu is in English only.</li>
+</ul>
+]]></content>
+        <author>
+            <name>lucaandreiqa</name>
+            <uri>https://github.com/lucaandreiqa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Recursive Folder Dates 1.0.0]]></title>
+        <id>https://windhawk.net/mods/recursive-folder-dates#998839d83b2cf545a1ed35794433f4d82c84ac44</id>
+        <link href="https://windhawk.net/mods/recursive-folder-dates"/>
+        <updated>2026-12-31T23:04:17.000Z</updated>
+        <content type="html"><![CDATA[<h1>Recursive Folder Dates</h1>
+<p>Show each folder's true latest activity in the <strong>Date modified</strong> column: the
+newest file or subfolder deep inside it, at any level (recursive folder date).
+Display only, nothing is written to disk.</p>
+<p>By default, Windows only updates a folder's <strong>Date modified</strong> when direct
+children are created, deleted, or renamed inside that folder. Editing a file
+two or more levels deep leaves the parent folders showing an older timestamp.</p>
+<p>This mod intercepts directory listings in memory and displays the most recent
+modification date found anywhere inside each folder, <strong>without modifying any
+timestamps on disk</strong>.</p>
+<h2>Supported file managers</h2>
+<p>Out of the box, the mod targets:</p>
+<ul>
+<li><strong>File Explorer</strong> (<code>explorer.exe</code>)</li>
+<li><strong>OneCommander</strong> (<code>OneCommander.exe</code>)</li>
+</ul>
+<p>To enable the mod in additional file managers (for example Total Commander,
+Directory Opus, Files, or Q-Dir):</p>
+<ol>
+<li>Open this mod in Windhawk and switch to the <strong>Advanced</strong> tab.</li>
+<li>Add the program's 64-bit executable name (such as <code>TOTALCMD64.EXE</code>) to the
+<strong>Custom process inclusion list</strong>.</li>
+<li>Click <strong>Save</strong>.</li>
+</ol>
+<p>This mod is built for 64-bit processes only.</p>
+<h2>How dates are computed</h2>
+<h3>Via &quot;Everything&quot; integration (recommended, enabled by default)</h3>
+<p>If <a href="https://www.voidtools.com/">Everything</a> (1.4 or 1.5) is running with
+<strong>Index date modified</strong> and <strong>Fast date modified sort</strong> enabled, the mod
+queries Everything over its local IPC for the single newest item under each
+folder. Within the configured time budget for each directory query, results
+appear immediately on the first view; any remaining folders in very large
+directories are resolved in the background and cached.</p>
+<p>To configure Everything:</p>
+<ol>
+<li>Open <strong>Everything</strong> and go to <strong>Tools &gt; Options &gt; Indexes</strong>.</li>
+<li>Enable <strong>Index date modified</strong> and <strong>Fast date modified sort</strong>.</li>
+<li>Click <strong>OK</strong>.</li>
+</ol>
+<h3>Bounded background scan fallback</h3>
+<p>When Everything is not running or does not return a date for a path, an
+optional background worker performs a bounded recursive scan (limited by depth,
+item count, and time per folder) and stores the result in an in-memory LRU
+cache. Directory listings never block waiting for a disk scan; once cached,
+the updated date appears on the next refresh or view update.</p>
+<h2>Settings</h2>
+<p>Settings are grouped in the mod's Settings tab. Changes apply immediately;
+refresh the folder view if a date does not update at once.</p>
+<h3>Everything integration</h3>
+<ul>
+<li><strong>Use Everything integration:</strong> Query a running Everything instance for
+recursive folder dates. Recommended; leave this on when Everything is
+installed.</li>
+<li><strong>Synchronous IPC budget per listing (ms):</strong> How long one directory query may
+wait for Everything before remaining folders are resolved in the background.
+Set to 0 to always query in the background.</li>
+<li><strong>Per-query IPC timeout (ms):</strong> How long to wait for a single Everything
+reply.</li>
+</ul>
+<h3>Fallback background scan</h3>
+<ul>
+<li><strong>Enable fallback background scan:</strong> Scan folders on a background thread when
+Everything is unavailable or has no indexed date.</li>
+<li><strong>Maximum recursion depth</strong>, <strong>Maximum items per folder</strong>, and <strong>Maximum scan
+time per folder (ms):</strong> Limits for that background scan.</li>
+</ul>
+<h3>Cache</h3>
+<ul>
+<li><strong>Cache TTL (seconds):</strong> How long a computed folder date is treated as fresh.
+After that, the last known date stays visible while a background refresh
+runs.</li>
+<li><strong>Maximum cached folders:</strong> How many folder dates are kept in memory.</li>
+</ul>
+<h3>Scope and exclusions</h3>
+<ul>
+<li><strong>Include network drives and UNC paths:</strong> Off by default.</li>
+<li><strong>Include removable and optical drives:</strong> Off by default.</li>
+<li><strong>Follow symlinks and junctions:</strong> Off by default, to avoid cycles and
+repeated scans of the same folders.</li>
+<li><strong>Excluded folder names:</strong> Folder names skipped when showing or scanning
+recursive dates. Defaults: <code>.git</code>, <code>node_modules</code>, <code>$RECYCLE.BIN</code>,
+<code>System Volume Information</code>.</li>
+</ul>
+<h2>Limitations</h2>
+<ul>
+<li><strong>Display-only:</strong> NTFS folder timestamps on disk are never modified.</li>
+<li><strong>Everything is recommended:</strong> Without Everything, dates come from the
+bounded background scan and may appear after a refresh, and very large trees
+can hit the scan limits.</li>
+<li><strong>Apps that preserve folder timestamps on copy:</strong> In File Explorer, copy and
+move operations are left on the raw NTFS dates when the shell copy engine can
+be identified. Other file managers, including OneCommander, may still read
+the displayed recursive date if they preserve folder modification dates.</li>
+<li><strong>Sync and backup tools:</strong> Sync clients (OneDrive, Google Drive, Dropbox) and
+backup tools are not targeted by default so they continue seeing real NTFS
+timestamps.</li>
+<li><strong>Skipped by default:</strong> Reparse points (symlinks/junctions), network shares,
+removable drives, and common noisy folders (<code>.git</code>, <code>node_modules</code>,
+<code>$RECYCLE.BIN</code>, <code>System Volume Information</code>) are skipped unless enabled in
+settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Roberto Gogoni</name>
+            <uri>https://github.com/robertogogoni</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Perceived Volume Calibration 1.0]]></title>
+        <id>https://windhawk.net/mods/perceived-volume-calibration#b82a848feb09ddec5cf13586d27489026d7b6f6c</id>
+        <link href="https://windhawk.net/mods/perceived-volume-calibration"/>
+        <updated>2026-12-31T23:04:11.000Z</updated>
+        <content type="html"><![CDATA[<h1>Perceived Volume Calibration</h1>
+<p>For speakers that are so loud that the whole useful range is squeezed into the
+first few volume steps.</p>
+<p><img src="https://raw.githubusercontent.com/hosein8810/windhawk-mods/screenshots/perceived-volume-calibration.png" alt="The calibration card in Settings"></p>
+<p>You choose three loudness levels by ear, and the mod rebuilds the volume scale
+around them:</p>
+<table>
+<thead>
+<tr>
+<th>Volume</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Silent</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The quietest level you can still hear</td>
+</tr>
+<tr>
+<td>50</td>
+<td>Your comfortable listening level</td>
+</tr>
+<tr>
+<td>100</td>
+<td>The loudest you ever want</td>
+</tr>
+</tbody>
+</table>
+<p>Between these points the level changes evenly in decibels, which matches how
+loudness is heard.</p>
+<h2>Setup</h2>
+<ol>
+<li>After enabling the mod, sign out and back in once (so that the taskbar and
+volume flyout pick up the new scale).</li>
+<li>Open <strong>Settings &gt; System &gt; Sound</strong>. Under <strong>Volume</strong>, press <strong>Calibrate</strong>.</li>
+<li>Follow the three steps and press <strong>Save</strong>.</li>
+</ol>
+<p>Calibration is stored per output device, so speakers and headphones each get
+their own. Devices you haven't calibrated, and microphones, are not changed.</p>
+<h2>Notes</h2>
+<ul>
+<li>The new scale is what the Windows volume controls show and use (volume keys,
+quick settings, Settings, the volume mixer). Other programs that read the
+system volume directly still see the original numbers.</li>
+<li><strong>Reset</strong> in Settings (or disabling the mod) returns to the standard Windows
+scale. Your current loudness doesn't change, only the number shown for it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Hosein</name>
+            <uri>https://github.com/hosein8810</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[KeyLens: A Keyboard Stroke Visualizer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/keylens#99796e743ce279b942c02d0a515dba08514bc158</id>
+        <link href="https://windhawk.net/mods/keylens"/>
+        <updated>2026-12-31T23:04:06.000Z</updated>
+        <content type="html"><![CDATA[<h1>KeyLens: A Keyboard Stroke Visualizer</h1>
+<p>Shows the keys you press, what each shortcut does, and your mouse clicks, in a
+glass overlay that stays out of the way. Made for video tutorials, screen
+sharing and teaching.</p>
+<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/corner-keys.webp" alt="Corner keys"></p>
+<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/whole-keyboard.png" alt="Whole keyboard"></p>
+<h2>Two views</h2>
+<ul>
+<li><strong>Corner keys</strong> show only what you press, in the bottom right of the screen.</li>
+<li><strong>Whole keyboard</strong> docks a keyboard and mouse at the bottom. It reserves its
+own strip, the way the taskbar does, so windows shrink to fit and nothing is
+covered. Full-screen apps don't leave room for it, so corner keys show there
+instead.</li>
+</ul>
+<p>Press <strong>Ctrl+Alt+F10</strong> to switch between them and <strong>Ctrl+Alt+F11</strong> to pause. You can
+change both in the settings.</p>
+<h2>What it shows</h2>
+<ul>
+<li>Shortcuts with their meaning, such as &quot;Copy&quot; under Ctrl + C.</li>
+<li>Tools on a single key, such as &quot;Brush&quot; under B in Photoshop. They have no name
+while you're typing text.</li>
+<li>Repeats, such as Ctrl + Z ×3.</li>
+<li>Typing, or shortcuts only if you prefer.</li>
+<li>Clicks, double-clicks, drags and scrolling, with a ring at the pointer.</li>
+</ul>
+<h2>Apps it knows</h2>
+<ul>
+<li><strong>Adobe</strong>: Photoshop, Illustrator, InDesign, Premiere Pro, After Effects,
+Lightroom Classic, Audition, Acrobat</li>
+<li><strong>Art and design</strong>: Clip Studio Paint, Krita, GIMP, Inkscape, Figma, Blender,
+AutoCAD, Paint</li>
+<li><strong>Video and audio</strong>: DaVinci Resolve, CapCut, OBS Studio, Audacity, VLC, Spotify</li>
+<li><strong>Office and chat</strong>: Word, Excel, PowerPoint, Outlook, Teams, Slack, Discord,
+Telegram, Zoom, Notion</li>
+<li><strong>Code</strong>: Visual Studio Code and editors based on it, Visual Studio, IntelliJ
+IDEA and other JetBrains editors, Notepad++, Windows Terminal</li>
+<li><strong>Browsers and Windows</strong>: Chrome, Edge, Brave, Firefox, Opera, Vivaldi, File
+Explorer, and the shortcuts of Windows itself</li>
+</ul>
+<p>Other apps get the names that nearly all apps share, such as &quot;Save&quot;. All names
+are for the default shortcuts. If you changed yours, or miss a name, add your own
+in the settings.</p>
+<h2>Privacy</h2>
+<ul>
+<li>Keys are never saved, logged or sent anywhere. KeyLens has no internet code and
+writes no files.</li>
+<li>It only reads keys while it's on screen. A small dot shows that it's
+listening. Pausing stops the reading completely.</li>
+<li>Typing in password boxes is hidden. Not every password box can be recognized,
+a password prompt in a terminal for example, so pause KeyLens before typing
+one of those.</li>
+<li>It never shows in the apps you list in the settings. Common password managers
+are on the list already.</li>
+<li>Keys sent by other programs, such as a password manager filling in a form, are
+ignored unless you turn them on.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li><strong>Share or record the whole screen.</strong> If you share a single window, viewers
+see only that window and not KeyLens.</li>
+<li>A hotkey you choose stops working in other apps while KeyLens runs. If it types
+a character on your keyboard, as many do with Ctrl+Alt (AltGr), KeyLens doesn't
+take it and asks you to choose another.</li>
+<li>To recognize password boxes, KeyLens uses the accessibility features of the app
+in front. Browsers and apps built on one, such as Slack, may use a little more
+memory and processor time for it. Turning off &quot;Hide typing in password boxes&quot;
+avoids that.</li>
+<li>Windows notifications appear in the same corner. Turn on Do not disturb while
+recording, or choose another corner.</li>
+<li>Windows doesn't let KeyLens see keys pressed in apps that run as
+administrator.</li>
+<li>The blur needs Windows 11 with transparency effects turned on. Without it,
+panels are plain and slightly see-through.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jaderans</name>
+            <uri>https://github.com/jaderans</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[TimeTrack 1.4]]></title>
         <id>https://windhawk.net/mods/timetrack#744ecbe14e760e3a100417fd6879628e7ef5d56f</id>
@@ -375,188 +667,6 @@ Windows' own.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Move Window to Monitor 1.3.0]]></title>
-        <id>https://windhawk.net/mods/move-window-to-monitor#a0e02dea009c099ed99621129532c0df57cf01b5</id>
-        <link href="https://windhawk.net/mods/move-window-to-monitor"/>
-        <updated>2026-12-31T10:00:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>
-<p>[New] Win+Ctrl+Alt as an additional modifier option</p>
-</li>
-<li>
-<p>[New] Optional Page Up/Down shortcuts to move windows to the previous/next monitor (off by default)</p>
-</li>
-<li>
-<p>[New] Windows notification (and a log message) when a shortcut is already in use</p>
-</li>
-<li>
-<p>[Changed] The settings log now includes the animation settings</p>
-</li>
-<li>
-<p>[Changed] Each hotkey press logs the class and process of the foreground window (helps to report windows that shouldn't move)</p>
-</li>
-<li>
-<p>[Changed] Polished the code</p>
-</li>
-<li>
-<p>[Fixed] Notification center, tray flyouts, task view and other shell windows can no longer be moved</p>
-</li>
-<li>
-<p>[Fixed] A left click elsewhere no longer aborts the animation and leaves the window halfway; only dragging the moving window cancels it</p>
-</li>
-<li>
-<p>[Fixed] Disabling the mod during an animation now finishes the move</p>
-</li>
-<li>
-<p>[Fixed] Slow applications can no longer end up short of the target position</p>
-</li>
-<li>
-<p>[Fixed] The monitor DPI could silently fall back to 96, affecting the window size with &quot;Keep window size&quot;</p>
-</li>
-</ul>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Refractive Glass Cursor 1.1]]></title>
-        <id>https://windhawk.net/mods/refractive-glass-cursor#2ad3d1100329ee92c63d72d34bdd35c169856940</id>
-        <link href="https://windhawk.net/mods/refractive-glass-cursor"/>
-        <updated>2026-12-31T10:00:14.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed Windhawk hanging when the graphics driver or the system blocks while the mod starts or draws (#9450). The normal cursor comes back until it responds again, and the log says what the mod was waiting for.</li>
-<li>Monitors connected to different graphics cards are now supported without restarting the glass when the mouse crosses between them.</li>
-<li>Fixed a possible thread-safety problem when the mod is turned off.</li>
-</ul>
-]]></content>
-        <author>
-            <name>janu832</name>
-            <uri>https://github.com/janu832</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Icon Toggle 1.3]]></title>
-        <id>https://windhawk.net/mods/tray-icon-toggle#0aad59c6bee6d867c5d7bde73b3de99e7b3eefa5</id>
-        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
-        <updated>2026-12-31T10:00:09.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New settings to choose the theme and the language of the list. It still follows Windows unless you change them.</li>
-<li>New setting to open the list only when you hold Ctrl, Shift or Alt while right-clicking.</li>
-<li>The mod now works together with Nested Tray Drawer. Icons moved to its drawer no longer stay in the menu too.</li>
-<li>Fixed icons that didn't hide on Windows 11 23H2.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Leandro Ribeiro</name>
-            <uri>https://github.com/leandroribeir0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.5.0]]></title>
-        <id>https://windhawk.net/mods/simple-wallpaper-switcher#0ea7a51a5eb8591b1bacf44cde540f4b5dffdd0e</id>
-        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
-        <updated>2026-12-30T21:02:17.000Z</updated>
-        <content type="html"><![CDATA[<p>A bigger wallpaper collection experience, live wallpapers, more ways to browse, and a smoother picker.</p>
-<h2>What's new</h2>
-<h3>Live wallpapers</h3>
-<ul>
-<li>Apply local MP4 videos as muted, looping desktop wallpapers.</li>
-<li>Use the same or different live wallpapers on multiple monitors.</li>
-<li>Preview live wallpapers directly in Projection and Film Fan before applying them.</li>
-<li>Live playback pauses when a fullscreen app is active and resumes when appropriate.</li>
-<li>Choose Native, 60 FPS, 30 FPS or 15 FPS for supported live playback to balance smoothness and resource use.</li>
-<li>Switch between static and live wallpapers using the existing wallpaper transition effects, with improved timing and reduced flicker.</li>
-</ul>
-<p>Live wallpaper support is experimental. Playback and supported fit modes can vary with the video and display configuration.</p>
-<h3>A smarter wallpaper collection</h3>
-<ul>
-<li>Mark or unmark wallpapers as favorites without having to apply them first. Favorites are remembered between sessions.</li>
-<li>Combine filename search with Favorites only, Recently added, color and wallpaper type (Static only or Live only).</li>
-<li>Find wallpapers by color and see the strongest matches first in Automatic order.</li>
-<li>Browse wallpapers added to your collection in the last seven days. The initial collection is treated as the existing baseline.</li>
-<li>Sort by name or date added in either direction. Your selected sort is remembered.</li>
-<li>Automatically detect newly added, changed or removed files in wallpaper sources.</li>
-<li>Add a source folder directly from Browse and save your changes when ready.</li>
-</ul>
-<h3>11 additional picker layouts</h3>
-<p><strong>Strip</strong></p>
-<ul>
-<li>Mosaic Ribbon</li>
-<li>Staggered Cards</li>
-<li>Curved Flow</li>
-<li>Deck</li>
-<li>Slanted Cards (two rows)</li>
-</ul>
-<p><strong>Sidebar</strong></p>
-<ul>
-<li>Straight Cards</li>
-<li>Slanted Cards</li>
-<li>Vertical Cover Flow</li>
-<li>Cascade</li>
-<li>Waterfall</li>
-<li>Vertical Bento</li>
-</ul>
-<p>The existing layouts remain available. Fullscreen, Strip and Sidebar layout cycling has also been refined, with smoother layout changes and improved scrolling.</p>
-<h3>Interface and usability</h3>
-<ul>
-<li>A redesigned filter menu with visible active choices and a Clear filters action.</li>
-<li>Favorite, live-video and currently applied badges with consistent, theme-aware styling.</li>
-<li>Click a favorite badge to remove that wallpaper from Favorites.</li>
-<li>Tooltips for picker controls, including applicable keyboard shortcuts.</li>
-<li>A more readable keyboard-shortcut overview and consistent themed context menus.</li>
-<li>Show a wallpaper in File Explorer or jump to the currently applied wallpaper from the picker context menu.</li>
-<li>Toggle picker controls with F8 and remember their visibility between sessions. Typing to search can still show temporary search controls when the full controls are hidden.</li>
-<li>Improved Cards only behavior for Strip and supported Sidebar layouts.</li>
-<li>Search can be opened and closed repeatedly, while chosen filters remain active.</li>
-</ul>
-<h3>Performance and reliability</h3>
-<ul>
-<li>Faster thumbnail loading, including faster reopening and switching between layouts and picker views.</li>
-<li>Wallpapers appear progressively while the remaining thumbnails load.</li>
-<li>Less repeated image loading when browsing, filtering and changing layouts.</li>
-<li>Improved live-wallpaper resource use and smoother switching between wallpaper types.</li>
-<li>Improved picker opening, closing, scrolling and layout animations.</li>
-<li>Fixes for blank Sidebar surfaces, background layering, search focus, menu dismissal, badge distortion and browsing position changes during wallpaper application.</li>
-</ul>
-<h2>Upgrading from 0.4.0</h2>
-<p>Existing settings keys and layout choices remain supported. Review your shortcuts after upgrading, particularly if you previously customized F6–F9 or import an older settings backup.</p>
-<p>New default shortcuts:</p>
-<table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Action</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>F6</td>
-<td>Toggle Recently added</td>
-</tr>
-<tr>
-<td>F7</td>
-<td>Toggle Favorites only</td>
-</tr>
-<tr>
-<td>F8</td>
-<td>Show or hide picker controls</td>
-</tr>
-<tr>
-<td>F9</td>
-<td>Add or remove the selected wallpaper from Favorites</td>
-</tr>
-</tbody>
-</table>
-<p>As before, use <strong>Save to Windhawk</strong> to keep changes made in SWS Settings.</p>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
         </author>
     </entry>
 </feed>
