@@ -35,7 +35,6 @@ Customize the color and opacity of the taskbar attention highlight background, b
 ### Notes
 
 - **Windows 11 (x64) only.**
-- Do not set "XAML diagnostics consumer handling" to `Allow`; doing so will break Taskbar Styler and may turn the taskbar black.
 - If you use other taskbar-customization mods and see display issues, temporarily disable the other taskbar mods to troubleshoot.
 - Invalid color values (for example, a 5-digit hex value) are ignored and the previous valid color is kept.
 - If changing opacity seems to have no effect, make sure the taskbar button is actually in an unread/attention state.
@@ -59,63 +58,138 @@ Customize the color and opacity of the taskbar attention highlight background, b
 ## 注意事项
 
 - **仅限 Windows 11（x64）使用**
-- 请勿把 “XAML diagnostics consumer handling” 改为 `Allow`，否则 Taskbar Styler 会失效，任务栏可能变黑。
 - 如果同时安装了其他修改任务栏的模组，出现显示异常时请先临时禁用其他任务栏模组排查。
 - 颜色格式写错（例如 5 位十六进制）会被忽略并保持上一次的有效颜色。
 - 修改透明度后如果看起来没有变化，请确认任务栏按钮当前确实处于未读/请求注意状态。
 
 ## 效果展示 / Demo
 
-原任务栏默认高亮效果 / Native Default Effect
+原任务栏默认高亮效果（浅色主题） / Native Default Effect (Light Theme)
 
-![原任务栏](https://raw.githubusercontent.com/OdinAas123/-/main/original-taskbar.png)
+![原样式一](https://raw.githubusercontent.com/OdinAas123/-/main/original-style-1.png)
 
-自定义后的样式一 / Style 1
+原任务栏默认高亮效果（深色主题） / Native Default Effect (Dark Theme)
 
-![样式一](https://raw.githubusercontent.com/OdinAas123/-/main/modified.png)
+![原样式二](https://raw.githubusercontent.com/OdinAas123/-/main/original-style-2.png)
 
-自定义后的样式二 / Style 2
+自定义样式一（浅色主题）： / Style 1 (Light Theme):
+
+![样式一](https://raw.githubusercontent.com/OdinAas123/-/main/style-5.png)
+
+自定义样式二（深色主题）： / Style 2: (Dark Theme)
 
 ![样式二](https://raw.githubusercontent.com/OdinAas123/-/main/style-1.png)
 
-自定义后的样式三 / Style 3
+自定义样式三： / Style 3: 
 
 ![样式三](https://raw.githubusercontent.com/OdinAas123/-/main/style-2.png)
+
+自定义样式四： / Style 4: 
+
+![样式四](https://raw.githubusercontent.com/OdinAas123/-/main/style-3.png)
+
+自定义样式五： / Style 5: 
+
+![样式五](https://raw.githubusercontent.com/OdinAas123/-/main/style-4.png)
+
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- enableGlobalStyle: true
+  $name: Enable global style
+  $name:zh-CN: 启用全局样式
+  $description: >-
+    Use the global style below for taskbar buttons that do not have a matching
+    local style (or when local styles are disabled).
+  $description:zh-CN: >-
+    为没有匹配到局部样式的任务栏按钮使用下面的全局样式（关闭局部样式时，所有应用都使用全局样式）。
+- enableLocalStyles: false
+  $name: Enable local styles
+  $name:zh-CN: 启用局部样式
+  $description: >-
+    When enabled, a taskbar button whose app matches an entry in Local styles
+    uses that entry's style first; other apps fall back to the global style (if
+    enabled) or to the system default style.
+  $description:zh-CN: >-
+    开启后，任务栏按钮所属应用如果匹配“局部样式”里的条目，就优先使用该条目的样式；未匹配的应用回退到全局样式（若开启全局样式），否则使用系统默认样式。
 - highlightColor: "#2E7CD6"
-  $name: Highlight color
-  $name:zh-CN: 高亮颜色
-  $description: Hex color, for example #2E7CD6 (unread highlight background)
-  $description:zh-CN: 十六进制颜色，例如 #2E7CD6（用于高亮背景）
+  $name: Global highlight color
+  $name:zh-CN: 全局高亮颜色
+  $description: Hex color, for example #2E7CD6 (global unread highlight background)
+  $description:zh-CN: 十六进制颜色，例如 #2E7CD6（全局样式的高亮背景）
 - backgroundOpacity: 50
-  $name: Background opacity
-  $name:zh-CN: 背景透明度
-  $description: 0-100, lower is more transparent (affects the highlight background only)
-  $description:zh-CN: 0-100，数值越小越透明（只影响高亮背景）
+  $name: Global background opacity
+  $name:zh-CN: 全局背景透明度
+  $description: 0-100, lower is more transparent (affects the global highlight background only)
+  $description:zh-CN: 0-100，数值越小越透明（只影响全局样式的高亮背景）
 - borderColor: "#2E7CD6"
-  $name: Border color
-  $name:zh-CN: 边框颜色
+  $name: Global border color
+  $name:zh-CN: 全局边框颜色
   $description: Hex color, for example #2E7CD6; use #FFFFFF or #FFF for white
-  $description:zh-CN: 十六进制颜色，如 #2E7CD6；白色写 #FFFFFF 或 #FFF（原来那圈红框的颜色）
+  $description:zh-CN: 十六进制颜色，如 #2E7CD6；白色写 #FFFFFF 或 #FFF
 - borderOpacity: 100
-  $name: Border opacity
-  $name:zh-CN: 边框透明度
-  $description: 0-100, lower is more transparent (affects the border only)
-  $description:zh-CN: 0-100，数值越小越透明（只影响边框）
+  $name: Global border opacity
+  $name:zh-CN: 全局边框透明度
+  $description: 0-100, lower is more transparent (affects the global border only)
+  $description:zh-CN: 0-100，数值越小越透明（只影响全局样式的边框）
 - indicatorColor: "#2E7CD6"
-  $name: Indicator color
-  $name:zh-CN: 横条颜色
+  $name: Global indicator color
+  $name:zh-CN: 全局横条颜色
   $description: Hex color, for example #2E7CD6 (the short bottom running indicator bar)
   $description:zh-CN: 十六进制颜色，例如 #2E7CD6（按钮底部短横指示条的颜色）
 - indicatorOpacity: 100
-  $name: Indicator opacity
-  $name:zh-CN: 横条透明度
-  $description: 0-100, lower is more transparent (affects the bottom running indicator only; 0 hides it)
-  $description:zh-CN: 0-100，数值越小越透明（只影响底部短横指示条；0 表示不显示）
+  $name: Global indicator opacity
+  $name:zh-CN: 全局横条透明度
+  $description: 0-100, lower is more transparent (affects the global bottom running indicator only; 0 hides it)
+  $description:zh-CN: 0-100，数值越小越透明（只影响全局样式的底部短横指示条；0 表示不显示）
+- localStyles:
+  - - app: ""
+      $name: App name or AppID
+      $name:zh-CN: 应用名称或 AppID
+      $description: >-
+        Taskbar app name (for example QQ, 微信, 钉钉) or AppID (for example QQ,
+        ali.dingtalk.release, MSEdge). Matching ignores case.
+      $description:zh-CN: >-
+        任务栏上显示的应用名称（例如 QQ、微信、钉钉）或 AppID（例如 QQ、ali.dingtalk.release、MSEdge）。匹配不区分大小写。
+    - highlightColor: "#2E7CD6"
+      $name: Highlight color
+      $name:zh-CN: 高亮颜色
+      $description: Hex color, for example #2E7CD6 (this app's unread highlight background)
+      $description:zh-CN: 十六进制颜色，例如 #2E7CD6（该应用的高亮背景）
+    - backgroundOpacity: 50
+      $name: Background opacity
+      $name:zh-CN: 背景透明度
+      $description: 0-100, lower is more transparent
+      $description:zh-CN: 0-100，数值越小越透明
+    - borderColor: "#2E7CD6"
+      $name: Border color
+      $name:zh-CN: 边框颜色
+      $description: Hex color, for example #2E7CD6; use #FFFFFF or #FFF for white
+      $description:zh-CN: 十六进制颜色，如 #2E7CD6；白色写 #FFFFFF 或 #FFF
+    - borderOpacity: 100
+      $name: Border opacity
+      $name:zh-CN: 边框透明度
+      $description: 0-100, lower is more transparent
+      $description:zh-CN: 0-100，数值越小越透明
+    - indicatorColor: "#2E7CD6"
+      $name: Indicator color
+      $name:zh-CN: 横条颜色
+      $description: Hex color, for example #2E7CD6 (the short bottom running indicator bar)
+      $description:zh-CN: 十六进制颜色，例如 #2E7CD6（按钮底部短横指示条的颜色）
+    - indicatorOpacity: 100
+      $name: Indicator opacity
+      $name:zh-CN: 横条透明度
+      $description: 0-100, lower is more transparent; 0 hides it
+      $description:zh-CN: 0-100，数值越小越透明；0 表示不显示
+  $name: Local styles
+  $name:zh-CN: 局部样式
+  $description: >-
+    Per-app styles. Each entry applies to one app. If several entries match the
+    same app, the first entry wins.
+  $description:zh-CN: >-
+    按应用单独设置样式。每个条目对应一个应用；如果多个条目匹配同一应用，使用最上面的条目。
 */
 // ==/WindhawkModSettings==
 
@@ -126,6 +200,7 @@ Customize the color and opacity of the taskbar attention highlight background, b
 #include <algorithm>
 #include <atomic>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -136,12 +211,12 @@ Customize the color and opacity of the taskbar attention highlight background, b
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 
 namespace wf = winrt::Windows::Foundation;
-namespace wuc = winrt::Windows::UI::Core;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wxc = winrt::Windows::UI::Xaml::Controls;
 namespace wxs = winrt::Windows::UI::Xaml::Shapes;
@@ -154,7 +229,7 @@ namespace {
 // Settings
 // ---------------------------------------------------------------------------
 
-struct Settings {
+struct StyleColors {
     BYTE backgroundR = 0x2E;
     BYTE backgroundG = 0x7C;
     BYTE backgroundB = 0xD6;
@@ -190,8 +265,59 @@ struct Settings {
     }
 };
 
+struct LocalStyle {
+    std::wstring app;
+    StyleColors colors;
+};
+
+struct Settings {
+    bool globalEnabled = true;
+    bool localEnabled = false;
+    StyleColors global;
+    std::vector<LocalStyle> localStyles;
+};
+
 Settings g_settings;
 std::atomic<bool> g_settingsPending{false};
+
+static std::wstring TrimWhitespace(std::wstring_view text) {
+    auto isSpace = [](wchar_t c) {
+        return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n';
+    };
+    size_t begin = 0;
+    size_t end = text.size();
+    while (begin < end && isSpace(text[begin])) ++begin;
+    while (end > begin && isSpace(text[end - 1])) --end;
+    return std::wstring(text.substr(begin, end - begin));
+}
+
+static bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b) {
+    if (a.size() != b.size()) return false;
+    if (a.empty()) return true;
+    return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(),
+                                static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
+}
+
+static bool EndsWithIgnoreCase(std::wstring_view text,
+                               std::wstring_view suffix) {
+    if (suffix.size() > text.size()) return false;
+    return EqualsIgnoreCase(text.substr(text.size() - suffix.size()), suffix);
+}
+
+static std::wstring StripExeSuffix(std::wstring_view name) {
+    if (EndsWithIgnoreCase(name, L".exe")) {
+        return std::wstring(name.substr(0, name.size() - 4));
+    }
+    return std::wstring(name);
+}
+
+static std::wstring BaseName(std::wstring_view path) {
+    size_t pos = path.find_last_of(L"\\/");
+    if (pos == std::wstring_view::npos) {
+        return std::wstring(path);
+    }
+    return std::wstring(path.substr(pos + 1));
+}
 
 static BYTE HexDigit(wchar_t c) {
     if (c >= L'0' && c <= L'9') return static_cast<BYTE>(c - L'0');
@@ -235,29 +361,87 @@ static bool ParseHexColor(PCWSTR hex, BYTE& r, BYTE& g, BYTE& b) {
 }
 
 static void LoadSettings() {
+    g_settings.globalEnabled = Wh_GetIntSetting(L"enableGlobalStyle") != 0;
+    g_settings.localEnabled = Wh_GetIntSetting(L"enableLocalStyles") != 0;
+
     {
         WindhawkUtils::StringSetting setting =
             WindhawkUtils::StringSetting::make(L"highlightColor");
-        ParseHexColor(setting.get(), g_settings.backgroundR,
-                      g_settings.backgroundG, g_settings.backgroundB);
+        ParseHexColor(setting.get(), g_settings.global.backgroundR,
+                      g_settings.global.backgroundG,
+                      g_settings.global.backgroundB);
     }
-    g_settings.backgroundOpacity = Wh_GetIntSetting(L"backgroundOpacity");
+    g_settings.global.backgroundOpacity =
+        Wh_GetIntSetting(L"backgroundOpacity");
 
     {
         WindhawkUtils::StringSetting setting =
             WindhawkUtils::StringSetting::make(L"borderColor");
-        ParseHexColor(setting.get(), g_settings.borderR, g_settings.borderG,
-                      g_settings.borderB);
+        ParseHexColor(setting.get(), g_settings.global.borderR,
+                      g_settings.global.borderG, g_settings.global.borderB);
     }
-    g_settings.borderOpacity = Wh_GetIntSetting(L"borderOpacity");
+    g_settings.global.borderOpacity = Wh_GetIntSetting(L"borderOpacity");
 
     {
         WindhawkUtils::StringSetting setting =
             WindhawkUtils::StringSetting::make(L"indicatorColor");
-        ParseHexColor(setting.get(), g_settings.indicatorR,
-                      g_settings.indicatorG, g_settings.indicatorB);
+        ParseHexColor(setting.get(), g_settings.global.indicatorR,
+                      g_settings.global.indicatorG,
+                      g_settings.global.indicatorB);
     }
-    g_settings.indicatorOpacity = Wh_GetIntSetting(L"indicatorOpacity");
+    g_settings.global.indicatorOpacity =
+        Wh_GetIntSetting(L"indicatorOpacity");
+
+    g_settings.localStyles.clear();
+    for (int i = 0; i < 64; ++i) {
+        std::wstring app;
+        {
+            WindhawkUtils::StringSetting setting =
+                WindhawkUtils::StringSetting::make(L"localStyles[%d].app", i);
+            app = TrimWhitespace(
+                std::wstring_view(setting.get()));
+        }
+        if (app.empty()) {
+            break;
+        }
+
+        LocalStyle entry;
+        entry.app = std::move(app);
+
+        {
+            WindhawkUtils::StringSetting setting =
+                WindhawkUtils::StringSetting::make(
+                    L"localStyles[%d].highlightColor", i);
+            ParseHexColor(setting.get(), entry.colors.backgroundR,
+                          entry.colors.backgroundG,
+                          entry.colors.backgroundB);
+        }
+        entry.colors.backgroundOpacity = Wh_GetIntSetting(
+            L"localStyles[%d].backgroundOpacity", i);
+
+        {
+            WindhawkUtils::StringSetting setting =
+                WindhawkUtils::StringSetting::make(
+                    L"localStyles[%d].borderColor", i);
+            ParseHexColor(setting.get(), entry.colors.borderR,
+                          entry.colors.borderG, entry.colors.borderB);
+        }
+        entry.colors.borderOpacity =
+            Wh_GetIntSetting(L"localStyles[%d].borderOpacity", i);
+
+        {
+            WindhawkUtils::StringSetting setting =
+                WindhawkUtils::StringSetting::make(
+                    L"localStyles[%d].indicatorColor", i);
+            ParseHexColor(setting.get(), entry.colors.indicatorR,
+                          entry.colors.indicatorG,
+                          entry.colors.indicatorB);
+        }
+        entry.colors.indicatorOpacity =
+            Wh_GetIntSetting(L"localStyles[%d].indicatorOpacity", i);
+
+        g_settings.localStyles.push_back(std::move(entry));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -270,23 +454,42 @@ static void LoadSettings() {
 [[clang::no_destroy]] wxm::SolidColorBrush g_borderBrush{nullptr};
 [[clang::no_destroy]] wxm::SolidColorBrush g_indicatorBrush{nullptr};
 
+struct LocalBrushSet {
+    wxm::SolidColorBrush background{nullptr};
+    wxm::SolidColorBrush border{nullptr};
+    wxm::SolidColorBrush indicator{nullptr};
+};
+
+[[clang::no_destroy]] std::optional<std::vector<LocalBrushSet>>
+    g_localBrushSets;
+
+static bool EnsureBrush(wxm::SolidColorBrush& brush, wu::Color color) {
+    if (!brush) {
+        brush = wxm::SolidColorBrush(color);
+    } else {
+        brush.Color(color);
+    }
+    return true;
+}
+
 static bool EnsureBrushes() {
     try {
-        if (!g_backgroundBrush) {
-            g_backgroundBrush =
-                wxm::SolidColorBrush(g_settings.BackgroundColor());
-        } else {
-            g_backgroundBrush.Color(g_settings.BackgroundColor());
+        EnsureBrush(g_backgroundBrush, g_settings.global.BackgroundColor());
+        EnsureBrush(g_borderBrush, g_settings.global.BorderColor());
+        EnsureBrush(g_indicatorBrush, g_settings.global.IndicatorColor());
+
+        if (!g_localBrushSets) {
+            g_localBrushSets.emplace();
         }
-        if (!g_borderBrush) {
-            g_borderBrush = wxm::SolidColorBrush(g_settings.BorderColor());
-        } else {
-            g_borderBrush.Color(g_settings.BorderColor());
+        auto& sets = *g_localBrushSets;
+        while (sets.size() < g_settings.localStyles.size()) {
+            sets.emplace_back();
         }
-        if (!g_indicatorBrush) {
-            g_indicatorBrush = wxm::SolidColorBrush(g_settings.IndicatorColor());
-        } else {
-            g_indicatorBrush.Color(g_settings.IndicatorColor());
+        for (size_t i = 0; i < g_settings.localStyles.size(); ++i) {
+            const StyleColors& colors = g_settings.localStyles[i].colors;
+            EnsureBrush(sets[i].background, colors.BackgroundColor());
+            EnsureBrush(sets[i].border, colors.BorderColor());
+            EnsureBrush(sets[i].indicator, colors.IndicatorColor());
         }
         return true;
     } catch (winrt::hresult_error const& ex) {
@@ -304,17 +507,39 @@ enum : int {
     kCatOther = 3,
 };
 
-static wxm::SolidColorBrush BrushForCategory(int category) {
-    switch (category) {
-        case kCatBackground:
-            return g_backgroundBrush;
-        case kCatBorder:
-            return g_borderBrush;
-        case kCatIndicator:
-            return g_indicatorBrush;
-        default:
-            return nullptr;
+constexpr int kStyleNone = -2;
+constexpr int kStyleGlobal = -1;
+
+static wxm::SolidColorBrush BrushForCategory(int styleIndex, int category) {
+    if (styleIndex == kStyleGlobal) {
+        switch (category) {
+            case kCatBackground:
+                return g_backgroundBrush;
+            case kCatBorder:
+                return g_borderBrush;
+            case kCatIndicator:
+                return g_indicatorBrush;
+            default:
+                return nullptr;
+        }
     }
+
+    if (styleIndex >= 0 && g_localBrushSets &&
+        static_cast<size_t>(styleIndex) < g_localBrushSets->size()) {
+        const LocalBrushSet& brushes = (*g_localBrushSets)[styleIndex];
+        switch (category) {
+            case kCatBackground:
+                return brushes.background;
+            case kCatBorder:
+                return brushes.border;
+            case kCatIndicator:
+                return brushes.indicator;
+            default:
+                return nullptr;
+        }
+    }
+
+    return nullptr;
 }
 
 static bool SameDp(wux::DependencyProperty const& a,
@@ -380,9 +605,121 @@ static int CategorizeSetter(wux::Setter const& setter,
 }
 
 struct ReplacedSetter {
-    wux::Setter setter{nullptr};
+    winrt::weak_ref<wux::Setter> setter;
     wf::IInspectable original{nullptr};
 };
+
+// ---------------------------------------------------------------------------
+// Per-app identity and style selection
+// ---------------------------------------------------------------------------
+
+struct AppIdentity {
+    std::wstring appId;
+    std::wstring displayName;
+};
+
+static std::wstring ParseAutomationAppId(winrt::hstring const& automationId) {
+    std::wstring value = TrimWhitespace(
+        std::wstring_view(automationId.c_str(), automationId.size()));
+    if (value.size() >= 6 &&
+        CompareStringOrdinal(value.c_str(), 6, L"Appid:", 6, TRUE) ==
+            CSTR_EQUAL) {
+        value = TrimWhitespace(std::wstring_view(value).substr(6));
+    }
+    return value;
+}
+
+static std::wstring CleanDisplayName(std::wstring_view rawName) {
+    std::wstring name = TrimWhitespace(rawName);
+    size_t dash = name.find(L" - ");
+    if (dash != std::wstring::npos) {
+        name.resize(dash);
+    }
+
+    static constexpr std::wstring_view kPinnedSuffixes[] = {
+        L" 已固定", L" 已釘選", L" Pinned", L" pinned"};
+    for (std::wstring_view suffix : kPinnedSuffixes) {
+        if (EndsWithIgnoreCase(name, suffix)) {
+            name.resize(name.size() - suffix.size());
+            break;
+        }
+    }
+    return TrimWhitespace(name);
+}
+
+static AppIdentity GetAppIdentity(wux::FrameworkElement const& element) {
+    AppIdentity identity;
+    if (!element) return identity;
+
+    try {
+        winrt::hstring automationId =
+            wux::Automation::AutomationProperties::GetAutomationId(element);
+        identity.appId = ParseAutomationAppId(automationId);
+    } catch (...) {
+    }
+
+    try {
+        winrt::hstring name =
+            wux::Automation::AutomationProperties::GetName(element);
+        identity.displayName = CleanDisplayName(
+            std::wstring_view(name.c_str(), name.size()));
+    } catch (...) {
+    }
+
+    return identity;
+}
+
+static bool MatchesAppEntry(std::wstring_view entry,
+                            AppIdentity const& identity) {
+    std::wstring e = TrimWhitespace(entry);
+    if (e.empty()) return false;
+    std::wstring eStem = StripExeSuffix(e);
+
+    if (!identity.appId.empty()) {
+        std::wstring_view appId(identity.appId);
+        if (EqualsIgnoreCase(e, appId) || EqualsIgnoreCase(eStem, appId)) {
+            return true;
+        }
+
+        std::wstring appIdBase = BaseName(appId);
+        if (EqualsIgnoreCase(e, appIdBase)) {
+            return true;
+        }
+        std::wstring appIdStem = StripExeSuffix(appIdBase);
+        if (EqualsIgnoreCase(e, appIdStem) ||
+            EqualsIgnoreCase(eStem, appIdStem) ||
+            EqualsIgnoreCase(eStem, appIdBase)) {
+            return true;
+        }
+    }
+
+    if (!identity.displayName.empty()) {
+        if (EqualsIgnoreCase(e, identity.displayName) ||
+            EqualsIgnoreCase(eStem, identity.displayName)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static int FindLocalStyleIndex(AppIdentity const& identity) {
+    if (!g_settings.localEnabled) return -1;
+    for (size_t i = 0; i < g_settings.localStyles.size(); ++i) {
+        if (MatchesAppEntry(g_settings.localStyles[i].app, identity)) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+static int ResolveStyleIndex(AppIdentity const& identity) {
+    int localIndex = FindLocalStyleIndex(identity);
+    if (localIndex >= 0) {
+        return localIndex;
+    }
+    return g_settings.globalEnabled ? kStyleGlobal : kStyleNone;
+}
 
 // std::optional so it can be explicitly reset on the taskbar UI thread on
 // unload; a bare [[clang::no_destroy]] vector would keep the buffer forever.
@@ -395,16 +732,19 @@ static bool IsNameAttention(winrt::hstring const& name) {
                .find(L"RequestingAttention") != std::wstring_view::npos;
 }
 
-static bool ReplacedSetterExists(wux::Setter const& setter) {
-    if (!g_replacedSetters) return false;
-    PVOID tag = winrt::get_abi(setter);
-    for (auto const& entry : *g_replacedSetters) {
-        if (winrt::get_abi(entry.setter) == tag) return true;
+static int FindReplacedSetterIndex(wux::Setter const& setter) {
+    if (!g_replacedSetters) return -1;
+    for (size_t i = 0; i < g_replacedSetters->size(); ++i) {
+        auto s = (*g_replacedSetters)[i].setter.get();
+        if (s && s == setter) {
+            return static_cast<int>(i);
+        }
     }
-    return false;
+    return -1;
 }
 
-static void ProcessVisualStateGroup(wux::VisualStateGroup const& group) {
+static void ProcessVisualStateGroup(wux::VisualStateGroup const& group,
+                                    int styleIndex) {
     for (auto const& state : group.States()) {
         winrt::hstring stateName = state.Name();
         if (!IsNameAttention(stateName)) continue;
@@ -427,13 +767,59 @@ static void ProcessVisualStateGroup(wux::VisualStateGroup const& group) {
             int category = CategorizeSetter(setter, propText);
             if (category == kCatOther) continue;
 
-            wxm::SolidColorBrush replacement = BrushForCategory(category);
+            int existingIndex = FindReplacedSetterIndex(setter);
+
+            if (styleIndex == kStyleNone) {
+                if (existingIndex < 0) continue;
+
+                try {
+                    wf::IInspectable original =
+                        (*g_replacedSetters)[existingIndex].original;
+                    if (original) {
+                        setter.Value(original);
+                    }
+                    g_replacedSetters->erase(
+                        g_replacedSetters->begin() + existingIndex);
+                } catch (winrt::hresult_error const& ex) {
+                    if (g_replaceFailLogCount < 10) {
+                        ++g_replaceFailLogCount;
+                        Wh_Log(L"Failed to restore setter (%08X): state=%s "
+                               L"prop=%s",
+                               ex.code(), stateName.c_str(), propText.c_str());
+                    }
+                } catch (...) {
+                }
+                continue;
+            }
+
+            wxm::SolidColorBrush replacement =
+                BrushForCategory(styleIndex, category);
             if (!replacement) continue;
+
+            if (existingIndex >= 0) {
+                if (winrt::get_abi(originalBrush) ==
+                    winrt::get_abi(replacement)) {
+                    continue;
+                }
+                try {
+                    setter.Value(wf::IInspectable{replacement});
+                } catch (winrt::hresult_error const& ex) {
+                    if (g_replaceFailLogCount < 10) {
+                        ++g_replaceFailLogCount;
+                        Wh_Log(L"Failed to replace setter (%08X): state=%s "
+                               L"prop=%s category=%d",
+                               ex.code(), stateName.c_str(), propText.c_str(),
+                               category);
+                    }
+                } catch (...) {
+                }
+                continue;
+            }
+
             if (winrt::get_abi(originalBrush) ==
                 winrt::get_abi(replacement)) {
                 continue;
             }
-            if (ReplacedSetterExists(setter)) continue;
 
             try {
                 setter.Value(wf::IInspectable{replacement});
@@ -451,12 +837,17 @@ static void ProcessVisualStateGroup(wux::VisualStateGroup const& group) {
             }
 
             if (!g_replacedSetters) g_replacedSetters.emplace();
-            g_replacedSetters->push_back({setter, value});
+            std::erase_if(*g_replacedSetters, [&](ReplacedSetter const& entry) {
+                auto s = entry.setter.get();
+                return !s || s == setter;  // Dead, or replaced again: keep the newest original.
+            });
+            g_replacedSetters->push_back({winrt::make_weak(setter), value});
         }
     }
 }
 
-static void ProcessButtonElement(wux::FrameworkElement const& button) {
+static void ProcessButtonElement(wux::FrameworkElement const& button,
+                                 int styleIndex) {
     if (!button) return;
 
     std::vector<wux::FrameworkElement> stack;
@@ -472,7 +863,7 @@ static void ProcessButtonElement(wux::FrameworkElement const& button) {
             auto groups =
                 wux::VisualStateManager::GetVisualStateGroups(element);
             for (auto const& group : groups) {
-                ProcessVisualStateGroup(group);
+                ProcessVisualStateGroup(group, styleIndex);
             }
         } catch (winrt::hresult_error const& ex) {
             static int groupErrorLogs = 0;
@@ -503,6 +894,110 @@ static void ProcessButtonElement(wux::FrameworkElement const& button) {
     }
 }
 
+// Track realized taskbar buttons so that settings changes can re-select the
+// right style (local, global, or system default) for each button immediately.
+[[clang::no_destroy]]
+std::optional<std::vector<winrt::weak_ref<wux::FrameworkElement>>>
+    g_trackedButtons;
+
+static void TrackButton(wux::FrameworkElement const& button) {
+    if (!button) return;
+    if (!g_trackedButtons) {
+        g_trackedButtons.emplace();
+    }
+    auto& tracked = *g_trackedButtons;
+    std::erase_if(tracked,
+                  [](auto const& weak) { return !weak.get(); });
+    for (auto const& weak : tracked) {
+        if (auto existing = weak.get()) {
+            if (existing == button) return;
+        }
+    }
+    if (tracked.size() < 128) {
+        tracked.push_back(winrt::make_weak(button));
+    }
+}
+
+static void ReapplyTrackedButtons() {
+    if (!g_trackedButtons) return;
+    std::erase_if(*g_trackedButtons,
+                  [](auto const& weak) { return !weak.get(); });
+    for (auto const& weak : *g_trackedButtons) {
+        if (auto button = weak.get()) {
+            AppIdentity identity = GetAppIdentity(button);
+            ProcessButtonElement(button, ResolveStyleIndex(identity));
+        }
+    }
+}
+
+AppIdentity g_hoveredButtonIdentity;
+
+static void ApplyPendingSettingsOnUiThread() {
+    if (g_settingsPending.exchange(false)) {
+        LoadSettings();
+        EnsureBrushes();
+        ReapplyTrackedButtons();
+    }
+}
+
+// Check whether any visual state of the button subtree is currently a
+// PointerOver state. The taskbar updates VisualStates for blinking unread apps
+// too, so the hovered app has to be identified by its PointerOver state.
+static bool ButtonHasPointerOverState(wux::FrameworkElement const& button) {
+    if (!button) return false;
+
+    std::vector<wux::FrameworkElement> stack;
+    stack.push_back(button);
+
+    int visited = 0;
+    while (!stack.empty() && visited < 512) {
+        wux::FrameworkElement element = stack.back();
+        stack.pop_back();
+        ++visited;
+
+        try {
+            auto groups =
+                wux::VisualStateManager::GetVisualStateGroups(element);
+            for (auto const& group : groups) {
+                auto state = group.CurrentState();
+                if (state) {
+                    winrt::hstring stateName = state.Name();
+                    std::wstring_view stateNameView(stateName.c_str(),
+                                                    stateName.size());
+                    // Ignore the stale InactivePointerOver state that some
+                    // non-hovered buttons report; a hovered attention button
+                    // uses RequestingAttentionPointerOver (or a related
+                    // WindowSharing/Multi variant).
+                    if (stateNameView != L"InactivePointerOver" &&
+                        stateNameView.find(L"PointerOver") !=
+                            std::wstring_view::npos) {
+                        return true;
+                    }
+                }
+            }
+        } catch (...) {
+        }
+
+        int childCount = 0;
+        try {
+            childCount = wxm::VisualTreeHelper::GetChildrenCount(element);
+        } catch (...) {
+            childCount = 0;
+        }
+        for (int i = 0; i < childCount; ++i) {
+            try {
+                auto child = wxm::VisualTreeHelper::GetChild(element, i);
+                if (auto childElement = child.try_as<wux::FrameworkElement>()) {
+                    stack.push_back(childElement);
+                }
+            } catch (...) {
+            }
+        }
+    }
+
+    return false;
+}
+
 // ---------------------------------------------------------------------------
 // Taskbar.View.dll hook
 // ---------------------------------------------------------------------------
@@ -521,9 +1016,7 @@ void WINAPI TaskItemThumbnailView_UpdateVisualStates_Hook(void* pThis) {
     // so the preview window follows the configured highlight color.
     try {
         if (pThis && TaskItemThumbnailView_UpdateVisualStates_Original) {
-            if (g_settingsPending.exchange(false)) {
-                LoadSettings();
-            }
+            ApplyPendingSettingsOnUiThread();
             if (EnsureBrushes()) {
                 // TaskItemThumbnailView stores its XAML element pointer at +8.
                 void* elementIUnknownPtr =
@@ -533,7 +1026,9 @@ void WINAPI TaskItemThumbnailView_UpdateVisualStates_Hook(void* pThis) {
                     winrt::copy_from_abi(elementUnknown, elementIUnknownPtr);
                     auto element =
                         elementUnknown.as<wux::FrameworkElement>();
-                    ProcessButtonElement(element);
+                    int styleIndex =
+                        ResolveStyleIndex(g_hoveredButtonIdentity);
+                    ProcessButtonElement(element, styleIndex);
                 }
             }
         }
@@ -557,19 +1052,21 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
     // the current visual state. This makes transitions enter with our brushes
     // and leave cleanly with the system's normal brushes, without local-value
     // overrides that could get left behind.
+    wux::FrameworkElement button{nullptr};
+    AppIdentity identity;
     try {
         if (pThis && TaskListButton_UpdateVisualStates_Original) {
-            if (g_settingsPending.exchange(false)) {
-                LoadSettings();
-            }
+            ApplyPendingSettingsOnUiThread();
             if (EnsureBrushes()) {
                 void* taskListButtonIUnknownPtr = (void**)pThis + 3;
                 wf::IUnknown taskListButtonIUnknown{nullptr};
                 winrt::copy_from_abi(taskListButtonIUnknown,
                                      taskListButtonIUnknownPtr);
-                auto button =
+                button =
                     taskListButtonIUnknown.as<wux::FrameworkElement>();
-                ProcessButtonElement(button);
+                TrackButton(button);
+                identity = GetAppIdentity(button);
+                ProcessButtonElement(button, ResolveStyleIndex(identity));
             }
         }
     } catch (winrt::hresult_error const& ex) {
@@ -585,10 +1082,17 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
     if (TaskListButton_UpdateVisualStates_Original) {
         TaskListButton_UpdateVisualStates_Original(pThis);
     }
+
+    try {
+        if (button && ButtonHasPointerOverState(button)) {
+            g_hoveredButtonIdentity = identity;
+        }
+    } catch (...) {
+    }
 }
 
 static bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
@@ -720,8 +1224,10 @@ void UninitOnUiThread() {
     if (g_replacedSetters) {
         for (auto& entry : *g_replacedSetters) {
             try {
-                if (entry.setter && entry.original) {
-                    entry.setter.Value(entry.original);
+                if (auto setter = entry.setter.get()) {
+                    if (entry.original) {
+                        setter.Value(entry.original);
+                    }
                 }
             } catch (...) {
             }
@@ -730,11 +1236,24 @@ void UninitOnUiThread() {
     }
 
     try {
+        if (g_trackedButtons) {
+            g_trackedButtons->clear();
+            g_trackedButtons.reset();
+        }
         g_backgroundBrush = nullptr;
         g_borderBrush = nullptr;
         g_indicatorBrush = nullptr;
+        if (g_localBrushSets) {
+            for (auto& set : *g_localBrushSets) {
+                set.background = nullptr;
+                set.border = nullptr;
+                set.indicator = nullptr;
+            }
+            g_localBrushSets.reset();
+        }
     } catch (...) {
     }
+    g_hoveredButtonIdentity = {};
 }
 
 }  // namespace
@@ -784,7 +1303,7 @@ void Wh_ModAfterInit() {
     }
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+void Wh_ModSettingsChanged() {
     HWND taskbarWnd = FindTaskbarWnd();
     if (!taskbarWnd ||
         !RunFromWindowThread(
@@ -792,13 +1311,13 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
             [](PVOID) {
                 LoadSettings();
                 EnsureBrushes();
+                ReapplyTrackedButtons();
             },
             nullptr)) {
         // The taskbar UI thread isn't available right now; apply the settings
-        // on the next TaskListButton hook instead.
+        // on the next TaskListButton/thumbnail hook instead.
         g_settingsPending.store(true);
     }
-    return TRUE;
 }
 
 void Wh_ModUninit() {
