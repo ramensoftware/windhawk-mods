@@ -572,13 +572,6 @@ void WINAPI Handle(void* band, HWND window, POINTS* output) {
            wcscmp(action, L"corrected") == 0 ? L"Corrected / 已修正" : L"Native / 保留原值");
 }
 
-WH_HOOK_SYMBOLS_OPTIONS SymbolOptions() {
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
-    return options;
-}
-
 enum class ViewHookResult { Registered, SymbolsUnavailable, RegistrationFailed };
 
 ViewHookResult HookTaskbarView(HMODULE view) {
@@ -591,22 +584,21 @@ ViewHookResult HookTaskbarView(HMODULE view) {
 
     // Taskbar.View.dll, ExplorerExtensions.dll
     const WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
-        {{L"?MeasureOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &measure},
-        {{L"?OnElementPrepared@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementPreparedEventArgs@67894@@Z"},
+        {{LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarFrame::OnElementPrepared(struct winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const &,struct winrt::Microsoft::UI::Xaml::Controls::ItemsRepeaterElementPreparedEventArgs const &))"},
          &prepared, nullptr, true},
-        {{L"?OnElementClearing@TaskbarFrame@implementation@Taskbar@winrt@@AEAAXAEBUItemsRepeater@Controls@Xaml@UI@Microsoft@4@AEBUItemsRepeaterElementClearingEventArgs@67894@@Z"},
+        {{LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarFrame::OnElementClearing(struct winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const &,struct winrt::Microsoft::UI::Xaml::Controls::ItemsRepeaterElementClearingEventArgs const &))"},
          &clearing, nullptr, true},
-        {{L"?OnTaskItemPropertyChanged@TaskListWindowViewModel@implementation@Taskbar@winrt@@QEAAXAEBUTaskItemPropertyChangedEventArgs@Shell@UI@WindowsUdk@4@@Z"},
+        {{LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListWindowViewModel::OnTaskItemPropertyChanged(struct winrt::WindowsUdk::UI::Shell::TaskItemPropertyChangedEventArgs const &))"},
          &itemChanged, nullptr, true},
-        {{L"?ArrangeOverride@?$produce@UTaskbarFrame@implementation@Taskbar@winrt@@UIFrameworkElementOverrides@Xaml@UI@Windows@4@@impl@winrt@@UEAAHUSize@Foundation@Windows@3@PEAU4563@@Z"},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &arrange, nullptr, true},
-        {{L"?OnPointerEntered@?$produce@UTaskListButton@implementation@Taskbar@winrt@@UIControlOverrides@Controls@Xaml@UI@Windows@4@@impl@winrt@@UEAAHPEAX@Z"},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerEntered(void *))"},
          &pointerEntered},
     };
-    const auto options = SymbolOptions();
     if (!WindhawkUtils::HookSymbols(view, taskbarViewHooks,
-                                   ARRAYSIZE(taskbarViewHooks), &options) ||
+                                   ARRAYSIZE(taskbarViewHooks)) ||
         !measure || !pointerEntered) {
         return ViewHookResult::SymbolsUnavailable;
     }
@@ -717,17 +709,18 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     const WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
-        {{L"?_HandleGetMinRect@CTaskBand@@IEAAXPEAUHWND__@@PEAUtagPOINTS@@@Z"},
+        {{LR"(protected: void __cdecl CTaskBand::_HandleGetMinRect(struct HWND__ *,struct tagPOINTS *))"},
          &originalHandle, Handle},
-        {{L"?GetMinRect@CTaskListWnd@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@PEAUtagRECT@@@Z"},
+        {{LR"(public: virtual long __cdecl CTaskListWnd::GetMinRect(struct ITaskGroup *,struct ITaskItem *,struct tagRECT *))"},
          &originalSingle, Single},
-        {{L"?GetMinRect@CTaskListWndMulti@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@PEAUtagRECT@@@Z"},
+        {{LR"(public: virtual long __cdecl CTaskListWndMulti::GetMinRect(struct ITaskGroup *,struct ITaskItem *,struct tagRECT *))"},
          &originalMulti, Multi},
-        {{L"?GetAppID@CTaskGroup@@UEAAPEBGXZ"}, &getTaskGroupAppId, nullptr, true},
-        {{L"??_7CTaskGroup@@6BITaskGroup@@@"}, &taskGroupVtable, nullptr, true},
+        {{LR"(public: virtual unsigned short const * __cdecl CTaskGroup::GetAppID(void))"},
+         &getTaskGroupAppId, nullptr, true},
+        {{LR"(const CTaskGroup::`vftable'{for `ITaskGroup'})"},
+         &taskGroupVtable, nullptr, true},
     };
-    const auto options = SymbolOptions();
-    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks), &options)) {
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         Wh_Log(L"MinRect Taskbar.dll symbols or hooks failed / Taskbar.dll 符号解析或挂钩失败");
         return FALSE;
     }
