@@ -2,13 +2,14 @@
 // @id              absolute-color-theme
 // @name            Absolute Color Theme (UWP Icons + Selection & Accent)
 // @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
-// @version         1.1.1
+// @version         1.1.2
 // @author          Seniireeshk0
 // @github          https://github.com/Seniireeshk0
 // @include         StartMenuExperienceHost.exe
 // @include         ShellExperienceHost.exe
 // @include         SearchHost.exe
 // @include         SearchApp.exe
+// @include         SystemSettings.exe
 // @include         explorer.exe
 // @compilerOptions -ladvapi32 -luser32 -lgdi32 -lwtsapi32
 // ==/WindhawkMod==
@@ -374,17 +375,30 @@ static bool TryRedirectUwpPng(LPCWSTR lpFileName, wchar_t* outPath, size_t outCa
 
     size_t len = wcslen(lpFileName);
     if (len < 16 || len >= 500) return false;
-    if (towlower(lpFileName[len - 4]) != L'.' ||
-        towlower(lpFileName[len - 3]) != L'p' ||
-        towlower(lpFileName[len - 2]) != L'n' ||
-        towlower(lpFileName[len - 1]) != L'g') {
-        return false;
-    }
 
     wchar_t lower[512];
     for (size_t i = 0; i <= len; i++) {
         wchar_t c = towlower(lpFileName[i]);
         lower[i] = (c == L'/') ? L'\\' : c;
+    }
+
+    // Redirect Windows Settings PRI bundle (contains 900+ colored sidebar & header icons)
+    if (wcsstr(lower, L"\\windows.ui.settingsappthreshold.pri") != nullptr &&
+        wcsstr(lower, L"\\uwp_cache\\") == nullptr) {
+        _snwprintf_s(outPath, outCap, _TRUNCATE,
+            L"%ls\\Windows.UI.SettingsAppThreshold.pri",
+            g_settings.uwpCacheDir.c_str());
+        if (GetFileAttributesW(outPath) != INVALID_FILE_ATTRIBUTES) {
+            return true;
+        }
+        return false;
+    }
+
+    if (lower[len - 4] != L'.' ||
+        lower[len - 3] != L'p' ||
+        lower[len - 2] != L'n' ||
+        lower[len - 1] != L'g') {
+        return false;
     }
 
     const wchar_t* rel = nullptr;
@@ -507,7 +521,7 @@ BOOL Wh_ModInit() {
     void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
     if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
     if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
-    Wh_Log(L"absolute-color-theme 1.1.1 initialized (color=%ls)", g_settings.accentColor.c_str());
+    Wh_Log(L"absolute-color-theme 1.1.2 initialized (color=%ls)", g_settings.accentColor.c_str());
     return TRUE;
 }
 
@@ -529,5 +543,5 @@ void Wh_ModUninit() {
     if (g_brHighlight) { DeleteObject(g_brHighlight); g_brHighlight = nullptr; }
     if (g_brHotlight) { DeleteObject(g_brHotlight); g_brHotlight = nullptr; }
     if (g_brMenuHilight) { DeleteObject(g_brMenuHilight); g_brMenuHilight = nullptr; }
-    Wh_Log(L"absolute-color-theme 1.1.1 uninitialized");
+    Wh_Log(L"absolute-color-theme 1.1.2 uninitialized");
 }
