@@ -2,7 +2,7 @@
 // @id              no-click-touchpad-tap-and-hold
 // @name            No-Click Touchpad: Tap & Hold
 // @description     Tap a corner to right-click and hold two fingers to drag, with a ring around the pointer while the drag is on. For touchpads that no longer click.
-// @version         1.3
+// @version         1.3.1
 // @author          mario0318
 // @github          https://github.com/mario0318
 // @include         windhawk.exe
@@ -53,7 +53,9 @@ Start on anything else (a file, a window, a picture) and it drags as usual.
 
 The mod only knows about text it selected itself. A hold on text you selected
 another way (keyboard, mouse, a double-tap) starts a new word selection instead of
-picking it up. Turn off "Select whole words" if you'd rather drag those.
+picking it up. To drag any selected text, turn off "Holding on text starts a new
+selection". A hold then works like holding the mouse button: it picks up text that's
+already selected, and on other text it selects letter by letter.
 
 If you use Mouse Without Borders or a similar tool, turn on "Stay off the screen
 edges", so a drag doesn't carry the pointer over to another PC. It's off by default
@@ -145,8 +147,8 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
   $name: Time to reposition fingers (ms)
   $description: 0 to 2000. How long a drag keeps going after you lift your fingers, so you can put them back down and carry on. 0 ends the drag as soon as they lift
 - dragWholeWords: true
-  $name: Select whole words
-  $description: A drag that starts on text selects whole words. Only text you selected this way can be picked up again; turn it off to drag text you selected another way
+  $name: Holding on text starts a new selection
+  $description: Turn this off to select text yourself, then hold on it to drag it. When on, a hold selects whole words, and only text selected that way can be dragged
 - dragCopyTap: true
   $name: Third finger to copy
   $description: While dragging, tap a third finger to copy instead of move. The ring, if it's on, turns orange

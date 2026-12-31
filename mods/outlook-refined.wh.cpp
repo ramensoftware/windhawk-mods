@@ -1,9 +1,10 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout
-// @version         0.9.1
+// @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
+// @version         0.13.1
 // @author          Analytic Endeavors
+// @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
 // @architecture    x86-64
@@ -15,17 +16,22 @@
 /*
 # Outlook Refined
 
-By Reid Havens, co-founder of
-[Analytic Endeavors](https://go.analyticendeavors.com/outlook-refined), who builds tools
-like this one for the community.
-
 Restyles the new Outlook for Windows (olk.exe) from inside its own page. The mod
 adds one script to each Outlook window when the window is created, and the
 script stops at once unless the page is one of Outlook's own. It opens no ports
 and brings nothing of its own down from the network: every asset it draws with
 is in this file. It reads your account addresses from Outlook's own storage, to
-label the folder tree, and with the agenda, month grid or Other card on it calls
-Outlook's mail service as described below.
+label the folder tree. It calls Outlook's mail service when the agenda, month
+grid or Other card is on, and after each From switch, as described below.
+
+[![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=outlook-refined&utm_medium=windhawk-readme&utm_campaign=readme-cta)
+
+**Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
+Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
+our free community tools. If your team needs a hand with its data and reporting work, we'd like
+to hear from you.
+
+![Outlook cycling through its skins](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-hero-v1.webp)
 
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
@@ -36,8 +42,13 @@ Outlook window the next time you switch to it.
 your calendar and inbox through Outlook's own mail service, from inside its
 page, signed with the session Outlook already holds: the mod keeps the request
 headers Outlook sets, in memory, and reuses them. Those features refresh every
-few minutes while they are on, and each is off until you turn it on. Nothing is
-stored, logged or sent anywhere else, and no credential is written down.
+few minutes while they are on, and each is off until you turn it on. Switch
+From in place is on by default and uses the same service after a From switch:
+it looks up the new draft, checks that the old draft (and, for a reply,
+Outlook's copy of the original in the new account) sits in that account's
+Drafts folder, and moves those up to two items to Deleted Items, where they can
+be recovered. Turn off Switch From in place to stop it. Nothing is stored,
+logged or sent anywhere else, and no credential is written down.
 
 **Where your edits are kept.** Groups, renames, folds, account order, folder
 colors and the pane and card sizes are saved in Windhawk's own storage for this mod, so they
@@ -72,7 +83,47 @@ Choose a date. Later today shows while Outlook offers it, times follow Outlook's
 12 or 24-hour clock, and a choice a week out shows its date. Each choice is
 handed to Outlook's own snooze code inside the page,
 so the message is snoozed exactly as Outlook's own presets do it; the mod sends
-nothing itself. A message open in a window of its own keeps Outlook's presets.
+nothing itself. A message open in a window of its own may keep Outlook's presets.
+
+**Skins:** a Skins tab on the ribbon, beside Home, View and Help, recolors
+the whole window in one of 18 skins, the same ones as the Skins for Office mod:
+Everyday (Analytic Endeavors, Blue Hills, Classic Gray and more), Vintage (Blue,
+Silver and Black, after Office 2007) and Fun (Phosphor Terminal, Neon Grid and
+more). Grays take the skin's colors and Outlook's blues its accent. Every skin
+comes in a light and a dark version, and Outlook's own Light or Dark setting
+picks which one shows. Default goes back to Outlook's own. The Skin setting picks one
+too, for when an Outlook update moves the ribbon; a pick on the tab is kept until
+that setting changes.
+
+![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-tab-v1.webp)
+
+**Sync with Office.** With the [Skins for Office](https://windhawk.net/mods/office-skins) mod
+1.2.0 or later installed, the Skins tab has a Sync with Office button. It is one switch shared by both mods (in
+Word, Excel and PowerPoint it is Office and Outlook): while it is on, a skin picked in Outlook goes
+to Word, Excel and PowerPoint, and one picked there reaches Outlook the next time you switch to
+its window. Turning it on while the two show different skins asks which one both should use. An
+Office app set to Just this app keeps its own skin. The switch and the shared skin live in Skins
+for Office's choices file, which Outlook reads and writes but never creates; Outlook also notes
+there which skin it shows, and tells open Office windows to read the file again after a change.
+Turning this mod off while Outlook is open takes that note out again, so Office stops offering
+Office and Outlook. Turned off while Outlook is closed, the note stays until this mod runs again;
+removed while Outlook is closed, it stays for good. Meanwhile Office keeps offering Office and
+Outlook, and a pick in Office still changes Word, Excel and PowerPoint as usual. The file is
+found next to this mod's own storage folder, where Windhawk keeps Skins for Office's. While Skins
+for Office is paused, a pick in Outlook becomes the shared skin but Office keeps its own colors
+until the pause ends.
+
+**From, another account:** picking an address from another account in a
+draft's From menu moves the draft to that account in the same window instead
+of opening a blank message: recipients, subject and text stay, the new
+account's signature goes in, and a reply keeps its thread. It is Outlook's own
+built-in switch, which ships turned off; the mod turns it on for that one
+choice. The old draft goes to Deleted Items once the new one is saved, and so
+does the copy of the original that Outlook puts in the new account's Drafts
+for a reply; each is moved only after checking it sits in Drafts. Where an
+organization does not allow items to move between accounts, Outlook opens a
+new message as before, with the recipients, subject and written text carried
+in.
 
 **Print:** printing a message prints the message, not the whole window: the
 panes, ribbon and buttons go, panes that scroll are released so nothing is cut
@@ -172,6 +223,32 @@ in English.
 - snoozeChoices: true
   $name: Snooze choices
   $description: Outlook's snooze menus offer Later today, Tomorrow AM (9 AM), Tomorrow PM (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and Choose a date
+- fromSwitch: true
+  $name: Switch From in place
+  $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far. On by default; after a switch it moves the old draft, and a reply's copy of the original in the new account's Drafts, to Deleted Items through Outlook's mail service. Turn it off to stop those calls
+- skin: default
+  $name: Skin
+  $description: Recolors the whole window. The Skins tab on the ribbon picks one too; a pick there is kept until this setting changes
+  $options:
+  - default: Default (Outlook's own colors)
+  - ae: Analytic Endeavors
+  - blue: Blue Hills
+  - classic: Classic Gray
+  - orchid: Midnight Orchid
+  - frost: Arctic Frost
+  - paper: Graph Paper
+  - ink: High Contrast Ink
+  - vintageblue: Vintage Blue
+  - vintagesilver: Vintage Silver
+  - vintageblack: Vintage Black
+  - phosphor: Phosphor Terminal
+  - neon: Neon Grid
+  - starship: Starship Console
+  - hazard: Hazard Suit
+  - orc: Orc Hall
+  - terran: Terran Console
+  - eggplant: Eggplant
+  - noir: Noir
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -195,6 +272,7 @@ in English.
 
 #include <unknwn.h>
 #include <bcrypt.h>
+#include <sddl.h>
 #include <urlmon.h>
 
 #include <atomic>
@@ -395,7 +473,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   if (window.__olkt) window.__olkt.remove();
   const gen = window.__olktGen = (window.__olktGen || 0) + 1;
   const current = () => window.__olktGen === gen;
-  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, #olkt-style';
+  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, .olkt-skinbar, .olkt-skintab, .olkt-syncback, #olkt-skin, #olkt-style';
   document.querySelectorAll(OURS).forEach(n => n.remove());
 
   const FOLD_KEY = 'olkt-folds';
@@ -412,7 +490,10 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const configText = ({ key, ...rest }) => JSON.stringify(rest);
   const CONFIG_TEXT = configText(S);
   const COLORS_KEY = 'olkt-folder-colors';
-  const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds'];
+  const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds', 'olkt-skin'];
+  // Skins for Office, as the mod reads its choices file in each state answer: whether it is
+  // installed, whether Sync with Office is on, and Office's shared skin ('none' for no skin).
+  let office = { found: false, sync: false, skin: 'none' };
   const store = (() => {
     const mem = new Map();
     // A copy started by a settings change takes over the state the copy before it had
@@ -442,8 +523,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     // answer n is the state as it stood when question n arrived, and a key this page
     // wrote after sending question n is newer than answers 1 to n: it is kept over them.
     let sent = 0, received = 0, askedAt = 0, again = false, retry = 0;
+    let stopped = false;  // see arm()
+    // Outlook opens some windows (Settings, a popped-out compose) as about:blank; see pullOpener.
+    const blankStart = /^about:blank/.test(location.href);
     const writtenAfter = new Map();  // key -> how many questions had gone out before it was written
     const ask = () => {
+      if (pullOpener()) return;
       // One question at a time; a trigger meanwhile asks once more after the answer. An
       // answer that never came must not stop the asking for good, so after two seconds a
       // second question goes out. The count is left alone: a late answer then still lines
@@ -466,11 +551,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (owed > 0) { owed--; return; }
         const n = received = Math.min(received + 1, sent);
         const next = new Map();
-        let parsed = true, config = null;
+        let parsed = true, config = null, officeChanged = false;
         try {
           const saved = JSON.parse(text.slice('olkt-state\n'.length));
           for (const key of STORE_KEYS) if (typeof saved[key] === 'string') next.set(key, saved[key]);
           if (saved.config && typeof saved.config === 'object') config = saved.config;
+          const o = saved.office;
+          if (o && typeof o === 'object') {
+            const read = { found: o.found === true, sync: o.sync === true, skin: typeof o.skin === 'string' ? o.skin : 'none' };
+            officeChanged = JSON.stringify(read) !== JSON.stringify(office);
+            office = read;
+          }
         } catch { parsed = false; }
         // A value this page wrote after this question went out is newer than the answer.
         if (parsed) for (const [k, after] of writtenAfter) if (after >= n) { if (mem.has(k)) next.set(k, mem.get(k)); else next.delete(k); }
@@ -478,7 +569,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         // them with this state (its generation check tears this one down) and asks again
         // itself. Settings that a new copy failed to start on are not tried twice. An open
         // rename box or menu is left alone: a later answer carries the same settings.
-        if (config && !document.querySelector('.olkt-rename, .olkt-menu')) {
+        // The sync dialog names Outlook's skin; settings that change that skin close it
+        // with nothing applied, and the new settings take over below. Settings that leave
+        // the skin alone wait until the dialog is closed, as a rename box or menu does.
+        if (config && syncDialog && syncNamed && skinUnder(config.skin) !== syncNamed.mine) closeSyncDialog();
+        if (config && !document.querySelector('.olkt-rename, .olkt-menu, .olkt-syncback')) {
           const changed = configText(config);
           if (changed !== CONFIG_TEXT && changed !== failedConfig) {
             try { runPage({ ...config, key: S.key }, next, sent - n); return; } catch (err) {
@@ -493,40 +588,104 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (again) { again = false; ask(); }
         // An answer that will not parse: a page still waiting for its first one asks again.
         if (!parsed) { if (!loaded) { clearTimeout(retry); retry = setTimeout(ask, 1000); } return; }
+        if (officeChanged) { try { fillSkinBar(); } catch {} }
         // An answer usually holds nothing new: no redraw then.
         const same = loaded && next.size === mem.size && [...next].every(([k, v]) => mem.get(k) === v);
-        if (same) return;
+        if (same) { try { checkSyncDialog(); } catch {} return; }
         mem.clear();
         for (const [k, v] of next) mem.set(k, v);
         loaded = true;
         try { applyState(); } catch {}
+        try { checkSyncDialog(); } catch {}
       };
       channel.addEventListener('message', onMessage);
+      arm();
+      ask();
+    }
+    // Outlook opens some windows (Settings, compose) ahead of time as about:blank and fills
+    // them later with document.open(), which drops every listener on the window and the
+    // document. The theme timer survives it and calls arm() again: adding a listener twice is
+    // a no-op, and a replaced document asks for the state at once.
+    // A window Outlook opened as about:blank (Settings, a popped-out compose) is not answered by
+    // the mod, which answers only documents from Outlook's own hosts (its address shows the main
+    // window's after document.open, but the browser still records about:blank). It shares the
+    // origin of the main window that opened it, so it reads the state from that window's copy.
+    const openerCopy = () => { try { const o = window.opener; return o && o !== window && o.__olkt && o.__olkt.state ? o.__olkt : null; } catch { return null; } };
+    function pullOpener() {
+      if (!blankStart) return false;
+      let snap = null;
+      try { const o = openerCopy(); snap = o && o.state(); } catch {}
+      if (!snap || !Array.isArray(snap.values)) return false;
+      const next = new Map();
+      for (const [k, v] of snap.values) if (STORE_KEYS.includes(k) && typeof v === 'string') next.set(k, v);
+      // Settings changed in Windhawk reach the opener's copy first: a new copy here takes over on
+      // them, as an answer from the mod would start one.
+      if (snap.config && typeof snap.config === 'object') {
+        const changed = configText(snap.config);
+        if (changed !== CONFIG_TEXT && changed !== failedConfig) {
+          try { runPage({ ...snap.config, key: S.key }, next, 0); return true; } catch (err) {
+            failedConfig = changed;
+            console.warn(`outlook-refined: the changed settings did not apply (${err.message}); restart Outlook to load them`);
+          }
+          if (!current()) return true;
+        }
+      }
+      const same = loaded && next.size === mem.size && [...next].every(([k, v]) => mem.get(k) === v);
+      if (!same) {
+        mem.clear();
+        for (const [k, v] of next) mem.set(k, v);
+        loaded = true;
+        // Applied after the caller returns, so a pull from inside arm() never runs it midway.
+        // (A pull during startup finds openerCopy not yet defined and returns false; the theme
+        // tick asks again within two seconds.)
+        setTimeout(() => { try { applyState(); } catch {} }, 0);
+      }
+      return true;
+    }
+    function arm() {
+      if (stopped || !channel || !S.key) return;
       window.addEventListener('focus', ask);
       document.addEventListener('visibilitychange', onVisible);
       // On the document, which exists from the start; this script runs before the page
       // has an html element. Both events bubble up to it as the pointer or a drag comes in.
       document.addEventListener('mouseover', onEnter, true);
       document.addEventListener('dragenter', onEnter, true);
-      ask();
+      // A document this copy has not seen yet (the first one, or one document.open() made) asks.
+      const root = document.documentElement;
+      if (root && !root.olktArmed) { root.olktArmed = true; ask(); }
     }
     return {
+      arm,
+      snapshot: () => (loaded ? [...mem] : null),
       getItem: key => (mem.has(key) ? mem.get(key) : null),
       setItem: (key, value) => {
         if (!loaded) return;
         mem.set(key, String(value));
+        // The mod does not take writes from a window that started blank: its opener saves them.
+        if (blankStart) { const o = openerCopy(); if (o && o.set) o.set(key, String(value)); return; }
         noteWrite(key);
         post('olkt-set\n' + S.key + '\n' + key + '\n' + String(value));
+      },
+      // The Sync with Office switch ('on-outlook', 'on-office' or 'off'). The mod keeps it in
+      // Skins for Office's file, not in the store, and the state asked for next carries it.
+      // False when the message cannot be sent, so the caller changes nothing.
+      officeSync: value => {
+        if (!loaded || blankStart) return false;
+        post('olkt-set\n' + S.key + '\nolkt-office-sync\n' + value);
+        ask();
+        return true;
       },
       removeItem: key => {
         if (!loaded) return;
         mem.delete(key);
+        if (blankStart) { const o = openerCopy(); if (o && o.set) o.set(key, null); return; }
         noteWrite(key);
         post('olkt-set\n' + S.key + '\n' + key + '\n');
       },
       stop() {
         // A copy that has been replaced saves nothing more over the one that replaced it.
         loaded = false;
+        stopped = true;
         clearTimeout(retry);
         window.removeEventListener('focus', ask);
         document.removeEventListener('visibilitychange', onVisible);
@@ -574,6 +733,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     readingWidth: S.readingWidth || '',
     hideRibbonGroupLabels: !!S.hideRibbonGroupLabels,
     snooze: S.snoozeChoices !== false,
+    fromSwitch: S.fromSwitch !== false,
+    skin: typeof S.skin === 'string' ? S.skin : '',
     agenda: S.agenda !== false,
     agendaDays: Math.max(1, Math.min(14, Number(S.agendaDays) || 3)),
     monthHeatMap: S.monthHeatMap !== false,
@@ -992,6 +1153,10 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
     // Snooze presets that make way for the snooze choices.
     if (cfg.snooze) out.push('[data-olkt-snz-hide]{display:none!important}');
+    out.push(skinBarCss());
+    // Outlook's notices (Moved to, Deleted, with Undo) sit in the message list column but run past
+    // its edge when the list is narrow, and the reading pane, drawn later, covered their end.
+    out.push(`.fui-Toaster{z-index:1000}`);
     return out.join('\n');
   }
 
@@ -1462,8 +1627,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // multi: a batch whose per-item results the caller checks itself.
   // The handful of actions that answer with a bare object rather than the usual envelope.
   const BARE_REPLY = new Set(['GetCalendarFolders']);
-  async function owa(acct, action, body, multi) {
-    const res = await session.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
+  // via: the session to send through; a popped-out window uses the main window's.
+  async function owa(acct, action, body, multi, via = session) {
+    const res = await via.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
     if (!res.ok) throw new Error(action + ' failed (' + res.status + ')');
     const json = await res.json();
     const out = (json && json.Body) || (BARE_REPLY.has(action) ? json : null);
@@ -2328,8 +2494,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // element after a switch to the light theme, so the class is only a fallback.
   function isDarkTheme() {
     const h = document.documentElement;
-    const m = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(h).getPropertyValue('--colorNeutralBackground1').trim());
-    if (m) { const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; }
+    // A skin writes its colors as rgb(); Outlook as #rrggbb. Either decides, so folder colors
+    // follow a light skin on a dark Outlook too.
+    const v = getComputedStyle(h).getPropertyValue('--colorNeutralBackground1').trim();
+    const m = /^#([0-9a-f]{6})$/i.exec(v), c = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(v);
+    const n = m ? parseInt(m[1], 16) : c ? (c[1] << 16) | (c[2] << 8) | +c[3] : -1;
+    if (n >= 0) return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128;
     if (h.classList.contains('dark')) return true;
     if (h.classList.contains('light')) return false;
     return matchMedia('(prefers-color-scheme: dark)').matches;
@@ -2412,7 +2582,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // A theme switch changes no element the observer watches, so the colors check the theme
   // every two seconds, and only while one is set.
   let themeTimer = 0;
-  const onThemeTick = () => { if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors(); };
+  const onThemeTick = () => {
+    store.arm();
+    // arm() can start a newer copy (see pullOpener), which has already removed this one.
+    if (!current()) return;
+    listen(); applySkin(); if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors();
+  };
   function restoreFolderColors() {
     document.querySelectorAll('[data-olkt-color]').forEach(box => box.removeAttribute('data-olkt-color'));
     if (colorStyle) colorStyle.remove();
@@ -3675,11 +3850,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Outlook's module loader, reached by handing it an empty chunk. The loader keeps every
   // chunk handed to it in its list; ours carries nothing, so it is taken out again. Without
   // the loader (an Outlook built some other way) Outlook's own menus are left as they are.
+  // A window Outlook opens on its own (a message or draft popped out) draws with the main
+  // window's code; that window is the one whose modules and dispatcher are used.
+  const owaHost = () => {
+    if (window.rspackChunkOwa) return window;
+    try { const o = window.opener; return o && o.rspackChunkOwa ? o : null; } catch { return null; }
+  };
   let owaRequire = null;
   const owaModules = () => {
     if (!owaRequire) {
       try {
-        const q = window.rspackChunkOwa;
+        const q = (owaHost() || window).rspackChunkOwa;
         if (q && typeof q.push === 'function') {
           const chunk = [[Symbol('olkt')], {}, r => { owaRequire = r; }];
           q.push(chunk);
@@ -3900,13 +4081,836 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
   }
 
+  // ==== From: another account, same window ====
+  // Outlook can already move a draft to another account in the same window ("form reuse"):
+  // it keeps the recipients, puts in the new account's signature, saves the draft in the
+  // new mailbox and, for a reply, copies the original across so the reply stays in its
+  // thread. It ships switched off behind its flag cmp-form-reuse, so Outlook opens a blank
+  // message instead. The flag is turned on only while a draft's From menu hands Outlook an
+  // address in another account, and put back straight after, so choices inside one account
+  // (an alias, a shared mailbox) keep Outlook's own behavior. Whether items may move between
+  // the two accounts is the organization's policy (ItemsToOtherAccountsEnabled), which
+  // Outlook checks and the mod leaves alone; where it says no, Outlook still opens a new
+  // message, and the recipients, subject and the text written so far are carried into it.
+  // Outlook's in-place path leaves the old draft in the first account's Drafts and, for a
+  // reply, its copy of the original in the new account's Drafts; once the new draft is found
+  // saved, both go to Deleted Items. A forward keeps its copy, which Outlook may still read
+  // for the forwarded content when it sends.
+  const FORM_REUSE = 'cmp-form-reuse';
+  // Outlook's flag setter and flag store, and its recipient-line builder, found by their own
+  // source like owaDate above; looked for at most three times, 30 s apart.
+  let fromApi = null, fromApiLooked = 0, fromApiTries = 0;
+  function owaFromApi() {
+    if (fromApi || fromApiTries >= 3 || Date.now() - fromApiLooked < 30000) return fromApi;
+    fromApiLooked = Date.now();
+    const req = owaModules();
+    if (!req || !req.m) return null;
+    fromApiTries++;
+    const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
+    let set = null, read = null, line = null;
+    for (const id of Object.keys(req.m)) {
+      const src = text(req.m[id]);
+      if (!src.includes('featureFlags.set(') && !src.includes('featureFlags:new Map') && !src.includes('recipientWellId:')) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      for (const k of Object.keys(ex)) {
+        let f;
+        try { f = ex[k]; } catch { continue; }
+        if (typeof f !== 'function') continue;
+        const s = text(f);
+        if (!set && f.length === 3 && s.includes('featureFlags.set(') && s.includes('.toLowerCase()')) set = f;
+        else if (!read && f.length === 1 && s.includes('featureFlags:new Map')) read = f;
+        else if (!line && s.includes('recipientWellId:') && s.includes('findPeopleFeedbackManager')) line = f;
+      }
+      if (set && read && line) break;
+    }
+    return (fromApi = set && read ? { set, read, line } : null);
+  }
+  const sameAccount = (a, b) => !!a && !!b && (a.userIdentity && b.userIdentity ? a.userIdentity === b.userIdentity : lower(a.mailboxSmtpAddress) === lower(b.mailboxSmtpAddress));
+  // The props of the From menu option under `el`: the draft's view state and the account
+  // the option's address belongs to.
+  function fromOption(el) {
+    const item = el && el.closest && el.closest('[role="menuitemradio"]');
+    if (!item) return null;
+    for (let f = liveFiber(item), i = 0; f && i < 12; f = f.return, i++) {
+      const p = f.memoizedProps;
+      if (p && p.composeViewState && p.mailboxInfo && typeof p.fromAddress === 'string') return p;
+    }
+    return null;
+  }
+  // Runs before Outlook's own click handler (capture), keyboard choices included: Outlook's
+  // menu turns Enter into a click.
+  let fromRestore = null;
+  function onFromPick(ev) {
+    if (!cfg.fromSwitch) return;
+    const p = fromOption(ev.target);
+    if (!p || sameAccount(p.mailboxInfo, p.composeViewState.mailboxInfo)) return;
+    const api = owaFromApi();
+    if (!api) return;
+    let on;
+    try { on = api.read().featureFlags.get(FORM_REUSE) === true; } catch { return; }
+    // A popped-out draft runs on the main window's dispatcher, so the main window's copy of
+    // the mod watches it: the watch, its timer and the cleanup then outlive this window.
+    const host = owaHost();
+    const hostWatch = host && host !== window && host.__olkt && host.__olkt.watchFrom;
+    (typeof hostWatch === 'function' ? hostWatch : watchFrom)(p.composeViewState, api.line);
+    if (on) return;
+    clearTimeout(fromRestore);
+    fromRestore = setTimeout(() => { try { api.set(FORM_REUSE, false); } catch {} }, 0);
+    try { api.set(FORM_REUSE, true); } catch {}
+  }
+  // Outlook's actions for that one draft, read on their way through its dispatcher until the
+  // switch finishes or 60 s pass. Only one draft is watched at a time.
+  let fromWatch = null, fromSeq = 0;
+  function unwatchFrom() {
+    const w = fromWatch;
+    if (!w) return;
+    fromWatch = null;
+    clearTimeout(w.timer);
+    if (w.ctx.dispatchWithMiddleware === w.ours) w.ctx.dispatchWithMiddleware = w.orig;
+  }
+  function watchFrom(vs, line) {
+    unwatchFrom();
+    const host = owaHost();
+    const ctx = host && host.__satchelGlobalContext;
+    const orig = ctx && ctx.dispatchWithMiddleware;
+    if (typeof orig !== 'function') return;
+    const w = { ctx, orig, vs, line, seq: ++fromSeq, timer: setTimeout(unwatchFrom, 60000) };
+    w.ours = function (a) {
+      if (fromWatch === w && a) { try { onFromAction(w, a); } catch {} }
+      return orig.apply(this, arguments);
+    };
+    ctx.dispatchWithMiddleware = w.ours;
+    fromWatch = w;
+  }
+  function onFromAction(w, a) {
+    const args = a.args || [];
+    if (a.type === 'updateComposeFromMenuMailbox' && a.viewState === w.vs) {
+      // Sent once Outlook has finished saving the draft where it is, before the move: the
+      // draft's id and mailbox here are the old ones.
+      const it = w.vs.itemId;
+      w.srcBox = w.vs.mailboxInfo;
+      w.src = it && it.Id ? it.Id : null;
+    } else if (a.type === 'setReferenceItemIdForMailboxChange' && args[0] === w.vs && args[1] && args[1].Id) {
+      w.ref = args[1].Id;
+    } else if (a.type === 'finishComposeFromMenuMailboxChange' && args[0] === w.vs && w.srcBox) {
+      unwatchFrom();
+      tidyFrom(w).catch(() => {});
+    } else if (a.type === 'COMPOSE_FROM_MENU_TASK' && a.task && a.task.task === 'CreateAndOpenCompose' && a.task.oldComposeViewState === w.vs) {
+      // Outlook opens a new message instead (the policy said no, or its move failed).
+      unwatchFrom();
+      carryInto(a.task, w.line);
+    }
+  }
+  const hostSession = () => {
+    const h = owaHost();
+    const s = h && h !== window && h.__olktSession;
+    return s && s.v === SESSION_V ? s : session;
+  };
+  const fromAccount = box => {
+    const addr = lower(box && box.mailboxSmtpAddress);
+    return (box && box.type === 'UserMailbox' && addr && accountMap().find(a => a.address === addr)) || null;
+  };
+  const itemIds = id => [{ __type: 'ItemId:#Exchange', Id: id }];
+  const trash = id => ({ __type: 'DeleteItemRequest:#Exchange', ItemIds: itemIds(id), DeleteType: 'MoveToDeletedItems', SendMeetingCancellations: 'SendToNone', AffectedTaskOccurrences: 'AllOccurrences', SuppressReadReceipts: true });
+  // Whether item `id` sits in that account's own Drafts folder.
+  async function inDrafts(acct, id, via) {
+    try {
+      const [item, box] = await Promise.all([
+        owa(acct, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly', AdditionalProperties: [PROP('item:ParentFolderId')] }, ItemIds: itemIds(id) }, false, via),
+        owa(acct, 'GetFolder', { __type: 'GetFolderRequest:#Exchange', FolderShape: { __type: 'FolderResponseShape:#Exchange', BaseShape: 'IdOnly' }, FolderIds: [{ __type: 'DistinguishedFolderId:#Exchange', Id: 'drafts' }] }, false, via),
+      ]);
+      const it = item.ResponseMessages.Items[0].Items[0], f = box.ResponseMessages.Items[0].Folders[0];
+      return !!(it.ParentFolderId && f.FolderId && it.ParentFolderId.Id === f.FolderId.Id);
+    } catch { return false; }
+  }
+  // After an in-place switch: the old draft, and a reply's copy of the original, go to
+  // Deleted Items once the new draft is found in the new mailbox, each only if it sits in
+  // its account's Drafts. Nothing is touched for a mailbox that is not one of the signed-in
+  // accounts' own, and it all stops if the mod is reloaded or another switch starts.
+  async function tidyFrom(w) {
+    const vs = w.vs, via = hostSession(), box = vs.mailboxInfo;
+    if (!w.src && !w.ref) return;
+    if (sameAccount(box, w.srcBox)) return;
+    const from = fromAccount(w.srcBox), to = fromAccount(box);
+    if (!from || !to) return;
+    const live = () => current() && cfg.fromSwitch && w.seq === fromSeq && sameAccount(vs.mailboxInfo, box);
+    let saved = false;
+    for (let i = 0; i < 20 && !saved; i++) {
+      await sleep(1000);
+      if (!live()) return;
+      const id = vs.itemId && vs.itemId.Id;
+      if (!id || id === w.src) continue;
+      try { await owa(to, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly' }, ItemIds: itemIds(id) }, false, via); saved = true; } catch {}
+    }
+    if (!saved) return;
+    if (w.src && live() && await inDrafts(from, w.src, via) && live()) { try { await owa(from, 'DeleteItem', trash(w.src), false, via); } catch {} }
+    if (w.ref && (vs.operation === 1 || vs.operation === 2) && live() && await inDrafts(to, w.ref, via) && live()) { try { await owa(to, 'DeleteItem', trash(w.ref), false, via); } catch {} }
+  }
+  // The new message Outlook opens gets the draft's recipients, subject, importance and the
+  // text written so far; the quoted original and the old signature stay behind, and the new
+  // account's signature is added by Outlook. Recipients are copied, not shared.
+  const carriedTasks = new WeakSet();
+  function carryInto(task, line) {
+    const old = task.oldComposeViewState, init = task.initializeCompose;
+    if (carriedTasks.has(task) || typeof init !== 'function' || !old) return;
+    carriedTasks.add(task);
+    task.initializeCompose = function (n) {
+      const r = init.apply(this, arguments);
+      try { fillCompose(n, old, line); } catch {}
+      return r;
+    };
+  }
+  function fillCompose(n, old, line) {
+    if (!n.subject && old.subject) n.subject = old.subject;
+    if (old.importance) n.importance = old.importance;
+    try { carryRecipients(n, old, line); } catch {}
+    const text = writtenPart(old.content, old.bodyType);
+    if (text) n.content = asBodyType(text, old.bodyType, n.bodyType);
+  }
+  function carryRecipients(n, old, line) {
+    const base = n.toRecipientWell;
+    if (!base || typeof line !== 'function') return;
+    const rows = well => (well && well.recipients ? Array.prototype.map.call(well.recipients, r => JSON.parse(JSON.stringify(r))) : []);
+    const make = list => {
+      const w = line(n.mailboxInfo, base.findPeopleFeedbackManager, base.searchScenario, base.postMessageToHostOnComposeDirty, undefined, list);
+      return w && typeof w === 'object' && w.recipients && w.recipients.length === list.length ? w : null;
+    };
+    const to = rows(old.toRecipientWell), cc = rows(old.ccRecipientWell), bcc = rows(old.bccRecipientWell);
+    let made;
+    if (to.length && (made = make(to))) n.toRecipientWell = made;
+    if (cc.length && (made = make(cc))) { n.ccRecipientWell = made; n.isCcShown = true; }
+    if (bcc.length && (made = make(bcc))) { n.bccRecipientWell = made; n.isBccShown = true; }
+  }
+  // Text written in one body format, for a message in the other: plain text becomes escaped
+  // lines, HTML becomes its text (no DOMParser: Outlook enforces Trusted Types). Unchanged
+  // when the formats match or one is unknown.
+  function asBodyType(text, fromType, toType) {
+    const a = lower(fromType), b = lower(toType);
+    if (!a || !b || a === b) return text;
+    if (a === 'text') return '<div>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>') + '</div>';
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return text
+      .replace(/<(style|script|head)\b[^]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h[1-6])\s*>/gi, '\n')
+      .replace(/<!--[^]*?-->|<[^>]*>/g, '')
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] !== '#') return named[e.toLowerCase()] ?? m;
+        const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
+      })
+      .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // The body up to Outlook's reply marker, without the signature block.
+  function writtenPart(content, type) {
+    let s = String(content || '');
+    if (lower(type) === 'text') {
+      const i = s.indexOf('\n________________________________');
+      return (i >= 0 ? s.slice(0, i) : s).trim();
+    }
+    for (const mark of ['id="appendonsend"', 'id="divRplyFwdMsg"']) {
+      const i = s.indexOf(mark);
+      if (i >= 0) s = s.slice(0, s.lastIndexOf('<', i));
+    }
+    const sig = s.indexOf('id="Signature"');
+    if (sig >= 0) {
+      // Where its end can't be found the signature stays, so nothing written after it is lost.
+      const start = s.lastIndexOf('<', sig), end = closingEnd(s, start);
+      if (end > 0) s = s.slice(0, start) + s.slice(end);
+    }
+    return s.trim();
+  }
+  // Where the element opened at `start` closes, or -1.
+  function closingEnd(s, start) {
+    const name = (/^<([a-zA-Z0-9]+)/.exec(s.slice(start)) || [])[1];
+    if (!name) return -1;
+    const tag = new RegExp(`<(/?)${name}\\b[^>]*>`, 'gi');
+    tag.lastIndex = start;
+    let depth = 0, m;
+    while ((m = tag.exec(s))) {
+      if (m[1]) { if (--depth === 0) return tag.lastIndex; }
+      else if (!m[0].endsWith('/>')) depth++;
+    }
+    return -1;
+  }
+
   let agendaShown = false;
+  // ==== Skins ====
+  // A skin recolors the whole window by overriding Outlook's own color variables (Fluent's, on
+  // its FluentProvider rules, and the older OWA set Outlook writes on the html element): grays go
+  // through the skin's ramp (dark gray to the skin's background, white to its text), Outlook's
+  // blues turn to the skin's accent, other colors (categories, avatars, red) stay. The table and
+  // the math are Skins for Office's (office-skins.wh.cpp, skincolor::Remap), so a skin looks the
+  // same in Outlook as in Word. Mail bodies keep their own colors. The Skins tab on the ribbon
+  // picks one; the "skin" setting is the fallback where the tab cannot be placed.
+  const SKIN_SRC = [0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff];
+  // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent, and
+  // optionally the other version's ramp and accent, used in place of the flip below.
+  // From kSkins in office-skins.wh.cpp; keep the two in step, and kSkinIds in mod.cpp too.
+  const SKINS = [
+    ['ae', 'Analytic Endeavors', 0, [0x0a1628, 0x0d121a, 0x1a222e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff], 0x009999],
+    ['blue', 'Blue Hills', 0, [0xece9d8, 0xf1efe2, 0xffffff, 0xd6d2c2, 0xaca899, 0x716f64, 0x1f1f1f, 0x000000], 0x316ac5],
+    ['classic', 'Classic Gray', 0, [0xd4d0c8, 0xd4d0c8, 0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0x000000, 0x000000], 0x0a246a],
+    ['orchid', 'Midnight Orchid', 0, [0x21222c, 0x282a36, 0x343746, 0x44475a, 0x565a72, 0xa4abcf, 0xe6e6e0, 0xf8f8f2], 0xbd93f9],
+    ['frost', 'Arctic Frost', 0, [0x272c36, 0x2e3440, 0x3b4252, 0x434c5e, 0x4c566a, 0xaab4c8, 0xd8dee9, 0xeceff4], 0x88c0d0],
+    ['paper', 'Graph Paper', 0, [0xf3eee1, 0xf7f3e8, 0xfffdf7, 0xe4dccb, 0xb5ab98, 0x66625a, 0x45484d, 0x33363a], 0xc8102e],
+    ['ink', 'High Contrast Ink', 0, [0xffffff, 0xffffff, 0xf5f5f5, 0xe0e0e0, 0x6e6e6e, 0x262626, 0x000000, 0x000000], 0x0033a0],
+    ['vintageblue', 'Vintage Blue', 1, [0xbfdbff, 0xd6e8ff, 0xe3efff, 0xa4c3eb, 0x8db2e3, 0x4f7bb3, 0x15428b, 0x0b2a59], 0xf5a623],
+    ['vintagesilver', 'Vintage Silver', 1, [0xd2d7e1, 0xe2e6ee, 0xf0f2f6, 0xc3c8d2, 0xa7acb7, 0x6d727c, 0x3b3b3b, 0x1e1e1e], 0xf5a623],
+    ['vintageblack', 'Vintage Black', 1, [0x1c1c1c, 0x2a2a2a, 0x3c3c3c, 0x4b4b4b, 0x5f5f5f, 0x9b9b9b, 0xe8e8e8, 0xffffff], 0xf0a830],
+    ['phosphor', 'Phosphor Terminal', 2, [0x020a04, 0x041208, 0x072010, 0x0c3318, 0x145226, 0x2f9a50, 0x6dff9a, 0xb8ffcc], 0x33ff77],
+    ['neon', 'Neon Grid', 2, [0x000308, 0x02070f, 0x061224, 0x0b1f3a, 0x123158, 0x4a7fb0, 0xbff4ff, 0xe8fdff], 0x00e5ff],
+    ['starship', 'Starship Console', 2, [0x000000, 0x05050a, 0x101018, 0x22222e, 0x3a3a4a, 0x9a8fb0, 0xf0d8b0, 0xffe6c8], 0xff9966],
+    ['hazard', 'Hazard Suit', 2, [0x070604, 0x0f0c07, 0x19140b, 0x2a2111, 0x4a3a1c, 0xc8963c, 0xffb43a, 0xffd27a], 0xff9d00],
+    ['orc', 'Orc Hall', 2, [0x0e0b09, 0x1b1612, 0x2a221b, 0x40342a, 0x5e4c3b, 0xa08a6a, 0xefdcae, 0xfff1cc], 0xb3121b],
+    ['terran', 'Terran Console', 2, [0x05090b, 0x0b1419, 0x13212a, 0x1d3240, 0x2e4d5f, 0x7f97a6, 0xd4dee5, 0xf0f5f8], 0xffb020],
+    ['eggplant', 'Eggplant', 2, [0xc8dad4, 0xb4cac3, 0x9fbab2, 0x88a69e, 0x668880, 0x304040, 0x000000, 0x000000], 0x800080,
+      // Its own dark version: a mid-tone skin flipped stays mid-tone, so this one is drawn by hand.
+      [0x18221f, 0x1f2b28, 0x263532, 0x31443f, 0x425a54, 0x8aa8a0, 0xe4ece9, 0xffffff], 0xd58fd5],
+    ['noir', 'Noir', 2, [0x0c0d10, 0x15171c, 0x1e2128, 0x2c3039, 0x3d4250, 0x8a93a8, 0xe6ebf2, 0xffffff], 0x55b24a],
+  ].map(([id, name, family, ramp, accent, altRamp, altAccent]) => ({ id, name, family, ramp, accent, alt: altRamp ? { ramp: altRamp, accent: altAccent } : null }));
+  const SKIN_FAMILIES = ['Everyday', 'Vintage', 'Fun'];
+  const skinById = id => SKINS.find(s => s.id === id) || null;
+  const SKIN_KEY = 'olkt-skin';
+
+  // Python's round() (halves to even), as the Office mod's math, so both give the same color.
+  const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
+  const mod1 = x => x - Math.floor(x);
+  function rgbToHls(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sum = mx + mn, rng = mx - mn, l = sum / 2;
+    if (mx === mn) return [0, l, 0];
+    const s = l <= 0.5 ? rng / sum : rng / (2 - mx - mn);
+    const rc = (mx - r) / rng, gc = (mx - g) / rng, bc = (mx - b) / rng;
+    return [mod1((r === mx ? bc - gc : g === mx ? 2 + rc - bc : 4 + gc - rc) / 6), l, s];
+  }
+  const hlsV = (m1, m2, h) => { h = mod1(h); return h < 1 / 6 ? m1 + (m2 - m1) * h * 6 : h < 0.5 ? m2 : h < 2 / 3 ? m1 + (m2 - m1) * (2 / 3 - h) * 6 : m1; };
+  function hlsToRgb(h, l, s) {
+    if (s === 0) return [l, l, l];
+    const m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s, m1 = 2 * l - m2;
+    return [hlsV(m1, m2, h + 1 / 3), hlsV(m1, m2, h), hlsV(m1, m2, h - 1 / 3)];
+  }
+  const rgbLum = c => pyRound(0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255));
+  const hex6 = c => '#' + c.toString(16).padStart(6, '0');
+  function rampAt(ramp, gray) {
+    for (let i = 0; i < 7; i++) {
+      const g0 = SKIN_SRC[i], g1 = SKIN_SRC[i + 1];
+      if (gray > g1) continue;
+      const t = (gray - g0) / Math.max(1, g1 - g0);
+      let out = 0;
+      for (const sh of [16, 8, 0]) { const a = (ramp[i] >> sh) & 255, b = (ramp[i + 1] >> sh) & 255; out |= pyRound(a + (b - a) * t) << sh; }
+      return out;
+    }
+    return ramp[7];
+  }
+  // One color through the skin: 0xRRGGBB out, or -1 to keep it. srcLight: Outlook is in light
+  // mode, so lightness is flipped first to match the dark source the ramps expect.
+  function skinRemap(r, g, b, skin, srcLight) {
+    if (Math.max(r, g, b) - Math.min(r, g, b) <= 14) {
+      const l = pyRound(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      return rampAt(skin.ramp, srcLight ? 255 - l : l);
+    }
+    let [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+    if (!(h >= 0.52 && h <= 0.70 && s > 0.25)) return -1;  // Outlook's blue family only
+    const ac = skin.accent;
+    const [ah, al, as] = rgbToHls(((ac >> 16) & 255) / 255, ((ac >> 8) & 255) / 255, (ac & 255) / 255);
+    const skinLight = skin.light != null ? skin.light : skinIsLight(skin);
+    if (srcLight !== skinLight) { l = 1 - l; if (srcLight && l > al) l = al + (l - al) * 0.3; }
+    const sat = Math.min(1, s, as);
+    const pack = ([rr, gg, bb]) => (pyRound(rr * 255) << 16) | (pyRound(gg * 255) << 8) | pyRound(bb * 255);
+    let out = pack(hlsToRgb(ah, l, sat));
+    // The same lightness in another hue is not the same contrast (green, yellow and cyan come
+    // out far brighter than Outlook's blue), so the color is moved away from the skin's surface
+    // until it reads as well as Outlook's own did there, or at 4.5:1. In dark mode only the
+    // light (text and icon) blues move: the darker ones are fills that carry white text.
+    if (srcLight || l >= 0.5) {
+      const rgb = (r << 16) | (g << 8) | b;
+      const bg = skin.ramp[srcLight ? 0 : 2];
+      const want = Math.min(4.5, contrastOf(rgb, srcLight ? 0xffffff : 0x292929));
+      while (contrastOf(out, bg) < want && (srcLight ? l > 0.02 : l < 0.98)) {
+        l += srcLight ? -0.02 : 0.02;
+        out = pack(hlsToRgb(ah, l, sat));
+      }
+    }
+    return out;
+  }
+  // WCAG contrast ratio of two 0xRRGGBB colors.
+  const relLum = c => [16, 8, 0].reduce((sum, sh, i) => {
+    const v = ((c >> sh) & 255) / 255;
+    return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const contrastOf = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // A CSS color value through the skin, or null to keep it. See-through grays are tints over
+  // whatever is under them, which already follows the skin, so they stay.
+  function skinValue(v, skin, srcLight) {
+    v = v.trim();
+    let m, r, g, b, a = null;
+    if ((m = /^#([0-9a-f]{3,8})$/i.exec(v))) {
+      let h = m[1];
+      if (h.length < 5) h = [...h].map(c => c + c).join('');
+      if (h.length !== 6 && h.length !== 8) return null;
+      r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+      if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
+    } else if ((m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(v))) {
+      r = +m[1]; g = +m[2]; b = +m[3];
+      if (m[4] != null) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4];
+    } else return null;
+    if (a != null && a < 1 && Math.max(r, g, b) - Math.min(r, g, b) <= 14) return null;
+    const o = skinRemap(r, g, b, skin, srcLight);
+    if (o < 0) return null;
+    const rgb = `${(o >> 16) & 255}, ${(o >> 8) & 255}, ${o & 255}`;
+    return a == null ? `rgb(${rgb})` : `rgba(${rgb}, ${+a.toFixed(3)})`;
+  }
+  // The override sheet: each rule that defines a color variable gets the same selector with the
+  // skinned value, marked important so it also wins over the values Outlook writes inline.
+  // Whether Outlook itself is light, read from its own inline --white (the page background; the
+  // skin's override is a sheet, so the inline value stays Outlook's). The "dark" class stays on
+  // after a switch to the light theme, so it is only a fallback.
+  function sourceLight() {
+    const h = document.documentElement, v = h.style.getPropertyValue('--white').trim();
+    const m = /^#([0-9a-f]{6})$/i.exec(v);
+    if (m) return rgbLum(parseInt(m[1], 16)) >= 128;
+    return !h.classList.contains('dark');
+  }
+  // Outlook's own sheets, and how many rules they hold: a skin is rebuilt when that changes.
+  function* sourceSheets() {
+    for (const sh of document.styleSheets) {
+      const own = sh.ownerNode && sh.ownerNode.id;
+      if (own !== 'olkt-skin' && own !== 'olkt-style') yield sh;
+    }
+  }
+  function sourceRuleCount() {
+    let k = 0, n = 0;
+    for (const sh of sourceSheets()) { k++; try { n += sh.cssRules.length; } catch {} }
+    return `${k}:${n}`;
+  }
+  function skinCss(skin, srcLight) {
+    // One block per source rule, in source order, so the cascade between them is kept.
+    const out = [];
+    const take = (sel, st, wrap) => {
+      const list = [];
+      for (const p of st) {
+        if (!p.startsWith('--') || p.startsWith('--olkt') || p === '--customColor') continue;
+        const n = skinValue(st.getPropertyValue(p), skin, srcLight);
+        if (n) list.push(`${p}:${n} !important`);
+      }
+      if (list.length) out.push(wrap.reduceRight((css, w) => `${w}{${css}}`, `${sel}{${list.join(';')}}`));
+    };
+    const walk = (rules, wrap) => {
+      for (const r of rules) {
+        if (r.style && r.selectorText) { if (r.style.length && !r.selectorText.includes('olkt')) take(r.selectorText, r.style, wrap); }
+        else if (r.cssRules) {
+          // Media, supports and container blocks keep their condition; layers keep their name.
+          const head = r.conditionText != null ? `@${r.constructor === CSSMediaRule ? 'media' : r.constructor === CSSSupportsRule ? 'supports' : 'container'} ${r.conditionText}`
+            : r.name != null && typeof CSSLayerBlockRule !== 'undefined' && r instanceof CSSLayerBlockRule ? `@layer ${r.name}` : null;
+          walk(r.cssRules, head ? [...wrap, head] : wrap);
+        }
+      }
+    };
+    for (const sh of sourceSheets()) { try { walk(sh.cssRules, []); } catch {} }
+    // Outlook's inline values on html come last and match more strongly, as inline values do.
+    // Where nothing is drawn (the app bar down the left side), Outlook shows its window behind
+    // the page; a skin paints it, as the Office mod draws the frame solid instead of Mica.
+    const back = skinRemap(srcLight ? 250 : 10, srcLight ? 250 : 10, srcLight ? 250 : 10, skin, srcLight);
+    const before = out.length;
+    take(':root:root', document.documentElement.style, []);
+    const bg = `background-color:${hex6(back)} !important`;
+    if (out.length > before) out[out.length - 1] = out[out.length - 1].replace(/}$/, `;${bg}}`);
+    else out.push(`:root:root{${bg}}`);
+    // Screen only: printing keeps Outlook's own colors.
+    return `@media screen{\n${out.join('\n')}\n}`;
+  }
+  // A cheap fingerprint of Outlook's inline values, so a changed color (not just a changed
+  // count) rebuilds the skin.
+  function inlineHash() {
+    const t = document.documentElement.style.cssText;
+    let h = 2166136261;
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+
+  // The skin in use: the one picked on the Skins tab, unless the "skin" setting has changed since
+  // that pick (then the setting's). '' is Outlook's own colors.
+  // The skin that would be in use under a given "skin" setting, without touching the saved pick.
+  function skinUnder(setting) {
+    let saved = null;
+    try { saved = JSON.parse(store.getItem(SKIN_KEY) || 'null'); } catch {}
+    if (saved && typeof saved === 'object' && saved.setting === setting && (saved.id === '' || skinById(saved.id))) return saved.id;
+    return skinById(setting) ? setting : '';
+  }
+  function chosenSkin() {
+    let saved = null;
+    try { saved = JSON.parse(store.getItem(SKIN_KEY) || 'null'); } catch {}
+    const setting = cfg.skin;
+    if (saved && typeof saved === 'object' && saved.setting === setting && (saved.id === '' || skinById(saved.id))) return saved.id;
+    // A changed setting replaces the pick for good, so setting it back does not bring the pick back.
+    if (saved) { try { store.removeItem(SKIN_KEY); } catch {} }
+    return skinById(setting) ? setting : '';
+  }
+  // The other version of a skin, for Outlook's other mode: each color keeps its hue and has its
+  // lightness flipped, with the text colors held where they still read on the new background;
+  // the accent is lifted (or deepened) where it would not read. Outlook's own Light or Dark
+  // setting picks the version, so the remap never has to invert lightness.
+  function flipColor(c, f) {
+    const [h, l, s] = rgbToHls(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
+    const [nl, ns] = f(l, s);
+    const [r, g, b] = hlsToRgb(h, nl, ns);
+    return (pyRound(r * 255) << 16) | (pyRound(g * 255) << 8) | pyRound(b * 255);
+  }
+  const skinIsLight = skin => rgbLum(skin.ramp[0]) > rgbLum(skin.ramp[7]);
+  // Outlook draws hover, pressed and drag-over shades a step or two from its background, so a
+  // skin whose first steps sit close together (Phosphor's near-blacks, or any skin flipped, or
+  // the Office-built ramps whose first steps are chrome colors in any order) hides them. Steps 1
+  // to 4 are kept in order away from step 0, at least Outlook's own gap apart in a light version
+  // and 75% of it in a dark one (so near-black skins keep their black); hue and saturation stay.
+  function skinSteps(ramp, light) {
+    const hls = ramp.map(c => rgbToHls(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255));
+    const dir = light ? -1 : 1, k = light ? 1 : 0.75;
+    const out = ramp.slice();
+    let prev = hls[0][1];
+    const maxChroma = Math.max(...hls.slice(0, 5).map(([, hl, hs]) => hs * (1 - Math.abs(2 * hl - 1))));
+    for (let i = 1; i <= 4; i++) {
+      const floor = k * (SKIN_SRC[i] - SKIN_SRC[i - 1]) / 255;
+      const l = Math.min(1, Math.max(0, dir > 0 ? Math.max(hls[i][1], prev + floor) : Math.min(hls[i][1], prev - floor)));
+      // A moved step keeps its saturation, but is no more colorful (chroma) than the skin's most
+      // colorful surface step: a tinted near-white or near-black has saturation near 1, which at
+      // a middle lightness would become a strong color the skin never had (Graph Paper's olive).
+      if (l !== hls[i][1]) out[i] = flipColor(ramp[i], (_, sat) => {
+        const room = 1 - Math.abs(2 * l - 1);
+        return [l, room > 0 ? Math.min(sat, maxChroma / room) : 0];
+      });
+      prev = l;
+    }
+    return out;
+  }
+  // The version of a skin shown in Outlook's current mode: the skin itself when its lightness
+  // matches, otherwise its flip. light is set on each, and the remap reads it from there.
+  const skinVersions = new Map();
+  function skinVersion(skin, light) {
+    if (!skin) return skin;
+    const id = `${skin.id}|${light}`;
+    let v = skinVersions.get(id);
+    if (v) return v;
+    if (skinIsLight(skin) === light) v = { ...skin, ramp: skinSteps(skin.ramp, light), light };
+    else if (skin.alt) v = { ...skin, ramp: skinSteps(skin.alt.ramp, light), accent: skin.alt.accent, light };
+    else {
+      const toDark = !light;
+      const ramp = skin.ramp.map((c, i) => flipColor(c, (l, s) => {
+        let n = 1 - l;
+        if (toDark) n = i >= 6 ? Math.max(n, 0.85) : i === 5 ? Math.max(n, 0.65) : n;
+        else n = i >= 6 ? Math.min(n, 0.22) : i === 5 ? Math.min(n, 0.4) : n;
+        return [n, i >= 5 ? Math.min(s, 0.7) : s];
+      }));
+      const accent = flipColor(skin.accent, (l, s) => toDark ? (l < 0.55 ? [0.62, Math.min(1, s + 0.1)] : [l, s]) : (l > 0.5 ? [0.38, s] : [l, s]));
+      v = { ...skin, ramp: skinSteps(ramp, light), accent, light };
+    }
+    skinVersions.set(id, v);
+    return v;
+  }
+  let skinStyle = null, skinSig = '', skinShown = '';
+  function applySkin(force) {
+    const base = skinById(chosenSkin());
+    // Rebuilt only when something it reads changed: the skin, Outlook's theme, or its sheets.
+    const srcLight = sourceLight();
+    const skin = skinVersion(base, srcLight);
+    const sig = skin ? `${skin.id}|${srcLight}|${sourceRuleCount()}|${inlineHash()}` : '';
+    if (!force && sig === skinSig && (!skin || (skinStyle && skinStyle.isConnected))) return;
+    skinSig = sig;
+    if (!skin) { if (skinStyle) skinStyle.remove(); skinStyle = null; }
+    else {
+      if (!skinStyle || !skinStyle.isConnected) {
+        skinStyle = document.createElement('style');
+        skinStyle.id = 'olkt-skin';
+        document.head.appendChild(skinStyle);
+      }
+      skinStyle.textContent = skinCss(skin, srcLight);
+    }
+    // Our own panes read their background from Outlook's at draw time: draw them again.
+    // Also on a mode switch with no skin: the gallery's chips show the version for the mode.
+    if (`${skin ? skin.id : ''}|${srcLight}` !== skinShown) {
+      skinShown = `${skin ? skin.id : ''}|${srcLight}`;
+      try { if (agenda) renderAgenda(); } catch {}
+      try { renderOther(); } catch {}
+      if (skinBar) fillSkinBar();
+    }
+  }
+  function pickSkin(id) {
+    store.setItem(SKIN_KEY, JSON.stringify({ id, setting: cfg.skin }));
+    applySkin(true);
+  }
+
+  // The Skins tab: a ribbon tab beside Outlook's own, drawn as a copy of one of them, with a
+  // gallery in place of the ribbon's commands while it is open (as the Skins tab in Word).
+  let skinTab = null, skinBar = null, skinPanel = null, skinTabs = null, skinSel = null;
+  const ribbonTabs = () => [...document.querySelectorAll('[role="tablist"]')].find(t => t.querySelector('[role="tab"].pivot-header-root'));
+  function ensureSkinTab() {
+    const list = ribbonTabs();
+    if (!list) return;
+    if (skinTab && skinTab.isConnected && skinTab.parentElement === list) return;
+    closeSkinBar();
+    if (skinTab) skinTab.remove();
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const plain = tabs.find(t => t.getAttribute('aria-selected') !== 'true');
+    if (!plain) return;
+    skinTab = plain.cloneNode(true);
+    for (const a of ['id', 'value', 'aria-controls', 'data-unique-id', 'data-tabster', 'controlgroups', 'scalingsteps', 'keytipprops', 'styles', 'initialscalingsteps']) skinTab.removeAttribute(a);
+    skinTab.classList.add('olkt-skintab');
+    skinTab.setAttribute('aria-selected', 'false');
+    skinTab.dataset.olktPlain = skinTab.className;
+    // A tab's label is drawn twice (the second, bold and hidden, holds the width).
+    const walker = document.createTreeWalker(skinTab, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) if (n.nodeValue.trim()) n.nodeValue = 'Skins';
+    skinTab.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); skinBar ? closeSkinBar() : openSkinBar(); }, true);
+    list.appendChild(skinTab);
+    if (skinTabs && skinTabs !== list) skinTabs.removeEventListener('click', onRibbonTabClick, true);
+    skinTabs = list;
+    list.addEventListener('click', onRibbonTabClick, true);
+  }
+  function onRibbonTabClick(ev) {
+    const t = ev.target.closest('[role="tab"]');
+    if (t && t !== skinTab && skinBar) closeSkinBar();
+  }
+  function openSkinBar() {
+    const list = skinTabs, sel = list && list.querySelector('[role="tab"][aria-selected="true"]:not(.olkt-skintab)');
+    if (!sel) return;
+    const panelId = sel && sel.getAttribute('aria-controls');
+    skinPanel = panelId && document.getElementById(panelId);
+    if (!skinPanel) return;
+    // Outlook's selected tab is drawn as a plain one and ours as selected, by swapping classes.
+    skinSel = sel;
+    sel.dataset.olktSel = sel.className;
+    sel.className = skinTab.dataset.olktPlain.replace(/(^| )olkt-skintab(?= |$)/, '').trim();
+    sel.setAttribute('aria-selected', 'false');
+    skinTab.className = sel.dataset.olktSel + ' olkt-skintab';
+    skinTab.setAttribute('aria-selected', 'true');
+    skinPanel.setAttribute('data-olkt-skins-open', '');
+    skinBar = document.createElement('div');
+    skinBar.className = 'olkt-skinbar';
+    skinBar.setAttribute('role', 'toolbar');
+    skinBar.setAttribute('aria-label', 'Skins');
+    skinPanel.prepend(skinBar);
+    fillSkinBar();
+  }
+  function closeSkinBar() {
+    if (skinBar) skinBar.remove();
+    skinBar = null;
+    if (skinPanel) skinPanel.removeAttribute('data-olkt-skins-open');
+    if (skinSel && skinSel.dataset.olktSel != null) { skinSel.className = skinSel.dataset.olktSel; skinSel.setAttribute('aria-selected', 'true'); delete skinSel.dataset.olktSel; }
+    skinSel = null;
+    if (skinTab) { skinTab.className = skinTab.dataset.olktPlain; skinTab.setAttribute('aria-selected', 'false'); }
+  }
+  function skinChip(skin) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'olkt-skinchip';
+    const cur = skinById(chosenSkin());
+    if ((skin ? skin.id : '') === (cur ? cur.id : '')) b.setAttribute('aria-pressed', 'true');
+    b.title = skin ? skin.name : 'No skin (Outlook\'s own colors)';
+    b.setAttribute('aria-label', b.title);
+    if (skin) {
+      const v = skinVersion(skin, sourceLight()), r = v.ramp;
+      b.style.setProperty('--sk-bg', hex6(r[1]));
+      b.style.setProperty('--sk-top', hex6(r[0]));
+      b.style.setProperty('--sk-ac', hex6(v.accent));
+      b.style.setProperty('--sk-tx', hex6(r[6]));
+    } else b.classList.add('olkt-skinnone');
+    // Outlook enforces Trusted Types, so no innerHTML.
+    for (const t of ['i', 'b', 'u']) b.appendChild(document.createElement(t));
+    b.addEventListener('click', () => { pickSkin(skin ? skin.id : ''); fillSkinBar(); });
+    return b;
+  }
+  function fillSkinBar() {
+    if (!skinBar) return;
+    // The button that had focus has it again after the redraw, for the keyboard's sake.
+    const focused = [...skinBar.querySelectorAll('button')].indexOf(document.activeElement);
+    skinBar.replaceChildren();
+    const group = (label, chips) => {
+      const g = document.createElement('div');
+      g.className = 'olkt-skingroup';
+      const row = document.createElement('div');
+      row.className = 'olkt-skinrow';
+      chips.forEach(c => row.appendChild(c));
+      const lb = document.createElement('span');
+      lb.className = 'olkt-skinlabel';
+      lb.textContent = label;
+      g.append(row, lb);
+      skinBar.appendChild(g);
+    };
+    group('Default', [skinChip(null)]);
+    SKIN_FAMILIES.forEach((f, i) => group(f, SKINS.filter(s => s.family === i).map(skinChip)));
+    syncBtn = office.found ? syncButton() : null;
+    if (syncBtn) group('Sync', [syncBtn]);
+    const again = focused >= 0 && skinBar.querySelectorAll('button')[focused];
+    if (again) again.focus();
+  }
+
+  // Sync with Office: one switch shared with Skins for Office, shown only where that mod is
+  // installed (the mod reads its choices file). Turning it on while the two show different
+  // skins asks which one both should use; Office's side asks the same from its own tab.
+  let syncBtn = null, syncDialog = null, syncNamed = null;
+  const skinLabel = id => { const s = skinById(id); return s ? s.name : 'no skin'; };
+  function syncButton() {
+    const b = el('button', 'olkt-syncbtn');
+    b.type = 'button';
+    // Icon only, as Outlook's ribbon draws a small button: with its words the Sync group made
+    // the strip 95px wider than a 1516px window. The name lives in the label and tooltip.
+    b.title = 'Sync with Office: use the same skin in Outlook and in Word, Excel and PowerPoint';
+    b.setAttribute('aria-label', 'Sync with Office');
+    b.setAttribute('aria-pressed', String(office.sync));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    // Two arrows chasing each other, the agenda's repeating-event loop.
+    p.setAttribute('d', 'M4 6.5a4 4 0 0 1 6.9-2.2M12 9.5a4 4 0 0 1-6.9 2.2M10.4 4.3h2.2V2.1M5.6 11.7H3.4v2.2');
+    svg.appendChild(p);
+    b.append(svg);
+    b.addEventListener('click', () => {
+      if (office.sync) { setOfficeSync('off'); return; }
+      const mine = chosenSkin(), theirs = skinById(office.skin) ? office.skin : '';
+      // Already the same: Office's pick is left exactly as it is.
+      if (mine === theirs) setOfficeSync('on-office');
+      else openSyncDialog(mine, theirs);
+    });
+    return b;
+  }
+  function setOfficeSync(value) {
+    // Nothing changes on screen when the message cannot be sent.
+    if (!store.officeSync(value)) return;
+    office = { ...office, sync: value !== 'off' };
+    if (syncBtn) syncBtn.setAttribute('aria-pressed', String(office.sync));
+  }
+  // A modal dialog drawn as Outlook's own are, with Outlook's colors (so it follows light and
+  // dark and the skin). Esc and Cancel change nothing; Tab stays inside; focus goes back to
+  // the button.
+  function openSyncDialog(mine, theirs) {
+    closeSyncDialog();
+    syncNamed = { mine, theirs };
+    const back = el('div', 'olkt-syncback');
+    const dlg = el('div', 'olkt-syncdlg');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-labelledby', 'olkt-sync-title');
+    dlg.setAttribute('aria-describedby', 'olkt-sync-body');
+    const title = el('h2', 'olkt-synctitle', 'Sync skins with Office?');
+    title.id = 'olkt-sync-title';
+    const body = el('p', 'olkt-syncbody', 'Outlook and Office use different skins. Which one should both use?');
+    body.id = 'olkt-sync-body';
+    const choice = (main, note, value) => {
+      const b = el('button', 'olkt-synccl');
+      b.type = 'button';
+      b.append(el('b', null, main), el('span', null, note));
+      b.addEventListener('click', () => { closeSyncDialog(); setOfficeSync(value); });
+      return b;
+    };
+    const useMine = choice(`Use Outlook's skin (${skinLabel(mine)})`,
+      mine ? `Word, Excel and PowerPoint switch to ${skinLabel(mine)}.` : 'Word, Excel and PowerPoint go back to their own colors.', 'on-outlook');
+    const useTheirs = choice(`Use Office's skin (${skinLabel(theirs)})`,
+      theirs ? `Outlook switches to ${skinLabel(theirs)}.` : 'Outlook goes back to its own colors.', 'on-office');
+    const cancel = el('button', 'olkt-synccancel', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => closeSyncDialog());
+    const foot = el('div', 'olkt-syncfoot');
+    foot.append(cancel);
+    dlg.append(title, body, useMine, useTheirs, foot);
+    back.append(dlg);
+    // A press beside the dialog does nothing, and leaves the focus where it is.
+    back.addEventListener('pointerdown', ev => { if (ev.target === back) ev.preventDefault(); });
+    document.body.appendChild(back);
+    syncDialog = back;
+    window.addEventListener('keydown', onSyncKey, true);
+    useMine.focus();
+  }
+  // Ahead of Outlook's own handlers, so none of its shortcuts runs behind the dialog.
+  function onSyncKey(ev) {
+    if (!syncDialog) return;
+    ev.stopPropagation();
+    if (ev.key === 'Escape') { ev.preventDefault(); closeSyncDialog(); return; }
+    if (ev.key !== 'Tab') return;
+    ev.preventDefault();
+    const items = [...syncDialog.querySelectorAll('button')], at = items.indexOf(document.activeElement);
+    const next = at < 0 ? (ev.shiftKey ? items.length - 1 : 0) : (at + (ev.shiftKey ? items.length - 1 : 1)) % items.length;
+    items[next].focus();
+  }
+  // An answer that changed either skin the open dialog names closes it with nothing changed,
+  // so a choice never applies a skin other than the one it names.
+  function checkSyncDialog() {
+    if (!syncDialog || !syncNamed) return;
+    const theirs = skinById(office.skin) ? office.skin : '';
+    if (theirs !== syncNamed.theirs || chosenSkin() !== syncNamed.mine) closeSyncDialog();
+  }
+  function closeSyncDialog() {
+    if (!syncDialog) return;
+    syncDialog.remove();
+    syncDialog = null;
+    window.removeEventListener('keydown', onSyncKey, true);
+    if (syncBtn && syncBtn.isConnected) syncBtn.focus();
+  }
+  function skinBarCss() {
+    return [
+      `[data-olkt-skins-open]>:not(.olkt-skinbar){visibility:hidden}`,
+      `[data-olkt-skins-open]{position:relative}`,
+      `.olkt-skinbar{position:absolute;inset:0;z-index:2;display:flex;align-items:stretch;gap:0;padding:4px 8px 2px;background:transparent;overflow-x:auto;overflow-y:hidden}`,
+      // When the window is too narrow for every chip the strip scrolls. Its scrollbar is drawn
+      // like the folder tree's (Outlook's own look): thin, no arrows, a rounded thumb in the
+      // theme's stroke color, shown while the pointer is over the strip. Without these rules
+      // WebView2 draws its default light scrollbar, whatever the theme.
+      `.olkt-skinbar::-webkit-scrollbar{height:8px}`,
+      `.olkt-skinbar::-webkit-scrollbar-button{display:none;width:0}`,
+      `.olkt-skinbar::-webkit-scrollbar-track{background:transparent}`,
+      `.olkt-skinbar::-webkit-scrollbar-thumb{background-color:transparent;border:2px solid transparent;border-radius:4px;background-clip:padding-box}`,
+      `.olkt-skinbar:hover::-webkit-scrollbar-thumb{background-color:var(--colorNeutralStroke1,#666)}`,
+      `.olkt-skinbar::-webkit-scrollbar-thumb:hover{background-color:var(--colorNeutralStroke1Hover,#888)}`,
+      `.olkt-skingroup{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0 6px;border-right:1px solid var(--colorNeutralStroke2,#3a3a3a)}`,
+      `.olkt-skingroup:last-child{border-right:0}`,
+      `.olkt-skinrow{display:flex;gap:5px;align-items:center;flex:1}`,
+      `.olkt-skinlabel{font-size:var(--fontSizeBase100,10px);color:var(--colorNeutralForeground3,#adadad);padding-bottom:1px}`,
+      `.olkt-skinchip{position:relative;width:52px;height:40px;padding:0;border-radius:var(--borderRadiusMedium,4px);border:1px solid var(--colorNeutralStroke1,#666);background:var(--sk-bg);overflow:hidden;cursor:pointer}`,
+      `.olkt-skinchip:hover{outline:2px solid var(--colorNeutralStroke1Hover,#888);outline-offset:1px}`,
+      `.olkt-skinchip[aria-pressed="true"]{outline:2px solid var(--colorBrandStroke1,var(--colorBrandBackground));outline-offset:1px}`,
+      `.olkt-skinchip i{position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--sk-top)}`,
+      `.olkt-skinchip b{position:absolute;left:6px;top:6px;width:24px;height:5px;border-radius:2px;background:var(--sk-ac)}`,
+      `.olkt-skinchip u{position:absolute;left:6px;top:15px;width:34px;height:4px;border-radius:2px;background:var(--sk-tx);opacity:.75}`,
+      `.olkt-skinnone{background:linear-gradient(135deg,var(--colorNeutralBackground1,#292929) 50%,var(--colorNeutralBackground3,#141414) 50%)}`,
+      `.olkt-skinnone::after{content:'';position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:var(--colorPaletteRedForeground1,#e37d80);transform:rotate(45deg)}`,
+      // Sync with Office, pressed as Outlook's ribbon shows a toggle that is on.
+      `.olkt-syncbtn{display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;box-sizing:border-box;border:1px solid transparent;border-radius:var(--borderRadiusMedium,4px);background:transparent;color:var(--colorNeutralForeground1,#e6e6e6);cursor:pointer}`,
+      `.olkt-syncbtn:hover{background:var(--colorSubtleBackgroundHover,rgba(128,128,128,.15))}`,
+      `.olkt-syncbtn[aria-pressed="true"]{background:var(--colorBrandBackground2,rgba(71,158,245,.15));border-color:var(--colorBrandStroke2,#479ef5)}`,
+      `.olkt-syncbtn[aria-pressed="true"]:hover{background:var(--colorBrandBackground2Hover,rgba(71,158,245,.22))}`,
+      `.olkt-syncbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}`,
+      `.olkt-syncbtn:focus-visible,.olkt-synccl:focus-visible,.olkt-synccancel:focus-visible{outline:2px solid var(--colorStrokeFocus2,#fff);outline-offset:1px}`,
+      // Its dialog, as Outlook's own: a rounded surface over a dimmed window.
+      `.olkt-syncback{position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;background:var(--colorBackgroundOverlay,rgba(0,0,0,.4))}`,
+      `.olkt-syncdlg{box-sizing:border-box;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:24px;display:flex;flex-direction:column;gap:8px;background:var(--colorNeutralBackground1,#292929);color:var(--colorNeutralForeground1,#e6e6e6);border:1px solid var(--colorTransparentStroke,transparent);border-radius:var(--borderRadiusXLarge,8px);box-shadow:var(--shadow64,0 32px 64px rgba(0,0,0,.24),0 0 8px rgba(0,0,0,.2));font-family:var(--fontFamilyBase,inherit);font-size:var(--fontSizeBase300,14px);line-height:var(--lineHeightBase300,20px)}`,
+      `.olkt-synctitle{margin:0 0 4px;font-size:var(--fontSizeBase500,20px);line-height:var(--lineHeightBase500,28px);font-weight:var(--fontWeightSemibold,600)}`,
+      `.olkt-syncbody{margin:0 0 8px}`,
+      `.olkt-synccl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;box-sizing:border-box;padding:10px 12px;text-align:left;font:inherit;color:inherit;background:var(--colorNeutralBackground1,#292929);border:1px solid var(--colorNeutralStroke1,#666);border-radius:var(--borderRadiusMedium,4px);cursor:pointer}`,
+      `.olkt-synccl:hover{background:var(--colorNeutralBackground1Hover,#3d3d3d);border-color:var(--colorNeutralStroke1Hover,#757575)}`,
+      `.olkt-synccl b{font-weight:var(--fontWeightSemibold,600)}`,
+      `.olkt-synccl span{font-size:var(--fontSizeBase200,12px);line-height:var(--lineHeightBase200,16px);color:var(--colorNeutralForeground2,#d6d6d6)}`,
+      `.olkt-syncfoot{display:flex;justify-content:flex-end;margin-top:16px}`,
+      `.olkt-synccancel{min-width:96px;padding:5px 12px;font:inherit;font-weight:var(--fontWeightSemibold,600);color:inherit;background:var(--colorNeutralBackground1,#292929);border:1px solid var(--colorNeutralStroke1,#666);border-radius:var(--borderRadiusMedium,4px);cursor:pointer}`,
+      `.olkt-synccancel:hover{background:var(--colorNeutralBackground1Hover,#3d3d3d)}`,
+    ].join('\n');
+  }
+  function removeSkins() {
+    closeSkinBar();
+    closeSyncDialog();
+    if (skinTabs) skinTabs.removeEventListener('click', onRibbonTabClick, true);
+    if (skinTab) skinTab.remove();
+    skinTab = null; skinTabs = null;
+    if (skinStyle) skinStyle.remove();
+    skinStyle = null; skinSig = '';
+  }
+
   function ensure() {
     const navBlock = document.querySelector('[data-app-section="NavigationPane"]');
     const paneRegion = navBlock && navBlock.closest('[role="region"]');
     if (paneRegion && !paneRegion.hasAttribute('data-olkt-pane')) paneRegion.setAttribute('data-olkt-pane', '');
     for (const old of document.querySelectorAll('[data-olkt-pane]')) if (old !== paneRegion) old.removeAttribute('data-olkt-pane');
     ensureNavHidden();
+    applySkin();
+    ensureSkinTab();
     ensureSnooze();
     ensureCalendar();
     ensureReading();
@@ -3992,25 +4996,47 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     resizeTimer = setTimeout(() => { if (current()) { render(); layoutAgenda(); } }, 250);
   };
   const onDocPointer = ev => { if (!ev.target.closest('.olkt-menu, .olkt-rename')) closeMenus(); };
-  const onDocKey = ev => { if (ev.key === 'Escape') closeMenus(); };
+  const onDocKey = ev => { if (ev.key === 'Escape') { closeMenus(); if (skinBar) closeSkinBar(); } };
 
   function start() {
     // A copy replaced before the page finished loading never starts.
     if (!current()) return;
     render();
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+    listen();
+    themeTimer = setInterval(onThemeTick, 2000);
+  }
+  // Adding a listener twice is a no-op, so this runs again from the theme timer: a window that
+  // document.open() refilled (see the store's arm()) gets its listeners and observer back.
+  let observedBody = null;
+  function listen() {
+    if (document.body && document.body !== observedBody) {
+      observedBody = document.body;
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+    }
     document.addEventListener('pointerdown', onDocPointer, true);
     document.addEventListener('pointerdown', onWellPress, true);
     document.addEventListener('keydown', onDocKey, true);
     document.addEventListener('keydown', onWellKey, true);
     document.addEventListener('contextmenu', onColorContextMenu, true);
-    themeTimer = setInterval(onThemeTick, 2000);
+    document.addEventListener('click', onFromPick, true);
     window.addEventListener('resize', onResize);
     window.addEventListener('beforeprint', onBeforePrint);
     window.addEventListener('afterprint', onAfterPrint);
   }
 
   window.__olkt = {
+    // The saved state, for a window this one opened (see pullOpener).
+    state() {
+      if (!current()) return null;
+      const { key, ...config } = S;
+      return { values: store.snapshot(), config };
+    },
+    set(key, value) {
+      if (!current() || !STORE_KEYS.includes(key)) return;
+      if (value == null) store.removeItem(key); else store.setItem(key, String(value));
+    },
+    // A popped-out window's copy hands its From watch to this one (see onFromPick).
+    watchFrom(vs, line) { if (current() && cfg.fromSwitch) watchFrom(vs, line); },
     // `full` is passed by the mod when it is being disabled or unloaded: on top of the
     // handover cleanup it puts fetch and XHR back, so nothing of ours is left running in
     // a window that stays open. A newer install calls it without `full` and re-wraps.
@@ -4022,6 +5048,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       document.removeEventListener('keydown', onDocKey, true);
       document.removeEventListener('keydown', onWellKey, true);
       document.removeEventListener('contextmenu', onColorContextMenu, true);
+      document.removeEventListener('click', onFromPick, true);
+      unwatchFrom();
       navResize.disconnect();
       clearInterval(themeTimer);
       restoreFolderColors();
@@ -4036,6 +5064,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (acctListBound) acctListBound.removeEventListener('pointerdown', onAcctPress, true);
       clearInterval(agendaTimer);
       disarmSnooze();
+      removeSkins();
       document.querySelectorAll(`${PANE} [role="tree"]`).forEach(n => {
         n.classList.remove('olkt-tree');
         n.style.paddingBottom = ''; n.style.scrollPaddingBottom = ''; n.style.removeProperty('--olkt-cover');
@@ -4088,6 +5117,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     try { otherFolds = JSON.parse(store.getItem(OTHER_FOLD_KEY) || '{}') || {}; } catch { otherFolds = {}; }
     if (!current() || !document.body) return 'state applied before start';
     render();
+    applySkin(true);
     try { renderAgenda(); } catch {}
     try { renderOther(); } catch {}
     return 'state applied';
@@ -4182,7 +5212,7 @@ void AddList(std::wstring& json, PCWSTR name, std::initializer_list<PCWSTR> fiel
 constexpr PCWSTR kStoreKeys[] = {
     L"olkt-favorites", L"olkt-account-order", L"olkt-folds",        L"olkt-pane-width",
     L"olkt-agenda-height", L"olkt-other-height", L"olkt-other-split", L"olkt-other-folds",
-    L"olkt-folder-colors",
+    L"olkt-folder-colors", L"olkt-skin",
 };
 constexpr size_t kStoreMaxChars = 65536;  // read buffer, so a larger value an older version saved still loads
 // The longest value written: Windhawk's portable storage (an INI file) accepts more but reads
@@ -4205,9 +5235,9 @@ void LoadStore() {
 
 // The saved state as a JSON object, for the answer to a page that asks for it. The
 // current settings ride along under "config", so an open window that started on older
-// ones can start again on these.
-std::wstring StateJson(const std::wstring& config) {
-    std::wstring object = L"{\"config\":" + (config.empty() ? std::wstring(L"null") : config);
+// ones can start again on these, and Skins for Office's state under "office".
+std::wstring StateJson(const std::wstring& config, const std::wstring& office) {
+    std::wstring object = L"{\"config\":" + (config.empty() ? std::wstring(L"null") : config) + L",\"office\":" + office;
     AcquireSRWLockShared(&g_storeLock);
     for (const auto& [key, value] : g_store) {
         object += L"," + JsonString(key.c_str()) + L":" + JsonString(value.c_str());
@@ -4239,6 +5269,7 @@ void MakeKey() {
 SRWLOCK g_scriptLock = SRWLOCK_INIT;
 std::wstring g_script;
 std::wstring g_config; // the settings without the key, for state answers
+std::wstring g_skinSetting; // the "skin" setting, for Sync with Office
 
 // Wraps the page as `{ const OLKT_CONFIG = {...}; <page> }`. Windows created after a
 // settings change get the new settings; open windows get them in their next state
@@ -4270,6 +5301,8 @@ void BuildScript() {
     AddString(json, L"readingWidth");
     AddBool(json, L"hideRibbonGroupLabels");
     AddBool(json, L"snoozeChoices");
+    AddBool(json, L"fromSwitch");
+    AddString(json, L"skin");
     AddBool(json, L"printCompactHeader");
     AddString(json, L"printFit");
     AddBool(json, L"printKeepChartsWhole");
@@ -4280,9 +5313,11 @@ void BuildScript() {
     AddField(json, L"key", JsonString(g_key.c_str()));
     json += L"}";
     std::wstring script = L"{\nconst OLKT_CONFIG = " + json + L";\n" + kPageScript + L"\n}";
+    std::wstring skin = StringSetting(L"skin");
     AcquireSRWLockExclusive(&g_scriptLock);
     g_script.swap(script);
     g_config.swap(config);
+    g_skinSetting.swap(skin);
     ReleaseSRWLockExclusive(&g_scriptLock);
 }
 
@@ -4363,13 +5398,9 @@ bool FromOutlook(PCWSTR url) {
     return ok;
 }
 
-// Writes the saved state. The caller has already checked who sent the message.
-void StoreValue(std::wstring_view name, std::wstring_view text) {
-    std::wstring key(name), value(text);
-    // Only the mod's own keys, and nothing big enough to bloat the registry.
-    bool known = false;
-    for (PCWSTR k : kStoreKeys) known = known || key == k;
-    if (!known || value.size() > kStoreMaxWriteChars) return;
+// Puts one value in the store, or takes it out when the value is empty. The caller has
+// checked the key and the size.
+void PutValue(const std::wstring& key, const std::wstring& value) {
     AcquireSRWLockExclusive(&g_storeLock);
     if (value.empty()) {
         g_store.erase(key);
@@ -4381,9 +5412,393 @@ void StoreValue(std::wstring_view name, std::wstring_view text) {
     ReleaseSRWLockExclusive(&g_storeLock);
 }
 
+// ==== Sync with Office ====
+
+// Skins for Office keeps its picks in choices-<SID>.ini in its own storage folder, beside
+// this mod's. That file's [Choices] SyncOutlook=1 is the one switch both mods show. While
+// it is on, a skin picked on Outlook's Skins tab becomes Office's shared pick (and open
+// Word, Excel and PowerPoint windows are told to read it), and Office's shared pick becomes
+// Outlook's the next time a window asks for the state. [Outlook] Present and Skin tell
+// Office that Outlook is here and what it shows. The file and its folder are never
+// created here: without Skins for Office, none of this does anything.
+// The skin ids, in step with the page's SKINS table and Skins for Office's kSkins: a skin added to
+// one list goes into all three.
+constexpr std::wstring_view kSkinIds[] = {
+    L"ae",           L"blue",          L"classic",      L"orchid",   L"frost",   L"paper",
+    L"ink",          L"vintageblue",   L"vintagesilver", L"vintageblack", L"phosphor", L"neon",
+    L"starship",     L"hazard",        L"orc",          L"terran",   L"eggplant", L"noir",
+};
+const std::wstring kSkinKey = L"olkt-skin";
+constexpr wchar_t kOfficeWindowClass[] = L"OfficeSkinsChoices";
+constexpr UINT kOfficeReread = WM_APP + 1;
+
+bool KnownSkin(std::wstring_view id) {
+    for (std::wstring_view known : kSkinIds) {
+        if (id == known) return true;
+    }
+    return false;
+}
+
+std::wstring g_officeFiles[2];  // where Skins for Office's choices file can be, set at start
+
+std::wstring UserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::vector<BYTE> buffer(size ? size : 1);
+    std::wstring sid;
+    LPWSTR text = nullptr;
+    if (size && GetTokenInformation(token, TokenUser, buffer.data(), size, &size) &&
+        ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &text)) {
+        sid = text;
+        LocalFree(text);
+    }
+    CloseHandle(token);
+    return sid;
+}
+
+// `storage` is this mod's own storage folder; Skins for Office's sits beside it, under
+// its plain id or, for a local build, its local@ one.
+void FindOfficeFiles(std::wstring storage) {
+    std::wstring sid = UserSid();
+    while (!storage.empty() && (storage.back() == L'\\' || storage.back() == L'/')) storage.pop_back();
+    size_t slash = storage.find_last_of(L"\\/");
+    if (sid.empty() || slash == std::wstring::npos) return;
+    std::wstring parent = storage.substr(0, slash + 1);
+    g_officeFiles[0] = parent + L"office-skins\\choices-" + sid + L".ini";
+    g_officeFiles[1] = parent + L"local@office-skins\\choices-" + sid + L".ini";
+}
+
+bool FileTime(const std::wstring& file, FILETIME& time) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (file.empty() || !GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data) ||
+        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        return false;
+    }
+    time = data.ftLastWriteTime;
+    return true;
+}
+
+bool FileExists(const std::wstring& file) {
+    FILETIME time;
+    return FileTime(file, time);
+}
+
+// [Office] Started in a choices file: the decimal 64-bit FILETIME Skins for Office wrote at
+// its last start, read whole (digits only, no overflow), else 0.
+unsigned long long OfficeStarted(const std::wstring& file) {
+    wchar_t buffer[64] = {};
+    GetPrivateProfileStringW(L"Office", L"Started", L"", buffer, 64, file.c_str());
+    std::wstring_view text(buffer);
+    if (text.empty() || text.size() > 20) return 0;
+    unsigned long long value = 0;
+    for (wchar_t c : text) {
+        if (c < L'0' || c > L'9') return 0;
+        unsigned digit = c - L'0';
+        if (value > (~0ULL - digit) / 10) return 0;
+        value = value * 10 + digit;
+    }
+    return value;
+}
+
+// The choices file in use, or empty when there is none. The folder whose file has the larger
+// [Office] Started is the Office build running now (Skins for Office writes it at every start).
+// Without a valid Started in either: the folder with the newer targets.ini (Office writes it
+// beside its choices file and Outlook never does, but it is only rewritten on a cache miss, so
+// it is the weaker sign); only when neither folder has a targets.ini, the choices file written last.
+std::wstring OfficeFile() {
+    std::wstring best, bestTarget, bestStarted;
+    FILETIME bestTime = {}, bestTargetTime = {};
+    unsigned long long startedMax = 0;
+    for (const std::wstring& file : g_officeFiles) {
+        size_t slash = file.find_last_of(L'\\');
+        FILETIME time, targetTime;
+        if (slash != std::wstring::npos && FileTime(file.substr(0, slash + 1) + L"targets.ini", targetTime) &&
+            (bestTarget.empty() || CompareFileTime(&targetTime, &bestTargetTime) > 0)) {
+            bestTarget = file;
+            bestTargetTime = targetTime;
+        }
+        if (FileTime(file, time) && (best.empty() || CompareFileTime(&time, &bestTime) > 0)) {
+            best = file;
+            bestTime = time;
+        }
+        unsigned long long started = OfficeStarted(file);
+        if (started > startedMax) {
+            startedMax = started;
+            bestStarted = file;
+        }
+    }
+    if (!bestStarted.empty()) return bestStarted;
+    if (!bestTarget.empty()) return FileExists(bestTarget) ? bestTarget : std::wstring();
+    return best;
+}
+
+std::wstring IniString(const std::wstring& file, PCWSTR section, PCWSTR key) {
+    wchar_t buffer[64] = {};
+    GetPrivateProfileStringW(section, key, L"", buffer, 64, file.c_str());
+    return buffer;
+}
+
+bool IniFlag(const std::wstring& file, PCWSTR section, PCWSTR key) {
+    // As Office reads it: the whole value must be a decimal number, else 0.
+    std::wstring text = IniString(file, section, key);
+    size_t at = !text.empty() && text[0] == L'-' ? 1 : 0;
+    if (at >= text.size()) return false;
+    bool nonzero = false;
+    for (; at < text.size(); ++at) {
+        if (text[at] < L'0' || text[at] > L'9') return false;
+        nonzero = nonzero || text[at] != L'0';
+    }
+    return nonzero;
+}
+
+void IniWrite(const std::wstring& file, PCWSTR section, PCWSTR key, const std::wstring& value) {
+    WritePrivateProfileStringW(section, key, value.c_str(), file.c_str());
+}
+
+bool WindowsLight() {
+    DWORD value = 1, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) {
+        return true;
+    }
+    return value != 0;
+}
+
+// Office's shared skin as Skins for Office reads it: a skin id, or "none" for no skin.
+std::wstring OfficeSkin(const std::wstring& file) {
+    bool autoLightDark = IniFlag(file, L"Choices", L"AutoLightDark");
+    bool light = autoLightDark && WindowsLight();
+    std::wstring id = IniString(file, L"Choices", !autoLightDark ? L"Skin" : light ? L"LightSkin" : L"DarkSkin");
+    if (id == L"none" || KnownSkin(id)) return id;
+    return light ? L"blue" : L"ae";
+}
+
+std::wstring SkinSetting() {
+    AcquireSRWLockShared(&g_scriptLock);
+    std::wstring setting = g_skinSetting;
+    ReleaseSRWLockShared(&g_scriptLock);
+    return setting;
+}
+
+// One string field of the page's skin pick, {"id":"...","setting":"..."}. False when it is
+// missing or holds an escape, which no skin id or setting value the mod offers does.
+bool PickField(std::wstring_view pick, std::wstring_view name, std::wstring& out) {
+    std::wstring tag = L"\"" + std::wstring(name) + L"\":\"";
+    size_t at = pick.find(tag);
+    if (at == std::wstring_view::npos) return false;
+    at += tag.size();
+    size_t end = pick.find(L'"', at);
+    if (end == std::wstring_view::npos) return false;
+    out = pick.substr(at, end - at);
+    return out.find(L'\\') == std::wstring::npos;
+}
+
+// Outlook's skin as the page shows it (chosenSkin in the page script): the tab's pick while
+// the setting it was made under is still the current one, otherwise the setting's. Empty
+// for Outlook's own colors.
+std::wstring OutlookSkin(const std::wstring& pick, const std::wstring& setting) {
+    std::wstring id, pickedUnder;
+    if (PickField(pick, L"id", id) && PickField(pick, L"setting", pickedUnder) && pickedUnder == setting &&
+        (id.empty() || KnownSkin(id))) {
+        return id;
+    }
+    return KnownSkin(setting) ? setting : L"";
+}
+
+std::wstring CurrentOutlookSkin() {
+    std::wstring setting = SkinSetting(), pick;
+    AcquireSRWLockShared(&g_storeLock);
+    auto it = g_store.find(kSkinKey);
+    if (it != g_store.end()) pick = it->second;
+    ReleaseSRWLockShared(&g_storeLock);
+    return OutlookSkin(pick, setting);
+}
+
+// The file [Outlook] was last written to, so a file that shows up later (Office started after
+// Outlook, or a different build) gets the section too.
+SRWLOCK g_publishedLock = SRWLOCK_INIT;
+std::wstring g_publishedFile;
+
+void WriteOutlookSection(const std::wstring& file) {
+    if (!FileExists(file)) return;  // never recreate a file Office removed
+    IniWrite(file, L"Outlook", L"Present", L"1");
+    IniWrite(file, L"Outlook", L"Skin", CurrentOutlookSkin());
+    AcquireSRWLockExclusive(&g_publishedLock);
+    g_publishedFile = file;
+    ReleaseSRWLockExclusive(&g_publishedLock);
+}
+
+// Turning the mod off takes [Outlook] out of every choices file it may have written, so Skins for
+// Office stops offering Office and Outlook and reads sync as off. Not run when Outlook exits:
+// Windhawk does not unload mods then, so the section stays while the mod is merely closed.
+void NotifyOffice();
+void RemoveOutlookSections() {
+    bool removed = false;
+    for (const std::wstring& file : g_officeFiles) {
+        if (!FileExists(file)) continue;  // never create a file
+        WritePrivateProfileStringW(L"Outlook", nullptr, nullptr, file.c_str());
+        removed = true;
+    }
+    if (removed) NotifyOffice();
+}
+
+#ifdef OLKT_SYNC_TEST
+int g_officeNotified = 0;  // the test counts instead of posting to real Office windows
+#endif
+
+// Open Word, Excel and PowerPoint windows each have a hidden window of this class, and read
+// the choices file again when it gets this message.
+void NotifyOffice() {
+#ifdef OLKT_SYNC_TEST
+    ++g_officeNotified;
+#else
+    for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, kOfficeWindowClass, nullptr));) {
+        PostMessageW(window, kOfficeReread, 0, 0);
+    }
+#endif
+}
+
+// On each ask: a file that [Outlook] has not been written to yet gets it, and Office is told.
+void PublishToNewFile(const std::wstring& file) {
+    if (file.empty()) return;
+    AcquireSRWLockShared(&g_publishedLock);
+    bool same = file == g_publishedFile;
+    ReleaseSRWLockShared(&g_publishedLock);
+    if (same) return;
+    WriteOutlookSection(file);
+    NotifyOffice();
+}
+
+// Outlook's skin becomes Office's shared pick: Skin, and with Auto light and dark on, the
+// pick for the mode Windows apps are in now.
+void GiveSkinToOffice(const std::wstring& file) {
+    if (!FileExists(file)) return;
+    std::wstring id = CurrentOutlookSkin();
+    std::wstring value = id.empty() ? L"none" : id;
+    IniWrite(file, L"Choices", L"Skin", value);
+    if (IniFlag(file, L"Choices", L"AutoLightDark")) {
+        IniWrite(file, L"Choices", WindowsLight() ? L"LightSkin" : L"DarkSkin", value);
+    }
+    NotifyOffice();
+}
+
+// Office's shared pick becomes Outlook's, stored as a pick on the Skins tab is.
+void TakeSkinFromOffice(const std::wstring& file) {
+    std::wstring office = OfficeSkin(file);
+    std::wstring id = office == L"none" ? L"" : office;
+    if (id == CurrentOutlookSkin()) return;
+    PutValue(kSkinKey, L"{\"id\":" + JsonString(id.c_str()) + L",\"setting\":" + JsonString(SkinSetting().c_str()) + L"}");
+    WriteOutlookSection(file);
+}
+
+// After Outlook's skin changed here: a pick on the tab, or a new "skin" setting.
+void SkinChanged() {
+    std::wstring file = OfficeFile();
+    if (file.empty()) return;
+    WriteOutlookSection(file);
+    if (IniFlag(file, L"Choices", L"SyncOutlook")) GiveSkinToOffice(file);
+}
+
+// Before a state answer, so the answer carries Office's pick.
+void SyncBeforeAnswer(const std::wstring& file) {
+    if (!file.empty() && IniFlag(file, L"Choices", L"SyncOutlook")) TakeSkinFromOffice(file);
+}
+
+// The Sync with Office button: "on-outlook" turns sync on with Outlook's skin for both,
+// "on-office" with Office's, "off" turns it off. Anything else is ignored.
+void SetOfficeSync(std::wstring_view value) {
+    bool outlook = value == L"on-outlook", office = value == L"on-office";
+    if (!outlook && !office && value != L"off") return;
+    std::wstring file = OfficeFile();
+    if (file.empty() || !FileExists(file)) return;
+    IniWrite(file, L"Choices", L"SyncOutlook", outlook || office ? L"1" : L"0");
+    if (outlook) {
+        GiveSkinToOffice(file);
+        return;
+    }
+    if (office) TakeSkinFromOffice(file);
+    NotifyOffice();  // Office's Skins tab shows the switch too
+}
+
+// The "skin" setting as last seen, in Windhawk's own storage and not in kStoreKeys, so the page
+// never sees it. It tells a setting changed while Outlook was closed even when no pick was saved.
+constexpr PCWSTR kLastSettingKey = L"olkt-last-skin-setting";
+
+#ifdef OLKT_SYNC_TEST
+std::wstring g_testLastSetting;  // the test has no Windhawk storage
+#endif
+
+bool LoadLastSetting(std::wstring& out) {
+#ifdef OLKT_SYNC_TEST
+    out = g_testLastSetting;
+    return !out.empty();
+#else
+    wchar_t buffer[256] = {};
+    if (!Wh_GetStringValue(kLastSettingKey, buffer, 256) || !buffer[0]) return false;
+    out = buffer;
+    return true;
+#endif
+}
+
+void SaveLastSetting(const std::wstring& setting) {
+#ifdef OLKT_SYNC_TEST
+    g_testLastSetting = setting;
+#else
+    if (!setting.empty()) Wh_SetStringValue(kLastSettingKey, setting.c_str());
+#endif
+}
+
+// At mod start. A "skin" setting changed while Outlook was closed counts as a new pick (as in
+// Wh_ModSettingsChanged), found two ways: the saved tab pick was made under another setting, or
+// the setting differs from the one last seen (which also covers no saved pick). Either way the
+// setting's skin becomes the pick, goes to Office when sync is on, and is not replaced by Office's
+// skin on the first ask. With no setting seen before, only the baseline is recorded. Then
+// Office is told that Outlook is here and what it shows.
+void OfficeAtStart() {
+    std::wstring pick, pickedUnder, last;
+    AcquireSRWLockShared(&g_storeLock);
+    auto it = g_store.find(kSkinKey);
+    if (it != g_store.end()) pick = it->second;
+    ReleaseSRWLockShared(&g_storeLock);
+    std::wstring setting = SkinSetting();
+    bool stale = (PickField(pick, L"setting", pickedUnder) && pickedUnder != setting) ||
+                 (LoadLastSetting(last) && last != setting);
+    SaveLastSetting(setting);
+    if (stale) {
+        std::wstring id = KnownSkin(setting) ? setting : std::wstring();
+        PutValue(kSkinKey, L"{\"id\":" + JsonString(id.c_str()) + L",\"setting\":" + JsonString(setting.c_str()) + L"}");
+    }
+    std::wstring file = OfficeFile();
+    if (file.empty()) return;
+    WriteOutlookSection(file);
+    if (stale && IniFlag(file, L"Choices", L"SyncOutlook")) GiveSkinToOffice(file);
+    NotifyOffice();
+}
+
+// For the page: whether Skins for Office is there, whether sync is on, and Office's skin.
+std::wstring OfficeJson(const std::wstring& file) {
+    if (file.empty()) return L"{\"found\":false,\"sync\":false,\"skin\":\"none\"}";
+    return std::wstring(L"{\"found\":true,\"sync\":") + (IniFlag(file, L"Choices", L"SyncOutlook") ? L"true" : L"false") +
+           L",\"skin\":" + JsonString(OfficeSkin(file).c_str()) + L"}";
+}
+
+// Writes the saved state. The caller has already checked who sent the message.
+void StoreValue(std::wstring_view name, std::wstring_view text) {
+    std::wstring key(name), value(text);
+    // Only the mod's own keys, and nothing big enough to bloat the registry.
+    bool known = false;
+    for (PCWSTR k : kStoreKeys) known = known || key == k;
+    if (!known || value.size() > kStoreMaxWriteChars) return;
+    PutValue(key, value);
+    if (key == kSkinKey) SkinChanged();
+}
+
 // A line the page sent, once the sender has been vouched for:
 //   olkt-get <key>                 asks for the saved state, answered on the same channel
-//   olkt-set <key> <name> <value>  writes one value; an empty value deletes it
+//   olkt-set <key> <name> <value>  writes one value; an empty value deletes it. The name
+//                                  olkt-office-sync sets the Sync with Office switch
 // Every line carries the key from the script, so a page that never saw the script is
 // turned away even on an Outlook host. Outlook's own messages are JSON and never match.
 void HandleMessage(IUnknown* sender, PCWSTR text) {
@@ -4403,12 +5818,20 @@ void HandleMessage(IUnknown* sender, PCWSTR text) {
         message.remove_prefix(line + 1);
         size_t name = message.find(L'\n');
         if (name == std::wstring_view::npos) return;
+        // Not a stored value: the Sync with Office switch, which lives in Office's file.
+        if (message.substr(0, name) == L"olkt-office-sync") {
+            SetOfficeSync(message.substr(name + 1));
+            return;
+        }
         // Stored only. Another open window takes it up by asking, when it is shown or
         // focused or the pointer or a drag comes into it.
         StoreValue(message.substr(0, name), message.substr(name + 1));
         return;
     }
-    std::wstring answer = L"olkt-state\n" + StateJson(CurrentConfig());
+    std::wstring officeFile = OfficeFile();  // once, so the sync and the answer use the same file
+    PublishToNewFile(officeFile);
+    SyncBeforeAnswer(officeFile);
+    std::wstring answer = L"olkt-state\n" + StateJson(CurrentConfig(), OfficeJson(officeFile));
     using Post_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR);
     reinterpret_cast<Post_t>(Slot(sender, kWebView_PostWebMessageAsString))(sender, answer.c_str());
 }
@@ -4894,6 +6317,10 @@ BOOL Wh_ModInit() {
     MakeKey();
     LoadStore();
     BuildScript();
+    wchar_t storage[MAX_PATH] = {};
+    size_t chars = Wh_GetModStoragePath(storage, MAX_PATH);
+    if (chars && chars < MAX_PATH) FindOfficeFiles(std::wstring(storage, chars));
+    OfficeAtStart();
     if (HookLoader(false)) return TRUE;
     HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
     void* target = kernelBase ? (void*)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
@@ -4903,12 +6330,19 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModSettingsChanged() {
+    std::wstring skin = SkinSetting();
     BuildScript();
+    // A new Skin setting replaces the tab's pick, so it counts as a pick for Office too.
+    if (SkinSetting() != skin) {
+        SaveLastSetting(SkinSetting());
+        SkinChanged();
+    }
 }
 
 // Runs after Windhawk has removed the hooks, so no new handlers appear. Waits up to
 // two minutes for WebView2 to release the ones it still holds before the DLL unloads.
 void Wh_ModUninit() {
+    RemoveOutlookSections();
     // Every view was torn down on its own thread above, so what is left is completion
     // handlers for windows that were being created during the disable. WebView2 lets
     // those go as soon as it finishes them, and the DLL must not be unmapped first.

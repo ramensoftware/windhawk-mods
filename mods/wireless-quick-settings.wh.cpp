@@ -2,7 +2,7 @@
 // @id              wireless-quick-settings
 // @name            Wireless Quick Settings
 // @description     Control Wi-Fi and Bluetooth from a system tray flyout
-// @version         1.0.0
+// @version         1.2.0
 // @author          0Allu
 // @github          https://github.com/0Allu
 // @homepage        https://github.com/0Allu/wireless-quick-settings
@@ -16,38 +16,49 @@
 /*
 # Wireless Quick Settings
 
-Made in the same style as [Better Volume Mixer](https://windhawk.net/mods/better-volume-mixer).
-
 Wi-Fi and Bluetooth quick settings for Windows 11, in a system tray flyout. Turn
 either radio on or off, join a network, and connect or disconnect Bluetooth
 headphones and speakers without opening Settings.
 
-![Wireless Quick Settings demo](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo.png)
+![Wireless Quick Settings demo](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo-1.2.0-2.png)
 
 Click the tray icon to open or close the flyout. If the icon is hidden, open the
-tray overflow menu and drag it onto the taskbar.
+tray overflow menu and drag it onto the taskbar. Middle-click it to open Windows
+Quick Settings.
 
 ## Features
 
 * Tiles that turn Wi-Fi and Bluetooth on or off
 * Wi-Fi networks with signal strength and security
-* Join open, saved and password-protected (WPA2 and WPA3 Personal) networks
-* Disconnect from a network, or right-click to forget it or open its properties
-* Right-click a Bluetooth device to remove it or open its properties
+* Join open, saved and password-protected (WPA2 and WPA3 Personal) networks, and disconnect from them
+* Right-click a network to forget it, open its properties or turn automatic connecting on or off
 * Paired Bluetooth devices with connection state and battery level
 * Pair with nearby Bluetooth devices from the list, including PIN entry
 * Connect and disconnect Bluetooth headphones, earbuds and speakers
+* Automatic connecting for the audio devices you choose, at sign-in, after sleep and when Bluetooth turns on
+* Right-click a Bluetooth device to turn automatic connecting on or off, remove it or open its properties
 * One-click Connect and Disconnect buttons on each row
-* Airplane mode, Wi-Fi and Bluetooth switches in the tray icon's menu
-* Tray icon that shows Wi-Fi signal strength
+* Cancel a connection or pairing before it finishes
+* Airplane mode, Wi-Fi, Bluetooth and mobile hotspot switches in the tray icon's menu, along with Cast and Project
+* Tray icon that shows Wi-Fi signal strength, or your own icons
 * Compact mode
 * Moves notifications out of the way while the flyout is open
-* Light, dark and system themes
+* Light, dark and system themes, and an optional accent-colored background
 * Background transparency, blur and animations
 
 Networks that need a sign-in, such as work or school networks, open the Windows
 network list instead. Non-audio Bluetooth devices connect by themselves or from
 Bluetooth settings.
+
+## Custom tray icons
+
+Set **Custom tray icon** to an icon file, or to a folder with an icon for each
+state. Name the files like this:
+
+![Tray icons and their file names](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/custom-tray-icon-names-1.2.0.png)
+
+`.ico`, `.svg`, `.png`, `.jpg`, `.bmp` and `.gif` files work. If a signal strength
+is missing, the closest one is used.
 
 ## Hide the Windows network icon
 
@@ -61,13 +72,22 @@ and enable **Hide network icon** in its settings.
 /*
 - compactMode: false
   $name: Compact mode
-  $description: Shorter rows and a narrower window with no title.
+  $description: Shorter rows, narrower margins and a narrower window, with no title or footer.
 - theme: system
   $name: Theme
   $options:
   - system: Follow Windows
   - dark: Dark
   - light: Light
+- visualStyle: windows11
+  $name: Visual style
+  $description: Windows 11 has rounded corners and sits a little above the taskbar. Windows 10 has square corners and gray colors, sits on the taskbar and fades in. Both work with any theme. Window corners can override either style's corners.
+  $options:
+  - windows11: Windows 11
+  - windows10: Windows 10
+- accentBackground: false
+  $name: Accent color background
+  $description: Match the taskbar's accent color when "Show accent color on Start and taskbar" is on in Windows. Otherwise the theme colors are used.
 - backgroundOpacity: 85
   $name: Background opacity
   $description: 0 to 100 percent. Text and controls stay opaque.
@@ -78,6 +98,16 @@ and enable **Hide network icon** in its settings.
   - glass: Frosted glass
   - blur: Blur
   - none: No blur
+- cornerRadius: auto
+  $name: Window corners
+  $description: How rounded the corners of the flyout, its buttons and its highlights are. "Match the visual style" gives the Windows 11 style 8-pixel corners and the Windows 10 style square ones. Any other choice applies to both visual styles. Corners above 8 pixels keep Windows' 8-pixel shadow.
+  $options:
+  - auto: Match the visual style
+  - "0": Square
+  - "4": Small (4 px)
+  - "8": Windows 11 (8 px)
+  - "12": Large (12 px)
+  - "16": Larger (16 px)
 - accentTiles: true
   $name: Accent color on Wi-Fi and Bluetooth buttons
   $description: Fill buttons that are on with the accent color. Otherwise only the icon, outline and underline use it.
@@ -87,9 +117,15 @@ and enable **Hide network icon** in its settings.
 - animations: true
   $name: Enable animations
   $description: Opening, closing, hover and scrolling. Follows the Windows animation setting.
-- closeWhenFocusIsLost: true
+- closeWhenFocusIsLost: false
   $name: Close when focus is lost
-  $description: Close the flyout when you click somewhere else.
+  $description: Close the flyout when another window takes the keyboard focus.
+- closeOnOutsideClick: true
+  $name: Close on outside click
+  $description: Close the flyout when you click outside it, even if it never had focus. Clicking the tray icon still opens and closes it as usual.
+- closeOnAppSwitch: false
+  $name: Close on app switch
+  $description: Close when another window comes to the front after opening, for example with Alt+Tab or Start. It stays open if it couldn't take focus when it opened.
 - closeButton: true
   $name: Close button
   $description: Without it, close the flyout from the tray icon or with Esc.
@@ -116,6 +152,9 @@ and enable **Hide network icon** in its settings.
   $options:
   - status: Network status, like the Windows network icon
   - bluetooth: Bluetooth
+- customTrayIcon: ""
+  $name: Custom tray icon
+  $description: Full path to an .ico, .svg or image file, or to a folder with an icon for each state. Name those wifi-1 (weakest signal) to wifi-4, wired, connecting, offline and bluetooth, like wifi-4.ico. Only the icon being shown is kept in memory. If it's blank or can't be read, the default icon shows.
 - maxVisibleItems: "6"
   $name: List height
   $description: Rows shown before the list scrolls, limited by screen space.
@@ -148,6 +187,7 @@ and enable **Hide network icon** in its settings.
 #include <dwmapi.h>
 #include <gdiplus.h>
 #include <d2d1.h>
+#include <d2d1_3.h>
 #include <dwrite.h>
 #include <wlanapi.h>
 #include <netlistmgr.h>
@@ -158,6 +198,7 @@ and enable **Hide network icon** in its settings.
 #include <tlhelp32.h>
 #include <setupapi.h>
 #include <devpropdef.h>
+#include <dispatcherqueue.h>
 
 #include <algorithm>
 #include <atomic>
@@ -168,7 +209,9 @@ and enable **Hide network icon** in its settings.
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -178,12 +221,19 @@ and enable **Hide network icon** in its settings.
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Devices.Radios.h>
+#include <winrt/Windows.Networking.Connectivity.h>
+#include <winrt/Windows.Networking.NetworkOperators.h>
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
 
 namespace {
 
 namespace bluetooth = winrt::Windows::Devices::Bluetooth;
+namespace connectivity = winrt::Windows::Networking::Connectivity;
 namespace enumeration = winrt::Windows::Devices::Enumeration;
 namespace foundation = winrt::Windows::Foundation;
+namespace operators = winrt::Windows::Networking::NetworkOperators;
 namespace radios = winrt::Windows::Devices::Radios;
 
 // PKEY_Device_ContainerId: every part of one physical device shares it, so it
@@ -218,7 +268,7 @@ using WlanUIEditProfileFunction = DWORD(WINAPI*)(DWORD version, LPCWSTR profile,
 
 // The Radio Management service's interface, which the airplane mode switch in
 // Quick Settings uses. Windows has no public API for airplane mode. The
-// "system radio state" is the opposite of airplane mode: on while it is off.
+// "system radio state" is the opposite: it is on while airplane mode is off.
 struct IRadioManager : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE IsRMSupported(DWORD* supported) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetUIRadioInstances(IUnknown** instances) = 0;
@@ -270,18 +320,24 @@ constexpr UINT WM_APP_TRAY = WM_APP + 1;
 constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 2;
 constexpr UINT WM_APP_SHOW_FLYOUT = WM_APP + 3;
 constexpr UINT WM_APP_STATE_CHANGED = WM_APP + 4;
+constexpr UINT WM_APP_OUTSIDE_CLICK = WM_APP + 5;
 constexpr UINT_PTR TIMER_FRAME = 1;
 constexpr UINT_PTR TIMER_REFRESH = 2;
 constexpr UINT_PTR TIMER_CHECK_FOCUS = 3;
 constexpr UINT_PTR TIMER_TRIM = 4;
 constexpr UINT_PTR TIMER_SCAN = 5;
+constexpr UINT_PTR TIMER_RECONNECT = 6;
+constexpr UINT_PTR TIMER_APP_SWITCH = 7;
+constexpr UINT APP_SWITCH_INTERVAL = 100;
+constexpr ULONGLONG APP_SWITCH_OPEN_GRACE = 350;
+constexpr ULONGLONG APP_SWITCH_TRAY_GRACE = 350;
 constexpr UINT TRAY_ICON_ID = 0x5143;
 // Generated once for this mod. Never regenerate it on startup or on updates.
 constexpr GUID FLYOUT_TRAY_GUID = {
     0x3f1c8e52, 0x9a47, 0x4d2b,
     {0xb6, 0xe1, 0x58, 0xc0, 0xa7, 0xd9, 0x4f, 0x13}};
 
-constexpr UINT MENU_OPEN = 1;
+constexpr UINT MENU_CAST = 1;
 constexpr UINT MENU_WIFI = 2;
 constexpr UINT MENU_BLUETOOTH = 3;
 constexpr UINT MENU_NETWORK_SETTINGS = 4;
@@ -294,29 +350,42 @@ constexpr UINT MENU_AIRPLANE = 10;
 constexpr UINT MENU_ITEM_PROPERTIES = 11;
 constexpr UINT MENU_ITEM_REMOVE = 12;
 constexpr UINT MENU_ITEM_PAIR = 13;
+constexpr UINT MENU_HOTSPOT = 14;
+constexpr UINT MENU_PROJECT = 15;
+constexpr UINT MENU_NEARBY_SETTINGS = 16;
+constexpr UINT MENU_ITEM_CANCEL = 17;
+constexpr UINT MENU_ITEM_AUTO_CONNECT = 18;
 
 constexpr ULONGLONG CONNECT_TIMEOUT = 45000;
 constexpr ULONGLONG DEVICE_TIMEOUT = 25000;
 constexpr ULONGLONG RADIO_TIMEOUT = 12000;
-constexpr ULONGLONG PAIR_TIMEOUT = 120000; // It can wait on a PIN.
+constexpr ULONGLONG PAIR_TIMEOUT = 120000; // Someone may have to type a PIN.
 constexpr ULONGLONG TILE_ERROR_TIME = 6000;
+constexpr UINT RECONNECT_INTERVAL = 5000;
+constexpr int RECONNECT_CHECKS = 12;
 
 struct Settings {
     std::wstring theme = L"system";
     bool compactMode = false;
     bool windowBorder = true;
     bool accentTiles = true;
-    bool closeWhenFocusIsLost = true;
+    bool closeWhenFocusIsLost = false;
+    int cornerRadius = -1; // In pixels at 100% scaling; -1 follows the visual style.
+    bool windows10Style = false;
+    bool closeOnOutsideClick = true;
+    bool closeOnAppSwitch = false;
     bool closeButton = true;
     bool quickButtons = true;
     bool moveNotifications = true;
     bool scanNetworks = true;
     bool searchDevices = true;
     bool animations = true;
+    bool accentBackground = false;
     int backgroundOpacity = 85;
     std::wstring backgroundEffect = L"blur";
     std::wstring openList = L"last";
     bool bluetoothTrayIcon = false;
+    std::wstring customTrayIcon; // A cleaned-up path; empty for none.
     int maxVisibleItems = 6;
     std::vector<std::wstring> hiddenNetworks;
     std::vector<std::wstring> hiddenDevices;
@@ -333,8 +402,8 @@ struct Theme {
 };
 
 // ---------------------------------------------------------------------------
-// What the worker thread finds out about the radios, networks and devices.
-// The UI thread only ever reads copies of it.
+// What the worker thread knows about the radios, networks and devices. The UI
+// thread reads copies of it.
 
 enum class RadioStatus { Missing, Off, On, Disabled };
 
@@ -343,6 +412,7 @@ struct WifiNetwork {
     std::wstring ssid;     // For display.
     std::string ssidBytes; // As broadcast.
     std::wstring profile;  // The saved profile, if any.
+    std::optional<bool> autoConnect; // The profile's, where it can be changed.
     int signal = 0;        // 0 to 100.
     int auth = 0;          // DOT11_AUTH_ALGORITHM.
     int cipher = 0;        // DOT11_CIPHER_ALGORITHM.
@@ -371,25 +441,30 @@ struct ConnectivityState {
     int wifiSignal = 0;
     bool otherConnection = false; // Online through something other than Wi-Fi.
     GUID wifiAdapter{};           // The Wi-Fi interface, while there is one.
-    // Missing where Windows has no airplane mode; On while it is turned on.
+    // Windows 11 24H2 and later only list networks for apps allowed to use
+    // the location.
+    bool wifiBlocked = false;
+    // Missing if Windows has no airplane mode, On while it is on.
     RadioStatus airplaneMode = RadioStatus::Missing;
     std::vector<WifiNetwork> networks;
     std::vector<PairedDevice> devices;
-    // Devices nearby that can be paired, found while the Bluetooth list shows.
+    // Nearby devices that can be paired, searched for while the Bluetooth list
+    // is open.
     std::vector<PairedDevice> nearby;
-    bool searching = false; // Still on the first look around.
+    bool searching = false; // The first search has not finished.
 };
 
 enum class TaskKind {
-    SetWifi, SetBluetooth, SetAirplaneMode, Scan,
-    ConnectNetwork, DisconnectNetwork, ForgetNetwork,
-    ConnectDevice, DisconnectDevice, RemoveDevice, PairDevice,
+    SetWifi, SetBluetooth, SetAirplaneMode, SetHotspot, Scan,
+    ConnectNetwork, CancelNetwork, DisconnectNetwork, ForgetNetwork,
+    SetAutoConnect, ConnectDevice, DisconnectDevice, RemoveDevice, PairDevice,
 };
 
 struct Task {
     TaskKind kind;
     bool on = false;
     WifiNetwork network;
+    std::wstring previousProfile; // The network to go back to on canceling.
     std::wstring password;
     bool autoConnect = true;
     PairedDevice device;
@@ -400,8 +475,8 @@ struct Task {
 struct TaskResult {
     std::wstring key;
     std::wstring message;
-    // Windows also reports its own attempts, which are no business of the
-    // flyout unless it started one for the same network.
+    // Windows reports its own attempts too. Those are ignored unless the
+    // flyout started one for the same network.
     bool onlyIfPending;
 };
 
@@ -466,6 +541,24 @@ std::wstring TrimSetting(const wchar_t* value) {
     return text.substr(first, text.find_last_not_of(L" \t\r\n") - first + 1);
 }
 
+// Removes the spaces and the one pair of quotes around a pasted path, as
+// "Copy as path" adds, and expands variables such as %USERPROFILE%.
+std::wstring CustomTrayIconPath(const std::wstring& setting) {
+    std::wstring path = TrimSetting(setting.c_str());
+    if (path.size() >= 2 && path.front() == L'"' && path.back() == L'"') {
+        path = TrimSetting(path.substr(1, path.size() - 2).c_str());
+    }
+    if (path.find(L'%') != std::wstring::npos) {
+        DWORD length = ExpandEnvironmentStringsW(path.c_str(), nullptr, 0);
+        std::wstring expanded(length, L'\0');
+        if (length && ExpandEnvironmentStringsW(path.c_str(), expanded.data(), length) == length) {
+            expanded.resize(length - 1);
+            path = std::move(expanded);
+        }
+    }
+    return path;
+}
+
 void LoadSettings() {
     WindhawkUtils::StringSetting theme = WindhawkUtils::StringSetting::make(L"theme");
     g_settings.theme = theme.get();
@@ -474,7 +567,20 @@ void LoadSettings() {
     }
     g_settings.compactMode = Wh_GetIntSetting(L"compactMode") != 0;
     g_settings.windowBorder = Wh_GetIntSetting(L"windowBorder") != 0;
+    // Windows rounds windows by 4 or 8 pixels; the mod draws larger corners.
+    WindhawkUtils::StringSetting corners = WindhawkUtils::StringSetting::make(L"cornerRadius");
+    if (!corners.get()[0] || wcscmp(corners.get(), L"auto") == 0) {
+        g_settings.cornerRadius = -1;
+    } else {
+        int radius = _wtoi(corners.get());
+        g_settings.cornerRadius = radius <= 0 ? 0 : radius <= 4 ? 4 : radius <= 8 ? 8
+                                : radius <= 12 ? 12 : 16;
+    }
+    WindhawkUtils::StringSetting style = WindhawkUtils::StringSetting::make(L"visualStyle");
+    g_settings.windows10Style = wcscmp(style.get(), L"windows10") == 0;
     g_settings.closeWhenFocusIsLost = Wh_GetIntSetting(L"closeWhenFocusIsLost") != 0;
+    g_settings.closeOnOutsideClick = Wh_GetIntSetting(L"closeOnOutsideClick") != 0;
+    g_settings.closeOnAppSwitch = Wh_GetIntSetting(L"closeOnAppSwitch") != 0;
     g_settings.closeButton = Wh_GetIntSetting(L"closeButton") != 0;
     g_settings.accentTiles = Wh_GetIntSetting(L"accentTiles") != 0;
     g_settings.quickButtons = Wh_GetIntSetting(L"quickButtons") != 0;
@@ -482,6 +588,7 @@ void LoadSettings() {
     g_settings.scanNetworks = Wh_GetIntSetting(L"scanNetworks") != 0;
     g_settings.searchDevices = Wh_GetIntSetting(L"searchDevices") != 0;
     g_settings.animations = Wh_GetIntSetting(L"animations") != 0;
+    g_settings.accentBackground = Wh_GetIntSetting(L"accentBackground") != 0;
     g_settings.backgroundOpacity = ClampInt(Wh_GetIntSetting(L"backgroundOpacity"), 0, 100);
     WindhawkUtils::StringSetting effect =
         WindhawkUtils::StringSetting::make(L"backgroundEffect");
@@ -496,6 +603,9 @@ void LoadSettings() {
     }
     WindhawkUtils::StringSetting trayIcon = WindhawkUtils::StringSetting::make(L"trayIcon");
     g_settings.bluetoothTrayIcon = wcscmp(trayIcon.get(), L"bluetooth") == 0;
+    WindhawkUtils::StringSetting customIcon =
+        WindhawkUtils::StringSetting::make(L"customTrayIcon");
+    g_settings.customTrayIcon = CustomTrayIconPath(customIcon.get());
     WindhawkUtils::StringSetting pageSize =
         WindhawkUtils::StringSetting::make(L"maxVisibleItems");
     g_settings.maxVisibleItems = ClampInt(_wtoi(pageSize.get()), 3, 12);
@@ -521,20 +631,20 @@ bool IsHidden(const std::vector<std::wstring>& hidden, const std::wstring& name)
 
 // ---------------------------------------------------------------------------
 // Worker thread. Everything here can block for a while (radio changes, scans,
-// Bluetooth enumeration), so none of it runs on the UI thread. It is a COM
-// multithreaded apartment, where WinRT operations can be waited on.
+// Bluetooth enumeration), so none of it runs on the UI thread. The thread is
+// in a multithreaded COM apartment, so it can wait on WinRT operations.
 
 HANDLE g_wlan;
 GUID g_wlanInterface;
 bool g_hasWlanInterface;
-// When the last two Wi-Fi scans finished, as system time. Windows keeps
-// networks in its list for minutes after they go quiet; one that neither scan
-// heard is gone.
+// When the last two Wi-Fi scans finished, as system time. Windows lists
+// networks for minutes after they disappear, so one that neither scan heard is
+// left out.
 std::atomic<ULONGLONG> g_lastScanDone;
 std::atomic<ULONGLONG> g_previousScanDone;
 constexpr ULONGLONG SCAN_LENGTH = 8 * 10000000ULL; // Longer than a scan takes.
-std::atomic<bool> g_scanWanted; // The Wi-Fi list shows, scanning as it goes.
-std::atomic<bool> g_scanAlone;  // No other scan follows this one to go by.
+std::atomic<bool> g_scanWanted; // The Wi-Fi list is open and scans automatically.
+std::atomic<bool> g_scanAlone;  // No scan follows this one, so it counts alone.
 ULONGLONG g_scanRequested;      // Worker only.
 
 ULONGLONG SystemTimeNow() {
@@ -543,8 +653,7 @@ ULONGLONG SystemTimeNow() {
     return (static_cast<ULONGLONG>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
 }
 // A profile this mod saved for a connection attempt that has not succeeded
-// yet. If the attempt fails, it is deleted again, so that a mistyped password
-// is not kept.
+// yet. It is deleted if the attempt fails, so a mistyped password is not kept.
 std::wstring g_createdProfile;
 [[clang::no_destroy]] std::optional<radios::Radio> g_wifiRadio;
 [[clang::no_destroy]] std::optional<radios::Radio> g_bluetoothRadio;
@@ -559,8 +668,8 @@ struct BatteryReading {
 };
 [[clang::no_destroy]] std::vector<BatteryReading> g_batteryCache;
 
-// Raw notifications from WLAN AutoConfig, which calls back on threads of its
-// own. The worker turns them into results.
+// Raw notifications from WLAN AutoConfig, which calls back on its own threads.
+// The worker turns them into results.
 struct ConnectionOutcome {
     std::string ssid;
     std::wstring profile;
@@ -624,8 +733,8 @@ void WINAPI WlanNotificationCallback(PWLAN_NOTIFICATION_DATA data, PVOID) {
     WakeWorker(false);
 }
 
-// Tried again until it works: the mod can start before WLAN AutoConfig is
-// ready to answer, as it does when Windows starts.
+// Retried until it works, because the mod can start before WLAN AutoConfig is
+// ready when Windows starts.
 void OpenWlan() {
     DWORD version = 0;
     static bool logged;
@@ -636,7 +745,7 @@ void OpenWlan() {
         return;
     }
     logged = false;
-    // Scans before now went unseen, so what they heard counts as old.
+    // Earlier scans were not seen, so networks only they heard count as old.
     ULONGLONG now = SystemTimeNow();
     g_lastScanDone.store(now);
     g_previousScanDone.store(now);
@@ -656,8 +765,8 @@ void CloseWlan() {
     g_wlan = nullptr;
 }
 
-// Radio objects are kept, so each is subscribed once. A change made anywhere,
-// such as in Quick Settings, refreshes the flyout and icon.
+// Radio objects are kept so that each is subscribed to once. A change made
+// anywhere, such as in Quick Settings, refreshes the flyout and icon.
 void TrackRadio(std::optional<radios::Radio>& slot, radios::Radio::StateChanged_revoker& revoker,
                 const std::optional<radios::Radio>& found) {
     if (!found) {
@@ -673,7 +782,7 @@ void TrackRadio(std::optional<radios::Radio>& slot, radios::Radio::StateChanged_
         [](radios::Radio const&, foundation::IInspectable const&) { WakeWorker(true); });
 }
 
-// Kept by the worker thread, which made it.
+// Created and used only by the worker thread.
 IRadioManager* g_radioManager;
 bool g_radioManagerTried;
 
@@ -713,6 +822,77 @@ std::wstring SetAirplaneMode(bool on) {
     Wh_Log(L"WirelessQuickSettings: airplane mode change failed: 0x%08lX",
            static_cast<unsigned long>(result));
     return on ? L"Couldn't turn on airplane mode" : L"Couldn't turn off airplane mode";
+}
+
+// Missing without the mobile hotspot API. Disabled when it can't be switched
+// because there is no internet connection to share or a change is in progress.
+RadioStatus ReadHotspot() {
+    try {
+        auto profile = connectivity::NetworkInformation::GetInternetConnectionProfile();
+        if (!profile || operators::NetworkOperatorTetheringManager::
+                            GetTetheringCapabilityFromConnectionProfile(profile) !=
+                        operators::TetheringCapability::Enabled) {
+            return RadioStatus::Disabled;
+        }
+        switch (operators::NetworkOperatorTetheringManager::CreateFromConnectionProfile(profile)
+                    .TetheringOperationalState()) {
+            case operators::TetheringOperationalState::On: return RadioStatus::On;
+            case operators::TetheringOperationalState::Off: return RadioStatus::Off;
+            default: return RadioStatus::Disabled;
+        }
+    } catch (...) {
+        return RadioStatus::Missing;
+    }
+}
+
+// For the UI thread, which can't make COM calls while it handles an
+// input-synchronous call.
+RadioStatus ReadHotspotElsewhere() {
+    auto status = std::make_shared<std::atomic<int>>(-1);
+    std::thread([status] {
+        try {
+            winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            status->store(static_cast<int>(ReadHotspot()));
+            winrt::uninit_apartment();
+        } catch (...) {
+            status->store(static_cast<int>(RadioStatus::Missing));
+        }
+    }).detach();
+    for (int i = 0; i < 100 && status->load() < 0; ++i) Sleep(10);
+    return status->load() < 0 ? RadioStatus::Missing : static_cast<RadioStatus>(status->load());
+}
+
+// Kept by the worker thread until the change finishes.
+foundation::IAsyncOperation<operators::NetworkOperatorTetheringOperationResult> g_hotspotChange{nullptr};
+
+void SetHotspot(bool on) {
+    try {
+        auto profile = connectivity::NetworkInformation::GetInternetConnectionProfile();
+        if (!profile) {
+            Wh_Log(L"WirelessQuickSettings: no internet connection to share");
+            return;
+        }
+        auto manager = operators::NetworkOperatorTetheringManager::CreateFromConnectionProfile(profile);
+        g_hotspotChange = on ? manager.StartTetheringAsync() : manager.StopTetheringAsync();
+        g_hotspotChange.Completed([manager](auto const& operation, foundation::AsyncStatus status) {
+            try {
+                if (status == foundation::AsyncStatus::Completed) {
+                    auto result = operation.GetResults();
+                    if (result.Status() == operators::TetheringOperationStatus::Success) return;
+                    Wh_Log(L"WirelessQuickSettings: mobile hotspot change failed, status %d: %ls",
+                           static_cast<int>(result.Status()), result.AdditionalErrorMessage().c_str());
+                } else {
+                    Wh_Log(L"WirelessQuickSettings: mobile hotspot change failed, async status %d",
+                           static_cast<int>(status));
+                }
+            } catch (...) {
+                Wh_Log(L"WirelessQuickSettings: mobile hotspot change failed");
+            }
+        });
+    } catch (winrt::hresult_error const& error) {
+        Wh_Log(L"WirelessQuickSettings: mobile hotspot change failed: 0x%08X",
+               static_cast<unsigned>(error.code()));
+    }
 }
 
 void ReleaseRadios() {
@@ -772,8 +952,8 @@ RadioStatus StatusOfRadio(const std::optional<radios::Radio>& radio) {
     }
 }
 
-// The Wi-Fi radio as WLAN AutoConfig sees it, for when Windows offers no
-// radio object for it.
+// The Wi-Fi radio's state from WLAN AutoConfig, used when Windows has no radio
+// object for it.
 RadioStatus WlanRadioStatus() {
     DWORD size = 0;
     WLAN_RADIO_STATE* radio = nullptr;
@@ -821,6 +1001,30 @@ bool SetWlanRadio(bool on) {
     return changed;
 }
 
+std::wstring ReadProfile(const std::wstring& name, DWORD* flags) {
+    LPWSTR text = nullptr;
+    *flags = 0;
+    if (WlanGetProfile(g_wlan, &g_wlanInterface, name.c_str(), nullptr, &text, flags,
+                       nullptr) != ERROR_SUCCESS || !text) {
+        return {};
+    }
+    std::wstring xml = text;
+    WlanFreeMemory(text);
+    return xml;
+}
+
+constexpr PCWSTR kAutoMode = L"<connectionMode>auto</connectionMode>";
+constexpr PCWSTR kManualMode = L"<connectionMode>manual</connectionMode>";
+
+std::optional<bool> ReadAutoConnect(const std::wstring& profile) {
+    DWORD flags;
+    std::wstring xml = ReadProfile(profile, &flags);
+    if (flags & WLAN_PROFILE_GROUP_POLICY) return {};
+    if (xml.find(kAutoMode) != std::wstring::npos) return true;
+    if (xml.find(kManualMode) != std::wstring::npos) return false;
+    return {};
+}
+
 void ReadWifi(ConnectivityState& state) {
     g_hasWlanInterface = false;
     state.networks.clear();
@@ -828,7 +1032,8 @@ void ReadWifi(ConnectivityState& state) {
     if (!g_wlan) return;
     WLAN_INTERFACE_INFO_LIST* interfaces = nullptr;
     if (WlanEnumInterfaces(g_wlan, nullptr, &interfaces) != ERROR_SUCCESS || !interfaces) {
-        // The service restarted, which ends this handle. Open a new one.
+        // The service restarted, so this handle no longer works. Open a new
+        // one next time.
         CloseWlan();
         return;
     }
@@ -860,7 +1065,8 @@ void ReadWifi(ConnectivityState& state) {
         WlanFreeMemory(connection);
     }
 
-    // When each network was last heard, by its access points' newest beacon.
+    // When each network was last heard, taken from the newest beacon of its
+    // access points.
     std::vector<std::pair<std::string, ULONGLONG>> heard;
     ULONGLONG previousScan = g_previousScanDone.load();
     WLAN_BSS_LIST* stations = nullptr;
@@ -888,10 +1094,14 @@ void ReadWifi(ConnectivityState& state) {
     };
 
     WLAN_AVAILABLE_NETWORK_LIST* list = nullptr;
-    if (WlanGetAvailableNetworkList(g_wlan, &g_wlanInterface, 0, nullptr, &list) != ERROR_SUCCESS ||
-        !list) {
-        return;
+    DWORD listed = WlanGetAvailableNetworkList(g_wlan, &g_wlanInterface, 0, nullptr, &list);
+    if (listed == ERROR_ACCESS_DENIED) {
+        static bool logged = false;
+        if (!logged) Wh_Log(L"WirelessQuickSettings: Wi-Fi networks need location access");
+        logged = true;
+        state.wifiBlocked = true;
     }
+    if (listed != ERROR_SUCCESS || !list) return;
     for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
         const WLAN_AVAILABLE_NETWORK& entry = list->Network[i];
         if (entry.dot11BssType != dot11_BSS_type_infrastructure || !entry.dot11Ssid.uSSIDLength) {
@@ -927,6 +1137,9 @@ void ReadWifi(ConnectivityState& state) {
         if (connected) network->connected = true;
     }
     WlanFreeMemory(list);
+    for (auto& network : state.networks) {
+        if (!network.profile.empty()) network.autoConnect = ReadAutoConnect(network.profile);
+    }
     std::stable_sort(state.networks.begin(), state.networks.end(),
                      [](const WifiNetwork& a, const WifiNetwork& b) {
         if (a.connected != b.connected) return a.connected;
@@ -1169,8 +1382,8 @@ bool IsNetworkKey(const std::wstring& key) {
     });
 }
 
-// A profile for a network that has none yet, as the Windows flyout saves it.
-// Empty for security this mod does not set up itself.
+// A profile for a network that has none, in the form the Windows flyout saves.
+// Empty for security types this mod does not set up.
 std::wstring ProfileXml(const WifiNetwork& network, const std::wstring& password,
                         bool autoConnect) {
     PCWSTR authentication = nullptr;
@@ -1266,6 +1479,51 @@ std::wstring ConnectNetwork(const Task& task) {
     }
     // WLAN AutoConfig reports the outcome later; see ProcessOutcomes.
     return {};
+}
+
+// Saves the profile again with the other mode. Its key stays encrypted, which
+// Windows accepts on the computer that encrypted it.
+std::wstring SetAutoConnect(const std::wstring& profile, bool on) {
+    PCWSTR failed = L"Couldn't change this network.";
+    if (!g_wlan || !g_hasWlanInterface) return failed;
+    DWORD flags;
+    std::wstring xml = ReadProfile(profile, &flags);
+    std::wstring from = on ? kManualMode : kAutoMode;
+    size_t mode = xml.find(from);
+    if (mode == std::wstring::npos) return xml.empty() ? failed : L"";
+    xml.replace(mode, from.size(), on ? kAutoMode : kManualMode);
+    // Only applies when connecting automatically.
+    std::wstring autoSwitch = L"<autoSwitch>true<";
+    size_t found = on ? std::wstring::npos : xml.find(autoSwitch);
+    if (found != std::wstring::npos) xml.replace(found, autoSwitch.size(), L"<autoSwitch>false<");
+    WLAN_REASON_CODE reason = WLAN_REASON_CODE_SUCCESS;
+    DWORD result = WlanSetProfile(g_wlan, &g_wlanInterface, flags & WLAN_PROFILE_USER, xml.c_str(),
+                                  nullptr, TRUE, nullptr, &reason);
+    if (result == ERROR_SUCCESS) return {};
+    Wh_Log(L"WirelessQuickSettings: changing a profile failed, error %lu, reason %lu", result, reason);
+    return failed;
+}
+
+// Stops connecting and goes back to the network that was connected before.
+// Forgets the network if it was only just saved.
+void CancelNetwork(const Task& task) {
+    if (!g_wlan || !g_hasWlanInterface) return;
+    DWORD result = ERROR_NOT_FOUND;
+    if (!task.previousProfile.empty()) {
+        WLAN_CONNECTION_PARAMETERS parameters{};
+        parameters.wlanConnectionMode = wlan_connection_mode_profile;
+        parameters.strProfile = task.previousProfile.c_str();
+        parameters.dot11BssType = dot11_BSS_type_infrastructure;
+        result = WlanConnect(g_wlan, &g_wlanInterface, &parameters, nullptr);
+    }
+    if (result != ERROR_SUCCESS) result = WlanDisconnect(g_wlan, &g_wlanInterface, nullptr);
+    if (result != ERROR_SUCCESS) {
+        Wh_Log(L"WirelessQuickSettings: canceling failed, error %lu", result);
+    }
+    if (g_createdProfile == (task.network.ssid.empty() ? HexBytes(task.network.ssidBytes)
+                                                       : task.network.ssid)) {
+        DeleteCreatedProfile();
+    }
 }
 
 void ProcessOutcomes() {
@@ -1369,8 +1627,8 @@ std::wstring SendAudioCommand(const PairedDevice& device, bool connect) {
             property.Flags = KSPROPERTY_TYPE_GET;
             ULONG returned = 0;
             HRESULT result = control->KsProperty(&property, sizeof(property), nullptr, 0, &returned);
-            // Several filters belong to one device, and only the driver's own
-            // ones support the property.
+            // A device has several filters, and only those of the Bluetooth
+            // audio driver support the property.
             if (SUCCEEDED(result)) {
                 sent = true;
             } else {
@@ -1406,7 +1664,7 @@ std::wstring RemovePairedDevice(const PairedDevice& device) {
 }
 
 // ---------------------------------------------------------------------------
-// Devices nearby, and pairing with them.
+// Nearby devices and pairing.
 
 // What the watchers found, by association endpoint ID. Their handlers run on
 // thread pool threads.
@@ -1430,31 +1688,31 @@ constexpr PCWSTR kNearbyProperties[] = {
     L"System.Devices.Aep.Bluetooth.Le.Appearance.Category",
     L"System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory",
 };
-// Windows calls a device gone seconds after it last answered, whether it still
-// is there or not. The next look around, 50 seconds later, finds it again.
+// Windows reports a device as removed seconds after its last answer, even if
+// it is still there. The next search, 50 seconds later, finds it again.
 constexpr ULONGLONG NEARBY_GRACE = 60000;
 constexpr ULONGLONG NEARBY_LOW_ENERGY_FIRST = 15000;
-constexpr ULONGLONG NEARBY_CLASSIC_LINGER = 5000; // Names can follow a little later.
-constexpr ULONGLONG NEARBY_CLASSIC_ASKING = 14000; // Asking classic devices to answer.
+constexpr ULONGLONG NEARBY_CLASSIC_LINGER = 5000; // A name can arrive a little later.
+constexpr ULONGLONG NEARBY_CLASSIC_ASKING = 14000; // How long classic devices are asked.
 constexpr ULONGLONG NEARBY_PAIR_WAIT = 40000;
 constexpr PCWSTR kNearbyAddressType = L"System.Devices.Aep.Bluetooth.Le.AddressType";
 
 SRWLOCK g_nearbyLock = SRWLOCK_INIT;
 [[clang::no_destroy]] std::unordered_map<std::wstring, NearbyEntry> g_nearbyFound;
-std::atomic<bool> g_searchWanted;   // The Bluetooth list shows. Set by the UI.
-std::atomic<bool> g_searchRefresh;  // Look again from the start, as asked.
+std::atomic<bool> g_searchWanted;   // The Bluetooth list is open. Set by the UI.
+std::atomic<bool> g_searchRefresh;  // The refresh button asked for a new search.
 std::atomic<bool> g_searchOnce;     // Only search once per refresh.
-std::atomic<bool> g_searchClassicNow;        // A pairing waits on the classic search.
-std::atomic<ULONGLONG> g_searchClassicStart; // When this look's classic search began.
+std::atomic<bool> g_searchClassicNow;        // A pairing is waiting for the classic search.
+std::atomic<ULONGLONG> g_searchClassicStart; // When the current classic search began.
 std::atomic<int> g_searchPass;      // Handlers of an older pass do nothing.
 std::atomic<ULONGLONG> g_searchClassicDone;  // When it finished asking.
-// The worker's own.
+// Used only by the worker.
 [[clang::no_destroy]] std::vector<NearbySearch> g_searches;
 ULONGLONG g_searchStart;
 ULONGLONG g_searchFailedAt;
 ULONGLONG g_searchBegan;
-int g_searchLooks; // Looks around since the search began.
-std::atomic<bool> g_searchIdle; // Searched once and stopped; what it found stays.
+int g_searchLooks; // Rounds since the search began.
+std::atomic<bool> g_searchIdle; // Searched once and stopped. Its results stay.
 
 // The device's address: an association endpoint ID ends in the adapter's
 // address, a dash, and the device's.
@@ -1463,7 +1721,7 @@ std::wstring EndpointAddress(const std::wstring& id) {
     return dash == std::wstring::npos ? id : id.substr(dash + 1);
 }
 
-// Devices with no name of their own can go by their address.
+// A device without a name can have its address as its name.
 bool LooksLikeAddress(const std::wstring& name) {
     int digits = 0;
     for (wchar_t c : name) {
@@ -1557,7 +1815,7 @@ void AddNearbyWatcher(bool lowEnergy) {
                 }
                 ReleaseSRWLockExclusive(&g_nearbyLock);
             });
-        // The classic watcher starts last, so it sets the pace.
+        // The classic watcher starts last, so it decides when the round ends.
         if (!lowEnergy) {
             search.completed = search.watcher.EnumerationCompleted(winrt::auto_revoke,
                 [pass](auto&&, auto&&) {
@@ -1578,10 +1836,10 @@ void AddNearbyWatcher(bool lowEnergy) {
     }
 }
 
-// While Bluetooth asks classic devices to answer, it hears next to nothing from
-// low energy ones, so each look around listens for those alone first. Then it
-// asks for 30 seconds, a few times over, as devices often miss one. Devices not
-// seen during the last look around are gone.
+// While Bluetooth asks classic devices to answer, it hears almost nothing from
+// low energy ones, so each round listens for low energy devices alone first.
+// It then asks for 30 seconds, repeating the request because devices often
+// miss one. Devices not seen in the last round are removed.
 void StartNearbySearch() {
     StopNearbySearch(false);
     ForgetNearbyNotSeenSince(g_searchStart);
@@ -1592,8 +1850,7 @@ void StartNearbySearch() {
     AddNearbyWatcher(true);
 }
 
-// Looks around while the Bluetooth list shows, as Windows does, and again
-// after each look around.
+// Searches in rounds while the Bluetooth list is open, as Windows does.
 void ManageNearbySearch(bool radioOn) {
     bool fresh = g_searchRefresh.exchange(false);
     ULONGLONG now = GetTickCount64();
@@ -1623,7 +1880,8 @@ void ManageNearbySearch(bool radioOn) {
         StartNearbySearch();
     } else if (g_searchOnce.load() && g_searchLooks >= 2 && listened &&
                !g_searchClassicStart.load()) {
-        // A search listens, asks and listens again, about a minute in all.
+        // A single search listens, asks and listens again, which takes about a
+        // minute.
         StopNearbySearch(false);
         ForgetNearbyNotSeenSince(g_searchBegan);
         g_searchIdle = true;
@@ -1642,7 +1900,8 @@ void ReadNearby(ConnectivityState& state) {
     ULONGLONG now = GetTickCount64();
     AcquireSRWLockExclusive(&g_nearbyLock);
     for (auto it = g_nearbyFound.begin(); it != g_nearbyFound.end();) {
-        // A search asked for keeps what it finds until the next one.
+        // A search started with the refresh button keeps its results until the
+        // next one.
         if (!g_searchOnce.load() && it->second.goneSince &&
             now - it->second.goneSince > NEARBY_GRACE) {
             it = g_nearbyFound.erase(it);
@@ -1670,9 +1929,9 @@ void ReadNearby(ConnectivityState& state) {
 
     std::vector<std::wstring> pairedAddresses;
     for (const auto& device : state.devices) pairedAddresses.push_back(EndpointAddress(device.id));
-    // A device that has both kinds of Bluetooth shows up twice, often with a
-    // name over only one of them. Show it once, and pair it over the older
-    // kind, which takes the newer one along.
+    // A device with both classic and low energy Bluetooth shows up twice,
+    // often with a name on only one of them. Show it once, and pair it over
+    // classic Bluetooth, which also pairs the low energy side.
     for (const auto& item : found) {
         std::wstring address = EndpointAddress(item.id);
         if (std::find(pairedAddresses.begin(), pairedAddresses.end(), address) !=
@@ -1696,8 +1955,8 @@ void ReadNearby(ConnectivityState& state) {
         if (wcscmp(twin->glyph, L"\uE702") == 0) twin->glyph = item.glyph;
         if (!item.lowEnergy) twin->id = item.id;
     }
-    // The low energy side of a device paired over the other often has the
-    // same name, or the same name after "LE_".
+    // The low energy side of a device paired over classic Bluetooth often has
+    // the same name, or the same name after "LE_".
     state.nearby.erase(std::remove_if(state.nearby.begin(), state.nearby.end(),
         [&](const PairedDevice& device) {
             if (device.name.empty() || LooksLikeAddress(device.name)) return true;
@@ -1712,7 +1971,8 @@ void ReadNearby(ConnectivityState& state) {
         });
 }
 
-// What a device asks while it pairs, shown in its row. Under g_sharedLock.
+// What a device asks while it pairs, shown in its row. Guarded by
+// g_sharedLock.
 struct PairingPrompt {
     std::wstring key;
     enumeration::DevicePairingKinds kind = enumeration::DevicePairingKinds::None;
@@ -1736,12 +1996,12 @@ void PostPrompt(PairingPrompt prompt) {
     }
 }
 
-// Runs on a thread pool thread, which waits here for an answer from the row.
+// Runs on a thread pool thread and waits there for an answer from the row.
 void AnswerPairing(const std::wstring& key,
                    enumeration::DevicePairingRequestedEventArgs const& args) {
     using enumeration::DevicePairingKinds;
     DevicePairingKinds kind = args.PairingKind();
-    // Clicking Pair was all the confirming it needs.
+    // Clicking Pair already confirmed it.
     if (kind == DevicePairingKinds::ConfirmOnly) {
         args.Accept();
         return;
@@ -1749,7 +2009,7 @@ void AnswerPairing(const std::wstring& key,
     g_promptAnswer.store(0);
     if (g_promptAnswered) ResetEvent(g_promptAnswered);
     PostPrompt({key, kind, std::wstring(args.Pin())});
-    // The device itself checks the PIN typed on it.
+    // The device checks the PIN typed on it.
     if (kind == DevicePairingKinds::DisplayPin) {
         args.Accept();
         return;
@@ -1774,7 +2034,7 @@ struct PairRequest {
     std::wstring key;
 };
 
-// Returns why it failed, if it did and was not called off.
+// Returns an error message if it failed without being canceled.
 std::wstring PairWithDevice(const PairRequest& request, bool* paired) {
     using enumeration::DevicePairingKinds;
     using enumeration::DevicePairingResultStatus;
@@ -1796,8 +2056,8 @@ std::wstring PairWithDevice(const PairRequest& request, bool* paired) {
             DevicePairingKinds::ConfirmOnly | DevicePairingKinds::DisplayPin |
                 DevicePairingKinds::ProvidePin | DevicePairingKinds::ConfirmPinMatch,
             enumeration::DevicePairingProtectionLevel::Default);
-        // An operation takes one completion handler, so wait_for, which sets
-        // one per call, can't be called in a loop.
+        // An operation accepts only one completion handler and wait_for sets
+        // one per call, so it can't be called in a loop.
         auto done = std::make_shared<winrt::handle>(CreateEventW(nullptr, TRUE, FALSE, nullptr));
         if (!*done) return L"Couldn't pair.";
         operation.Completed([done](auto&&, auto&&) { SetEvent(done->get()); });
@@ -1836,11 +2096,11 @@ std::wstring PairWithDevice(const PairRequest& request, bool* paired) {
     return L"Couldn't pair. Make sure it's in pairing mode.";
 }
 
-// A device with both kinds of Bluetooth pairs over the older one, which takes
-// the newer along; over low energy alone, a speaker has no sound. Its older
-// side only shows up once Bluetooth has asked classic devices to answer, so
-// wait for that. A random address has no older side. Returns false if the
-// pairing was called off.
+// A device with classic and low energy Bluetooth is paired over classic, which
+// also pairs low energy. A speaker paired over low energy alone has no sound.
+// The classic side only shows up once Bluetooth has asked classic devices to
+// answer, so wait for that. A device with a random address has no classic
+// side. Returns false if the pairing was canceled.
 bool WaitForClassicSide(PairRequest& request) {
     if (request.id.rfind(L"BluetoothLE#", 0) != 0) return true;
     std::wstring address = EndpointAddress(request.id);
@@ -1867,15 +2127,15 @@ bool WaitForClassicSide(PairRequest& request) {
         if (!classic.empty() || randomAddress) return true;
         ULONGLONG asking = g_searchClassicStart.load();
         if (asking && GetTickCount64() - asking >= NEARBY_CLASSIC_ASKING) return true;
-        if (g_searchIdle.load()) return true; // It has asked, and has stopped.
+        if (g_searchIdle.load()) return true; // The search has already asked and stopped.
         if (!asking && !g_searchClassicNow.exchange(true)) WakeWorker(false);
         Sleep(200);
     }
     return true;
 }
 
-// Pairing can wait on a PIN for a while, so it gets a thread of its own and
-// the lists keep updating meanwhile.
+// Pairing can wait a while for a PIN, so it has its own thread and the lists
+// keep updating.
 DWORD WINAPI PairThread(LPVOID parameter) {
     std::unique_ptr<PairRequest> request(static_cast<PairRequest*>(parameter));
     std::wstring message = L"Couldn't pair.";
@@ -1890,7 +2150,7 @@ DWORD WINAPI PairThread(LPVOID parameter) {
     }
     PostPrompt({});
     if (paired) {
-        // It shows with the paired devices from now on.
+        // From now on it shows with the paired devices.
         std::wstring address = EndpointAddress(request->id);
         AcquireSRWLockExclusive(&g_nearbyLock);
         for (auto it = g_nearbyFound.begin(); it != g_nearbyFound.end();) {
@@ -1898,7 +2158,7 @@ DWORD WINAPI PairThread(LPVOID parameter) {
         }
         ReleaseSRWLockExclusive(&g_nearbyLock);
     } else if (!message.empty()) {
-        PostResult(request->key, message);
+        PostResult(request->key, message, true);
     }
     g_pairing.store(false);
     WakeWorker(true);
@@ -1921,6 +2181,9 @@ void RunTask(const Task& task) {
             key = L"radio:airplane";
             message = SetAirplaneMode(task.on);
             break;
+        case TaskKind::SetHotspot:
+            SetHotspot(task.on);
+            return;
         case TaskKind::Scan:
             g_scanAlone.store(!g_scanWanted.load());
             if (g_wlan && g_hasWlanInterface) WlanScan(g_wlan, &g_wlanInterface, nullptr, nullptr, nullptr);
@@ -1930,6 +2193,9 @@ void RunTask(const Task& task) {
             key = task.network.key;
             message = ConnectNetwork(task);
             break;
+        case TaskKind::CancelNetwork:
+            CancelNetwork(task);
+            return;
         case TaskKind::DisconnectNetwork:
             key = task.network.key;
             if (!g_wlan || !g_hasWlanInterface ||
@@ -1945,6 +2211,10 @@ void RunTask(const Task& task) {
                 message = L"Couldn't forget this network.";
             }
             break;
+        case TaskKind::SetAutoConnect:
+            key = task.network.key;
+            message = SetAutoConnect(task.network.profile, task.autoConnect);
+            break;
         case TaskKind::ConnectDevice:
         case TaskKind::DisconnectDevice:
             key = task.device.key;
@@ -1956,7 +2226,7 @@ void RunTask(const Task& task) {
             break;
         case TaskKind::PairDevice: {
             key = task.device.key;
-            // A pairing just called off can take a moment to wind down.
+            // A canceled pairing can take a moment to end.
             for (int i = 0; i < 100 && g_pairCancel.load() && g_pairing.load(); ++i) Sleep(100);
             if (g_pairing.exchange(true)) {
                 message = L"Finish pairing the other device first.";
@@ -1976,7 +2246,11 @@ void RunTask(const Task& task) {
             break;
         }
     }
-    if (!message.empty()) PostResult(key, message);
+    // The row's action may have been canceled in the meantime.
+    if (!message.empty()) {
+        PostResult(key, message, task.kind != TaskKind::ForgetNetwork &&
+                                 task.kind != TaskKind::SetAutoConnect);
+    }
 }
 
 void PublishState(bool devices) {
@@ -2037,7 +2311,7 @@ DWORD WINAPI WorkerProc(LPVOID) {
     ULONGLONG started = GetTickCount64();
     while (!g_workerStop.load()) {
         bool visible = g_flyoutVisible.load();
-        // Soon after starting, WLAN AutoConfig may just not be ready yet.
+        // WLAN AutoConfig may not be ready soon after startup.
         bool starting = !g_wlan && GetTickCount64() - started < 120000;
         DWORD wait = WaitForSingleObject(g_workerWake, visible ? 2000 : starting ? 3000 : 30000);
         if (g_workerStop.load()) break;
@@ -2074,6 +2348,7 @@ DWORD WINAPI WorkerProc(LPVOID) {
     DeleteCreatedProfile();
     CloseWlan();
     ReleaseRadios();
+    g_hotspotChange = nullptr;
     winrt::uninit_apartment();
     return 0;
 }
@@ -2082,7 +2357,7 @@ void StartWorker() {
     g_workerStop.store(false);
     g_workerWake = CreateEventW(nullptr, FALSE, TRUE, nullptr);
     if (!g_workerWake) return;
-    // Kept for good: a pairing thread can outlive the worker.
+    // Never closed, because a pairing thread can outlive the worker.
     if (!g_promptAnswered) g_promptAnswered = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_workerThread = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
     if (!g_workerThread) {
@@ -2095,7 +2370,7 @@ void StopWorker() {
     if (g_workerWake) SetEvent(g_workerWake);
     if (g_workerThread) {
         // A radio or Bluetooth call can take a while. The tool process exits
-        // right after this, so do not wait for it forever.
+        // right after this, so do not wait forever.
         if (WaitForSingleObject(g_workerThread, 4000) == WAIT_OBJECT_0) {
             CloseHandle(g_workerThread);
         } else {
@@ -2143,7 +2418,7 @@ struct Layout {
     int width = 0, height = 0;
     RECT title{}, close{};
     RECT tiles[2]{}, toggles[2]{}, chevrons[2]{};
-    // The part that scrolls. Its height doesn't depend on what is in it, so
+    // The part that scrolls. Its height does not depend on its contents, so
     // the flyout stays the same size.
     RECT list{};
     int scrollMax = 0;
@@ -2165,6 +2440,8 @@ struct PendingAction {
     bool connect;
     ULONGLONG since;
     bool remove = false; // Unpairing a device; done once it is gone.
+    std::wstring previous; // The network connected before this one.
+    bool automatic = false; // Not started by the user, so a failure is not shown.
 };
 
 struct RadioBusy {
@@ -2174,22 +2451,28 @@ struct RadioBusy {
 };
 
 Page g_page = Page::Wifi;
-int g_scrollY;      // Where the list shows.
-int g_scrollTarget; // Where it is on its way to.
+int g_scrollY;      // The current scroll position.
+int g_scrollTarget; // The position it is scrolling to.
 float g_scrollExact;
-int g_scrollDrag = -1; // Where on the scroll bar's thumb it is held, if it is.
+int g_scrollDrag = -1; // Where the scroll bar's thumb is held, or -1.
 [[clang::no_destroy]] std::wstring g_scrollToKey; // The row to bring into view.
 int g_availableRows = 12;
 [[clang::no_destroy]] std::vector<std::wstring> g_listOrder; // See ListKeys.
-bool g_listHeld; // The pointer is on a row, so the rows stay where they are.
+bool g_listHeld; // The pointer is on a row, so rows keep their places.
 std::wstring g_expandedKey;
 std::wstring g_entryKey;    // The row asking for a network key or a PIN.
 [[clang::no_destroy]] PairingPrompt g_prompt; // The UI's copy.
-bool g_searchAsked; // The refresh button asked to look for devices.
+bool g_searchAsked; // The refresh button was used to search for devices.
 bool g_scanAsked;   // Or for networks.
 bool g_autoConnect = true;  // The expanded row's "Connect automatically".
 [[clang::no_destroy]] std::vector<PendingAction> g_pending;
 [[clang::no_destroy]] std::unordered_map<std::wstring, std::wstring> g_rowErrors;
+// When connecting to each device was canceled, by key.
+[[clang::no_destroy]] std::unordered_map<std::wstring, ULONGLONG> g_canceledDevices;
+// See ReconnectDevices.
+int g_reconnectChecks;
+[[clang::no_destroy]] std::unordered_set<std::wstring> g_reconnectDone;
+RadioStatus g_lastBluetooth = RadioStatus::Missing; // The last state other than Missing.
 RadioBusy g_radioBusy[2];
 [[clang::no_destroy]] std::wstring g_tileErrors[2];
 ULONGLONG g_tileErrorTime[2];
@@ -2221,16 +2504,17 @@ bool g_showRequestPending;
 bool g_closeRequestPending;
 bool g_trayPressKnown;
 bool g_trayPressWasVisible;
+ULONGLONG g_trayPressTime;
 bool g_showingFlyout;
 bool g_menuOpen;
 bool g_transparencyFailed;
+bool g_cornerBackdropFailed; // The blur behind larger corners; see CornerBackdrop.
 
 HWND g_entry;
 HWND g_entryEdit;
 constexpr PCWSTR ENTRY_CLASS = L"WindhawkWirelessQuickSettingsEntry";
 
-// Animation, as in the mixer. Times are AnimationClock() values, in
-// microseconds.
+// Animation. Times are AnimationClock() values, in microseconds.
 std::unordered_map<std::wstring, float> g_hoverAmounts;
 bool g_motionEnabled;
 float g_frameSeconds = 0.016f;
@@ -2246,6 +2530,9 @@ RECT g_slideClip{};
 int g_slideTravel;
 bool g_slideFromAbove;
 float g_slideStart;
+// Where the fade started, and how far it has come. Only the Windows 10 style fades.
+float g_fadeStart = 1.0f;
+float g_fadeOpacity = 1.0f;
 float g_slideOffset;
 int g_paintMatte = -1; // -1: opaque, 0/1: black/white alpha-recovery pass.
 bool g_frameAnimating;
@@ -2276,14 +2563,14 @@ bool IsNearbyKey(const std::wstring& key) {
     return key.rfind(L"n:", 0) == 0;
 }
 
-// Whether a device that is pairing waits on an answer from its row.
+// Whether a device that is pairing is waiting for an answer in its row.
 bool Asking() {
     return g_prompt.kind != enumeration::DevicePairingKinds::None;
 }
 
-// The networks or devices of the list shown, as their keys. Rows keep the
-// order they were first shown in, so that one cannot move away just as it is
-// clicked. Connected ones go first, as in Windows, and devices to pair last.
+// Keys of the networks or devices in the open list. Rows keep the order they
+// were first shown in, so a row cannot move just as it is clicked. Connected
+// ones go first, as in Windows, and devices to pair go last.
 const PendingAction* FindPending(const std::wstring& key) {
     for (const auto& pending : g_pending) {
         if (pending.key == key) return &pending;
@@ -2291,7 +2578,7 @@ const PendingAction* FindPending(const std::wstring& key) {
     return nullptr;
 }
 
-// Looking by itself is turned off, and the refresh button hasn't asked yet.
+// Automatic searching is off and the refresh button has not been used yet.
 bool WaitingForRefresh() {
     return g_page == Page::Wifi ? !g_settings.scanNetworks && !g_scanAsked
                                 : !g_settings.searchDevices && !g_searchAsked;
@@ -2305,7 +2592,7 @@ std::vector<std::wstring> ListKeys() {
             if (network.connected) {
                 keys.push_back(network.key);
             } else if (!WaitingForRefresh() || FindPending(network.key)) {
-                // Windows' own scans don't count as asking.
+                // Scans by Windows don't count as using the refresh button.
                 others.push_back(network.key);
             }
         }
@@ -2326,8 +2613,8 @@ std::vector<std::wstring> ListKeys() {
         for (const auto& key : g_listOrder) {
             if (listed(*group, key)) keys.push_back(key);
         }
-        // Each group comes strongest signal first, or by name. One found
-        // since goes where that puts it among the rows already shown.
+        // Each group is sorted by signal strength or name. A row found later
+        // goes where that order puts it among the rows already shown.
         auto rank = [&](const std::wstring& key) {
             return std::find(group->begin(), group->end(), key) - group->begin();
         };
@@ -2339,8 +2626,8 @@ std::vector<std::wstring> ListKeys() {
         }
     }
     if (!g_listHeld) return keys;
-    // Rows stay where they are while the pointer is on one. New ones go last,
-    // where they move nothing.
+    // Rows keep their places while the pointer is on one. New ones go last so
+    // nothing moves.
     std::vector<std::wstring> held;
     for (const auto& key : g_listOrder) {
         if (listed(keys, key)) held.push_back(key);
@@ -2355,11 +2642,16 @@ void SetPending(const std::wstring& key, bool connect, bool remove = false) {
     g_rowErrors.erase(key);
     for (auto& pending : g_pending) {
         if (pending.key == key) {
-            pending = {key, connect, GetTickCount64(), remove};
+            pending = {key, connect, GetTickCount64(), remove, {}};
             return;
         }
     }
-    g_pending.push_back({key, connect, GetTickCount64(), remove});
+    g_pending.push_back({key, connect, GetTickCount64(), remove, {}});
+}
+
+bool Connecting(const std::wstring& key) {
+    const PendingAction* pending = FindPending(key);
+    return pending && pending->connect;
 }
 
 bool RadioOn(int tile) {
@@ -2368,7 +2660,7 @@ bool RadioOn(int tile) {
 }
 
 // ---------------------------------------------------------------------------
-// Window appearance, after the mixer.
+// Window appearance.
 
 enum class AccentState : int {
     Disabled = 0,
@@ -2393,6 +2685,307 @@ bool Translucent() {
     return g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
 }
 
+// Whether Windows blurs what is behind the flyout.
+bool BackdropBlurred() {
+    return Translucent() && g_settings.backgroundEffect != L"none";
+}
+
+// The radius of the window corners, in pixels at 100% scaling. Windows blurs
+// a window's backdrop in the window's own shape, rounded by at most 8 pixels,
+// so larger corners get their blur from a CornerBackdrop. Without one, the
+// blur would show past them, so they stop at 8 pixels.
+int WindowCornerRadius() {
+    if (g_settings.cornerRadius < 0) return g_settings.windows10Style ? 0 : 8;
+    return BackdropBlurred() && g_cornerBackdropFailed ? std::min(g_settings.cornerRadius, 8)
+                                                       : g_settings.cornerRadius;
+}
+
+// Corner radius for the surfaces inside the window that light up: rows,
+// buttons and tiles. `value` is their radius at 8-pixel window corners, as in
+// Windows 11. Smaller window corners shrink them in proportion, down to
+// square; larger ones round them only half as fast, so they don't turn into
+// pills: 1.5 times as round at 16 pixels.
+int SurfaceRadius(int value) {
+    int corners = WindowCornerRadius();
+    return MulDiv(Scale(value), corners <= 8 ? 2 * corners : 8 + corners, 16);
+}
+
+// Windows rounds windows by at most 8 pixels. Larger corners are drawn by the
+// mod, smoothed, which needs a window with per-pixel transparency. Windows
+// still rounds the window by 8 pixels, for its shadow, but the mod draws the
+// border, so that it follows the corners.
+bool DrawsOwnCorners() {
+    return WindowCornerRadius() > 8 && g_gdiplusToken && !g_transparencyFailed;
+}
+
+// Whether the flyout is drawn with per-pixel transparency: for a translucent
+// background, or for corners the mod draws.
+bool LayeredFlyout() {
+    return (g_settings.backgroundOpacity < 100 || DrawsOwnCorners()) && !g_transparencyFailed;
+}
+
+// Whether the mod draws the window border instead of Windows. Windows' border
+// stays opaque on a see-through flyout, so it stands out from the background.
+bool DrawsOwnBorder() {
+    return g_settings.windowBorder && g_gdiplusToken && LayeredFlyout();
+}
+
+// Windows blurs the backdrop of a window only in the window's own shape,
+// rounded by at most 8 pixels, and ignores a window region. For larger
+// corners, the blur comes from a separate window just below the flyout
+// instead. It holds a composition visual of the blurred backdrop, clipped to
+// the flyout's corners and smoothed, which Windows draws on the GPU, as it
+// does Acrylic. It lets clicks through, to whatever is behind the flyout's
+// transparent corners.
+bool UsesCornerBackdrop() {
+    return DrawsOwnCorners() && BackdropBlurred() && !g_cornerBackdropFailed;
+}
+
+// Missing from MinGW's headers.
+struct ICompositorDesktopInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(
+        HWND window, BOOL topmost, void** target) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnsureOnThread(DWORD threadId) = 0;
+};
+
+constexpr PCWSTR CORNER_BACKDROP_CLASS = L"WindhawkWirelessQuickSettingsBackdrop";
+
+struct CornerBackdrop {
+    HWND window = nullptr;
+    winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget target{nullptr};
+    winrt::Windows::UI::Composition::SpriteVisual visual{nullptr};
+    winrt::Windows::UI::Composition::CompositionRoundedRectangleGeometry shape{nullptr};
+    // Frosted glass: a layer of the theme's background over the blur.
+    winrt::Windows::UI::Composition::SpriteVisual tint{nullptr};
+    winrt::Windows::UI::Composition::CompositionColorBrush tintBrush{nullptr};
+    // What it last showed, so that a frame that changes nothing costs nothing.
+    RECT bounds{};
+    POINT origin{};
+    SIZE size{};
+    float radius = -1.0f;
+    float opacity = -1.0f;
+    COLORREF tintColor = CLR_INVALID;
+    float tintAmount = -1.0f;
+};
+
+// Allocated, and freed by the UI thread when it ends: composition objects must
+// never be released by a process-exit destructor.
+struct CornerBackdropHost {
+    ABI::Windows::System::IDispatcherQueueController* queue = nullptr;
+    winrt::Windows::UI::Composition::Compositor compositor{nullptr};
+    CornerBackdrop flyout;
+};
+CornerBackdropHost* g_cornerBackdrop;
+
+void HideCornerBackdrop() {
+    if (g_cornerBackdrop && g_cornerBackdrop->flyout.window &&
+        IsWindowVisible(g_cornerBackdrop->flyout.window)) {
+        ShowWindow(g_cornerBackdrop->flyout.window, SW_HIDE);
+    }
+}
+
+void DestroyCornerBackdrop(CornerBackdrop& backdrop) {
+    backdrop.target = nullptr;
+    backdrop.tint = nullptr;
+    backdrop.tintBrush = nullptr;
+    backdrop.visual = nullptr;
+    backdrop.shape = nullptr;
+    if (backdrop.window) DestroyWindow(backdrop.window);
+    backdrop = {};
+}
+
+// Composition needs a dispatcher queue on the thread that uses it.
+bool EnsureCompositor() {
+    if (g_cornerBackdropFailed) return false;
+    if (g_cornerBackdrop) return true;
+    using CreateQueue = HRESULT(WINAPI*)(DispatcherQueueOptions,
+                                          ABI::Windows::System::IDispatcherQueueController**);
+    HMODULE messaging = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto createQueue = messaging ? reinterpret_cast<CreateQueue>(
+        GetProcAddress(messaging, "CreateDispatcherQueueController")) : nullptr;
+    if (!createQueue) return false;
+    auto host = std::make_unique<CornerBackdropHost>();
+    DispatcherQueueOptions options{sizeof(options), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+    if (FAILED(createQueue(options, &host->queue))) return false;
+    try {
+        host->compositor = winrt::Windows::UI::Composition::Compositor();
+    } catch (...) {
+        host->queue->Release();
+        return false;
+    }
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = DefWindowProcW;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.lpszClassName = CORNER_BACKDROP_CLASS;
+    if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        host->compositor = nullptr;
+        host->queue->Release();
+        return false;
+    }
+    g_cornerBackdrop = host.release();
+    return true;
+}
+
+bool CreateCornerBackdrop(CornerBackdrop& backdrop) {
+    namespace wuc = winrt::Windows::UI::Composition;
+    backdrop.window = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED |
+            WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP,
+        CORNER_BACKDROP_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+        GetModuleHandleW(nullptr), nullptr);
+    if (!backdrop.window) return false;
+    SetLayeredWindowAttributes(backdrop.window, 0, 255, LWA_ALPHA);
+    // Square, without a border or a shadow of its own: the flyout has those.
+    DWORD square = 1; // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(backdrop.window, 33, &square, sizeof(square));
+    COLORREF noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(backdrop.window, 34, &noBorder, sizeof(noBorder));
+    DWMNCRENDERINGPOLICY policy = DWMNCRP_DISABLED;
+    DwmSetWindowAttribute(backdrop.window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    BOOL hostBackdrop = TRUE; // DWMWA_USE_HOSTBACKDROPBRUSH
+    DwmSetWindowAttribute(backdrop.window, 17, &hostBackdrop, sizeof(hostBackdrop));
+    try {
+        wuc::Compositor compositor = g_cornerBackdrop->compositor;
+        static const GUID interopId = {0x29E691FA, 0x4567, 0x4DCA,
+                                       {0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07}};
+        ICompositorDesktopInterop* interop = nullptr;
+        winrt::check_hresult(static_cast<IUnknown*>(winrt::get_abi(compositor))
+                                 ->QueryInterface(interopId, reinterpret_cast<void**>(&interop)));
+        HRESULT result = interop->CreateDesktopWindowTarget(
+            backdrop.window, FALSE, winrt::put_abi(backdrop.target));
+        interop->Release();
+        winrt::check_hresult(result);
+        backdrop.visual = compositor.CreateSpriteVisual();
+        backdrop.visual.Brush(compositor.CreateHostBackdropBrush());
+        backdrop.shape = compositor.CreateRoundedRectangleGeometry();
+        backdrop.visual.Clip(compositor.CreateGeometricClip(backdrop.shape));
+        backdrop.tintBrush = compositor.CreateColorBrush();
+        backdrop.tint = compositor.CreateSpriteVisual();
+        backdrop.tint.RelativeSizeAdjustment({1.0f, 1.0f});
+        backdrop.tint.Brush(backdrop.tintBrush);
+        backdrop.visual.Children().InsertAtTop(backdrop.tint);
+        backdrop.target.Root(backdrop.visual);
+    } catch (...) {
+        DestroyCornerBackdrop(backdrop);
+        return false;
+    }
+    return true;
+}
+
+void ApplyWindowFrame(HWND hWnd);
+void ApplyTransparencyStyle(HWND hWnd);
+
+// Without the blur for larger corners, the corners stop at 8 pixels, and
+// Windows blurs the flyout again.
+void FailCornerBackdrop(HWND flyout) {
+    Wh_Log(L"WirelessQuickSettings: blur for large corners unavailable; corners stop at 8 pixels");
+    g_cornerBackdropFailed = true;
+    ApplyTransparencyStyle(flyout);
+    ApplyWindowFrame(flyout);
+    InvalidateRect(flyout, nullptr, FALSE);
+}
+
+// The backdrop, made the first time the flyout needs one. Null when there is
+// none, nor should be.
+CornerBackdrop* FlyoutCornerBackdrop(HWND flyout) {
+    if (!g_cornerBackdrop) {
+        if (!UsesCornerBackdrop() || !IsWindowVisible(flyout)) return nullptr;
+        if (!EnsureCompositor()) {
+            FailCornerBackdrop(flyout);
+            return nullptr;
+        }
+    }
+    return &g_cornerBackdrop->flyout;
+}
+
+// Puts the blur right below `flyout`, whose window shows `bounds` on screen.
+// Those are the part of the whole flyout, `size` large, that starts at
+// `origin` within it: a flyout sliding in from the taskbar shows only part.
+void PlaceCornerBackdrop(HWND flyout, const RECT& bounds, POINT origin, SIZE size,
+                         float opacity) {
+    CornerBackdrop* found = FlyoutCornerBackdrop(flyout);
+    if (!found) return;
+    CornerBackdrop& backdrop = *found;
+    if (!UsesCornerBackdrop() || !IsWindowVisible(flyout) || IsRectEmpty(&bounds)) {
+        HideCornerBackdrop();
+        return;
+    }
+    if (!backdrop.window && !CreateCornerBackdrop(backdrop)) {
+        FailCornerBackdrop(flyout);
+        return;
+    }
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    try {
+        if (size.cx != backdrop.size.cx || size.cy != backdrop.size.cy ||
+            radius != backdrop.radius) {
+            winrt::Windows::Foundation::Numerics::float2 extent{
+                static_cast<float>(size.cx), static_cast<float>(size.cy)};
+            backdrop.visual.Size(extent);
+            backdrop.shape.Size(extent);
+            backdrop.shape.CornerRadius({radius, radius});
+            backdrop.size = size;
+            backdrop.radius = radius;
+        }
+        if (origin.x != backdrop.origin.x || origin.y != backdrop.origin.y) {
+            backdrop.visual.Offset({static_cast<float>(-origin.x),
+                                    static_cast<float>(-origin.y), 0.0f});
+            backdrop.origin = origin;
+        }
+        if (opacity != backdrop.opacity) {
+            backdrop.visual.Opacity(opacity);
+            backdrop.opacity = opacity;
+        }
+        // Plain blur shows the blurred backdrop as it is. Frosted glass, like
+        // Acrylic, lays the theme's background over it too, so that a bright
+        // or busy background can't wash out the text. The flyout paints its
+        // own translucent background on top.
+        COLORREF tintColor = g_theme.background;
+        float tintAmount = g_settings.backgroundEffect == L"glass" ? 0.5f : 0.0f;
+        if (tintColor != backdrop.tintColor) {
+            backdrop.tintBrush.Color({255, GetRValue(tintColor), GetGValue(tintColor),
+                                      GetBValue(tintColor)});
+            backdrop.tintColor = tintColor;
+        }
+        if (tintAmount != backdrop.tintAmount) {
+            backdrop.tint.Opacity(tintAmount);
+            backdrop.tintAmount = tintAmount;
+        }
+    } catch (...) {
+    }
+    // Directly below the flyout, so that nothing comes between the two.
+    bool placed = IsWindowVisible(backdrop.window) && EqualRect(&bounds, &backdrop.bounds) &&
+                  GetWindow(flyout, GW_HWNDNEXT) == backdrop.window;
+    if (!placed) {
+        SetWindowPos(backdrop.window, flyout, bounds.left, bounds.top,
+                     bounds.right - bounds.left, bounds.bottom - bounds.top,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        backdrop.bounds = bounds;
+    }
+}
+
+// For the flyout shown whole, where its window is.
+void SyncCornerBackdrop(HWND flyout) {
+    RECT bounds{};
+    if (!GetWindowRect(flyout, &bounds)) {
+        HideCornerBackdrop();
+        return;
+    }
+    PlaceCornerBackdrop(flyout, bounds, {},
+                        {bounds.right - bounds.left, bounds.bottom - bounds.top}, 1.0f);
+}
+
+void FreeCornerBackdrop() {
+    if (!g_cornerBackdrop) return;
+    DestroyCornerBackdrop(g_cornerBackdrop->flyout);
+    g_cornerBackdrop->compositor = nullptr;
+    if (g_cornerBackdrop->queue) g_cornerBackdrop->queue->Release();
+    delete g_cornerBackdrop;
+    g_cornerBackdrop = nullptr;
+    UnregisterClassW(CORNER_BACKDROP_CLASS, GetModuleHandleW(nullptr));
+}
+
 void ApplyBackdropBlur(HWND hWnd) {
     using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(
         HWND, const WindowCompositionAttributeData*);
@@ -2401,7 +2994,8 @@ void ApplyBackdropBlur(HWND hWnd) {
             GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
     if (!setWindowCompositionAttribute) return;
 
-    bool blur = Translucent() && g_settings.backgroundEffect != L"none";
+    // A CornerBackdrop blurs the backdrop instead.
+    bool blur = BackdropBlurred() && !UsesCornerBackdrop();
     AccentPolicy policy{};
     WindowCompositionAttributeData data{19, &policy, sizeof(policy)};  // WCA_ACCENT_POLICY.
     if (blur && g_settings.backgroundEffect == L"glass") {
@@ -2420,22 +3014,28 @@ void ApplyBackdropBlur(HWND hWnd) {
     }
 }
 
+// Windows 11 rounds the window on request and outlines it with a thin border
+// unless told not to.
 void ApplyWindowFrame(HWND hWnd) {
-    DWORD corner = 2;  // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_ROUND.
+    // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND, DWMWCP_ROUNDSMALL or
+    // DWMWCP_ROUND.
+    int radius = WindowCornerRadius();
+    DWORD corner = radius == 0 ? 1 : radius == 4 ? 3 : 2;
     DwmSetWindowAttribute(hWnd, 33, &corner, sizeof(corner));
     // DWMWA_BORDER_COLOR: DWMWA_COLOR_DEFAULT or DWMWA_COLOR_NONE.
-    COLORREF color = g_settings.windowBorder ? 0xFFFFFFFF : 0xFFFFFFFE;
+    COLORREF color = g_settings.windowBorder && !DrawsOwnBorder() ? 0xFFFFFFFF : 0xFFFFFFFE;
     DwmSetWindowAttribute(hWnd, 34, &color, sizeof(color));
 }
 
 void ApplyTransparencyStyle(HWND hWnd) {
     LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    LONG_PTR next = Translucent() ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED;
+    LONG_PTR next = LayeredFlyout() ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED;
     if (style != next) {
         SetLastError(0);
         if (!SetWindowLongPtrW(hWnd, GWL_EXSTYLE, next) && GetLastError()) {
             g_transparencyFailed = true;
             Wh_Log(L"WirelessQuickSettings: could not enable background transparency");
+            ApplyWindowFrame(hWnd); // Windows draws the border again.
         }
         SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -2475,12 +3075,48 @@ bool ReadAccentShade(int index, COLORREF* color) {
     return true;
 }
 
+// The color of Start and the taskbar, while Windows shows the accent color on
+// them. Windows only offers that in dark mode, but the registry value can
+// outlast a switch to light mode, so check both.
+bool ReadTaskbarAccent(COLORREF* color) {
+    DWORD prevalence = 0, size = sizeof(prevalence);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"ColorPrevalence", RRF_RT_REG_DWORD, nullptr, &prevalence,
+                     &size) != ERROR_SUCCESS || !prevalence || TaskbarUsesLightTheme()) {
+        return false;
+    }
+    // ABGR, so the low three bytes are a COLORREF. It is the palette's
+    // darker shade at index 4.
+    DWORD value = 0;
+    size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                     L"StartColorMenu", RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) == ERROR_SUCCESS) {
+        *color = value & 0x00FFFFFF;
+        return true;
+    }
+    return ReadAccentShade(4, color);
+}
+
+int ColorLuma(COLORREF color) {
+    return (GetRValue(color) * 299 + GetGValue(color) * 587 + GetBValue(color) * 114) / 1000;
+}
+
 void ClearTextCache();
+COLORREF MixColor(COLORREF from, COLORREF to, float amount);
 
 void UpdateTheme() {
     ClearTextCache();
-    bool light = g_settings.theme == L"light" ||
-                 (g_settings.theme == L"system" && WindowsUsesLightTheme());
+    COLORREF taskbar = 0;
+    bool accentBackground = g_settings.accentBackground && ReadTaskbarAccent(&taskbar);
+    // On the accent color, the theme follows its brightness so the text stays
+    // readable, the way the taskbar's own text does.
+    bool light = accentBackground
+        ? ColorLuma(taskbar) > 140
+        : g_settings.theme == L"light" ||
+          (g_settings.theme == L"system" && WindowsUsesLightTheme());
     g_lightTheme = light;
 
     DWORD colorization = 0;
@@ -2490,17 +3126,31 @@ void UpdateTheme() {
         accent = RGB((colorization >> 16) & 0xFF, (colorization >> 8) & 0xFF,
                      colorization & 0xFF);
     }
-    ReadAccentShade(light ? 4 : 1, &accent);
-    int luma = (GetRValue(accent) * 299 + GetGValue(accent) * 587 +
-                GetBValue(accent) * 114) / 1000;
-    COLORREF accentText = luma > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255);
+    // Windows 10 controls use the base accent color in both themes.
+    ReadAccentShade(g_settings.windows10Style ? 3 : light ? 4 : 1, &accent);
+    COLORREF accentText = ColorLuma(accent) > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255);
 
-    if (light) {
+    if (g_settings.windows10Style) {
+        // The neutral grays of the Windows 10 flyouts.
+        if (light) {
+            g_theme = {RGB(230, 230, 230), RGB(242, 242, 242), RGB(0, 0, 0),
+                       RGB(95, 95, 95), accent, accentText, RGB(196, 43, 28)};
+        } else {
+            g_theme = {RGB(31, 31, 31), RGB(43, 43, 43), RGB(255, 255, 255),
+                       RGB(170, 170, 170), accent, accentText, RGB(255, 153, 164)};
+        }
+    } else if (light) {
         g_theme = {RGB(247, 248, 250), RGB(255, 255, 255), RGB(27, 31, 38),
                    RGB(98, 105, 117), accent, accentText, RGB(196, 43, 28)};
     } else {
         g_theme = {RGB(27, 29, 34), RGB(38, 41, 48), RGB(242, 244, 248),
                    RGB(159, 168, 183), accent, accentText, RGB(255, 153, 164)};
+    }
+    if (accentBackground) {
+        // The panels stand out from the background by about as much as the
+        // theme's own gray ones do.
+        g_theme.background = taskbar;
+        g_theme.panel = MixColor(taskbar, RGB(255, 255, 255), light ? 0.4f : 0.07f);
     }
 }
 
@@ -2531,7 +3181,7 @@ Gdiplus::Font* CreateTypographyFont(PCWSTR preferredFamily, float pixels) {
     font = new Gdiplus::Font(L"Segoe UI", pixels, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
     if (font->GetLastStatus() == Gdiplus::Ok) return font;
     delete font;
-    return nullptr; // DrawLabel retains a GDI fallback.
+    return nullptr; // DrawLabel falls back to GDI.
 }
 
 int CALLBACK FontFound(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM found) {
@@ -2563,9 +3213,12 @@ void CreateFonts(HWND hWnd) {
 
     // Windows 10 does not come with the Windows 11 icon font. Its own has the
     // same icons at the same code points.
-    g_symbolFace = FontInstalled(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons"
-                                                        : L"Segoe MDL2 Assets";
-    bool variableText = FontInstalled(L"Segoe UI Variable Text");
+    // The Windows 10 style uses that font, and Segoe UI, on Windows 11 too.
+    bool windows10 = g_settings.windows10Style;
+    g_symbolFace = !windows10 && FontInstalled(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons"
+                                                                      : L"Segoe MDL2 Assets";
+    bool variableText = !windows10 && FontInstalled(L"Segoe UI Variable Text");
+    PCWSTR textFamily = windows10 ? L"Segoe UI" : L"Segoe UI Variable Text";
     g_titleFont = CreateUiFont(MulDiv(15, g_dpi, 72), FW_SEMIBOLD, L"Segoe UI");
     g_bodyFont = CreateUiFont(MulDiv(10, g_dpi, 72), FW_NORMAL, L"Segoe UI");
     g_smallFont = CreateUiFont(MulDiv(9, g_dpi, 72), FW_NORMAL, L"Segoe UI");
@@ -2579,13 +3232,13 @@ void CreateFonts(HWND hWnd) {
     if (g_gdiplusToken) {
         float density = g_dpi / 96.0f;
         g_titleTypography = CreateTypographyFont(L"Segoe UI Semibold", 20.0f * density);
-        g_bodyTypography = CreateTypographyFont(L"Segoe UI Variable Text", 14.0f * density);
-        g_smallTypography = CreateTypographyFont(L"Segoe UI Variable Text", 12.0f * density);
+        g_bodyTypography = CreateTypographyFont(textFamily, 14.0f * density);
+        g_smallTypography = CreateTypographyFont(textFamily, 12.0f * density);
     }
 }
 
 // ---------------------------------------------------------------------------
-// Drawing primitives, after the mixer.
+// Drawing primitives.
 
 COLORREF MixColor(COLORREF from, COLORREF to, float amount) {
     amount = Clamp01(amount);
@@ -2600,8 +3253,8 @@ COLORREF IconColor() {
                         : g_theme.secondaryText;
 }
 
-// Share of the text color laid over a hovered surface. It grows stronger as
-// the background opacity drops, or a highlight would all but disappear.
+// Share of the text color laid over a hovered surface. It increases as the
+// background opacity drops, so the highlight stays visible.
 float HoverStrength() {
     float opacity = Translucent() ? g_settings.backgroundOpacity / 100.0f : 1.0f;
     float opaque = g_lightTheme ? 0.055f : 0.05f;
@@ -2643,6 +3296,10 @@ void AddRoundedRect(Gdiplus::GraphicsPath& path, const RECT& rect, float radius,
     float w = static_cast<float>(rect.right - rect.left);
     float h = static_cast<float>(rect.bottom - rect.top);
     float d = std::min({radius * 2.0f, w, h});
+    if (d <= 0.0f) {
+        path.AddRectangle(Gdiplus::RectF(x, y, w, h));
+        return;
+    }
     if (roundLeft) path.AddArc(x, y, d, d, 180.0f, 90.0f);
     else path.AddLine(x, y, x, y);
     if (roundRight) {
@@ -2660,6 +3317,10 @@ void AddRoundedRect(Gdiplus::GraphicsPath& path, const RECT& rect, float radius,
 void FillRounded(HDC dc, const RECT& rect, int radius, COLORREF color,
                  bool roundLeft = true, bool roundRight = true, BYTE alpha = 255) {
     if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    if (radius <= 0 && alpha == 255) {
+        FillSolidRect(dc, rect, color);
+        return;
+    }
     if (g_gdiplusToken) {
         Gdiplus::Graphics graphics(dc);
         if (graphics.GetLastStatus() == Gdiplus::Ok) {
@@ -2675,7 +3336,8 @@ void FillRounded(HDC dc, const RECT& rect, int radius, COLORREF color,
     DrawRoundedRect(dc, rect, radius * 2, color);
 }
 
-void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float width) {
+void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float width,
+                   bool roundLeft = true, bool roundRight = true, BYTE alpha = 255) {
     if (!g_gdiplusToken) return;
     Gdiplus::Graphics graphics(dc);
     if (graphics.GetLastStatus() != Gdiplus::Ok) return;
@@ -2685,15 +3347,42 @@ void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float w
     int inset = static_cast<int>(width / 2.0f + 0.5f);
     InflateRect(&inner, -inset, -inset);
     Gdiplus::GraphicsPath path;
-    AddRoundedRect(path, inner, static_cast<float>(radius), true, true);
-    Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(color), GetGValue(color), GetBValue(color)),
+    AddRoundedRect(path, inner, static_cast<float>(radius), roundLeft, roundRight);
+    Gdiplus::Pen pen(Gdiplus::Color(alpha, GetRValue(color), GetGValue(color), GetBValue(color)),
                      width);
     graphics.DrawPath(&pen, &path);
+}
+
+// Windows 10 buttons, tiles and checkboxes get a 2-pixel border, 40% of the
+// text color, while the pointer is on them, and lose it again while pressed.
+void DrawHoverBorder(HDC dc, const RECT& rect, int radius, float hover, bool pressed,
+                     bool roundLeft = true, bool roundRight = true) {
+    if (!g_settings.windows10Style || hover <= 0.0f || pressed || IsRectEmpty(&rect)) return;
+    StrokeRounded(dc, rect, radius, MixColor(g_theme.background, g_theme.text, 0.4f),
+                  std::max(1.0f, 2.0f * g_dpi / 96.0f), roundLeft, roundRight,
+                  static_cast<BYTE>(255.0f * Clamp01(hover)));
 }
 
 void DrawSurface(HDC dc, const RECT& rect, int radius, COLORREF color, float highlight = 0.0f,
                  bool roundLeft = true, bool roundRight = true) {
     FillRounded(dc, rect, radius, SurfaceColor(color, highlight), roundLeft, roundRight);
+}
+
+// The background of a window drawn with per-pixel transparency, over the
+// matte, with its corners. Larger corners than Windows draws are smoothed,
+// and get a border like the one Windows draws: Fluent's surface stroke, a
+// 40% overlay of a mid gray. It is as translucent as the background.
+void DrawWindowSurface(HDC dc, const RECT& client) {
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    RECT surface = client;
+    if (DrawsOwnBorder()) {
+        FillRounded(dc, client, static_cast<int>(std::lround(radius)),
+                    SurfaceColor(MixColor(g_theme.background, RGB(117, 117, 117), 0.4f), 0.0f));
+        InflateRect(&surface, -1, -1);
+        radius -= 1.0f;
+    }
+    FillRounded(dc, surface, static_cast<int>(std::lround(radius)),
+                SurfaceColor(g_theme.background, 0.0f));
 }
 
 struct CachedLabel {
@@ -2858,6 +3547,8 @@ float EaseTowards(float current, float target, float speed) {
 // The animated hover amount of one element, from 0 to 1. Updated once per
 // frame, on the first of the two transparency passes.
 float HoverAmount(const std::wstring& id, bool hovered) {
+    // Windows 10 switches hover on and off at once.
+    if (g_settings.windows10Style) return hovered ? 1.0f : 0.0f;
     float& amount = g_hoverAmounts[id];
     if (g_paintMatte != 1) {
         float target = hovered ? 1.0f : 0.0f;
@@ -2894,8 +3585,33 @@ int VisibleRows() {
     return std::max(1, std::min(g_settings.maxVisibleItems, g_availableRows));
 }
 
+// The margin around the tiles and the rows. Compact mode keeps it tight.
+int Edge() {
+    return Scale(IsCompact() ? 6 : 12);
+}
+
 int HeaderHeight() {
-    return Scale(IsCompact() ? 12 : 56);
+    return Scale(IsCompact() ? 6 : 44);
+}
+
+int TileHeight() {
+    return Scale(IsCompact() ? 52 : 62);
+}
+
+int TileGap() {
+    return Scale(IsCompact() ? 6 : 8);
+}
+
+// Below the list: the settings link, or in compact mode, a margin that leaves
+// as much room under the last row as beside it, with the 2 a row ends short.
+// The space under the list. Windows 10 rows run edge to edge, so its list
+// reaches the bottom, or the footer, with none.
+int ListGap() {
+    return g_settings.windows10Style ? 0 : Scale(4);
+}
+
+int FooterHeight() {
+    return IsCompact() ? ListGap() : ListGap() + Scale(44);
 }
 
 int ExpandedHeight(const std::wstring& key) {
@@ -2911,15 +3627,15 @@ int SectionGap() {
     return Scale(IsCompact() ? 2 : 4);
 }
 
-// A heading and the rows asked for.
+// The height of a heading and the chosen number of rows.
 int ListHeight() {
     return SectionHeight() + SectionGap() + VisibleRows() * RowHeight();
 }
 
-// Rows that fit on screen, next to the rest of the flyout.
+// How many rows fit on screen with the rest of the flyout.
 int RowsForHeight(int available) {
-    int fixed = HeaderHeight() + Scale(IsCompact() ? 58 : 70) + SectionHeight() + SectionGap() +
-                Scale(IsCompact() ? 4 : 8) + Scale(IsCompact() ? 44 : 52);
+    int fixed = HeaderHeight() + TileHeight() + TileGap() + SectionHeight() + SectionGap() +
+                FooterHeight();
     return ClampInt((available - fixed) / RowHeight(), 1, 12);
 }
 
@@ -2937,8 +3653,10 @@ bool HandledByWindows(const WifiNetwork& network) {
 }
 
 void LayoutExpansion(RowLayout& row, const std::wstring& key, int top) {
-    int left = row.rect.left + Scale(16);
-    int right = row.rect.right - Scale(12);
+    // From the flyout's margin, so full-width Windows 10 rows move nothing.
+    // The buttons line up with the ones on the rows.
+    int left = Edge() + Scale(16);
+    int right = PopupWidth() - Edge() - Scale(8);
     int buttonHeight = Scale(IsCompact() ? 28 : 32);
     int buttonWidth = Scale(IsCompact() ? 96 : 112);
     int gap = Scale(8);
@@ -2951,6 +3669,13 @@ void LayoutExpansion(RowLayout& row, const std::wstring& key, int top) {
     };
     int buttonTop = top + (Scale(IsCompact() ? 42 : 46) - buttonHeight) / 2 - Scale(2);
 
+    if (Connecting(key) && !(Asking() && g_prompt.key == key)) {
+        buttons(buttonTop, false);
+        row.secondary = row.primary;
+        row.primary = {};
+        row.secondaryText = L"Cancel";
+        return;
+    }
     if (g_page == Page::Wifi) {
         const WifiNetwork* network = FindNetwork(key);
         if (!network) return;
@@ -3026,8 +3751,8 @@ void LayoutExpansion(RowLayout& row, const std::wstring& key, int top) {
     }
 }
 
-// How wide DrawLabel draws the text in the body font, for highlights that fit
-// a label. Measured the way it draws it, with GDI+ where it can.
+// The width of the text as DrawLabel draws it in the body font, for highlights
+// that fit a label. Measured with GDI+ where possible, as DrawLabel does.
 int BodyTextWidth(const std::wstring& text) {
     HDC dc = GetDC(nullptr);
     if (!dc) return 0;
@@ -3057,13 +3782,18 @@ int BodyTextWidth(const std::wstring& text) {
     return width;
 }
 
+bool WifiBlocked() {
+    return g_page == Page::Wifi && g_state.wifi == RadioStatus::On && g_state.wifiBlocked;
+}
+
 PCWSTR SettingsLinkText() {
+    if (WifiBlocked()) return L"Location settings";
     return g_page == Page::Wifi ? L"More Wi-Fi settings" : L"More Bluetooth settings";
 }
 
-// What the button on a collapsed row does: connect or disconnect it, where
-// the flyout can.
+// The text of the button on a collapsed row. Empty if it has none.
 std::wstring QuickActionText(const std::wstring& key) {
+    if (Connecting(key)) return L"Cancel";
     bool connected;
     if (g_page == Page::Wifi) {
         const WifiNetwork* network = FindNetwork(key);
@@ -3078,8 +3808,8 @@ std::wstring QuickActionText(const std::wstring& key) {
     return connected ? L"Disconnect" : L"Connect";
 }
 
-// Moves what is in the list to where it is scrolled to. Its rows were laid out
-// from the top of the list, down to contentEnd.
+// Moves the list's contents to the scroll position. The rows were laid out
+// from the top of the list down to contentEnd.
 void ScrollLayout(Layout& layout, const std::vector<std::wstring>& keys, int contentEnd) {
     const RECT& list = layout.list;
     int view = list.bottom - list.top;
@@ -3103,6 +3833,7 @@ void ScrollLayout(Layout& layout, const std::vector<std::wstring>& keys, int con
                        &layout.message}) {
         OffsetRect(rect, 0, dy);
     }
+    if (IsCompact()) OffsetRect(&layout.settings, 0, dy);
     for (auto& row : layout.rows) {
         for (RECT* rect : {&row.rect, &row.icon, &row.name, &row.status, &row.quick, &row.note,
                            &row.checkbox, &row.checkboxLabel, &row.edit, &row.primary,
@@ -3111,8 +3842,9 @@ void ScrollLayout(Layout& layout, const std::vector<std::wstring>& keys, int con
         }
     }
     if (layout.scrollMax > 0) {
-        // In the gutter right of the rows, so showing it moves nothing.
-        layout.scrollTrack = {list.right - Scale(11), list.top, list.right, list.bottom};
+        // To the right of the rows, so showing it moves nothing.
+        layout.scrollTrack = {list.right - Scale(IsCompact() ? 8 : 11), list.top, list.right,
+                              list.bottom};
         int thumb = std::max(Scale(24), MulDiv(view, view, content));
         int top = list.top + MulDiv(view - thumb, g_scrollY, layout.scrollMax);
         layout.scrollThumb = {layout.scrollTrack.left, top, layout.scrollTrack.right, top + thumb};
@@ -3128,24 +3860,25 @@ Layout BuildLayout() {
 
     // Compact mode has no title, and its close button goes next to the tiles.
     if (!compact) {
-        layout.title = {Scale(24), Scale(13), width - Scale(60), Scale(43)};
+        layout.title = {Scale(16), Scale(7), width - Scale(60), Scale(35)};
         if (g_settings.closeButton) {
-            layout.close = {width - Scale(52), Scale(12), width - Scale(20), Scale(44)};
+            layout.close = {width - Scale(52), Scale(6), width - Scale(20), Scale(38)};
         }
     }
     y = HeaderHeight();
 
-    int tileHeight = Scale(compact ? 52 : 62);
-    int tilesRight = width - Scale(12);
+    int edge = Edge();
+    int tileHeight = TileHeight();
+    int tilesRight = width - edge;
     if (compact && g_settings.closeButton) {
         int closeWidth = Scale(28), closeHeight = Scale(32);
         int top = y + (tileHeight - closeHeight) / 2;
-        layout.close = {width - Scale(6) - closeWidth, top, width - Scale(6), top + closeHeight};
+        layout.close = {width - edge - closeWidth, top, width - edge, top + closeHeight};
         tilesRight = layout.close.left - Scale(4);
     }
     int middle = width / 2;
-    int tilesMiddle = (Scale(12) + tilesRight) / 2;
-    layout.tiles[0] = {Scale(12), y, tilesMiddle - Scale(4), y + tileHeight};
+    int tilesMiddle = (edge + tilesRight) / 2;
+    layout.tiles[0] = {edge, y, tilesMiddle - Scale(4), y + tileHeight};
     layout.tiles[1] = {tilesMiddle + Scale(4), y, tilesRight, y + tileHeight};
     for (int i = 0; i < 2; ++i) {
         RECT tile = layout.tiles[i];
@@ -3153,24 +3886,32 @@ Layout BuildLayout() {
         layout.toggles[i] = {tile.left, tile.top, tile.right - chevron, tile.bottom};
         layout.chevrons[i] = {tile.right - chevron, tile.top, tile.right, tile.bottom};
     }
-    y += tileHeight + Scale(compact ? 6 : 8);
+    y += tileHeight + TileGap();
 
     layout.list = {0, y, width, y + ListHeight()};
     int sectionHeight = SectionHeight();
+    // Text and buttons line up with the row icons and the row buttons.
+    int inset = compact ? Scale(16) : Scale(24);
+    int buttonsRight = width - (compact ? Scale(14) : Scale(20));
+    // In compact mode, the settings button replaces the footer. It goes on the
+    // first heading, left of the refresh button if that heading has one.
     auto heading = [&](RECT* rect, bool scan) {
-        *rect = {Scale(24), y, width - Scale(24), y + sectionHeight};
-        if (scan) {
-            layout.scan = {width - Scale(52), y + (sectionHeight - Scale(28)) / 2,
-                           width - Scale(20), y + (sectionHeight + Scale(28)) / 2};
+        *rect = {inset, y, width - inset, y + sectionHeight};
+        RECT button = {buttonsRight - Scale(32), y + (sectionHeight - Scale(28)) / 2,
+                       buttonsRight, y + (sectionHeight + Scale(28)) / 2};
+        if (scan) layout.scan = button;
+        if (compact && IsRectEmpty(&layout.settings)) {
+            if (scan) OffsetRect(&button, -(Scale(32) + Scale(4)), 0);
+            layout.settings = button;
         }
         y += sectionHeight + SectionGap();
     };
 
     std::vector<std::wstring> keys = ListKeys();
     int count = static_cast<int>(keys.size());
-    // The list has what is in use first: the connected network, with no
-    // heading, or the paired devices. What can be added follows under a
-    // heading of its own, which has the button that looks for more.
+    // What is in use comes first: the connected network, without a heading, or
+    // the paired devices. The rest follows under its own heading, which has
+    // the refresh button.
     bool wifiPage = g_page == Page::Wifi;
     bool splitList = RadioOn(wifiPage ? 0 : 1);
     int firstOther = count;
@@ -3190,7 +3931,7 @@ Layout BuildLayout() {
         heading(&layout.section, otherOnTop || wifiPage);
     }
     if (count == 0) {
-        layout.message = {Scale(24), y, width - Scale(24), layout.list.bottom};
+        layout.message = {inset, y, width - inset, layout.list.bottom};
         y = layout.message.bottom;
     }
     for (int i = 0; i < count; ++i) {
@@ -3202,17 +3943,22 @@ Layout BuildLayout() {
         row.item = i;
         row.expanded = keys[i] == g_expandedKey;
         int height = RowHeight() + (row.expanded ? ExpandedHeight(keys[i]) : 0);
-        row.rect = {Scale(12), y, width - Scale(12), y + height - Scale(2)};
+        // In the Windows 10 style, rows reach from edge to edge and touch, as
+        // in its lists.
+        int rowInset = g_settings.windows10Style ? 0 : edge;
+        int rowGap = g_settings.windows10Style ? 0 : Scale(2);
+        row.rect = {rowInset, y, width - rowInset, y + height - rowGap};
         int line = RowHeight();
         int iconSize = Scale(compact ? 32 : 36);
-        row.icon = {Scale(20), y + (line - iconSize) / 2, Scale(20) + iconSize,
+        int iconLeft = compact ? Scale(14) : Scale(20);
+        row.icon = {iconLeft, y + (line - iconSize) / 2, iconLeft + iconSize,
                     y + (line + iconSize) / 2};
         int textLeft = row.icon.right + Scale(compact ? 10 : 12);
         int nameHeight = Scale(compact ? 20 : 22);
         int statusHeight = Scale(compact ? 17 : 19);
         int textTop = y + (line - nameHeight - statusHeight) / 2 - Scale(1);
-        row.name = {textLeft, textTop, width - Scale(24), textTop + nameHeight};
-        row.status = {textLeft, textTop + nameHeight, width - Scale(24),
+        row.name = {textLeft, textTop, width - inset, textTop + nameHeight};
+        row.status = {textLeft, textTop + nameHeight, width - inset,
                       textTop + nameHeight + statusHeight};
         if (row.expanded) {
             LayoutExpansion(row, keys[i], y + line);
@@ -3223,15 +3969,15 @@ Layout BuildLayout() {
             int buttonWidth = Scale(compact ? 92 : 100);
             int buttonHeight = Scale(compact ? 28 : 30);
             int buttonTop = y + (line - buttonHeight) / 2;
-            row.quick = {width - Scale(20) - buttonWidth, buttonTop, width - Scale(20),
+            row.quick = {buttonsRight - buttonWidth, buttonTop, buttonsRight,
                          buttonTop + buttonHeight};
             row.name.right = row.status.right = row.quick.left - Scale(10);
         }
         layout.rows.push_back(std::move(row));
         y += height;
     }
-    // With nothing else around, its heading still follows what is in use.
-    // Compact mode says so on the heading's own line.
+    // The second heading shows even when there is nothing under it. Compact
+    // mode says so on the same line.
     if (splitList && firstOther == count && count > 0) {
         y += Scale(compact ? 4 : 6);
         heading(&layout.available, true);
@@ -3243,10 +3989,14 @@ Layout BuildLayout() {
     }
 
     ScrollLayout(layout, keys, y);
-    y = layout.list.bottom + Scale(compact ? 4 : 8);
+    if (compact) {
+        layout.height = layout.list.bottom + FooterHeight();
+        return layout;
+    }
+    y = layout.list.bottom + ListGap();
     layout.footerLine = {0, y, width, y + std::max(1, Scale(1))};
-    int footer = Scale(compact ? 44 : 52);
-    int linkHeight = Scale(compact ? 30 : 34);
+    int footer = Scale(44);
+    int linkHeight = Scale(34);
     int linkTop = y + (footer - linkHeight) / 2;
     // Each link's highlight fits its label, with the label's own padding.
     int padding = Scale(12) * 2 + Scale(2);
@@ -3266,7 +4016,7 @@ HitArea HitTest(const Layout& layout, POINT point) {
         if (in(layout.chevrons[i])) return {Hit::Chevron, i};
     }
     if (in(layout.scrollTrack)) return {Hit::ScrollBar};
-    // Only what shows of the list can be clicked.
+    // Only the visible part of the list can be clicked.
     bool inList = in(layout.list);
     if (inList && RadioOn(g_page == Page::Wifi ? 0 : 1) && in(layout.scan)) return {Hit::Scan};
     for (const auto& row : layout.rows) {
@@ -3284,7 +4034,7 @@ HitArea HitTest(const Layout& layout, POINT point) {
         if (in(row.quick)) return {Hit::Quick, row.item};
         return {Hit::Row, row.item};
     }
-    if (in(layout.settings)) return {Hit::Settings};
+    if ((inList || !IsCompact()) && in(layout.settings)) return {Hit::Settings};
     return {};
 }
 
@@ -3347,7 +4097,7 @@ void DrawTile(HDC dc, const Layout& layout, int tile) {
     bool on = status == RadioStatus::On;
     if (g_radioBusy[tile].active) on = g_radioBusy[tile].target;
     bool selected = (g_page == Page::Wifi) == wifi;
-    int radius = Scale(6);
+    int radius = SurfaceRadius(6);
     float toggleHover = HoverAmount(L"toggle" + std::to_wstring(tile),
                                     available && Hovered(Hit::Toggle, tile));
     float chevronHover = HoverAmount(L"chevron" + std::to_wstring(tile),
@@ -3379,8 +4129,8 @@ void DrawTile(HDC dc, const Layout& layout, int tile) {
         base = g_theme.accent;
         iconInk = text;
     } else if (!g_settings.accentTiles) {
-        // Transparent: the flyout's own background inside an outline. One
-        // that is on has an accent icon, outline and underline instead.
+        // An outline around the flyout's own background. A tile that is on has
+        // an accent-colored icon, outline and underline.
         DrawSurface(dc, toggle, radius, g_theme.background,
                     toggleHover + (Pressed(Hit::Toggle, tile) ? 1.0f : 0.0f), true, false);
         DrawSurface(dc, chevron, radius, g_theme.background,
@@ -3408,6 +4158,8 @@ void DrawTile(HDC dc, const Layout& layout, int tile) {
         base = g_theme.panel;
         iconInk = text;
     }
+    DrawHoverBorder(dc, toggle, radius, toggleHover, Pressed(Hit::Toggle, tile), true, false);
+    DrawHoverBorder(dc, chevron, radius, chevronHover, Pressed(Hit::Chevron, tile), false, true);
 
     bool compact = IsCompact();
     // Compact tiles keep the glyph's size but trim the space around it.
@@ -3459,7 +4211,7 @@ void DrawButton(HDC dc, const RECT& rect, const std::wstring& text, bool accent,
     float hover = HoverAmount(L"button" + std::to_wstring(static_cast<int>(kind)) + L":" +
                               std::to_wstring(item), enabled && Hovered(kind, item));
     bool pressed = enabled && Pressed(kind, item);
-    int radius = Scale(4);
+    int radius = SurfaceRadius(4);
     COLORREF ink;
     if (accent) {
         COLORREF hoverInk = g_lightTheme ? RGB(255, 255, 255) : RGB(0, 0, 0);
@@ -3472,12 +4224,13 @@ void DrawButton(HDC dc, const RECT& rect, const std::wstring& text, bool accent,
         DrawSurface(dc, rect, radius, g_theme.panel, 1.2f + hover - (pressed ? 0.6f : 0.0f));
         ink = enabled ? g_theme.text : g_theme.secondaryText;
     }
+    DrawHoverBorder(dc, rect, radius, hover, pressed);
     DrawLabel(dc, text, rect, g_bodyFont, ink, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 void DrawCheckbox(HDC dc, const RowLayout& row, bool checked) {
     float hover = HoverAmount(L"checkbox", Hovered(Hit::Checkbox, row.item));
-    int radius = Scale(4);
+    int radius = SurfaceRadius(4);
     if (checked) {
         COLORREF hoverInk = g_lightTheme ? RGB(255, 255, 255) : RGB(0, 0, 0);
         FillRounded(dc, row.checkbox, radius, MixColor(g_theme.accent, hoverInk, 0.1f * hover));
@@ -3487,15 +4240,16 @@ void DrawCheckbox(HDC dc, const RowLayout& row, bool checked) {
         StrokeRounded(dc, row.checkbox, radius, g_theme.secondaryText,
                       std::max(1.0f, g_dpi / 96.0f));
     }
+    DrawHoverBorder(dc, row.checkbox, radius, hover, Pressed(Hit::Checkbox, row.item));
     DrawLabel(dc, L"Connect automatically", row.checkboxLabel, g_bodyFont, g_theme.text,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
-// The entry box itself is a window over this; this is its frame.
+// The frame for the entry box, which is a separate window on top.
 void DrawEntryFrame(HDC dc, const RowLayout& row) {
     if (IsRectEmpty(&row.edit)) return;
-    FillRounded(dc, row.edit, Scale(4), g_lightTheme ? RGB(255, 255, 255) : RGB(31, 33, 38));
-    StrokeRounded(dc, row.edit, Scale(4), MixColor(g_theme.secondaryText, g_theme.panel, 0.45f),
+    FillRounded(dc, row.edit, SurfaceRadius(4), g_lightTheme ? RGB(255, 255, 255) : RGB(31, 33, 38));
+    StrokeRounded(dc, row.edit, SurfaceRadius(4), MixColor(g_theme.secondaryText, g_theme.panel, 0.45f),
                   std::max(1.0f, g_dpi / 96.0f));
     RECT underline = {row.edit.left + Scale(2), row.edit.bottom - Scale(2),
                       row.edit.right - Scale(2), row.edit.bottom};
@@ -3513,7 +4267,7 @@ COLORREF DrawRowBase(HDC dc, const RowLayout& row, const std::wstring& key) {
     float pressed = clickable && Pressed(Hit::Row, row.item) ? 0.6f : 0.0f;
     COLORREF base = row.expanded ? g_theme.panel : g_theme.background;
     float highlight = (row.expanded ? hover * 0.6f : hover) + pressed;
-    DrawSurface(dc, row.rect, Scale(8), base, highlight);
+    DrawSurface(dc, row.rect, SurfaceRadius(8), base, highlight);
     return SurfaceColor(base, highlight);
 }
 
@@ -3569,7 +4323,8 @@ void DrawNetworkRow(HDC dc, const RowLayout& row, const WifiNetwork& network) {
     DrawLabel(dc, status, row.status, g_smallFont, statusColor,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (pending) DrawRowProgress(dc, row);
-    DrawButton(dc, row.quick, row.quickText, false, Hit::Quick, row.item, !pending);
+    DrawButton(dc, row.quick, row.quickText, false, Hit::Quick, row.item,
+               !pending || pending->connect);
     if (!row.expanded) return;
 
     DrawEntryFrame(dc, row);
@@ -3615,11 +4370,11 @@ void DrawNearbyRow(HDC dc, const RowLayout& row, const PairedDevice& device) {
     DrawLabel(dc, status, row.status, g_smallFont, statusColor,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (pending) DrawRowProgress(dc, row);
-    // One device pairs at a time.
+    // Only one device can pair at a time.
     bool pairing = std::any_of(g_pending.begin(), g_pending.end(),
         [](const PendingAction& action) { return IsNearbyKey(action.key); });
     DrawButton(dc, row.quick, row.quickText, false, Hit::Quick, row.item,
-               !pairing && RadioOn(1));
+               pending || (!pairing && RadioOn(1)));
     if (!row.expanded) return;
     if (!IsRectEmpty(&row.note) && g_prompt.key == device.key) {
         DrawLabel(dc, g_prompt.pin, row.note, g_titleFont, g_theme.text,
@@ -3664,7 +4419,7 @@ void DrawDeviceRow(HDC dc, const RowLayout& row, const PairedDevice& device) {
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (pending) DrawRowProgress(dc, row);
     DrawButton(dc, row.quick, row.quickText, false, Hit::Quick, row.item,
-               !pending && RadioOn(1));
+               pending ? pending->connect : RadioOn(1));
     if (!row.expanded) return;
     if (!IsRectEmpty(&row.note)) {
         DrawLabel(dc, L"Connects by itself, or from Settings", row.note, g_smallFont,
@@ -3673,10 +4428,10 @@ void DrawDeviceRow(HDC dc, const RowLayout& row, const PairedDevice& device) {
     bool idle = !pending && RadioOn(1);
     DrawButton(dc, row.primary, row.primaryText, true, Hit::Primary, row.item, idle);
     DrawButton(dc, row.secondary, row.secondaryText, false, Hit::Secondary, row.item,
-               idle || row.secondaryText == L"Settings");
+               idle || row.secondaryText == L"Settings" || row.secondaryText == L"Cancel");
 }
 
-// While there is nothing to list under the second heading.
+// Shown when there is nothing to list under the second heading.
 std::wstring NothingAvailableMessage() {
     if (g_page == Page::Wifi) {
         if (g_scanSince) return L"Looking for networks\u2026";
@@ -3694,6 +4449,10 @@ std::wstring EmptyListMessage() {
         switch (g_state.wifi) {
             case RadioStatus::Missing: return L"No Wi-Fi adapter found.";
             case RadioStatus::On:
+                if (WifiBlocked()) {
+                    return L"Windows only shows Wi-Fi networks to apps that can use your "
+                           L"location. Turn on location access for desktop apps to see them.";
+                }
                 if (g_scanSince) return L"Looking for networks\u2026";
                 return WaitingForRefresh() ? L"Click refresh to look for networks."
                                            : L"No networks found.";
@@ -3714,8 +4473,9 @@ std::wstring EmptyListMessage() {
 void DrawFooterLink(HDC dc, const RECT& rect, const std::wstring& text, Hit kind,
                     UINT alignment) {
     float hover = HoverAmount(L"footer" + std::to_wstring(static_cast<int>(kind)), Hovered(kind));
-    DrawSurface(dc, rect, Scale(4), g_theme.background,
+    DrawSurface(dc, rect, SurfaceRadius(4), g_theme.background,
                 hover + (Pressed(kind) ? 0.6f : 0.0f));
+    DrawHoverBorder(dc, rect, SurfaceRadius(4), hover, Pressed(kind));
     RECT label = rect;
     InflateRect(&label, -Scale(12), 0);
     DrawLabel(dc, text, label, g_bodyFont, g_theme.text,
@@ -3725,7 +4485,7 @@ void DrawFooterLink(HDC dc, const RECT& rect, const std::wstring& text, Hit kind
 void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
-        DrawSurface(dc, client, Scale(8), g_theme.background);
+        DrawWindowSurface(dc, client);
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
@@ -3736,8 +4496,9 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
     }
     if (!IsRectEmpty(&layout.close)) {
         float closeHover = HoverAmount(L"close", Hovered(Hit::Close));
-        DrawSurface(dc, layout.close, Scale(4), g_theme.background,
+        DrawSurface(dc, layout.close, SurfaceRadius(4), g_theme.background,
                     closeHover + (Pressed(Hit::Close) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.close, SurfaceRadius(4), closeHover, Pressed(Hit::Close));
         DrawGlyph(dc, L"\uE8BB", layout.close, IconColor());
     }
 
@@ -3774,15 +4535,25 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
             status = WaitingForRefresh() ? L"Refresh" : L"No devices found";
         }
         if (!status.empty()) {
-            RECT text = {Scale(24), layout.scan.top, layout.scan.left - Scale(4),
+            int right = layout.scan.left;
+            if (IsCompact() && !IsRectEmpty(&layout.settings)) right = layout.settings.left;
+            RECT text = {layout.section.left, layout.scan.top, right - Scale(4),
                          layout.scan.bottom};
             DrawLabel(dc, status, text, g_smallFont, g_theme.secondaryText,
                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
         float hover = HoverAmount(L"scan", Hovered(Hit::Scan));
-        DrawSurface(dc, layout.scan, Scale(4), g_theme.background,
+        DrawSurface(dc, layout.scan, SurfaceRadius(4), g_theme.background,
                     hover + (Pressed(Hit::Scan) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.scan, SurfaceRadius(4), hover, Pressed(Hit::Scan));
         DrawGlyph(dc, L"\uE72C", layout.scan, IconColor());
+    }
+    if (IsCompact() && !IsRectEmpty(&layout.settings)) {
+        float hover = HoverAmount(L"settings", Hovered(Hit::Settings));
+        DrawSurface(dc, layout.settings, SurfaceRadius(4), g_theme.background,
+                    hover + (Pressed(Hit::Settings) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.settings, SurfaceRadius(4), hover, Pressed(Hit::Settings));
+        DrawGlyph(dc, L"\uE713", layout.settings, IconColor());
     }
 
     if (!IsRectEmpty(&layout.message)) {
@@ -3814,12 +4585,13 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
                                                   held ? 0.1f : 0.35f));
     }
 
+    if (IsCompact()) return;
     FillSolidRect(dc, layout.footerLine, SurfaceColor(g_theme.background, 2.0f));
     DrawFooterLink(dc, layout.settings, SettingsLinkText(), Hit::Settings, DT_LEFT);
 }
 
 // ---------------------------------------------------------------------------
-// Painting and flyout motion, after the mixer.
+// Painting and flyout motion.
 
 struct PixelBuffer {
     HDC dc = nullptr;
@@ -3890,7 +4662,7 @@ void SetPaintTimer(HWND hWnd, UINT interval) {
 void UpdatePaintTimer(HWND hWnd) {
     if (!IsWindowVisible(hWnd)) return;
     bool moving = g_openTime || g_closeTime;
-    // Progress bars run without animations too, more slowly.
+    // Progress bars also run with animations off, but more slowly.
     bool busy = g_frameAnimating;
     SetPaintTimer(hWnd, moving || (busy && g_motionEnabled) ? 16 : busy ? 100 : 0);
 }
@@ -3909,8 +4681,8 @@ ULONGLONG AnimationClock() {
 }
 
 // Call after presenting a frame. While something moves, wait for the
-// compositor to show this frame and then ask for the next one, so frames
-// follow the display's refresh rate rather than the coarse timer.
+// compositor to show this frame and then ask for the next one. The timer is
+// too coarse to follow the display's refresh rate.
 void PaceAnimation(HWND hWnd) {
     if (g_openWarmup) {
         // The first frame after opening is slow, and was presented fully
@@ -3939,20 +4711,26 @@ float EntranceEase(float progress) {
 
 struct FlyoutFrame {
     float offset; // Distance from the resting place, towards the taskbar.
+    float opacity;
     bool finished;
 };
 
-// Windows 11 taskbar flyouts slide all the way out from the taskbar's edge
-// and back again, without fading.
+// The taskbar flyouts of Windows 11 slide all the way out from the taskbar's
+// edge and back again, without fading. Those of Windows 10 fade in while they
+// slide a short distance, and close without an animation (see HideFlyout).
 FlyoutFrame FlyoutFrameAt(ULONGLONG now) {
     bool closing = g_closeTime != 0;
+    bool windows10 = g_settings.windows10Style;
     ULONGLONG start = closing ? g_closeTime : g_openTime;
     float offset = closing ? static_cast<float>(g_slideTravel) : 0.0f;
-    if (!start || !g_motionEnabled) return {offset, true};
-    float duration = closing ? 167000.0f : 250000.0f;
+    if (!start || !g_motionEnabled) return {offset, 1.0f, true};
+    float duration = closing ? 167000.0f : windows10 ? 370000.0f : 250000.0f;
     float progress = now > start ? Clamp01(static_cast<float>(now - start) / duration) : 0.0f;
-    float eased = closing ? 1.0f - EntranceEase(1.0f - progress) : EntranceEase(progress);
-    return {g_slideStart + (offset - g_slideStart) * eased, progress >= 1.0f};
+    float eased = closing ? 1.0f - EntranceEase(1.0f - progress)
+        : windows10 ? 1.0f - std::pow(1.0f - progress, 5.0f)
+        : EntranceEase(progress);
+    return {g_slideStart + (offset - g_slideStart) * eased,
+            g_fadeStart + (1.0f - g_fadeStart) * eased, progress >= 1.0f};
 }
 
 // The part of the flyout that shows when it is `offset` pixels away from its
@@ -3973,6 +4751,7 @@ POINT PlaceFlyoutFrame(HWND hWnd, const FlyoutFrame& frame) {
     SetWindowPos(hWnd, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
                  bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
     g_slideOffset = frame.offset;
+    g_fadeOpacity = frame.opacity;
     return origin;
 }
 
@@ -3989,6 +4768,7 @@ void SettleFlyout(HWND hWnd) {
     g_openTime = 0;
     g_openWarmup = false;
     g_slideOffset = 0.0f;
+    g_fadeOpacity = 1.0f;
     RestFlyoutWindow(hWnd);
     PositionEntry(hWnd);
     InvalidateRect(hWnd, nullptr, FALSE);
@@ -4063,25 +4843,30 @@ bool PaintTransparentFlyout(HWND window, const RECT& client, ULONGLONG now, bool
     SIZE size{client.right, client.bottom};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!g_openTime && !g_closeTime) {
-        return UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc, &origin, 0,
-                                   &blend, ULW_ALPHA) != FALSE;
+        BOOL drawn = UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc,
+                                         &origin, 0, &blend, ULW_ALPHA);
+        SyncCornerBackdrop(window);
+        return drawn != FALSE;
     }
     FlyoutFrame frame = FlyoutFrameAt(now);
     RECT bounds = FlyoutBounds(frame.offset, &origin);
     POINT position{bounds.left, bounds.top};
     size = {bounds.right - bounds.left, bounds.bottom - bounds.top};
     // The first frame after opening stays invisible; see PaceAnimation.
-    blend.SourceConstantAlpha = g_openWarmup ? 0 : 255;
+    blend.SourceConstantAlpha = g_openWarmup ? 0 : static_cast<BYTE>(255.0f * Clamp01(frame.opacity));
     BOOL result = UpdateLayeredWindow(window, nullptr, &position, &size, g_blackFrame.dc,
                                      &origin, 0, &blend, ULW_ALPHA);
+    PlaceCornerBackdrop(window, bounds, origin, {client.right, client.bottom},
+                        blend.SourceConstantAlpha / 255.0f);
     g_slideOffset = frame.offset;
+    g_fadeOpacity = frame.opacity;
     if (g_openTime && frame.finished && !g_openWarmup) SettleFlyout(window);
     return result != FALSE;
 }
 
 void HandlePointerMove(HWND hWnd, POINT point);
 
-// A step closer to where the list is scrolled to, once per frame.
+// Moves the list one step towards its scroll target. Called once per frame.
 void AdvanceListScroll(HWND hWnd) {
     if (g_scrollY == g_scrollTarget) return;
     if (std::lround(g_scrollExact) != g_scrollY) g_scrollExact = static_cast<float>(g_scrollY);
@@ -4106,9 +4891,9 @@ void PaintFlyout(HWND hWnd) {
         CompleteHide(hWnd);
         return;
     }
-    bool transparent = Translucent();
+    bool transparent = LayeredFlyout();
     if (transparent && g_closeTime && g_frameRenderTime && g_blackFrame.dc) {
-        // A closing flyout keeps the picture it has; moving it is nearly free.
+        // A closing flyout reuses its last frame, which is cheap to move.
         RECT content = FlyoutContentRect(hWnd);
         if (g_blackFrame.width == content.right && g_blackFrame.height == content.bottom &&
             PaintTransparentFlyout(hWnd, content, now, true)) {
@@ -4145,7 +4930,9 @@ void PaintFlyout(HWND hWnd) {
         Wh_Log(L"WirelessQuickSettings: transparent rendering failed, error %lu", GetLastError());
         g_transparencyFailed = true;
         ApplyTransparencyStyle(hWnd);
+        ApplyWindowFrame(hWnd);
     }
+    HideCornerBackdrop();
     g_paintMatte = -1;
     HDC dc = CreateCompatibleDC(windowDc);
     HBITMAP bitmap = CreateCompatibleBitmap(windowDc, client.right, client.bottom);
@@ -4189,9 +4976,9 @@ void PositionFlyout(HWND hWnd) {
     MONITORINFO info = {sizeof(info)};
     GetMonitorInfoW(monitor, &info);
 
-    // Windows 11 flyouts keep the same gap from the screen's edge as from
-    // the taskbar.
-    int gap = Scale(12);
+    // The taskbar flyouts of Windows 10 sit directly on the taskbar. Those of
+    // Windows 11 keep the same gap from the screen's edge as from the taskbar.
+    int gap = g_settings.windows10Style ? 0 : Scale(12);
     g_availableRows = RowsForHeight(info.rcWork.bottom - info.rcWork.top - 2 * gap);
     Layout layout = BuildLayout();
     int width = layout.width;
@@ -4213,8 +5000,11 @@ void PositionFlyout(HWND hWnd) {
     (g_slideFromAbove ? g_slideClip.top : g_slideClip.bottom) = edge;
     // Windows cannot round the corners of a window only a few pixels tall,
     // so a strip of the flyout stays put.
+    // A closed flyout is past that edge: all of it in the Windows 11 style, a
+    // short way in the Windows 10 style.
     int hidden = g_slideFromAbove ? y + height - edge : edge - y;
-    g_slideTravel = std::max(hidden - Scale(20), 0);
+    int travel = g_settings.windows10Style ? Scale(50) : hidden;
+    g_slideTravel = std::max(std::min(travel, hidden - Scale(20)), 0);
     if (g_openTime || g_closeTime) return;
 
     RECT current = {};
@@ -4243,7 +5033,8 @@ RECT EntryRect() {
     Layout layout = BuildLayout();
     for (const auto& row : layout.rows) {
         if (IsRectEmpty(&row.edit)) continue;
-        // It's a window, which the list can't cut off: scrolled partly out, it hides.
+        // The list can't clip a window, so hide it when it is scrolled partly
+        // out.
         bool shows = row.edit.top >= layout.list.top && row.edit.bottom <= layout.list.bottom;
         return shows ? row.edit : RECT{};
     }
@@ -4257,7 +5048,7 @@ void PositionEntry(HWND owner) {
         ShowWindow(g_entry, SW_HIDE);
         return;
     }
-    // Inside the frame drawn for it, clear of its border and underline.
+    // Inside its frame, clear of the border and underline.
     InflateRect(&rect, -Scale(8), -Scale(4));
     rect.bottom -= Scale(1);
     POINT origin{rect.left, rect.top};
@@ -4359,7 +5150,7 @@ void KeepNotificationsAway();
 void ResizeFlyout(HWND hWnd) {
     if (FlyoutOpen(hWnd) && !g_openTime) {
         PositionFlyout(hWnd);
-        KeepNotificationsAway(); // A taller flyout can reach one.
+        KeepNotificationsAway(); // A taller flyout can overlap one.
     }
     InvalidateRect(hWnd, nullptr, FALSE);
 }
@@ -4415,8 +5206,8 @@ struct ProfileDialog {
     GUID adapter;
 };
 
-// The Wireless Network Properties dialog stays open until it is closed, so
-// it gets a thread of its own.
+// The Wireless Network Properties dialog stays open until it is closed, so it
+// has its own thread.
 DWORD WINAPI ProfileDialogThread(LPVOID parameter) {
     std::unique_ptr<ProfileDialog> dialog(static_cast<ProfileDialog*>(parameter));
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -4473,9 +5264,9 @@ void RemoveDevice(HWND hWnd, const PairedDevice& device) {
     InvalidateRect(hWnd, nullptr, FALSE);
 }
 
-// Networks are scanned for while the Wi-Fi list shows, and devices nearby
-// looked for while the Bluetooth list does. Either can be turned off, and
-// then only the refresh button looks.
+// The Wi-Fi list scans for networks and the Bluetooth list searches for nearby
+// devices while open. Either can be turned off, and then only the refresh
+// button searches.
 void ScanNetworks(HWND hWnd) {
     g_scanSince = GetTickCount64();
     SetTimer(hWnd, TIMER_SCAN, 6000, nullptr);
@@ -4492,8 +5283,8 @@ void UpdateNearbySearch() {
     if (g_searchWanted.exchange(wanted) != wanted) WakeWorker(false);
 }
 
-// Opens the row of a device that asks something while it pairs, and closes
-// it again once it no longer does.
+// Opens the row of a device that asks something while pairing, and closes it
+// again afterwards.
 void ShowPrompt(HWND hWnd, PairingPrompt prompt) {
     if (prompt.key == g_prompt.key && prompt.kind == g_prompt.kind && prompt.pin == g_prompt.pin) {
         return;
@@ -4529,8 +5320,7 @@ void AnswerPrompt(HWND hWnd, bool accept, const std::wstring& pin = {}) {
     ResizeFlyout(hWnd);
 }
 
-// A pairing called off reports nothing back, so its row goes back to Pair
-// right away.
+// A canceled pairing reports nothing, so its row goes back to Pair right away.
 void CancelPairing(HWND hWnd) {
     g_pairCancel.store(true);
     if (Asking()) AnswerPrompt(hWnd, false);
@@ -4588,7 +5378,7 @@ void ToggleAirplaneMode(HWND hWnd) {
     Task task{TaskKind::SetAirplaneMode};
     task.on = on;
     QueueTask(std::move(task));
-    // Shown at once; the worker reads it back after the change.
+    // Show the change right away. The worker reads the state back afterwards.
     g_state.airplaneMode = on ? RadioStatus::On : RadioStatus::Off;
     InvalidateRect(hWnd, nullptr, FALSE);
 }
@@ -4624,6 +5414,9 @@ void ConnectNetwork(HWND hWnd, const WifiNetwork& network, const std::wstring& p
     task.autoConnect = g_autoConnect;
     QueueTask(std::move(task));
     SetPending(network.key, true);
+    for (const auto& other : g_state.networks) {
+        if (other.connected) g_pending.back().previous = other.key;
+    }
     DestroyEntry(hWnd, true);
     ResizeFlyout(hWnd);
 }
@@ -4637,6 +5430,22 @@ void DisconnectNetwork(HWND hWnd, const WifiNetwork& network) {
     InvalidateRect(hWnd, nullptr, FALSE);
 }
 
+std::wstring ReconnectValue(const std::wstring& key) {
+    return L"reconnect " + key;
+}
+
+bool Reconnects(const std::wstring& key) {
+    return Wh_GetIntValue(ReconnectValue(key).c_str(), 0) != 0;
+}
+
+void SetReconnects(const std::wstring& key, bool on) {
+    if (on) {
+        Wh_SetIntValue(ReconnectValue(key).c_str(), 1);
+    } else {
+        Wh_DeleteValue(ReconnectValue(key).c_str());
+    }
+}
+
 void SendDeviceCommand(HWND hWnd, const PairedDevice& device, bool connect) {
     if (FindPending(device.key) || !RadioOn(1)) return;
     if (!device.audio) {
@@ -4644,11 +5453,125 @@ void SendDeviceCommand(HWND hWnd, const PairedDevice& device, bool connect) {
         HideFlyout(hWnd);
         return;
     }
+    g_canceledDevices.erase(device.key);
+    g_reconnectDone.insert(device.key);
     Task task{connect ? TaskKind::ConnectDevice : TaskKind::DisconnectDevice};
     task.device = device;
     QueueTask(std::move(task));
     SetPending(device.key, connect);
     InvalidateRect(hWnd, nullptr, FALSE);
+}
+
+void CancelConnecting(HWND hWnd, const std::wstring& key) {
+    if (!Connecting(key)) return;
+    // Drop it if it has not started yet.
+    AcquireSRWLockExclusive(&g_sharedLock);
+    std::erase_if(g_tasks, [&](const Task& task) {
+        return task.network.key == key || task.device.key == key;
+    });
+    ReleaseSRWLockExclusive(&g_sharedLock);
+    if (IsNearbyKey(key)) {
+        CancelPairing(hWnd);
+        ResizeFlyout(hWnd);
+        return;
+    }
+    std::wstring previous = FindPending(key)->previous;
+    std::erase_if(g_pending, [&](const PendingAction& pending) { return pending.key == key; });
+    if (g_page == Page::Wifi) {
+        Task task{TaskKind::CancelNetwork};
+        if (const WifiNetwork* network = FindNetwork(key)) task.network = *network;
+        const WifiNetwork* back = FindNetwork(previous);
+        if (back && !back->profile.empty()) {
+            task.previousProfile = back->profile;
+            if (!back->connected) SetPending(previous, true);
+        }
+        QueueTask(std::move(task));
+    } else if (const PairedDevice* device = FindDevice(key)) {
+        Task task{TaskKind::DisconnectDevice};
+        task.device = *device;
+        QueueTask(std::move(task));
+        g_canceledDevices[key] = GetTickCount64();
+        g_reconnectDone.insert(key);
+    }
+    ResizeFlyout(hWnd);
+}
+
+// Devices set to connect automatically are tried for a minute after sign-in,
+// wakeup or Bluetooth turning on, because Windows can't tell when one is
+// nearby. A device is skipped until the next time once it has connected, or
+// once the user connects, disconnects or cancels it from the list.
+void StartReconnecting(HWND hWnd) {
+    g_reconnectChecks = RECONNECT_CHECKS;
+    g_reconnectDone.clear();
+    SetTimer(hWnd, TIMER_RECONNECT, RECONNECT_INTERVAL, nullptr);
+    WakeWorker(true);
+}
+
+void ReconnectDevices(HWND hWnd) {
+    if (--g_reconnectChecks <= 0) KillTimer(hWnd, TIMER_RECONNECT);
+    if (g_state.loaded && RadioOn(1)) {
+        for (const auto& device : g_state.devices) {
+            if (!device.audio || device.connected || FindPending(device.key) ||
+                g_reconnectDone.count(device.key) || !Reconnects(device.key)) {
+                continue;
+            }
+            Task task{TaskKind::ConnectDevice};
+            task.device = device;
+            QueueTask(std::move(task));
+            SetPending(device.key, true);
+            g_pending.back().automatic = true;
+        }
+    }
+    WakeWorker(true);
+    InvalidateRect(hWnd, nullptr, FALSE);
+}
+
+void TrackReconnecting(HWND hWnd, const ConnectivityState& previous) {
+    if (g_state.bluetooth == RadioStatus::On &&
+        (g_lastBluetooth == RadioStatus::Off || g_lastBluetooth == RadioStatus::Disabled)) {
+        StartReconnecting(hWnd);
+    }
+    if (g_state.bluetooth != RadioStatus::Missing) g_lastBluetooth = g_state.bluetooth;
+    for (const auto& device : g_state.devices) {
+        if (!device.connected) continue;
+        for (const auto& before : previous.devices) {
+            if (before.key == device.key && !before.connected) g_reconnectDone.insert(device.key);
+        }
+    }
+}
+
+// Windhawk starts the mod at sign-in, but also when the mod is turned on or
+// updated. The shell's age tells these apart.
+bool JustSignedIn() {
+    DWORD process = 0;
+    HWND shell = GetShellWindow();
+    if (!shell) return true; // The shell has not started yet.
+    GetWindowThreadProcessId(shell, &process);
+    HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process);
+    if (!handle) return false;
+    FILETIME created{}, unused, now;
+    BOOL known = GetProcessTimes(handle, &created, &unused, &unused, &unused);
+    CloseHandle(handle);
+    if (!known) return false;
+    GetSystemTimeAsFileTime(&now);
+    auto ticks = [](const FILETIME& time) {
+        return static_cast<ULONGLONG>(time.dwHighDateTime) << 32 | time.dwLowDateTime;
+    };
+    return ticks(now) < ticks(created) + 5ull * 60 * 10000000;
+}
+
+// Windows can't cancel connecting to a device. A device that connects soon
+// after a cancel is disconnected again.
+void DisconnectCanceledDevices(HWND hWnd) {
+    ULONGLONG now = GetTickCount64();
+    std::erase_if(g_canceledDevices, [&](const auto& canceled) {
+        return now - canceled.second > DEVICE_TIMEOUT;
+    });
+    for (const auto& device : g_state.devices) {
+        if (device.connected && g_canceledDevices.count(device.key)) {
+            SendDeviceCommand(hWnd, device, false);
+        }
+    }
 }
 
 void ActivateRow(HWND hWnd, int item, Hit kind) {
@@ -4674,6 +5597,13 @@ void ActivateRow(HWND hWnd, int item, Hit kind) {
     if (kind == Hit::Checkbox) {
         g_autoConnect = !g_autoConnect;
         InvalidateRect(hWnd, nullptr, FALSE);
+        return;
+    }
+    if (Connecting(key) && !(Asking() && g_prompt.key == key)) {
+        // The second click of a double click on Connect isn't meant for Cancel.
+        if (GetTickCount64() - FindPending(key)->since >= GetDoubleClickTime()) {
+            CancelConnecting(hWnd, key);
+        }
         return;
     }
     if (kind == Hit::Quick) {
@@ -4739,13 +5669,14 @@ void ActivateRow(HWND hWnd, int item, Hit kind) {
     if (kind == Hit::Secondary) SendDeviceCommand(hWnd, *device, false);
 }
 
-// The wheel and keys glide there, frame by frame.
+// The wheel and keys scroll smoothly over several frames.
 void ScrollList(HWND hWnd, int pixels) {
     g_scrollTarget = ClampInt(g_scrollTarget + pixels, 0, BuildLayout().scrollMax);
     InvalidateRect(hWnd, nullptr, FALSE);
 }
 
-// Keeps the same spot of the scroll bar's thumb under the pointer, right away.
+// Keeps the same spot of the scroll bar's thumb under the pointer, without
+// animation.
 void DragScrollBar(HWND hWnd, int pointerY) {
     Layout layout = BuildLayout();
     int room = (layout.list.bottom - layout.list.top) -
@@ -4757,7 +5688,8 @@ void DragScrollBar(HWND hWnd, int pointerY) {
     InvalidateRect(hWnd, nullptr, FALSE);
 }
 
-// Starts dragging the thumb. Pressed beside it, it comes to the pointer first.
+// Starts dragging the thumb. If the press is beside it, the thumb moves to the
+// pointer first.
 void PressScrollBar(HWND hWnd, int pointerY) {
     Layout layout = BuildLayout();
     const RECT& thumb = layout.scrollThumb;
@@ -4798,8 +5730,9 @@ void Activate(HWND hWnd, const HitArea& hit) {
             ActivateRow(hWnd, hit.item, hit.kind);
             break;
         case Hit::Settings:
-            OpenSystemPage(g_page == Page::Wifi ? L"ms-settings:network-wifi"
-                                                : L"ms-settings:bluetooth");
+            OpenSystemPage(WifiBlocked() ? L"ms-settings:privacy-location"
+                           : g_page == Page::Wifi ? L"ms-settings:network-wifi"
+                                                  : L"ms-settings:bluetooth");
             HideFlyout(hWnd);
             break;
         case Hit::ScrollBar:
@@ -4823,10 +5756,15 @@ void ShowItemMenu(HWND hWnd, int item, POINT screen) {
         }
         if (network->connected) {
             AppendMenuW(menu, MF_STRING | (idle ? 0 : MF_GRAYED), MENU_ITEM_DISCONNECT, L"Disconnect");
+        } else if (Connecting(key)) {
+            AppendMenuW(menu, MF_STRING, MENU_ITEM_CANCEL, L"Cancel");
         } else {
             AppendMenuW(menu, MF_STRING | (idle ? 0 : MF_GRAYED), MENU_ITEM_CONNECT, L"Connect");
         }
         if (!network->profile.empty()) {
+            AppendMenuW(menu, MF_STRING | (network->autoConnect ? 0 : MF_GRAYED) |
+                              (network->autoConnect.value_or(false) ? MF_CHECKED : 0),
+                        MENU_ITEM_AUTO_CONNECT, L"Connect automatically");
             AppendMenuW(menu, MF_STRING | (idle ? 0 : MF_GRAYED), MENU_ITEM_FORGET, L"Forget");
             AppendMenuW(menu, MF_STRING, MENU_ITEM_PROPERTIES, L"Properties");
         }
@@ -4841,16 +5779,24 @@ void ShowItemMenu(HWND hWnd, int item, POINT screen) {
         if (device->nearby) {
             bool pairing = std::any_of(g_pending.begin(), g_pending.end(),
                 [](const PendingAction& action) { return IsNearbyKey(action.key); });
-            AppendMenuW(menu, MF_STRING | (!pairing && RadioOn(1) ? 0 : MF_GRAYED),
-                        MENU_ITEM_PAIR, L"Pair");
+            if (Connecting(key)) {
+                AppendMenuW(menu, MF_STRING, MENU_ITEM_CANCEL, L"Cancel");
+            } else {
+                AppendMenuW(menu, MF_STRING | (!pairing && RadioOn(1) ? 0 : MF_GRAYED),
+                            MENU_ITEM_PAIR, L"Pair");
+            }
         } else {
             if (device->audio) {
                 UINT flags = MF_STRING | (idle && RadioOn(1) ? 0 : MF_GRAYED);
                 if (device->connected) {
                     AppendMenuW(menu, flags, MENU_ITEM_DISCONNECT, L"Disconnect");
+                } else if (Connecting(key)) {
+                    AppendMenuW(menu, MF_STRING, MENU_ITEM_CANCEL, L"Cancel");
                 } else {
                     AppendMenuW(menu, flags, MENU_ITEM_CONNECT, L"Connect");
                 }
+                AppendMenuW(menu, MF_STRING | (Reconnects(key) ? MF_CHECKED : 0),
+                            MENU_ITEM_AUTO_CONNECT, L"Connect automatically");
             }
             AppendMenuW(menu, MF_STRING | (idle ? 0 : MF_GRAYED), MENU_ITEM_REMOVE,
                         L"Remove device");
@@ -4876,6 +5822,10 @@ void ShowItemMenu(HWND hWnd, int item, POINT screen) {
         HideFlyout(hWnd);
         return;
     }
+    if (command == MENU_ITEM_CANCEL) {
+        CancelConnecting(hWnd, key);
+        return;
+    }
     if (g_page == Page::Wifi) {
         const WifiNetwork* network = FindNetwork(key);
         if (!network) return;
@@ -4887,6 +5837,12 @@ void ShowItemMenu(HWND hWnd, int item, POINT screen) {
             ResizeFlyout(hWnd);
         } else if (command == MENU_ITEM_DISCONNECT) {
             DisconnectNetwork(hWnd, *network);
+        } else if (command == MENU_ITEM_AUTO_CONNECT && network->autoConnect) {
+            g_rowErrors.erase(key);
+            Task task{TaskKind::SetAutoConnect};
+            task.network = *network;
+            task.autoConnect = !*network->autoConnect;
+            QueueTask(std::move(task));
         } else if (command == MENU_ITEM_FORGET) {
             Task task{TaskKind::ForgetNetwork};
             task.network = *network;
@@ -4900,6 +5856,7 @@ void ShowItemMenu(HWND hWnd, int item, POINT screen) {
     if (!device) return;
     if (command == MENU_ITEM_CONNECT) SendDeviceCommand(hWnd, *device, true);
     if (command == MENU_ITEM_DISCONNECT) SendDeviceCommand(hWnd, *device, false);
+    if (command == MENU_ITEM_AUTO_CONNECT) SetReconnects(key, !Reconnects(key));
     if (command == MENU_ITEM_REMOVE) RemoveDevice(hWnd, *device);
     if (command == MENU_ITEM_PROPERTIES) OpenDeviceProperties(hWnd, *device);
     if (command == MENU_ITEM_PAIR) PairNearbyDevice(hWnd, *device);
@@ -4954,8 +5911,10 @@ HICON CreateGlyphIcon(int pixels, const std::vector<GlyphLayer>& layers, COLORRE
     ID2D1DCRenderTarget* target = nullptr;
     IDWriteTextFormat* format = nullptr;
     ID2D1SolidColorBrush* brush = nullptr;
+    // Drawn without the graphics card, which would take tens of megabytes for
+    // the same pixels.
     D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
     RECT area{0, 0, pixels, pixels};
     if (SUCCEEDED(d2d->CreateDCRenderTarget(&properties, &target)) &&
@@ -5015,8 +5974,214 @@ HICON CreateGlyphIcon(int pixels, const std::vector<GlyphLayer>& layers, COLORRE
     return icon;
 }
 
+// A square 32-bit top-down bitmap to draw an icon into, and its pixels.
+HBITMAP CreateIconBitmap(int pixels, DWORD** bits) {
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), pixels, -pixels, 1, 32, BI_RGB};
+    void* memory = nullptr;
+    HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &memory, nullptr, 0);
+    *bits = static_cast<DWORD*>(memory);
+    if (bitmap && !memory) {
+        DeleteObject(bitmap);
+        return nullptr;
+    }
+    return bitmap;
+}
+
+// An icon of a bitmap from CreateIconBitmap, in straight (not premultiplied)
+// alpha as icons take it. Null when every pixel is transparent. The bitmap
+// stays the caller's.
+HICON IconFromColorBitmap(HBITMAP bitmap, const DWORD* bits, int pixels) {
+    GdiFlush();
+    if (std::none_of(bits, bits + static_cast<size_t>(pixels) * pixels,
+                     [](DWORD value) { return (value >> 24) != 0; })) {
+        return nullptr;
+    }
+    std::vector<BYTE> maskBits(((pixels + 15) / 16) * 2 * pixels, 0);
+    HBITMAP mask = CreateBitmap(pixels, pixels, 1, 1, maskBits.data());
+    if (!mask) return nullptr;
+    ICONINFO iconInfo{};
+    iconInfo.fIcon = TRUE;
+    iconInfo.hbmColor = bitmap;
+    iconInfo.hbmMask = mask;
+    HICON icon = CreateIconIndirect(&iconInfo);
+    DeleteObject(mask);
+    return icon;
+}
+
+// Draws an SVG with Direct2D, which Windows 10 1703 and later have, scaled
+// to fit the square and centered. The SVG is laid out at its own size, or
+// the icon's when it gives none, and then scaled: Direct2D does not change
+// the attributes of a loaded SVG reliably, so the file is left as it is.
+HICON LoadSvgIcon(const std::wstring& path, int pixels) {
+    IStream* stream = nullptr;
+    if (FAILED(SHCreateStreamOnFileEx(path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
+                                      FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream))) {
+        return nullptr;
+    }
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    HDC dc = CreateCompatibleDC(nullptr);
+    HGDIOBJ previous = dc && bitmap ? SelectObject(dc, bitmap) : nullptr;
+    ID2D1Factory* factory = nullptr;
+    ID2D1DCRenderTarget* target = nullptr;
+    ID2D1DeviceContext5* context = nullptr;
+    ID2D1SvgDocument* document = nullptr;
+    ID2D1SvgElement* root = nullptr;
+    bool drawn = false;
+    float side = static_cast<float>(pixels);
+    // Drawn without the graphics card: starting that up for every icon takes far
+    // longer than the drawing, and tens of megabytes.
+    D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    RECT area{0, 0, pixels, pixels};
+    if (previous &&
+        SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &factory)) &&
+        SUCCEEDED(factory->CreateDCRenderTarget(&properties, &target)) &&
+        SUCCEEDED(target->BindDC(dc, &area)) &&
+        SUCCEEDED(target->QueryInterface(__uuidof(ID2D1DeviceContext5),
+                                         reinterpret_cast<void**>(&context))) &&
+        SUCCEEDED(context->CreateSvgDocument(stream, D2D1::SizeF(side, side), &document))) {
+        // The size the SVG asks for, in pixels. A viewBox maps into it.
+        float width = side, height = side;
+        document->GetRoot(&root);
+        D2D1_SVG_LENGTH length{};
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"width", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            width = length.value;
+        }
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"height", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            height = length.value;
+        }
+        float scale = std::min(side / width, side / height);
+        document->SetViewportSize(D2D1::SizeF(width, height));
+        target->BeginDraw();
+        target->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+        target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) *
+                             D2D1::Matrix3x2F::Translation((side - width * scale) / 2.0f,
+                                                           (side - height * scale) / 2.0f));
+        context->DrawSvgDocument(document);
+        drawn = SUCCEEDED(target->EndDraw());
+    }
+    if (root) root->Release();
+    if (document) document->Release();
+    if (context) context->Release();
+    if (target) target->Release();
+    if (factory) factory->Release();
+    stream->Release();
+    if (previous) SelectObject(dc, previous);
+    if (dc) DeleteDC(dc);
+    HICON icon = nullptr;
+    if (drawn) {
+        // Direct2D draws premultiplied colors; icons take straight ones.
+        GdiFlush();
+        for (size_t i = 0; i < static_cast<size_t>(pixels) * pixels; ++i) {
+            DWORD alpha = bits[i] >> 24;
+            if (!alpha || alpha == 255) continue;
+            auto straight = [&](int shift) {
+                return std::min<DWORD>(255, (((bits[i] >> shift) & 255) * 255 + alpha / 2) /
+                                                alpha) << shift;
+            };
+            bits[i] = (alpha << 24) | straight(16) | straight(8) | straight(0);
+        }
+        icon = IconFromColorBitmap(bitmap, bits, pixels);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    return icon;
+}
+
+// Any other image GDI+ reads, such as PNG, JPEG, BMP or GIF, scaled to fit
+// the square and centered.
+HICON LoadPictureIcon(const std::wstring& path, int pixels) {
+    if (!g_gdiplusToken) return nullptr;
+    Gdiplus::Bitmap source(path.c_str());
+    UINT width = source.GetWidth(), height = source.GetHeight();
+    if (source.GetLastStatus() != Gdiplus::Ok || !width || !height) return nullptr;
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    if (!bitmap) return nullptr;
+    bool drawn = false;
+    {
+        // GDI+ draws into the bitmap's own pixels, in straight alpha.
+        Gdiplus::Bitmap square(pixels, pixels, pixels * 4, PixelFormat32bppARGB,
+                               reinterpret_cast<BYTE*>(bits));
+        Gdiplus::Graphics graphics(&square);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        float scale = std::min(static_cast<float>(pixels) / width,
+                               static_cast<float>(pixels) / height);
+        float drawnWidth = width * scale, drawnHeight = height * scale;
+        // Without this, the scaling fades the picture's edges.
+        Gdiplus::ImageAttributes edges;
+        edges.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+        drawn = graphics.DrawImage(&source,
+                    Gdiplus::RectF((pixels - drawnWidth) / 2.0f, (pixels - drawnHeight) / 2.0f,
+                                   drawnWidth, drawnHeight),
+                    0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height),
+                    Gdiplus::UnitPixel, &edges) == Gdiplus::Ok;
+        graphics.Flush(Gdiplus::FlushIntentionSync);
+    }
+    HICON icon = drawn ? IconFromColorBitmap(bitmap, bits, pixels) : nullptr;
+    DeleteObject(bitmap);
+    return icon;
+}
+
+// The user's own tray icon, `pixels` square, or null when the file can't be
+// used. Icon files hold sizes of their own; Windows picks the closest.
+HICON LoadCustomTrayIcon(const std::wstring& path, int pixels) {
+    if (path.empty()) return nullptr;
+    PCWSTR extension = PathFindExtensionW(path.c_str());
+    if (_wcsicmp(extension, L".ico") == 0) {
+        return static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, pixels, pixels,
+                                             LR_LOADFROMFILE));
+    }
+    if (_wcsicmp(extension, L".svg") == 0) return LoadSvgIcon(path, pixels);
+    return LoadPictureIcon(path, pixels);
+}
+
+// The custom icon for a state named by TrayGlyphs, or null. A folder has a file
+// for each state. A missing signal strength takes the closest one, the
+// stronger of two, and "connecting" takes "offline". The others have no
+// stand-in, as any other icon would show the wrong state.
+HICON CustomTrayIcon(int pixels, const std::wstring& state) {
+    static constexpr PCWSTR EXTENSIONS[] = {L".ico", L".svg", L".png", L".bmp",
+                                            L".gif", L".jpg", L".jpeg"};
+    const std::wstring& path = g_settings.customTrayIcon;
+    if (path.empty()) return nullptr;
+    HICON icon = nullptr;
+    if (PathIsDirectoryW(path.c_str())) {
+        std::vector<std::wstring> names{state};
+        if (state == L"wifi-1") names = {state, L"wifi-2", L"wifi-3", L"wifi-4"};
+        if (state == L"wifi-2") names = {state, L"wifi-3", L"wifi-1", L"wifi-4"};
+        if (state == L"wifi-3") names = {state, L"wifi-4", L"wifi-2", L"wifi-1"};
+        if (state == L"wifi-4") names = {state, L"wifi-3", L"wifi-2", L"wifi-1"};
+        if (state == L"connecting") names.push_back(L"offline");
+        for (const auto& name : names) {
+            for (PCWSTR extension : EXTENSIONS) {
+                std::wstring file = path + L"\\" + name + extension;
+                if (!icon && PathFileExistsW(file.c_str())) icon = LoadCustomTrayIcon(file, pixels);
+            }
+        }
+    } else {
+        icon = LoadCustomTrayIcon(path, pixels);
+    }
+    if (!icon) {
+        Wh_Log(L"WirelessQuickSettings: no usable custom tray icon for '%s' in '%s'",
+               state.c_str(), path.c_str());
+    }
+    return icon;
+}
+
 // What the tray icon shows, like the Windows network icon: Wi-Fi signal
-// strength, a wired connection, or no connection.
+// strength, a wired connection, or no connection. The key names the state, and
+// the files in a folder of custom icons.
 std::vector<GlyphLayer> TrayGlyphs(std::wstring* key) {
     if (g_settings.bluetoothTrayIcon) {
         *key = L"bluetooth";
@@ -5024,7 +6189,8 @@ std::vector<GlyphLayer> TrayGlyphs(std::wstring* key) {
     }
     if (g_state.wifi == RadioStatus::On && !g_state.wifiNetwork.empty()) {
         PCWSTR bars = SignalGlyph(g_state.wifiSignal);
-        *key = std::wstring(L"wifi:") + bars;
+        *key = bars[0] == L'\uE701' ? L"wifi-4" : bars[0] == L'\uE874' ? L"wifi-3"
+             : bars[0] == L'\uE873' ? L"wifi-2" : L"wifi-1";
         if (bars[0] == L'\uE701') return {{L"\uE701", 1.0f}};
         return {{L"\uE701", 0.35f}, {bars, 1.0f}};
     }
@@ -5066,9 +6232,12 @@ std::wstring TrayTip() {
     return tip;
 }
 
-// In the colors of the taskbar's own icons: white on a dark taskbar, and on a
-// light one, black at the opacity of Windows' primary text.
-HICON CreateTrayIcon(int pixels, const std::vector<GlyphLayer>& layers) {
+// The user's own icon for the state, or else the glyphs in the colors of the
+// taskbar's own icons: white on a dark taskbar, and on a light one, black at
+// the opacity of Windows' primary text.
+HICON CreateTrayIcon(int pixels, const std::wstring& state,
+                     const std::vector<GlyphLayer>& layers) {
+    if (HICON custom = CustomTrayIcon(pixels, state)) return custom;
     return TaskbarUsesLightTheme() ? CreateGlyphIcon(pixels, layers, RGB(0, 0, 0), 0.894f)
                                    : CreateGlyphIcon(pixels, layers, RGB(255, 255, 255), 1.0f);
 }
@@ -5076,6 +6245,7 @@ HICON CreateTrayIcon(int pixels, const std::vector<GlyphLayer>& layers) {
 void UpdateTrayIcon(HWND hWnd, bool force) {
     std::wstring key;
     std::vector<GlyphLayer> layers = TrayGlyphs(&key);
+    const std::wstring state = key;
     std::wstring tip = g_state.loaded ? TrayTip() : L"Wireless Quick Settings";
     key += TaskbarUsesLightTheme() ? L":light" : L":dark";
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -5095,7 +6265,7 @@ void UpdateTrayIcon(HWND hWnd, bool force) {
     wcscpy_s(data.szTip, tip.c_str());
     HICON icon = nullptr;
     if (iconChanged) {
-        icon = CreateTrayIcon(pixels, layers);
+        icon = CreateTrayIcon(pixels, state, layers);
         if (icon) {
             data.uFlags |= NIF_ICON;
             data.hIcon = icon;
@@ -5112,9 +6282,10 @@ void UpdateTrayIcon(HWND hWnd, bool force) {
     g_trayTip = tip;
 }
 
-enum class TrayAction { None, Open, Menu };
+enum class TrayAction { None, Open, Menu, QuickSettings };
 
 TrayAction GetTrayAction(UINT event, bool version4) {
+    if (event == WM_MBUTTONUP) return TrayAction::QuickSettings;
     if (version4) {
         if (event == NIN_SELECT || event == NIN_KEYSELECT) return TrayAction::Open;
         if (event == WM_CONTEXTMENU) return TrayAction::Menu;
@@ -5126,9 +6297,9 @@ TrayAction GetTrayAction(UINT event, bool version4) {
 }
 
 void AddTrayIcon(HWND hWnd) {
-    // Windows also announces a new taskbar when the old one's icons have
-    // survived. Remove whatever is registered first, so a second icon cannot
-    // appear under the other identity.
+    // Windows can announce a new taskbar while the old icon still exists.
+    // Remove whatever is registered first, so a second icon cannot appear
+    // under the other identity.
     NOTIFYICONDATAW stale = {};
     stale.cbSize = sizeof(stale);
     stale.hWnd = hWnd;
@@ -5142,7 +6313,8 @@ void AddTrayIcon(HWND hWnd) {
     g_trayUsesGuid = true;
     if (!g_trayIcon) {
         std::wstring key;
-        g_trayIcon = CreateTrayIcon(16, TrayGlyphs(&key));
+        std::vector<GlyphLayer> layers = TrayGlyphs(&key);
+        g_trayIcon = CreateTrayIcon(16, key, layers);
     }
     NOTIFYICONDATAW data = {};
     data.cbSize = sizeof(data);
@@ -5182,6 +6354,20 @@ void RemoveTrayIcon(HWND hWnd) {
     Shell_NotifyIconW(NIM_DELETE, &data);
 }
 
+bool QuickSettingsOpen() {
+    return IsWindowVisible(FindWindowW(L"ControlCenterWindow", nullptr));
+}
+
+// Presses Win+A, which opens or closes Quick Settings. A link can only open it.
+void ToggleQuickSettings() {
+    INPUT keys[4] = {};
+    for (INPUT& key : keys) key.type = INPUT_KEYBOARD;
+    keys[0].ki.wVk = keys[3].ki.wVk = VK_LWIN;
+    keys[1].ki.wVk = keys[2].ki.wVk = 'A';
+    keys[2].ki.dwFlags = keys[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, keys, sizeof(INPUT));
+}
+
 // The strip of the screen that the taskbar takes up, if `point` is in it.
 bool TaskbarStripAt(POINT point, RECT* strip, bool* horizontal) {
     MONITORINFO info = {sizeof(info)};
@@ -5202,14 +6388,10 @@ bool TaskbarStripAt(POINT point, RECT* strip, bool* horizontal) {
     return true;
 }
 
-void QueueFlyoutAction(HWND hWnd, bool close);
-
 void ShowTrayMenu(HWND hWnd, int x, int y) {
     if (g_menuOpen) return;
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
-    AppendMenuW(menu, MF_STRING | MF_DEFAULT, MENU_OPEN, L"Open wireless quick settings");
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     if (g_state.airplaneMode != RadioStatus::Missing) {
         AppendMenuW(menu, MF_STRING | (g_state.airplaneMode == RadioStatus::On ? MF_CHECKED : 0),
                     MENU_AIRPLANE, L"Airplane mode");
@@ -5222,9 +6404,21 @@ void ShowTrayMenu(HWND hWnd, int x, int y) {
         AppendMenuW(menu, MF_STRING | (g_radioBusy[1].active ? MF_GRAYED : 0), MENU_BLUETOOTH,
                     RadioOn(1) ? L"Turn off Bluetooth" : L"Turn on Bluetooth");
     }
+    // Read now, because Windows doesn't report when the hotspot changes.
+    RadioStatus hotspot = g_state.wifi == RadioStatus::Missing ? RadioStatus::Missing
+                                                               : ReadHotspotElsewhere();
+    if (hotspot != RadioStatus::Missing) {
+        bool usable = hotspot == RadioStatus::On || (hotspot == RadioStatus::Off && RadioOn(0));
+        AppendMenuW(menu, MF_STRING | (hotspot == RadioStatus::On ? MF_CHECKED : 0) |
+                    (usable ? 0 : MF_GRAYED), MENU_HOTSPOT, L"Mobile hotspot");
+    }
+    if (GetMenuItemCount(menu) > 0) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, MENU_CAST, L"Cast\tWin+K");
+    AppendMenuW(menu, MF_STRING, MENU_PROJECT, L"Project\tWin+P");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, MENU_NETWORK_SETTINGS, L"Network and internet settings");
     AppendMenuW(menu, MF_STRING, MENU_BLUETOOTH_SETTINGS, L"Bluetooth and devices settings");
+    AppendMenuW(menu, MF_STRING, MENU_NEARBY_SETTINGS, L"Nearby sharing settings");
 
     // Keep the menu clear of the taskbar, which Windows draws in front of
     // menus while the Start menu is open.
@@ -5242,9 +6436,6 @@ void ShowTrayMenu(HWND hWnd, int x, int y) {
     g_menuOpen = false;
 
     switch (command) {
-        case MENU_OPEN:
-            QueueFlyoutAction(hWnd, false);
-            break;
         case MENU_AIRPLANE:
             ToggleAirplaneMode(hWnd);
             break;
@@ -5254,22 +6445,37 @@ void ShowTrayMenu(HWND hWnd, int x, int y) {
         case MENU_BLUETOOTH:
             ToggleRadio(hWnd, 1);
             break;
+        case MENU_HOTSPOT: {
+            Task task{TaskKind::SetHotspot};
+            task.on = hotspot != RadioStatus::On;
+            QueueTask(std::move(task));
+            break;
+        }
         case MENU_NETWORK_SETTINGS:
             OpenSystemPage(L"ms-settings:network");
             break;
         case MENU_BLUETOOTH_SETTINGS:
             OpenSystemPage(L"ms-settings:bluetooth");
             break;
+        case MENU_CAST:
+            OpenSystemPage(L"ms-actioncenter:controlcenter/cast");
+            break;
+        case MENU_PROJECT:
+            OpenSystemPage(L"ms-settings-displays-topology:projection");
+            break;
+        case MENU_NEARBY_SETTINGS:
+            OpenSystemPage(L"ms-settings:crossdevice");
+            break;
     }
 }
 
 // ---------------------------------------------------------------------------
-// Showing and hiding, after the mixer.
+// Showing and hiding.
 
 // Windows shows notifications in a layer above every window but its own, so
-// they would cover the flyout. Quick Settings, which is in that layer, covers
-// them instead. While the flyout is open, a notification over it is moved off
-// screen, and moved back once the flyout has closed. As in the mixer.
+// they would cover the flyout. Quick Settings is in that layer and covers them
+// instead. While the flyout is open, a notification over it is moved off
+// screen, and moved back once the flyout has closed.
 //
 // Windows reuses a notification's window: it places it for each new
 // notification, and shrinks it away when one ends. One that Windows has
@@ -5373,8 +6579,8 @@ void CALLBACK NotificationEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG ob
 
 void KeepNotificationsAway() {
     if (!g_settings.moveNotifications) return;
-    // Only the notifications' own process is watched: watching every
-    // process would also report each move of the pointer.
+    // Only the notifications' process is watched. Watching every process would
+    // also report each pointer move.
     if (!g_notificationHook) {
         g_notificationProcessId = FindNotificationProcess();
         if (!g_notificationProcessId) return;
@@ -5382,8 +6588,8 @@ void KeepNotificationsAway() {
             EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr, NotificationEvent,
             g_notificationProcessId, 0, WINEVENT_OUTOFCONTEXT);
     }
-    // Notifications showing already. They are not listed with other windows,
-    // but can be found under the flyout.
+    // Notifications that are already showing. They are not listed with other
+    // windows, but can be found under the flyout.
     int step = Scale(40);
     for (int y = g_restRect.top + step / 2; y < g_restRect.bottom; y += step) {
         for (int x = g_restRect.left + step / 2; x < g_restRect.right; x += step) {
@@ -5407,6 +6613,192 @@ void ReturnNotifications() {
         }
     }
     g_movedNotifications.clear();
+}
+
+// Closing on an outside click. A low-level mouse hook on a thread of its own
+// sees clicks that never reach the flyout, and a busy UI thread can't slow
+// down the mouse. The hook only posts button presses; the UI thread decides.
+constexpr UINT WM_HOOK_UPDATE = WM_APP + 1; // Thread message: hook or unhook.
+// Zero while not watching. Each opening gets a new value, so a click posted
+// for an earlier flyout can't close a newly opened one.
+std::atomic<UINT_PTR> g_outsideClickEpoch;
+UINT_PTR g_nextOutsideClickEpoch; // UI thread only.
+HANDLE g_hookThread;
+DWORD g_hookThreadId;
+
+LRESULT CALLBACK OutsideClickHook(int code, WPARAM message, LPARAM data) {
+    if (code == HC_ACTION &&
+        (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+         message == WM_MBUTTONDOWN || message == WM_XBUTTONDOWN)) {
+        UINT_PTR epoch = g_outsideClickEpoch.load();
+        HWND window = g_hWnd.load();
+        if (epoch && window) {
+            auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
+            PostMessageW(window, WM_APP_OUTSIDE_CLICK, static_cast<WPARAM>(epoch),
+                         MAKELPARAM(mouse->pt.x, mouse->pt.y));
+        }
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+
+DWORD WINAPI HookThreadProc(LPVOID ready) {
+    MSG message;
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // Create the queue.
+    SetEvent(static_cast<HANDLE>(ready));
+    HHOOK hook = nullptr;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (message.message != WM_HOOK_UPDATE) continue;
+        if (g_outsideClickEpoch.load() && !hook) {
+            hook = SetWindowsHookExW(WH_MOUSE_LL, OutsideClickHook, GetModuleHandleW(nullptr), 0);
+            if (!hook) {
+                Wh_Log(L"WirelessQuickSettings: outside click hook unavailable, error %lu",
+                       GetLastError());
+            }
+        } else if (!g_outsideClickEpoch.load() && hook) {
+            UnhookWindowsHookEx(hook);
+            hook = nullptr;
+        }
+    }
+    if (hook) UnhookWindowsHookEx(hook);
+    return 0;
+}
+
+void StartHookThread() {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return;
+    g_hookThread = CreateThread(nullptr, 0, HookThreadProc, ready, 0, &g_hookThreadId);
+    if (g_hookThread) {
+        WaitForSingleObject(ready, INFINITE);
+    } else {
+        g_hookThreadId = 0;
+        Wh_Log(L"WirelessQuickSettings: hook thread failed, error %lu", GetLastError());
+    }
+    CloseHandle(ready);
+}
+
+void StopHookThread() {
+    if (!g_hookThread) return;
+    PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_hookThread, INFINITE);
+    CloseHandle(g_hookThread);
+    g_hookThread = nullptr;
+    g_hookThreadId = 0;
+}
+
+void SetOutsideClickWatch(bool enabled) {
+    if (!enabled) {
+        if (!g_outsideClickEpoch.exchange(0)) return;
+    } else {
+        if (!g_hookThreadId) return;
+        if (!g_outsideClickEpoch.load()) {
+            if (++g_nextOutsideClickEpoch == 0) ++g_nextOutsideClickEpoch;
+            g_outsideClickEpoch.store(g_nextOutsideClickEpoch);
+        }
+    }
+    if (g_hookThreadId && !PostThreadMessageW(g_hookThreadId, WM_HOOK_UPDATE, 0, 0)) {
+        Wh_Log(L"WirelessQuickSettings: could not update the outside click hook, error %lu",
+               GetLastError());
+        if (enabled) g_outsideClickEpoch.store(0);
+    }
+}
+
+void HideFlyout(HWND hWnd);
+
+// A click on the tray icon is left to the icon's own toggle, or a closing
+// click could open the flyout again.
+void HandleOutsideClick(HWND hWnd, UINT_PTR epoch, POINT point) {
+    if (!epoch || epoch != g_outsideClickEpoch.load() || !g_settings.closeOnOutsideClick ||
+        !FlyoutOpen(hWnd) || g_closeQueued || g_showingFlyout || g_showRequestPending ||
+        g_menuOpen || g_scrollDrag >= 0 || GetCapture() == hWnd) {
+        return;
+    }
+    // A layered window lets clicks through where it is fully transparent.
+    RECT flyout{};
+    if (GetWindowRect(hWnd, &flyout) && PtInRect(&flyout, point)) return;
+    HWND hit = WindowFromPoint(point);
+    if (hit && (hit == hWnd || IsChild(hWnd, hit) || GetAncestor(hit, GA_ROOTOWNER) == hWnd)) {
+        return;
+    }
+    RECT icon{};
+    if (GetTrayIconRect(&icon) && PtInRect(&icon, point)) return;
+    HideFlyout(hWnd);
+}
+
+// Closing on an app switch. The window in front when the flyout opened may
+// not be the flyout: Windows can refuse to activate it, for example over a
+// fullscreen app. Only a later change of the window in front counts.
+struct AppSwitchWatch {
+    bool active = false;
+    HWND baseline = nullptr;
+    ULONGLONG settleUntil = 0;
+};
+AppSwitchWatch g_appSwitch;
+
+// The window in front, as the flyout itself if it or its entry box is.
+HWND FrontWindow(HWND hWnd) {
+    HWND foreground = GetForegroundWindow();
+    if (!foreground) return nullptr;
+    if (foreground == hWnd || IsChild(hWnd, foreground) ||
+        GetAncestor(foreground, GA_ROOTOWNER) == hWnd) {
+        return hWnd;
+    }
+    HWND root = GetAncestor(foreground, GA_ROOT);
+    return root ? root : foreground;
+}
+
+void SetAppSwitchWatch(HWND hWnd, bool enabled) {
+    KillTimer(hWnd, TIMER_APP_SWITCH);
+    g_appSwitch = {};
+    if (!enabled || !FlyoutOpen(hWnd) || g_closeQueued) return;
+    g_appSwitch = {true, FrontWindow(hWnd), GetTickCount64() + APP_SWITCH_OPEN_GRACE};
+    if (!SetTimer(hWnd, TIMER_APP_SWITCH, APP_SWITCH_INTERVAL, nullptr)) {
+        g_appSwitch.active = false;
+        Wh_Log(L"WirelessQuickSettings: app switch timer failed, error %lu", GetLastError());
+    }
+}
+
+void RememberTrayPress(HWND hWnd);
+
+// Pressing the tray icon brings the taskbar to the front first. The icon's
+// own toggle handles that press.
+bool PressingTrayIcon(HWND hWnd, ULONGLONG now) {
+    if (g_trayPressKnown && now - g_trayPressTime < APP_SWITCH_TRAY_GRACE) return true;
+    bool left = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    bool other = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 ||
+                 (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+    if (!left && !other) return false;
+    POINT cursor{};
+    RECT icon{};
+    if (!GetCursorPos(&cursor) || !GetTrayIconRect(&icon) || !PtInRect(&icon, cursor)) {
+        return false;
+    }
+    if (left && (!g_trayPressKnown || now - g_trayPressTime >= APP_SWITCH_TRAY_GRACE)) {
+        RememberTrayPress(hWnd);
+    }
+    return true;
+}
+
+void CheckAppSwitch(HWND hWnd) {
+    if (!g_appSwitch.active || !g_settings.closeOnAppSwitch || !FlyoutOpen(hWnd) ||
+        g_closeQueued || g_showingFlyout || g_showRequestPending) {
+        return;
+    }
+    HWND current = FrontWindow(hWnd);
+    if (!current) return; // Windows can briefly report no window in front.
+    ULONGLONG now = GetTickCount64();
+    bool busy = g_menuOpen || g_scrollDrag >= 0 || GetCapture() == hWnd;
+    if (now < g_appSwitch.settleUntil || current == hWnd ||
+        (current != g_appSwitch.baseline && !busy && PressingTrayIcon(hWnd, now))) {
+        g_appSwitch.baseline = current;
+        return;
+    }
+    // Waits until the menu or drag ends, rather than forgetting the switch.
+    if (busy) return;
+    if (!g_appSwitch.baseline) {
+        g_appSwitch.baseline = current;
+        return;
+    }
+    if (current != g_appSwitch.baseline) HideFlyout(hWnd);
 }
 
 void ShowFlyout(HWND hWnd) {
@@ -5435,7 +6827,7 @@ void ShowFlyout(HWND hWnd) {
         UpdateNearbySearch();
         if (g_page == Page::Wifi && RadioOn(0) && g_settings.scanNetworks) ScanNetworks(hWnd);
         UpdateMotionPreference(hWnd);
-        // A flyout that is still closing turns around where it is.
+        // A flyout that is still closing reverses from where it is.
         turning = g_closeTime != 0;
         g_closeTime = 0;
         g_openTime = g_motionEnabled ? AnimationClock() : 0;
@@ -5451,8 +6843,9 @@ void ShowFlyout(HWND hWnd) {
     KeepNotificationsAway();
     if (opening && g_openTime) {
         g_slideStart = turning ? g_slideOffset : static_cast<float>(g_slideTravel);
+        g_fadeStart = turning ? g_fadeOpacity : g_settings.windows10Style ? 0.8f : 1.0f;
     }
-    if (opening && Translucent()) {
+    if (opening && LayeredFlyout()) {
         // A hidden layered window keeps its last frame, and its backdrop
         // effect appears the moment the window is shown. Present the first
         // frame before showing the window, so neither can flash.
@@ -5464,6 +6857,7 @@ void ShowFlyout(HWND hWnd) {
         PlaceFlyoutFrame(hWnd, FlyoutFrameAt(g_openTime));
     }
     ShowWindow(hWnd, SW_SHOWNORMAL);
+    SetOutsideClickWatch(g_settings.closeOnOutsideClick);
     SetTimer(hWnd, TIMER_REFRESH, 1000, nullptr);
     SetPaintTimer(hWnd, 16);
     BOOL foreground = SetForegroundWindow(hWnd);
@@ -5475,6 +6869,7 @@ void ShowFlyout(HWND hWnd) {
     InvalidateRect(hWnd, nullptr, FALSE);
     UpdateWindow(hWnd);
     g_showingFlyout = false;
+    SetAppSwitchWatch(hWnd, g_settings.closeOnAppSwitch);
 }
 
 void QueueFlyoutAction(HWND hWnd, bool close) {
@@ -5492,6 +6887,7 @@ void QueueFlyoutAction(HWND hWnd, bool close) {
 void RememberTrayPress(HWND hWnd) {
     g_trayPressKnown = true;
     g_trayPressWasVisible = FlyoutOpen(hWnd);
+    g_trayPressTime = GetTickCount64();
 }
 
 void QueueTrayToggle(HWND hWnd, bool keyboard) {
@@ -5520,24 +6916,29 @@ void TrimFlyoutMemory() {
 }
 
 void CompleteHide(HWND hWnd) {
+    SetAppSwitchWatch(hWnd, false);
+    SetOutsideClickWatch(false);
     SetPaintTimer(hWnd, 0);
     g_openTime = 0;
     g_closeTime = 0;
     g_openWarmup = false;
     g_closeQueued = false;
     ShowWindow(hWnd, SW_HIDE);
+    HideCornerBackdrop();
     RestFlyoutWindow(hWnd);
     ReturnNotifications();
     g_flyoutVisible.store(false);
     UpdateNearbySearch();
-    // Nobody is left to answer the device.
+    // The device's question can no longer be answered.
     if (Asking()) CancelPairing(hWnd);
-    // Reopening soon is much cheaper with the buffers and text still at
-    // hand, so keep them for a little while.
+    // Reopening soon is much cheaper with the buffers and text cached, so keep
+    // them for a while.
     if (!SetTimer(hWnd, TIMER_TRIM, 10000, nullptr)) TrimFlyoutMemory();
 }
 
 void HideFlyout(HWND hWnd) {
+    SetAppSwitchWatch(hWnd, false);
+    SetOutsideClickWatch(false);
     DestroyEntry(hWnd, false);
     g_showRequestPending = false;
     KillTimer(hWnd, TIMER_CHECK_FOCUS);
@@ -5549,16 +6950,19 @@ void HideFlyout(HWND hWnd) {
     g_listHeld = false;
     if (GetCapture() == hWnd) ReleaseCapture();
     if (g_closeTime) return;
-    if (!g_motionEnabled || !IsWindowVisible(hWnd) || g_openWarmup) {
+    // The taskbar flyouts of Windows 10 close without an animation.
+    if (!g_motionEnabled || !IsWindowVisible(hWnd) || g_openWarmup ||
+        g_settings.windows10Style) {
         CompleteHide(hWnd);
         return;
     }
-    // A flyout that is still opening closes once it has arrived.
+    // A flyout that is still opening closes once it is fully open.
     if (g_openTime) {
         g_closeQueued = true;
         return;
     }
     g_slideStart = 0.0f;
+    g_fadeStart = 1.0f;
     g_closeTime = AnimationClock();
     g_pacedSince = 0;
     SetPaintTimer(hWnd, 16);
@@ -5591,6 +6995,7 @@ void ResolvePending() {
         } else {
             const PairedDevice* found = FindDevice(it->key);
             done = !found || (!it->remove && found->connected == it->connect);
+            if (!found && it->remove) SetReconnects(it->key, false);
             if (!done && now - it->since > DEVICE_TIMEOUT) {
                 failure = it->remove ? L"Couldn't remove this device."
                         : it->connect ? L"Couldn't connect. Make sure it's on and nearby."
@@ -5598,7 +7003,7 @@ void ResolvePending() {
             }
         }
         if (done || !failure.empty()) {
-            if (!failure.empty()) g_rowErrors[it->key] = failure;
+            if (!failure.empty() && !it->automatic) g_rowErrors[it->key] = failure;
             it = g_pending.erase(it);
         } else {
             ++it;
@@ -5637,8 +7042,9 @@ bool OnRow(const HitArea& hit) {
     return hit.item >= 0 && hit.kind != Hit::Toggle && hit.kind != Hit::Chevron;
 }
 
-// A row that is gone stays until the pointer moves off the list, and the rows
-// below it with it, unless an action on it was waiting for that.
+// While the pointer is on the list, a row whose network or device is gone
+// stays, so the rows below it don't move. It goes right away if an action on
+// it was waiting for that.
 void KeepHeldRows(const ConnectivityState& previous) {
     for (const auto& key : g_listOrder) {
         if (FindPending(key)) continue;
@@ -5665,8 +7071,8 @@ void ApplyState(HWND hWnd) {
     g_state = g_sharedState;
     PairingPrompt prompt = g_sharedPrompt;
     ReleaseSRWLockShared(&g_sharedLock);
-    // Rows moved by this update could be clicked by mistake, so while the
-    // pointer is on one they wait until it leaves.
+    // Rows moved by this update could be clicked by mistake, so they wait
+    // until the pointer leaves the row it is on.
     g_listHeld = g_listHeld && OnRow(g_hover) && RadioOn(g_page == Page::Wifi ? 0 : 1);
     if (g_listHeld) KeepHeldRows(previous);
     AcquireSRWLockExclusive(&g_sharedLock);
@@ -5675,7 +7081,8 @@ void ApplyState(HWND hWnd) {
     ReleaseSRWLockExclusive(&g_sharedLock);
 
     for (const auto& result : results) {
-        // The menu shows airplane mode as it is; a failure is in the log.
+        // The menu shows the real airplane mode state, and a failure is
+        // logged.
         if (result.key == L"radio:airplane") continue;
         int tile = result.key == L"radio:wifi" ? 0 : result.key == L"radio:bluetooth" ? 1 : -1;
         if (tile >= 0) {
@@ -5684,16 +7091,20 @@ void ApplyState(HWND hWnd) {
             g_tileErrorTime[tile] = GetTickCount64();
             continue;
         }
-        if (result.onlyIfPending && !FindPending(result.key)) continue;
+        const PendingAction* action = FindPending(result.key);
+        if (result.onlyIfPending && !action) continue;
+        bool automatic = action && action->automatic;
         g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(),
             [&](const PendingAction& pending) { return pending.key == result.key; }),
             g_pending.end());
-        g_rowErrors[result.key] = result.message;
+        if (!automatic) g_rowErrors[result.key] = result.message;
     }
     ResolvePending();
+    TrackReconnecting(hWnd, previous);
+    DisconnectCanceledDevices(hWnd);
     ShowPrompt(hWnd, std::move(prompt));
 
-    // Forget what refers to networks or devices that are gone.
+    // Clear references to networks or devices that are gone.
     std::vector<std::wstring> keys = ListKeys();
     g_listOrder = keys;
     auto listed = [&](const std::wstring& key) {
@@ -5733,6 +7144,10 @@ void HandlePointerMove(HWND hWnd, POINT point) {
 }
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    // While the flyout opens or closes, painting places its backdrop.
+    if (message == WM_WINDOWPOSCHANGED && !g_openTime && !g_closeTime) {
+        SyncCornerBackdrop(hWnd);
+    }
     if (message == g_taskbarCreatedMessage && g_taskbarCreatedMessage) {
         AddTrayIcon(hWnd);
         return 0;
@@ -5758,9 +7173,15 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             if (event == WM_LBUTTONDOWN || event == WM_LBUTTONDBLCLK) {
                 RememberTrayPress(hWnd);
             }
+            static bool quickSettingsWereOpen;
+            if (event == WM_MBUTTONDOWN) quickSettingsWereOpen = QuickSettingsOpen();
             TrayAction action = GetTrayAction(event, g_trayVersion4);
             if (action == TrayAction::Open) {
                 QueueTrayToggle(hWnd, event == NIN_KEYSELECT);
+            } else if (action == TrayAction::QuickSettings) {
+                if (FlyoutOpen(hWnd)) HideFlyout(hWnd);
+                // The press itself can close Quick Settings.
+                if (!quickSettingsWereOpen || QuickSettingsOpen()) ToggleQuickSettings();
             } else if (action == TrayAction::Menu) {
                 g_trayPressKnown = false;
                 // The tray callback's WM_CONTEXTMENU coordinates are not
@@ -5792,6 +7213,11 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             ApplyState(hWnd);
             return 0;
 
+        case WM_APP_OUTSIDE_CLICK:
+            HandleOutsideClick(hWnd, static_cast<UINT_PTR>(wParam),
+                               {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+            return 0;
+
         case WM_APP_RELOAD_SETTINGS:
             FinishFlyoutMotion(hWnd);
             DestroyEntry(hWnd, false);
@@ -5804,6 +7230,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             UpdateMotionPreference(hWnd);
             UpdateTrayIcon(hWnd, true);
             UpdateNearbySearch();
+            SetOutsideClickWatch(g_settings.closeOnOutsideClick && FlyoutOpen(hWnd));
+            SetAppSwitchWatch(hWnd, g_settings.closeOnAppSwitch);
             if (IsWindowVisible(hWnd)) PositionFlyout(hWnd);
             if (!g_settings.moveNotifications) {
                 ReturnNotifications();
@@ -5817,6 +7245,15 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             if (wParam == TIMER_TRIM) {
                 KillTimer(hWnd, TIMER_TRIM);
                 if (!IsWindowVisible(hWnd)) TrimFlyoutMemory();
+                return 0;
+            }
+            if (wParam == TIMER_APP_SWITCH) {
+                CheckAppSwitch(hWnd);
+                return 0;
+            }
+            if (wParam == TIMER_RECONNECT) {
+                ResolvePending();
+                ReconnectDevices(hWnd);
                 return 0;
             }
             if (wParam == TIMER_SCAN) {
@@ -5838,8 +7275,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
                 return 0;
             }
             if (wParam == TIMER_FRAME && IsWindowVisible(hWnd)) {
-                // Do not leave the flyout stranded half way, should paint
-                // messages ever stop coming.
+                // Finish the motion if paint messages stop coming, so the
+                // flyout can't get stuck half way.
                 ULONGLONG sliding = g_closeTime ? g_closeTime : g_openTime;
                 if (sliding && AnimationClock() - sliding > 1000000) FinishFlyoutMotion(hWnd);
                 InvalidateRect(hWnd, nullptr, FALSE);
@@ -5877,7 +7314,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             HitArea hit = HitTest(BuildLayout(), point);
             // Clicking anywhere but the row asking for a key closes its entry.
-            // A device's PIN stays asked for until it is answered.
+            // A device's PIN entry stays until it is answered.
             if (g_entry && !(Asking() && g_entryKey == g_prompt.key)) {
                 std::vector<std::wstring> keys = ListKeys();
                 bool entryRow = hit.item >= 0 && hit.item < static_cast<int>(keys.size()) &&
@@ -5931,7 +7368,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
         }
 
         case WM_MOUSEWHEEL: {
-            // A touchpad sends parts of a notch.
+            // A touchpad sends fractions of a wheel notch.
             ScrollList(hWnd, -MulDiv(GET_WHEEL_DELTA_WPARAM(wParam), RowHeight(), WHEEL_DELTA));
             return 0;
         }
@@ -5961,15 +7398,15 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
                 KillTimer(hWnd, TIMER_CHECK_FOCUS);
             } else if (!g_showingFlyout && !g_showRequestPending && !g_menuOpen &&
                        g_settings.closeWhenFocusIsLost && IsWindowVisible(hWnd)) {
-                // Capture intent even if activation arrives before the tray's
-                // mouse-down callback.
+                // Activation can arrive before the tray's mouse-down callback,
+                // so note the press here.
                 POINT cursor = {};
                 RECT iconRect = {};
                 if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) && GetCursorPos(&cursor) &&
                     GetTrayIconRect(&iconRect) && PtInRect(&iconRect, cursor)) {
                     RememberTrayPress(hWnd);
                 }
-                // Recheck the actual foreground window after the shell settles.
+                // Check the foreground window again once the shell settles.
                 SetTimer(hWnd, TIMER_CHECK_FOCUS, 150, nullptr);
             }
             break;
@@ -5977,7 +7414,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
         case WM_SETTINGCHANGE:
             UpdateMotionPreference(hWnd);
             if (lParam && wcscmp(reinterpret_cast<PCWSTR>(lParam), L"ImmersiveColorSet") == 0) {
-                if (g_settings.theme == L"system") UpdateTheme();
+                if (g_settings.theme == L"system" || g_settings.accentBackground) UpdateTheme();
                 ApplyBackdropBlur(hWnd);
                 UpdateTrayIcon(hWnd, true);
                 InvalidateRect(hWnd, nullptr, FALSE);
@@ -5986,7 +7423,15 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
 
         case WM_DWMCOLORIZATIONCOLORCHANGED:
             UpdateTheme();
+            // The background can change too, and with it the frosted glass tint.
+            if (g_settings.accentBackground) ApplyBackdropBlur(hWnd);
             InvalidateRect(hWnd, nullptr, FALSE);
+            break;
+
+        case WM_POWERBROADCAST:
+            // Not sent when the computer wakes without a user, such as for
+            // maintenance.
+            if (wParam == PBT_APMRESUMESUSPEND) StartReconnecting(hWnd);
             break;
 
         case WM_DISPLAYCHANGE:
@@ -6005,6 +7450,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
         }
 
         case WM_DESTROY:
+            SetAppSwitchWatch(hWnd, false);
+            SetOutsideClickWatch(false);
             DestroyEntry(hWnd, false);
             g_blackFrame.Reset();
             g_whiteFrame.Reset();
@@ -6013,6 +7460,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPara
             KillTimer(hWnd, TIMER_CHECK_FOCUS);
             KillTimer(hWnd, TIMER_SCAN);
             KillTimer(hWnd, TIMER_TRIM);
+            KillTimer(hWnd, TIMER_RECONNECT);
             g_showRequestPending = false;
             ReturnNotifications();
             RemoveTrayIcon(hWnd);
@@ -6081,6 +7529,11 @@ DWORD WINAPI ThreadProc(LPVOID) {
     g_hWnd.store(hWnd);
     AddTrayIcon(hWnd);
     StartWorker();
+    StartHookThread();
+    if (JustSignedIn()) StartReconnecting(hWnd);
+    // Computers with modern standby send WM_POWERBROADCAST only on request.
+    HPOWERNOTIFY powerNotification =
+        RegisterSuspendResumeNotification(hWnd, DEVICE_NOTIFY_WINDOW_HANDLE);
     SetEvent(g_windowReadyEvent);
 
     MSG message;
@@ -6112,9 +7565,12 @@ DWORD WINAPI ThreadProc(LPVOID) {
     }
 
     // The worker posts to the window; stop it while the window still exists.
+    StopHookThread();
     StopWorker();
+    if (powerNotification) UnregisterSuspendResumeNotification(powerNotification);
     if (IsWindow(hWnd)) DestroyWindow(hWnd);
     g_hWnd.store(nullptr);
+    FreeCornerBackdrop();
     UnregisterClassW(ENTRY_CLASS, windowClass.hInstance);
     UnregisterClassW(WINDOW_CLASS_NAME, windowClass.hInstance);
     if (g_trayIcon) {

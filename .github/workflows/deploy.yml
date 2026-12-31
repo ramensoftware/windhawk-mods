@@ -22,8 +22,8 @@ env:
 # The deployment is built in one job and pushed in another, since a job's token
 # is exposed to all of its steps, whichever ones it's passed to. The build runs
 # tools and packages, so only the push job's token can write, only the sync job
-# gets the R2 bucket's keys, and only the notify job gets the windhawk-reviewer
-# app's key.
+# gets the R2 bucket's keys, and only the notify and review-issues jobs get the
+# windhawk-reviewer app's key.
 jobs:
   # Builds the deployment as a commit on top of the pages branch, and hands it
   # over as a git bundle. The token reads the pull requests and their comments
@@ -307,4 +307,51 @@ jobs:
               core,
               botLogin: process.env.BOT_LOGIN,
               noticesJson: process.env.NOTICES,
+            });
+
+  # Posts the reviews that are marked as issues, the bug reports and feature
+  # requests that users posted as reviews, to an issue per mod. It runs after
+  # the sync, so that a review is posted once it's off the mod's page. The
+  # reviews are fetched here rather than handed over by the build job, which
+  # runs third-party packages, since they're posted as they are.
+  review-issues:
+    needs: sync
+    # Forks don't have the app's private key.
+    if: >-
+      !cancelled() &&
+      github.repository == 'ramensoftware/windhawk-mods' &&
+      needs.sync.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Only the posting script is needed, so the mod sources are skipped.
+          sparse-checkout: .github
+
+      - name: Generate an app token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          # The windhawk-reviewer app.
+          app-id: '4425681'
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Post the reviews
+        uses: actions/github-script@v9
+        env:
+          BOT_LOGIN: ${{ steps.app-token.outputs.app-slug }}[bot]
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          # A transient 5xx would otherwise fail a post.
+          retries: 3
+          script: |
+            const reviewIssues = require('${{ github.workspace }}/.github/review_issues.cjs');
+            await reviewIssues.syncReviewIssues({
+              github,
+              context,
+              core,
+              botLogin: process.env.BOT_LOGIN,
             });

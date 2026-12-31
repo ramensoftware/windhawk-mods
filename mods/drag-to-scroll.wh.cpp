@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              drag-to-scroll
 // @name            Drag to Scroll
-// @description     Hold Ctrl + Right-Click (or pure Right-Click) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with flick speed boost and hands-free cruising.
-// @version         1.2.0
+// @description     Hold Ctrl + Right-Click (or pure Right-Click) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with inertial momentum, flick speed boost, and hands-free cruising.
+// @version         1.3.0
 // @author          ArvindSaini978
 // @github          https://github.com/ArvindSaini978
 // @homepage        https://github.com/ArvindSaini978/my-windhawk-mods
@@ -32,12 +32,13 @@
 
 Hold **`Ctrl` + Right-Click** (or just **Right-Click**) and drag your mouse to scroll naturally and effortlessly across desktop apps—including web browsers (Chrome, Edge, Firefox), documents (Word, PDFs), code editors (VS Code), and File Explorer.
 
-## Vertical & Horizontal Scrolling
-![Drag to Scroll Demo 1](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/dts_preview_1.webp)
+## 🖼️ Previews
 
+### Vertical & Horizontal Scrolling with Dynamic Axis Switch
+![Drag to Scroll Demo 1](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/184ab477137312a69ee86468c2e7a34ba7e5a4fb/assets/dts_preview_1.webp)
 
-## Hands-Free Continuous Cruising
-![Drag to Scroll Demo 2](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/dts_preview_2.webp)
+### Hands-Free Continuous Cruising
+![Drag to Scroll Demo 2](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/184ab477137312a69ee86468c2e7a34ba7e5a4fb/assets/dts_preview_2.webp)
 
 ---
 
@@ -48,24 +49,28 @@ Hold **`Ctrl` + Right-Click** (or just **Right-Click**) and drag your mouse to s
 * **To Stop:** Release the Right Mouse Button.
 * **Normal Right-Click:** Just click the Right Mouse Button in place without dragging—it passes straight through to open your context menus as usual, regardless of which trigger mode you use.
 * **Need an App's Own Ctrl + Right-Click?** Just tap `Ctrl + Right-Click` in place without moving your mouse—it passes straight through to trigger the app's native shortcut or context menu as usual.
-* **Hands-Free Cruising (Optional):** Turn on *Continuous Cruising* in settings. Drag to start moving, let go of your chosen anchor key (Ctrl or Right-Click), and the page will glide continuously on its own. Any standard mouse click, tap, or non-modifier key press stops the glide instantly.
+* **Hands-Free Cruising (Optional):** Turn on *Continuous Cruising* in settings. Drag to start moving, keep holding your chosen anchor key (`Ctrl` or Right-Click) while releasing the other button, and the page will glide continuously on its own. Releasing the anchor key, clicking, spinning the scroll wheel, or pressing a key stops the glide instantly.
+* **To Glide with Inertia (Optional):** Turn on *Inertial (Momentum) Scrolling* in settings, then release a drag—or let go of your cruising anchor—to let the page glide smoothly to a natural stop, just like a smartphone or precision touchpad. Pausing briefly before releasing stops dead for exact line-by-line control.
+* **To Stop or Interact Mid-Glide:** Left-click, right-click, press a key, or spin your scroll wheel at any time—the inertial glide stops immediately and your click or keypress goes straight through on the first try. You can also hold your drag trigger and move to seamlessly catch and start a new drag.
 
 ---
 
 ## 🛡️ Recommended Setup (Best Balance of Control & Safety)
 
-While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by default to keep initial scrolling simple and predictable, enabling them together unlocks the full power of the mod. If you turn them on, here is the recommended configuration:
+While **Continuous Cruising**, **Out-of-Bounds Dragging**, and **Inertial Scrolling** are disabled by default (and **Axis Mode** defaults to `Locked Axis`) to keep initial scrolling simple and predictable, enabling them together unlocks the full power of the mod. Here is the recommended configuration:
 
 * **Trigger Key Combination:** `Ctrl + Right-Click (Supports Cruising)` — Preserves native right-click dragging in File Explorer, browsers, and creative tools while unlocking hands-free cruising.
+* **Axis Mode:** `Dynamic Axis Switch (Switch Axis Mid-Drag)` — Keeps straight vertical or horizontal drags locked on track while letting you smoothly turn between axes mid-drag without releasing the mouse button (requires **Enable Horizontal Scrolling**).
 * **Allow Out-of-Bounds Dragging:** `Enabled` — Lets you drag and cruise comfortably without stopping when your cursor crosses window borders or reaches the edge of your monitor.
 * **Continuous Cruising (Hands-Free):** `Enabled` — Glide through long articles, logs, and source code effortlessly.
 * **Cruising Anchor Key:** `Hold Right-Click (Release Ctrl)` — **Recommended.**
 * **Dynamic Velocity Mode:** `Standard (Smooth & Controlled)` — Gives you 1:1 precision on slow movements with a gentle boost on quick flicks.
 * **Ultra-Smooth Scrolling:** `Enabled` — Delivers fluid, trackpad-style scrolling increments.
+* **Inertial (Momentum) Scrolling:** `Enabled` (Glide Distance `30`) — Delivers a natural, smoothly slowing glide after releasing a drag or ending a cruise.
 
 > 💡 **Why choose "Hold Right-Click" as your Cruising Anchor?**
-> When you keep the Right Mouse Button held down to cruise (releasing `Ctrl`), the scrolling window retains mouse capture (`SetCapture`). Compared to the `Hold Ctrl` anchor during out-of-bounds dragging, this gives you two practical benefits:
-> 1. **Safer Stop Clicks:** Because the scrolling window keeps mouse capture while Right-Click is held, the button release and other clicks go to the scrolling window, so they don't reach the windows behind it—even when your cursor is over Administrator-elevated apps (like Task Manager), modern UWP/system surfaces (Start Menu, Settings, Calculator), or excluded processes (`conhost.exe`).
+> When you keep the Right Mouse Button held down to cruise (releasing `Ctrl`), the scrolling window keeps hold of mouse input. Compared to the `Hold Ctrl` anchor during out-of-bounds dragging, this gives you two practical benefits:
+> 1. **Safer Stop Clicks:** Because mouse clicks stay directed to the scrolling window while Right-Click is held, stopping the glide won't accidentally click windows behind it—even if your cursor is over Administrator apps (like Task Manager), Windows system surfaces (Start Menu, Settings, Calculator), or classic Command Prompt windows.
 > 2. **Consistent Custom Cursor:** Because a physical mouse button remains held, Windows keeps the custom high-contrast cruising cursor visible across the screen instead of reverting to the standard arrow outside the window.
 
 ---
@@ -73,24 +78,26 @@ While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by def
 ## ✨ Why You'll Love It (Key Highlights)
 
 * 🎛️ **Customizable Triggers:** Choose between the deliberate `Ctrl + Right-Click` or the seamless `Right-Click Only` mode to perfectly match your workflow.
-* 🎯 **Smart Straight-Line Panning:** No more accidental diagonal wobbling when reading documents or scanning spreadsheets. Move up/down or left/right, and the mod keeps your movement locked straight on track.
-* 👁️ **High-Contrast, All-Surface Cursors:** Custom drag cursors with protective contours are built directly into the mod. Whether you use pure Dark Mode, bright white documents, or customized themes, the cursor stays crisp, sharp, and easy to follow.
-* 🔍 **Zero Accidental Zooming:** Holding `Ctrl` while scrolling in web browsers usually messes up your page zoom. If you use the `Ctrl + Right-Click` trigger, this mod automatically shields your browser during both the drag and the gentle stop, so you never accidentally blow up text or shrink your screen.
-* 🚀 **Dynamic Velocity Modes:** Choose your preferred flick responsiveness (`Off`, `Gentle`, `Standard`, `Fast`, or `Ultra Fast`) to scale from pure 1:1 precision to high-speed traversal across long documents.
-* 🪟 **Seamless Out-of-Bounds Dragging *(Optional*):** Enable this in settings to keep scrolling smoothly even if your mouse cursor wanders completely off the edge of the window or screen.
+* 🎯 **Smart Axis Control:** Keep scrolling strictly on track with **Locked Axis** to prevent accidental diagonal wobbling, or enable **Dynamic Axis Switch** to deliberately turn between vertical and horizontal scrolling mid-drag without ever releasing the mouse button.
+* 👁️ **High-Contrast, All-Surface Cursors:** Custom drag cursors with protective outlines are built directly into the mod. Whether you use pure Dark Mode, bright white documents, or customized themes, the cursor stays crisp, sharp, and easy to follow.
+* 🔍 **Zero Accidental Zooming:** Holding `Ctrl` while scrolling in web browsers usually messes up your page zoom. If you use the `Ctrl + Right-Click` trigger, this mod automatically shields your browser during dragging, cruising, and inertial scrolling, so you never accidentally zoom in or out.
+* 🚀 **Consistent Dynamic Velocity:** Choose your preferred flick responsiveness (`Off`, `Gentle`, `Standard`, `Fast`, or `Ultra Fast`) that feels consistently smooth whether you use a standard office mouse or a high-speed gaming mouse.
+* 🪟 **Seamless Out-of-Bounds Dragging *(Optional)*:** Enable this in settings to keep scrolling smoothly even if your mouse cursor wanders off the edge of the window or screen.
 * 📱 **Touchscreen or Traditional Feel:** Choose between natural pull-to-scroll (moving down drags content down, just like a phone or tablet) or classic wheel style in settings.
+* 🌊 **Inertial (Momentum) Scrolling *(Optional)*:** Release a drag or cruise anchor for a smooth, natural glide with instant click-through stopping, smart pause detection, and adjustable glide distance.
 
 ---
 
 ## ⚠️ Compatibility & Good to Know
 
+* **Third-Party Smooth-Scrolling Mods / Extensions:** If you use another system-wide smooth-scrolling mod or browser extension alongside Inertial Scrolling and notice double-smoothing or sluggish stops, disable **Inertial (Momentum) Scrolling** (or both **Inertial (Momentum) Scrolling** and **Ultra-Smooth Scrolling**) in settings.
 * **Right-Click Only Mode Trade-offs:** If you select the "Right-Click Only" trigger, cruising is disabled and right-mouse dragging is overridden globally. Native right-drag features in other apps (like Explorer's right-drag file copying or browser mouse gestures) will trigger scrolling instead. Additionally, quickly tapping right-click may occasionally register as a double-right-click in certain list views.
-* **Cruising Cursor Visibility:** When using the "Hold Ctrl" cruising anchor, your custom drag cursor will revert to the standard Windows arrow anytime it leaves the application window (such as hovering over the desktop, taskbar, or other apps). This happens because Windows strictly requires a physical mouse button to be held down to maintain a global cursor override. Use the "Hold Right-Click" anchor if you want the custom drag cursor to remain visible across the entire screen.
-* **Cross-Process Cruising Clicks (Ctrl-Anchor Mode):** When cruising with the `Ctrl` anchor and Out-of-Bounds dragging enabled, clicking on standard desktop apps (like browsers, Notepad, or File Explorer) stops the glide cleanly without clicking the app behind your cursor. However, clicking on modern UWP/system surfaces (Start Menu, Settings, Calculator), Administrator-elevated windows (Task Manager, `mmc.exe` / `services.msc`) from a non-elevated app, or excluded apps (`conhost.exe`) will stop cruising while allowing that click through.
-* **Microsoft Store & Modern UWP Apps (Not Supported):** Modern packaged applications installed from the Microsoft Store (such as Calculator, Weather, Microsoft To Do) as well as Windows system surfaces handle input through isolated modern pointer pipelines that bypass classic Win32 mouse messages.
-* **Online Games & Anti-Cheat Protection:** Software with native `Ctrl + Right-Click` dragging shortcuts (such as Blender or CAD applications) or games protected by kernel anti-cheats (e.g., Vanguard, BattlEye, Easy Anti-Cheat) may conflict with global input hooks. You can safely exclude those specific programs under the mod's **Advanced** tab in Windhawk.
-* **Portable Windhawk & Elevation:** The mod works in elevated applications when using the standard Windhawk service. If you are using portable Windhawk without running it as Administrator, elevated application windows cannot be targeted.
-* **Console Windows (`conhost.exe`):** This mod intentionally excludes classic command prompt windows (`conhost.exe`) by default due to input compatibility.
+* **Cruising Cursor Visibility:** When using the "Hold Ctrl" cruising anchor, your custom drag cursor will revert to the standard Windows arrow anytime it leaves the application window (such as hovering over the desktop, taskbar, or other apps). This happens because Windows requires a physical mouse button to be held down to keep a custom cursor visible globally. Use the "Hold Right-Click" anchor if you want the custom cursor to stay visible across the entire screen.
+* **Cross-Process Cruising Clicks (Ctrl-Anchor Mode):** When cruising with the `Ctrl` anchor and Out-of-Bounds dragging enabled, clicking on standard desktop apps (like browsers, Notepad, or File Explorer) stops the glide cleanly without clicking the app behind your cursor. However, clicking on Windows system surfaces (Start Menu, Settings, Calculator), Administrator windows (like Task Manager) from a standard app, or classic Command Prompt windows (`conhost.exe`) will stop cruising while allowing that click through.
+* **Microsoft Store & Modern UWP Apps (Not Supported):** Modern packaged apps installed from the Microsoft Store (such as Calculator, Weather, Microsoft To Do) as well as Windows system surfaces handle mouse input differently from classic desktop apps and are not supported.
+* **Online Games & Anti-Cheat Protection:** Software with native `Ctrl + Right-Click` dragging shortcuts (such as Blender or CAD applications) or games protected by anti-cheat systems (e.g., Vanguard, BattlEye, Easy Anti-Cheat) may conflict with global mouse hooks. You can safely exclude those specific programs under the mod's **Advanced** tab in Windhawk.
+* **Portable Windhawk & Elevation:** The mod works in Administrator apps when using the standard Windhawk service. If you are using portable Windhawk without running it as Administrator, elevated application windows cannot be targeted.
+* **Console Windows (`conhost.exe`):** This mod intentionally excludes classic Command Prompt windows (`conhost.exe`) by default for input compatibility.
 
 ---
 
@@ -117,12 +124,18 @@ While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by def
 - enable_horizontal: true
   $name: "Enable Horizontal Scrolling"
   $description: "Drag left or right to scroll sideways through wide documents, spreadsheets, and web pages."
+- axis_mode: "Locked"
+  $name: "Axis Mode"
+  $description: "Controls how vertical and horizontal scrolling behave during a drag. Only applies when Horizontal Scrolling is enabled."
+  $options:
+    - "Locked": "Locked Axis (Straight-Line Lock)"
+    - "Dynamic": "Dynamic Axis Switch (Switch Axis Mid-Drag)"
 - allow_out_of_bounds: false
   $name: "Allow Out-of-Bounds Dragging"
   $description: "Continue scrolling even if the mouse cursor leaves the application window while dragging."
 - enable_cruising: false
   $name: "Continuous Cruising (Hands-Free)"
-  $description: "Let go of the anchor button to let the page keep scrolling on its own. Disengages on any click or keypress. (Note: Requires the 'Ctrl + Right-Click' trigger mode)."
+  $description: "Keep holding your chosen anchor button while releasing the other to let the page scroll on its own. Stops on release, click, scroll wheel, or keypress. (Requires 'Ctrl + Right-Click' trigger mode)."
 - cruise_anchor: "RMB"
   $name: "Cruising Anchor Key"
   $description: "Only used when Continuous Cruising is enabled. Choose which button you keep holding while releasing the other to start gliding."
@@ -135,7 +148,7 @@ While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by def
   $description: "Distance in pixels required to trigger one scroll step (minimum 10 px). Lower numbers scroll faster; higher numbers make it gentler and more controlled."
 - deadzone: 5
   $name: "Drag Deadzone (Pixels)"
-  $description: "How many pixels your mouse must move before scrolling starts. Tapping your chosen trigger in place without dragging passes through as a normal click or shortcut."
+  $description: "How many pixels your mouse must move before scrolling starts (minimum 3 px). Tapping your chosen trigger in place without dragging passes through as a normal click or shortcut."
 - velocity_mode: "Standard"
   $name: "Dynamic Velocity Mode"
   $description: "Scales scroll speed with mouse movement—flick quickly to fly through pages, or drag slowly for exact line-by-line control."
@@ -148,6 +161,12 @@ While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by def
 - smooth_wheel: true
   $name: "Ultra-Smooth Scrolling"
   $description: "Enables silky, trackpad-style smooth scrolling. Disable this if scrolling feels jittery or unresponsive in older programs."
+- enable_inertia: false
+  $name: "Inertial (Momentum) Scrolling"
+  $description: "Keep scrolling smoothly with natural deceleration after releasing a drag or ending a cruise. Pausing briefly before release stops immediately."
+- inertia_glide: 30
+  $name: "Inertia Glide Distance (1-100)"
+  $description: "Controls how far the page glides when Inertial Scrolling is enabled. Lower values stop sooner; higher values glide farther."
 */
 // ==/WindhawkModSettings==
 
@@ -169,11 +188,39 @@ While **Continuous Cruising** and **Out-of-Bounds Dragging** are disabled by def
 struct ScrollTypes {
     static constexpr ULONG_PTR kMaskExtraInfo = 0x5343524C;    // Tag: 'SCRL'
     static constexpr ULONG_PTR kReplayExtraInfo = 0x5245504C;  // Tag: 'REPL'
-    static constexpr int kSmoothScrollChunk = 15;
+    static constexpr int kSmoothScrollChunk = 5;
+    static constexpr int kWorkerSmoothChunk = 1;
     static constexpr int kMaxWheelDelta = 32400;
     static constexpr ULONGLONG kGracePeriodMs = 250;
+    static constexpr int kWorkerTickMs = 8;
 
-    enum class ScrollState : int { Idle = 0, Pending, Scrolling, Cruising };
+    // Dynamic axis switch distance-decayed intent vector parameters
+    static constexpr double kDynamicDecayDistPx = 25.0;
+    static constexpr double kDynamicMinDistPx = 14.0;
+    static constexpr double kDynamicSwitchRatio = 1.5;
+
+    // Inertial scrolling physics & release detection parameters
+    static constexpr double kMinLaunchSpeedPxPerSec = 45.0;
+    static constexpr double kMinCruiseLaunchSpeedPxPerSec = 45.0;
+    static constexpr double kMaxLaunchSpeedPxPerSec = 4500.0;
+    static constexpr double kVelocityWindowSec = 0.100;
+    static constexpr double kPauseRampStartSec = 0.035;
+    static constexpr double kPauseCutoffSec = 0.095;
+    static constexpr double kStopSpeedSmoothPxPerSec = 36.0;
+    static constexpr double kDiscreteStopLinesPerSec = 4.5;
+    static constexpr double kSteppedWheelNotchesPerSec = 2.5;
+    static constexpr double kMinTauSec = 0.10;
+    static constexpr double kMaxTauSec = 0.85;
+    static constexpr double kMaxCoastDurationSec = 5.0;
+
+    enum class ScrollState : int {
+        Idle = 0,
+        Pending,
+        Scrolling,
+        Cruising,
+        Coasting
+    };
+    enum class AxisMode : int { Locked = 0, Dynamic };
     enum class DragAxis : int { VerticalOnly = 0, HorizontalOnly };
     enum class CruiseAnchor : int { Ctrl = 0, Rmb };
 
@@ -181,9 +228,12 @@ struct ScrollTypes {
         int trigger_mode = 0;
         bool touch_style = true;
         bool enable_horizontal = true;
+        AxisMode axis_mode = AxisMode::Locked;
         bool allow_out_of_bounds = false;
         bool enable_cruising = false;
-        int cruise_anchor = 0;
+        int cruise_anchor = 1;
+        bool enable_inertia = false;
+        int inertia_glide = 30;
         double pixels_per_notch = 45.0;
         int deadzone = 5;
         int velocity_mode = 2;
@@ -199,12 +249,54 @@ struct ScrollTypes {
         bool smooth_wheel = true;
         bool enable_horizontal = true;
         bool allow_out_of_bounds = false;
+        bool enable_inertia = false;
+        int inertia_glide = 30;
         DragAxis axis = DragAxis::VerticalOnly;
         HWND targetHwnd = nullptr;
+        HWND rootHwnd = nullptr;
         bool isDiscrete = false;
         CruiseAnchor anchor = CruiseAnchor::Ctrl;
         uint32_t generation = 0;
     };
+
+    struct CoastContext {
+        double velocityPxPerSec = 0.0;
+        double tauSec = 0.320;
+        double pixels_per_notch = 45.0;
+        bool smooth_wheel = true;
+        bool enable_horizontal = true;
+        bool isDiscrete = false;
+        DragAxis axis = DragAxis::VerticalOnly;
+        HWND targetHwnd = nullptr;
+        HWND rootHwnd = nullptr;
+        HWND initialForeground = nullptr;
+        POINT dispatchPt = {0, 0};
+        uint32_t generation = 0;
+    };
+
+    // Map user glide setting [1..100] linearly to exponential decay constant
+    // tau (from kMinTauSec to kMaxTauSec)
+    static double ComputeInertiaTauSec(int glideSetting) {
+        const int clamped = std::clamp(glideSetting, 1, 100);
+        const double t = static_cast<double>(clamped - 1) / 99.0;
+        return kMinTauSec + t * (kMaxTauSec - kMinTauSec);
+    }
+
+    // Compute crisp coast stop speed tailored to pixel-smooth, stepped-wheel,
+    // and discrete line-by-line Win32 controls
+    static double ComputeCoastStopSpeed(bool isDiscrete,
+                                        bool smoothWheel,
+                                        double pixelsPerNotch) {
+        if (isDiscrete) {
+            return std::max(kMinLaunchSpeedPxPerSec,
+                            pixelsPerNotch * kDiscreteStopLinesPerSec);
+        }
+        if (!smoothWheel) {
+            return std::max(kMinLaunchSpeedPxPerSec,
+                            pixelsPerNotch * kSteppedWheelNotchesPerSec);
+        }
+        return kStopSpeedSmoothPxPerSec;
+    }
 };
 
 // Provide RAII locking for Win32 CRITICAL_SECTION objects
@@ -227,14 +319,37 @@ struct ScopedCriticalSection {
     ScopedCriticalSection& operator=(const ScopedCriticalSection&) = delete;
 };
 
+// Provide lightweight RAII locking for Win32 SRWLOCK objects
+struct ScopedSrwLock {
+    SRWLOCK* lock;
+
+    explicit ScopedSrwLock(SRWLOCK* srw) : lock(srw) {
+        if (lock) {
+            AcquireSRWLockExclusive(lock);
+        }
+    }
+
+    ~ScopedSrwLock() {
+        if (lock) {
+            ReleaseSRWLockExclusive(lock);
+        }
+    }
+
+    ScopedSrwLock(const ScopedSrwLock&) = delete;
+    ScopedSrwLock& operator=(const ScopedSrwLock&) = delete;
+};
+
 // Manage thread-safe atomic storage and loading of user settings
 struct SettingsManager {
     inline static std::atomic<int> trigger_mode{0};
     inline static std::atomic<bool> touch_style{true};
     inline static std::atomic<bool> enable_horizontal{true};
+    inline static std::atomic<int> axis_mode{0};
     inline static std::atomic<bool> allow_out_of_bounds{false};
     inline static std::atomic<bool> enable_cruising{false};
     inline static std::atomic<int> cruise_anchor{1};
+    inline static std::atomic<bool> enable_inertia{false};
+    inline static std::atomic<int> inertia_glide{30};
     inline static std::atomic<int> pixels_per_notch{45};
     inline static std::atomic<int> deadzone{5};
     inline static std::atomic<int> velocity_mode{2};
@@ -251,6 +366,15 @@ struct SettingsManager {
                           std::memory_order_relaxed);
         enable_horizontal.store(Wh_GetIntSetting(L"enable_horizontal") != 0,
                                 std::memory_order_relaxed);
+
+        // Parse axis mode ("Locked" is the default)
+        auto axisModeStr = WindhawkUtils::StringSetting::make(L"axis_mode");
+        int parsedAxisMode =
+            (wcscmp(axisModeStr.get(), L"Dynamic") == 0)
+                ? static_cast<int>(ScrollTypes::AxisMode::Dynamic)
+                : static_cast<int>(ScrollTypes::AxisMode::Locked);
+        axis_mode.store(parsedAxisMode, std::memory_order_relaxed);
+
         allow_out_of_bounds.store(Wh_GetIntSetting(L"allow_out_of_bounds") != 0,
                                   std::memory_order_relaxed);
         enable_cruising.store(Wh_GetIntSetting(L"enable_cruising") != 0,
@@ -266,11 +390,17 @@ struct SettingsManager {
         }
         cruise_anchor.store(parsedAnchor, std::memory_order_relaxed);
 
+        enable_inertia.store(Wh_GetIntSetting(L"enable_inertia") != 0,
+                             std::memory_order_relaxed);
+        inertia_glide.store(
+            std::clamp(Wh_GetIntSetting(L"inertia_glide"), 1, 100),
+            std::memory_order_relaxed);
+
         // Clamp step distance and drag deadzone to safe integer ranges
         pixels_per_notch.store(
             std::clamp(Wh_GetIntSetting(L"pixels_per_notch"), 10, 10000),
             std::memory_order_relaxed);
-        deadzone.store(std::clamp(Wh_GetIntSetting(L"deadzone"), 0, 1000),
+        deadzone.store(std::clamp(Wh_GetIntSetting(L"deadzone"), 3, 1000),
                        std::memory_order_relaxed);
 
         int parsedVel = 2;
@@ -299,6 +429,12 @@ struct SettingsManager {
         snap.touch_style = touch_style.load(std::memory_order_relaxed);
         snap.enable_horizontal =
             enable_horizontal.load(std::memory_order_relaxed);
+        snap.axis_mode = static_cast<ScrollTypes::AxisMode>(
+            axis_mode.load(std::memory_order_relaxed));
+        // Force Locked vertical-only behavior when horizontal scrolling is off
+        if (!snap.enable_horizontal) {
+            snap.axis_mode = ScrollTypes::AxisMode::Locked;
+        }
         snap.allow_out_of_bounds =
             allow_out_of_bounds.load(std::memory_order_relaxed);
         snap.enable_cruising = enable_cruising.load(std::memory_order_relaxed);
@@ -307,6 +443,8 @@ struct SettingsManager {
         if (snap.trigger_mode == 1) {
             snap.enable_cruising = false;
         }
+        snap.enable_inertia = enable_inertia.load(std::memory_order_relaxed);
+        snap.inertia_glide = inertia_glide.load(std::memory_order_relaxed);
         snap.pixels_per_notch = static_cast<double>(
             pixels_per_notch.load(std::memory_order_relaxed));
         snap.deadzone = deadzone.load(std::memory_order_relaxed);
@@ -494,7 +632,8 @@ struct CursorManager {
     // Return the active custom cursor for the given scroll state and axis
     static HCURSOR GetCursorForState(ScrollTypes::ScrollState state,
                                      ScrollTypes::DragAxis axis) {
-        if (state == ScrollTypes::ScrollState::Idle) {
+        if (state == ScrollTypes::ScrollState::Idle ||
+            state == ScrollTypes::ScrollState::Coasting) {
             return nullptr;
         }
 
@@ -570,6 +709,7 @@ struct SharedCruiseManager {
     inline static HANDLE hMapFile = nullptr;
     inline static SharedBlock* pShared = nullptr;
     inline static wchar_t hookedPropName[64] = {};
+    inline static std::atomic<HWND> lastTaggedHwnd{nullptr};
 
     static LONGLONG AtomicLoad64(volatile LONGLONG* ptr) {
         return InterlockedCompareExchange64(ptr, 0, 0);
@@ -628,7 +768,7 @@ struct SharedCruiseManager {
         ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
         const int elevFlag = IsProcessElevated() ? 1 : 0;
 
-        wsprintfW(hookedPropName, L"Windhawk_DragToScroll_Hooked_1_2_E%d",
+        wsprintfW(hookedPropName, L"Windhawk_DragToScroll_Hooked_1_3_E%d",
                   elevFlag);
 
         wchar_t mapName[96] = {};
@@ -651,6 +791,7 @@ struct SharedCruiseManager {
         }
 
         pShared = static_cast<SharedBlock*>(view);
+        lastTaggedHwnd.store(nullptr, std::memory_order_relaxed);
 
         // Pre-tag existing top-level windows in this process so cold-start
         // clicks on already-open background windows are recognized immediately
@@ -659,6 +800,7 @@ struct SharedCruiseManager {
 
     static void Uninit() {
         ClearSelf();
+        lastTaggedHwnd.store(nullptr, std::memory_order_relaxed);
         if (pShared) {
             UnmapViewOfFile(pShared);
             pShared = nullptr;
@@ -670,9 +812,15 @@ struct SharedCruiseManager {
     }
 
     // Tag newly created top-level windows only when shared memory is active
-    static void TagWindowRootIfNeeded(HWND hWnd) {
-        if (!pShared || hookedPropName[0] == L'\0' || !hWnd ||
-            !IsWindow(hWnd)) {
+    static void TagWindowRootIfNeeded(HWND hWnd, bool allowFastCache = false) {
+        if (!pShared || hookedPropName[0] == L'\0' || !hWnd) {
+            return;
+        }
+        if (allowFastCache &&
+            lastTaggedHwnd.load(std::memory_order_relaxed) == hWnd) {
+            return;
+        }
+        if (!IsWindow(hWnd)) {
             return;
         }
         HWND hRoot = GetAncestor(hWnd, GA_ROOT);
@@ -682,6 +830,7 @@ struct SharedCruiseManager {
         if (!GetPropW(hRoot, hookedPropName)) {
             SetPropW(hRoot, hookedPropName, reinterpret_cast<HANDLE>(1));
         }
+        lastTaggedHwnd.store(hWnd, std::memory_order_relaxed);
     }
 
     static void RemoveProcessWindowTags() {
@@ -747,7 +896,7 @@ struct SharedCruiseManager {
         ULONGLONG hb =
             static_cast<ULONGLONG>(AtomicLoad64(&pShared->heartbeatTick));
         ULONGLONG now = GetTickCount64();
-        if (hb == 0 || (now - hb) > kHeartbeatTimeoutMs) {
+        if (hb == 0 || (now >= hb && (now - hb) > kHeartbeatTimeoutMs)) {
             InterlockedCompareExchange(&pShared->cruisingPid, 0, ownerPid);
             return false;
         }
@@ -757,7 +906,249 @@ struct SharedCruiseManager {
     }
 };
 
-// Hold shared atomic flags and synchronized drag/cruise session state
+// Track polling-rate-independent mouse velocity (px/sec) using QPC timestamps
+// and a fixed-size ring buffer for accurate inertial release physics
+struct VelocityTracker {
+    static constexpr size_t kMaxSamples = 64;
+
+    struct Sample {
+        int64_t qpc = 0;
+        double dtSec = 0.0;
+        double rawDx = 0.0;
+        double rawDy = 0.0;
+        double velFactor = 1.0;
+    };
+
+    Sample samples[kMaxSamples] = {};
+    size_t head = 0;
+    size_t count = 0;
+    int64_t lastQpc = 0;
+    double emaSpeedPxPerSec = 0.0;
+
+    static double GetQpcInvFreq() {
+        static const double invFreq = []() {
+            LARGE_INTEGER freq = {};
+            if (QueryPerformanceFrequency(&freq) && freq.QuadPart > 0) {
+                return 1.0 / static_cast<double>(freq.QuadPart);
+            }
+            return 1.0e-7;
+        }();
+        return invFreq;
+    }
+
+    static int64_t NowQpc() {
+        LARGE_INTEGER counter = {};
+        QueryPerformanceCounter(&counter);
+        return counter.QuadPart;
+    }
+
+    static double QpcDeltaSec(int64_t startQpc, int64_t endQpc) {
+        if (endQpc <= startQpc) {
+            return 0.0;
+        }
+        return static_cast<double>(endQpc - startQpc) * GetQpcInvFreq();
+    }
+
+    void Reset(int64_t nowQpc = 0) {
+        head = 0;
+        count = 0;
+        lastQpc = nowQpc;
+        emaSpeedPxPerSec = 0.0;
+    }
+
+    // Compute polling-rate-independent smoothed drag speed (px/sec) and record
+    // sample into the rolling release buffer
+    double RecordMove(int rawDx,
+                      int rawDy,
+                      int64_t nowQpc,
+                      int velocityMode,
+                      double& outVelocityFactor) {
+        double dt = (lastQpc != 0) ? QpcDeltaSec(lastQpc, nowQpc) : 0.008;
+        if (dt <= 0.0) {
+            dt = 0.001;
+        }
+
+        const double clampedDt = std::clamp(dt, 0.001, 0.100);
+        const double instDist =
+            std::hypot(static_cast<double>(rawDx), static_cast<double>(rawDy));
+        const double instSpeed = instDist / clampedDt;
+
+        // Time-constant EMA (~30 ms) stays consistent across 125-1000 Hz mice
+        const double alpha = 1.0 - std::exp(-clampedDt / 0.030);
+        if (count == 0) {
+            emaSpeedPxPerSec = instSpeed;
+        } else {
+            emaSpeedPxPerSec =
+                emaSpeedPxPerSec * (1.0 - alpha) + instSpeed * alpha;
+        }
+
+        // Compute dynamic flick boost factor matching v1.2.0 125 Hz feel curve
+        // while weighting EMA heavily to eliminate Win32 message-jitter surging
+        double velocityFactor = 1.0;
+        if (velocityMode > 0) {
+            const double blendedSpeed =
+                (emaSpeedPxPerSec * 0.80) + (instSpeed * 0.20);
+            const double equiv125HzDist = blendedSpeed * 0.008;
+
+            double slope = 0.02;
+            double maxCap = 1.6;
+            switch (velocityMode) {
+                case 1:
+                    slope = 0.01;
+                    maxCap = 1.3;
+                    break;
+                case 2:
+                    slope = 0.02;
+                    maxCap = 1.6;
+                    break;
+                case 3:
+                    slope = 0.05;
+                    maxCap = 2.5;
+                    break;
+                case 4:
+                    slope = 0.09;
+                    maxCap = 4.0;
+                    break;
+            }
+            velocityFactor =
+                std::clamp(1.0 + (equiv125HzDist * slope), 1.0, maxCap);
+        }
+        outVelocityFactor = velocityFactor;
+
+        samples[head] = {nowQpc, clampedDt, static_cast<double>(rawDx),
+                         static_cast<double>(rawDy), velocityFactor};
+        head = (head + 1) % kMaxSamples;
+        if (count < kMaxSamples) {
+            ++count;
+        }
+        lastQpc = nowQpc;
+
+        return emaSpeedPxPerSec;
+    }
+
+    // Compute recency-weighted release velocity over the recent ~100 ms window.
+    // Returns signed raw axis velocity (px/sec) and signed boosted velocity
+    // (including dynamic velocity boost) so coast launch matches drag speed.
+    bool ComputeReleaseVelocity(ScrollTypes::DragAxis axis,
+                                int64_t nowQpc,
+                                double& outRawAxisVelPxPerSec,
+                                double& outBoostedAxisVelPxPerSec) const {
+        outRawAxisVelPxPerSec = 0.0;
+        outBoostedAxisVelPxPerSec = 0.0;
+
+        if (count == 0 || lastQpc == 0) {
+            return false;
+        }
+
+        const double pauseSec = QpcDeltaSec(lastQpc, nowQpc);
+        if (pauseSec >= ScrollTypes::kPauseCutoffSec) {
+            return false;
+        }
+
+        double weightedRawDisp = 0.0;
+        double weightedBoostDisp = 0.0;
+        double weightedTime = 0.0;
+
+        for (size_t i = 0; i < count; ++i) {
+            const size_t idx = (head + kMaxSamples - 1 - i) % kMaxSamples;
+            const Sample& s = samples[idx];
+            const double ageSec = QpcDeltaSec(s.qpc, nowQpc);
+            if (ageSec > ScrollTypes::kVelocityWindowSec) {
+                break;
+            }
+
+            // Linear recency weight: 1.0 for newest sample, 0.3 at window edge
+            const double recency = std::clamp(
+                1.0 - (ageSec / ScrollTypes::kVelocityWindowSec), 0.0, 1.0);
+            const double w = 0.30 + (0.70 * recency);
+
+            const double axisDisp =
+                (axis == ScrollTypes::DragAxis::HorizontalOnly) ? s.rawDx
+                                                                : s.rawDy;
+            weightedRawDisp += w * axisDisp;
+            weightedBoostDisp += w * (axisDisp * s.velFactor);
+            weightedTime += w * s.dtSec;
+        }
+
+        // Guard against single sub-millisecond jitter spike
+        if (weightedTime < 0.004) {
+            return false;
+        }
+
+        // Gently attenuate velocity if the user hesitated briefly (35-95 ms)
+        double pauseAttenuation = 1.0;
+        if (pauseSec > ScrollTypes::kPauseRampStartSec) {
+            pauseAttenuation = (ScrollTypes::kPauseCutoffSec - pauseSec) /
+                               (ScrollTypes::kPauseCutoffSec -
+                                ScrollTypes::kPauseRampStartSec);
+            pauseAttenuation = std::clamp(pauseAttenuation, 0.0, 1.0);
+        }
+
+        outRawAxisVelPxPerSec =
+            (weightedRawDisp / weightedTime) * pauseAttenuation;
+        outBoostedAxisVelPxPerSec =
+            (weightedBoostDisp / weightedTime) * pauseAttenuation;
+        if (outRawAxisVelPxPerSec * outBoostedAxisVelPxPerSec <= 0.0) {
+            outBoostedAxisVelPxPerSec = outRawAxisVelPxPerSec;
+        }
+        return true;
+    }
+};
+
+// Track recently posted WM_MOUSEWHEEL / WM_MOUSEHWHEEL signatures so real
+// unmodified hardware wheel events are never mistaken for synthesized events
+struct SynthWheelTracker {
+    static constexpr size_t kCapacity = 256;
+    static constexpr ULONGLONG kEntryExpiryMs = 1000;
+
+    struct Entry {
+        UINT msg;
+        WPARAM wParam;
+        LPARAM lParam;
+        ULONGLONG tick;
+        bool valid;
+    };
+
+    inline static SRWLOCK lock = SRWLOCK_INIT;
+    inline static Entry entries[kCapacity] = {};
+    inline static size_t head = 0;
+
+    static void Record(UINT msg, WPARAM wParam, LPARAM lParam) {
+        ScopedSrwLock guard(&lock);
+        entries[head] = {msg, wParam, lParam, GetTickCount64(), true};
+        head = (head + 1) % kCapacity;
+    }
+
+    static bool TryConsume(UINT msg, WPARAM wParam, LPARAM lParam) {
+        ScopedSrwLock guard(&lock);
+        const ULONGLONG now = GetTickCount64();
+        for (size_t i = 0; i < kCapacity; ++i) {
+            Entry& e = entries[i];
+            if (!e.valid) {
+                continue;
+            }
+            if (now >= e.tick && (now - e.tick) > kEntryExpiryMs) {
+                e.valid = false;
+                continue;
+            }
+            if (e.msg == msg && e.wParam == wParam && e.lParam == lParam) {
+                e.valid = false;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void Clear() {
+        ScopedSrwLock guard(&lock);
+        for (size_t i = 0; i < kCapacity; ++i) {
+            entries[i].valid = false;
+        }
+        head = 0;
+    }
+};
+
+// Hold shared atomic flags and synchronized drag/cruise/coast session state
 struct RuntimeState {
     inline static std::atomic<ScrollTypes::ScrollState> state{
         ScrollTypes::ScrollState::Idle};
@@ -765,7 +1156,7 @@ struct RuntimeState {
         ScrollTypes::DragAxis::VerticalOnly};
     inline static std::atomic<uint32_t> cruiseGen{0};
     inline static std::atomic<ULONGLONG> lastScrollEndTime{0};
-    inline static std::atomic<ULONGLONG> lastSynthesizedWheelTick{0};
+    inline static std::atomic<bool> ctrlHeldFromDrag{false};
     inline static std::atomic<bool> swallowRButtonUp{false};
     inline static std::atomic<UINT> swallowButtonUp{0};
 
@@ -777,33 +1168,47 @@ struct RuntimeState {
     inline static HANDLE stopEvent = nullptr;
     inline static HANDLE cruiseEvent = nullptr;
     inline static ScrollTypes::CruiseContext cruiseCtx = {};
+    inline static ScrollTypes::CoastContext coastCtx = {};
 
     inline static HWND captureHwnd = nullptr;
     inline static DWORD captureThreadId = 0;
     inline static HWND scrollTargetHwnd = nullptr;
     inline static bool scrollTargetIsDiscrete = false;
+    inline static bool replayTapOnRButtonUp = false;
     inline static POINT anchorPt = {0, 0};
     inline static POINT lastPt = {0, 0};
     inline static double accumY = 0.0;
     inline static double accumX = 0.0;
-    inline static double smoothDx = 0.0;
-    inline static double smoothDy = 0.0;
+    inline static double dynamicIntentX = 0.0;
+    inline static double dynamicIntentY = 0.0;
     inline static RECT windowBounds = {0, 0, 0, 0};
+    inline static VelocityTracker velocityTracker = {};
 
-    // Check whether Ctrl masking should remain active for scroll or drain grace
-    // period
+    // Check whether Ctrl masking should remain active for scroll, coast-with-
+    // held-Ctrl, or compositor drain grace period
     static bool IsInScrollOrGracePeriod() {
         if (SettingsManager::trigger_mode.load(std::memory_order_relaxed) ==
             1) {
             return false;
         }
-        if (state.load(std::memory_order_acquire) !=
-            ScrollTypes::ScrollState::Idle) {
+        const ScrollTypes::ScrollState st =
+            state.load(std::memory_order_acquire);
+        if (st == ScrollTypes::ScrollState::Pending ||
+            st == ScrollTypes::ScrollState::Scrolling ||
+            st == ScrollTypes::ScrollState::Cruising) {
+            return true;
+        }
+        if (st == ScrollTypes::ScrollState::Coasting &&
+            ctrlHeldFromDrag.load(std::memory_order_acquire)) {
             return true;
         }
         ULONGLONG endTick = lastScrollEndTime.load(std::memory_order_relaxed);
-        return endTick != 0 &&
-               (GetTickCount64() - endTick) < ScrollTypes::kGracePeriodMs;
+        if (endTick == 0) {
+            return false;
+        }
+        const ULONGLONG now = GetTickCount64();
+        return (now < endTick) ||
+               ((now - endTick) < ScrollTypes::kGracePeriodMs);
     }
 };
 
@@ -849,6 +1254,23 @@ struct ScrollDispatcher {
         return false;
     }
 
+    // Detect any mouse button held down globally during coasting (optionally
+    // ignoring RMB when still held from a trailing Ctrl-first release)
+    static bool IsForeignCoastCancelClickPressed(bool ignoreRmb) {
+        const bool swapped = AreButtonsSwapped();
+        const int logicalLmbVk = swapped ? VK_RBUTTON : VK_LBUTTON;
+        const int logicalRmbVk = swapped ? VK_LBUTTON : VK_RBUTTON;
+
+        if (IsVkCurrentlyDown(logicalLmbVk) || IsVkCurrentlyDown(VK_MBUTTON) ||
+            IsVkCurrentlyDown(VK_XBUTTON1) || IsVkCurrentlyDown(VK_XBUTTON2)) {
+            return true;
+        }
+        if (!ignoreRmb && IsVkCurrentlyDown(logicalRmbVk)) {
+            return true;
+        }
+        return false;
+    }
+
     // Detect navigation or cancel keys pressed during hands-free cruising
     static bool IsInterruptKeyPressed() {
         static constexpr int kInterruptKeys[] = {
@@ -862,6 +1284,15 @@ struct ScrollDispatcher {
         return false;
     }
 
+    // Return the top-level root window for a given HWND
+    static HWND GetWindowRoot(HWND hWnd) {
+        if (!hWnd) {
+            return nullptr;
+        }
+        HWND hRoot = GetAncestor(hWnd, GA_ROOT);
+        return hRoot ? hRoot : hWnd;
+    }
+
     // Verify that a window handle is alive and belongs to the current process
     static bool IsSameProcessWindow(HWND hWnd) {
         if (!hWnd || !IsWindow(hWnd)) {
@@ -870,6 +1301,29 @@ struct ScrollDispatcher {
         DWORD pid = 0;
         GetWindowThreadProcessId(hWnd, &pid);
         return pid == GetCurrentProcessId();
+    }
+
+    // Verify target window stays alive, visible, unminimized, and foreground
+    // throughout inertial coasting
+    static bool IsWindowValidForCoast(HWND hTarget,
+                                      HWND hRoot,
+                                      HWND& trackedForeground) {
+        if (!IsSameProcessWindow(hTarget)) {
+            return false;
+        }
+        if (hRoot &&
+            (!IsWindow(hRoot) || !IsWindowVisible(hRoot) || IsIconic(hRoot))) {
+            return false;
+        }
+        HWND currentFg = GetForegroundWindow();
+        if (hRoot && currentFg == hRoot) {
+            trackedForeground = hRoot;
+            return true;
+        }
+        if (trackedForeground && currentFg != trackedForeground) {
+            return false;
+        }
+        return true;
     }
 
     // Resolve the scroll target HWND safely within the current process and
@@ -965,11 +1419,14 @@ struct ScrollDispatcher {
 
     // Dispatch vertical scroll increments to discrete controls or modern wheel
     // targets
-    static void DispatchVertical(int notchCount,
-                                 HWND hTarget,
-                                 bool isDiscrete,
-                                 bool smoothWheel,
-                                 POINT pt) {
+    static void DispatchVertical(
+        int notchCount,
+        HWND hTarget,
+        bool isDiscrete,
+        bool smoothWheel,
+        POINT pt,
+        bool allowSendInputFallback = true,
+        int smoothChunkSize = ScrollTypes::kSmoothScrollChunk) {
         if (notchCount == 0) {
             return;
         }
@@ -986,32 +1443,39 @@ struct ScrollDispatcher {
         }
 
         // Clamp wheel delta to signed 16-bit bounds to avoid HIWORD wraparound
-        int chunkSize =
-            smoothWheel ? ScrollTypes::kSmoothScrollChunk : WHEEL_DELTA;
+        int chunkSize = smoothWheel ? smoothChunkSize : WHEEL_DELTA;
         long long rawDelta = static_cast<long long>(notchCount) *
                              static_cast<long long>(chunkSize);
         int deltaY = static_cast<int>(
             std::clamp<long long>(rawDelta, -ScrollTypes::kMaxWheelDelta,
                                   ScrollTypes::kMaxWheelDelta));
 
-        if (IsSameProcessWindow(hTarget)) {
-            RuntimeState::lastSynthesizedWheelTick.store(
-                GetTickCount64(), std::memory_order_relaxed);
-            if (PostMessageW(hTarget, WM_MOUSEWHEEL, MAKEWPARAM(0, deltaY),
-                             MAKELPARAM(pt.x, pt.y))) {
+        if (hTarget && !IsSameProcessWindow(hTarget)) {
+            return;
+        }
+        if (hTarget) {
+            const WPARAM wp = MAKEWPARAM(0, deltaY);
+            const LPARAM lp = MAKELPARAM(pt.x, pt.y);
+            SynthWheelTracker::Record(WM_MOUSEWHEEL, wp, lp);
+            if (PostMessageW(hTarget, WM_MOUSEWHEEL, wp, lp)) {
                 return;
             }
         }
-        SendMaskedWheelInput(deltaY, MOUSEEVENTF_WHEEL);
+        if (allowSendInputFallback) {
+            SendMaskedWheelInput(deltaY, MOUSEEVENTF_WHEEL);
+        }
     }
 
     // Dispatch horizontal scroll increments to discrete controls or modern
     // wheel targets
-    static void DispatchHorizontal(int notchCount,
-                                   HWND hTarget,
-                                   bool isDiscrete,
-                                   bool smoothWheel,
-                                   POINT pt) {
+    static void DispatchHorizontal(
+        int notchCount,
+        HWND hTarget,
+        bool isDiscrete,
+        bool smoothWheel,
+        POINT pt,
+        bool allowSendInputFallback = true,
+        int smoothChunkSize = ScrollTypes::kSmoothScrollChunk) {
         if (notchCount == 0) {
             return;
         }
@@ -1028,23 +1492,27 @@ struct ScrollDispatcher {
         }
 
         // Clamp horizontal wheel delta to signed 16-bit bounds
-        int chunkSize =
-            smoothWheel ? ScrollTypes::kSmoothScrollChunk : WHEEL_DELTA;
+        int chunkSize = smoothWheel ? smoothChunkSize : WHEEL_DELTA;
         long long rawDelta = static_cast<long long>(notchCount) *
                              static_cast<long long>(chunkSize);
         int deltaX = static_cast<int>(
             std::clamp<long long>(rawDelta, -ScrollTypes::kMaxWheelDelta,
                                   ScrollTypes::kMaxWheelDelta));
 
-        if (IsSameProcessWindow(hTarget)) {
-            RuntimeState::lastSynthesizedWheelTick.store(
-                GetTickCount64(), std::memory_order_relaxed);
-            if (PostMessageW(hTarget, WM_MOUSEHWHEEL, MAKEWPARAM(0, deltaX),
-                             MAKELPARAM(pt.x, pt.y))) {
+        if (hTarget && !IsSameProcessWindow(hTarget)) {
+            return;
+        }
+        if (hTarget) {
+            const WPARAM wp = MAKEWPARAM(0, deltaX);
+            const LPARAM lp = MAKELPARAM(pt.x, pt.y);
+            SynthWheelTracker::Record(WM_MOUSEHWHEEL, wp, lp);
+            if (PostMessageW(hTarget, WM_MOUSEHWHEEL, wp, lp)) {
                 return;
             }
         }
-        SendMaskedWheelInput(deltaX, MOUSEEVENTF_HWHEEL);
+        if (allowSendInputFallback) {
+            SendMaskedWheelInput(deltaX, MOUSEEVENTF_HWHEEL);
+        }
     }
 
     // Ask the owning GUI thread to refresh its cursor after background cruising
@@ -1068,8 +1536,220 @@ struct ScrollDispatcher {
     }
 };
 
-// Manage the background cruising worker thread and synchronized cruise startup
+// Manage the shared background worker thread for continuous cruising and
+// inertial coasting
 struct CruiseController {
+    // VSync-locked frame pacer (DwmFlush) with power-safe high-resolution
+    // waitable timer fallback: loads dwmapi lazily on the worker thread, stays
+    // unarmed while idle, and guards against immediate returns in RDP/sleep
+    struct HighResPacer {
+        using DwmFlush_t = HRESULT(WINAPI*)();
+        static constexpr DWORD kHighResTimerFlag = 0x00000002;
+        static constexpr DWORD kLoadSearchSystem32 = 0x00000800;
+
+        HMODULE hDwmApi;
+        DwmFlush_t pDwmFlush;
+        HANDLE hTimer;
+        int fastFlushStreak;
+
+        HighResPacer()
+            : hDwmApi(nullptr),
+              pDwmFlush(nullptr),
+              hTimer(nullptr),
+              fastFlushStreak(0) {
+            hDwmApi =
+                LoadLibraryExW(L"dwmapi.dll", nullptr, kLoadSearchSystem32);
+            if (hDwmApi) {
+                pDwmFlush = reinterpret_cast<DwmFlush_t>(
+                    GetProcAddress(hDwmApi, "DwmFlush"));
+            }
+            hTimer = CreateWaitableTimerExW(nullptr, nullptr, kHighResTimerFlag,
+                                            TIMER_MODIFY_STATE | SYNCHRONIZE);
+        }
+
+        ~HighResPacer() {
+            if (hTimer) {
+                CancelWaitableTimer(hTimer);
+                CloseHandle(hTimer);
+                hTimer = nullptr;
+            }
+            if (hDwmApi) {
+                FreeLibrary(hDwmApi);
+                hDwmApi = nullptr;
+                pDwmFlush = nullptr;
+            }
+        }
+
+        HighResPacer(const HighResPacer&) = delete;
+        HighResPacer& operator=(const HighResPacer&) = delete;
+
+        // Sleep for intervalMs while staying immediately wakeable by stopEvent
+        bool WaitInterruptible(HANDLE stopEvent, int intervalMs) {
+            if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                return false;
+            }
+            if (hTimer) {
+                LARGE_INTEGER dueTime = {};
+                dueTime.QuadPart = -static_cast<LONGLONG>(intervalMs) * 10000LL;
+                if (SetWaitableTimer(hTimer, &dueTime, 0, nullptr, nullptr,
+                                     FALSE)) {
+                    HANDLE waitHandles[2] = {stopEvent, hTimer};
+                    DWORD res =
+                        WaitForMultipleObjects(2, waitHandles, FALSE, INFINITE);
+                    if (res == WAIT_OBJECT_0 || res == WAIT_FAILED) {
+                        CancelWaitableTimer(hTimer);
+                        return false;
+                    }
+                    return true;
+                }
+            }
+            return WaitForSingleObject(stopEvent,
+                                       static_cast<DWORD>(intervalMs)) !=
+                   WAIT_OBJECT_0;
+        }
+
+        // Wait for the next display VSync via DwmFlush, automatically falling
+        // back to WaitInterruptible if DWM isn't pacing
+        bool WaitNextFrame(HANDLE stopEvent, int fallbackIntervalMs) {
+            if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                return false;
+            }
+            if (pDwmFlush) {
+                const int64_t t0 = VelocityTracker::NowQpc();
+                const HRESULT hr = pDwmFlush();
+                if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                    return false;
+                }
+                const double elapsedMs = VelocityTracker::QpcDeltaSec(
+                                             t0, VelocityTracker::NowQpc()) *
+                                         1000.0;
+                if (SUCCEEDED(hr)) {
+                    if (elapsedMs >= 1.5) {
+                        fastFlushStreak = 0;
+                        return true;
+                    }
+                    // Allow a single short wake when initially locking phase,
+                    // then stay on the timer fallback until VSync paces again
+                    if (fastFlushStreak == 0) {
+                        fastFlushStreak = 1;
+                        return true;
+                    }
+                }
+            }
+            return WaitInterruptible(stopEvent, fallbackIntervalMs);
+        }
+    };
+
+    // Compute signed scroll-directed pixel velocity matching current cruising
+    // rate (returns 0.0 if within deadzone or out of bounds)
+    static double ComputeCruiseCoastVelocity(
+        const ScrollTypes::CruiseContext& ctx,
+        POINT curPt) {
+        if (!ctx.enable_inertia) {
+            return 0.0;
+        }
+        if (!ctx.allow_out_of_bounds && !PtInRect(&ctx.windowBounds, curPt)) {
+            return 0.0;
+        }
+
+        // Match QPC-integrated cruising rates: 1.75 notches/sec for wheel
+        // targets and 5.25 lines/sec for discrete Win32 controls
+        const double rateMultiplier = ctx.isDiscrete ? 5.25 : 1.75;
+
+        if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly) {
+            const int distY = curPt.y - ctx.anchorPt.y;
+            if (std::abs(distY) < ctx.deadzone) {
+                return 0.0;
+            }
+            const double dirY = ctx.touch_style ? 1.0 : -1.0;
+            return std::clamp(
+                static_cast<double>(distY) * dirY * rateMultiplier,
+                -ScrollTypes::kMaxLaunchSpeedPxPerSec,
+                ScrollTypes::kMaxLaunchSpeedPxPerSec);
+        }
+
+        if (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly &&
+            ctx.enable_horizontal) {
+            const int distX = curPt.x - ctx.anchorPt.x;
+            if (std::abs(distX) < ctx.deadzone) {
+                return 0.0;
+            }
+            const double dirX = ctx.touch_style ? -1.0 : 1.0;
+            return std::clamp(
+                static_cast<double>(distX) * dirX * rateMultiplier,
+                -ScrollTypes::kMaxLaunchSpeedPxPerSec,
+                ScrollTypes::kMaxLaunchSpeedPxPerSec);
+        }
+
+        return 0.0;
+    }
+
+    // Lazily create the single background worker thread while holding stateCs
+    static bool EnsureWorkerThreadLocked() {
+        if (RuntimeState::shuttingDown || !RuntimeState::stopEvent ||
+            !RuntimeState::cruiseEvent) {
+            return false;
+        }
+        if (!RuntimeState::hCruiseThread) {
+            RuntimeState::hCruiseThread =
+                CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
+            if (!RuntimeState::hCruiseThread) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Populate CoastContext and expose Coasting state while holding stateCs
+    static bool StartCoastLocked(double velocityPxPerSec,
+                                 const ScrollTypes::SettingsSnapshot& cfg,
+                                 ScrollTypes::DragAxis axis,
+                                 HWND targetHwnd,
+                                 HWND rootHwnd,
+                                 bool isDiscrete,
+                                 POINT dispatchPt,
+                                 bool ctrlHeldFromDrag,
+                                 bool setDrainGrace) {
+        if (!targetHwnd || !ScrollDispatcher::IsSameProcessWindow(targetHwnd)) {
+            return false;
+        }
+        if (!EnsureWorkerThreadLocked()) {
+            return false;
+        }
+
+        const uint32_t nextGen =
+            RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel) + 1;
+
+        RuntimeState::coastCtx.velocityPxPerSec =
+            std::clamp(velocityPxPerSec, -ScrollTypes::kMaxLaunchSpeedPxPerSec,
+                       ScrollTypes::kMaxLaunchSpeedPxPerSec);
+        RuntimeState::coastCtx.tauSec =
+            ScrollTypes::ComputeInertiaTauSec(cfg.inertia_glide);
+        RuntimeState::coastCtx.pixels_per_notch = cfg.pixels_per_notch;
+        RuntimeState::coastCtx.smooth_wheel = cfg.smooth_wheel;
+        RuntimeState::coastCtx.enable_horizontal = cfg.enable_horizontal;
+        RuntimeState::coastCtx.isDiscrete = isDiscrete;
+        RuntimeState::coastCtx.axis = axis;
+        RuntimeState::coastCtx.targetHwnd = targetHwnd;
+        RuntimeState::coastCtx.rootHwnd = rootHwnd;
+        RuntimeState::coastCtx.initialForeground = GetForegroundWindow();
+        RuntimeState::coastCtx.dispatchPt = dispatchPt;
+        RuntimeState::coastCtx.generation = nextGen;
+
+        SharedCruiseManager::ClearSelf();
+        RuntimeState::ctrlHeldFromDrag.store(ctrlHeldFromDrag,
+                                             std::memory_order_release);
+        if (setDrainGrace) {
+            RuntimeState::lastScrollEndTime.store(GetTickCount64(),
+                                                  std::memory_order_relaxed);
+        }
+
+        RuntimeState::state.store(ScrollTypes::ScrollState::Coasting,
+                                  std::memory_order_release);
+        SetEvent(RuntimeState::cruiseEvent);
+        return true;
+    }
+
     // Finalize cruise state safely from the worker thread only if the active
     // generation still matches this worker pass
     static void EndCruiseFromWorker(const ScrollTypes::CruiseContext& ctx) {
@@ -1083,8 +1763,14 @@ struct CruiseController {
                 SharedCruiseManager::ClearSelf();
                 RuntimeState::lastScrollEndTime.store(
                     GetTickCount64(), std::memory_order_relaxed);
+                RuntimeState::ctrlHeldFromDrag.store(false,
+                                                     std::memory_order_release);
                 RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
                                           std::memory_order_release);
+                if (RuntimeState::scrollTargetHwnd == ctx.targetHwnd) {
+                    RuntimeState::scrollTargetHwnd = nullptr;
+                    RuntimeState::scrollTargetIsDiscrete = false;
+                }
                 ended = true;
             }
         }
@@ -1094,119 +1780,199 @@ struct CruiseController {
         }
     }
 
-    // Run continuous hands-free scrolling ticks until anchor release,
-    // interrupt, or unload
-    static DWORD WINAPI WorkerThreadProc(LPVOID) {
-        HANDLE handles[2] = {RuntimeState::stopEvent,
-                             RuntimeState::cruiseEvent};
-        while (true) {
-            DWORD waitRes = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
-            if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED) {
-                return 0;
-            }
+    // Hand off a naturally ended cruise (anchor released) into inertial
+    // coasting from the worker thread, or stop cleanly if velocity is too low
+    static void HandoffCruiseToCoastFromWorker(
+        const ScrollTypes::CruiseContext& ctx,
+        POINT curPt) {
+        const double coastVel = ComputeCruiseCoastVelocity(ctx, curPt);
+        const double minCoastSpeed = std::max(
+            ScrollTypes::kMinCruiseLaunchSpeedPxPerSec,
+            ScrollTypes::ComputeCoastStopSpeed(ctx.isDiscrete, ctx.smooth_wheel,
+                                               ctx.pixels_per_notch));
+        const bool canCoast =
+            std::abs(coastVel) > minCoastSpeed &&
+            ScrollDispatcher::IsSameProcessWindow(ctx.targetHwnd);
 
-            // Copy cruise configuration snapshot under critical section
-            ScrollTypes::CruiseContext ctx;
-            {
-                ScopedCriticalSection lock(&RuntimeState::stateCs);
-                if (RuntimeState::shuttingDown) {
-                    return 0;
+        bool transitionedToCoast = false;
+        bool endedToIdle = false;
+        {
+            ScopedCriticalSection lock(&RuntimeState::stateCs);
+            if (RuntimeState::cruiseGen.load(std::memory_order_relaxed) ==
+                    ctx.generation &&
+                RuntimeState::state.load(std::memory_order_relaxed) ==
+                    ScrollTypes::ScrollState::Cruising) {
+                SharedCruiseManager::ClearSelf();
+                if (canCoast) {
+                    ScrollTypes::SettingsSnapshot coastCfg =
+                        SettingsManager::Snapshot();
+                    coastCfg.inertia_glide = ctx.inertia_glide;
+                    coastCfg.pixels_per_notch = ctx.pixels_per_notch;
+                    coastCfg.smooth_wheel = ctx.smooth_wheel;
+                    coastCfg.enable_horizontal = ctx.enable_horizontal;
+
+                    const bool setDrain =
+                        (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl);
+                    transitionedToCoast = StartCoastLocked(
+                        coastVel, coastCfg, ctx.axis, ctx.targetHwnd,
+                        ctx.rootHwnd, ctx.isDiscrete, ctx.anchorPt, false,
+                        setDrain);
                 }
-                ctx = RuntimeState::cruiseCtx;
-            }
 
-            double cruiseAccumY = 0.0;
-            double cruiseAccumX = 0.0;
-            ULONGLONG remoteButtonDownSince = 0;
-
-            // Emit continuous scroll increments at ~50 Hz while Cruising and
-            // session generation remain active
-            while (RuntimeState::state.load(std::memory_order_acquire) ==
-                       ScrollTypes::ScrollState::Cruising &&
-                   RuntimeState::cruiseGen.load(std::memory_order_acquire) ==
-                       ctx.generation) {
-                if (WaitForSingleObject(RuntimeState::stopEvent, 0) ==
-                    WAIT_OBJECT_0) {
-                    SharedCruiseManager::ClearSelf();
-                    return 0;
-                }
-
-                // Stop immediately if a remote hooked process swallowed a
-                // cancel click and cleared our shared cruisingPid
-                if (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl) {
-                    if (!SharedCruiseManager::IsSelfStillCruising()) {
-                        EndCruiseFromWorker(ctx);
-                        break;
+                if (!transitionedToCoast) {
+                    RuntimeState::lastScrollEndTime.store(
+                        GetTickCount64(), std::memory_order_relaxed);
+                    RuntimeState::ctrlHeldFromDrag.store(
+                        false, std::memory_order_release);
+                    RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
+                                              std::memory_order_release);
+                    if (RuntimeState::scrollTargetHwnd == ctx.targetHwnd) {
+                        RuntimeState::scrollTargetHwnd = nullptr;
+                        RuntimeState::scrollTargetIsDiscrete = false;
                     }
-                    SharedCruiseManager::PublishHeartbeat();
+                    endedToIdle = true;
                 }
+            }
+        }
 
-                // Disengage if the target window closed or anchor/interrupt
-                // state changed
-                bool anchorLost = false;
-                if (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl &&
-                    !ScrollDispatcher::IsCtrlPhysicallyDown()) {
-                    anchorLost = true;
-                }
-                if (ctx.anchor == ScrollTypes::CruiseAnchor::Rmb &&
-                    !ScrollDispatcher::IsRmbPhysicallyDown()) {
-                    anchorLost = true;
-                }
-                if (ctx.targetHwnd &&
-                    !ScrollDispatcher::IsSameProcessWindow(ctx.targetHwnd)) {
-                    anchorLost = true;
-                }
+        if (endedToIdle) {
+            ScrollDispatcher::EndDiscreteScroll(ctx.targetHwnd, ctx.isDiscrete);
+        }
+        if (transitionedToCoast || endedToIdle) {
+            ScrollDispatcher::RequestGuiCursorRefresh(ctx.targetHwnd);
+        }
+    }
 
-                if (anchorLost || ScrollDispatcher::IsInterruptKeyPressed()) {
+    // Finalize coast state safely from the worker thread only if the active
+    // generation still matches this worker pass
+    static void EndCoastFromWorker(const ScrollTypes::CoastContext& ctx) {
+        bool ended = false;
+        {
+            ScopedCriticalSection lock(&RuntimeState::stateCs);
+            if (RuntimeState::cruiseGen.load(std::memory_order_relaxed) ==
+                    ctx.generation &&
+                RuntimeState::state.load(std::memory_order_relaxed) ==
+                    ScrollTypes::ScrollState::Coasting) {
+                if (RuntimeState::ctrlHeldFromDrag.exchange(
+                        false, std::memory_order_acq_rel)) {
+                    RuntimeState::lastScrollEndTime.store(
+                        GetTickCount64(), std::memory_order_relaxed);
+                }
+                RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
+                                          std::memory_order_release);
+                if (RuntimeState::scrollTargetHwnd == ctx.targetHwnd) {
+                    RuntimeState::scrollTargetHwnd = nullptr;
+                    RuntimeState::scrollTargetIsDiscrete = false;
+                }
+                ended = true;
+            }
+        }
+        if (ended) {
+            ScrollDispatcher::EndDiscreteScroll(ctx.targetHwnd, ctx.isDiscrete);
+        }
+    }
+
+    // Run VSync-paced, QPC dt-integrated hands-free cruising loop
+    static bool RunCruiseLoop(const ScrollTypes::CruiseContext& ctx,
+                              HighResPacer& pacer) {
+        double cruiseAccumY = 0.0;
+        double cruiseAccumX = 0.0;
+        ULONGLONG remoteButtonDownSince = 0;
+        int64_t prevQpc = VelocityTracker::NowQpc();
+
+        while (RuntimeState::state.load(std::memory_order_acquire) ==
+                   ScrollTypes::ScrollState::Cruising &&
+               RuntimeState::cruiseGen.load(std::memory_order_acquire) ==
+                   ctx.generation) {
+            if (WaitForSingleObject(RuntimeState::stopEvent, 0) ==
+                WAIT_OBJECT_0) {
+                SharedCruiseManager::ClearSelf();
+                return false;
+            }
+
+            // Stop immediately if a remote hooked process swallowed a cancel
+            // click and cleared our shared cruisingPid
+            if (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl) {
+                if (!SharedCruiseManager::IsSelfStillCruising()) {
                     EndCruiseFromWorker(ctx);
-                    break;
+                    return true;
                 }
+                SharedCruiseManager::PublishHeartbeat();
+            }
 
-                // Enforce window bounds during cruising when out-of-bounds is
-                // disabled
-                POINT curPt = {};
-                if (!GetCursorPos(&curPt)) {
-                    EndCruiseFromWorker(ctx);
-                    break;
-                }
+            // Hard-stop if the target window closed, an interrupt key fired,
+            // or Ctrl was pressed down during RMB-anchored cruising
+            const bool ctrlPressedDuringRmbCruise =
+                (ctx.anchor == ScrollTypes::CruiseAnchor::Rmb &&
+                 ScrollDispatcher::IsCtrlPhysicallyDown());
+            if ((ctx.targetHwnd &&
+                 !ScrollDispatcher::IsSameProcessWindow(ctx.targetHwnd)) ||
+                ScrollDispatcher::IsInterruptKeyPressed() ||
+                ctrlPressedDuringRmbCruise) {
+                EndCruiseFromWorker(ctx);
+                return true;
+            }
 
-                // Clicks on this process's windows are cancelled and swallowed
-                // by ProcessMessage (and with RMB anchor, SetCapture routes all
-                // clicks there). For Ctrl-anchored clicks over ANOTHER process:
-                // - If that process is unhooked/UWP/elevated, stop immediately.
-                // - If that process has our mod hooked at the same elevation,
-                //   let its ProcessMessage swallow the click and clear
-                //   SharedCruiseManager first, with an 80 ms fallback in case
-                //   that foreign window is hung.
-                if (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl) {
-                    if (ScrollDispatcher::IsCancelMouseButtonPressed(
-                            ctx.anchor)) {
-                        HWND hPointWnd = WindowFromPoint(curPt);
-                        if (!ScrollDispatcher::IsSameProcessWindow(hPointWnd)) {
-                            if (!SharedCruiseManager::IsWindowInHookedProcess(
-                                    hPointWnd)) {
-                                EndCruiseFromWorker(ctx);
-                                break;
-                            }
-                            ULONGLONG now = GetTickCount64();
-                            if (remoteButtonDownSince == 0) {
-                                remoteButtonDownSince = now;
-                            } else if ((now - remoteButtonDownSince) >= 80) {
-                                EndCruiseFromWorker(ctx);
-                                break;
-                            }
+            POINT curPt = {};
+            if (!GetCursorPos(&curPt)) {
+                EndCruiseFromWorker(ctx);
+                return true;
+            }
+
+            // Normal anchor release transitions smoothly into inertia if
+            // enabled
+            const bool anchorReleased =
+                (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl &&
+                 !ScrollDispatcher::IsCtrlPhysicallyDown()) ||
+                (ctx.anchor == ScrollTypes::CruiseAnchor::Rmb &&
+                 !ScrollDispatcher::IsRmbPhysicallyDown());
+            if (anchorReleased) {
+                HandoffCruiseToCoastFromWorker(ctx, curPt);
+                return true;
+            }
+
+            // Clicks on this process's windows are cancelled and swallowed by
+            // ProcessMessage (and with RMB anchor, SetCapture routes all clicks
+            // there). For Ctrl-anchored clicks over ANOTHER process:
+            // - If that process is unhooked/UWP/elevated, stop immediately.
+            // - If that process has our mod hooked at the same elevation, let
+            //   its ProcessMessage swallow the click and clear
+            //   SharedCruiseManager first, with an 80 ms fallback if hung.
+            if (ctx.anchor == ScrollTypes::CruiseAnchor::Ctrl) {
+                if (ScrollDispatcher::IsCancelMouseButtonPressed(ctx.anchor)) {
+                    HWND hPointWnd = WindowFromPoint(curPt);
+                    if (!ScrollDispatcher::IsSameProcessWindow(hPointWnd)) {
+                        if (!SharedCruiseManager::IsWindowInHookedProcess(
+                                hPointWnd)) {
+                            EndCruiseFromWorker(ctx);
+                            return true;
                         }
-                    } else {
-                        remoteButtonDownSince = 0;
+                        ULONGLONG now = GetTickCount64();
+                        if (remoteButtonDownSince == 0) {
+                            remoteButtonDownSince = now;
+                        } else if (now >= remoteButtonDownSince &&
+                                   (now - remoteButtonDownSince) >= 80) {
+                            EndCruiseFromWorker(ctx);
+                            return true;
+                        }
                     }
+                } else {
+                    remoteButtonDownSince = 0;
                 }
+            }
 
-                if (!ctx.allow_out_of_bounds &&
-                    !PtInRect(&ctx.windowBounds, curPt)) {
-                    EndCruiseFromWorker(ctx);
-                    break;
-                }
+            if (!ctx.allow_out_of_bounds &&
+                !PtInRect(&ctx.windowBounds, curPt)) {
+                EndCruiseFromWorker(ctx);
+                return true;
+            }
 
+            const int64_t nowQpc = VelocityTracker::NowQpc();
+            double dt = VelocityTracker::QpcDeltaSec(prevQpc, nowQpc);
+            prevQpc = nowQpc;
+            dt = std::clamp(dt, 0.0, 0.050);
+
+            if (dt > 0.0) {
                 int distX = (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly)
                                 ? (curPt.x - ctx.anchorPt.x)
                                 : 0;
@@ -1215,14 +1981,16 @@ struct CruiseController {
                                 : 0;
 
                 // Accumulate and dispatch vertical or horizontal cruise steps
+                // using real elapsed dt so speed is timer-resolution
+                // independent
                 if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly &&
                     std::abs(distY) >= ctx.deadzone) {
-                    double directionY = ctx.touch_style ? 1.0 : -1.0;
-                    double notchRateY =
+                    const double directionY = ctx.touch_style ? 1.0 : -1.0;
+                    const double notchRateY =
                         static_cast<double>(distY) / ctx.pixels_per_notch;
 
                     if (ctx.isDiscrete) {
-                        cruiseAccumY += notchRateY * directionY * 0.035 * 3.0;
+                        cruiseAccumY += notchRateY * directionY * 5.25 * dt;
                         if (int lines = ScrollDispatcher::TakeWholeSteps(
                                 cruiseAccumY, 1)) {
                             ScrollDispatcher::DispatchVertical(
@@ -1231,26 +1999,26 @@ struct CruiseController {
                         }
                     } else {
                         cruiseAccumY +=
-                            notchRateY * directionY * WHEEL_DELTA * 0.035;
-                        int step = ctx.smooth_wheel
-                                       ? ScrollTypes::kSmoothScrollChunk
-                                       : WHEEL_DELTA;
+                            notchRateY * directionY * WHEEL_DELTA * 1.75 * dt;
+                        const int step = ctx.smooth_wheel
+                                             ? ScrollTypes::kWorkerSmoothChunk
+                                             : WHEEL_DELTA;
                         if (int chunks = ScrollDispatcher::TakeWholeSteps(
                                 cruiseAccumY, step)) {
                             ScrollDispatcher::DispatchVertical(
                                 chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
-                                ctx.anchorPt);
+                                ctx.anchorPt, true, step);
                         }
                     }
                 } else if (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly &&
                            ctx.enable_horizontal &&
                            std::abs(distX) >= ctx.deadzone) {
-                    double directionX = ctx.touch_style ? -1.0 : 1.0;
-                    double notchRateX =
+                    const double directionX = ctx.touch_style ? -1.0 : 1.0;
+                    const double notchRateX =
                         static_cast<double>(distX) / ctx.pixels_per_notch;
 
                     if (ctx.isDiscrete) {
-                        cruiseAccumX += notchRateX * directionX * 0.035 * 3.0;
+                        cruiseAccumX += notchRateX * directionX * 5.25 * dt;
                         if (int chars = ScrollDispatcher::TakeWholeSteps(
                                 cruiseAccumX, 1)) {
                             ScrollDispatcher::DispatchHorizontal(
@@ -1259,22 +2027,200 @@ struct CruiseController {
                         }
                     } else {
                         cruiseAccumX +=
-                            notchRateX * directionX * WHEEL_DELTA * 0.035;
-                        int step = ctx.smooth_wheel
-                                       ? ScrollTypes::kSmoothScrollChunk
-                                       : WHEEL_DELTA;
+                            notchRateX * directionX * WHEEL_DELTA * 1.75 * dt;
+                        const int step = ctx.smooth_wheel
+                                             ? ScrollTypes::kWorkerSmoothChunk
+                                             : WHEEL_DELTA;
                         if (int chunks = ScrollDispatcher::TakeWholeSteps(
                                 cruiseAccumX, step)) {
                             ScrollDispatcher::DispatchHorizontal(
                                 chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
-                                ctx.anchorPt);
+                                ctx.anchorPt, true, step);
                         }
                     }
                 }
+            }
 
-                if (WaitForSingleObject(RuntimeState::stopEvent, 20) ==
-                    WAIT_OBJECT_0) {
-                    SharedCruiseManager::ClearSelf();
+            if (!pacer.WaitNextFrame(RuntimeState::stopEvent,
+                                     ScrollTypes::kWorkerTickMs)) {
+                SharedCruiseManager::ClearSelf();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Run power-safe, QPC-integrated exponential decay loop for inertial
+    // coasting without altering global OS timer resolution
+    static bool RunCoastLoop(const ScrollTypes::CoastContext& ctx,
+                             HighResPacer& pacer) {
+        double vel = ctx.velocityPxPerSec;
+        double coastAccum = 0.0;
+        const double stopSpeed = ScrollTypes::ComputeCoastStopSpeed(
+            ctx.isDiscrete, ctx.smooth_wheel, ctx.pixels_per_notch);
+
+        const int64_t startQpc = VelocityTracker::NowQpc();
+        int64_t prevQpc = startQpc;
+        HWND trackedForeground = ctx.initialForeground;
+
+        while (RuntimeState::state.load(std::memory_order_acquire) ==
+                   ScrollTypes::ScrollState::Coasting &&
+               RuntimeState::cruiseGen.load(std::memory_order_acquire) ==
+                   ctx.generation) {
+            if (!pacer.WaitNextFrame(RuntimeState::stopEvent,
+                                     ScrollTypes::kWorkerTickMs)) {
+                return false;
+            }
+
+            if (RuntimeState::state.load(std::memory_order_acquire) !=
+                    ScrollTypes::ScrollState::Coasting ||
+                RuntimeState::cruiseGen.load(std::memory_order_acquire) !=
+                    ctx.generation) {
+                return true;
+            }
+
+            // Release Ctrl shield promptly if Ctrl was physically lifted
+            if (RuntimeState::ctrlHeldFromDrag.load(
+                    std::memory_order_acquire) &&
+                !ScrollDispatcher::IsCtrlPhysicallyDown()) {
+                RuntimeState::lastScrollEndTime.store(
+                    GetTickCount64(), std::memory_order_relaxed);
+                RuntimeState::ctrlHeldFromDrag.store(false,
+                                                     std::memory_order_release);
+            }
+
+            // Abort permanently on focus loss, minimize, or target window close
+            if (!ScrollDispatcher::IsWindowValidForCoast(
+                    ctx.targetHwnd, ctx.rootHwnd, trackedForeground)) {
+                EndCoastFromWorker(ctx);
+                return true;
+            }
+
+            // Silently stop coasting if the user clicks on another app or the
+            // taskbar without swallowing that foreign click
+            const bool ignoreRmb =
+                RuntimeState::swallowRButtonUp.load(std::memory_order_acquire);
+            if (ScrollDispatcher::IsForeignCoastCancelClickPressed(ignoreRmb)) {
+                POINT curPt = {};
+                if (GetCursorPos(&curPt)) {
+                    HWND hUnder = WindowFromPoint(curPt);
+                    if (!ScrollDispatcher::IsSameProcessWindow(hUnder)) {
+                        EndCoastFromWorker(ctx);
+                        return true;
+                    }
+                }
+            }
+
+            const int64_t nowQpc = VelocityTracker::NowQpc();
+            const double totalSec =
+                VelocityTracker::QpcDeltaSec(startQpc, nowQpc);
+            double dt = VelocityTracker::QpcDeltaSec(prevQpc, nowQpc);
+            prevQpc = nowQpc;
+
+            if (totalSec >= ScrollTypes::kMaxCoastDurationSec ||
+                std::abs(vel) < stopSpeed) {
+                EndCoastFromWorker(ctx);
+                return true;
+            }
+
+            dt = std::clamp(dt, 0.0005, 0.050);
+
+            // Analytical exponential integral: exact distance across any
+            // monitor refresh rate or timer wake granularity
+            const double decay = std::exp(-dt / ctx.tauSec);
+            const double stepPx = vel * ctx.tauSec * (1.0 - decay);
+            vel *= decay;
+
+            if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly) {
+                if (ctx.isDiscrete) {
+                    coastAccum += stepPx / ctx.pixels_per_notch;
+                    if (int lines =
+                            ScrollDispatcher::TakeWholeSteps(coastAccum, 1)) {
+                        ScrollDispatcher::DispatchVertical(
+                            lines, ctx.targetHwnd, true, ctx.smooth_wheel,
+                            ctx.dispatchPt, false);
+                    }
+                } else {
+                    coastAccum += stepPx * (static_cast<double>(WHEEL_DELTA) /
+                                            ctx.pixels_per_notch);
+                    const int step = ctx.smooth_wheel
+                                         ? ScrollTypes::kWorkerSmoothChunk
+                                         : WHEEL_DELTA;
+                    if (int chunks = ScrollDispatcher::TakeWholeSteps(
+                            coastAccum, step)) {
+                        ScrollDispatcher::DispatchVertical(
+                            chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
+                            ctx.dispatchPt, false, step);
+                    }
+                }
+            } else if (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly &&
+                       ctx.enable_horizontal) {
+                if (ctx.isDiscrete) {
+                    coastAccum += stepPx / ctx.pixels_per_notch;
+                    if (int chars =
+                            ScrollDispatcher::TakeWholeSteps(coastAccum, 1)) {
+                        ScrollDispatcher::DispatchHorizontal(
+                            chars, ctx.targetHwnd, true, ctx.smooth_wheel,
+                            ctx.dispatchPt, false);
+                    }
+                } else {
+                    coastAccum += stepPx * (static_cast<double>(WHEEL_DELTA) /
+                                            ctx.pixels_per_notch);
+                    const int step = ctx.smooth_wheel
+                                         ? ScrollTypes::kWorkerSmoothChunk
+                                         : WHEEL_DELTA;
+                    if (int chunks = ScrollDispatcher::TakeWholeSteps(
+                            coastAccum, step)) {
+                        ScrollDispatcher::DispatchHorizontal(
+                            chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
+                            ctx.dispatchPt, false, step);
+                    }
+                }
+            }
+
+            if (std::abs(vel) < stopSpeed) {
+                EndCoastFromWorker(ctx);
+                return true;
+            }
+        }
+        return true;
+    }
+
+    // Shared background worker dispatching both Cruising and Coasting phases
+    static DWORD WINAPI WorkerThreadProc(LPVOID) {
+        HighResPacer pacer;
+        HANDLE handles[2] = {RuntimeState::stopEvent,
+                             RuntimeState::cruiseEvent};
+        while (true) {
+            DWORD waitRes = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+            if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED) {
+                return 0;
+            }
+
+            ScrollTypes::ScrollState activeState =
+                ScrollTypes::ScrollState::Idle;
+            ScrollTypes::CruiseContext cruiseSnapshot = {};
+            ScrollTypes::CoastContext coastSnapshot = {};
+            {
+                ScopedCriticalSection lock(&RuntimeState::stateCs);
+                if (RuntimeState::shuttingDown) {
+                    return 0;
+                }
+                activeState =
+                    RuntimeState::state.load(std::memory_order_relaxed);
+                if (activeState == ScrollTypes::ScrollState::Cruising) {
+                    cruiseSnapshot = RuntimeState::cruiseCtx;
+                } else if (activeState == ScrollTypes::ScrollState::Coasting) {
+                    coastSnapshot = RuntimeState::coastCtx;
+                }
+            }
+
+            if (activeState == ScrollTypes::ScrollState::Cruising) {
+                if (!RunCruiseLoop(cruiseSnapshot, pacer)) {
+                    return 0;
+                }
+            } else if (activeState == ScrollTypes::ScrollState::Coasting) {
+                if (!RunCoastLoop(coastSnapshot, pacer)) {
                     return 0;
                 }
             }
@@ -1286,19 +2232,8 @@ struct CruiseController {
     static bool Start(ScrollTypes::CruiseAnchor anchor,
                       const ScrollTypes::SettingsSnapshot& cfg) {
         ScopedCriticalSection lock(&RuntimeState::stateCs);
-        if (RuntimeState::shuttingDown || !RuntimeState::stopEvent ||
-            !RuntimeState::cruiseEvent) {
+        if (!EnsureWorkerThreadLocked()) {
             return false;
-        }
-
-        // Create the worker thread inside stateCs so unload can never miss the
-        // handle
-        if (!RuntimeState::hCruiseThread) {
-            RuntimeState::hCruiseThread =
-                CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
-            if (!RuntimeState::hCruiseThread) {
-                return false;
-            }
         }
 
         const uint32_t nextGen =
@@ -1312,9 +2247,13 @@ struct CruiseController {
         RuntimeState::cruiseCtx.smooth_wheel = cfg.smooth_wheel;
         RuntimeState::cruiseCtx.enable_horizontal = cfg.enable_horizontal;
         RuntimeState::cruiseCtx.allow_out_of_bounds = cfg.allow_out_of_bounds;
+        RuntimeState::cruiseCtx.enable_inertia = cfg.enable_inertia;
+        RuntimeState::cruiseCtx.inertia_glide = cfg.inertia_glide;
         RuntimeState::cruiseCtx.axis =
             RuntimeState::activeAxis.load(std::memory_order_relaxed);
         RuntimeState::cruiseCtx.targetHwnd = RuntimeState::scrollTargetHwnd;
+        RuntimeState::cruiseCtx.rootHwnd =
+            ScrollDispatcher::GetWindowRoot(RuntimeState::scrollTargetHwnd);
         RuntimeState::cruiseCtx.isDiscrete =
             RuntimeState::scrollTargetIsDiscrete;
         RuntimeState::cruiseCtx.anchor = anchor;
@@ -1326,15 +2265,115 @@ struct CruiseController {
             SharedCruiseManager::ClearSelf();
         }
 
+        RuntimeState::ctrlHeldFromDrag.store(false, std::memory_order_release);
         RuntimeState::state.store(ScrollTypes::ScrollState::Cruising,
                                   std::memory_order_release);
         SetEvent(RuntimeState::cruiseEvent);
         return true;
     }
+
+    // Attempt to launch inertial coasting from the just-finished drag gesture
+    static bool TryStartCoastFromDrag(const ScrollTypes::SettingsSnapshot& cfg,
+                                      bool ctrlStillHeld,
+                                      bool setDrainGrace) {
+        if (!cfg.enable_inertia) {
+            return false;
+        }
+
+        ScopedCriticalSection lock(&RuntimeState::stateCs);
+        const ScrollTypes::DragAxis axis =
+            RuntimeState::activeAxis.load(std::memory_order_relaxed);
+        if (axis == ScrollTypes::DragAxis::HorizontalOnly &&
+            !cfg.enable_horizontal) {
+            return false;
+        }
+
+        double rawAxisVel = 0.0;
+        double boostedAxisVel = 0.0;
+        if (!RuntimeState::velocityTracker.ComputeReleaseVelocity(
+                axis, VelocityTracker::NowQpc(), rawAxisVel, boostedAxisVel)) {
+            return false;
+        }
+
+        // Gate launch on raw hand speed to ignore sub-pixel micro-jitter
+        if (std::abs(rawAxisVel) < ScrollTypes::kMinLaunchSpeedPxPerSec) {
+            return false;
+        }
+
+        const double dir = (axis == ScrollTypes::DragAxis::HorizontalOnly)
+                               ? (cfg.touch_style ? -1.0 : 1.0)
+                               : (cfg.touch_style ? 1.0 : -1.0);
+        const double scrollVel = std::clamp(
+            boostedAxisVel * dir, -ScrollTypes::kMaxLaunchSpeedPxPerSec,
+            ScrollTypes::kMaxLaunchSpeedPxPerSec);
+        const double stopSpeed = ScrollTypes::ComputeCoastStopSpeed(
+            RuntimeState::scrollTargetIsDiscrete, cfg.smooth_wheel,
+            cfg.pixels_per_notch);
+        if (std::abs(scrollVel) <= stopSpeed) {
+            return false;
+        }
+
+        HWND target = RuntimeState::scrollTargetHwnd;
+        HWND root = ScrollDispatcher::GetWindowRoot(
+            RuntimeState::captureHwnd ? RuntimeState::captureHwnd : target);
+        return StartCoastLocked(scrollVel, cfg, axis, target, root,
+                                RuntimeState::scrollTargetIsDiscrete,
+                                RuntimeState::anchorPt, ctrlStillHeld,
+                                setDrainGrace);
+    }
+
+    // Attempt to hand off an active cruise into inertial coasting from the GUI
+    // thread when the cruise anchor is released
+    static bool TryStartCoastFromCruiseAnchorRelease(
+        ScrollTypes::CruiseAnchor expectedAnchor) {
+        POINT curPt = {};
+        if (!GetCursorPos(&curPt)) {
+            return false;
+        }
+
+        ScopedCriticalSection lock(&RuntimeState::stateCs);
+        const ScrollTypes::ScrollState liveState =
+            RuntimeState::state.load(std::memory_order_relaxed);
+        if (liveState == ScrollTypes::ScrollState::Coasting) {
+            return true;
+        }
+        if (liveState != ScrollTypes::ScrollState::Cruising) {
+            return false;
+        }
+        const ScrollTypes::CruiseContext& cctx = RuntimeState::cruiseCtx;
+        if (cctx.anchor != expectedAnchor || !cctx.enable_inertia) {
+            return false;
+        }
+
+        const double coastVel = ComputeCruiseCoastVelocity(cctx, curPt);
+        const double minCoastSpeed = std::max(
+            ScrollTypes::kMinCruiseLaunchSpeedPxPerSec,
+            ScrollTypes::ComputeCoastStopSpeed(
+                cctx.isDiscrete, cctx.smooth_wheel, cctx.pixels_per_notch));
+        if (std::abs(coastVel) <= minCoastSpeed) {
+            return false;
+        }
+
+        ScrollTypes::SettingsSnapshot coastCfg = SettingsManager::Snapshot();
+        coastCfg.inertia_glide = cctx.inertia_glide;
+        coastCfg.pixels_per_notch = cctx.pixels_per_notch;
+        coastCfg.smooth_wheel = cctx.smooth_wheel;
+        coastCfg.enable_horizontal = cctx.enable_horizontal;
+
+        const bool setDrain =
+            (expectedAnchor == ScrollTypes::CruiseAnchor::Ctrl);
+        return StartCoastLocked(coastVel, coastCfg, cctx.axis, cctx.targetHwnd,
+                                cctx.rootHwnd, cctx.isDiscrete, cctx.anchorPt,
+                                false, setDrain);
+    }
 };
 
 // Process intercepted Win32 mouse and keyboard messages for drag-to-scroll
 struct InputEngine {
+    static bool IsCtrlVk(WPARAM vk) {
+        return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL;
+    }
+
     static bool IsMatchingButtonUp(UINT msg, UINT expectedClientUp) {
         switch (expectedClientUp) {
             case WM_LBUTTONUP:
@@ -1418,6 +2457,42 @@ struct InputEngine {
         ScrollDispatcher::EndDiscreteScroll(hDiscreteTarget, isDiscrete);
     }
 
+    // Cancel an active inertial coast cleanly from the GUI thread
+    static void CancelCoasting(DWORD currentTid, bool clearGracePeriod) {
+        HWND hRelCap = nullptr;
+        HWND hDisc = nullptr;
+        bool isDisc = false;
+        {
+            ScopedCriticalSection lock(&RuntimeState::stateCs);
+            if (RuntimeState::state.load(std::memory_order_relaxed) ==
+                ScrollTypes::ScrollState::Coasting) {
+                RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
+                RuntimeState::ctrlHeldFromDrag.store(false,
+                                                     std::memory_order_release);
+                if (clearGracePeriod) {
+                    RuntimeState::lastScrollEndTime.store(
+                        0, std::memory_order_relaxed);
+                }
+                RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
+                                          std::memory_order_release);
+                hDisc = RuntimeState::coastCtx.targetHwnd;
+                isDisc = RuntimeState::coastCtx.isDiscrete;
+                if (RuntimeState::scrollTargetHwnd == hDisc) {
+                    RuntimeState::scrollTargetHwnd = nullptr;
+                    RuntimeState::scrollTargetIsDiscrete = false;
+                }
+                if (!RuntimeState::swallowRButtonUp.load(
+                        std::memory_order_relaxed)) {
+                    HWND unusedDisc = nullptr;
+                    bool unusedIsDisc = false;
+                    DetachCaptureLocked(currentTid, false, hRelCap, unusedDisc,
+                                        unusedIsDisc);
+                }
+            }
+        }
+        PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+    }
+
     // Replay a suppressed Right-Click tap when released within the deadzone
     static void ReplayRightClickTap() {
         const bool swapped = ScrollDispatcher::AreButtonsSwapped();
@@ -1457,7 +2532,8 @@ struct InputEngine {
         }
 
         const DWORD currentTid = GetCurrentThreadId();
-        SharedCruiseManager::TagWindowRootIfNeeded(pMsg->hwnd);
+        SharedCruiseManager::TagWindowRootIfNeeded(pMsg->hwnd,
+                                                   m == WM_MOUSEMOVE);
 
         // Clean up any leftover capture on its owning thread once RMB
         // swallowing is finished
@@ -1484,8 +2560,8 @@ struct InputEngine {
 
         const UINT upToSwallow = MapButtonDownToClientUp(m);
 
-        // Reset cruise-cancel button-up swallow tracker on any fresh
-        // client or non-client button-down
+        // Reset cruise-cancel button-up swallow tracker on any fresh client or
+        // non-client button-down
         if (upToSwallow != 0) {
             RuntimeState::swallowButtonUp.store(0, std::memory_order_relaxed);
         }
@@ -1501,36 +2577,62 @@ struct InputEngine {
 
         // Recover cleanly if WM_RBUTTONUP was missed while app was unfocused
         if (m == WM_MOUSEMOVE && !(pMsg->wParam & MK_RBUTTON) &&
+            !ScrollDispatcher::IsRmbPhysicallyDown() &&
             RuntimeState::swallowRButtonUp.load(std::memory_order_acquire)) {
             HWND hRelCap = nullptr;
             HWND hDisc = nullptr;
             bool isDisc = false;
+            bool keepCoasting = false;
+            bool recovered = false;
             {
                 ScopedCriticalSection lock(&RuntimeState::stateCs);
-                if (RuntimeState::swallowRButtonUp.exchange(
+                const bool canRecoverOnThread =
+                    (!RuntimeState::captureHwnd ||
+                     RuntimeState::captureThreadId == currentTid ||
+                     !ScrollDispatcher::IsSameProcessWindow(
+                         RuntimeState::captureHwnd));
+                if (canRecoverOnThread &&
+                    RuntimeState::swallowRButtonUp.exchange(
                         false, std::memory_order_acq_rel)) {
+                    recovered = true;
                     ScrollTypes::ScrollState cur =
                         RuntimeState::state.load(std::memory_order_relaxed);
-                    if (cur == ScrollTypes::ScrollState::Scrolling ||
-                        cur == ScrollTypes::ScrollState::Cruising) {
-                        RuntimeState::lastScrollEndTime.store(
-                            GetTickCount64(), std::memory_order_relaxed);
+                    if (cur == ScrollTypes::ScrollState::Coasting) {
+                        // Ctrl lifted before RMB started Coasting; just drop
+                        // capture and let the coast finish
+                        keepCoasting = true;
+                        DetachCaptureLocked(currentTid, false, hRelCap, hDisc,
+                                            isDisc);
+                    } else {
+                        if (cur == ScrollTypes::ScrollState::Scrolling ||
+                            cur == ScrollTypes::ScrollState::Cruising) {
+                            RuntimeState::lastScrollEndTime.store(
+                                GetTickCount64(), std::memory_order_relaxed);
+                        }
+                        RuntimeState::cruiseGen.fetch_add(
+                            1, std::memory_order_acq_rel);
+                        RuntimeState::ctrlHeldFromDrag.store(
+                            false, std::memory_order_release);
+                        RuntimeState::replayTapOnRButtonUp = false;
+                        RuntimeState::state.store(
+                            ScrollTypes::ScrollState::Idle,
+                            std::memory_order_release);
+                        SharedCruiseManager::ClearSelf();
+                        DetachCaptureLocked(currentTid, true, hRelCap, hDisc,
+                                            isDisc);
                     }
-                    RuntimeState::cruiseGen.fetch_add(
-                        1, std::memory_order_acq_rel);
-                    RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
-                                              std::memory_order_release);
-                    SharedCruiseManager::ClearSelf();
-                    DetachCaptureLocked(currentTid, true, hRelCap, hDisc,
-                                        isDisc);
                 }
             }
-            PerformPostLockCleanup(hRelCap, hDisc, isDisc);
-            CursorManager::RestoreArrowCursor();
+            if (recovered) {
+                PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                if (!keepCoasting) {
+                    CursorManager::RestoreArrowCursor();
+                }
+            }
         }
 
-        // Distinguish our injected/posted wheel events from physical Ctrl+Wheel
-        // zoom
+        // Distinguish our injected/posted wheel events from physical mouse
+        // wheel input (including intentional Ctrl+Wheel zoom)
         if (m == WM_MOUSEWHEEL || m == WM_MOUSEHWHEEL) {
             if (extra == ScrollTypes::kMaskExtraInfo) {
                 if (canMutate) {
@@ -1540,28 +2642,71 @@ struct InputEngine {
                 return false;
             }
 
-            // Preserve grace period for our modifier-free PostMessageW wheel
+            // Preserve coasting and grace period for our own PostMessageW wheel
             // events
-            const WORD keyFlags = LOWORD(pMsg->wParam);
-            const ULONGLONG synthAge =
-                GetTickCount64() - RuntimeState::lastSynthesizedWheelTick.load(
-                                       std::memory_order_relaxed);
-            if ((keyFlags & (MK_CONTROL | MK_SHIFT | MK_RBUTTON)) == 0 &&
-                synthAge < ScrollTypes::kGracePeriodMs) {
+            if (SynthWheelTracker::TryConsume(m, pMsg->wParam, pMsg->lParam)) {
                 return false;
             }
 
-            // Real hardware wheel input cancels grace period so intentional
-            // Ctrl+Zoom works
-            RuntimeState::lastScrollEndTime.store(0, std::memory_order_relaxed);
+            // Real hardware wheel input cancels coasting, cruising, and grace
+            // period immediately so native scrolling and Ctrl+Zoom work on
+            // notch 1
+            const ScrollTypes::ScrollState cur =
+                RuntimeState::state.load(std::memory_order_acquire);
+            if (cur == ScrollTypes::ScrollState::Coasting) {
+                CancelCoasting(currentTid, true);
+            } else if (cur == ScrollTypes::ScrollState::Cruising) {
+                HWND hRelCap = nullptr;
+                HWND hDisc = nullptr;
+                bool isDisc = false;
+                bool cancelledCruise = false;
+                {
+                    ScopedCriticalSection lock(&RuntimeState::stateCs);
+                    if (RuntimeState::state.load(std::memory_order_relaxed) ==
+                        ScrollTypes::ScrollState::Cruising) {
+                        RuntimeState::lastScrollEndTime.store(
+                            0, std::memory_order_relaxed);
+                        RuntimeState::cruiseGen.fetch_add(
+                            1, std::memory_order_acq_rel);
+                        RuntimeState::ctrlHeldFromDrag.store(
+                            false, std::memory_order_release);
+                        RuntimeState::state.store(
+                            ScrollTypes::ScrollState::Idle,
+                            std::memory_order_release);
+                        SharedCruiseManager::ClearSelf();
+                        if (!RuntimeState::swallowRButtonUp.load(
+                                std::memory_order_relaxed)) {
+                            DetachCaptureLocked(currentTid, true, hRelCap,
+                                                hDisc, isDisc);
+                        } else {
+                            hDisc = RuntimeState::scrollTargetHwnd;
+                            isDisc = RuntimeState::scrollTargetIsDiscrete;
+                            RuntimeState::scrollTargetHwnd = nullptr;
+                            RuntimeState::scrollTargetIsDiscrete = false;
+                        }
+                        cancelledCruise = true;
+                    }
+                }
+                if (cancelledCruise) {
+                    PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                    CursorManager::RestoreArrowCursor();
+                }
+            } else {
+                RuntimeState::ctrlHeldFromDrag.store(false,
+                                                     std::memory_order_release);
+                RuntimeState::lastScrollEndTime.store(
+                    0, std::memory_order_relaxed);
+            }
             return false;
         }
 
         // Handle posted WM_SETCURSOR from RequestGuiCursorRefresh when cruise
         // ends while RMB capture is still held
         if (m == WM_SETCURSOR) {
-            if (RuntimeState::state.load(std::memory_order_acquire) ==
-                    ScrollTypes::ScrollState::Idle &&
+            const ScrollTypes::ScrollState cur =
+                RuntimeState::state.load(std::memory_order_acquire);
+            if ((cur == ScrollTypes::ScrollState::Idle ||
+                 cur == ScrollTypes::ScrollState::Coasting) &&
                 RuntimeState::swallowRButtonUp.load(
                     std::memory_order_acquire)) {
                 CursorManager::RestoreArrowCursor();
@@ -1572,21 +2717,31 @@ struct InputEngine {
 
         const ScrollTypes::SettingsSnapshot cfg = SettingsManager::Snapshot();
 
-        // Cancel hands-free cruising on any non-Ctrl key press
+        // Cancel cruising or coasting and recover from stolen capture on
+        // keyboard input
         if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
-            if (RuntimeState::state.load(std::memory_order_acquire) ==
-                ScrollTypes::ScrollState::Cruising) {
-                if (pMsg->wParam != VK_CONTROL && pMsg->wParam != VK_LCONTROL &&
-                    pMsg->wParam != VK_RCONTROL) {
-                    HWND hRelCap = nullptr;
-                    HWND hDisc = nullptr;
-                    bool isDisc = false;
-                    {
-                        ScopedCriticalSection lock(&RuntimeState::stateCs);
+            const ScrollTypes::ScrollState cur =
+                RuntimeState::state.load(std::memory_order_acquire);
+            if (cur == ScrollTypes::ScrollState::Cruising) {
+                const bool isCtrlKey = IsCtrlVk(pMsg->wParam);
+                HWND hRelCap = nullptr;
+                HWND hDisc = nullptr;
+                bool isDisc = false;
+                bool cancelledCruise = false;
+                {
+                    ScopedCriticalSection lock(&RuntimeState::stateCs);
+                    // Ignore Ctrl key-repeat while Ctrl is the active cruising
+                    // anchor, but allow Ctrl key-down to stop RMB cruising
+                    if (RuntimeState::state.load(std::memory_order_relaxed) ==
+                            ScrollTypes::ScrollState::Cruising &&
+                        (!isCtrlKey || RuntimeState::cruiseCtx.anchor ==
+                                           ScrollTypes::CruiseAnchor::Rmb)) {
                         RuntimeState::lastScrollEndTime.store(
                             GetTickCount64(), std::memory_order_relaxed);
                         RuntimeState::cruiseGen.fetch_add(
                             1, std::memory_order_acq_rel);
+                        RuntimeState::ctrlHeldFromDrag.store(
+                            false, std::memory_order_release);
                         RuntimeState::state.store(
                             ScrollTypes::ScrollState::Idle,
                             std::memory_order_release);
@@ -1595,24 +2750,94 @@ struct InputEngine {
                                 std::memory_order_relaxed)) {
                             DetachCaptureLocked(currentTid, true, hRelCap,
                                                 hDisc, isDisc);
+                        } else {
+                            hDisc = RuntimeState::scrollTargetHwnd;
+                            isDisc = RuntimeState::scrollTargetIsDiscrete;
+                            RuntimeState::scrollTargetHwnd = nullptr;
+                            RuntimeState::scrollTargetIsDiscrete = false;
                         }
+                        cancelledCruise = true;
                     }
+                }
+                if (cancelledCruise) {
                     PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                    CursorManager::RestoreArrowCursor();
+                }
+            } else if (cur == ScrollTypes::ScrollState::Coasting) {
+                if (IsCtrlVk(pMsg->wParam)) {
+                    // Ignore key-repeat while Ctrl stays held from the drag,
+                    // but cancel immediately on a fresh Ctrl press
+                    if (!RuntimeState::ctrlHeldFromDrag.load(
+                            std::memory_order_acquire)) {
+                        CancelCoasting(currentTid, true);
+                    }
+                } else {
+                    // Any non-Ctrl key cancels coasting, unmasks Ctrl, and
+                    // passes through to the app on the very first press
+                    CancelCoasting(currentTid, true);
+                }
+            } else if (cur == ScrollTypes::ScrollState::Pending ||
+                       cur == ScrollTypes::ScrollState::Scrolling) {
+                // Recover immediately if Alt+Tab or a popup stole mouse capture
+                // so Ctrl is not left masked on the first keypress
+                HWND hDisc = nullptr;
+                bool isDisc = false;
+                bool lostCapture = false;
+                {
+                    ScopedCriticalSection lock(&RuntimeState::stateCs);
+                    const ScrollTypes::ScrollState live =
+                        RuntimeState::state.load(std::memory_order_relaxed);
+                    if ((live == ScrollTypes::ScrollState::Pending ||
+                         live == ScrollTypes::ScrollState::Scrolling) &&
+                        RuntimeState::captureHwnd &&
+                        RuntimeState::captureThreadId == currentTid &&
+                        GetCapture() != RuntimeState::captureHwnd) {
+                        RuntimeState::captureHwnd = nullptr;
+                        RuntimeState::captureThreadId = 0;
+                        RuntimeState::lastScrollEndTime.store(
+                            0, std::memory_order_relaxed);
+                        RuntimeState::ctrlHeldFromDrag.store(
+                            false, std::memory_order_release);
+                        RuntimeState::state.store(
+                            ScrollTypes::ScrollState::Idle,
+                            std::memory_order_release);
+                        RuntimeState::swallowRButtonUp.store(
+                            false, std::memory_order_release);
+                        hDisc = RuntimeState::scrollTargetHwnd;
+                        isDisc = RuntimeState::scrollTargetIsDiscrete;
+                        RuntimeState::scrollTargetHwnd = nullptr;
+                        RuntimeState::scrollTargetIsDiscrete = false;
+                        lostCapture = true;
+                    }
+                }
+                if (lostCapture) {
+                    ScrollDispatcher::EndDiscreteScroll(hDisc, isDisc);
                     CursorManager::RestoreArrowCursor();
                 }
             }
         }
 
-        // Handle Ctrl release to either initiate RMB-anchored cruising or end
-        // scrolling
+        // Handle Ctrl release for coasting unmasking, RMB-anchored cruising,
+        // cruise-to-coast handoff, drag-to-coast handoff, or early Pending exit
         if ((m == WM_KEYUP || m == WM_SYSKEYUP) &&
             extra != ScrollTypes::kMaskExtraInfo) {
-            if (pMsg->wParam == VK_CONTROL || pMsg->wParam == VK_LCONTROL ||
-                pMsg->wParam == VK_RCONTROL) {
+            if (IsCtrlVk(pMsg->wParam)) {
                 if (!ScrollDispatcher::IsCtrlPhysicallyDown() &&
                     cfg.trigger_mode == 0) {
-                    ScrollTypes::ScrollState cur =
+                    const ScrollTypes::ScrollState cur =
                         RuntimeState::state.load(std::memory_order_acquire);
+
+                    // During coasting, lifting Ctrl drops the zoom shield
+                    // without interrupting the glide
+                    if (cur == ScrollTypes::ScrollState::Coasting) {
+                        if (RuntimeState::ctrlHeldFromDrag.exchange(
+                                false, std::memory_order_acq_rel)) {
+                            RuntimeState::lastScrollEndTime.store(
+                                GetTickCount64(), std::memory_order_relaxed);
+                        }
+                        return false;
+                    }
+
                     const bool rmbDown =
                         ScrollDispatcher::IsRmbPhysicallyDown();
                     const bool enteringCruise =
@@ -1635,31 +2860,149 @@ struct InputEngine {
                                 std::memory_order_release);
                             CursorManager::RestoreArrowCursor();
                         }
-                    } else if (cur == ScrollTypes::ScrollState::Cruising ||
-                               cur == ScrollTypes::ScrollState::Scrolling) {
+                    } else if (cur == ScrollTypes::ScrollState::Cruising) {
+                        // Ctrl-anchored cruising released naturally: hand off
+                        // into inertia when eligible
+                        if (CruiseController::
+                                TryStartCoastFromCruiseAnchorRelease(
+                                    ScrollTypes::CruiseAnchor::Ctrl)) {
+                            CursorManager::RestoreArrowCursor();
+                        } else {
+                            HWND hRelCap = nullptr;
+                            HWND hDisc = nullptr;
+                            bool isDisc = false;
+                            bool cancelledCruise = false;
+                            {
+                                ScopedCriticalSection lock(
+                                    &RuntimeState::stateCs);
+                                if (RuntimeState::state.load(
+                                        std::memory_order_relaxed) ==
+                                        ScrollTypes::ScrollState::Cruising &&
+                                    RuntimeState::cruiseCtx.anchor ==
+                                        ScrollTypes::CruiseAnchor::Ctrl) {
+                                    RuntimeState::lastScrollEndTime.store(
+                                        GetTickCount64(),
+                                        std::memory_order_relaxed);
+                                    RuntimeState::cruiseGen.fetch_add(
+                                        1, std::memory_order_acq_rel);
+                                    RuntimeState::ctrlHeldFromDrag.store(
+                                        false, std::memory_order_release);
+                                    RuntimeState::state.store(
+                                        ScrollTypes::ScrollState::Idle,
+                                        std::memory_order_release);
+                                    SharedCruiseManager::ClearSelf();
+                                    if (!rmbDown ||
+                                        !RuntimeState::swallowRButtonUp.load(
+                                            std::memory_order_relaxed)) {
+                                        RuntimeState::swallowRButtonUp.store(
+                                            false, std::memory_order_relaxed);
+                                        DetachCaptureLocked(currentTid, true,
+                                                            hRelCap, hDisc,
+                                                            isDisc);
+                                    }
+                                    cancelledCruise = true;
+                                }
+                            }
+                            if (cancelledCruise) {
+                                PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                                CursorManager::RestoreArrowCursor();
+                            }
+                        }
+                    } else if (cur == ScrollTypes::ScrollState::Scrolling) {
+                        // User lifted Ctrl slightly before RMB: launch inertia
+                        // while preserving capture/swallowRButtonUp until RMB
+                        // releases so no context menu opens
+                        const bool startedCoast =
+                            CruiseController::TryStartCoastFromDrag(cfg, false,
+                                                                    true);
+
                         HWND hRelCap = nullptr;
                         HWND hDisc = nullptr;
                         bool isDisc = false;
                         {
                             ScopedCriticalSection lock(&RuntimeState::stateCs);
-                            RuntimeState::lastScrollEndTime.store(
-                                GetTickCount64(), std::memory_order_relaxed);
-                            RuntimeState::cruiseGen.fetch_add(
-                                1, std::memory_order_acq_rel);
-                            RuntimeState::state.store(
-                                ScrollTypes::ScrollState::Idle,
-                                std::memory_order_release);
-                            SharedCruiseManager::ClearSelf();
+                            if (!startedCoast) {
+                                RuntimeState::lastScrollEndTime.store(
+                                    GetTickCount64(),
+                                    std::memory_order_relaxed);
+                                RuntimeState::cruiseGen.fetch_add(
+                                    1, std::memory_order_acq_rel);
+                                RuntimeState::ctrlHeldFromDrag.store(
+                                    false, std::memory_order_release);
+                                RuntimeState::state.store(
+                                    ScrollTypes::ScrollState::Idle,
+                                    std::memory_order_release);
+                                SharedCruiseManager::ClearSelf();
+                            }
 
-                            // Keep capture while RMB stays held so releasing
-                            // RMB does not open a menu
-                            if (!rmbDown ||
+                            const bool captureLost =
+                                (RuntimeState::captureHwnd &&
+                                 ((RuntimeState::captureThreadId ==
+                                       currentTid &&
+                                   GetCapture() != RuntimeState::captureHwnd) ||
+                                  !ScrollDispatcher::IsSameProcessWindow(
+                                      RuntimeState::captureHwnd)));
+                            if (captureLost ||
                                 !RuntimeState::swallowRButtonUp.load(
                                     std::memory_order_relaxed)) {
                                 RuntimeState::swallowRButtonUp.store(
                                     false, std::memory_order_relaxed);
-                                DetachCaptureLocked(currentTid, true, hRelCap,
-                                                    hDisc, isDisc);
+                                DetachCaptureLocked(currentTid, !startedCoast,
+                                                    hRelCap, hDisc, isDisc);
+                            } else if (!startedCoast) {
+                                hDisc = RuntimeState::scrollTargetHwnd;
+                                isDisc = RuntimeState::scrollTargetIsDiscrete;
+                                RuntimeState::scrollTargetHwnd = nullptr;
+                                RuntimeState::scrollTargetIsDiscrete = false;
+                            }
+                        }
+                        PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                        CursorManager::RestoreArrowCursor();
+                    } else if (cur == ScrollTypes::ScrollState::Pending) {
+                        // User released Ctrl before leaving the deadzone:
+                        // return to Idle so dragging RMB alone won't scroll,
+                        // and replay a normal Right-Click on WM_RBUTTONUP if
+                        // RMB is released in place
+                        HWND hRelCap = nullptr;
+                        HWND hDisc = nullptr;
+                        bool isDisc = false;
+                        {
+                            ScopedCriticalSection lock(&RuntimeState::stateCs);
+                            if (RuntimeState::state.load(
+                                    std::memory_order_relaxed) ==
+                                ScrollTypes::ScrollState::Pending) {
+                                RuntimeState::lastScrollEndTime.store(
+                                    0, std::memory_order_relaxed);
+                                RuntimeState::ctrlHeldFromDrag.store(
+                                    false, std::memory_order_release);
+                                RuntimeState::state.store(
+                                    ScrollTypes::ScrollState::Idle,
+                                    std::memory_order_release);
+                                const bool captureLost =
+                                    (RuntimeState::captureHwnd &&
+                                     ((RuntimeState::captureThreadId ==
+                                           currentTid &&
+                                       GetCapture() !=
+                                           RuntimeState::captureHwnd) ||
+                                      !ScrollDispatcher::IsSameProcessWindow(
+                                          RuntimeState::captureHwnd)));
+                                if (captureLost ||
+                                    !RuntimeState::swallowRButtonUp.load(
+                                        std::memory_order_relaxed)) {
+                                    RuntimeState::replayTapOnRButtonUp = false;
+                                    RuntimeState::swallowRButtonUp.store(
+                                        false, std::memory_order_relaxed);
+                                    DetachCaptureLocked(currentTid, true,
+                                                        hRelCap, hDisc, isDisc);
+                                } else {
+                                    RuntimeState::replayTapOnRButtonUp = true;
+                                    hDisc = RuntimeState::scrollTargetHwnd;
+                                    isDisc =
+                                        RuntimeState::scrollTargetIsDiscrete;
+                                    RuntimeState::scrollTargetHwnd = nullptr;
+                                    RuntimeState::scrollTargetIsDiscrete =
+                                        false;
+                                }
                             }
                         }
                         PerformPostLockCleanup(hRelCap, hDisc, isDisc);
@@ -1670,11 +3013,16 @@ struct InputEngine {
             }
         }
 
-        // Stop local cruising cleanly on any client or non-client mouse click,
-        // or swallow a click that cancels another hooked process's Ctrl cruise
+        const bool isCtrlDown = (pMsg->wParam & MK_CONTROL) != 0;
+        const bool triggerActivated =
+            (cfg.trigger_mode == 1) ? !isCtrlDown : isCtrlDown;
+
+        // Handle clicks during Cruising, Coasting, or remote Ctrl-cruising
         if (upToSwallow != 0) {
-            if (RuntimeState::state.load(std::memory_order_acquire) ==
-                ScrollTypes::ScrollState::Cruising) {
+            const ScrollTypes::ScrollState cur =
+                RuntimeState::state.load(std::memory_order_acquire);
+
+            if (cur == ScrollTypes::ScrollState::Cruising) {
                 HWND hRelCap = nullptr;
                 HWND hDisc = nullptr;
                 bool isDisc = false;
@@ -1684,6 +3032,8 @@ struct InputEngine {
                         GetTickCount64(), std::memory_order_relaxed);
                     RuntimeState::cruiseGen.fetch_add(
                         1, std::memory_order_acq_rel);
+                    RuntimeState::ctrlHeldFromDrag.store(
+                        false, std::memory_order_release);
                     RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
                                               std::memory_order_release);
                     SharedCruiseManager::ClearSelf();
@@ -1693,28 +3043,39 @@ struct InputEngine {
                             upToSwallow, std::memory_order_relaxed);
                         DetachCaptureLocked(currentTid, true, hRelCap, hDisc,
                                             isDisc);
-                    } else if (upToSwallow != WM_RBUTTONUP) {
-                        RuntimeState::swallowButtonUp.store(
-                            upToSwallow, std::memory_order_relaxed);
+                    } else {
+                        if (upToSwallow != WM_RBUTTONUP) {
+                            RuntimeState::swallowButtonUp.store(
+                                upToSwallow, std::memory_order_relaxed);
+                        }
+                        hDisc = RuntimeState::scrollTargetHwnd;
+                        isDisc = RuntimeState::scrollTargetIsDiscrete;
+                        RuntimeState::scrollTargetHwnd = nullptr;
+                        RuntimeState::scrollTargetIsDiscrete = false;
                     }
                 }
                 PerformPostLockCleanup(hRelCap, hDisc, isDisc);
                 CursorManager::RestoreArrowCursor();
                 return true;
-            }
-
-            if (RuntimeState::state.load(std::memory_order_acquire) ==
-                    ScrollTypes::ScrollState::Idle &&
-                SharedCruiseManager::TryCancelRemoteCruiseOnClick()) {
+            } else if (cur == ScrollTypes::ScrollState::Coasting) {
+                // Trigger Right-Click in client area cancels coasting and
+                // seamlessly starts a new Pending drag/tap session
+                if ((m == WM_RBUTTONDOWN || m == WM_RBUTTONDBLCLK) &&
+                    triggerActivated) {
+                    CancelCoasting(currentTid, false);
+                } else {
+                    // Any other client or non-client click stops coasting
+                    // immediately and passes straight through to the app
+                    CancelCoasting(currentTid, true);
+                    return false;
+                }
+            } else if (cur == ScrollTypes::ScrollState::Idle &&
+                       SharedCruiseManager::TryCancelRemoteCruiseOnClick()) {
                 RuntimeState::swallowButtonUp.store(upToSwallow,
                                                     std::memory_order_relaxed);
                 return true;
             }
         }
-
-        bool isCtrlDown = (pMsg->wParam & MK_CONTROL) != 0;
-        bool triggerActivated =
-            (cfg.trigger_mode == 1) ? !isCtrlDown : isCtrlDown;
 
         // Begin a Pending drag-to-scroll session based on the chosen trigger
         if ((m == WM_RBUTTONDOWN || m == WM_RBUTTONDBLCLK) &&
@@ -1726,10 +3087,7 @@ struct InputEngine {
             bool isDiscrete = ScrollDispatcher::ResolveScrollTarget(
                 startPt, pMsg->hwnd, resolvedTarget);
 
-            HWND hRootWnd = GetAncestor(pMsg->hwnd, GA_ROOT);
-            if (!hRootWnd) {
-                hRootWnd = pMsg->hwnd;
-            }
+            HWND hRootWnd = ScrollDispatcher::GetWindowRoot(pMsg->hwnd);
             RECT bounds = {};
             GetWindowRect(hRootWnd, &bounds);
 
@@ -1745,10 +3103,12 @@ struct InputEngine {
                 RuntimeState::lastPt = startPt;
                 RuntimeState::scrollTargetHwnd = resolvedTarget;
                 RuntimeState::scrollTargetIsDiscrete = isDiscrete;
+                RuntimeState::replayTapOnRButtonUp = false;
                 RuntimeState::accumY = 0.0;
                 RuntimeState::accumX = 0.0;
-                RuntimeState::smoothDx = 0.0;
-                RuntimeState::smoothDy = 0.0;
+                RuntimeState::dynamicIntentX = 0.0;
+                RuntimeState::dynamicIntentY = 0.0;
+                RuntimeState::velocityTracker.Reset(VelocityTracker::NowQpc());
                 RuntimeState::windowBounds = bounds;
                 RuntimeState::captureHwnd = pMsg->hwnd;
                 RuntimeState::captureThreadId = currentTid;
@@ -1756,6 +3116,8 @@ struct InputEngine {
                     ScrollTypes::DragAxis::VerticalOnly,
                     std::memory_order_relaxed);
                 RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
+                RuntimeState::ctrlHeldFromDrag.store(false,
+                                                     std::memory_order_release);
                 RuntimeState::swallowRButtonUp.store(true,
                                                      std::memory_order_release);
                 RuntimeState::state.store(ScrollTypes::ScrollState::Pending,
@@ -1774,8 +3136,8 @@ struct InputEngine {
             return true;
         }
 
-        // Process mouse movement for deadzone locking, velocity scaling, and
-        // scroll emission
+        // Process mouse movement for deadzone locking, dynamic axis switching,
+        // time-normalized velocity scaling, and scroll emission
         if (m == WM_MOUSEMOVE) {
             ScrollTypes::ScrollState cur =
                 RuntimeState::state.load(std::memory_order_acquire);
@@ -1794,6 +3156,8 @@ struct InputEngine {
                                 GetTickCount64(), std::memory_order_relaxed);
                             RuntimeState::cruiseGen.fetch_add(
                                 1, std::memory_order_acq_rel);
+                            RuntimeState::ctrlHeldFromDrag.store(
+                                false, std::memory_order_release);
                             RuntimeState::state.store(
                                 ScrollTypes::ScrollState::Idle,
                                 std::memory_order_release);
@@ -1813,6 +3177,17 @@ struct InputEngine {
                 CursorManager::ApplyScrollCursor(
                     ScrollTypes::ScrollState::Cruising,
                     RuntimeState::activeAxis.load(std::memory_order_relaxed));
+                return false;
+            }
+
+            // During Coasting, cursor movement inside or outside the window
+            // passes through freely unless waiting on a trailing RMB release
+            if (cur == ScrollTypes::ScrollState::Coasting) {
+                if (RuntimeState::swallowRButtonUp.load(
+                        std::memory_order_acquire)) {
+                    CursorManager::RestoreArrowCursor();
+                    return true;
+                }
                 return false;
             }
 
@@ -1879,6 +3254,10 @@ struct InputEngine {
                         RuntimeState::state.store(
                             ScrollTypes::ScrollState::Idle,
                             std::memory_order_release);
+                        hDiscLost = RuntimeState::scrollTargetHwnd;
+                        isDiscLost = RuntimeState::scrollTargetIsDiscrete;
+                        RuntimeState::scrollTargetHwnd = nullptr;
+                        RuntimeState::scrollTargetIsDiscrete = false;
                         abortedOutOfBounds = true;
                     } else {
                         const int64_t totalDx =
@@ -1905,12 +3284,13 @@ struct InputEngine {
                             RuntimeState::state.store(
                                 cur, std::memory_order_release);
                             RuntimeState::lastPt = curPt;
+                            RuntimeState::dynamicIntentX = 0.0;
+                            RuntimeState::dynamicIntentY = 0.0;
+                            RuntimeState::velocityTracker.Reset(
+                                VelocityTracker::NowQpc());
                             if (RuntimeState::captureHwnd) {
-                                hActivateRoot = GetAncestor(
-                                    RuntimeState::captureHwnd, GA_ROOT);
-                                if (!hActivateRoot) {
-                                    hActivateRoot = RuntimeState::captureHwnd;
-                                }
+                                hActivateRoot = ScrollDispatcher::GetWindowRoot(
+                                    RuntimeState::captureHwnd);
                             }
 
                             ScrollTypes::DragAxis lockedAxis =
@@ -1928,125 +3308,169 @@ struct InputEngine {
                         resultingAxis = RuntimeState::activeAxis.load(
                             std::memory_order_relaxed);
 
-                        // Compute smoothed velocity and accumulate scroll steps
+                        // Compute time-normalized velocity, evaluate dynamic
+                        // axis switching, and accumulate scroll steps
                         if (cur == ScrollTypes::ScrollState::Scrolling) {
                             const int rawDx = curPt.x - RuntimeState::lastPt.x;
                             const int rawDy = curPt.y - RuntimeState::lastPt.y;
                             RuntimeState::lastPt = curPt;
 
-                            RuntimeState::smoothDx =
-                                (RuntimeState::smoothDx * 0.70) +
-                                (rawDx * 0.30);
-                            RuntimeState::smoothDy =
-                                (RuntimeState::smoothDy * 0.70) +
-                                (rawDy * 0.30);
+                            if (rawDx != 0 || rawDy != 0) {
+                                const int64_t nowQpc =
+                                    VelocityTracker::NowQpc();
 
-                            const double dx =
-                                (resultingAxis ==
-                                 ScrollTypes::DragAxis::HorizontalOnly)
-                                    ? static_cast<double>(rawDx)
-                                    : 0.0;
-                            const double dy =
-                                (resultingAxis ==
-                                 ScrollTypes::DragAxis::VerticalOnly)
-                                    ? static_cast<double>(rawDy)
-                                    : 0.0;
+                                // Update distance-decayed intent vector for
+                                // Dynamic Axis Switch (V <-> H mid-drag)
+                                if (cfg.axis_mode ==
+                                        ScrollTypes::AxisMode::Dynamic &&
+                                    cfg.enable_horizontal) {
+                                    const double moveDist =
+                                        std::hypot(static_cast<double>(rawDx),
+                                                   static_cast<double>(rawDy));
+                                    const double decay = std::exp(
+                                        -moveDist /
+                                        ScrollTypes::kDynamicDecayDistPx);
+                                    RuntimeState::dynamicIntentX =
+                                        RuntimeState::dynamicIntentX * decay +
+                                        static_cast<double>(rawDx);
+                                    RuntimeState::dynamicIntentY =
+                                        RuntimeState::dynamicIntentY * decay +
+                                        static_cast<double>(rawDy);
 
-                            double velocityFactor = 1.0;
-                            if (cfg.velocity_mode > 0) {
-                                const double instantDist =
-                                    std::hypot(rawDx, rawDy);
-                                const double smoothDist =
-                                    std::hypot(RuntimeState::smoothDx,
-                                               RuntimeState::smoothDy);
-                                const double speed =
-                                    (instantDist * 0.7) + (smoothDist * 0.3);
+                                    const double absIx =
+                                        std::abs(RuntimeState::dynamicIntentX);
+                                    const double absIy =
+                                        std::abs(RuntimeState::dynamicIntentY);
 
-                                double slope = 0.02;
-                                double maxCap = 1.6;
-                                switch (cfg.velocity_mode) {
-                                    case 1:
-                                        slope = 0.01;
-                                        maxCap = 1.3;
-                                        break;
-                                    case 2:
-                                        slope = 0.02;
-                                        maxCap = 1.6;
-                                        break;
-                                    case 3:
-                                        slope = 0.05;
-                                        maxCap = 2.5;
-                                        break;
-                                    case 4:
-                                        slope = 0.09;
-                                        maxCap = 4.0;
-                                        break;
+                                    if (resultingAxis == ScrollTypes::DragAxis::
+                                                             VerticalOnly &&
+                                        absIx >=
+                                            ScrollTypes::kDynamicMinDistPx &&
+                                        absIx >= absIy *
+                                                     ScrollTypes::
+                                                         kDynamicSwitchRatio) {
+                                        resultingAxis = ScrollTypes::DragAxis::
+                                            HorizontalOnly;
+                                        RuntimeState::activeAxis.store(
+                                            resultingAxis,
+                                            std::memory_order_relaxed);
+                                        RuntimeState::accumY = 0.0;
+                                        RuntimeState::dynamicIntentX = 0.0;
+                                        RuntimeState::dynamicIntentY = 0.0;
+                                        const int64_t prevQpc =
+                                            RuntimeState::velocityTracker
+                                                .lastQpc;
+                                        RuntimeState::velocityTracker.Reset(
+                                            prevQpc);
+                                    } else if (
+                                        resultingAxis == ScrollTypes::DragAxis::
+                                                             HorizontalOnly &&
+                                        absIy >=
+                                            ScrollTypes::kDynamicMinDistPx &&
+                                        absIy >= absIx *
+                                                     ScrollTypes::
+                                                         kDynamicSwitchRatio) {
+                                        resultingAxis =
+                                            ScrollTypes::DragAxis::VerticalOnly;
+                                        RuntimeState::activeAxis.store(
+                                            resultingAxis,
+                                            std::memory_order_relaxed);
+                                        RuntimeState::accumX = 0.0;
+                                        RuntimeState::dynamicIntentX = 0.0;
+                                        RuntimeState::dynamicIntentY = 0.0;
+                                        const int64_t prevQpc =
+                                            RuntimeState::velocityTracker
+                                                .lastQpc;
+                                        RuntimeState::velocityTracker.Reset(
+                                            prevQpc);
+                                    }
                                 }
-                                velocityFactor = std::clamp(
-                                    1.0 + (speed * slope), 1.0, maxCap);
-                            }
 
-                            hTarget = RuntimeState::scrollTargetHwnd;
-                            isDiscrete = RuntimeState::scrollTargetIsDiscrete;
-                            dispatchPt = RuntimeState::anchorPt;
+                                double velocityFactor = 1.0;
+                                RuntimeState::velocityTracker.RecordMove(
+                                    rawDx, rawDy, nowQpc, cfg.velocity_mode,
+                                    velocityFactor);
 
-                            if (isDiscrete && hTarget) {
-                                const int notchStep =
-                                    static_cast<int>(cfg.pixels_per_notch);
-                                if (resultingAxis ==
-                                        ScrollTypes::DragAxis::VerticalOnly &&
-                                    dy != 0.0) {
-                                    const double dirY =
-                                        cfg.touch_style ? 1.0 : -1.0;
-                                    RuntimeState::accumY +=
-                                        (dy * dirY * velocityFactor);
-                                    stepsToDispatchY =
-                                        ScrollDispatcher::TakeWholeSteps(
-                                            RuntimeState::accumY, notchStep);
-                                } else if (resultingAxis ==
-                                               ScrollTypes::DragAxis::
-                                                   HorizontalOnly &&
-                                           dx != 0.0 && cfg.enable_horizontal) {
-                                    const double dirX =
-                                        cfg.touch_style ? -1.0 : 1.0;
-                                    RuntimeState::accumX +=
-                                        (dx * dirX * velocityFactor);
-                                    stepsToDispatchX =
-                                        ScrollDispatcher::TakeWholeSteps(
-                                            RuntimeState::accumX, notchStep);
-                                }
-                            } else {
-                                const double wheelPerPixel =
-                                    static_cast<double>(WHEEL_DELTA) /
-                                    cfg.pixels_per_notch;
-                                const int stepUnits =
-                                    cfg.smooth_wheel
-                                        ? ScrollTypes::kSmoothScrollChunk
-                                        : WHEEL_DELTA;
+                                const double dx =
+                                    (resultingAxis ==
+                                     ScrollTypes::DragAxis::HorizontalOnly)
+                                        ? static_cast<double>(rawDx)
+                                        : 0.0;
+                                const double dy =
+                                    (resultingAxis ==
+                                     ScrollTypes::DragAxis::VerticalOnly)
+                                        ? static_cast<double>(rawDy)
+                                        : 0.0;
 
-                                if (resultingAxis ==
-                                        ScrollTypes::DragAxis::VerticalOnly &&
-                                    dy != 0.0) {
-                                    const double dirY =
-                                        cfg.touch_style ? 1.0 : -1.0;
-                                    RuntimeState::accumY +=
-                                        (dy * dirY * wheelPerPixel *
-                                         velocityFactor);
-                                    stepsToDispatchY =
-                                        ScrollDispatcher::TakeWholeSteps(
-                                            RuntimeState::accumY, stepUnits);
-                                } else if (resultingAxis ==
-                                               ScrollTypes::DragAxis::
-                                                   HorizontalOnly &&
-                                           dx != 0.0 && cfg.enable_horizontal) {
-                                    const double dirX =
-                                        cfg.touch_style ? -1.0 : 1.0;
-                                    RuntimeState::accumX +=
-                                        (dx * dirX * wheelPerPixel *
-                                         velocityFactor);
-                                    stepsToDispatchX =
-                                        ScrollDispatcher::TakeWholeSteps(
-                                            RuntimeState::accumX, stepUnits);
+                                hTarget = RuntimeState::scrollTargetHwnd;
+                                isDiscrete =
+                                    RuntimeState::scrollTargetIsDiscrete;
+                                dispatchPt = RuntimeState::anchorPt;
+
+                                if (isDiscrete && hTarget) {
+                                    const int notchStep =
+                                        static_cast<int>(cfg.pixels_per_notch);
+                                    if (resultingAxis == ScrollTypes::DragAxis::
+                                                             VerticalOnly &&
+                                        dy != 0.0) {
+                                        const double dirY =
+                                            cfg.touch_style ? 1.0 : -1.0;
+                                        RuntimeState::accumY +=
+                                            (dy * dirY * velocityFactor);
+                                        stepsToDispatchY =
+                                            ScrollDispatcher::TakeWholeSteps(
+                                                RuntimeState::accumY,
+                                                notchStep);
+                                    } else if (resultingAxis ==
+                                                   ScrollTypes::DragAxis::
+                                                       HorizontalOnly &&
+                                               dx != 0.0 &&
+                                               cfg.enable_horizontal) {
+                                        const double dirX =
+                                            cfg.touch_style ? -1.0 : 1.0;
+                                        RuntimeState::accumX +=
+                                            (dx * dirX * velocityFactor);
+                                        stepsToDispatchX =
+                                            ScrollDispatcher::TakeWholeSteps(
+                                                RuntimeState::accumX,
+                                                notchStep);
+                                    }
+                                } else {
+                                    const double wheelPerPixel =
+                                        static_cast<double>(WHEEL_DELTA) /
+                                        cfg.pixels_per_notch;
+                                    const int stepUnits =
+                                        cfg.smooth_wheel
+                                            ? ScrollTypes::kSmoothScrollChunk
+                                            : WHEEL_DELTA;
+
+                                    if (resultingAxis == ScrollTypes::DragAxis::
+                                                             VerticalOnly &&
+                                        dy != 0.0) {
+                                        const double dirY =
+                                            cfg.touch_style ? 1.0 : -1.0;
+                                        RuntimeState::accumY +=
+                                            (dy * dirY * wheelPerPixel *
+                                             velocityFactor);
+                                        stepsToDispatchY =
+                                            ScrollDispatcher::TakeWholeSteps(
+                                                RuntimeState::accumY,
+                                                stepUnits);
+                                    } else if (resultingAxis ==
+                                                   ScrollTypes::DragAxis::
+                                                       HorizontalOnly &&
+                                               dx != 0.0 &&
+                                               cfg.enable_horizontal) {
+                                        const double dirX =
+                                            cfg.touch_style ? -1.0 : 1.0;
+                                        RuntimeState::accumX +=
+                                            (dx * dirX * wheelPerPixel *
+                                             velocityFactor);
+                                        stepsToDispatchX =
+                                            ScrollDispatcher::TakeWholeSteps(
+                                                RuntimeState::accumX,
+                                                stepUnits);
+                                    }
                                 }
                             }
                         }
@@ -2062,6 +3486,7 @@ struct InputEngine {
                 }
 
                 if (abortedOutOfBounds) {
+                    ScrollDispatcher::EndDiscreteScroll(hDiscLost, isDiscLost);
                     CursorManager::RestoreArrowCursor();
                     return true;
                 }
@@ -2095,8 +3520,8 @@ struct InputEngine {
                 return resultingState == ScrollTypes::ScrollState::Scrolling;
             }
 
-            // Swallow drag mouse-moves while waiting for RMB release after
-            // out-of-bounds abort, and ensure the arrow cursor is restored
+            // Swallow trailing mouse-moves while waiting for RMB release after
+            // an early stop/cancel, and ensure the arrow cursor is restored
             if (RuntimeState::swallowRButtonUp.load(
                     std::memory_order_acquire)) {
                 CursorManager::RestoreArrowCursor();
@@ -2104,38 +3529,95 @@ struct InputEngine {
             }
         }
 
-        // Complete gesture, replay tap, or enter Ctrl-anchored cruising on
-        // Right-Button Up
+        // Complete gesture, replay tap, enter Ctrl-anchored cruising, or launch
+        // inertial coasting on Right-Button Up
         if (m == WM_RBUTTONUP && RuntimeState::swallowRButtonUp.exchange(
                                      false, std::memory_order_acq_rel)) {
-            ScrollTypes::ScrollState cur =
+            const ScrollTypes::ScrollState cur =
                 RuntimeState::state.load(std::memory_order_acquire);
+
+            // Trailing RMB release after Ctrl already handed off into Coasting:
+            // release capture and swallow without interrupting the glide
+            if (cur == ScrollTypes::ScrollState::Coasting) {
+                HWND hRelCap = nullptr;
+                HWND hDisc = nullptr;
+                bool isDisc = false;
+                {
+                    ScopedCriticalSection lock(&RuntimeState::stateCs);
+                    DetachCaptureLocked(currentTid, false, hRelCap, hDisc,
+                                        isDisc);
+                }
+                PerformPostLockCleanup(hRelCap, hDisc, isDisc);
+                CursorManager::RestoreArrowCursor();
+                return true;
+            }
+
+            const bool ctrlDownNow = ScrollDispatcher::IsCtrlPhysicallyDown();
             const bool enteringCruise =
                 (cur == ScrollTypes::ScrollState::Scrolling &&
-                 cfg.enable_cruising &&
-                 ScrollDispatcher::IsCtrlPhysicallyDown() &&
+                 cfg.enable_cruising && ctrlDownNow &&
                  (cfg.cruise_anchor == 0 || cfg.cruise_anchor == 2));
+
+            bool keepTargetForTransition = enteringCruise;
+            bool startedCoast = false;
+
+            if (cur == ScrollTypes::ScrollState::Scrolling && !enteringCruise) {
+                const bool ctrlStillHeld =
+                    (cfg.trigger_mode == 0) && ctrlDownNow;
+                const bool setDrainGrace =
+                    (cfg.trigger_mode == 0) && !ctrlStillHeld;
+                startedCoast = CruiseController::TryStartCoastFromDrag(
+                    cfg, ctrlStillHeld, setDrainGrace);
+                keepTargetForTransition = startedCoast;
+            } else if (cur == ScrollTypes::ScrollState::Cruising) {
+                startedCoast =
+                    CruiseController::TryStartCoastFromCruiseAnchorRelease(
+                        ScrollTypes::CruiseAnchor::Rmb);
+                keepTargetForTransition = startedCoast;
+            }
+
+            POINT upPt = {};
+            const bool haveUpPt = GetCursorPos(&upPt) != FALSE;
 
             HWND hRelCap = nullptr;
             HWND hDisc = nullptr;
             bool isDisc = false;
+            bool wasCancelledPendingTap = false;
+            POINT savedAnchor = {0, 0};
             {
                 ScopedCriticalSection lock(&RuntimeState::stateCs);
+                wasCancelledPendingTap = RuntimeState::replayTapOnRButtonUp;
+                savedAnchor = RuntimeState::anchorPt;
+                RuntimeState::replayTapOnRButtonUp = false;
+
+                if (!keepTargetForTransition) {
+                    if (cur == ScrollTypes::ScrollState::Pending) {
+                        RuntimeState::lastScrollEndTime.store(
+                            0, std::memory_order_relaxed);
+                    } else {
+                        if (cur == ScrollTypes::ScrollState::Scrolling ||
+                            cur == ScrollTypes::ScrollState::Cruising) {
+                            RuntimeState::lastScrollEndTime.store(
+                                GetTickCount64(), std::memory_order_relaxed);
+                        }
+                        RuntimeState::cruiseGen.fetch_add(
+                            1, std::memory_order_acq_rel);
+                        SharedCruiseManager::ClearSelf();
+                    }
+                    RuntimeState::ctrlHeldFromDrag.store(
+                        false, std::memory_order_release);
+                    RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
+                                              std::memory_order_release);
+                }
+
                 // Always release mouse capture when no physical mouse button
                 // remains pressed
-                DetachCaptureLocked(currentTid, !enteringCruise, hRelCap, hDisc,
-                                    isDisc);
+                DetachCaptureLocked(currentTid, !keepTargetForTransition,
+                                    hRelCap, hDisc, isDisc);
             }
             PerformPostLockCleanup(hRelCap, hDisc, isDisc);
 
-            if (cur == ScrollTypes::ScrollState::Pending) {
-                RuntimeState::lastScrollEndTime.store(
-                    0, std::memory_order_relaxed);
-                RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
-                                          std::memory_order_release);
-                CursorManager::RestoreArrowCursor();
-                ReplayRightClickTap();
-            } else if (enteringCruise) {
+            if (enteringCruise) {
                 if (CruiseController::Start(ScrollTypes::CruiseAnchor::Ctrl,
                                             cfg)) {
                     CursorManager::ApplyScrollCursor(
@@ -2143,23 +3625,45 @@ struct InputEngine {
                         RuntimeState::activeAxis.load(
                             std::memory_order_relaxed));
                 } else {
-                    RuntimeState::lastScrollEndTime.store(
-                        GetTickCount64(), std::memory_order_relaxed);
-                    RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
-                                              std::memory_order_release);
+                    HWND hFailDisc = nullptr;
+                    bool failIsDisc = false;
+                    {
+                        ScopedCriticalSection lock(&RuntimeState::stateCs);
+                        RuntimeState::lastScrollEndTime.store(
+                            GetTickCount64(), std::memory_order_relaxed);
+                        RuntimeState::ctrlHeldFromDrag.store(
+                            false, std::memory_order_release);
+                        RuntimeState::state.store(
+                            ScrollTypes::ScrollState::Idle,
+                            std::memory_order_release);
+                        hFailDisc = RuntimeState::scrollTargetHwnd;
+                        failIsDisc = RuntimeState::scrollTargetIsDiscrete;
+                        RuntimeState::scrollTargetHwnd = nullptr;
+                        RuntimeState::scrollTargetIsDiscrete = false;
+                    }
+                    ScrollDispatcher::EndDiscreteScroll(hFailDisc, failIsDisc);
                     CursorManager::RestoreArrowCursor();
                 }
             } else {
-                if (cur == ScrollTypes::ScrollState::Scrolling ||
-                    cur == ScrollTypes::ScrollState::Cruising) {
-                    RuntimeState::lastScrollEndTime.store(
-                        GetTickCount64(), std::memory_order_relaxed);
-                }
-                RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
-                RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
-                                          std::memory_order_release);
-                SharedCruiseManager::ClearSelf();
                 CursorManager::RestoreArrowCursor();
+                // Replay a normal Right-Click tap when released within the
+                // deadzone
+                if (cur == ScrollTypes::ScrollState::Pending) {
+                    ReplayRightClickTap();
+                } else if (wasCancelledPendingTap) {
+                    bool withinDeadzone = true;
+                    if (haveUpPt) {
+                        const int64_t dx = static_cast<int64_t>(upPt.x) -
+                                           static_cast<int64_t>(savedAnchor.x);
+                        const int64_t dy = static_cast<int64_t>(upPt.y) -
+                                           static_cast<int64_t>(savedAnchor.y);
+                        const int64_t dz = static_cast<int64_t>(cfg.deadzone);
+                        withinDeadzone = (dx * dx + dy * dy) < (dz * dz);
+                    }
+                    if (withinDeadzone) {
+                        ReplayRightClickTap();
+                    }
+                }
             }
             return true;
         }
@@ -2229,11 +3733,13 @@ struct HookCallbacks {
         return ret;
     }
 
-    // Override application cursor changes while a scroll gesture is active
+    // Override application cursor changes while a drag or cruise gesture is
+    // active (normal cursor applies immediately during inertial coasting)
     static HCURSOR WINAPI SetCursor(HCURSOR hCursor) {
         ScrollTypes::ScrollState st =
             RuntimeState::state.load(std::memory_order_acquire);
-        if (st != ScrollTypes::ScrollState::Idle) {
+        if (st != ScrollTypes::ScrollState::Idle &&
+            st != ScrollTypes::ScrollState::Coasting) {
             // Do not override the cursor in the deadzone for RMB-Only mode
             if (SettingsManager::trigger_mode.load(std::memory_order_relaxed) ==
                     1 &&
@@ -2289,10 +3795,11 @@ struct ModLifecycle {
         return true;
     }
 
-    // Stop and join the background cruise worker thread safely before hooks are
+    // Stop and join the background worker thread safely before hooks are
     // removed
     static void StopWorkerThread() {
         RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
+        RuntimeState::ctrlHeldFromDrag.store(false, std::memory_order_release);
         RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
                                   std::memory_order_release);
         SharedCruiseManager::ClearSelf();
@@ -2304,11 +3811,22 @@ struct ModLifecycle {
         }
 
         HANDLE hThread = nullptr;
+        HWND hCapToRelease = nullptr;
+        HWND hDiscToEnd = nullptr;
+        bool discIsDiscrete = false;
         {
             ScopedCriticalSection lock(&RuntimeState::stateCs);
             RuntimeState::shuttingDown = true;
             hThread = RuntimeState::hCruiseThread;
             RuntimeState::hCruiseThread = nullptr;
+            hCapToRelease = RuntimeState::captureHwnd;
+            RuntimeState::captureHwnd = nullptr;
+            RuntimeState::captureThreadId = 0;
+            hDiscToEnd = RuntimeState::scrollTargetHwnd;
+            discIsDiscrete = RuntimeState::scrollTargetIsDiscrete;
+            RuntimeState::scrollTargetHwnd = nullptr;
+            RuntimeState::scrollTargetIsDiscrete = false;
+            RuntimeState::replayTapOnRButtonUp = false;
         }
 
         if (RuntimeState::stopEvent) {
@@ -2322,6 +3840,13 @@ struct ModLifecycle {
             WaitForSingleObject(hThread, INFINITE);
             CloseHandle(hThread);
         }
+
+        if (hCapToRelease &&
+            ScrollDispatcher::IsSameProcessWindow(hCapToRelease)) {
+            PostMessageW(hCapToRelease, WM_CANCELMODE, 0, 0);
+            ScrollDispatcher::RequestGuiCursorRefresh(hCapToRelease);
+        }
+        ScrollDispatcher::EndDiscreteScroll(hDiscToEnd, discIsDiscrete);
     }
 
     // Release kernel event handles, critical section, and cached cursors
@@ -2341,6 +3866,7 @@ struct ModLifecycle {
             RuntimeState::csInitialized = false;
         }
 
+        SynthWheelTracker::Clear();
         SharedCruiseManager::RemoveProcessWindowTags();
         SharedCruiseManager::Uninit();
         CursorManager::DestroyAll();
@@ -2358,7 +3884,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    Wh_Log(L"Initializing Drag to Scroll (Locked Axis)");
+    Wh_Log(L"Initializing Drag to Scroll v1.3.0");
     SettingsManager::Load();
 
     InitializeCriticalSection(&RuntimeState::stateCs);

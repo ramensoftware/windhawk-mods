@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              win81-location-settings-restorer
 // @name            Windows 7/8.1 Location Settings Applet Restorer
-// @description     This mod restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and Windows 11.
-// @version         1.0.0
+// @description     This mod restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and Windows 11
+// @version         1.1.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @include         explorer.exe
@@ -30,7 +30,9 @@ Because the restored Microsoft binaries are x64-only, the mod checks for ARM64 a
 
 It supports 6 languages using authentic Windows 8.1 Microsoft translations: English, Italian, French, Spanish, Portuguese, and German. The language can follow the Windows UI language or be set to a specific locale.
 
-You can also optionally enable the **Show Windows 7 navigation links** setting to add the classic Windows 7 left-pane links (**View location activity** to open the Windows Location Event Viewer log, and **Default Location** under *See also* to open Windows Location settings).
+The **Applet name** setting lets you choose between the Windows 8.1 **Location Settings** name and the Windows 7 **Location and Other Sensors** name, with the selected wording localized to the chosen language. The selected name is applied both to the Control Panel CLSID registration and to the `LayoutFolder` resource string used by Explorer.
+
+You can also optionally enable the **Show Windows 7 navigation links** setting to add the classic Windows 7 left-pane links (**View location activity** and **Default Location** under *See also*).
 
 The applet appears under **Hardware and Sound** in Control Panel Category view, in Large / Small Icons view (with hover InfoTip), and in Control Panel Search. You can also open it directly using either:
 
@@ -63,6 +65,12 @@ While the applet's registration itself is virtual and reverted on unload, clicki
   - es: Español
   - pt: Português
   - de: Deutsch
+- appletNameStyle: win8
+  $name: Applet name
+  $description: This setting selects the Control Panel applet name, using either the Windows 8.1 or Windows 7 wording.
+  $options:
+  - win8: Windows 8.1 (Location Settings)
+  - win7: Windows 7 (Location and Other Sensors)
 - showControlPanelTasks: true
   $name: Show Control Panel category task links
   $description: This setting controls whether the classic blue "Change location settings" task link is displayed under Location Settings in Category view and Control Panel Search.
@@ -1269,7 +1277,9 @@ static void PatchXml100(Bytes& data, Lang lang) {
     data.assign(xml.begin(), xml.end());
 }
 
-static void BuildStringTableResources(Lang lang, std::vector<RsrcItem>& outItems) {
+static void BuildStringTableResources(Lang lang, const std::wstring& appletName,
+                                      const std::wstring& appletTaskName,
+                                      std::vector<RsrcItem>& outItems) {
     const LangTable& t = GetLangTable(lang);
     std::map<uint32_t, std::array<std::wstring, 16>> blocks;
     for (size_t i = 0; i < t.count; ++i) {
@@ -1277,6 +1287,13 @@ static void BuildStringTableResources(Lang lang, std::vector<RsrcItem>& outItems
         const size_t slot = t.entries[i].id % 16u;
         blocks[blockId][slot] = t.entries[i].text;
     }
+
+    // Keep these values in the generated CPL resources instead of intercepting
+    // LoadStringW in Explorer or patching the private CPL's user32 IAT.
+    blocks[1u / 16u + 1u][1u % 16u] = appletName;
+    blocks[100u / 16u + 1u][100u % 16u] = appletName;
+    blocks[1104u / 16u + 1u][1104u % 16u] = appletTaskName;
+
     for (const auto& kv : blocks) {
         RsrcItem item;
         item.type = {false, 6u, L""};          // RT_STRING
@@ -1347,6 +1364,8 @@ static bool PatchUifile110(Bytes& data, const std::string& commonSheet, std::str
 }
 
 static bool BuildPatchedSensorsCpl(const Bytes& rawSensorsCpl, const Bytes& rawDuser, Lang lang,
+                                   const std::wstring& appletName,
+                                   const std::wstring& appletTaskName,
                                    Bytes& outDll, std::string& err) {
     Bytes peBytes = rawSensorsCpl;
     PeLayout pe;
@@ -1391,7 +1410,7 @@ static bool BuildPatchedSensorsCpl(const Bytes& rawSensorsCpl, const Bytes& rawD
         return false;
     }
 
-    BuildStringTableResources(lang, newItems);
+    BuildStringTableResources(lang, appletName, appletTaskName, newItems);
 
     const size_t newSecHdrOff = pe.secOff + static_cast<size_t>(pe.numSecs) * 40u;
     uint32_t firstRaw = pe.sizeOfHeaders;
@@ -1442,8 +1461,9 @@ static bool BuildPatchedSensorsCpl(const Bytes& rawSensorsCpl, const Bytes& rawD
     return true;
 }
 
-static Bytes BuildTasksXmlUtf16(Lang lang) {
-    const std::wstring tChange = XmlEscapeWide(LookupString(lang, 1104u));
+static Bytes BuildTasksXmlUtf16(Lang lang, const std::wstring& taskNameOverride = L"") {
+    const std::wstring tChange = XmlEscapeWide(
+        taskNameOverride.empty() ? LookupString(lang, 1104u) : taskNameOverride);
     const std::wstring xml =
         L"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
         L"<applications xmlns=\"http://schemas.microsoft.com/windows/cpltasks/v1\" "
@@ -1538,6 +1558,7 @@ enum class ProcessRole { Other, Explorer, Control, ElevatedHelper };
 
 static ProcessRole g_role = ProcessRole::Other;
 static std::atomic<int> g_langSetting{0};
+static std::atomic<bool> g_useWin7AppletName{false};
 static std::atomic<bool> g_showTasks{true};
 static std::atomic<bool> g_showWin7NavLinks{false};
 static std::atomic<bool> g_shuttingDown{false};
@@ -1593,6 +1614,15 @@ static void LoadSettings() {
         Wh_FreeStringSetting(raw);
     }
     g_langSetting.store(static_cast<int>(resolved), std::memory_order_release);
+
+    bool useWin7AppletName = false;
+    PCWSTR appletNameStyle = Wh_GetStringSetting(L"appletNameStyle");
+    if (appletNameStyle) {
+        useWin7AppletName = _wcsicmp(appletNameStyle, L"win7") == 0;
+        Wh_FreeStringSetting(appletNameStyle);
+    }
+    g_useWin7AppletName.store(useWin7AppletName, std::memory_order_release);
+
     g_showTasks.store(Wh_GetIntSetting(L"showControlPanelTasks") != 0, std::memory_order_release);
     g_showWin7NavLinks.store(Wh_GetIntSetting(L"showWin7NavLinks") != 0, std::memory_order_release);
 }
@@ -1601,16 +1631,68 @@ static Lang CurrentLang() {
     return static_cast<Lang>(g_langSetting.load(std::memory_order_acquire));
 }
 
+static std::wstring AppletDisplayName(Lang lang, bool useWin7Name) {
+    if (!useWin7Name) {
+        return LookupString(lang, 1u);
+    }
+
+    // Localized equivalents of the Windows 7 Control Panel applet name.
+    switch (lang) {
+        case Lang::It: return L"Sensore di posizione e altri sensori";
+        case Lang::Fr: return L"Localisation et autres capteurs";
+        case Lang::Es: return L"Ubicación y otros sensores";
+        case Lang::Pt: return L"Sensor de Localização e Outros Sensores";
+        case Lang::De: return L"Positions- und andere Sensoren";
+        case Lang::En:
+        default:       return L"Location and Other Sensors";
+    }
+}
+
+static std::wstring AppletDisplayName(Lang lang) {
+    return AppletDisplayName(lang, g_useWin7AppletName.load(std::memory_order_acquire));
+}
+
+static std::wstring AppletTaskName(Lang lang, bool useWin7Name) {
+    if (!useWin7Name) {
+        return LookupString(lang, 1104u);
+    }
+
+    // Localized Windows 7-style task link wording mentioning both location and sensors.
+    switch (lang) {
+        case Lang::It: return L"Cambia impostazioni posizione e altri sensori";
+        case Lang::Fr: return L"Modifier les paramètres de localisation et autres capteurs";
+        case Lang::Es: return L"Cambiar configuración de ubicación y otros sensores";
+        case Lang::Pt: return L"Alterar configurações de localização e outros sensores";
+        case Lang::De: return L"Positions- und andere Sensoreneinstellungen ändern";
+        case Lang::En:
+        default:       return L"Change location and other sensor settings";
+    }
+}
+
+static std::wstring AppletTaskName(Lang lang) {
+    return AppletTaskName(lang, g_useWin7AppletName.load(std::memory_order_acquire));
+}
+
+static std::wstring CplDllFileName(Lang lang, bool useWin7Name) {
+    return std::wstring(L"s8cpl2-") + GetLangTable(lang).code +
+           (useWin7Name ? L"-w7.dll" : L"-w8.dll");
+}
+
 static std::wstring CplDllFileName(Lang lang) {
-    return std::wstring(L"s8cpl2-") + GetLangTable(lang).code + L".dll";
+    return CplDllFileName(lang, g_useWin7AppletName.load(std::memory_order_acquire));
 }
 
 static std::wstring LegacyCplDllFileName(Lang lang) {
     return std::wstring(L"s8cpl-") + GetLangTable(lang).code + L".dll";
 }
 
+static std::wstring TasksXmlFileName(Lang lang, bool useWin7Name) {
+    const wchar_t* styleSuffix = useWin7Name ? L"-win7" : L"-win8";
+    return std::wstring(L"LocationSettings-") + GetLangTable(lang).code + styleSuffix + L".tasks.xml";
+}
+
 static std::wstring TasksXmlFileName(Lang lang) {
-    return std::wstring(L"LocationSettings-") + GetLangTable(lang).code + L".tasks.xml";
+    return TasksXmlFileName(lang, g_useWin7AppletName.load(std::memory_order_acquire));
 }
 
 static std::wstring StorageDir() {
@@ -2156,13 +2238,13 @@ static std::shared_ptr<const Table> BuildTable(const std::wstring& binDir, Lang 
 
     const std::wstring cplPath = binDir + L"\\" + CplDllFileName(lang);
     const std::wstring tasksPath = binDir + L"\\" + TasksXmlFileName(lang);
-    const std::wstring dispName = LookupString(lang, 1u);
+    const std::wstring dispName = AppletDisplayName(lang);
     const std::wstring infoTip = LookupString(lang, 701u);
     const std::wstring applet = L"clsid\\" + LowerStr(kAppletClsid);
 
     std::vector<Val> appletVals = {
         S(L"", REG_SZ, dispName),
-        S(L"LocalizedString", REG_EXPAND_SZ, L"@" + cplPath + L",-1"),
+        S(L"LocalizedString", REG_SZ, dispName),
         S(L"InfoTip", REG_SZ, infoTip),
         S(L"System.ApplicationName", REG_SZ, L"Microsoft.LocationSettings"),
         S(L"System.ControlPanel.Category", REG_SZ, L"2"),
@@ -3837,8 +3919,7 @@ static void PublishWin7NavLinks(IUnknown* punkSite, IUnknown_QueryService_t orig
         evParams.empty() ? nullptr : evParams.c_str());
     const bool ok2 = addShellLink(
         1u, 224u, L"Default Location",
-        L"ms-settings:privacy-location",
-        nullptr);
+        L"ms-settings:privacy-location", nullptr);
 
     if (!ok1 && !ok2) {
         dpa.destroyCb(hdpa, &DestroyNavLinkCallback, nullptr);
@@ -4108,11 +4189,14 @@ static bool LoadVerifiedLocationModules(const std::wstring& binDir, const Bytes&
 }
 
 static bool BuildAndWriteBinaries(const std::wstring& binDir, const Bytes& rawSensors, const Bytes& rawDui,
-                                  const Bytes& rawDuser, Lang lang, Bytes& outPatchedSensors,
-                                  std::wstring& outCplPath) {
-    outCplPath = binDir + L"\\" + CplDllFileName(lang);
+                                  const Bytes& rawDuser, Lang lang, bool useWin7Name,
+                                  Bytes& outPatchedSensors, std::wstring& outCplPath) {
+    outCplPath = binDir + L"\\" + CplDllFileName(lang, useWin7Name);
     std::string err;
-    if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lang, outPatchedSensors, err)) {
+    if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lang,
+                                     AppletDisplayName(lang, useWin7Name),
+                                     AppletTaskName(lang, useWin7Name),
+                                     outPatchedSensors, err)) {
         Wh_Log(L"BuildPatchedSensorsCpl failed: %S", err.c_str());
         return false;
     }
@@ -4124,7 +4208,8 @@ static bool BuildAndWriteBinaries(const std::wstring& binDir, const Bytes& rawSe
         Wh_Log(L"Failed to write %s", outCplPath.c_str());
         return false;
     }
-    WriteFileAtomic(binDir + L"\\" + TasksXmlFileName(lang), gen::BuildTasksXmlUtf16(lang));
+    WriteFileAtomic(binDir + L"\\" + TasksXmlFileName(lang, useWin7Name),
+                    gen::BuildTasksXmlUtf16(lang, AppletTaskName(lang, useWin7Name)));
     return true;
 }
 
@@ -4160,7 +4245,9 @@ static void RunExplorerSetup() {
     const Lang lang = CurrentLang();
     Bytes patchedSensors;
     std::wstring cplPath;
-    if (!BuildAndWriteBinaries(binDir, rawSensors, rawDui, rawDuser, lang, patchedSensors, cplPath)) {
+    if (!BuildAndWriteBinaries(binDir, rawSensors, rawDui, rawDuser, lang,
+                               g_useWin7AppletName.load(std::memory_order_acquire),
+                               patchedSensors, cplPath)) {
         releaseMtx();
         return;
     }
@@ -4189,7 +4276,9 @@ static bool LoadStagedPayload(const std::wstring& binDir, const std::wstring& dl
     const std::wstring cplPath = binDir + L"\\" + CplDllFileName(lang);
     Bytes expectedSensors;
     std::string err;
-    if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lang, expectedSensors, err)) {
+    if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lang,
+                                     AppletDisplayName(lang), AppletTaskName(lang),
+                                     expectedSensors, err)) {
         Wh_Log(L"[elev] deterministic rebuild failed: %S", err.c_str());
         return false;
     }
@@ -4335,33 +4424,38 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     try {
         const Lang oldLang = CurrentLang();
         const bool oldTasks = g_showTasks.load(std::memory_order_acquire);
+        const bool oldWin7AppletName = g_useWin7AppletName.load(std::memory_order_acquire);
         LoadSettings();
         const Lang newLang = CurrentLang();
         const bool newTasks = g_showTasks.load(std::memory_order_acquire);
+        const bool newWin7AppletName = g_useWin7AppletName.load(std::memory_order_acquire);
         const bool langChanged = (oldLang != newLang);
         const bool tasksChanged = (oldTasks != newTasks);
+        const bool appletNameChanged = (oldWin7AppletName != newWin7AppletName);
 
-        if (bReload) *bReload = langChanged ? TRUE : FALSE;
+        if (bReload) *bReload = (langChanged || appletNameChanged) ? TRUE : FALSE;
 
         const std::wstring dir = StorageDir();
         if (dir.empty()) return TRUE;
         const std::wstring dlDir = dir + L"\\dl";
         const std::wstring binDir = dir + L"\\bin";
 
-        if (g_role == ProcessRole::Explorer && (langChanged || tasksChanged)) {
+        if (g_role == ProcessRole::Explorer && (langChanged || appletNameChanged)) {
             Bytes rawSensors, rawDui, rawDuser;
             if (ReadPinnedFile(dlDir + L"\\" + kFiles[0].name, kFiles[0], rawSensors) &&
                 ReadPinnedFile(dlDir + L"\\" + kFiles[1].name, kFiles[1], rawDui) &&
                 ReadPinnedFile(dlDir + L"\\" + kFiles[2].name, kFiles[2], rawDuser)) {
                 Bytes patchedSensors;
                 std::wstring cplPath;
-                if (BuildAndWriteBinaries(binDir, rawSensors, rawDui, rawDuser, newLang, patchedSensors, cplPath) && langChanged) {
+                if (BuildAndWriteBinaries(binDir, rawSensors, rawDui, rawDuser, newLang,
+                                          newWin7AppletName, patchedSensors, cplPath) &&
+                    (langChanged || appletNameChanged)) {
                     LoadVerifiedLocationModules(binDir, rawDui, cplPath, patchedSensors);
                 }
             }
         }
 
-        if (langChanged || tasksChanged) {
+        if (langChanged || tasksChanged || appletNameChanged) {
             PublishRegistration(binDir, g_role == ProcessRole::Control);
             if (g_role == ProcessRole::Explorer) {
                 SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
@@ -4413,9 +4507,12 @@ void Wh_ModUninit() {
                     const std::wstring binDir = dir + L"\\bin";
                     DeleteFileW((binDir + L"\\s8dui.dll").c_str());
                     for (const LangTable& lt : kLangTables) {
-                        DeleteFileW((binDir + L"\\" + CplDllFileName(lt.lang)).c_str());
+                        DeleteFileW((binDir + L"\\" + CplDllFileName(lt.lang, false)).c_str());
+                        DeleteFileW((binDir + L"\\" + CplDllFileName(lt.lang, true)).c_str());
                         DeleteFileW((binDir + L"\\" + LegacyCplDllFileName(lt.lang)).c_str());
-                        DeleteFileW((binDir + L"\\" + TasksXmlFileName(lt.lang)).c_str());
+                        DeleteFileW((binDir + L"\\LocationSettings-" + GetLangTable(lt.lang).code + L".tasks.xml").c_str());
+                        DeleteFileW((binDir + L"\\LocationSettings-" + GetLangTable(lt.lang).code + L"-win7.tasks.xml").c_str());
+                        DeleteFileW((binDir + L"\\LocationSettings-" + GetLangTable(lt.lang).code + L"-win8.tasks.xml").c_str());
                     }
                     for (const FileSpec& f : kFiles) {
                         DeleteFileW((dlDir + L"\\" + f.name).c_str());
@@ -4453,11 +4550,13 @@ int main(int argc, char** argv) {
         const std::string code(lt.code, lt.code + wcslen(lt.code));
         Bytes outDll;
         std::string err;
-        if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lt.lang, outDll, err)) {
+        if (!gen::BuildPatchedSensorsCpl(rawSensors, rawDuser, lt.lang,
+                                         LookupString(lt.lang, 1u), LookupString(lt.lang, 1104u),
+                                         outDll, err)) {
             std::cerr << "FAIL [" << code << "]: " << err << "\n";
             return 1;
         }
-        const std::string outPath = std::string(argv[3]) + "/s8cpl2-" + code + ".dll";
+        const std::string outPath = std::string(argv[3]) + "/s8cpl2-" + code + "-w8.dll";
         std::ofstream of(outPath, std::ios::binary);
         of.write(reinterpret_cast<const char*>(outDll.data()), static_cast<std::streamsize>(outDll.size()));
         const Bytes tasks = gen::BuildTasksXmlUtf16(lt.lang);

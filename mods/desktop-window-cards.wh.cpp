@@ -2,7 +2,7 @@
 // @id              desktop-window-cards
 // @name            Desktop Window Cards
 // @description     Minimized windows fall onto the desktop as dimmed thumbnail cards you can restore or close
-// @version         1.8.1
+// @version         1.9
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @include         windhawk.exe
@@ -55,6 +55,10 @@ underneath all other windows.
   settings).
 * **Virtual desktops:** each card is shown only on the virtual desktop of its
   window (windows pinned to all desktops keep their card everywhere).
+* **Smooth animations:** on Windows 11 the fall, rise and disappearing
+  animations run inside the Windows compositor, with the window's live
+  thumbnail. They stay smooth on high refresh rate displays and use almost no
+  CPU while they play.
 * **Smooth reveal:** on restore, a snapshot of the card stays on top of the
   window while Windows rebuilds its transparency effects (Mica/Acrylic), then
   fades out to reveal the real window, hiding the initial flicker.
@@ -82,6 +86,14 @@ and cards survive an Explorer restart.
   closing them from a card may fall back to a plain restore, since a
   non-elevated process can't send them commands.
 * Apps that hide to the notification area when minimized don't get a card.
+* GPU animations show the live thumbnail inside DirectComposition through an
+  undocumented Windows function. They are only used on Windows 11 and can be
+  turned off in the settings; the classic animation is used otherwise, or if
+  they can't start.
+
+## Credits
+
+* GPU animations based on a contribution by BMS.
 */
 // ==/WindhawkModReadme==
 
@@ -154,6 +166,11 @@ and cards survive an Explorer restart.
   $description: >-
     Floating layout: the card lands where you left it. Grid layout: a card you
     reordered goes back to its place instead of the end of the grid.
+- GpuAnimations: true
+  $name: GPU animations
+  $description: >-
+    Windows 11 only. The fall, rise and disappearing animations run inside the
+    compositor. Turn it off to use the classic animation.
 - SmoothReveal: true
   $name: Smooth reveal on restore
   $description: Hides the flicker of transparent windows (Mica/Acrylic) with a fade.
@@ -170,6 +187,8 @@ and cards survive an Explorer restart.
 
 #include <windows.h>
 #include <windowsx.h>
+#include <d3d11.h>
+#include <dcomp.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <ole2.h>
@@ -247,12 +266,16 @@ struct Settings {
     int modifierVk = VK_SHIFT;  // 0 = no modifier key
     bool cardsOnlyWithModifier = false;
     std::vector<std::wstring> excludedApps;  // lowercase file names or full paths
+    bool gpuAnimations = true;
 } g_settings;
 
 enum class CardState { Falling, Resting, Rising, Handoff, Revealing, Vanishing };
 
+struct Stage;
+
 struct Card {
     HWND target = nullptr;
+    std::shared_ptr<Stage> stage;  // compositor-driven animation, when running
     HWND host = nullptr;
     HWND shadow = nullptr;
     HTHUMBNAIL thumb = nullptr;
@@ -403,7 +426,10 @@ Card* FindCardByTarget(HWND target) {
     return nullptr;
 }
 
+bool AnyReleasedStage();
+
 bool AnyAnimating() {
+    if (AnyReleasedStage()) return true;
     for (auto& c : g_cards) {
         if (c->state == CardState::Falling || c->state == CardState::Rising ||
             c->state == CardState::Revealing || c->state == CardState::Vanishing ||
@@ -477,6 +503,7 @@ void LoadSettings() {
             g_settings.excludedApps.push_back(std::move(entry));
         }
     }
+    g_settings.gpuAnimations = Wh_GetIntSetting(L"GpuAnimations") != 0;
     int dragDelay = Wh_GetIntSetting(L"DragOpenDelayMs");
     g_settings.dragOpenDelayMs = dragDelay <= 0 ? 0 : std::clamp(dragDelay, 200, 2000);
 }
@@ -1209,7 +1236,14 @@ RECT CardTargetRect(const Card& c) {
 // Falling cards follow a fixed curve from animFrom to animTo. When the grid
 // gives them a new cell mid-air, animFrom is adjusted so that the card goes on
 // from where it is instead of jumping.
+void StageRetarget(Card& c, const RECT& to);
+
 void RetargetFall(Card& c, const RECT& to) {
+    if (c.stage) {
+        c.animTo = to;
+        StageRetarget(c, to);
+        return;
+    }
     double t = Clamp01((NowMs() - c.animStart) / c.animMs);
     const double land = 0.78;  // same curve as TickAnimations
     double p = t < land ? t / land : 1.0;
@@ -1471,6 +1505,8 @@ void UpdateThumbnail(Card& c) {
     DwmUpdateThumbnailProperties(c.thumb, &p);
 }
 
+void DrawCardHeader(Card& c, HDC mem, int width, int hh);
+
 void PaintCard(Card& c, HDC hdc) {
     RECT rc;
     GetClientRect(c.host, &rc);
@@ -1481,18 +1517,27 @@ void PaintCard(Card& c, HDC hdc) {
     FillRect(mem, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
 
     int hh = HeaderPx(c);
-    if (hh > 0) {
+    if (hh > 0) DrawCardHeader(c, mem, rc.right, hh);
+
+    BitBlt(hdc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+void DrawCardHeader(Card& c, HDC mem, int width, int hh) {
+    {
         UINT dpi = GetDpiForWindow(c.host);
         if (!dpi) dpi = 96;
         auto S = [dpi](int v) { return MulDiv(v, dpi, 96); };
-        RECT header = {0, 0, rc.right, hh};
+        RECT header = {0, 0, width, hh};
         HBRUSH bg = CreateSolidBrush(c.hover ? RGB(46, 46, 46) : RGB(28, 28, 28));
         FillRect(mem, &header, bg);
         DeleteObject(bg);
         if (c.dragHover && g_settings.dragOpenDelayMs > 0) {
             // Fills up until the window opens.
             double progress = Clamp01((NowMs() - c.dragHoverStart) / g_settings.dragOpenDelayMs);
-            RECT bar = {0, hh - std::max(2, S(3)), static_cast<LONG>(std::lround(rc.right * progress)),
+            RECT bar = {0, hh - std::max(2, S(3)), static_cast<LONG>(std::lround(width * progress)),
                         hh};
             FillRect(mem, &bar, GetSysColorBrush(COLOR_HIGHLIGHT));
         }
@@ -1505,7 +1550,7 @@ void PaintCard(Card& c, HDC hdc) {
                            DI_NORMAL);
                 x += iconSize + S(6);
             }
-            RECT closeRect = CloseButtonRect(c, rc.right, hh);
+            RECT closeRect = CloseButtonRect(c, width, hh);
             if (c.hoverClose) {
                 HBRUSH red = CreateSolidBrush(RGB(196, 43, 28));
                 FillRect(mem, &closeRect, red);
@@ -1544,11 +1589,6 @@ void PaintCard(Card& c, HDC hdc) {
             SelectObject(mem, oldFont);
         }
     }
-
-    BitBlt(hdc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-    SelectObject(mem, oldBmp);
-    DeleteObject(bmp);
-    DeleteDC(mem);
 }
 
 // Soft shadow drawn in a separate per-pixel-alpha window just below the card.
@@ -1674,6 +1714,7 @@ void ApplyFrame(Card& c, RECT thumbRect) {
                  SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOCOPYBITS);
     UpdateThumbnail(c);
     InvalidateRect(c.host, nullptr, FALSE);
+    UpdateWindow(c.host);
     UpdateShadow(c, cardRect);
 }
 
@@ -1691,6 +1732,13 @@ RECT CurrentThumbRect(const Card& c) {
 
 void SetOverlayAlpha(Card& c, BYTE alpha) {
     if (!c.overlay) return;
+    if (alpha != 255) {
+        BLENDFUNCTION only = {AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
+        if (UpdateLayeredWindow(c.overlay, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &only,
+                                ULW_ALPHA)) {
+            return;
+        }
+    }
     POINT src = {0, 0};
     BLENDFUNCTION blend = {AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
     UpdateLayeredWindow(c.overlay, nullptr, &c.overlayPos, &c.overlaySize, c.overlayDC, &src, 0,
@@ -1700,6 +1748,7 @@ void SetOverlayAlpha(Card& c, BYTE alpha) {
 bool CreateRevealOverlay(Card& c) {
     RECT r;
     GetWindowRect(c.host, &r);
+    if (c.stage) r = c.visibleRect;
     int w = RectW(r), h = RectH(r);
     if (w <= 0 || h <= 0) return false;
 
@@ -1796,12 +1845,612 @@ void StartAnimation(Card& c, CardState state, int durationMs) {
     ArmFrameTimer();
 }
 
+// ---------------------------------------------------------------------------
+// Stage: the fall / rise / vanish animations run inside DWM.
+//
+// The original moved and resized a real window on every frame and rebuilt its
+// shadow on the CPU, which can't keep up with a 165 Hz display. Here the card is
+// a small DirectComposition tree (live thumbnail + shade + title bar + shadow)
+// and its motion is handed to the compositor once: DWM evaluates it on the GPU
+// on every refresh, with sub-pixel precision, even if this process is busy.
+// If anything is unavailable, the original animation is used as a fallback.
+
+template <class T>
+struct Com {
+    T* p = nullptr;
+    Com() = default;
+    Com(const Com&) = delete;
+    Com& operator=(const Com&) = delete;
+    ~Com() { reset(); }
+    void reset() {
+        if (p) p->Release();
+        p = nullptr;
+    }
+    T** put() {
+        reset();
+        return &p;
+    }
+    T* operator->() const { return p; }
+    explicit operator bool() const { return p != nullptr; }
+};
+
+constexpr GUID kIidDesktopDevice = {
+    0x5f4633fe, 0x1e08, 0x4cb8, {0x8c, 0x75, 0xce, 0x24, 0x33, 0x3f, 0x56, 0x02}};
+constexpr GUID kIidDxgiDevice = {
+    0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
+constexpr GUID kIidVisual = {
+    0x4d93059d, 0x097b, 0x4651, {0x9a, 0x60, 0xf0, 0xf2, 0x51, 0x16, 0xe2, 0xf3}};
+constexpr GUID kIidTexture2D = {
+    0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
+
+// dwmapi.dll ordinal 147: a DWM thumbnail as a DirectComposition visual.
+using DwmpCreateSharedThumbnailVisual_t = HRESULT(WINAPI*)(HWND, HWND, DWORD,
+                                                           DWM_THUMBNAIL_PROPERTIES*, void*,
+                                                           void**, HTHUMBNAIL*);
+
+Com<ID3D11Device> g_d3d;
+Com<ID3D11DeviceContext> g_d3dContext;
+Com<IDCompositionDesktopDevice> g_dcomp;
+Com<IDCompositionTarget> g_stageTarget;
+Com<IDCompositionVisual2> g_stageRoot;
+HWND g_stageWnd = nullptr;
+POINT g_stageOrigin = {};
+DwmpCreateSharedThumbnailVisual_t g_createThumbVisual = nullptr;
+
+// The card's path and look while it flies: the same curves as the classic
+// animation in TickAnimations, sampled into smooth cubic segments that DWM
+// evaluates on every refresh. Times are in ms from the start of the animation.
+enum class StageKind { Fall, Rise, Vanish };
+
+struct RectD {
+    double l, t, r, b;
+};
+
+struct Stage {
+    HTHUMBNAIL thumb = nullptr;
+    Com<IDCompositionVisual2> group, body, holder, shade, header, shadow;
+    Com<IUnknown> thumbVisual;
+    Com<IDCompositionScaleTransform> scale;
+    Com<IDCompositionEffectGroup> groupFx, shadeFx, shadowFx;
+    Com<IDCompositionRectangleClip> clip;
+    double localW = 1, localH = 1;  // thumbnail size in local units (card pixels)
+    int headerPx = 0;
+    StageKind kind = StageKind::Fall;
+    RECT from = {}, to = {};  // thumbnail-area rects
+    double brightFrom = 1, brightTo = 1, headerFrom = 1;
+    double start = 0, duration = 1;
+    ~Stage() {
+        if (thumb) DwmUnregisterThumbnail(thumb);
+    }
+};
+
+constexpr double kFallLand = 0.78;  // part of the fall before the landing squash
+
+// Progress along the path (e) for the time t, as in TickAnimations.
+double StageEase(const Stage& s, double t) {
+    double u = Clamp01(t / s.duration);
+    switch (s.kind) {
+        case StageKind::Fall: {
+            double p = u < kFallLand ? u / kFallLand : 1.0;
+            return p * p;
+        }
+        case StageKind::Rise:
+            return EaseOutCubic(u);
+        default:
+            return u * u;
+    }
+}
+
+RectD StageRectAt(const Stage& s, double t) {
+    double u = Clamp01(t / s.duration), e = StageEase(s, t);
+    double wf = 1, hf = 1;
+    if (s.kind == StageKind::Fall) {
+        // Tips back while falling, small squash when it lands.
+        hf = 1.0 - 0.12 * std::sin(kPi * e);
+        if (u > kFallLand) {
+            double squash = std::sin(kPi * (u - kFallLand) / (1 - kFallLand));
+            wf = 1.0 + 0.035 * squash;
+            hf *= 1.0 - 0.06 * squash;
+        }
+    } else if (s.kind == StageKind::Rise) {
+        hf = 1.0 - 0.08 * std::sin(kPi * e);
+    }
+    double l = Lerp(s.from.left, s.to.left, e), r = Lerp(s.from.right, s.to.right, e);
+    double top = Lerp(s.from.top, s.to.top, e), b = Lerp(s.from.bottom, s.to.bottom, e);
+    // Scaled around the bottom-center point, as ScaleAnchorBottom.
+    double cx = (l + r) / 2, w = (r - l) * wf, h = (b - top) * hf;
+    return {cx - w / 2, b - h, cx + w / 2, b};
+}
+
+struct StageLook {
+    double bright, shadow, header;  // header: visible fraction of the title bar
+};
+
+StageLook StageLookAt(const Stage& s, double t) {
+    double u = Clamp01(t / s.duration), e = StageEase(s, t);
+    switch (s.kind) {
+        case StageKind::Fall:
+            return {Lerp(s.brightFrom, s.brightTo, e), 1.0 - e,
+                    u > kFallLand ? (u - kFallLand) / (1 - kFallLand) : 0.0};
+        case StageKind::Rise:
+            return {Lerp(s.brightFrom, s.brightTo, e), e,
+                    s.headerFrom * (1.0 - Clamp01(u / 0.2))};
+        default:
+            return {s.brightFrom, 0.0, s.headerFrom};  // the group fades out
+    }
+}
+
+struct ReleasedStage {
+    std::shared_ptr<Stage> stage;
+    double expires;
+};
+std::vector<ReleasedStage> g_releasedStages;
+int g_stageCount = 0;
+
+void StageShutdown() {
+    g_createThumbVisual = nullptr;
+    g_stageTarget.reset();
+    g_stageRoot.reset();
+    if (g_stageWnd) DestroyWindow(g_stageWnd);
+    g_stageWnd = nullptr;
+    g_dcomp.reset();
+    g_d3dContext.reset();
+    g_d3d.reset();
+}
+
+// DwmpCreateSharedThumbnailVisual (ordinal 147) is undocumented: with an
+// unexpected signature a call could crash instead of failing, so it is only
+// used on the builds it was checked on.
+constexpr DWORD kMinStageBuild = 22000;  // Windows 11
+
+DWORD WindowsBuild() {
+    static const DWORD build = [] {
+        using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
+        auto rtlGetVersion = reinterpret_cast<RtlGetVersion_t>(
+            GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+        OSVERSIONINFOW info = {sizeof(info)};
+        return rtlGetVersion && rtlGetVersion(&info) == 0 ? info.dwBuildNumber : 0UL;
+    }();
+    return build;
+}
+
+bool StageInit() {
+    if (!g_settings.gpuAnimations || WindowsBuild() < kMinStageBuild) return false;
+    if (g_dcomp) {
+        if (g_d3d->GetDeviceRemovedReason() == S_OK) return true;
+        if (g_stageCount) return false;  // rebuilt once the old cards are gone
+        Wh_Log(L"Stage: GPU device lost, recreating");
+        StageShutdown();
+    }
+    static bool unavailable = false;
+    if (unavailable) return false;
+    unavailable = true;
+    HMODULE d3d11 = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    if (!d3d11 || !dcomp || !dwm) return false;
+    auto createD3D =
+        reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(GetProcAddress(d3d11, "D3D11CreateDevice"));
+    using CreateDcomp_t = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
+    auto createDcomp =
+        reinterpret_cast<CreateDcomp_t>(GetProcAddress(dcomp, "DCompositionCreateDevice3"));
+    g_createThumbVisual = reinterpret_cast<DwmpCreateSharedThumbnailVisual_t>(
+        GetProcAddress(dwm, MAKEINTRESOURCEA(147)));
+    if (!createD3D || !createDcomp || !g_createThumbVisual) return false;
+    unavailable = false;  // from here on, a failure may be temporary (driver reset)
+
+    Com<IUnknown> dxgi;
+    HRESULT hr = createD3D(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+                           D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED,
+                           nullptr, 0, D3D11_SDK_VERSION, g_d3d.put(), nullptr, g_d3dContext.put());
+    if (SUCCEEDED(hr)) hr = g_d3d->QueryInterface(kIidDxgiDevice, reinterpret_cast<void**>(dxgi.put()));
+    if (SUCCEEDED(hr)) {
+        hr = createDcomp(dxgi.p, kIidDesktopDevice, reinterpret_cast<void**>(g_dcomp.put()));
+    }
+    if (SUCCEEDED(hr)) {
+        g_stageWnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT |
+                                         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                     kLayeredClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                     ModuleInstance(), nullptr);
+        if (!g_stageWnd) hr = E_FAIL;
+    }
+    if (SUCCEEDED(hr)) {
+        SetLayeredWindowAttributes(g_stageWnd, 0, 255, LWA_ALPHA);
+        hr = g_dcomp->CreateTargetForHwnd(g_stageWnd, TRUE, g_stageTarget.put());
+    }
+    if (SUCCEEDED(hr)) hr = g_dcomp->CreateVisual(g_stageRoot.put());
+    if (SUCCEEDED(hr)) hr = g_stageTarget->SetRoot(g_stageRoot.p);
+    if (SUCCEEDED(hr)) hr = g_dcomp->Commit();
+    if (FAILED(hr)) {
+        Wh_Log(L"Stage: init failed 0x%08X", static_cast<unsigned>(hr));
+        StageShutdown();
+        return false;
+    }
+    return true;
+}
+
+// Hands a curve to the compositor as smooth cubic segments.
+template <class F>
+bool StageCurve(Com<IDCompositionAnimation>& out, double durationMs, F value) {
+    if (FAILED(g_dcomp->CreateAnimation(out.put()))) return false;
+    const int n = 32;
+    const double h = durationMs / n, hs = h / 1000.0;
+    auto slope = [&](double t) {
+        double a = std::max(0.0, t - 0.25), b = std::min(durationMs, t + 0.25);
+        return (value(b) - value(a)) / (b - a) * 1000.0;
+    };
+    for (int i = 0; i < n; i++) {
+        double p0 = value(i * h), p1 = value((i + 1) * h);
+        double m0 = slope(i * h), m1 = slope((i + 1) * h);
+        double d = (p1 - p0) / hs;
+        if (FAILED(out->AddCubic(i * hs, static_cast<float>(p0), static_cast<float>(m0),
+                                 static_cast<float>((3 * d - 2 * m0 - m1) / hs),
+                                 static_cast<float>((m0 + m1 - 2 * d) / (hs * hs))))) {
+            return false;
+        }
+    }
+    return SUCCEEDED(out->End(durationMs / 1000.0, static_cast<float>(value(durationMs))));
+}
+
+bool StageSurface(IDCompositionVisual2* visual, int w, int h, const uint32_t* bits, int pitchPx) {
+    Com<IDCompositionSurface> surface;
+    if (FAILED(g_dcomp->CreateSurface(w, h, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                      DXGI_ALPHA_MODE_PREMULTIPLIED, surface.put()))) {
+        return false;
+    }
+    Com<ID3D11Texture2D> texture;
+    POINT offset = {};
+    if (FAILED(surface->BeginDraw(nullptr, kIidTexture2D, reinterpret_cast<void**>(texture.put()),
+                                  &offset))) {
+        return false;
+    }
+    D3D11_BOX box = {static_cast<UINT>(offset.x), static_cast<UINT>(offset.y), 0,
+                     static_cast<UINT>(offset.x + w), static_cast<UINT>(offset.y + h), 1};
+    g_d3dContext->UpdateSubresource(texture.p, 0, &box, bits, pitchPx * 4, 0);
+    texture.reset();
+    return SUCCEEDED(surface->EndDraw()) && SUCCEEDED(visual->SetContent(surface.p));
+}
+
+void DrawCardHeader(Card& c, HDC mem, int width, int hh);
+
+// The title bar, drawn by the same code as the resting card.
+bool StageDrawHeader(Card& c) {
+    Stage& s = *c.stage;
+    int w = static_cast<int>(s.localW), h = s.headerPx;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dc && bmp) {
+        HGDIOBJ old = SelectObject(dc, bmp);
+        DrawCardHeader(c, dc, w, h);
+        GdiFlush();
+        auto* px = static_cast<uint32_t*>(bits);
+        for (int i = 0; i < w * h; i++) px[i] |= 0xFF000000u;
+        ok = StageSurface(s.header.p, w, h, px, w);
+        SelectObject(dc, old);
+    }
+    if (bmp) DeleteObject(bmp);
+    if (dc) DeleteDC(dc);
+    return ok;
+}
+
+// Small bitmap: it's magnified together with the card, a shadow is blurry anyway.
+bool StageDrawShadow(Stage& s, int margin) {
+    int w = static_cast<int>(s.localW) + 2 * margin, h = static_cast<int>(s.localH) + 2 * margin;
+    std::vector<uint32_t> bits(static_cast<size_t>(w) * h);
+    auto edge = [margin](int i, int n) {
+        double d = Clamp01((std::min(i, n - 1 - i) + 0.5) / (2.0 * margin));
+        return d * d * (3 - 2 * d);
+    };
+    std::vector<double> fx(w);
+    for (int x = 0; x < w; x++) fx[x] = edge(x, w);
+    for (int y = 0; y < h; y++) {
+        double fy = edge(y, h) * 0.55 * 255.0;
+        for (int x = 0; x < w; x++) {
+            bits[static_cast<size_t>(y) * w + x] = static_cast<uint32_t>(fx[x] * fy) << 24;
+        }
+    }
+    return StageSurface(s.shadow.p, w, h, bits.data(), w);
+}
+
+// Sends the path to the compositor, from `elapsed` ms into the animation.
+bool StageSendMotion(Stage& s, double elapsed) {
+    elapsed = std::clamp(elapsed, 0.0, s.duration);
+    double remaining = std::max(1.0, s.duration - elapsed);
+    auto at = [&](double t) { return StageRectAt(s, elapsed + t); };
+    Com<IDCompositionAnimation> ax, ay, asx, asy;
+    if (!StageCurve(ax, remaining, [&](double t) { return at(t).l - g_stageOrigin.x; }) ||
+        !StageCurve(ay, remaining, [&](double t) { return at(t).t - g_stageOrigin.y; }) ||
+        !StageCurve(asx, remaining, [&](double t) {
+            RectD r = at(t);
+            return (r.r - r.l) / s.localW;
+        }) ||
+        !StageCurve(asy, remaining, [&](double t) {
+            RectD r = at(t);
+            return (r.b - r.t) / s.localH;
+        })) {
+        return false;
+    }
+    return SUCCEEDED(s.group->SetOffsetX(ax.p)) && SUCCEEDED(s.group->SetOffsetY(ay.p)) &&
+           SUCCEEDED(s.scale->SetScaleX(asx.p)) && SUCCEEDED(s.scale->SetScaleY(asy.p));
+}
+
+bool StageBuild(Card& c, Stage& s, StageKind kind, const RECT& from, const RECT& to,
+                int durationMs, double brightFrom, double brightTo, double headerFrom) {
+    s.localW = std::max(1, RectW(c.restThumbRect));
+    s.localH = std::max(1, RectH(c.restThumbRect));
+    s.headerPx = std::max(1, c.headerFullPx);
+    s.duration = std::max(1, durationMs);
+    s.kind = kind;
+    s.from = from;
+    s.to = to;
+    s.brightFrom = brightFrom;
+    s.brightTo = brightTo;
+    s.headerFrom = headerFrom;
+
+    IDCompositionDesktopDevice* d = g_dcomp.p;
+    Com<IDCompositionVisual2>* visuals[] = {&s.group, &s.body, &s.holder, &s.shade, &s.header,
+                                            &s.shadow};
+    for (auto* v : visuals) {
+        if (FAILED(d->CreateVisual(v->put()))) return false;
+    }
+    if (FAILED(d->CreateScaleTransform(s.scale.put())) ||
+        FAILED(d->CreateEffectGroup(s.groupFx.put())) ||
+        FAILED(d->CreateEffectGroup(s.shadeFx.put())) ||
+        FAILED(d->CreateEffectGroup(s.shadowFx.put())) ||
+        FAILED(d->CreateRectangleClip(s.clip.put()))) {
+        return false;
+    }
+
+    // Live thumbnail at the window's own size: the card starts identical to it.
+    int srcW = std::max(1, RectW(c.sourceCrop)), srcH = std::max(1, RectH(c.sourceCrop));
+    DWM_THUMBNAIL_PROPERTIES p = {};
+    p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | DWM_TNP_VISIBLE |
+                DWM_TNP_SOURCECLIENTAREAONLY;
+    p.rcDestination = {0, 0, srcW, srcH};
+    p.rcSource = c.sourceCrop;
+    p.opacity = 255;
+    p.fVisible = TRUE;
+    HRESULT hr = g_createThumbVisual(g_stageWnd, c.target, 2, &p, d,
+                                     reinterpret_cast<void**>(s.thumbVisual.put()), &s.thumb);
+    if (FAILED(hr) || !s.thumbVisual) {
+        Wh_Log(L"Stage: thumbnail visual failed 0x%08X", static_cast<unsigned>(hr));
+        return false;
+    }
+    Com<IDCompositionVisual> thumbVisual;
+    if (FAILED(s.thumbVisual->QueryInterface(kIidVisual,
+                                             reinterpret_cast<void**>(thumbVisual.put())))) {
+        return false;
+    }
+
+    const float w = static_cast<float>(s.localW), h = static_cast<float>(s.localH);
+    const float hdr = static_cast<float>(s.headerPx);
+    D2D_MATRIX_3X2_F m = {};
+    m._11 = w / srcW;
+    m._22 = h / srcH;
+    s.holder->SetTransform(m);
+    s.holder->AddVisual(thumbVisual.p, FALSE, nullptr);
+
+    // Dimming: black over the picture, so a late first frame never shows black.
+    const uint32_t black = 0xFF000000u;
+    if (!StageSurface(s.shade.p, 1, 1, &black, 1)) return false;
+    m._11 = w;
+    m._22 = h;
+    s.shade->SetTransform(m);
+    s.shade->SetEffect(s.shadeFx.p);
+    s.header->SetOffsetY(-hdr);
+
+    const int margin = std::max(6, s.headerPx / 2);
+    if (!StageDrawShadow(s, margin)) return false;
+    s.shadow->SetOffsetX(static_cast<float>(-margin));
+    s.shadow->SetOffsetY(static_cast<float>(-margin + margin / 2));
+    s.shadow->SetEffect(s.shadowFx.p);
+
+    const float radius = std::max(3.0f, hdr / 6);
+    s.clip->SetLeft(0.0f);
+    s.clip->SetRight(w);
+    s.clip->SetBottom(h);
+    s.clip->SetTopLeftRadiusX(radius);
+    s.clip->SetTopLeftRadiusY(radius);
+    s.clip->SetTopRightRadiusX(radius);
+    s.clip->SetTopRightRadiusY(radius);
+    s.clip->SetBottomLeftRadiusX(radius);
+    s.clip->SetBottomLeftRadiusY(radius);
+    s.clip->SetBottomRightRadiusX(radius);
+    s.clip->SetBottomRightRadiusY(radius);
+    s.body->SetClip(s.clip.p);
+    s.body->AddVisual(s.holder.p, FALSE, nullptr);
+    s.body->AddVisual(s.shade.p, FALSE, nullptr);
+    s.body->AddVisual(s.header.p, FALSE, nullptr);
+
+    s.group->SetTransform(s.scale.p);
+    s.group->SetEffect(s.groupFx.p);
+    s.group->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
+    s.group->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    s.group->AddVisual(s.shadow.p, FALSE, nullptr);
+    s.group->AddVisual(s.body.p, FALSE, nullptr);
+
+    const double dur = s.duration;
+    Com<IDCompositionAnimation> aShade, aShadow, aTop;
+    if (!StageCurve(aShade, dur, [&](double t) { return 1.0 - StageLookAt(s, t).bright; }) ||
+        !StageCurve(aShadow, dur, [&](double t) { return StageLookAt(s, t).shadow; }) ||
+        !StageCurve(aTop, dur, [&](double t) { return -hdr * StageLookAt(s, t).header; })) {
+        return false;
+    }
+    s.shadeFx->SetOpacity(aShade.p);
+    s.shadowFx->SetOpacity(aShadow.p);
+    s.clip->SetTop(aTop.p);
+    return StageSendMotion(s, 0);
+}
+
+void StageHideIfIdle() {
+    if (g_stageCount == 0 && g_stageWnd) ShowWindow(g_stageWnd, SW_HIDE);
+}
+
+void StagePlaceWindow() {
+    if (g_stageCount) return;
+    g_stageOrigin = {GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN)};
+    SetWindowPos(g_stageWnd, nullptr, g_stageOrigin.x, g_stageOrigin.y,
+                 GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
+                 SWP_NOACTIVATE | SWP_NOZORDER);
+}
+
+// Starts the card's animation in the compositor. c.stage is set on success.
+bool StageBegin(Card& c, StageKind kind, const RECT& from, const RECT& to, int durationMs,
+                double brightFrom, double brightTo, double headerFrom, bool drawHeader) {
+    if (c.stage || !StageInit()) return false;
+    StagePlaceWindow();
+    c.stage = std::make_shared<Stage>();
+    if (!StageBuild(c, *c.stage, kind, from, to, durationMs, brightFrom, brightTo, headerFrom) ||
+        (drawHeader && !StageDrawHeader(c)) ||
+        FAILED(g_stageRoot->AddVisual(c.stage->group.p, FALSE, nullptr))) {
+        Wh_Log(L"Stage: build failed, using the plain animation");
+        c.stage.reset();
+        return false;
+    }
+    if (FAILED(g_dcomp->Commit())) {
+        g_stageRoot->RemoveVisual(c.stage->group.p);
+        c.stage.reset();
+        return false;
+    }
+    c.stage->start = NowMs();
+    g_stageCount++;
+    // Topmost while something flies: the next window gets activated right now
+    // and would otherwise cover the animation. Clicks go through it.
+    SetWindowPos(g_stageWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    return true;
+}
+
+// New destination mid-flight (grid): like RetargetFall, the starting point is
+// moved so that the card goes on from where it is, and lands on the new cell
+// at the same time as planned.
+void StageRetarget(Card& c, const RECT& to) {
+    Stage& s = *c.stage;
+    double elapsed = NowMs() - s.start;
+    if (s.kind != StageKind::Fall || elapsed >= s.duration) {
+        s.to = to;
+        return;
+    }
+    double e = StageEase(s, elapsed);
+    if (e <= 0.97) {
+        RECT current = LerpRect(s.from, s.to, e);
+        auto from = [e](LONG cur, LONG target) {
+            return static_cast<LONG>(std::lround((cur - target * e) / (1 - e)));
+        };
+        s.from = {from(current.left, to.left), from(current.top, to.top),
+                  from(current.right, to.right), from(current.bottom, to.bottom)};
+    }
+    s.to = to;
+    if (StageSendMotion(s, elapsed)) g_dcomp->Commit();
+}
+
+void StageFade(Stage& s, int fadeMs) {
+    Com<IDCompositionAnimation> fade;
+    if (StageCurve(fade, fadeMs, [&](double t) {
+            double u = Clamp01(t / fadeMs);
+            return 1 - u * u * (3 - 2 * u);
+        })) {
+        s.groupFx->SetOpacity(fade.p);
+    }
+}
+
+void StageRemove(Stage& s) {
+    g_stageRoot->RemoveVisual(s.group.p);
+    g_dcomp->Commit();
+    g_stageCount--;
+    StageHideIfIdle();
+}
+
+// The card no longer needs its stage: it goes away at once or melts.
+void StageRelease(Card& c, int fadeMs) {
+    if (!c.stage) return;
+    std::shared_ptr<Stage> stage = std::move(c.stage);
+    c.stage.reset();
+    if (fadeMs <= 0 || g_shuttingDown) {
+        StageRemove(*stage);
+        return;
+    }
+    StageFade(*stage, fadeMs);
+    g_dcomp->Commit();
+    g_releasedStages.push_back({std::move(stage), NowMs() + fadeMs + 20});
+    ArmFrameTimer();
+}
+
+// End of the rise: the snapshot now covers the card's picture, but its shadow
+// stays until the real window, with its own shadow, is back; OnTargetRestored
+// then fades it out. Removing it at once left a few frames with no shadow at
+// all before the window's own appeared: a visible flicker.
+void StageKeepShadowOnly(Card& c) {
+    if (!c.stage) return;
+    c.stage->group->RemoveVisual(c.stage->body.p);
+    g_dcomp->Commit();
+}
+
+void StageSweep(double now, bool all) {
+    for (size_t i = 0; i < g_releasedStages.size();) {
+        if (all || now >= g_releasedStages[i].expires) {
+            StageRemove(*g_releasedStages[i].stage);
+            g_releasedStages.erase(g_releasedStages.begin() + i);
+        } else {
+            i++;
+        }
+    }
+}
+
+// When the compositor does all the current work, the time of the next event;
+// 0 if some card still needs a tick on every frame.
+double StageDeadline() {
+    double next = 1e300;
+    for (auto& r : g_releasedStages) next = std::min(next, r.expires);
+    for (auto& p : g_cards) {
+        Card& c = *p;
+        if (c.gliding || c.dragHover || c.state == CardState::Revealing) return 0;
+        if (c.state == CardState::Falling || c.state == CardState::Rising ||
+            c.state == CardState::Vanishing) {
+            if (!c.stage) return 0;
+            next = std::min(next, c.animStart + c.animMs + 12);
+        }
+    }
+    return next < 1e299 ? next : 0;
+}
+
+void SetCardCloak(Card& c, BOOL cloak) {
+    DwmSetWindowAttribute(c.host, kDwmCloak, &cloak, sizeof(cloak));
+}
+
+bool AnyReleasedStage() { return !g_releasedStages.empty(); }
+
 void DestroyCard(Card* card);
 void RegisterCardDropTarget(Card& c);
 
 void StartVanishing(Card& c) {
     KillTimer(c.host, TIMER_HANDOFF);
     KillTimer(c.host, TIMER_CLOSE_CHECK);
+    if (!c.stage && c.state == CardState::Resting && !c.offDesktop) {
+        RECT now = CurrentThumbRect(c);
+        double b = DisplayBrightness(c);
+        if (StageBegin(c, StageKind::Vanish, now, ScaleAroundCenter(now, 0.88), 180, b, b, 1.0,
+                       true)) {
+            DwmFlush();
+            SetCardCloak(c, TRUE);
+        }
+    }
+    if (c.stage) {
+        StageFade(*c.stage, 180);
+        g_dcomp->Commit();
+        c.gliding = false;
+        StartAnimation(c, CardState::Vanishing, 190);
+        RelayoutGrid(true);
+        return;
+    }
     c.animFrom = CurrentThumbRect(c);
     c.animTo = ScaleAroundCenter(c.animFrom, 0.75);
     c.brightFrom = DisplayBrightness(c);
@@ -1831,6 +2480,16 @@ void StartRising(Card& c) {
     c.shadowFrom = 0;
     c.shadowTo = 1.0;
     c.headerFrom = c.header;
+    const int riseMs = std::max(200, g_settings.animationMs * 3 / 4);
+    if (StageBegin(c, StageKind::Rise, c.animFrom, c.animTo, riseMs, c.brightFrom, 1.0, c.header,
+                   true)) {
+        c.hover = c.hoverClose = false;
+        StartAnimation(c, CardState::Rising, riseMs);
+        DwmFlush();  // the stage is on screen: the resting card can go
+        SetCardCloak(c, TRUE);
+        RelayoutGrid(true);
+        return;
+    }
     c.hover = c.hoverClose = false;
     // Change state first: while Resting, WM_WINDOWPOSCHANGING pins the card to the desk.
     StartAnimation(c, CardState::Rising, std::max(200, g_settings.animationMs * 3 / 4));
@@ -1861,6 +2520,19 @@ void OnAnimationFinished(Card& c) {
             c.header = 1;
             c.bright = c.brightTo;
             c.shadowStrength = 0;
+            if (c.stage) {
+                // The real card takes its place underneath, then the stage melts.
+                ApplyFrame(c, c.restThumbRect);
+                SetWindowPos(c.host, HWND_BOTTOM, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                UpdateWindow(c.host);
+                DwmFlush();
+                SetCardCloak(c, FALSE);
+                DwmFlush();
+                StageRelease(c, 140);
+                ScheduleDesktopCheck();
+                break;
+            }
             ApplyFrame(c, c.restThumbRect);
             ReleaseShadow(c);
             SendCardToDesktopLevel(c);
@@ -1876,6 +2548,7 @@ void OnAnimationFinished(Card& c) {
                     c.thumb = nullptr;
                 }
                 DwmFlush();  // snapshot on screen before the live card goes away
+                StageKeepShadowOnly(c);
                 ShowWindow(c.host, SW_HIDE);
             }
             RestoreTarget(c);
@@ -1896,6 +2569,7 @@ void SpringRestore(Card& c);
 
 bool TickAnimations() {
     double now = NowMs();
+    StageSweep(now, false);
     std::vector<Card*> finished;
     std::vector<Card*> springs;
     for (auto& up : g_cards) {
@@ -1914,6 +2588,11 @@ bool TickAnimations() {
         }
         if (c.state != CardState::Falling && c.state != CardState::Rising &&
             c.state != CardState::Revealing && c.state != CardState::Vanishing) {
+            continue;
+        }
+        if (c.stage && c.state != CardState::Revealing) {
+            // DWM is animating it: only wait for the end.
+            if (now - c.animStart >= c.animMs + 12) finished.push_back(&c);
             continue;
         }
         double t = Clamp01((now - c.animStart) / c.animMs);
@@ -1984,6 +2663,7 @@ void DestroyCard(Card* card) {
     }
     if (owned->thumb) DwmUnregisterThumbnail(owned->thumb);
     DestroyRevealOverlay(*owned);
+    StageRelease(*owned, owned->state == CardState::Handoff ? 120 : 0);
     if (owned->host) DestroyWindow(owned->host);
     ReleaseShadow(*owned);
     if (owned->icon) DestroyIcon(owned->icon);
@@ -2078,7 +2758,10 @@ void CreateCard(HWND target, bool animate) {
     if (!dpi) dpi = 96;
     c.headerFullPx = MulDiv(kHeaderDip, dpi, 96);
     c.title = GetTitle(target);
-    if (HICON icon = GetWindowIcon(target)) c.icon = CopyIcon(icon);
+    const bool staged = animate && cloaked && StageInit();
+    if (!staged) {
+        if (HICON icon = GetWindowIcon(target)) c.icon = CopyIcon(icon);
+    }
     // GetWindowIcon may have waited on the target: make sure it still exists.
     if (!IsWindow(target)) {
         if (c.icon) DestroyIcon(c.icon);
@@ -2113,6 +2796,24 @@ void CreateCard(HWND target, bool animate) {
     double restBrightness = g_settings.brightness / 100.0;
     g_cards.push_back(std::move(card));
     RegisterCardDropTarget(c);
+
+    if (staged) {
+        c.animTo = c.restThumbRect;
+        c.bright = c.brightTo = restBrightness;
+        c.header = 1;
+        RelayoutGrid(true);  // may pick another resting place
+        if (StageBegin(c, StageKind::Fall, c.visibleRect, c.restThumbRect, g_settings.animationMs,
+                       1.0, restBrightness, 0.0, false)) {
+            StartAnimation(c, CardState::Falling, g_settings.animationMs);
+            // The motion is already running in DWM: a slow app can't delay it.
+            HICON icon = GetWindowIcon(target);
+            if (FindCardByTarget(target) != &c) return;
+            if (icon) c.icon = CopyIcon(icon);
+            if (StageDrawHeader(c)) g_dcomp->Commit();
+            return;
+        }
+        if (HICON icon = GetWindowIcon(target)) c.icon = CopyIcon(icon);
+    }
 
     if (animate) {
         c.animFrom = c.visibleRect;
@@ -2177,6 +2878,9 @@ void OnTargetRestored(Card& c) {
             SetWindowPos(c.target, HWND_TOP, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
+        // The window and its own shadow are coming back: the flying card's
+        // shadow (and, without smooth reveal, its picture) melts into them.
+        StageRelease(c, 180);
         // Learn this window's real borders for its next card, and check where
         // it actually landed compared to the card.
         MeasureWindowFrame(c.target);
@@ -2554,6 +3258,11 @@ LRESULT CALLBACK ControllerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                     StartVanishing(c);
                 }
             }
+            // GPU animations turned off: free the compositor objects once
+            // nothing is using them any more.
+            if (!g_settings.gpuAnimations && g_stageCount == 0 && g_releasedStages.empty()) {
+                StageShutdown();
+            }
             // Switching to grid arranges the cards already on the desk.
             // Switching back to floating leaves them where they are.
             RelayoutGrid(true);
@@ -2699,6 +3408,7 @@ DWORD WINAPI WorkerThread(void*) {
         Wh_Log(L"OleInitialize failed: drag and drop over cards is unavailable");
     }
     LoadSettings();
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);  // reacts within the frame
 
     WNDCLASSEXW wc = {sizeof(wc)};
     wc.hInstance = ModuleInstance();
@@ -2756,6 +3466,7 @@ DWORD WINAPI WorkerThread(void*) {
             for (HWND hwnd : minimized) CreateCard(hwnd, false);
         }
         Wh_Log(L"Desktop Window Cards running, %zu existing cards", g_cards.size());
+        StageInit();  // ready before the first minimize
 
         StartDesktopSwitchWatch();
         // [frame timer, desktop switch events...]
@@ -2765,7 +3476,20 @@ DWORD WINAPI WorkerThread(void*) {
 
         bool quit = false;
         while (!quit) {
-            if (g_waitForCompositorClock && AnyAnimating()) {
+            const double deadline = g_waitForCompositorClock ? StageDeadline() : 0;
+            if (deadline > 0) {
+                LARGE_INTEGER due;
+                due.QuadPart = -static_cast<LONGLONG>(std::max(0.1, deadline - NowMs()) * 10000);
+                SetWaitableTimer(g_frameTimer, &due, 0, nullptr, nullptr, FALSE);
+                DWORD r = MsgWaitForMultipleObjectsEx(static_cast<DWORD>(handles.size()),
+                                                      handles.data(), 1000, QS_ALLINPUT,
+                                                      MWMO_INPUTAVAILABLE);
+                if (r == WAIT_OBJECT_0) {
+                    TickAnimations();
+                } else if (r > WAIT_OBJECT_0 && r < WAIT_OBJECT_0 + handles.size()) {
+                    OnDesktopSwitchSignaled(r - WAIT_OBJECT_0 - 1);
+                }
+            } else if (g_waitForCompositorClock && AnyAnimating()) {
                 // Messages are handled right after each frame (a few ms later
                 // at most), which is fine for clicks and drag and drop.
                 DWORD r = g_waitForCompositorClock(watchCount, handles.data() + 1, 100);
@@ -2813,6 +3537,8 @@ DWORD WINAPI WorkerThread(void*) {
     StopDesktopSwitchWatch();
     g_switchPending = false;
     while (!g_cards.empty()) DestroyCard(g_cards.back().get());
+    StageSweep(0, true);
+    StageShutdown();
     if (g_virtualDesktops) g_virtualDesktops->Release();
     g_virtualDesktops = nullptr;
     ApplyNativeAnimationSetting(true);

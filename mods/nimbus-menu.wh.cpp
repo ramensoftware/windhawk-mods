@@ -3,7 +3,7 @@
 // @name            Nimbus Menu
 // @description     Replaces the Windows taskbar with a light dock and its own Start menu (also on the Windows key): smoked glass, macOS-like zoom, live window previews, one bar per monitor, file search with Everything
 // @description:pt-BR Troca a barra de tarefas do Windows por uma dock leve com Iniciar próprio (também na tecla Windows): vidro fumê, zoom como no macOS, prévia das janelas ao vivo, uma barra por monitor, busca de arquivos com o Everything
-// @version         2.2.0
+// @version         2.2.1
 // @author          igoredm
 // @github          https://github.com/igoredm
 // @homepage        https://github.com/igoredm/nimbus-menu
@@ -5108,7 +5108,7 @@ static void TrayAskMissing() {
             auto& c = *(Ctx*)lp;
             DWORD pid = 0;
             GetWindowThreadProcessId(h, &pid);
-            if (!pid || c.known.count(pid)) return TRUE;
+            if (!pid || pid == GetCurrentProcessId() || c.known.count(pid)) return TRUE;  // (never to itself: issue #7)
             auto it = c.exeOf.find(pid);
             if (it == c.exeOf.end()) {
                 std::wstring path = ProcessPath(pid);
@@ -22654,6 +22654,7 @@ LRESULT CALLBACK ContentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 static void DestroyDock(Dock* d) {
     g_dockArt.erase(d);
+    if (d->content) SetWindowLongPtrW(d->content, GWLP_USERDATA, 0);  // (its window's messages no longer reach it)
     RemoveAppBar(*d);
     if (d->content) RevokeDragDrop(d->content);
     if (d->content) DestroyWindow(d->content);
@@ -22669,12 +22670,18 @@ static void DestroyDock(Dock* d) {
     delete d;
 }
 
+// g_docks is emptied before any dock goes: destroying one waits on Explorer (the app bar, DestroyWindow), and
+// messages sent meanwhile (the tray's WM_COPYDATA from Explorer) walk g_docks. They see no docks, never a
+// deleted one (issue #7).
 void DestroyDocks() {
     CloseFlyout();
     HidePreview();
     CloseStart();
-    for (auto* d : g_docks) DestroyDock(d);
-    g_docks.clear();
+    std::vector<Dock*> old;
+    old.swap(g_docks);
+    g_drag = {};
+    g_trayDockDrag = {};
+    for (auto* d : old) DestroyDock(d);
 }
 
 // How many docks the settings ask for now: one per monitor with "Dock on this monitor" on (-1 while no monitor
@@ -23279,7 +23286,7 @@ constexpr UINT_PTR TIMER_SW_TIP = 34;      // the mouse stayed 500 ms on a row's
 constexpr UINT_PTR TIMER_SW_PEEK = 35;     // the mouse stayed on a monitor's number: it shows big on that monitor
 constexpr UINT_PTR TIMER_SW_UNDO = 38;     // 6 s went by: the "Undo" on offer goes away (see SwUndoOffer)
 constexpr UINT_PTR TIMER_SW_TOAST = 39;    // a short notice at the window's foot goes away (see SwToast)
-constexpr wchar_t kVersion[] = L"2.2.0";
+constexpr wchar_t kVersion[] = L"2.2.1";
 constexpr wchar_t kHelpUrl[] = L"https://github.com/igoredm/nimbus-menu";
 
 static const wchar_t* SettingsTitle() { return L2(L"Ajustes do Nimbus", L"Nimbus settings"); }
@@ -28659,6 +28666,7 @@ static bool NotesUnseen() {
 }
 static void NotesSeen() { Wh_SetStringValue((UserPrefix() + L"notes.seen").c_str(), kVersion); }
 
+static std::vector<int> WizListFor(int mode);
 // Someone who had Nimbus before this version's questions came (not a first run, and no round of the guided setup
 // ended on this version): only they are offered "only what's new".
 static bool WizUpdated() {
@@ -28667,7 +28675,8 @@ static bool WizUpdated() {
     if (at && GetTickCount() - at < 1000) return updated;
     at = GetTickCount();
     wchar_t b[32] = {};
-    updated = !WizardFirstRun() && (!Wh_GetStringValue((UserPrefix() + L"wizard.ver").c_str(), b, ARRAYSIZE(b)) || wcscmp(b, kVersion) != 0);
+    updated = !WizardFirstRun() && (!Wh_GetStringValue((UserPrefix() + L"wizard.ver").c_str(), b, ARRAYSIZE(b)) || wcscmp(b, kVersion) != 0) &&
+              !WizListFor(-2).empty();  // (a fix release brings no questions: nothing new to offer)
     return updated;
 }
 
@@ -28846,6 +28855,12 @@ static void PageNovidades(float& y, float x, float w) {
         Card({r}, y, x, w);
     }
     static const std::vector<SwNote> notes = {
+        {L"2.2.1", L"2026-12",
+         {{L"", L"",
+           {{L"Correção: com a bandeja ligada e mais de um monitor, a barra podia cair sempre que as docks eram refeitas (ao abrir ou ao mudar um ajuste).",
+             L"Fix: with the tray on and more than one monitor, the bar could crash whenever the docks were rebuilt (at start or after a settings change)."},
+            {L"Correção: as docks não são mais refeitas sozinhas alguns segundos depois de o Nimbus abrir.",
+             L"Fix: the docks are no longer rebuilt by themselves a few seconds after Nimbus starts."}}}}},
         {L"2.2.0", L"2026-12",
          {{L"Dock", L"Dock",
            {{L"Barra de progresso no ícone dos apps (download, cópia): amarela quando pausa, vermelha no erro.",
@@ -28960,17 +28975,20 @@ static void PageNovidades(float& y, float x, float w) {
     static unsigned open = 0;  // the older versions opened (by their place in the list); they start closed
     for (size_t ni = 0; ni < notes.size(); ni++) {
         const SwNote& n = notes[ni];
-        bool current = !wcscmp(n.ver, kVersion), shown = current || (open >> ni & 1);
+        // (this version's notes, and its minor version's: 2.2.1 shows 2.2.0's open too; the tag only on this one)
+        bool exact = !wcscmp(n.ver, kVersion), current = exact || !wcsncmp(n.ver, kVersion, 4), shown = current || (open >> ni & 1);
         y += current ? 26.0f : 12.0f;
         std::wstring title = std::wstring(L"Nimbus ") + n.ver;
         D2D1_SIZE_F ts = Measure(title, g_sw.fTitle.Get());
         if (current) {
             Txt(title, g_sw.fTitle.Get(), x + 4, y, w, kInk);
-            std::wstring tag = L2(L"esta versão", L"this version");
-            float tw = Measure(tag, g_sw.fSmall.Get()).width + 16, tx = x + 4 + ts.width + 10;
-            D2D1_RECT_F r = D2D1::RectF(tx, y + 1, tx + tw, y + 23);
-            g_sw.rt->FillRoundedRectangle(D2D1::RoundedRect(r, 11, 11), Br(kAccent, 0.2f));
-            TxtC(tag, g_sw.fSmall.Get(), r, kInk);
+            std::wstring tag = exact ? L2(L"esta versão", L"this version") : L"";
+            if (exact) {
+                float tw = Measure(tag, g_sw.fSmall.Get()).width + 16, tx = x + 4 + ts.width + 10;
+                D2D1_RECT_F r = D2D1::RectF(tx, y + 1, tx + tw, y + 23);
+                g_sw.rt->FillRoundedRectangle(D2D1::RoundedRect(r, 11, 11), Br(kAccent, 0.2f));
+                TxtC(tag, g_sw.fSmall.Get(), r, kInk);
+            }
             y += ts.height + 10;
         } else {
             // An older version: one line that opens and closes its list.

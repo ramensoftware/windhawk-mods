@@ -2,7 +2,7 @@
 // @id              desktop-snowfall
 // @name            Desktop Weather
 // @description     Snow, rain, autumn leaves or cherry blossom petals fall over your desktop and settle on top of your windows
-// @version         1.2
+// @version         1.2.1
 // @author          mikybuilds
 // @github          https://github.com/mikybuilds
 // @include         windhawk.exe
@@ -54,7 +54,8 @@ called Desktop Snowfall.)
 * Works with the default taskbar, an auto-hidden taskbar (the snow rides along
   when it slides in and out) and custom taskbar styles (for example, floating
   "dock" themes of the Windows 11 Taskbar Styler mod): the snow lies on the
-  visible taskbar parts.
+  visible taskbar parts. With the taskbar at the top of the screen, the
+  weather comes out from under it.
 * Snow and leaves gather along the bottom of the screen where the taskbar
   doesn't cover it (an auto-hidden or see-through taskbar).
 * With several monitors, each monitor gets its own weather, sized for its
@@ -1303,6 +1304,10 @@ class Overlay {
     int m_hidingAppsVersion = -1;
     int m_width = 0;
     int m_height = 0;
+    // Where what falls comes out: the top of the monitor, or the bottom edge
+    // of a taskbar at the top.
+    float m_sky = 0;
+    float m_nextSky = 0;
     bool m_visible = true;
     double m_refreshRate = 60.0;
 
@@ -1421,9 +1426,14 @@ void Overlay::UpdateOverride() {
 
 bool Overlay::Create() {
     HINSTANCE instance = GetModuleHandle(nullptr);
+    // The handle the overlay thread started with may be outdated (see Run).
+    if (HMONITOR monitor = MonitorFromRect(&m_area, MONITOR_DEFAULTTONULL)) {
+        m_monitor = monitor;
+    }
     UpdateOverride();
     m_width = m_area.right - m_area.left;
     m_height = m_area.bottom - m_area.top;
+    m_sky = static_cast<float>(m_area.top);
 
     UINT dpiX = 96, dpiY = 96;
     if (SUCCEEDED(GetDpiForMonitor(m_monitor, MDT_EFFECTIVE_DPI, &dpiX,
@@ -1843,8 +1853,8 @@ void Overlay::SpawnFlake(Flake& f, bool scatter) {
     f.sway = (6.0f + Rand() * 14.0f) * m_scale;
     f.alpha = 0.45f + 0.5f * Rand();
     f.x = m_area.left + Rand() * m_width;
-    f.y = scatter ? m_area.top + Rand() * m_height
-                  : m_area.top - f.size * 2 - Rand() * 40.0f * m_scale;
+    f.y = scatter ? m_sky + Rand() * (m_area.bottom - m_sky)
+                  : m_sky - f.size * 2 - Rand() * 40.0f * m_scale;
 }
 
 void Overlay::SpawnChunk(float x, float y, float area, float vx, float vy,
@@ -1941,6 +1951,7 @@ bool Overlay::IsOnThisMonitor(const RECT& rc) const {
 
 void Overlay::CollectBodies() {
     m_bodies.clear();
+    m_nextSky = static_cast<float>(m_area.top);
     EnumWindows(
         [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
             Overlay* self = reinterpret_cast<Overlay*>(lParam);
@@ -2009,7 +2020,19 @@ void Overlay::CollectBodies() {
             // A window's snow lies on the monitor with the middle of its top
             // edge. On the other monitors the window only hides the snow.
             bool here = self->IsOnThisMonitor(rc);
-            if (isTaskbar) {
+            if (isTaskbar && rc.top <= self->m_area.top) {
+                // A taskbar at the top of the screen, or at a side from the
+                // top down: snow on its top edge couldn't be seen, and the
+                // edge would catch everything that falls. What falls comes
+                // out from under a taskbar at the top instead.
+                if (here && rc.right - rc.left > rc.bottom - rc.top) {
+                    self->m_nextSky = std::max(
+                        self->m_nextSky,
+                        std::min(static_cast<float>(rc.bottom),
+                                 self->m_area.top + self->m_height / 3.0f));
+                }
+                self->m_bodies.push_back({BodyKey(hwnd, 0), hwnd, rc, false});
+            } else if (isTaskbar) {
                 if (here && rc.right - rc.left >= 80 * scale &&
                     rc.bottom - rc.top >= 30 * scale) {
                     self->AddTaskbarBodies(hwnd, rc);
@@ -2034,6 +2057,17 @@ void Overlay::CollectBodies() {
         RECT ground = {m_area.left, m_area.bottom, m_area.right,
                        m_area.bottom + 100};
         m_bodies.push_back({kGroundKey, nullptr, ground, true});
+    }
+    m_sky = m_nextSky;
+    // Snow on a window right under a taskbar at the top (snapped, say) would
+    // be hidden under the taskbar, and the window would catch everything that
+    // falls, as the taskbar did.
+    if (m_sky > m_area.top) {
+        for (Body& b : m_bodies) {
+            if (b.snowCap && b.rc.top <= m_sky) {
+                b.snowCap = false;
+            }
+        }
     }
 }
 
@@ -2986,8 +3020,8 @@ void Overlay::SpawnDrop(Drop& d, bool scatter) {
     d.width = std::max(0.8f, (0.9f + Rand() * 0.6f) * s);
     d.alpha = 0.25f + 0.3f * Rand();
     d.x = m_area.left + Rand() * m_width;
-    d.y = scatter ? m_area.top + Rand() * m_height
-                  : m_area.top - d.len - Rand() * 200.0f * m_scale;
+    d.y = scatter ? m_sky + Rand() * (m_area.bottom - m_sky)
+                  : m_sky - d.len - Rand() * 200.0f * m_scale;
 }
 
 // Rain falls fast and splashes on the windows. It doesn't pile up.
@@ -3056,8 +3090,8 @@ void Overlay::SpawnLeaf(Leaf& l, bool scatter) {
     l.color = static_cast<int>(Rand() * (petal ? ARRAYSIZE(kPetalColors)
                                                : ARRAYSIZE(kLeafColors)));
     l.x = m_area.left + Rand() * m_width;
-    l.y = scatter ? m_area.top + Rand() * m_height
-                  : m_area.top - l.size * 2 - Rand() * 60.0f * m_scale;
+    l.y = scatter ? m_sky + Rand() * (m_area.bottom - m_sky)
+                  : m_sky - l.size * 2 - Rand() * 60.0f * m_scale;
     l.vy = l.fallSpeed;
     l.fade = 1.0f;
 }
@@ -3382,6 +3416,16 @@ bool Overlay::Render(UINT syncInterval) {
         }
     }
 
+    // Nothing that falls is drawn over a taskbar at the top.
+    const bool clipSky = m_sky > m_area.top;
+    if (clipSky) {
+        m_ctx->PushAxisAlignedClip(
+            D2D1::RectF(static_cast<float>(m_area.left), m_sky,
+                        static_cast<float>(m_area.right),
+                        static_cast<float>(m_area.bottom)),
+            D2D1_ANTIALIAS_MODE_ALIASED);
+    }
+
     for (const Chunk& c : m_chunks) {
         float r = c.size * 2.0f;
         m_ctx->DrawBitmap(m_flakeSprite.Get(),
@@ -3417,6 +3461,10 @@ bool Overlay::Render(UINT syncInterval) {
         if (!l.lying) {
             DrawLeaf(l, base);
         }
+    }
+
+    if (clipSky) {
+        m_ctx->PopAxisAlignedClip();
     }
 
     if (FAILED(m_ctx->EndDraw())) {
@@ -3543,19 +3591,41 @@ RunResult Overlay::Run() {
         if (now >= nextCheck) {
             nextCheck = now + 1.0;
 
+            // The handle changes when any display is added or removed.
+            if (HMONITOR monitor =
+                    MonitorFromRect(&m_area, MONITOR_DEFAULTTONULL)) {
+                m_monitor = monitor;
+            }
+
             if (!IsWindow(m_hwnd) ||
                 (m_behind && !IsWindow(m_layer.parent))) {
                 // Explorer restarted and took the wallpaper layer with it.
                 Wh_Log(L"The overlay window is gone");
                 return RunResult::Retry;
             }
+
+            // Explorer resizes the wallpaper layer with the virtual screen,
+            // and Windows may move a window off a monitor that was gone for a
+            // moment: put the overlay back over its monitor, snow and all.
+            RECT rc;
+            if (GetWindowRect(m_hwnd, &rc) && !EqualRect(&rc, &m_area)) {
+                POINT origin = {m_area.left, m_area.top};
+                if (m_behind) {
+                    ScreenToClient(m_layer.parent, &origin);
+                }
+                SetWindowPos(m_hwnd, nullptr, origin.x, origin.y, m_width,
+                             m_height,
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
             if (WantBehind() != m_wantBehind) {
+                Wh_Log(L"\"Where it falls\" changed");
                 return RunResult::Recreate;
             }
             if (m_wantBehind && !m_behind && now >= nextLayerSearch) {
                 nextLayerSearch = now + 5.0;
                 DesktopLayer layer;
                 if (FindDesktopLayer(&layer)) {
+                    Wh_Log(L"The desktop layer is back");
                     return RunResult::Recreate;
                 }
             }
@@ -3861,14 +3931,16 @@ static std::vector<MonitorSnow> ListMonitors(bool all, uint32_t mask) {
     return monitors;
 }
 
+// Monitors are compared by place, size and scale. Windows gives every monitor
+// a new handle whenever any display is added or removed, even one that
+// doesn't get snow; the overlays then pick up the new handle themselves.
 static bool SameMonitors(const std::vector<MonitorSnow>& a,
                          const std::vector<MonitorSnow>& b) {
     if (a.size() != b.size()) {
         return false;
     }
     for (size_t i = 0; i < a.size(); i++) {
-        if (a[i].monitor != b[i].monitor || !EqualRect(&a[i].area, &b[i].area) ||
-            a[i].dpi != b[i].dpi) {
+        if (!EqualRect(&a[i].area, &b[i].area) || a[i].dpi != b[i].dpi) {
             return false;
         }
     }
@@ -4018,6 +4090,11 @@ DWORD WINAPI SnowThread(LPVOID) {
         Wh_Log(L"Snow on %d monitor(s)%s", static_cast<int>(threads.size()),
                off ? L" (turned off)" : L"");
 
+        // A change of the monitors must still be there a second later: a TV or
+        // a monitor that wakes up, or a cable that's reconnected, makes the
+        // list flicker for a moment, and starting anew would sweep away all
+        // the snow.
+        int monitorChanges = 0;
         for (;;) {
             if (WaitForStop(g_stopEvent, 1000,
                             [] { return g_hotkeyPressed.exchange(false); })) {
@@ -4029,9 +4106,22 @@ DWORD WINAPI SnowThread(LPVOID) {
                 break;
             }
             if (g_settings.allMonitors != all ||
-                g_settings.monitorMask != mask ||
-                !SameMonitors(ListMonitors(all, mask), monitors)) {
-                Wh_Log(L"The monitors changed");
+                g_settings.monitorMask != mask) {
+                Wh_Log(L"The monitor settings changed");
+                break;
+            }
+            std::vector<MonitorSnow> now = ListMonitors(all, mask);
+            if (SameMonitors(now, monitors)) {
+                monitorChanges = 0;
+            } else if (++monitorChanges >= 2) {
+                Wh_Log(L"The monitors changed: %d monitor(s) before, %d now",
+                       static_cast<int>(monitors.size()),
+                       static_cast<int>(now.size()));
+                for (const MonitorSnow& m : now) {
+                    Wh_Log(L"  monitor %d: %ld,%ld,%ld,%ld, %u dpi", m.number,
+                           m.area.left, m.area.top, m.area.right,
+                           m.area.bottom, m.dpi);
+                }
                 break;
             }
         }
