@@ -2535,7 +2535,11 @@ struct StartPlacement {
     Thickness taskItemsOriginalMargin{};
     // Start's position ALONG the taskbar (x across a bottom or top taskbar, y
     // down a side one) before any push: the stable anchor for Start modes.
+    // Negative until PositionBarNearStart has read it from a settled layout.
     double startOriginalAlong = -1.0;
+    // The transform this mod put on Start, and the local value it replaced.
+    TranslateTransform startShift{nullptr};
+    winrt::Windows::Foundation::IInspectable startOriginalTransform{nullptr};
     winrt::event_token layoutToken{};
 };
 [[clang::no_destroy]] static StartPlacement g_startPlacement;
@@ -4350,30 +4354,46 @@ static void SetTaskItemsLeadMargin(StartPlacement const& p, double lead) {
 }
 
 // Shifts Start along the taskbar by `along` (x across a bottom or top
-// taskbar, y down a side one).
-static void SetStartButtonVisualOffset(StartPlacement const& p,
-                                       double along) {
+// taskbar, y down a side one). Zero puts back what was there before, and
+// leaves a transform this mod did not set alone.
+static void SetStartButtonVisualOffset(StartPlacement& p, double along) {
     if (!p.start)
         return;
 
+    auto property = UIElement::RenderTransformProperty();
     if (std::fabs(along) <= 0.5) {
-        if (!p.start.RenderTransform())
+        if (!p.startShift)
             return;
-        p.start.ClearValue(UIElement::RenderTransformProperty());
+        bool ours = p.start.RenderTransform() == p.startShift;
+        auto original = p.startOriginalTransform;
+        p.startShift = nullptr;
+        p.startOriginalTransform = nullptr;
+        if (!ours)
+            return;
+        if (!original || original == DependencyProperty::UnsetValue())
+            p.start.ClearValue(property);
+        else
+            p.start.SetValue(property, original);
         return;
     }
 
     double x = g_side ? 0.0 : along;
     double y = g_side ? along : 0.0;
-    auto existing = p.start.RenderTransform().try_as<TranslateTransform>();
-    if (existing && std::fabs(existing.X() - x) <= 0.5 &&
-        std::fabs(existing.Y() - y) <= 0.5)
+    if (p.startShift && p.start.RenderTransform() == p.startShift) {
+        if (std::fabs(p.startShift.X() - x) > 0.5)
+            p.startShift.X(x);
+        if (std::fabs(p.startShift.Y() - y) > 0.5)
+            p.startShift.Y(y);
         return;
+    }
 
+    auto original = p.start.ReadLocalValue(property);
     TranslateTransform tt;
     tt.X(x);
     tt.Y(y);
     p.start.RenderTransform(tt);
+    p.startOriginalTransform = original;
+    p.startShift = tt;
 }
 
 static double GetElementActualWidth(FrameworkElement const& element) {
@@ -4387,6 +4407,22 @@ static double GetElementActualHeight(FrameworkElement const& element) {
 static void PositionBarNearStart(StartPlacement& p) {
     if (!p.bar || !p.root || !p.start)
         return;
+
+    // Read the anchor only once the new bar has been laid out. Replacing a bar
+    // restores the task list margin first, and until the next layout pass Start
+    // still reports the position the OLD margin pushed it to. This runs again
+    // from LayoutUpdated, so returning here only waits for that pass.
+    if (p.startOriginalAlong < 0.0) {
+        if (p.bar.ActualWidth() <= 0.0 || p.bar.ActualHeight() <= 0.0)
+            return;
+        try {
+            auto origin = p.start.TransformToVisual(p.root).TransformPoint({});
+            p.startOriginalAlong =
+                std::max(0.0, (double)(g_side ? origin.Y : origin.X));
+        } catch (...) {
+            return;  // Start is not in the tree right now; try the next pass.
+        }
+    }
 
     // ALONG is the way the taskbar runs (x across a bottom or top taskbar, y
     // down a side one, where Start sits at the top); ACROSS is its thickness.
@@ -4530,18 +4566,8 @@ static bool InjectBarNearStart(FrameworkElement const& root, StartPlacement& p,
             p.taskItems = repeater;
         }
 
-        // Capture Start's original position along the taskbar before any
-        // margin pushes — the stable anchor.
-        try {
-            auto t = startButton.TransformToVisual(rootGrid);
-            winrt::Windows::Foundation::Point o{ 0.0f, 0.0f };
-            auto origin = t.TransformPoint(o);
-            p.startOriginalAlong = g_side ? origin.Y : origin.X;
-        } catch (...) {
-            p.startOriginalAlong = -1.0;
-        }
-
-        PositionBarNearStart(p);
+        // The first layout pass with the bar in it reads Start's position and
+        // places the bar; see PositionBarNearStart.
         p.layoutToken = rootGrid.LayoutUpdated(
             [placement = &p](winrt::Windows::Foundation::IInspectable const&, auto const&) {
                 try {
@@ -5018,8 +5044,14 @@ static void InjectSecondaryBar(SecondaryBar& bar) {
 // Remove injected grids from all secondary taskbars, keeping the tray-grid
 // registrations so the bars can be reinjected without rediscovery.
 static void RemoveSecondaryBars() {
-    for (auto& bar : *g_secondaryBars)
-        RemoveSecondaryBar(bar);
+    // One taskbar failing must not leave a later one's handlers registered.
+    for (auto& bar : *g_secondaryBars) {
+        try {
+            RemoveSecondaryBar(bar);
+        } catch (...) {
+            LogCurrentUiException(L"secondary taskbar removal");
+        }
+    }
 }
 
 // Remove and reinject the grid on every known secondary taskbar (or just
@@ -5034,13 +5066,21 @@ static void RefreshSecondaryBars() {
         if (!IsTrayGridAlive(bar.trayGrid)) {
             // Taskbar went away (monitor disconnected or tray rebuilt); a new
             // IconView load on that taskbar will rediscover it.
-            RemoveSecondaryBar(bar);
+            try {
+                RemoveSecondaryBar(bar);
+            } catch (...) {
+                LogCurrentUiException(L"secondary taskbar removal");
+            }
             it = g_secondaryBars->erase(it);
             continue;
         }
-        RemoveSecondaryBar(bar);
-        if (wantBars)
-            InjectSecondaryBar(bar);
+        try {
+            RemoveSecondaryBar(bar);
+            if (wantBars)
+                InjectSecondaryBar(bar);
+        } catch (...) {
+            LogCurrentUiException(L"secondary taskbar refresh");
+        }
         ++it;
     }
 }
@@ -5338,7 +5378,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 static void WakeRetryThread();
 
 // Explorer rebuilt the taskbar: the old XAML tree is gone with the bar in it,
-// but g_buttonGrid, the Start-overlay globals and the button records still
+// but g_buttonGrid, g_startPlacement and the button records still
 // point into it. So this is a deferred reapply, not an apply: a stale non-null
 // g_buttonGrid would otherwise make the IconView hook and the retry both skip,
 // and nothing would come back for the bar. The retry's first attempt removes
