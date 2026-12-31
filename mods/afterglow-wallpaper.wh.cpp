@@ -1207,25 +1207,27 @@ struct Layer {
     }
 } wallpaper, cover;
 
-void divider(HDC dc) {
+void divider(HDC dc, int dpi) {
     if (!compare || playing.cover.empty() || IsRectEmpty(&bounds))
         return;
+    auto px = [dpi](int n) { return MulDiv(n, dpi, 96); };
+    int radius = px(15);
     auto r = bounds;
     int x = r.left + (r.right - r.left) * split / 100;
     int y = target ? (r.top + r.bottom) / 2 : r.top + (r.bottom - r.top) / 3;
     int saved = SaveDC(dc);
-    auto pen = CreatePen(PS_SOLID, 2, RGB(243, 243, 255));
+    auto pen = CreatePen(PS_SOLID, px(2), RGB(243, 243, 255));
     SelectObject(dc, pen);
     MoveToEx(dc, x, r.top, nullptr);
     LineTo(dc, x, r.bottom);
     SelectObject(dc, GetStockObject(WHITE_BRUSH));
-    Ellipse(dc, x - 15, y - 15, x + 15, y + 15);
-    auto dark = CreatePen(PS_SOLID, 2, RGB(31, 28, 52));
+    Ellipse(dc, x - radius, y - radius, x + radius, y + radius);
+    auto dark = CreatePen(PS_SOLID, px(2), RGB(31, 28, 52));
     SelectObject(dc, dark);
     for (int sign : {-1, 1}) {
-        MoveToEx(dc, x + sign * 3, y - 4, nullptr);
-        LineTo(dc, x + sign * 7, y);
-        LineTo(dc, x + sign * 3, y + 4);
+        MoveToEx(dc, x + sign * px(3), y - px(4), nullptr);
+        LineTo(dc, x + sign * px(7), y);
+        LineTo(dc, x + sign * px(3), y + px(4));
     }
     RestoreDC(dc, saved);
     DeleteObject(pen);
@@ -1275,7 +1277,8 @@ struct Layout {
                     dx * dx + dy * dy <= radius(k) * radius(k))
                     return k;
             }
-        if (!IsRectEmpty(&divider) && std::abs(screen.x - dividerX) <= 17 &&
+        if (!IsRectEmpty(&divider) &&
+            std::abs(screen.x - dividerX) <= MulDiv(17, dpi, 96) &&
             screen.y >= divider.top && screen.y < divider.bottom)
             return 7;
         return -1;
@@ -1729,7 +1732,7 @@ void drawSong(HDC dc, RECT r, int ox, int oy, int dpi) {
         }
     }
     if (compare)
-        looks::divider(dc);
+        looks::divider(dc, dpi);
     int saved = SaveDC(dc);
     SetBkMode(dc, TRANSPARENT);
     auto label = [&](const std::wstring& str, int fontSize, int height,
@@ -3258,7 +3261,7 @@ void paintPlayer(HWND window, HDC dc, RECT rect) {
         looks::bounds = rect;
         looks::bounds.bottom =
             std::max(1L, work.bottom - offset.y - MulDiv(140, dpi, 96));
-        looks::divider(dc);
+        looks::divider(dc, dpi);
         row.divider = looks::bounds;
         OffsetRect(&row.divider, offset.x, offset.y);
     }
