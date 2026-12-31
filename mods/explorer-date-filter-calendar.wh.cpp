@@ -1,7 +1,7 @@
 // ==WindhawkMod==
-// @id                  explorer-date-filter-calendar-hook-offsets
-// @name                Explorer date filter calendar (hook offsets)
-// @name:zh-CN          恢复资源管理器文件日期筛选器（钩子读取偏移）
+// @id                  explorer-date-filter-calendar
+// @name                Explorer date filter calendar
+// @name:zh-CN          恢复资源管理器文件日期筛选器
 // @description         Restores the native calendar in date column filters
 // @description:zh-CN   在资源管理器的“修改日期”筛选器中恢复日历
 // @version             1.0
