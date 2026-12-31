@@ -1,7 +1,7 @@
 // ==WindhawkMod==
-// @id                  explorer-date-filter-calendar
-// @name                Explorer date filter calendar
-// @name:zh-CN          恢复资源管理器文件日期筛选器
+// @id                  explorer-date-filter-calendar-hook-offsets
+// @name                Explorer date filter calendar (hook offsets)
+// @name:zh-CN          恢复资源管理器文件日期筛选器（钩子读取偏移）
 // @description         Restores the native calendar in date column filters
 // @description:zh-CN   在资源管理器的“修改日期”筛选器中恢复日历
 // @version             1.0
@@ -57,6 +57,8 @@ Tested on: Windows 11 23H2, Windows 11 26H2
 #include <propsys.h>
 #include <shlwapi.h>
 #include <windhawk_utils.h>
+#include <atomic>
+#include <string.h>
 
 #ifdef _WIN64
 #   define THISCALL  __cdecl
@@ -75,35 +77,186 @@ const GUID kFilterCondition = {
 const GUID kPropertyControlSite = {
     0x61ad7f6b, 0xdd60, 0x4e95, {0xb7, 0x2b, 0xf2, 0xa2, 0x5c, 0x3a, 0xcf, 0xf6}};
 
-// These offsets have been verified to be the same through multiple build checks
-// CFilterControl::CreateAndShow and _ResetPropCtrlValue use these fields directly.
-struct FilterControl {
-#ifdef _WIN64
-    BYTE unused1[0x24];
-#else
-    BYTE unused1[0x14];
-#endif
-    DWORD flags;
-#ifdef _WIN64
-    BYTE unused2[0x28];
-#else
-    BYTE unused2[0x18];
-#endif
-    GUID controlClass;
-    IUnknown* propertyControl;
-    IUnknown* initialCondition;
+struct FilterControl;
+struct ListViewPopup;
+
+struct Offsets
+{
+	BYTE controlClass;
+	BYTE filterControl;
+	BYTE initialCondition;
+	BYTE popupControl;
 };
 
-struct ListViewPopup {
-    // _CopyInitData stores the control here; _OnCreate rejects it on newer builds.
-#ifdef _WIN64
-    BYTE unused[0x68];
-#else
-    BYTE unused[0x3c];
-#endif
-    IUnknown* propertyControl;
-};
+Offsets g_offsets;
+INIT_ONCE g_offsetsInit = INIT_ONCE_STATIC_INIT;
+std::atomic<bool> g_offsetsReady;
+std::atomic<bool> g_frameHookReady;
 
+static const BYTE* GetTextSection(HMODULE module, SIZE_T* size)
+{
+	const BYTE* base = reinterpret_cast<const BYTE*>(module);
+	const IMAGE_DOS_HEADER* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+	if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < static_cast<LONG>(sizeof(*dos)))
+		return nullptr;
+
+	const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+	if (nt->Signature != IMAGE_NT_SIGNATURE)
+		return nullptr;
+
+	const BYTE textName[IMAGE_SIZEOF_SHORT_NAME] = {'.', 't', 'e', 'x', 't'};
+	const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+	for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
+	{
+		if (memcmp(section->Name, textName, sizeof(textName)) != 0)
+			continue;
+
+		DWORD imageSize = nt->OptionalHeader.SizeOfImage;
+		DWORD start = section->VirtualAddress;
+		DWORD length = section->Misc.VirtualSize;
+		if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE) ||
+			start >= imageSize || length > imageSize - start)
+		{
+			return nullptr;
+		}
+		*size = length;
+		return base + start;
+	}
+	return nullptr;
+}
+
+// A second match, including a match of an alternate pattern, is ambiguous.
+static BOOL FindCode(const BYTE* code, SIZE_T size, const int* pattern, SIZE_T length,
+                     const BYTE** match)
+{
+	if (length > size)
+		return TRUE;
+
+	for (SIZE_T i = 0; i <= size - length; i++)
+	{
+		if (code[i] != pattern[0])
+			continue;
+
+		SIZE_T j = 1;
+		while (j < length && (pattern[j] == -1 || code[i + j] == pattern[j]))
+			j++;
+
+		if (j == length)
+		{
+			if (*match)
+				return FALSE;
+			*match = code + i;
+		}
+	}
+	return TRUE;
+}
+
+static BOOL ReadOffsets(HMODULE shell32, HMODULE explorerFrame)
+{
+	SIZE_T shellSize, frameSize;
+	const BYTE* shellCode = GetTextSection(shell32, &shellSize);
+	const BYTE* frameCode = GetTextSection(explorerFrame, &frameSize);
+	if (!shellCode || !frameCode)
+		return FALSE;
+
+	const BYTE* classMatch = nullptr;
+	const BYTE* valueMatch = nullptr;
+	const BYTE* popupMatch = nullptr;
+	// -1 skips addresses or displacements to read after the match.
+#ifdef _WIN64
+	int classCode[] = {
+		0x48, 0x8D, 0x4E, -1, 0x44, 0x89, 0x4C, 0x24, 0x44,
+		0x48, 0x8D, 0x15, -1, -1, -1, -1, 0x41, 0x83, 0xE0, 0x08, 0xE8
+	};
+	if (!FindCode(shellCode, shellSize, classCode, ARRAYSIZE(classCode), &classMatch))
+		return FALSE;
+	classCode[2] = 0x4F; // RDI instead of RSI.
+
+	const int valueCode[] = {
+		0x48, 0x8B, 0x49, -1, 0x48, 0x8B, 0x01,
+		0x48, 0x8B, 0x53, -1, 0x48, 0x8B, 0x40, 0x58
+	};
+	const int valueXfgCode[] = {
+		0x48, 0x8B, 0x49, -1, 0x48, 0x8B, 0x01,
+		0x49, 0xBA, -1, -1, -1, -1, -1, -1, -1, -1,
+		0x48, 0x8B, 0x53, -1, 0x48, 0x8B, 0x40, 0x58
+	};
+	if (!FindCode(shellCode, shellSize, valueXfgCode, ARRAYSIZE(valueXfgCode), &valueMatch))
+		return FALSE;
+	const SIZE_T classIndex = 3;
+	const SIZE_T controlIndex = 3;
+	SIZE_T conditionIndex = 10;
+	if (valueMatch)
+		conditionIndex = 20;
+
+	const int popupCode[] = {0x48, 0x8B, 0x4A, 0x30, 0x48, 0x89, 0x4E, -1, 0x48, 0x85, 0xC9};
+	const SIZE_T popupIndex = 7;
+#else
+	const int classCode[] = {
+		0xBA, -1, -1, -1, -1, 0x23, 0xC7, 0x8D, 0x4B, -1,
+		0x89, 0x44, 0x24, -1, 0x83, 0xE6, 0x08, 0xE8
+	};
+	const int valueCode[] = {
+		0x8B, 0xF9, 0x8B, 0x57, -1, 0xFF, 0x77, -1, 0x52,
+		0x8B, 0x02, 0x8B, 0x70, 0x2C
+	};
+	const int popupCode[] = {0x8B, 0x4F, 0x20, 0x89, 0x4B, -1, 0x85, 0xC9};
+	const SIZE_T classIndex = 9;
+	const SIZE_T controlIndex = 4;
+	const SIZE_T conditionIndex = 7;
+	const SIZE_T popupIndex = 5;
+#endif
+	if (!FindCode(shellCode, shellSize, classCode, ARRAYSIZE(classCode), &classMatch) ||
+		!FindCode(shellCode, shellSize, valueCode, ARRAYSIZE(valueCode), &valueMatch) ||
+		!FindCode(frameCode, frameSize, popupCode, ARRAYSIZE(popupCode), &popupMatch) ||
+		!classMatch || !valueMatch || !popupMatch)
+	{
+		return FALSE;
+	}
+
+	BYTE controlClass = classMatch[classIndex];
+	BYTE filterControl = valueMatch[controlIndex];
+	BYTE initialCondition = valueMatch[conditionIndex];
+	BYTE popupControl = popupMatch[popupIndex];
+	// These instructions encode signed disp8 fields. Reject negative or unaligned results.
+	if (!controlClass || controlClass >= 0x80 || controlClass % alignof(GUID) ||
+		!filterControl || filterControl >= 0x80 || filterControl % alignof(IUnknown*) ||
+		!initialCondition || initialCondition >= 0x80 || initialCondition % alignof(IUnknown*) ||
+		!popupControl || popupControl >= 0x80 || popupControl % alignof(IUnknown*) ||
+		controlClass + sizeof(GUID) > filterControl ||
+		filterControl + sizeof(IUnknown*) > initialCondition)
+	{
+		return FALSE;
+	}
+	g_offsets = {controlClass, filterControl, initialCondition, popupControl};
+	return TRUE;
+}
+
+static BOOL CALLBACK ReadOffsetsOnce(PINIT_ONCE, PVOID, PVOID*)
+{
+	HMODULE shell32;
+	if (!GetModuleHandleExW(0, L"shell32.dll", &shell32))
+		return FALSE;
+
+	HMODULE explorerFrame;
+	if (!GetModuleHandleExW(0, L"ExplorerFrame.dll", &explorerFrame))
+	{
+		FreeLibrary(shell32);
+		return FALSE;
+	}
+
+	BOOL ready = ReadOffsets(shell32, explorerFrame);
+	FreeLibrary(explorerFrame);
+	FreeLibrary(shell32);
+
+	g_offsetsReady = ready;
+	if (!ready)
+		Wh_Log(L"Couldn't read the date filter offsets");
+	return TRUE;
+}
+
+HRESULT (STDMETHODCALLTYPE *g_createAndShow)(FilterControl*, UINT, PROPERTYKEY, DWORD, DWORD, HWND,
+                                             POINT, int, int, IUnknown*, IUnknown*);
 HRESULT (THISCALL *g_getColumnName)(FilterControl*, PROPERTYKEY, wchar_t*, int);
 HRESULT (WINAPI *g_createCalendar)(IUnknown*, REFIID, void**);
 HRESULT (STDMETHODCALLTYPE *g_initializeControl)(IUnknown*, IUnknown*, int);
@@ -112,9 +265,14 @@ HRESULT (STDMETHODCALLTYPE *g_createControlWindow)(IUnknown*, HWND, const RECT*,
 HRESULT (THISCALL *g_resetPropCtrlValue)(FilterControl*);
 LRESULT (THISCALL *g_popupOnCreate)(ListViewPopup*, HWND);
 GUID* g_calendarClass;
+thread_local FilterControl* g_calendarFilter;
 
 void PrepareCalendar(FilterControl* filter, REFPROPERTYKEY key) {
-    if (!(filter->flags & 1) || filter->propertyControl) {
+    BYTE* filterBytes = reinterpret_cast<BYTE*>(filter);
+    IUnknown** propertyControl = reinterpret_cast<IUnknown**>(filterBytes + g_offsets.filterControl);
+    IUnknown** initialCondition = reinterpret_cast<IUnknown**>(filterBytes + g_offsets.initialCondition);
+    GUID* controlClass = reinterpret_cast<GUID*>(filterBytes + g_offsets.controlClass);
+    if (*propertyControl) {
         return;
     }
 
@@ -143,28 +301,45 @@ void PrepareCalendar(FilterControl* filter, REFPROPERTYKEY key) {
     }
 
     // Reset reads both the control and the condition from the filter.
-    filter->propertyControl = calendar;
-    if (!filter->initialCondition || FAILED(g_resetPropCtrlValue(filter))) {
+    *propertyControl = calendar;
+    if (!*initialCondition || FAILED(g_resetPropCtrlValue(filter))) {
         IUnknown* resetCondition = nullptr;
         hr = g_getControlValue(calendar, kFilterCondition, reinterpret_cast<void**>(&resetCondition));
         if (FAILED(hr) || !resetCondition) {
             if (resetCondition) {
                 resetCondition->Release();
             }
-            filter->propertyControl = nullptr;
+            *propertyControl = nullptr;
             calendar->Release();
             return;
         }
-        IUnknown_Set(&filter->initialCondition, resetCondition);
+        IUnknown_Set(initialCondition, resetCondition);
         resetCondition->Release();
     }
 
-    filter->controlClass = *g_calendarClass;
+    *controlClass = *g_calendarClass;
+}
+
+HRESULT STDMETHODCALLTYPE CreateAndShowHook(FilterControl* filter, UINT id, PROPERTYKEY key,
+                                            DWORD filterFlags, DWORD initFlags, HWND hwnd, POINT point,
+                                            int height, int width, IUnknown* callback, IUnknown* condition) {
+    // Keep the outer filter if opening a popup reenters CreateAndShow.
+    FilterControl* previousFilter = g_calendarFilter;
+    g_calendarFilter = nullptr;
+    if (initFlags & 1) {
+        g_calendarFilter = filter;
+    }
+    HRESULT hr = g_createAndShow(filter, id, key, filterFlags, initFlags, hwnd, point, height, width, callback, condition);
+    g_calendarFilter = previousFilter;
+    return hr;
 }
 
 HRESULT THISCALL GetColumnNameHook(FilterControl* filter, PROPERTYKEY key, wchar_t* name, int length) {
     HRESULT hr = g_getColumnName(filter, key, name, length);
-    if (SUCCEEDED(hr)) {
+    if (FAILED(hr) || filter != g_calendarFilter || !g_frameHookReady) {
+        return hr;
+    }
+    if (InitOnceExecuteOnce(&g_offsetsInit, ReadOffsetsOnce, nullptr, nullptr) && g_offsetsReady) {
         // CreateAndShow has filled in the filter state and has not built LVPINITSTRUCT yet.
         PrepareCalendar(filter, key);
     }
@@ -172,15 +347,21 @@ HRESULT THISCALL GetColumnNameHook(FilterControl* filter, PROPERTYKEY key, wchar
 }
 
 LRESULT THISCALL PopupOnCreateHook(ListViewPopup* popup, HWND hwnd) {
-    IUnknown* calendar = popup->propertyControl;
+    if (!g_offsetsReady) {
+        return g_popupOnCreate(popup, hwnd);
+    }
+    BYTE* popupBytes = reinterpret_cast<BYTE*>(popup);
+    IUnknown** propertyControl = reinterpret_cast<IUnknown**>(popupBytes + g_offsets.popupControl);
+    IUnknown* calendar = *propertyControl;
+    if (!calendar) {
+        return g_popupOnCreate(popup, hwnd);
+    }
 
     // Hide the control while _OnCreate builds the popup.
-    popup->propertyControl = nullptr;
+    *propertyControl = nullptr;
     LRESULT result = g_popupOnCreate(popup, hwnd);
-    if (calendar) {
-        popup->propertyControl = calendar;
-    }
-    if (!calendar || result != 0) {
+    *propertyControl = calendar;
+    if (result != 0) {
         return result;
     }
 
@@ -205,6 +386,11 @@ LRESULT THISCALL PopupOnCreateHook(ListViewPopup* popup, HWND hwnd) {
 
 // shell32.dll
 static const WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
+    {
+        {L"public: virtual long " SSTDCALL L" CFilterControl::CreateAndShow(unsigned int,struct _tagpropertykey,enum FCFLAGS,enum FICFLAGS,struct HWND__ *,struct tagPOINT,int,int,struct IFilterControlCallback *,struct IFilterCondition *)"},
+        &g_createAndShow,
+        CreateAndShowHook
+    },
     {
         {L"private: long " STHISCALL L" CFilterControl::_GetColumnName(struct _tagpropertykey,unsigned short *,int)"},
         &g_getColumnName,
@@ -263,41 +449,32 @@ static const WindhawkUtils::SYMBOL_HOOK frameHooks[] = {
     },
 };
 
-bool ApplyShell32Hooks(HMODULE shell32) {
-    if (!WindhawkUtils::HookSymbols(shell32, shellHooks, ARRAYSIZE(shellHooks))) {
-        Wh_Log(L"Failed to hook symbols");
-        return FALSE;
-    }
-    Wh_ApplyHookOperations();
-    return TRUE;
-}
+std::atomic<bool> g_shell32Hooked;
+std::atomic<bool> g_explorerFrameHooked;
 
-bool ApplyExplorerFrameHooks(HMODULE explorerFrame) {
-    if (!WindhawkUtils::HookSymbols(explorerFrame, frameHooks, ARRAYSIZE(frameHooks))) {
-        Wh_Log(L"Failed to hook symbols");
-        return FALSE;
+void HandleLoadedModule(HMODULE module) {
+    if (!g_shell32Hooked && module == GetModuleHandleW(L"shell32.dll") &&
+        !g_shell32Hooked.exchange(true)) {
+        if (WindhawkUtils::HookSymbols(module, shellHooks, ARRAYSIZE(shellHooks))) {
+            Wh_ApplyHookOperations();
+        }
     }
-    Wh_ApplyHookOperations();
-    return TRUE;
+    if (!g_explorerFrameHooked && module == GetModuleHandleW(L"ExplorerFrame.dll") &&
+        !g_explorerFrameHooked.exchange(true)) {
+        if (WindhawkUtils::HookSymbols(module, frameHooks, ARRAYSIZE(frameHooks))) {
+            g_frameHookReady = Wh_ApplyHookOperations();
+        }
+    }
 }
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
-LoadLibraryExW_t LoadLibraryExW_orig;
-HMODULE WINAPI LoadLibraryExW_hook(const wchar_t* name, HANDLE hFile, DWORD dwFlags) {
-    HMODULE hm = LoadLibraryExW_orig(name, hFile, dwFlags);
-    if (hm == NULL) {
-        return NULL;
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE module = LoadLibraryExW_Original(name, file, flags);
+    if (module) {
+        HandleLoadedModule(module);
     }
-    wchar_t moduleName[MAX_PATH];
-    if (GetModuleFileNameW(hm, moduleName, MAX_PATH)) {
-        if (wcsstr(_wcsupr(moduleName), L"shell32.DLL") != NULL) {
-            ApplyShell32Hooks(hm);
-        }
-        if (wcsstr(_wcsupr(moduleName), L"ExplorerFrame.DLL") != NULL) {
-            ApplyExplorerFrameHooks(hm);
-        }
-    }
-    return hm;
+    return module;
 }
 
 static DWORD GetWinBuild()
@@ -313,19 +490,34 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    HMODULE explorerFrame = GetModuleHandleW(L"ExplorerFrame.dll");
-    if (shell32 && explorerFrame) {
-        if (ApplyShell32Hooks(shell32) && ApplyExplorerFrameHooks(explorerFrame)) {
-            return TRUE;
+    if (HMODULE shell32 = GetModuleHandleW(L"shell32.dll")) {
+        g_shell32Hooked = true;
+        if (!WindhawkUtils::HookSymbols(shell32, shellHooks, ARRAYSIZE(shellHooks))) {
+            return FALSE;
         }
     }
-
-    // Hook this and begin module hooks only when shell32.dll/ExplorerFrame.dll is actually loading.
-    if (!Wh_SetFunctionHook((void*)LoadLibraryExW, (void*)LoadLibraryExW_hook, (void**)&LoadLibraryExW_orig)) {
-        Wh_Log(L"Wh_SetFunctionHook LoadLibraryExW failed");
-        return FALSE;
+    if (HMODULE explorerFrame = GetModuleHandleW(L"ExplorerFrame.dll")) {
+        g_explorerFrameHooked = true;
+        if (!WindhawkUtils::HookSymbols(explorerFrame, frameHooks, ARRAYSIZE(frameHooks))) {
+            return FALSE;
+        }
+        g_frameHookReady = true;
+    }
+    if (!g_shell32Hooked || !g_explorerFrameHooked) {
+        HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+        auto pLoadLibraryExW = (decltype(&LoadLibraryExW))GetProcAddress(kernelBase, "LoadLibraryExW");
+        WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
     }
 
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    // A module may have loaded before the LoadLibraryExW hook became active.
+    if (HMODULE shell32 = GetModuleHandleW(L"shell32.dll")) {
+        HandleLoadedModule(shell32);
+    }
+    if (HMODULE explorerFrame = GetModuleHandleW(L"ExplorerFrame.dll")) {
+        HandleLoadedModule(explorerFrame);
+    }
 }
