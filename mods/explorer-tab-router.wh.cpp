@@ -867,6 +867,9 @@ class ShellTabCatalog {
         ComPtr<IDispatch> dispatch;
         ComPtr<IShellBrowser> browser;
     };
+    // Retain the resumed tab's COM binding for this STA request only.
+    // Never cache its view or destination: navigation can change either.
+    std::optional<TabAccess> boundSource_;
     template <class Visitor>
     void VisitTabs(Visitor visitor) {
         if (!EnsureConnection())
@@ -937,6 +940,13 @@ class ShellTabCatalog {
         });
         return result;
     }
+    bool BindSource(HWND frame, HWND tab, ComPtr<IWebBrowser2>& browser) {
+        auto access = FindTab(tab);
+        if (!access || access->frame != frame) return false;
+        (void)access->dispatch.As(&browser);
+        boundSource_ = std::move(access);
+        return true;
+    }
     std::optional<FolderLocation> FindFolder(PCIDLIST_ABSOLUTE requested,
                                              HWND excluded = nullptr,
                                              HWND onlyFrame = nullptr) {
@@ -971,6 +981,17 @@ class ShellTabCatalog {
                 : target;
         if (!wanted)
             return std::nullopt;
+        if (boundSource_ && boundSource_->frame == frame) {
+            HWND current = nullptr;
+            if (GetCurrentThreadId() != apartmentThread_ ||
+                boundSource_->tab != wanted ||
+                FAILED(boundSource_->browser->GetWindow(&current)) ||
+                current != wanted || GetAncestor(current, GA_ROOT) != frame)
+                return std::nullopt;
+            auto result = Inspect(*boundSource_);
+            if (result && result->address.empty()) result.reset();
+            return result;
+        }
         std::optional<FolderLocation> result;
         VisitTabs([&](const TabAccess& access) {
             if (access.frame != frame || access.tab != wanted)
@@ -1241,6 +1262,8 @@ struct RoutedTab {
     std::vector<HWND> before;
     HWND created{};
     bool dispatched = false, ambiguous = false;
+    std::atomic<unsigned> additions{0};
+    std::atomic<bool> competingCommand{false};
     bool used = false;
     HRESULT result = E_PENDING;
     std::atomic<bool> done{false};
@@ -1258,6 +1281,33 @@ static bool AcceptTabDispatch(RoutedTab& request, std::vector<HWND>& before,
 }
 static std::mutex g_directMutex;
 static std::shared_ptr<RoutedTab> g_waitingTab;
+// Only one local creation can be pending on the routing STA. The weak
+// reference never keeps a request, a PIDL or a window alive after timeout.
+static std::weak_ptr<RoutedTab> g_observedTab;
+static void NoteTabActivity(bool command) {
+    std::lock_guard lock(g_directMutex);
+    auto r = g_observedTab.lock();
+    if (!r || r->thread != GetCurrentThreadId()) return;
+    if (command) r->competingCommand = true;
+    else ++r->additions;
+}
+
+static bool IsOnlyNewTab(HWND frame, HWND created, const std::vector<HWND>& before,
+                         const RoutedTab* delayed) {
+    // Mouse movement is unrelated to which tab Explorer created. Require
+    // exactly one new active child and every original child still attached.
+    if (!created || before.empty() ||
+        std::find(before.begin(), before.end(), created) != before.end() ||
+        etr::TabCount(frame) != static_cast<int>(before.size() + 1) ||
+        FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr) != created)
+        return false;
+    for (HWND old : before)
+        if (!IsWindow(old) || GetAncestor(old, GA_ROOT) != frame ||
+            !etr::HasWindowClass(old, L"ShellTabWindowClass")) return false;
+    // A local delayed dispatch can additionally distinguish a manual
+    // Ctrl+T and multiple creations, even if another child already closed.
+    return !delayed || (!delayed->competingCommand && delayed->additions <= 1);
+}
 static void HandleRoutedTab(void* self, ULONG_PTR id) {
     std::shared_ptr<RoutedTab> task;
     {
@@ -1265,6 +1315,7 @@ static void HandleRoutedTab(void* self, ULONG_PTR id) {
         if (!g_waitingTab || g_waitingTab->id != id ||
             g_waitingTab->thread != GetCurrentThreadId()) return;
         task = std::move(g_waitingTab);
+        g_observedTab = task;
     }
     auto& r = *task;
     if (GetTickCount64() < r.deadline && g_settings.mergeWindows &&
@@ -1318,6 +1369,9 @@ static void FrameCommand_Hook(void* self, WPARAM command, LPARAM parameter) {
         (void)SelectTabOnFrameThread(self, reinterpret_cast<HWND>(parameter));
         return;
     }
+    // The router invokes the original function directly. Any other new-tab
+    // command on this thread is independent, including a reentrant Ctrl+T.
+    if (command == kNewTabCommand) NoteTabActivity(true);
     FrameCommand_Original(self, command, parameter);
 }
 
@@ -1824,6 +1878,7 @@ static HRESULT AddTabAtIndex_Hook(void* self,
                                   int entryPoint,
                                   int index,
                                   GUID* id) {
+    NoteTabActivity(false);
     auto* route = g_directScope;
     if (route && route->Matches(self)) {
         // Disarm before any Shell call that could pump the message loop.
@@ -2523,6 +2578,7 @@ struct MergeRequest {
     HMONITOR monitor = nullptr;
     bool skipReuse = false;
     bool resumed = false;
+    bool yielded = false;
 };
 
 static std::atomic<bool> g_stop{false};
@@ -3146,6 +3202,27 @@ static ComPtr<IShellView> ActiveFolderView(IShellBrowser* browser,
     return view;
 }
 
+// ShellWindows can publish a reused frame after newer frames. On the
+// first miss, let one queued request run while registration finishes.
+// No second launch, no new lease, and no extension of the overall deadline.
+static bool YieldUnregistered(std::unique_ptr<MergeRequest>& request) {
+    std::lock_guard lock(g_queueMutex);
+    const auto now = GetTickCount64();
+    // A slow ShellWindows lookup may already have spent most of the
+    // original budget. Do not queue another full merge ahead of it then.
+    if (!request || !request->resumed || request->yielded || g_stop ||
+        g_redirectQueue.empty() || g_redirectQueue.size() >= 16 ||
+        now >= request->deadline || request->deadline - now < 5000) return false;
+    try {
+        g_redirectQueue.insert(g_redirectQueue.begin() + 1, request.get());
+    } catch (...) {
+        return false;
+    }
+    request->yielded = true;
+    request.release();
+    return true;
+}
+
 // Only resumed frames can contain a previous navigation. Subscribe before
 // sampling, and keep watching through target activation (which can pump COM).
 class ResumedSource {
@@ -3169,21 +3246,41 @@ class ResumedSource {
    public:
     std::optional<etr::FolderLocation> Wait(etr::ShellTabCatalog& catalog,
                                              HWND source, ULONG_PTR token,
-                                             ULONGLONG deadline) {
+                                             ULONGLONG deadline,
+                                             ULONGLONG overall = 0,
+                                             std::unique_ptr<MergeRequest>* owner = nullptr) {
         tab_ = FindWindowExW(source, nullptr, L"ShellTabWindowClass", nullptr);
         if (!tab_ || etr::TabCount(source) != 1) return std::nullopt;
-        browser_ = BrowserForTab(catalog, tab_);
-        if (browser_) (void)events_.Open(browser_.Get());
+        bool bound = false;
+        // If a valid first sample arrives just before the lookup cutoff,
+        // finish only that sample's quiet interval within the original budget.
+        auto settleBy = overall ? std::min(overall, deadline + 600) : deadline;
+        const auto registrationLimit = overall > 2000 && overall - 2000 > deadline
+            ? std::min(overall - 2000, deadline + 1000) : deadline;
 
         // Completion may have preceded Advise. Without an event require
         // repeated identical, idle samples across a bounded quiet interval.
         std::optional<etr::FolderLocation> previous;
         ULONGLONG since = 0;
         unsigned last = Revision();
-        while (!g_stop && GetTickCount64() < deadline &&
+        while (!g_stop && GetTickCount64() < (previous ? settleBy : deadline) &&
                g_presentations.Owns(source, token) &&
                g_presentations.RequestedDisplay(source, token)) {
-            auto loc = catalog.ReadFrameDestination(source);
+            if (!bound) {
+                bound = catalog.BindSource(source, tab_, browser_);
+                if (!bound) {
+                    if (owner && YieldUnregistered(*owner)) return std::nullopt;
+                    // A miss is different from a pending navigation. Allow only
+                    // registration to borrow time, still reserving two seconds
+                    // for a stable view and routing. Never renew the lease.
+                    if (deadline < registrationLimit) {
+                        deadline = registrationLimit;
+                        settleBy = std::min(overall, deadline + 600);
+                    }
+                }
+                if (bound && browser_) (void)events_.Open(browser_.Get());
+            }
+            auto loc = bound ? catalog.ReadFrameDestination(source) : std::nullopt;
             if (loc && loc->tab != tab_) return std::nullopt;
             const auto& state = events_.State();
             if (state && (state->quit || state->failed)) return std::nullopt;
@@ -3194,8 +3291,11 @@ class ResumedSource {
                 const auto now = GetTickCount64();
                 if (!previous || revision != last ||
                     !ILIsEqual(previous->identity.get(), loc->identity.get())) {
+                    if (now >= deadline) return std::nullopt;
                     since = now;
                     last = revision;
+                } else if (now >= settleBy) {
+                    return std::nullopt;
                 } else if (now - since >= (state && state->completed ? 80u : 400u)) {
                     accepted_ = revision;
                     return loc;
@@ -3203,8 +3303,9 @@ class ResumedSource {
                 previous = std::move(loc);
             }
             const auto now = GetTickCount64();
-            if (now >= deadline || !CooperativeWait(static_cast<DWORD>(
-                    std::min<ULONGLONG>(80, deadline - now)))) break;
+            const auto cutoff = previous ? settleBy : deadline;
+            if (now >= cutoff || !CooperativeWait(static_cast<DWORD>(
+                    std::min<ULONGLONG>(80, cutoff - now)))) break;
         }
         return std::nullopt;
     }
@@ -3354,7 +3455,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
             continue;
         }
         if (info->resumed) {
-            destination = resumed.Wait(catalog, source, token, sourceDeadline);
+            destination = resumed.Wait(catalog, source, token, sourceDeadline, deadline, &info);
+            if (!info) recovery.parked = true;
             if (!destination) return;
             break;
         }
@@ -3484,8 +3586,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         const DWORD thread = GetWindowThreadProcessId(primary, &process);
         HWND created = nullptr;
         bool direct = false;
-        LASTINPUTINFO inputAtDispatch{sizeof(LASTINPUTINFO), 0};
-        const bool haveInputTime = GetLastInputInfo(&inputAtDispatch);
+        std::shared_ptr<RoutedTab> delayed;
         if (process == GetCurrentProcessId() && thread && g_routeTabCommand &&
             FrameCommand_Original && AddTabAtIndex_Original) {
             static ULONG_PTR sequence = 0;  // Only the routing STA increments it.
@@ -3513,6 +3614,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                 if (g_waitingTab == request) g_waitingTab.reset();
             }
             if (!AcceptTabDispatch(*request, before, created, direct)) return;
+            if (!created && !direct) delayed = std::move(request);
         } else if (!PostMessageW(active, WM_COMMAND, kNewTabCommand, 0)) {
             return;
         }
@@ -3555,18 +3657,9 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         // Some Explorer builds expose no events. Missing events remain safe:
         // at most seven scheduled direct-view checks, without reenumeration.
         (void)events.Open(browser.Get());
-        if (!before.empty() && !direct) {
-            // A later input or a second new tab makes an async match unsafe.
-            LASTINPUTINFO latest{sizeof(LASTINPUTINFO), 0};
-            if (!haveInputTime || !GetLastInputInfo(&latest) ||
-                latest.dwTime != inputAtDispatch.dwTime ||
-                etr::TabCount(primary) != static_cast<int>(before.size() + 1) ||
-                FindWindowExW(primary, nullptr, L"ShellTabWindowClass", nullptr) != created)
-                return;
-            for (HWND old : before)
-                if (!IsWindow(old) || GetAncestor(old, GA_ROOT) != primary) return;
-        }
         if (!activeRequest() || !resumed.Matches(source, folder.get(), catalog) ||
+            (!before.empty() && !direct &&
+             !IsOnlyNewTab(primary, created, before, delayed.get())) ||
             (!direct && FAILED(NavigateToPidl(shell.Get(), browser.Get(), folder.get())))) {
             Wh_Log(L"Navigation cancelled or rejected");
             return;
