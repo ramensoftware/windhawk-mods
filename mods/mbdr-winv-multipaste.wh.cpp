@@ -46,9 +46,8 @@ hasn't been verified.
 - **Compatibility mode** lets Windows close the panel and then sends Win+V
   once to reopen it. Try it if selecting an item closes the panel or fails
   to paste. The panel might move, flash, or lose its scroll position.
-  Elevated apps may block the shortcut.
-- **Reopen delay** applies only in compatibility mode. Increase it if
-  Windows takes longer than usual to close the panel.
+  Elevated apps may block the shortcut. Increase **Reopen delay** inside
+  this group if Windows takes longer than usual to close the panel.
 
 The default mode suppresses the automatic close after each selection,
 including overlapping selections. It doesn't simulate keystrokes.
@@ -64,15 +63,17 @@ Windows updates can change the internal interfaces used by this mod.
 
 // ==WindhawkModSettings==
 /*
-- compatibilityMode: false
-  $name: Compatibility mode
-  $description: Reopen Win+V once after selection instead of suppressing the immediate close. Try this if the panel closes or the item does not paste.
-- reopenDelay: 180
-  $name: Reopen delay (ms)
-  $description: Compatibility mode only. Range 90 to 600. Try 280 if the panel closes too slowly.
 - closeOnOutsideClick: true
   $name: Close on outside click
   $description: Wait for the click to finish and let a clipboard selection take priority. Disable to use only Windows dismissal and Esc.
+- compatibilityMode:
+  - enabled: false
+    $name: Enable compatibility mode
+    $description: Reopen Win+V once after selection instead of suppressing the immediate close. Try this if the panel closes or the item does not paste.
+  - reopenDelay: 180
+    $name: Reopen delay (ms)
+    $description: Range 90 to 600. Try 280 if the panel closes too slowly.
+  $name: Compatibility mode
 */
 // ==/WindhawkModSettings==
 
@@ -190,7 +191,7 @@ std::atomic<bool> quitting{false}, closeOnOutside{true};
 std::atomic<DWORD> ownerThread{0};
 std::atomic<ULONGLONG> reopenStamp{0};
 std::atomic<HWND> reopenTarget{nullptr};
-winrt::weak_ref<xaml::FrameworkElement> pageWeak;
+[[clang::no_destroy]] winrt::weak_ref<xaml::FrameworkElement> pageWeak;
 void* pageAbi = nullptr;
 HWND pasteTarget = nullptr;
 bool watching = false;
@@ -368,9 +369,11 @@ void WatchOutside(HWND target);
 
 void WINAPI PageShowHook(void* self) {
     originalPageShow(self);
-    if (!ready || quitting)
+    if (quitting)
         return;
     ObservePage(self);
+    if (!ready)
+        return;
     // Limit compatibility monitoring to a panel this mod just reopened.
     const ULONGLONG stamp = reopenStamp.exchange(0);
     const HWND target = reopenTarget.load();
@@ -403,7 +406,7 @@ void WatchOutside(HWND target) {
         return;
     clicks = {};
     clicks.pressed = MouseDown();
-    watching = SetTimer(hwnd, TimerId(), 12, nullptr) != 0;
+    watching = SetTimer(hwnd, TimerId(), 25, nullptr) != 0;
 }
 
 void InstallPageHooks() {
@@ -427,9 +430,9 @@ void InstallPageHooks() {
 
 void ReadSettings() {
     closeOnOutside = Wh_GetIntSetting(L"closeOnOutsideClick") != 0;
-    int value = Wh_GetIntSetting(L"reopenDelay");
+    compatibility = Wh_GetIntSetting(L"compatibilityMode.enabled") != 0;
+    int value = Wh_GetIntSetting(L"compatibilityMode.reopenDelay");
     delayMs = static_cast<DWORD>(std::clamp(value, 90, 600));
-    compatibility = Wh_GetIntSetting(L"compatibilityMode") != 0;
     ++generation;
 }
 
