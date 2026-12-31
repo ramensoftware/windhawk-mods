@@ -1,3 +1,33 @@
+## 1.4.0 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/18157423b94ee5843401bbf191657e6e3815d7c2/mods/overhaulded-alt-tab.wh.cpp))
+
+### New: Grid layout
+* Choose between **Carousel** and **Grid** from the new *Selector style* setting.
+* The Grid panel fits its content: arranged automatically in up to 6 columns, leaving the desktop visible around it.
+* A selection frame animates between cards instead of enlarging them.
+* Hovering a card with the mouse selects it, and the up/down arrows move between rows.
+* When a window closes, its card fades out and the others rearrange.
+* Card size and spacing are configurable.
+
+### Removed
+* The Fullscreen background mode. Anyone who had it selected gets Frosted Glass.
+
+### Visual changes
+* New soft, blurred card shadows. The striped shadow seen during animations is gone.
+* The Carousel is smaller (89% of its previous size) and shows up to 5 cards instead of 7.
+* New Frosted Glass defaults: blur 10, tint opacity 35 and corner radius 28.
+
+### Performance
+* Shadows are generated once and reused.
+* The interface is presented through DirectComposition, without copying each frame back to system memory.
+* The frame rate and visual effects adapt when the system is under load.
+* DWM preview updates are spread across frames.
+
+### Other improvements
+* Holding Tab repeats at the pace of the animation.
+* Slightly longer card navigation animation.
+* Settings that don’t apply to the selected layout are hidden (Windhawk 2.0).
+* Performance summaries (`[PERF]`) are written to the mod log.
+
 ## 1.3.3 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1ed1b32f415f728138c6a77c4eb0ccf747f0de79/mods/overhaulded-alt-tab.wh.cpp))
 
 ## Added

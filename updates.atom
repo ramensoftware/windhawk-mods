@@ -2,12 +2,97 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T10:00:25.000Z</updated>
+    <updated>2026-12-31T11:02:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Volume Percentage Indicator 1.12.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-volume-percentage#fef87c3c6f1cb603f3257cf85b78db2f8f565857</id>
+        <link href="https://windhawk.net/mods/taskbar-volume-percentage"/>
+        <updated>2026-12-31T11:02:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Block unexpected taskbar update messages from other apps so they cannot crash Explorer</li>
+<li>Prevent taskbar freezes when switching audio devices and retry updates if the taskbar is briefly busy</li>
+<li>Handle invalid volume values from buggy audio drivers cleanly instead of displaying bad values</li>
+<li>Prevent rare crashes and display glitches during rapid audio changes, Explorer startup, or mod reloads</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[OverhauldedWin Alt+Tab 1.4.0]]></title>
+        <id>https://windhawk.net/mods/overhaulded-alt-tab#18157423b94ee5843401bbf191657e6e3815d7c2</id>
+        <link href="https://windhawk.net/mods/overhaulded-alt-tab"/>
+        <updated>2026-12-31T11:02:19.000Z</updated>
+        <content type="html"><![CDATA[<h3>New: Grid layout</h3>
+<ul>
+<li>Choose between <strong>Carousel</strong> and <strong>Grid</strong> from the new <em>Selector style</em> setting.</li>
+<li>The Grid panel fits its content: arranged automatically in up to 6 columns, leaving the desktop visible around it.</li>
+<li>A selection frame animates between cards instead of enlarging them.</li>
+<li>Hovering a card with the mouse selects it, and the up/down arrows move between rows.</li>
+<li>When a window closes, its card fades out and the others rearrange.</li>
+<li>Card size and spacing are configurable.</li>
+</ul>
+<h3>Removed</h3>
+<ul>
+<li>The Fullscreen background mode. Anyone who had it selected gets Frosted Glass.</li>
+</ul>
+<h3>Visual changes</h3>
+<ul>
+<li>New soft, blurred card shadows. The striped shadow seen during animations is gone.</li>
+<li>The Carousel is smaller (89% of its previous size) and shows up to 5 cards instead of 7.</li>
+<li>New Frosted Glass defaults: blur 10, tint opacity 35 and corner radius 28.</li>
+</ul>
+<h3>Performance</h3>
+<ul>
+<li>Shadows are generated once and reused.</li>
+<li>The interface is presented through DirectComposition, without copying each frame back to system memory.</li>
+<li>The frame rate and visual effects adapt when the system is under load.</li>
+<li>DWM preview updates are spread across frames.</li>
+</ul>
+<h3>Other improvements</h3>
+<ul>
+<li>Holding Tab repeats at the pace of the animation.</li>
+<li>Slightly longer card navigation animation.</li>
+<li>Settings that don’t apply to the selected layout are hidden (Windhawk 2.0).</li>
+<li>Performance summaries (<code>[PERF]</code>) are written to the mod log.</li>
+</ul>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Clean Start Menu 1.2.0]]></title>
+        <id>https://windhawk.net/mods/clean-start-menu#69a30a36dd3445e7a3fed1fe26ab7cbf8bbe5b70</id>
+        <link href="https://windhawk.net/mods/clean-start-menu"/>
+        <updated>2026-12-31T11:02:13.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The search now ignores accents in every language, so &quot;cafe&quot; finds &quot;Café&quot;. Before, that only worked for German.</li>
+<li>Windows settings pages now also show up first if Windows isn't set to English or German.</li>
+<li>Some programs never showed up in your most used apps because of a word in their name, like HelpDesk, Inno Setup Compiler or Revo Uninstaller. Now they do if you use them.</li>
+<li>Ctrl+A in the search box selects what you typed, so you can delete or replace it.</li>
+<li>Backspace deletes a whole emoji instead of half of it.</li>
+<li>New effect: the menu can slide up from the taskbar when it opens. It's off by default.</li>
+<li>Removed one of your most used apps from the list? You can get it back now: right-click the list and choose &quot;Bring back&quot;.</li>
+<li>Apps you added from All Programs and then removed don't come back on their own anymore.</li>
+<li>If you have more folders than fit on the right, the ones you added now move into one entry, so nothing gets cut off.</li>
+<li>If a virus scanner or a backup has your list open for a moment, changes are still saved. Before, you got an error message.</li>
+<li>Folders you added keep their place when you switch between the two folder settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Pouyan</name>
+            <uri>https://github.com/Pouyand2</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.8.0]]></title>
         <id>https://windhawk.net/mods/audio-hardware-volume-preset#52bd315ced99a70507c8171bf5c81f7e8b28c61d</id>
@@ -405,63 +490,6 @@ An accent border on it also uses the same lighter shade as in dark mode.</li>
         <author>
             <name>Maxxwell Quinn</name>
             <uri>https://github.com/MXXQN</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Icon Toggle 1.2]]></title>
-        <id>https://windhawk.net/mods/tray-icon-toggle#91dfe8d59e6363d976cdc08d53ab655d002c6462</id>
-        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
-        <updated>2026-12-29T13:05:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The app list has a new design, with separate tabs for running apps and other apps.</li>
-<li>A reset button at the top brings every hidden icon back at once.</li>
-<li>Hidden apps are shown in gray.</li>
-<li>The list stays lined up with the hidden icons menu when the menu grows or shrinks, and slides into place.</li>
-<li>Smoother animations and scrolling. If you turned off animations in Windows, the list doesn't use them.</li>
-<li>When apps share a name, the part that tells them apart stays visible if the name doesn't fit.</li>
-<li>Fixed right-clicks on the arrow that did nothing or closed the menu when the button was held or clicked again quickly.</li>
-<li>Fixed icons that could go missing, and a possible Explorer crash, when used with System Tray Folders or Nested Tray Drawer.</li>
-<li>Fixed the list being drawn mirrored on Arabic and Hebrew Windows.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Leandro Ribeiro</name>
-            <uri>https://github.com/leandroribeir0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Extras 1.1.11]]></title>
-        <id>https://windhawk.net/mods/explorer-extras#64f445a0056ed167ea63dd2fe4d9bb31f2887d33</id>
-        <link href="https://windhawk.net/mods/explorer-extras"/>
-        <updated>2026-12-29T13:05:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an optional Sidebar replacing Explorer's navigation pane (off by default): Favorites (pin to Quick access by drop, reorder by drag), Locations (Home, This PC, cloud roots, drives with free space and eject, devices), and Tags.</li>
-<li>Added cross-drive tag indexing (per-user files in Windhawk's mod storage, full walk at most once a day) and sortable tag lists (click a tag in the sidebar to view every file with that tag; rename, recolour or delete a tag everywhere at once).</li>
-<li>Added Ctrl+B to toggle the navigation pane (and sidebar), keyboard navigation and right-click menus on the sidebar and tag lists, and per-section appearance options.</li>
-<li>Improved unload safety and reliability: fixed a possible hang when waiting on a closed window thread, kept short timers alive until they stop, and ensured routed handlers and thread-local objects are released cleanly.</li>
-<li>Reduced background CPU usage: the sidebar slows its tick when idle or in background windows, Explorer's list colour fallback is applied once instead of retrying every second, and label painting avoids redundant lookups.</li>
-<li>Fixed View menu pane toggles showing without text, fixed Details keeping its radio dot next to Columns, honoured swapped mouse buttons on splitters and preview focus checks, and fixed turning Columns off closing the sidebar.</li>
-</ul>
-]]></content>
-        <author>
-            <name>AristideBH</name>
-            <uri>https://github.com/AristideBH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.2]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#56fb633044f78f95fae93c454fb68ec22a5a8bdc</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-29T13:04:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Several monitors: &quot;Show on all monitors&quot; is now on by default. The sky continues on every taskbar, and the weather capsule stays on the main one. Requested by Andr3WTF.</li>
-<li>New setting: weather capsule on every monitor (off by default).</li>
-<li>The capsule no longer disappears next to Taskbar Stacks – App Folders. Reported by mattzen-hue.</li>
-</ul>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
         </author>
     </entry>
 </feed>

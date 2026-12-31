@@ -1,3 +1,10 @@
+## 1.12.1 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/fef87c3c6f1cb603f3257cf85b78db2f8f565857/mods/taskbar-volume-percentage.wh.cpp))
+
+* Block unexpected taskbar update messages from other apps so they cannot crash Explorer
+* Prevent taskbar freezes when switching audio devices and retry updates if the taskbar is briefly busy
+* Handle invalid volume values from buggy audio drivers cleanly instead of displaying bad values
+* Prevent rare crashes and display glitches during rapid audio changes, Explorer startup, or mod reloads
+
 ## 1.12.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/60bddfb159361a99f2c56a8bf0e32a4f14b9b597/mods/taskbar-volume-percentage.wh.cpp))
 
 - Automatically restore the native disconnected speaker icon and its original slot width when all audio devices are unplugged

@@ -3955,7 +3955,7 @@
         "ratingUsers": 12,
         "reviews": 1,
         "trendingSorting": 18.5,
-        "updated": 1798502540000,
+        "updated": 1798714933000,
         "users": 185
       },
       "metadata": {
@@ -3970,7 +3970,7 @@
           "explorer.exe"
         ],
         "name": "Clean Start Menu",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "click-on-empty-explorer": {
@@ -16467,7 +16467,7 @@
         "ratingUsers": 164,
         "reviews": 1,
         "trendingSorting": 1.0291001568616187,
-        "updated": 1797166905000,
+        "updated": 1798714939000,
         "users": 10040
       },
       "metadata": {
@@ -16481,7 +16481,7 @@
           "explorer.exe"
         ],
         "name": "OverhauldedWin Alt+Tab",
-        "version": "1.3.3"
+        "version": "1.4.0"
       }
     },
     "overhaulded-desktop-grid": {
@@ -24470,7 +24470,7 @@
         "ratingUsers": 33,
         "reviews": 0,
         "trendingSorting": 0.16624576416787015,
-        "updated": 1796227419000,
+        "updated": 1798714944000,
         "users": 794
       },
       "metadata": {
@@ -24487,7 +24487,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Volume Percentage Indicator",
-        "version": "1.12.0"
+        "version": "1.12.1"
       }
     },
     "taskbar-weather": {
