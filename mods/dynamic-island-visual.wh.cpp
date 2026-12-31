@@ -8,8 +8,7 @@
 // @author          Kirmaster26533
 // @github          https://github.com/Kirmaster26533
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
+// @include         windhawk.exe
 // @compilerOptions -ld2d1 -ldwrite -lgdi32 -luser32 -ldwmapi -lole32 -loleaut32 -lshell32 -lsetupapi -ladvapi32 -lruntimeobject -lwinhttp
 // ==/WindhawkMod==
 
@@ -17,27 +16,50 @@
 /*
 # Dynamic Island (Complete Edition)
 
-A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spring physics, soft Gaussian drop shadows, liquid split-bubble animations, dark/light glass themes, and rich built-in productivity tabs.
+A native Direct2D **Dynamic Island** for Windows 11 running as an isolated Windhawk tool mod (outside `explorer.exe`), featuring 240 Hz sub-stepped spring physics, demand-driven idle rendering, soft Gaussian drop shadows, liquid split-bubble animations, automatic English/Russian UI localization, dark/light glass themes, and built-in productivity tabs.
 
 ## Features
 
 - **Customizable Collapsed Pill**: Choose 1–6 compact slots (Clock, Date, Weather, CPU, RAM, Network Down/Up, Keyboard Layout, Veil VPN status) or let live media automatically expand into a compact track/lyric pill with a real-time WASAPI audio equalizer.
-- **Media Player & Synced Lyrics**: Integrates with Windows SMTC (YouTube Music, Spotify, browsers, VLC, etc.) with adaptive 16:9 / 1:1 album art, dynamic cover-matched ambient glow, multi-player switcher, seek bar, live WASAPI spectrum, and LRCLIB word/line-synced karaoke lyrics with timing offset controls.
-- **Extended Weather**: Supports Open-Meteo, Yandex Weather (with optional API key), and wttr.in, with IP geolocation, global city search, saved city switcher, animated vector weather icons, and an expanded forecast view (hourly, 7-day, wind, UV, humidity, sunrise/sunset).
-- **System Control Center**: Volume and screen brightness sliders, Microphone mute, Keep Awake (Caffeine), extended H:M:S Timer with presets & split-bubble countdown, interactive Calendar with scheduled reminder alerts, drag-and-drop Quick App Launcher (8 pinned slots), mounted USB drive safe-eject list, and Sleep / Lock / Empty Recycle Bin / Task Manager actions.
+- **Media Player & Synced Lyrics**: Integrates with Windows SMTC (YouTube Music, Spotify, browsers, VLC, etc.) via event-driven notifications with adaptive 16:9 / 1:1 album art, dynamic cover-matched ambient glow, multi-player switcher, seek bar, live WASAPI spectrum, and LRCLIB word/line-synced karaoke lyrics with timing offset controls.
+- **Extended Weather**: Supports Open-Meteo (+ air quality), Yandex Weather (with optional API key), and wttr.in, with IP geolocation, global city search, saved city switcher, animated vector weather icons, and an expanded forecast view (hourly, 7-day, wind, UV, humidity, AQI, sunrise/sunset).
+- **System Control Center**: Volume and screen brightness sliders (LCD IOCTL / DDC/CI / reversible gamma LUT), Microphone mute, Keep Awake (Caffeine), extended H:M:S Timer with presets & split-bubble countdown, interactive Calendar with scheduled reminder alerts, drag-and-drop Quick App Launcher (8 pinned slots), mounted USB drive safe-eject list, and Lock / Sleep / Empty Recycle Bin / Task Manager actions.
 - **Audio Tab**: Instant playback output device switcher and per-application WASAPI volume mixer with mute toggles and mouse-wheel control.
-- **Hardware Monitor**: Real-time sparkline graphs and telemetry for CPU, RAM, NVIDIA GPU (via NVML when available), network download/upload speeds, and logical disk usage.
+- **Hardware Monitor**: Real-time sparkline graphs and telemetry for CPU, RAM, NVIDIA GPU (via NVML on 64-bit when available), network download/upload speeds, and logical disk usage.
 - **Productivity Shelf**:
-  - Clipboard text & file history with one-click copy, plain-text paste, and QR code generator.
-  - Screenshot history with a built-in annotation editor (pen, highlighter, arrow, rectangle, mosaic/blur redaction, undo, copy, and PNG export).
-  - Quick inline Translator (Google Translate) modal.
+  - Clipboard text & file history (respecting password-manager privacy opt-out formats) with one-click copy, plain-text paste, and QR code generator.
+  - Screenshot history with a built-in annotation & redaction editor (pen, highlighter, arrow, rectangle, mosaic/blur/blackout redaction, undo, copy, and PNG export).
+  - Quick inline Translator modal (translates only text you explicitly type or paste — never reads the clipboard automatically on open).
   - Notification history with real app icons and full-message preview modal.
-- **Smart OS Toasts & HUDs**: Native toasts for Volume, Brightness, Keyboard Layout, Caps/Num/Scroll Lock, Mic/Camera privacy, Bluetooth battery, USB plug/eject, Battery charging, Completed Downloads, Screenshots, and Windows toast notifications (with optional corner-banner suppression).
-- **Optional Veil VPN Integration**: Automatically connects via Veil's local bridge API (`127.0.0.1`) when Veil for Windows is installed, offering one-click connect/disconnect, mode/engine switching, live speed, server search, ping sorting, and country flags. Can be hidden in **Settings -> Appearance -> Visible Tabs**.
+- **Smart OS Toasts & HUDs**: Native toasts for Volume, Brightness, Keyboard Layout, Caps/Num/Scroll Lock, Mic/Camera privacy, Bluetooth battery, USB plug/eject, Battery charging, Completed Downloads, Screenshots, and Windows toast notifications (with optional corner-banner suppression, disabled by default).
+- **Optional Veil VPN Integration**: Disabled by default (`enableVeilIntegration`). When explicitly enabled and Veil for Windows is installed, connects via Veil's local bridge API (`127.0.0.1`) for one-click connect/disconnect, mode/engine switching, live speed, server search, ping sorting, and vector country flags.
 - **Flexible Placement & Gestures**:
-  - Multi-monitor selection, custom X offset, top margin, UI scale (80–130%), glass opacity, 5 accent palettes, 4 spring presets, and 4 tab transition animations.
+  - Multi-monitor selection, custom X offset (-600..600), top margin (0–80), UI scale (80–130%), glass opacity (70–100%), 5 accent palettes, 4 spring presets, and 4 tab transition animations.
   - Auto-hide in fullscreen and optional edge-peek mode when Always-on-Top is disabled.
   - **Gestures & Hotkeys**: Wheel = volume, `Shift+Wheel` = brightness, `Ctrl+Wheel` = next/previous track, Middle-click = play/pause, `Alt+Space` = toggle island, `Alt+Shift+S` = open Shelf, `Alt+Shift+E` = open Screenshot Editor.
+
+## Network & Privacy Disclosure
+
+All network requests use HTTPS (except the optional local loopback Veil bridge on `127.0.0.1`). No telemetry or analytics are collected. External hosts contacted by enabled features:
+
+| Service / Host | Data Sent | When | How to Disable |
+| :--- | :--- | :--- | :--- |
+| `lrclib.net` (`/api/get`, `/api/search`) | Track title, artist, duration | On track change (and when track duration arrives) | `enableLyrics = false` |
+| `itunes.apple.com` + artwork CDN host returned in response | Track artist & title | Only when SMTC supplies no album art after 1.1 s | `enableCoverArtFallback = false` (**off by default**) |
+| `get.geojs.io` (`/v1/ip/geo.json`) | Client IP (for city geolocation) | On start / city change when `weatherCity` is empty | `enableWeather = false` or set `weatherCity` |
+| `geocoding-api.open-meteo.com` | City name or typed search query | On custom city lookup or while typing in City Search | `enableWeather = false` |
+| `api.open-meteo.com` & `air-quality-api.open-meteo.com` | City coordinates (lat/lon) | On start, city switch, and every 20 min (Open-Meteo provider) | `enableWeather = false` or switch provider |
+| `api.weather.yandex.ru` | City coordinates & your API key | Only when Yandex Weather provider is selected | Switch `weatherProvider` or `enableWeather = false` |
+| `wttr.in` | City coordinates | Only when wttr.in provider is selected | Switch `weatherProvider` or `enableWeather = false` |
+| `translate.googleapis.com` & fallback `api.mymemory.translated.net` | Up to 360 chars of text you explicitly type or paste | Only when you type/paste inside the Translator modal (clipboard is never read automatically on open) | Do not use the Translator modal |
+| Veil Local Bridge (`127.0.0.1`, port & token from `%LocalAppData%\Veil.Windows\bridge.json`) | Auth token (`X-Veil-Token`), status polls, user commands | Only when Veil integration is enabled and Veil is running | `enableVeilIntegration = false` (**off by default**) |
+
+## Why a Separate Mod (Comparison with Existing Mods)
+
+Several great Dynamic Island mods already exist in the Windhawk repository, including `dynamic-island-for-windows`, `dynamic-island-media-player`, `notify-enhanced`, and `mac-island-dock`. **Dynamic Island (Complete Edition)** is offered as a separate mod because it takes a fundamentally different architectural and feature approach:
+
+- **Dedicated Direct2D Spring-Physics Engine (Tool Mod)**: Built from scratch as an isolated `windhawk.exe` tool mod with a custom 240 Hz sub-stepped spring physics engine, liquid split-bubble Bézier bridges, dynamic album-art ambient glow, and demand-driven idle rendering (zero Explorer hooks, zero Explorer crash risk).
+- **Integrated Visual & Audio Productivity Suite**: Combines features not found together in `dynamic-island-for-windows` or the other island mods — including a built-in **Screenshot Annotation & Redaction Studio** (pen, arrow, rectangle, highlighter, mosaic/Gaussian/blackout blur), a **Per-Application WASAPI Audio Mixer & Output Device Switcher**, an **Inline Translator** modal, native **Brightness & Lock-Key HUDs**, an **Extended H:M:S Timer** with split-bubble countdown, a **Quick App Launcher** with drag-and-drop & file picker, **Safe USB Drive Eject** (`CM_Request_Device_EjectW`), and optional **Veil VPN** local API control.
 */
 // ==/WindhawkModReadme==
 
@@ -46,18 +68,18 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
 - topMargin: 10
   $name: Top margin (px)
   $name:ru-RU: Отступ сверху (px)
-  $description: Distance from the top edge of the monitor to the island.
-  $description:ru-RU: Расстояние от верхнего края монитора до острова.
+  $description: Distance from the top edge of the monitor to the island (0–80).
+  $description:ru-RU: Расстояние от верхнего края монитора до острова (0–80).
 - offsetX: 0
   $name: Horizontal offset (px)
   $name:ru-RU: Горизонтальное смещение (px)
-  $description: Offset from screen center (negative = left, positive = right).
-  $description:ru-RU: Смещение от центра экрана (отрицательное — влево, положительное — вправо).
+  $description: Offset from screen center (-600 to 600; negative = left, positive = right).
+  $description:ru-RU: Смещение от центра экрана (от -600 до 600; отрицательное — влево, положительное — вправо).
 - scalePercent: 100
   $name: Scale (%)
   $name:ru-RU: Масштаб (%)
-  $description: Overall island scale (75–150).
-  $description:ru-RU: Общий масштаб острова (от 75 до 150).
+  $description: Overall island scale (80–130).
+  $description:ru-RU: Общий масштаб острова (от 80 до 130).
 - animationPreset: smooth
   $name: Animation physics preset
   $name:ru-RU: Характер анимаций
@@ -93,8 +115,8 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
 - glassOpacity: 100
   $name: Background opacity (%)
   $name:ru-RU: Плотность корпуса (%)
-  $description: Island background opacity (75–100).
-  $description:ru-RU: Непрозрачность фона (75–100).
+  $description: Island background opacity (70–100).
+  $description:ru-RU: Непрозрачность фона (70–100).
 - rimBrightness: 100
   $name: Rim brightness (%)
   $name:ru-RU: Яркость контура (%)
@@ -125,6 +147,11 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
   $name:ru-RU: Живые тексты песен (LRCLIB)
   $description: Automatically fetch time-synced karaoke lyrics for the playing track.
   $description:ru-RU: Автоматически загружать синхронизированные тексты для играющего трека.
+- enableCoverArtFallback: false
+  $name: Online cover art fallback (iTunes)
+  $name:ru-RU: Поиск недостающих обложек онлайн (iTunes)
+  $description: When a media player does not supply album artwork, query itunes.apple.com using the track artist and title.
+  $description:ru-RU: Если плеер не передаёт обложку трека, искать её через itunes.apple.com по названию и исполнителю.
 - showLyricsInCompact: false
   $name: Show lyrics line in compact pill
   $name:ru-RU: Показывать строку текста в компактном острове
@@ -184,6 +211,16 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
   $name:ru-RU: Уведомления Windows (Telegram, Discord, браузер)
   $description: Display Windows toast notifications inside Dynamic Island.
   $description:ru-RU: Показывать системные уведомления Windows прямо в Dynamic Island.
+- hideWindowsToasts: false
+  $name: Suppress Windows corner toast banners
+  $name:ru-RU: Скрывать системные баннеры уведомлений Windows
+  $description: Hide and dismiss Windows corner toast banners once captured by Dynamic Island (off by default).
+  $description:ru-RU: Скрывать и закрывать стандартные баннеры Windows в углу экрана после перехвата островом (выкл. по умолчанию).
+- enableVeilIntegration: false
+  $name: Veil VPN local bridge integration
+  $name:ru-RU: Интеграция с Veil VPN (локальный API)
+  $description: Show the Veil tab and connect to Veil for Windows via its local 127.0.0.1 bridge API when installed (off by default).
+  $description:ru-RU: Показывать вкладку Veil и подключаться к локальному API Veil (127.0.0.1), если приложение установлено (выкл. по умолчанию).
 */
 // ==/WindhawkModSettings==
 
@@ -203,6 +240,7 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
 #include <dbt.h>
 #include <setupapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <commdlg.h>
 #include <tlhelp32.h>
 #include <winhttp.h>
@@ -232,6 +270,7 @@ A native Direct2D **Dynamic Island** for Windows 11 with 240 Hz sub-stepped spri
 #include <cstring>
 #include <cwchar>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -317,12 +356,6 @@ static constexpr GUID kIID_IUIAutomationInvokePattern = {
 static constexpr GUID kGuidDevClassBluetooth = {
     0xE0CBF06C, 0xCD8B, 0x4647, { 0xBB, 0x8A, 0x26, 0x3B, 0x43, 0xF0, 0xF9, 0x74 }
 };
-static constexpr GUID kGuidVideoSubgroup = {
-    0x7516B95F, 0xF776, 0x4464, { 0x8C, 0x53, 0x06, 0x16, 0x7F, 0x40, 0xCC, 0x99 }
-};
-static constexpr GUID kGuidVideoBrightness = {
-    0xADED5E82, 0xB909, 0x4619, { 0x99, 0x49, 0xF5, 0xD7, 0x1D, 0xAC, 0x0B, 0xCB }
-};
 
 struct LocalDevPropKey {
     GUID fmtid;
@@ -376,42 +409,151 @@ enum SysEventCode : WPARAM {
     EVT_APP_FILE_PICKED    = 11
 };
 
-static std::mutex g_pickedAppMutex;
-static std::wstring g_pickedAppPath;
+// ============================================================================
+// Localization, Lifecycle Sync, Joined Task Queue & Storage Helpers
+// ============================================================================
+static std::atomic<bool> g_stopRequested{ false };
+static HANDLE g_stopEvent = nullptr;
 
-static DWORD WINAPI BrowseAppFileThreadProc(LPVOID param) {
-    HWND hwnd = reinterpret_cast<HWND>(param);
-    HMODULE hDlg = LoadLibraryW(L"comdlg32.dll");
-    if (!hDlg) return 0;
+static bool IsRussianUi() {
+    static const bool s_ru = (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
+    return s_ru;
+}
+
+static inline const wchar_t* LText(const wchar_t* en, const wchar_t* ru) {
+    return IsRussianUi() ? ru : en;
+}
+
+static bool WaitStopMs(DWORD ms) {
+    if (g_stopRequested.load()) return true;
+    if (g_stopEvent) return WaitForSingleObject(g_stopEvent, ms) != WAIT_TIMEOUT;
+    Sleep(ms);
+    return g_stopRequested.load();
+}
+
+static HMODULE GetModModuleHandle() {
+    HMODULE hMod = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&GetModModuleHandle),
+        &hMod);
+    return hMod ? hMod : GetModuleHandleW(nullptr);
+}
+
+static std::wstring GetKnownFolderPathSafe(const GUID& folderId, const wchar_t* fallbackSubfolder) {
+    PWSTR path = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(folderId, 0, nullptr, &path)) && path) {
+        std::wstring out(path);
+        CoTaskMemFree(path);
+        return out;
+    }
+    wchar_t buf[MAX_PATH] = {};
+    if (ExpandEnvironmentStringsW(fallbackSubfolder, buf, MAX_PATH) > 0) return buf;
+    return {};
+}
+
+static constexpr GUID kFolderIdDesktop   = { 0xB4BFCC3A, 0xDB2C, 0x424C, { 0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41 } };
+static constexpr GUID kFolderIdDownloads = { 0x374DE290, 0x123F, 0x4565, { 0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B } };
+
+static std::wstring GetModTempDir() {
+    wchar_t base[MAX_PATH] = {};
+    if (Wh_GetModStoragePath(base, ARRAYSIZE(base)) > 0 && base[0] != L'\0') {
+        CreateDirectoryW(base, nullptr);
+        std::wstring tmp = std::wstring(base) + L"\\temp";
+        CreateDirectoryW(tmp.c_str(), nullptr);
+        return tmp;
+    }
+    wchar_t sysTmp[MAX_PATH] = {};
+    if (GetTempPathW(MAX_PATH, sysTmp) > 0) {
+        std::wstring tmp = std::wstring(sysTmp) + L"WindhawkDynamicIsland";
+        CreateDirectoryW(tmp.c_str(), nullptr);
+        return tmp;
+    }
+    return {};
+}
+
+static void CleanupModTempDir() {
+    std::wstring dir = GetModTempDir();
+    if (dir.empty()) return;
+    WIN32_FIND_DATAW fd = {};
+    HANDLE h = FindFirstFileW((dir + L"\\*.png").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                DeleteFileW((dir + L"\\" + fd.cFileName).c_str());
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+}
+
+static std::mutex g_bgTaskMutex;
+static std::deque<std::function<void()>> g_bgTaskQueue;
+static HANDLE g_bgTaskWakeEvent = nullptr;
+static HANDLE g_bgTaskThread = nullptr;
+
+static void EnqueueBgTask(std::function<void()> fn) {
+    if (g_stopRequested.load() || !fn) return;
+    {
+        std::lock_guard<std::mutex> lk(g_bgTaskMutex);
+        if (g_bgTaskQueue.size() < 24) {
+            g_bgTaskQueue.push_back(std::move(fn));
+        }
+    }
+    if (g_bgTaskWakeEvent) SetEvent(g_bgTaskWakeEvent);
+}
+
+static DWORD WINAPI BgTaskWorkerThreadProc(LPVOID) {
+    HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    while (!g_stopRequested.load()) {
+        std::function<void()> task;
+        {
+            std::lock_guard<std::mutex> lk(g_bgTaskMutex);
+            if (!g_bgTaskQueue.empty()) {
+                task = std::move(g_bgTaskQueue.front());
+                g_bgTaskQueue.pop_front();
+            }
+        }
+        if (task) {
+            try { task(); } catch (...) {}
+            continue;
+        }
+        HANDLE waits[2] = { g_bgTaskWakeEvent, g_stopEvent };
+        if (g_bgTaskWakeEvent && g_stopEvent) {
+            WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+        } else {
+            WaitStopMs(100);
+        }
+    }
+    if (SUCCEEDED(comHr)) CoUninitialize();
+    return 0;
+}
+
+// Owned modal file picker run on the overlay thread so it closes together with the window
+static std::wstring BrowseAppFileModal(HWND owner) {
+    HMODULE hDlg = LoadLibraryExW(L"comdlg32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!hDlg) return {};
+    std::wstring picked;
     using GetOpenFileNameFn = BOOL(WINAPI*)(LPOPENFILENAMEW);
     auto fnOpen = reinterpret_cast<GetOpenFileNameFn>(GetProcAddress(hDlg, "GetOpenFileNameW"));
     if (fnOpen) {
         wchar_t fileBuf[MAX_PATH] = {};
         OPENFILENAMEW ofn = {};
         ofn.lStructSize = sizeof(ofn);
-        ofn.hwndOwner = nullptr;
-        ofn.lpstrFilter = L"Программы и ярлыки (*.exe;*.lnk;*.bat;*.cmd)\0*.exe;*.lnk;*.bat;*.cmd\0Все файлы (*.*)\0*.*\0";
+        ofn.hwndOwner = owner;
+        ofn.lpstrFilter = IsRussianUi()
+            ? L"Программы и ярлыки (*.exe;*.lnk;*.bat;*.cmd)\0*.exe;*.lnk;*.bat;*.cmd\0Все файлы (*.*)\0*.*\0"
+            : L"Apps & Shortcuts (*.exe;*.lnk;*.bat;*.cmd)\0*.exe;*.lnk;*.bat;*.cmd\0All Files (*.*)\0*.*\0";
         ofn.lpstrFile = fileBuf;
         ofn.nMaxFile = MAX_PATH;
-        ofn.lpstrTitle = L"Выберите программу или файл для Быстрого запуска";
+        ofn.lpstrTitle = LText(L"Select an app or file for Quick Launch", L"Выберите программу или файл для Быстрого запуска");
         ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NODEREFERENCELINKS | OFN_NOCHANGEDIR;
         if (fnOpen(&ofn) && fileBuf[0]) {
-            {
-                std::lock_guard<std::mutex> lk(g_pickedAppMutex);
-                g_pickedAppPath = fileBuf;
-            }
-            if (hwnd && IsWindow(hwnd)) {
-                PostMessageW(hwnd, WM_APP_SYS_EVENT, EVT_APP_FILE_PICKED, 0);
-            }
+            picked = fileBuf;
         }
     }
     FreeLibrary(hDlg);
-    return 0;
-}
-
-static void BrowseAppFileAsync(HWND hwnd) {
-    HANDLE h = CreateThread(nullptr, 0, BrowseAppFileThreadProc, hwnd, 0, nullptr);
-    if (h) CloseHandle(h);
+    return picked;
 }
 
 static std::mutex g_trMutex;
@@ -519,7 +661,7 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
             SetupDiDestroyDeviceInfoList(hDevInfo);
 
             if (targetDevInst != 0) {
-                HMODULE hCfg = LoadLibraryW(L"cfgmgr32.dll");
+                HMODULE hCfg = LoadLibraryExW(L"cfgmgr32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
                 if (hCfg) {
                     using CmGetParentFn = DWORD(WINAPI*)(DWORD*, DWORD, ULONG);
                     using CmEjectFn = DWORD(WINAPI*)(DWORD, DWORD*, wchar_t*, ULONG, ULONG);
@@ -528,7 +670,7 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
                     if (fnGetParent && fnEject) {
                         DWORD parentInst = 0;
                         DWORD ejectTarget = (fnGetParent(&parentInst, targetDevInst, 0) == 0 && parentInst != 0) ? parentInst : targetDevInst;
-                        for (int attempt = 0; attempt < 3 && !ok; ++attempt) {
+                        for (int attempt = 0; attempt < 3 && !ok && !g_stopRequested.load(); ++attempt) {
                             DWORD vetoType = 0;
                             wchar_t vetoName[260] = {};
                             DWORD cr = fnEject(ejectTarget, &vetoType, vetoName, 260, 0);
@@ -544,7 +686,7 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
                                     break;
                                 }
                             }
-                            Sleep(250);
+                            if (WaitStopMs(250)) break;
                         }
                     }
                     FreeLibrary(hCfg);
@@ -554,7 +696,7 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
     }
 
     // 2. Fallback: volume lock + dismount + eject media (for optical / virtual removable volumes)
-    if (!ok) {
+    if (!ok && !g_stopRequested.load()) {
         HANDLE hVol = CreateFileW(volPath, GENERIC_READ | GENERIC_WRITE,
                                   FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                   OPEN_EXISTING, 0, nullptr);
@@ -564,7 +706,7 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
             constexpr DWORD kIoctlStorageMediaRemoval = 0x002D4804;
             constexpr DWORD kIoctlStorageEjectMedia   = 0x002D4808;
             DWORD bytesRet = 0;
-            for (int attempt = 0; attempt < 4; ++attempt) {
+            for (int attempt = 0; attempt < 4 && !g_stopRequested.load(); ++attempt) {
                 if (DeviceIoControl(hVol, kFsctlLockVolume, nullptr, 0, nullptr, 0, &bytesRet, nullptr)) {
                     DeviceIoControl(hVol, kFsctlDismountVolume, nullptr, 0, nullptr, 0, &bytesRet, nullptr);
                     BYTE preventRemoval = 0;
@@ -573,13 +715,13 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
                     ok = true;
                     break;
                 }
-                Sleep(150);
+                if (WaitStopMs(150)) break;
             }
             CloseHandle(hVol);
         }
     }
 
-    if (hwnd && IsWindow(hwnd)) {
+    if (!g_stopRequested.load() && hwnd && IsWindow(hwnd)) {
         LPARAM extra = (static_cast<LPARAM>(letter) << 1) | (ok ? 1 : 0);
         PostMessageW(hwnd, WM_APP_SYS_EVENT, EVT_USB_EJECT_RESULT, extra);
     }
@@ -588,15 +730,13 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
 
 static void EjectDriveAsync(wchar_t driveLetter, HWND hwnd) {
     if (!driveLetter) return;
-    auto* ctx = new EjectDriveCtx{ driveLetter, hwnd };
-    HANDLE h = CreateThread(nullptr, 0, EjectDriveThreadProc, ctx, 0, nullptr);
-    if (h) CloseHandle(h);
-    else delete ctx;
+    EnqueueBgTask([driveLetter, hwnd]() {
+        auto* ctx = new EjectDriveCtx{ driveLetter, hwnd };
+        EjectDriveThreadProc(ctx);
+    });
 }
 
 constexpr const wchar_t* kWindowClassName = L"WindhawkDynamicIslandCompleteWnd";
-constexpr const wchar_t* kSingleInstanceMutex = L"Local\\WindhawkDynamicIslandComplete_Mutex_v3";
-constexpr const wchar_t* kRegPrefsPath = L"Software\\WindhawkDynamicIsland";
 
 // ============================================================================
 // Math & Color Helpers
@@ -704,13 +844,51 @@ std::wstring UrlEncodeWide(const std::wstring& input) {
     return out;
 }
 
+static std::mutex g_httpSessionsMutex;
+static std::unordered_set<HINTERNET> g_activeHttpSessions;
+
+static HINTERNET OpenTrackedHttpSession(DWORD accessType) {
+    if (g_stopRequested.load()) return nullptr;
+    HINTERNET h = WinHttpOpen(L"WindhawkDynamicIsland/" WH_MOD_VERSION, accessType,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!h) return nullptr;
+    std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
+    if (g_stopRequested.load()) {
+        WinHttpCloseHandle(h);
+        return nullptr;
+    }
+    g_activeHttpSessions.insert(h);
+    return h;
+}
+
+static void CloseTrackedHttpSession(HINTERNET h) {
+    if (!h) return;
+    bool shouldClose = false;
+    {
+        std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
+        shouldClose = (g_activeHttpSessions.erase(h) > 0);
+    }
+    if (shouldClose) WinHttpCloseHandle(h);
+}
+
+static void CancelAllActiveHttpSessions() {
+    std::vector<HINTERNET> toClose;
+    {
+        std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
+        toClose.assign(g_activeHttpSessions.begin(), g_activeHttpSessions.end());
+        g_activeHttpSessions.clear();
+    }
+    for (HINTERNET h : toClose) {
+        WinHttpCloseHandle(h);
+    }
+}
+
 std::string HttpRequestUtf8(const wchar_t* method, const wchar_t* host, const wchar_t* path,
                             const wchar_t* extraHeaders = nullptr, const std::string* body = nullptr,
                             DWORD* outStatus = nullptr) {
     if (outStatus) *outStatus = 0;
     std::string result;
-    HINTERNET hSession = WinHttpOpen(L"WindhawkDynamicIsland/0.3.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET hSession = OpenTrackedHttpSession(WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY);
     if (!hSession) return result;
     WinHttpSetTimeouts(hSession, 4500, 4500, 4500, 6000);
 
@@ -733,7 +911,7 @@ std::string HttpRequestUtf8(const wchar_t* method, const wchar_t* host, const wc
                 if (outStatus) *outStatus = status;
                 if (status == 200) {
                     DWORD avail = 0;
-                    while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0 && result.size() < 512 * 1024) {
+                    while (!g_stopRequested.load() && WinHttpQueryDataAvailable(hReq, &avail) && avail > 0 && result.size() < 512 * 1024) {
                         std::string chunk(avail, '\0');
                         DWORD read = 0;
                         if (WinHttpReadData(hReq, chunk.data(), avail, &read) && read > 0) {
@@ -749,7 +927,7 @@ std::string HttpRequestUtf8(const wchar_t* method, const wchar_t* host, const wc
         }
         WinHttpCloseHandle(hConnect);
     }
-    WinHttpCloseHandle(hSession);
+    CloseTrackedHttpSession(hSession);
     return result;
 }
 
@@ -763,8 +941,7 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
                                  DWORD* outStatus = nullptr) {
     if (outStatus) *outStatus = 0;
     std::string result;
-    HINTERNET hSession = WinHttpOpen(L"WindhawkDynamicIsland/1.0", WINHTTP_ACCESS_TYPE_NO_PROXY,
-                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET hSession = OpenTrackedHttpSession(WINHTTP_ACCESS_TYPE_NO_PROXY);
     if (!hSession) return result;
     WinHttpSetTimeouts(hSession, timeoutMs, timeoutMs, timeoutMs, timeoutMs + 500);
 
@@ -787,7 +964,7 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
                                     WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
                 if (outStatus) *outStatus = status;
                 DWORD avail = 0;
-                while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0 && result.size() < 2 * 1024 * 1024) {
+                while (!g_stopRequested.load() && WinHttpQueryDataAvailable(hReq, &avail) && avail > 0 && result.size() < 2 * 1024 * 1024) {
                     std::string chunk(avail, '\0');
                     DWORD read = 0;
                     if (WinHttpReadData(hReq, chunk.data(), avail, &read) && read > 0) {
@@ -802,7 +979,7 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
         }
         WinHttpCloseHandle(hConnect);
     }
-    WinHttpCloseHandle(hSession);
+    CloseTrackedHttpSession(hSession);
     return result;
 }
 
@@ -1074,7 +1251,7 @@ enum class WeatherProvider { OpenMeteo = 0, Yandex = 1, Wttr = 2 };
 
 const wchar_t* WeatherProviderDisplayName(WeatherProvider p) {
     switch (p) {
-        case WeatherProvider::Yandex: return L"Яндекс Погода";
+        case WeatherProvider::Yandex: return LText(L"Yandex Weather", L"Яндекс Погода");
         case WeatherProvider::Wttr:   return L"wttr.in";
         case WeatherProvider::OpenMeteo:
         default:                      return L"Open-Meteo";
@@ -1134,7 +1311,7 @@ struct QuickPrefs {
     std::vector<std::wstring> savedCities; // User's saved weather cities
     int activeCityIdx = 0;            // 0 = Auto (IP), 1..N = savedCities[idx-1]
     int notifDurationSec = 5;         // Notification toast display duration (2..15 sec)
-    bool hideWinToasts = true;        // Automatically hide Windows corner toast after Island captures it
+    int hideWinToastsOverride = -1;   // -1 = use Windhawk setting, 0 = off, 1 = on
     bool defaultToSystemTab = true;   // Always open System tab when expanding from Idle
     int monitorIdx = 0;               // 0 = Primary, 1..N = other monitors
     int offsetXOverride = 0;          // Horizontal offset in DIP (-600..600)
@@ -1148,290 +1325,181 @@ struct QuickPrefs {
     std::vector<CalendarEventItem> calEvents; // Up to 32 scheduled calendar reminders
 };
 
-void LoadQuickPrefsFromRegistry(QuickPrefs& p) {
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegPrefsPath, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
-        if (!p.pinnedAppsInit) {
-            p.pinnedAppsInit = true;
-            p.pinnedApps = {
-                { L"📁 Проводник",   L"explorer.exe" },
-                { L"📝 Блокнот",     L"notepad.exe" },
-                { L"🧮 Калькулятор", L"calc.exe" },
-                { L"💻 Терминал",    L"cmd.exe" }
-            };
-        }
-        return;
-    }
-    DWORD val = 0, sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"LightTheme", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.lightTheme = (val != 0);
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"CloseOnOutsideClick", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.closeOnOutsideClick = (val != 0);
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"AlwaysOnTop", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.alwaysOnTop = (val != 0);
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"PresetOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.presetOverride = static_cast<int>(val);
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"VolumeStepOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.volumeStepOverride = static_cast<int>(ClampF(static_cast<float>(val), 0.0f, 25.0f));
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"BrightnessStepOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS)
-        p.brightnessStepOverride = static_cast<int>(ClampF(static_cast<float>(val), 0.0f, 25.0f));
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"WeatherProviderOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int wp = static_cast<int>(val);
-        p.weatherProviderOverride = (wp >= -1 && wp <= 2) ? wp : -1;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"TabAnimStyle", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int ta = static_cast<int>(val);
-        p.tabAnimStyle = (ta >= 0 && ta <= 3) ? ta : 0;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"IdleSlotCount", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int c = static_cast<int>(val); p.idleSlotCount = (c >= 1 && c <= 6) ? c : 3;
-    }
-    // Backward compatibility with legacy IdleSlotL/C/R
-    auto mapLegacySlot = [](int v) -> int { return (v == 6) ? 7 : ((v == 7) ? 8 : v); };
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"IdleSlotL", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int v = static_cast<int>(val); if (v >= 0 && v <= 7) p.idleSlots[0] = mapLegacySlot(v);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"IdleSlotC", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int v = static_cast<int>(val); if (v >= 0 && v <= 7) p.idleSlots[1] = mapLegacySlot(v);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"IdleSlotR", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int v = static_cast<int>(val); if (v >= 0 && v <= 7) p.idleSlots[2] = mapLegacySlot(v);
-    }
+std::wstring ReadStorageStr(PCWSTR key, size_t cap = 512) {
+    std::vector<wchar_t> buf(cap, L'\0');
+    size_t n = Wh_GetStringValue(key, buf.data(), cap);
+    if (n == 0) return {};
+    return std::wstring(buf.data());
+}
+
+void LoadQuickPrefs(QuickPrefs& p) {
+    p.lightTheme = Wh_GetIntValue(L"LightTheme", 0) != 0;
+    p.closeOnOutsideClick = Wh_GetIntValue(L"CloseOnOutsideClick", 1) != 0;
+    p.alwaysOnTop = Wh_GetIntValue(L"AlwaysOnTop", 1) != 0;
+    p.hideInFullscreen = Wh_GetIntValue(L"HideInFullscreen", 1) != 0;
+    p.enableGlobalHotkey = Wh_GetIntValue(L"EnableGlobalHotkey", 1) != 0;
+
+    int po = Wh_GetIntValue(L"PresetOverride", -1);
+    p.presetOverride = (po >= -1 && po <= 3) ? po : -1;
+    int vs = Wh_GetIntValue(L"VolumeStepOverride", 0);
+    p.volumeStepOverride = (vs >= 0 && vs <= 25) ? vs : 0;
+    int bs = Wh_GetIntValue(L"BrightnessStepOverride", 0);
+    p.brightnessStepOverride = (bs >= 0 && bs <= 25) ? bs : 0;
+    int wp = Wh_GetIntValue(L"WeatherProviderOverride", -1);
+    p.weatherProviderOverride = (wp >= -1 && wp <= 2) ? wp : -1;
+    int ta = Wh_GetIntValue(L"TabAnimStyle", 0);
+    p.tabAnimStyle = (ta >= 0 && ta <= 3) ? ta : 0;
+
+    int cnt = Wh_GetIntValue(L"IdleSlotCount", 3);
+    p.idleSlotCount = (cnt >= 1 && cnt <= 6) ? cnt : 3;
     for (int i = 0; i < 6; ++i) {
-        wchar_t kName[24]; swprintf_s(kName, L"IdleSlot%d", i);
-        sz = sizeof(val);
-        if (RegQueryValueExW(hKey, kName, nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-            int v = static_cast<int>(val);
-            if (v >= 0 && v <= 9) p.idleSlots[i] = v;
-        }
+        wchar_t kName[24];
+        swprintf_s(kName, L"IdleSlot%d", i);
+        int v = Wh_GetIntValue(kName, i);
+        p.idleSlots[i] = (v >= 0 && v <= 9) ? v : i;
     }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"ActiveCityIdx", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        p.activeCityIdx = static_cast<int>(val);
+
+    p.savedCities.clear();
+    int cityCnt = Wh_GetIntValue(L"SavedCityCount", 0);
+    if (cityCnt < 0) cityCnt = 0;
+    if (cityCnt > 7) cityCnt = 7;
+    for (int i = 0; i < cityCnt; ++i) {
+        wchar_t kName[24];
+        swprintf_s(kName, L"SavedCity%d", i);
+        std::wstring city = ReadStorageStr(kName, 128);
+        if (!city.empty()) p.savedCities.push_back(std::move(city));
     }
-    wchar_t cBuf[1024] = {};
-    DWORD cSz = sizeof(cBuf);
-    if (RegQueryValueExW(hKey, L"SavedCities", nullptr, nullptr, reinterpret_cast<LPBYTE>(cBuf), &cSz) == ERROR_SUCCESS) {
-        p.savedCities.clear();
-        std::wstring all(cBuf);
-        size_t pos = 0;
-        while (pos < all.size()) {
-            size_t bar = all.find(L'|', pos);
-            std::wstring item = (bar == std::wstring::npos) ? all.substr(pos) : all.substr(pos, bar - pos);
-            if (!item.empty() && p.savedCities.size() < 7) p.savedCities.push_back(item);
-            if (bar == std::wstring::npos) break;
-            pos = bar + 1;
-        }
-    }
+    p.activeCityIdx = Wh_GetIntValue(L"ActiveCityIdx", 0);
     if (p.activeCityIdx < 0 || p.activeCityIdx > static_cast<int>(p.savedCities.size())) p.activeCityIdx = 0;
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"NotifDurationSec", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int nd = static_cast<int>(val);
-        p.notifDurationSec = (nd >= 2 && nd <= 15) ? nd : 5;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"HideWinToasts", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        p.hideWinToasts = (val != 0);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"DefaultToSystemTab", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        p.defaultToSystemTab = (val != 0);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"HideInFullscreen", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        p.hideInFullscreen = (val != 0);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"EnableGlobalHotkey", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        p.enableGlobalHotkey = (val != 0);
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"MonitorIdx", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int mi = static_cast<int>(val);
-        p.monitorIdx = (mi >= 0 && mi <= 8) ? mi : 0;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"OffsetXOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int ox = static_cast<int>(val);
-        p.offsetXOverride = static_cast<int>(ClampF(static_cast<float>(ox), -600.0f, 600.0f));
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"TopMarginOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int tm = static_cast<int>(val);
-        p.topMarginOverride = (tm >= -1 && tm <= 80) ? tm : -1;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"AccentOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int ac = static_cast<int>(val);
-        p.accentOverride = (ac >= -1 && ac <= 4) ? ac : -1;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"GlassOpacityOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int go = static_cast<int>(val);
-        p.glassOpacityOverride = (go == 0 || (go >= 70 && go <= 100)) ? go : 0;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"ScaleOverride", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        int sc = static_cast<int>(val);
-        p.scaleOverride = (sc == 0 || (sc >= 80 && sc <= 130)) ? sc : 0;
-    }
-    sz = sizeof(val);
-    if (RegQueryValueExW(hKey, L"VisibleTabsMaskV2", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-        uint32_t m = static_cast<uint32_t>(val) & 0x7Fu;
-        p.visibleTabsMask = (m != 0) ? m : 0x7Fu;
+
+    int nd = Wh_GetIntValue(L"NotifDurationSec", 5);
+    p.notifDurationSec = (nd >= 2 && nd <= 15) ? nd : 5;
+    int ht = Wh_GetIntValue(L"HideWinToastsOverride", -1);
+    p.hideWinToastsOverride = (ht >= -1 && ht <= 1) ? ht : -1;
+    p.defaultToSystemTab = Wh_GetIntValue(L"DefaultToSystemTab", 1) != 0;
+
+    int mi = Wh_GetIntValue(L"MonitorIdx", 0);
+    p.monitorIdx = (mi >= 0 && mi <= 8) ? mi : 0;
+    int ox = Wh_GetIntValue(L"OffsetXOverride", 0);
+    p.offsetXOverride = static_cast<int>(ClampF(static_cast<float>(ox), -600.0f, 600.0f));
+    int tm = Wh_GetIntValue(L"TopMarginOverride", -1);
+    p.topMarginOverride = (tm >= -1 && tm <= 80) ? tm : -1;
+    int ac = Wh_GetIntValue(L"AccentOverride", -1);
+    p.accentOverride = (ac >= -1 && ac <= 4) ? ac : -1;
+    int go = Wh_GetIntValue(L"GlassOpacityOverride", 0);
+    p.glassOpacityOverride = (go == 0 || (go >= 70 && go <= 100)) ? go : 0;
+    int sc = Wh_GetIntValue(L"ScaleOverride", 0);
+    p.scaleOverride = (sc == 0 || (sc >= 80 && sc <= 130)) ? sc : 0;
+
+    uint32_t vm = static_cast<uint32_t>(Wh_GetIntValue(L"VisibleTabsMask", 0x7F)) & 0x7Fu;
+    p.visibleTabsMask = (vm != 0) ? vm : 0x7Fu;
+
+    p.pinnedAppsInit = Wh_GetIntValue(L"PinnedAppsInit", 0) != 0;
+    p.pinnedApps.clear();
+    if (p.pinnedAppsInit) {
+        int appCnt = Wh_GetIntValue(L"PinnedAppCount", 0);
+        if (appCnt < 0) appCnt = 0;
+        if (appCnt > 8) appCnt = 8;
+        for (int i = 0; i < appCnt; ++i) {
+            wchar_t kN[28], kT[28];
+            swprintf_s(kN, L"PinnedAppName%d", i);
+            swprintf_s(kT, L"PinnedAppTarget%d", i);
+            std::wstring nm = ReadStorageStr(kN, 128);
+            std::wstring tg = ReadStorageStr(kT, 512);
+            if (!nm.empty() && !tg.empty()) p.pinnedApps.push_back({ std::move(nm), std::move(tg) });
+        }
     } else {
-        sz = sizeof(val);
-        if (RegQueryValueExW(hKey, L"VisibleTabsMask", nullptr, nullptr, reinterpret_cast<LPBYTE>(&val), &sz) == ERROR_SUCCESS) {
-            uint32_t m = (static_cast<uint32_t>(val) & 0x3Fu) | 0x40u; // Auto-enable new Veil tab on migration
-            p.visibleTabsMask = (m != 0) ? m : 0x7Fu;
-        }
-    }
-    wchar_t pBuf[4096] = {};
-    DWORD pSz = sizeof(pBuf);
-    if (RegQueryValueExW(hKey, L"PinnedApps", nullptr, nullptr, reinterpret_cast<LPBYTE>(pBuf), &pSz) == ERROR_SUCCESS) {
-        p.pinnedAppsInit = true;
-        p.pinnedApps.clear();
-        std::wstring all(pBuf);
-        size_t pos = 0;
-        while (pos < all.size() && p.pinnedApps.size() < 8) {
-            size_t nl = all.find(L'\n', pos);
-            std::wstring line = (nl == std::wstring::npos) ? all.substr(pos) : all.substr(pos, nl - pos);
-            size_t sep = line.find(L'\t');
-            if (sep != std::wstring::npos && sep > 0 && sep + 1 < line.size()) {
-                p.pinnedApps.push_back({ line.substr(0, sep), line.substr(sep + 1) });
-            }
-            if (nl == std::wstring::npos) break;
-            pos = nl + 1;
-        }
-    }
-    wchar_t eBuf[4096] = {};
-    DWORD eSz = sizeof(eBuf);
-    if (RegQueryValueExW(hKey, L"CalendarEvents", nullptr, nullptr, reinterpret_cast<LPBYTE>(eBuf), &eSz) == ERROR_SUCCESS) {
-        p.calEvents.clear();
-        std::wstring all(eBuf);
-        size_t pos = 0;
-        while (pos < all.size() && p.calEvents.size() < 32) {
-            size_t nl = all.find(L'\n', pos);
-            std::wstring line = (nl == std::wstring::npos) ? all.substr(pos) : all.substr(pos, nl - pos);
-            int yy = 0, mm = 0, dd = 0, hh = 0, mn = 0, fd = 0;
-            size_t sep = line.find(L'\t');
-            if (sep != std::wstring::npos && swscanf_s(line.c_str(), L"%d-%d-%d %d:%d %d", &yy, &mm, &dd, &hh, &mn, &fd) == 6) {
-                CalendarEventItem ev;
-                ev.year = yy; ev.month = mm; ev.day = dd; ev.hour = hh; ev.minute = mn;
-                ev.fired = (fd != 0);
-                ev.text = line.substr(sep + 1);
-                if (!ev.text.empty()) p.calEvents.push_back(std::move(ev));
-            }
-            if (nl == std::wstring::npos) break;
-            pos = nl + 1;
-        }
-    }
-    RegCloseKey(hKey);
-    if (!p.pinnedAppsInit) {
         p.pinnedAppsInit = true;
         p.pinnedApps = {
-            { L"📁 Проводник", L"explorer.exe" },
-            { L"📝 Блокнот",   L"notepad.exe" },
-            { L"🧮 Калькулятор", L"calc.exe" },
-            { L"💻 Терминал",  L"cmd.exe" }
+            { LText(L"📁 Explorer",   L"📁 Проводник"),   L"explorer.exe" },
+            { LText(L"📝 Notepad",    L"📝 Блокнот"),     L"notepad.exe" },
+            { LText(L"🧮 Calculator", L"🧮 Калькулятор"), L"calc.exe" },
+            { LText(L"💻 Terminal",   L"💻 Терминал"),    L"cmd.exe" }
         };
+    }
+
+    p.calEvents.clear();
+    int evCnt = Wh_GetIntValue(L"CalEventCount", 0);
+    if (evCnt < 0) evCnt = 0;
+    if (evCnt > 32) evCnt = 32;
+    for (int i = 0; i < evCnt; ++i) {
+        wchar_t kM[28], kX[28];
+        swprintf_s(kM, L"CalEventMeta%d", i);
+        swprintf_s(kX, L"CalEventText%d", i);
+        std::wstring meta = ReadStorageStr(kM, 64);
+        std::wstring txt = ReadStorageStr(kX, 256);
+        int yy = 0, mm = 0, dd = 0, hh = 0, mn = 0, fd = 0;
+        if (!meta.empty() && !txt.empty() &&
+            swscanf_s(meta.c_str(), L"%d-%d-%d %d:%d %d", &yy, &mm, &dd, &hh, &mn, &fd) == 6) {
+            CalendarEventItem ev;
+            ev.year = yy; ev.month = mm; ev.day = dd; ev.hour = hh; ev.minute = mn;
+            ev.fired = (fd != 0);
+            ev.text = std::move(txt);
+            p.calEvents.push_back(std::move(ev));
+        }
     }
 }
 
-void SaveQuickPrefsToRegistry(const QuickPrefs& p) {
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegPrefsPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr) != ERROR_SUCCESS) return;
-    DWORD v1 = p.lightTheme ? 1 : 0;
-    DWORD v2 = p.closeOnOutsideClick ? 1 : 0;
-    DWORD v3 = p.alwaysOnTop ? 1 : 0;
-    DWORD v4 = static_cast<DWORD>(p.presetOverride);
-    DWORD v5 = static_cast<DWORD>(p.volumeStepOverride);
-    DWORD v6 = static_cast<DWORD>(p.brightnessStepOverride);
-    DWORD v7 = static_cast<DWORD>(p.weatherProviderOverride);
-    DWORD v8 = static_cast<DWORD>(p.tabAnimStyle);
-    DWORD vCnt = static_cast<DWORD>(p.idleSlotCount);
-    RegSetValueExW(hKey, L"LightTheme", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v1), sizeof(v1));
-    RegSetValueExW(hKey, L"CloseOnOutsideClick", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v2), sizeof(v2));
-    RegSetValueExW(hKey, L"AlwaysOnTop", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v3), sizeof(v3));
-    RegSetValueExW(hKey, L"PresetOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v4), sizeof(v4));
-    RegSetValueExW(hKey, L"VolumeStepOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v5), sizeof(v5));
-    RegSetValueExW(hKey, L"BrightnessStepOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v6), sizeof(v6));
-    RegSetValueExW(hKey, L"WeatherProviderOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v7), sizeof(v7));
-    RegSetValueExW(hKey, L"TabAnimStyle", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v8), sizeof(v8));
-    RegSetValueExW(hKey, L"IdleSlotCount", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&vCnt), sizeof(vCnt));
+void SaveQuickPrefs(const QuickPrefs& p) {
+    Wh_SetIntValue(L"LightTheme", p.lightTheme ? 1 : 0);
+    Wh_SetIntValue(L"CloseOnOutsideClick", p.closeOnOutsideClick ? 1 : 0);
+    Wh_SetIntValue(L"AlwaysOnTop", p.alwaysOnTop ? 1 : 0);
+    Wh_SetIntValue(L"HideInFullscreen", p.hideInFullscreen ? 1 : 0);
+    Wh_SetIntValue(L"EnableGlobalHotkey", p.enableGlobalHotkey ? 1 : 0);
+    Wh_SetIntValue(L"PresetOverride", p.presetOverride);
+    Wh_SetIntValue(L"VolumeStepOverride", p.volumeStepOverride);
+    Wh_SetIntValue(L"BrightnessStepOverride", p.brightnessStepOverride);
+    Wh_SetIntValue(L"WeatherProviderOverride", p.weatherProviderOverride);
+    Wh_SetIntValue(L"TabAnimStyle", p.tabAnimStyle);
+    Wh_SetIntValue(L"IdleSlotCount", p.idleSlotCount);
     for (int i = 0; i < 6; ++i) {
-        wchar_t kName[24]; swprintf_s(kName, L"IdleSlot%d", i);
-        DWORD sv = static_cast<DWORD>(p.idleSlots[i]);
-        RegSetValueExW(hKey, kName, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&sv), sizeof(sv));
+        wchar_t kName[24];
+        swprintf_s(kName, L"IdleSlot%d", i);
+        Wh_SetIntValue(kName, p.idleSlots[i]);
     }
-    DWORD v12 = static_cast<DWORD>(p.activeCityIdx);
-    DWORD v13 = static_cast<DWORD>(p.notifDurationSec);
-    DWORD v13b = p.hideWinToasts ? 1 : 0;
-    DWORD v14 = p.defaultToSystemTab ? 1 : 0;
-    DWORD v15 = p.hideInFullscreen ? 1 : 0;
-    DWORD v16 = p.enableGlobalHotkey ? 1 : 0;
-    DWORD v17 = static_cast<DWORD>(p.monitorIdx);
-    DWORD v18 = static_cast<DWORD>(p.offsetXOverride);
-    DWORD v19 = static_cast<DWORD>(p.topMarginOverride);
-    DWORD v20 = static_cast<DWORD>(p.accentOverride);
-    DWORD v21 = static_cast<DWORD>(p.glassOpacityOverride);
-    DWORD v22 = static_cast<DWORD>(p.scaleOverride);
-    DWORD v23 = static_cast<DWORD>(p.visibleTabsMask & 0x3Fu);
-    DWORD v23v2 = static_cast<DWORD>(p.visibleTabsMask & 0x7Fu);
-    RegSetValueExW(hKey, L"ActiveCityIdx", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v12), sizeof(v12));
-    RegSetValueExW(hKey, L"NotifDurationSec", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v13), sizeof(v13));
-    RegSetValueExW(hKey, L"HideWinToasts", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v13b), sizeof(v13b));
-    RegSetValueExW(hKey, L"DefaultToSystemTab", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v14), sizeof(v14));
-    RegSetValueExW(hKey, L"HideInFullscreen", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v15), sizeof(v15));
-    RegSetValueExW(hKey, L"EnableGlobalHotkey", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v16), sizeof(v16));
-    RegSetValueExW(hKey, L"MonitorIdx", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v17), sizeof(v17));
-    RegSetValueExW(hKey, L"OffsetXOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v18), sizeof(v18));
-    RegSetValueExW(hKey, L"TopMarginOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v19), sizeof(v19));
-    RegSetValueExW(hKey, L"AccentOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v20), sizeof(v20));
-    RegSetValueExW(hKey, L"GlassOpacityOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v21), sizeof(v21));
-    RegSetValueExW(hKey, L"ScaleOverride", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v22), sizeof(v22));
-    RegSetValueExW(hKey, L"VisibleTabsMask", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v23), sizeof(v23));
-    RegSetValueExW(hKey, L"VisibleTabsMaskV2", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v23v2), sizeof(v23v2));
-    std::wstring joined;
-    for (size_t i = 0; i < p.savedCities.size(); ++i) {
-        if (i > 0) joined += L"|";
-        joined += p.savedCities[i];
+    Wh_SetIntValue(L"ActiveCityIdx", p.activeCityIdx);
+    Wh_SetIntValue(L"NotifDurationSec", p.notifDurationSec);
+    Wh_SetIntValue(L"HideWinToastsOverride", p.hideWinToastsOverride);
+    Wh_SetIntValue(L"DefaultToSystemTab", p.defaultToSystemTab ? 1 : 0);
+    Wh_SetIntValue(L"MonitorIdx", p.monitorIdx);
+    Wh_SetIntValue(L"OffsetXOverride", p.offsetXOverride);
+    Wh_SetIntValue(L"TopMarginOverride", p.topMarginOverride);
+    Wh_SetIntValue(L"AccentOverride", p.accentOverride);
+    Wh_SetIntValue(L"GlassOpacityOverride", p.glassOpacityOverride);
+    Wh_SetIntValue(L"ScaleOverride", p.scaleOverride);
+    Wh_SetIntValue(L"VisibleTabsMask", static_cast<int>(p.visibleTabsMask & 0x7Fu));
+
+    int cityCnt = static_cast<int>(std::min<size_t>(p.savedCities.size(), 7));
+    Wh_SetIntValue(L"SavedCityCount", cityCnt);
+    for (int i = 0; i < cityCnt; ++i) {
+        wchar_t kName[24];
+        swprintf_s(kName, L"SavedCity%d", i);
+        Wh_SetStringValue(kName, p.savedCities[i].c_str());
     }
-    RegSetValueExW(hKey, L"SavedCities", 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(joined.c_str()),
-                   static_cast<DWORD>((joined.size() + 1) * sizeof(wchar_t)));
-    std::wstring pinJoined;
-    for (size_t i = 0; i < p.pinnedApps.size(); ++i) {
-        if (i > 0) pinJoined += L"\n";
-        pinJoined += p.pinnedApps[i].name + L"\t" + p.pinnedApps[i].target;
+
+    Wh_SetIntValue(L"PinnedAppsInit", p.pinnedAppsInit ? 1 : 0);
+    int appCnt = static_cast<int>(std::min<size_t>(p.pinnedApps.size(), 8));
+    Wh_SetIntValue(L"PinnedAppCount", appCnt);
+    for (int i = 0; i < appCnt; ++i) {
+        wchar_t kN[28], kT[28];
+        swprintf_s(kN, L"PinnedAppName%d", i);
+        swprintf_s(kT, L"PinnedAppTarget%d", i);
+        Wh_SetStringValue(kN, p.pinnedApps[i].name.c_str());
+        Wh_SetStringValue(kT, p.pinnedApps[i].target.c_str());
     }
-    RegSetValueExW(hKey, L"PinnedApps", 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(pinJoined.c_str()),
-                   static_cast<DWORD>((pinJoined.size() + 1) * sizeof(wchar_t)));
-    std::wstring evJoined;
-    for (size_t i = 0; i < p.calEvents.size(); ++i) {
-        if (i > 0) evJoined += L"\n";
-        wchar_t hdr[48];
-        swprintf_s(hdr, L"%04d-%02d-%02d %02d:%02d %d\t",
+
+    int evCnt = static_cast<int>(std::min<size_t>(p.calEvents.size(), 32));
+    Wh_SetIntValue(L"CalEventCount", evCnt);
+    for (int i = 0; i < evCnt; ++i) {
+        wchar_t kM[28], kX[28], meta[48];
+        swprintf_s(kM, L"CalEventMeta%d", i);
+        swprintf_s(kX, L"CalEventText%d", i);
+        swprintf_s(meta, L"%04d-%02d-%02d %02d:%02d %d",
                    p.calEvents[i].year, p.calEvents[i].month, p.calEvents[i].day,
                    p.calEvents[i].hour, p.calEvents[i].minute, p.calEvents[i].fired ? 1 : 0);
-        evJoined += hdr + p.calEvents[i].text;
+        Wh_SetStringValue(kM, meta);
+        Wh_SetStringValue(kX, p.calEvents[i].text.c_str());
     }
-    RegSetValueExW(hKey, L"CalendarEvents", 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(evJoined.c_str()),
-                   static_cast<DWORD>((evJoined.size() + 1) * sizeof(wchar_t)));
-    RegCloseKey(hKey);
 }
 
 struct ModSettings {
@@ -1447,6 +1515,7 @@ struct ModSettings {
     int brightnessScrollStep = 5;
     bool enableMedia = true;
     bool enableLyrics = true;
+    bool enableCoverArtFallback = false;
     bool showLyricsInCompact = false;
     bool enableWeather = true;
     WeatherProvider weatherProvider = WeatherProvider::OpenMeteo;
@@ -1460,6 +1529,8 @@ struct ModSettings {
     bool enableUsbHud = true;
     bool enableBatteryHud = true;
     bool enableNotifications = true;
+    bool hideWindowsToasts = false;
+    bool enableVeilIntegration = false;
 };
 
 std::mutex g_settingsMutex;
@@ -1472,12 +1543,12 @@ ModSettings GetSettingsSnapshot() {
 
 void LoadSettingsFromWindhawk() {
     ModSettings s;
-    s.topMargin = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"topMargin")), 0.0f, 120.0f));
-    s.offsetX = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"offsetX")), -800.0f, 800.0f));
+    s.topMargin = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"topMargin")), 0.0f, 80.0f));
+    s.offsetX = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"offsetX")), -600.0f, 600.0f));
     int scale = Wh_GetIntSetting(L"scalePercent");
-    s.scalePercent = static_cast<int>(ClampF(static_cast<float>(scale > 0 ? scale : 100), 75.0f, 150.0f));
+    s.scalePercent = static_cast<int>(ClampF(static_cast<float>(scale > 0 ? scale : 100), 80.0f, 130.0f));
     int op = Wh_GetIntSetting(L"glassOpacity");
-    s.glassOpacity = static_cast<int>(ClampF(static_cast<float>(op > 0 ? op : 100), 75.0f, 100.0f));
+    s.glassOpacity = static_cast<int>(ClampF(static_cast<float>(op > 0 ? op : 100), 70.0f, 100.0f));
     s.rimBrightness = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"rimBrightness")), 0.0f, 150.0f));
     s.shadowStrength = static_cast<int>(ClampF(static_cast<float>(Wh_GetIntSetting(L"shadowStrength")), 0.0f, 150.0f));
     int vStep = Wh_GetIntSetting(L"volumeScrollStep");
@@ -1487,6 +1558,7 @@ void LoadSettingsFromWindhawk() {
 
     s.enableMedia = Wh_GetIntSetting(L"enableMedia") != 0;
     s.enableLyrics = Wh_GetIntSetting(L"enableLyrics") != 0;
+    s.enableCoverArtFallback = Wh_GetIntSetting(L"enableCoverArtFallback") != 0;
     s.showLyricsInCompact = Wh_GetIntSetting(L"showLyricsInCompact") != 0;
     s.enableWeather = Wh_GetIntSetting(L"enableWeather") != 0;
     s.enableVolumeHud = Wh_GetIntSetting(L"enableVolumeHud") != 0;
@@ -1497,51 +1569,47 @@ void LoadSettingsFromWindhawk() {
     s.enableUsbHud = Wh_GetIntSetting(L"enableUsbHud") != 0;
     s.enableBatteryHud = Wh_GetIntSetting(L"enableBatteryHud") != 0;
     s.enableNotifications = Wh_GetIntSetting(L"enableNotifications") != 0;
+    s.hideWindowsToasts = Wh_GetIntSetting(L"hideWindowsToasts") != 0;
+    s.enableVeilIntegration = Wh_GetIntSetting(L"enableVeilIntegration") != 0;
 
     PCWSTR pStr = Wh_GetStringSetting(L"animationPreset");
-    if (pStr) {
-        if (wcscmp(pStr, L"snappy") == 0) s.animPreset = AnimPreset::Snappy;
-        else if (wcscmp(pStr, L"bouncy") == 0) s.animPreset = AnimPreset::Bouncy;
-        else if (wcscmp(pStr, L"silky") == 0) s.animPreset = AnimPreset::Silky;
-        else s.animPreset = AnimPreset::Smooth;
-        Wh_FreeStringSetting(pStr);
-    }
+    if (wcscmp(pStr, L"snappy") == 0) s.animPreset = AnimPreset::Snappy;
+    else if (wcscmp(pStr, L"bouncy") == 0) s.animPreset = AnimPreset::Bouncy;
+    else if (wcscmp(pStr, L"silky") == 0) s.animPreset = AnimPreset::Silky;
+    else s.animPreset = AnimPreset::Smooth;
+    Wh_FreeStringSetting(pStr);
 
     PCWSTR tStr = Wh_GetStringSetting(L"accentTheme");
-    if (tStr) {
-        if (wcscmp(tStr, L"emerald") == 0) s.accentTheme = AccentTheme::Emerald;
-        else if (wcscmp(tStr, L"amber") == 0) s.accentTheme = AccentTheme::Amber;
-        else if (wcscmp(tStr, L"rose") == 0) s.accentTheme = AccentTheme::Rose;
-        else if (wcscmp(tStr, L"monochrome") == 0) s.accentTheme = AccentTheme::Monochrome;
-        else s.accentTheme = AccentTheme::Aurora;
-        Wh_FreeStringSetting(tStr);
-    }
+    if (wcscmp(tStr, L"emerald") == 0) s.accentTheme = AccentTheme::Emerald;
+    else if (wcscmp(tStr, L"amber") == 0) s.accentTheme = AccentTheme::Amber;
+    else if (wcscmp(tStr, L"rose") == 0) s.accentTheme = AccentTheme::Rose;
+    else if (wcscmp(tStr, L"monochrome") == 0) s.accentTheme = AccentTheme::Monochrome;
+    else s.accentTheme = AccentTheme::Aurora;
+    Wh_FreeStringSetting(tStr);
 
     PCWSTR wpStr = Wh_GetStringSetting(L"weatherProvider");
-    if (wpStr) {
-        if (wcscmp(wpStr, L"yandex") == 0) s.weatherProvider = WeatherProvider::Yandex;
-        else if (wcscmp(wpStr, L"wttr") == 0) s.weatherProvider = WeatherProvider::Wttr;
-        else s.weatherProvider = WeatherProvider::OpenMeteo;
-        Wh_FreeStringSetting(wpStr);
-    }
+    if (wcscmp(wpStr, L"yandex") == 0) s.weatherProvider = WeatherProvider::Yandex;
+    else if (wcscmp(wpStr, L"wttr") == 0) s.weatherProvider = WeatherProvider::Wttr;
+    else s.weatherProvider = WeatherProvider::OpenMeteo;
+    Wh_FreeStringSetting(wpStr);
 
     PCWSTR ykStr = Wh_GetStringSetting(L"yandexWeatherApiKey");
-    if (ykStr) {
+    {
         std::wstring k = ykStr;
         while (!k.empty() && (k.front() == L' ' || k.front() == L'\t' || k.front() == L'\r' || k.front() == L'\n')) k.erase(k.begin());
         while (!k.empty() && (k.back() == L' ' || k.back() == L'\t' || k.back() == L'\r' || k.back() == L'\n')) k.pop_back();
         s.yandexWeatherApiKey = std::move(k);
-        Wh_FreeStringSetting(ykStr);
     }
+    Wh_FreeStringSetting(ykStr);
 
     PCWSTR cityStr = Wh_GetStringSetting(L"weatherCity");
-    if (cityStr) {
+    {
         std::wstring c = cityStr;
         while (!c.empty() && (c.front() == L' ' || c.front() == L'\t')) c.erase(c.begin());
         while (!c.empty() && (c.back() == L' ' || c.back() == L'\t')) c.pop_back();
         s.weatherCity = std::move(c);
-        Wh_FreeStringSetting(cityStr);
     }
+    Wh_FreeStringSetting(cityStr);
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = s;
@@ -1621,7 +1689,7 @@ struct WeatherSnapshot {
     std::wstring sunrise = L"—";
     std::wstring sunset = L"—";
     int wmoCode = 0;
-    std::wstring condition = L"Загрузка...";
+    std::wstring condition = LText(L"Loading...", L"Загрузка...");
     double hourlyTemp[10] = {};
     int hourlyCode[10] = {};
     int hourlyHour[10] = {};
@@ -1762,21 +1830,35 @@ enum MediaCmd : int {
     MCMD_SEEK = 4
 };
 
-std::atomic<bool> g_stopRequested{ false };
 std::atomic<HWND> g_overlayHwnd{ nullptr };
 std::atomic<bool> g_btRescanRequested{ false };
 std::atomic<bool> g_diskRescanRequested{ false };
-std::atomic<bool> g_hideWinToasts{ true };
+std::atomic<bool> g_hideWinToasts{ false };
 std::atomic<int> g_pendingBrightnessSet{ -1 };
 std::atomic<int> g_pendingMediaCmd{ MCMD_NONE };
 std::atomic<int> g_pendingMediaSeekSec{ -1 };
 std::atomic<int> g_mediaSessionSwitchDelta{ 0 };
+std::atomic<bool> g_mediaPlayingActive{ false };
 std::atomic<bool> g_weatherRefreshRequested{ false };
 std::atomic<int> g_weatherProviderOverride{ -1 };
 std::mutex g_weatherCityMutex;
 bool g_weatherCityOverrideActive = false;
 std::wstring g_weatherCityOverride;
 std::atomic<bool> g_loopbackReinitRequested{ false };
+HANDLE g_mediaWakeEvent = nullptr;
+HANDLE g_weatherWakeEvent = nullptr;
+HANDLE g_sysWakeEvent = nullptr;
+
+static inline void WakeMediaThread() {
+    if (g_mediaWakeEvent) SetEvent(g_mediaWakeEvent);
+}
+static inline void WakeWeatherThread() {
+    WakeWeatherThread();
+    if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
+}
+static inline void WakeSysThread() {
+    if (g_sysWakeEvent) SetEvent(g_sysWakeEvent);
+}
 
 struct ToastNotificationData {
     std::wstring appName;
@@ -1902,37 +1984,27 @@ HANDLE g_loopbackThread = nullptr;
 HANDLE g_weatherThread = nullptr;
 HANDLE g_notifThread = nullptr;
 HANDLE g_veilThread = nullptr;
-HANDLE g_instanceMutex = nullptr;
 
 // ============================================================================
-// 4-Tier Brightness Backend (LCD IOCTL -> DDC/CI -> PowerScheme -> Gamma LUT)
+// 3-Tier Brightness Backend (LCD IOCTL -> DDC/CI -> Gamma LUT with restore)
 // ============================================================================
 struct PhysicalMonitorEntry {
     HANDLE hPhysicalMonitor;
     WCHAR szPhysicalMonitorDescription[128];
 };
 
-enum class BrightnessMode { None, LaptopIoctl, DdcCi, PowerScheme, GammaFallback };
+enum class BrightnessMode { None, LaptopIoctl, DdcCi, GammaFallback };
 
 class BrightnessBackend {
 public:
     BrightnessBackend() {
-        m_dxva2 = LoadLibraryW(L"dxva2.dll");
+        m_dxva2 = LoadLibraryExW(L"dxva2.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (m_dxva2) {
             m_getNum = reinterpret_cast<GetNumFn>(GetProcAddress(m_dxva2, "GetNumberOfPhysicalMonitorsFromHMONITOR"));
             m_getMons = reinterpret_cast<GetMonsFn>(GetProcAddress(m_dxva2, "GetPhysicalMonitorsFromHMONITOR"));
             m_getBright = reinterpret_cast<GetBrightFn>(GetProcAddress(m_dxva2, "GetMonitorBrightness"));
             m_setBright = reinterpret_cast<SetBrightFn>(GetProcAddress(m_dxva2, "SetMonitorBrightness"));
             m_destroyMons = reinterpret_cast<DestroyMonsFn>(GetProcAddress(m_dxva2, "DestroyPhysicalMonitors"));
-        }
-        m_powrprof = LoadLibraryW(L"powrprof.dll");
-        if (m_powrprof) {
-            m_getActiveScheme = reinterpret_cast<PowerGetActiveSchemeFn>(GetProcAddress(m_powrprof, "PowerGetActiveScheme"));
-            m_setActiveScheme = reinterpret_cast<PowerSetActiveSchemeFn>(GetProcAddress(m_powrprof, "PowerSetActiveScheme"));
-            m_readAcVal = reinterpret_cast<PowerReadValueFn>(GetProcAddress(m_powrprof, "PowerReadACValueIndex"));
-            m_readDcVal = reinterpret_cast<PowerReadValueFn>(GetProcAddress(m_powrprof, "PowerReadDCValueIndex"));
-            m_writeAcVal = reinterpret_cast<PowerWriteValueFn>(GetProcAddress(m_powrprof, "PowerWriteACValueIndex"));
-            m_writeDcVal = reinterpret_cast<PowerWriteValueFn>(GetProcAddress(m_powrprof, "PowerWriteDCValueIndex"));
         }
     }
 
@@ -1941,16 +2013,12 @@ public:
             HDC hdc = GetDC(nullptr);
             if (hdc) { SetDeviceGammaRamp(hdc, m_origGamma); ReleaseDC(nullptr, hdc); }
         }
-        if (m_powrprof) FreeLibrary(m_powrprof);
         if (m_dxva2) FreeLibrary(m_dxva2);
     }
 
     BrightnessMode Detect(int& outPercent) {
         if (QueryLaptopBrightness(outPercent)) { m_mode = BrightnessMode::LaptopIoctl; return m_mode; }
         if (QueryDdcBrightness(outPercent)) { m_mode = BrightnessMode::DdcCi; return m_mode; }
-        SYSTEM_POWER_STATUS sps = {};
-        bool hasBat = (GetSystemPowerStatus(&sps) && sps.BatteryFlag != 128 && sps.BatteryLifePercent <= 100);
-        if (hasBat && QueryPowerSchemeBrightness(outPercent)) { m_mode = BrightnessMode::PowerScheme; return m_mode; }
         if (InitGammaFallback()) { m_mode = BrightnessMode::GammaFallback; outPercent = 100; return m_mode; }
         m_mode = BrightnessMode::None;
         return m_mode;
@@ -1960,7 +2028,6 @@ public:
         switch (m_mode) {
             case BrightnessMode::LaptopIoctl: return QueryLaptopBrightness(outPercent);
             case BrightnessMode::DdcCi:       return QueryDdcBrightness(outPercent);
-            case BrightnessMode::PowerScheme: return QueryPowerSchemeBrightness(outPercent);
             case BrightnessMode::GammaFallback: outPercent = m_gammaPercent; return true;
             default: return false;
         }
@@ -1971,15 +2038,10 @@ public:
         switch (m_mode) {
             case BrightnessMode::LaptopIoctl:
                 if (SetLaptopBrightness(clamped)) return true;
-                if (SetPowerSchemeBrightness(clamped)) { m_mode = BrightnessMode::PowerScheme; return true; }
                 if (InitGammaFallback()) { m_mode = BrightnessMode::GammaFallback; return SetGammaBrightness(clamped); }
                 return false;
             case BrightnessMode::DdcCi:
                 if (SetDdcBrightness(clamped)) return true;
-                if (InitGammaFallback()) { m_mode = BrightnessMode::GammaFallback; return SetGammaBrightness(clamped); }
-                return false;
-            case BrightnessMode::PowerScheme:
-                if (SetPowerSchemeBrightness(clamped)) return true;
                 if (InitGammaFallback()) { m_mode = BrightnessMode::GammaFallback; return SetGammaBrightness(clamped); }
                 return false;
             case BrightnessMode::GammaFallback:
@@ -2052,33 +2114,6 @@ private:
         return ok;
     }
 
-    bool QueryPowerSchemeBrightness(int& outPercent) {
-        if (!m_getActiveScheme || !m_readAcVal || !m_readDcVal) return false;
-        GUID* scheme = nullptr;
-        if (m_getActiveScheme(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return false;
-        SYSTEM_POWER_STATUS sps = {};
-        bool onAc = (GetSystemPowerStatus(&sps) && sps.ACLineStatus == 1);
-        DWORD val = 0;
-        DWORD res = onAc ? m_readAcVal(nullptr, scheme, &kGuidVideoSubgroup, &kGuidVideoBrightness, &val)
-                         : m_readDcVal(nullptr, scheme, &kGuidVideoSubgroup, &kGuidVideoBrightness, &val);
-        LocalFree(scheme);
-        if (res != ERROR_SUCCESS || val > 100) return false;
-        outPercent = static_cast<int>(val);
-        return true;
-    }
-
-    bool SetPowerSchemeBrightness(int percent) {
-        if (!m_getActiveScheme || !m_setActiveScheme || !m_writeAcVal || !m_writeDcVal) return false;
-        GUID* scheme = nullptr;
-        if (m_getActiveScheme(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return false;
-        DWORD val = static_cast<DWORD>(ClampF(static_cast<float>(percent), 0.0f, 100.0f));
-        DWORD r1 = m_writeAcVal(nullptr, scheme, &kGuidVideoSubgroup, &kGuidVideoBrightness, val);
-        DWORD r2 = m_writeDcVal(nullptr, scheme, &kGuidVideoSubgroup, &kGuidVideoBrightness, val);
-        DWORD r3 = m_setActiveScheme(nullptr, scheme);
-        LocalFree(scheme);
-        return (r1 == ERROR_SUCCESS || r2 == ERROR_SUCCESS) && (r3 == ERROR_SUCCESS);
-    }
-
     bool InitGammaFallback() {
         if (m_hasOrigGamma) return true;
         HDC hdc = GetDC(nullptr);
@@ -2113,10 +2148,6 @@ private:
     using GetBrightFn = BOOL(WINAPI*)(HANDLE, LPDWORD, LPDWORD, LPDWORD);
     using SetBrightFn = BOOL(WINAPI*)(HANDLE, DWORD);
     using DestroyMonsFn = BOOL(WINAPI*)(DWORD, PhysicalMonitorEntry*);
-    using PowerGetActiveSchemeFn = DWORD(WINAPI*)(HKEY, GUID**);
-    using PowerSetActiveSchemeFn = DWORD(WINAPI*)(HKEY, const GUID*);
-    using PowerReadValueFn = DWORD(WINAPI*)(HKEY, const GUID*, const GUID*, const GUID*, LPDWORD);
-    using PowerWriteValueFn = DWORD(WINAPI*)(HKEY, const GUID*, const GUID*, const GUID*, DWORD);
 
     BrightnessMode m_mode = BrightnessMode::None;
     HMODULE m_dxva2 = nullptr;
@@ -2125,13 +2156,6 @@ private:
     GetBrightFn m_getBright = nullptr;
     SetBrightFn m_setBright = nullptr;
     DestroyMonsFn m_destroyMons = nullptr;
-    HMODULE m_powrprof = nullptr;
-    PowerGetActiveSchemeFn m_getActiveScheme = nullptr;
-    PowerSetActiveSchemeFn m_setActiveScheme = nullptr;
-    PowerReadValueFn m_readAcVal = nullptr;
-    PowerReadValueFn m_readDcVal = nullptr;
-    PowerWriteValueFn m_writeAcVal = nullptr;
-    PowerWriteValueFn m_writeDcVal = nullptr;
     WORD m_origGamma[3][256] = {};
     bool m_hasOrigGamma = false;
     bool m_gammaModified = false;
@@ -2473,7 +2497,7 @@ bool DecodeImageAndAccent(const std::vector<BYTE>& encoded, int& outW, int& outH
 // SMTC Media + Lyrics Monitor Thread (C++/WinRT in MTA — zero UI blocking!)
 // ============================================================================
 std::wstring FriendlyMediaSourceName(const std::wstring& aumid) {
-    if (aumid.empty()) return L"Медиа";
+    if (aumid.empty()) return LText(L"Media", L"Медиа");
     if (wcsstr(aumid.c_str(), L"Spotify") || wcsstr(aumid.c_str(), L"spotify")) return L"Spotify";
     if (wcsstr(aumid.c_str(), L"chrome") || wcsstr(aumid.c_str(), L"Chrome")) return L"Chrome";
     if (wcsstr(aumid.c_str(), L"msedge") || wcsstr(aumid.c_str(), L"Edge")) return L"Edge";
@@ -2610,6 +2634,30 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
     using namespace winrt::Windows::Storage::Streams;
 
     GlobalSystemMediaTransportControlsSessionManager manager{ nullptr };
+    winrt::event_token tokMgrSessions{};
+    winrt::event_token tokMgrCurrent{};
+    GlobalSystemMediaTransportControlsSession trackedSession{ nullptr };
+    winrt::event_token tokSessProps{};
+    winrt::event_token tokSessPlayback{};
+    winrt::event_token tokSessTimeline{};
+
+    auto revokeSessionEvents = [&]() {
+        if (trackedSession) {
+            if (tokSessProps.value != 0)    { try { trackedSession.MediaPropertiesChanged(tokSessProps); } catch (...) {} tokSessProps = {}; }
+            if (tokSessPlayback.value != 0) { try { trackedSession.PlaybackInfoChanged(tokSessPlayback); } catch (...) {} tokSessPlayback = {}; }
+            if (tokSessTimeline.value != 0) { try { trackedSession.TimelinePropertiesChanged(tokSessTimeline); } catch (...) {} tokSessTimeline = {}; }
+            trackedSession = nullptr;
+        }
+    };
+    auto revokeManagerEvents = [&]() {
+        revokeSessionEvents();
+        if (manager) {
+            if (tokMgrSessions.value != 0) { try { manager.SessionsChanged(tokMgrSessions); } catch (...) {} tokMgrSessions = {}; }
+            if (tokMgrCurrent.value != 0)  { try { manager.CurrentSessionChanged(tokMgrCurrent); } catch (...) {} tokMgrCurrent = {}; }
+            manager = nullptr;
+        }
+    };
+
     std::wstring selectedAumid;
     std::wstring lastTitle;
     std::wstring lastArtist;
@@ -2630,16 +2678,21 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
     while (!g_stopRequested.load()) {
         ModSettings cfg = GetSettingsSnapshot();
         if (!cfg.enableMedia) {
-            Sleep(500);
+            g_mediaPlayingActive.store(false);
+            WaitStopMs(1000);
             continue;
         }
 
         try {
             if (!manager) {
                 manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+                if (manager && !g_stopRequested.load()) {
+                    tokMgrSessions = manager.SessionsChanged([](auto const&, auto const&) { WakeMediaThread(); });
+                    tokMgrCurrent  = manager.CurrentSessionChanged([](auto const&, auto const&) { WakeMediaThread(); });
+                }
             }
 
-            if (manager) {
+            if (manager && !g_stopRequested.load()) {
                 auto allSessions = manager.GetSessions();
                 int totalSessions = allSessions ? static_cast<int>(allSessions.Size()) : 0;
                 int switchDelta = g_mediaSessionSwitchDelta.exchange(0);
@@ -2682,7 +2735,17 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                     session = manager.GetCurrentSession();
                 }
 
-                if (session) {
+                if (session != trackedSession) {
+                    revokeSessionEvents();
+                    trackedSession = session;
+                    if (trackedSession) {
+                        tokSessProps    = trackedSession.MediaPropertiesChanged([](auto const&, auto const&) { WakeMediaThread(); });
+                        tokSessPlayback = trackedSession.PlaybackInfoChanged([](auto const&, auto const&) { WakeMediaThread(); });
+                        tokSessTimeline = trackedSession.TimelinePropertiesChanged([](auto const&, auto const&) { WakeMediaThread(); });
+                    }
+                }
+
+                if (session && !g_stopRequested.load()) {
                     // Process any queued user playback command immediately
                     int cmd = g_pendingMediaCmd.exchange(MCMD_NONE);
                     if (cmd == MCMD_PLAY_PAUSE) {
@@ -2700,6 +2763,7 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
 
                     auto pbInfo = session.GetPlaybackInfo();
                     bool playing = (pbInfo && pbInfo.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
+                    g_mediaPlayingActive.store(playing);
 
                     auto tl = session.GetTimelineProperties();
                     double posSec = 0.0, durSec = 0.0;
@@ -2807,16 +2871,9 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                         if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_MEDIA_UPDATED, 1, 0);
 
                         if (cfg.enableLyrics && !title.empty()) {
-                            struct LyrFetchReq { std::wstring t, a; double dur; };
-                            auto* req = new LyrFetchReq{ title, artist, durSec };
-                            HANDLE hLyr = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
-                                auto* r = static_cast<LyrFetchReq*>(p);
-                                FetchLyricsForTrack(r->t, r->a, r->dur);
-                                delete r;
-                                return 0;
-                            }, req, 0, nullptr);
-                            if (hLyr) CloseHandle(hLyr);
-                            else delete req;
+                            EnqueueBgTask([title, artist, durSec]() {
+                                FetchLyricsForTrack(title, artist, durSec);
+                            });
                         }
                     } else {
                         if (stateChanged) {
@@ -2844,16 +2901,9 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
 
                             // If YouTube/browser hadn't reported real video duration yet on track switch, re-match lyrics now!
                             if (durJustArrived && cfg.enableLyrics && !title.empty()) {
-                                struct LyrFetchReq { std::wstring t, a; double dur; };
-                                auto* req = new LyrFetchReq{ title, artist, durSec };
-                                HANDLE hLyr = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
-                                    auto* r = static_cast<LyrFetchReq*>(p);
-                                    FetchLyricsForTrack(r->t, r->a, r->dur);
-                                    delete r;
-                                    return 0;
-                                }, req, 0, nullptr);
-                                if (hLyr) CloseHandle(hLyr);
-                                else delete req;
+                                EnqueueBgTask([title, artist, durSec]() {
+                                    FetchLyricsForTrack(title, artist, durSec);
+                                });
                             }
                         }
 
@@ -2889,22 +2939,16 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                             }
                         }
 
-                        // If browser still hasn't delivered real cover art after 1.1s, fetch song cover via iTunes API!
-                        if (!hasRealSmtcArt && !webArtFallbackStarted && !title.empty() && (nowTick - trackStartTick >= 1100)) {
+                        // If browser still hasn't delivered real cover art after 1.1s, optionally fetch song cover via iTunes API
+                        if (cfg.enableCoverArtFallback && !hasRealSmtcArt && !webArtFallbackStarted && !title.empty() && (nowTick - trackStartTick >= 1100)) {
                             webArtFallbackStarted = true;
-                            struct ArtReq { std::wstring t, a; };
-                            auto* req = new ArtReq{ title, artist };
-                            HANDLE hArt = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
-                                auto* r = static_cast<ArtReq*>(p);
-                                FetchCoverArtFallback(r->t, r->a);
-                                delete r;
-                                return 0;
-                            }, req, 0, nullptr);
-                            if (hArt) CloseHandle(hArt);
-                            else delete req;
+                            EnqueueBgTask([title, artist]() {
+                                FetchCoverArtFallback(title, artist);
+                            });
                         }
                     }
                 } else {
+                    g_mediaPlayingActive.store(false);
                     if (!lastTitle.empty()) {
                         lastTitle.clear();
                         lastArtist.clear();
@@ -2933,12 +2977,23 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                 }
             }
         } catch (...) {
-            manager = nullptr;
+            revokeManagerEvents();
         }
 
-        Sleep(200);
+        if (g_stopRequested.load()) break;
+        DWORD nowW = GetTickCount();
+        DWORD waitMs = (!lastTitle.empty() && !hasRealSmtcArt && (nowW - trackStartTick < 5000)) ? 450
+                     : (lastPlaying ? 1200 : 3500);
+        if (g_mediaWakeEvent && g_stopEvent) {
+            HANDLE waits[2] = { g_mediaWakeEvent, g_stopEvent };
+            WaitForMultipleObjects(2, waits, FALSE, waitMs);
+        } else {
+            WaitStopMs(waitMs);
+        }
     }
 
+    revokeManagerEvents();
+    g_mediaPlayingActive.store(false);
     winrt::uninit_apartment();
     return 0;
 }
@@ -2953,8 +3008,13 @@ DWORD WINAPI AudioLoopbackThreadProc(LPVOID) {
     while (!g_stopRequested.load()) {
         g_loopbackReinitRequested.store(false);
         ModSettings cfg = GetSettingsSnapshot();
-        if (!cfg.enableMedia) {
-            Sleep(400);
+        if (!cfg.enableMedia || !g_mediaPlayingActive.load()) {
+            {
+                std::lock_guard<std::mutex> lock(g_spectrumMutex);
+                for (int b = 0; b < 8; ++b) g_audioBands[b] = 0.0f;
+                g_audioActive = false;
+            }
+            WaitStopMs(350);
             continue;
         }
 
@@ -2983,7 +3043,7 @@ DWORD WINAPI AudioLoopbackThreadProc(LPVOID) {
 
         if (!ok) {
             if (wf) CoTaskMemFree(wf);
-            Sleep(1000);
+            WaitStopMs(1000);
             continue;
         }
 
@@ -3003,8 +3063,8 @@ DWORD WINAPI AudioLoopbackThreadProc(LPVOID) {
         std::vector<float> monoBuf;
         monoBuf.reserve(512);
 
-        while (!g_stopRequested.load() && !g_loopbackReinitRequested.load()) {
-            Sleep(18);
+        while (!g_stopRequested.load() && !g_loopbackReinitRequested.load() && g_mediaPlayingActive.load()) {
+            if (WaitStopMs(24)) break;
             UINT32 packetLen = 0;
             if (FAILED(capture->GetNextPacketSize(&packetLen))) break;
 
@@ -3080,17 +3140,17 @@ DWORD WINAPI AudioLoopbackThreadProc(LPVOID) {
 // Live Weather Thread (Open-Meteo / Yandex Weather v3+v2 / wttr.in)
 // ============================================================================
 std::wstring WmoCodeToRussian(int code) {
-    if (code == 0) return L"Ясно";
-    if (code == 1 || code == 2) return L"Малооблачно";
-    if (code == 3) return L"Пасмурно";
-    if (code == 45 || code == 48) return L"Туман";
-    if (code >= 51 && code <= 57) return L"Морось";
-    if (code >= 61 && code <= 67) return L"Дождь";
-    if (code >= 71 && code <= 77) return L"Снег";
-    if (code >= 80 && code <= 82) return L"Ливень";
-    if (code >= 85 && code <= 86) return L"Снегопад";
-    if (code >= 95) return L"Гроза";
-    return L"Облачно";
+    if (code == 0) return LText(L"Clear", L"Ясно");
+    if (code == 1 || code == 2) return LText(L"Partly cloudy", L"Малооблачно");
+    if (code == 3) return LText(L"Overcast", L"Пасмурно");
+    if (code == 45 || code == 48) return LText(L"Fog", L"Туман");
+    if (code >= 51 && code <= 57) return LText(L"Drizzle", L"Морось");
+    if (code >= 61 && code <= 67) return LText(L"Rain", L"Дождь");
+    if (code >= 71 && code <= 77) return LText(L"Snow", L"Снег");
+    if (code >= 80 && code <= 82) return LText(L"Showers", L"Ливень");
+    if (code >= 85 && code <= 86) return LText(L"Snowfall", L"Снегопад");
+    if (code >= 95) return LText(L"Thunderstorm", L"Гроза");
+    return LText(L"Cloudy", L"Облачно");
 }
 
 std::string FormatCoordDot(double v) {
@@ -3112,25 +3172,25 @@ void MapYandexCondition(const std::string& raw, int& outWmo, std::wstring& outRu
         else s.push_back(static_cast<char>(c));
     }
 
-    if (s == "clear") { outWmo = 0; outRu = L"Ясно"; return; }
-    if (s == "partly-cloudy") { outWmo = 1; outRu = L"Малооблачно"; return; }
-    if (s == "cloudy") { outWmo = 2; outRu = L"Облачно с прояснениями"; return; }
-    if (s == "overcast") { outWmo = 3; outRu = L"Пасмурно"; return; }
-    if (s == "drizzle") { outWmo = 51; outRu = L"Морось"; return; }
-    if (s == "light-rain") { outWmo = 53; outRu = L"Небольшой дождь"; return; }
-    if (s == "rain" || s == "moderate-rain") { outWmo = 61; outRu = L"Дождь"; return; }
-    if (s == "heavy-rain" || s == "continuous-heavy-rain") { outWmo = 65; outRu = L"Сильный дождь"; return; }
-    if (s == "showers") { outWmo = 80; outRu = L"Ливень"; return; }
-    if (s == "wet-snow" || s == "sleet") { outWmo = 67; outRu = L"Дождь со снегом"; return; }
-    if (s == "light-snow") { outWmo = 71; outRu = L"Небольшой снег"; return; }
-    if (s == "snow") { outWmo = 73; outRu = L"Снег"; return; }
-    if (s == "snow-showers" || s == "snowfall") { outWmo = 85; outRu = L"Снегопад"; return; }
-    if (s == "hail") { outWmo = 96; outRu = L"Град"; return; }
-    if (s == "thunderstorm") { outWmo = 95; outRu = L"Гроза"; return; }
-    if (s == "thunderstorm-with-rain") { outWmo = 95; outRu = L"Дождь с грозой"; return; }
-    if (s == "thunderstorm-with-hail") { outWmo = 99; outRu = L"Гроза с градом"; return; }
+    if (s == "clear") { outWmo = 0; outRu = LText(L"Clear", L"Ясно"); return; }
+    if (s == "partly-cloudy") { outWmo = 1; outRu = LText(L"Partly cloudy", L"Малооблачно"); return; }
+    if (s == "cloudy") { outWmo = 2; outRu = LText(L"Mostly cloudy", L"Облачно с прояснениями"); return; }
+    if (s == "overcast") { outWmo = 3; outRu = LText(L"Overcast", L"Пасмурно"); return; }
+    if (s == "drizzle") { outWmo = 51; outRu = LText(L"Drizzle", L"Морось"); return; }
+    if (s == "light-rain") { outWmo = 53; outRu = LText(L"Light rain", L"Небольшой дождь"); return; }
+    if (s == "rain" || s == "moderate-rain") { outWmo = 61; outRu = LText(L"Rain", L"Дождь"); return; }
+    if (s == "heavy-rain" || s == "continuous-heavy-rain") { outWmo = 65; outRu = LText(L"Heavy rain", L"Сильный дождь"); return; }
+    if (s == "showers") { outWmo = 80; outRu = LText(L"Showers", L"Ливень"); return; }
+    if (s == "wet-snow" || s == "sleet") { outWmo = 67; outRu = LText(L"Sleet", L"Дождь со снегом"); return; }
+    if (s == "light-snow") { outWmo = 71; outRu = LText(L"Light snow", L"Небольшой снег"); return; }
+    if (s == "snow") { outWmo = 73; outRu = LText(L"Snow", L"Снег"); return; }
+    if (s == "snow-showers" || s == "snowfall") { outWmo = 85; outRu = LText(L"Snowfall", L"Снегопад"); return; }
+    if (s == "hail") { outWmo = 96; outRu = LText(L"Hail", L"Град"); return; }
+    if (s == "thunderstorm") { outWmo = 95; outRu = LText(L"Thunderstorm", L"Гроза"); return; }
+    if (s == "thunderstorm-with-rain") { outWmo = 95; outRu = LText(L"Storm & rain", L"Дождь с грозой"); return; }
+    if (s == "thunderstorm-with-hail") { outWmo = 99; outRu = LText(L"Storm & hail", L"Гроза с градом"); return; }
     outWmo = 2;
-    outRu = L"Облачно";
+    outRu = LText(L"Cloudy", L"Облачно");
 }
 
 int WwoCodeToWmo(int wwo) {
@@ -3179,9 +3239,10 @@ int ParseHourFromIsoOrEpoch(const std::string& json, size_t startPos, size_t end
 }
 
 std::wstring WindDegToRussian(double deg) {
-    static constexpr const wchar_t* kDirs[8] = { L"С", L"СВ", L"В", L"ЮВ", L"Ю", L"ЮЗ", L"З", L"СЗ" };
+    static constexpr const wchar_t* kDirsEn[8] = { L"N", L"NE", L"E", L"SE", L"S", L"SW", L"W", L"NW" };
+    static constexpr const wchar_t* kDirsRu[8] = { L"С", L"СВ", L"В", L"ЮВ", L"Ю", L"ЮЗ", L"З", L"СЗ" };
     int idx = static_cast<int>(floor((fmod(deg, 360.0) + 360.0 + 22.5) / 45.0)) % 8;
-    return kDirs[idx];
+    return (IsRussianUi() ? kDirsRu : kDirsEn)[idx];
 }
 
 std::wstring YandexWindDirToRussian(const std::string& raw) {
@@ -3191,15 +3252,15 @@ std::wstring YandexWindDirToRussian(const std::string& raw) {
         else if (c == '_' || c == '-') continue;
         else s.push_back(static_cast<char>(c));
     }
-    if (s == "n" || s == "north") return L"С";
-    if (s == "ne" || s == "northeast") return L"СВ";
-    if (s == "e" || s == "east") return L"В";
-    if (s == "se" || s == "southeast") return L"ЮВ";
-    if (s == "s" || s == "south") return L"Ю";
-    if (s == "sw" || s == "southwest") return L"ЮЗ";
-    if (s == "w" || s == "west") return L"З";
-    if (s == "nw" || s == "northwest") return L"СЗ";
-    if (s == "c" || s == "calm") return L"Штиль";
+    if (s == "n" || s == "north") return LText(L"N", L"С");
+    if (s == "ne" || s == "northeast") return LText(L"NE", L"СВ");
+    if (s == "e" || s == "east") return LText(L"E", L"В");
+    if (s == "se" || s == "southeast") return LText(L"SE", L"ЮВ");
+    if (s == "s" || s == "south") return LText(L"S", L"Ю");
+    if (s == "sw" || s == "southwest") return LText(L"SW", L"ЮЗ");
+    if (s == "w" || s == "west") return LText(L"W", L"З");
+    if (s == "nw" || s == "northwest") return LText(L"NW", L"СЗ");
+    if (s == "c" || s == "calm") return LText(L"Calm", L"Штиль");
     return L"";
 }
 
@@ -3222,13 +3283,14 @@ std::wstring ExtractHhMm(const std::string& isoOrClock) {
 }
 
 std::wstring DayLabelFromOffset(int dayOffset) {
-    if (dayOffset == 0) return L"Сегодня";
-    if (dayOffset == 1) return L"Завтра";
-    static constexpr const wchar_t* kDays[7] = { L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб" };
+    if (dayOffset == 0) return LText(L"Today", L"Сегодня");
+    if (dayOffset == 1) return LText(L"Tomorrow", L"Завтра");
+    static constexpr const wchar_t* kDaysEn[7] = { L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat" };
+    static constexpr const wchar_t* kDaysRu[7] = { L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб" };
     SYSTEMTIME st = {};
     GetLocalTime(&st);
     int dow = (static_cast<int>(st.wDayOfWeek) + dayOffset) % 7;
-    return kDays[dow];
+    return (IsRussianUi() ? kDaysRu : kDaysEn)[dow];
 }
 
 bool FetchWeatherOpenMeteo(double lat, double lon, const std::wstring& city, WeatherSnapshot& ws) {
@@ -3325,7 +3387,7 @@ bool FetchWeatherOpenMeteo(double lat, double lon, const std::wstring& city, Wea
 bool FetchWeatherYandex(double lat, double lon, const std::wstring& city, const std::wstring& apiKey,
                         WeatherSnapshot& ws, std::wstring& outErr) {
     if (apiKey.empty()) {
-        outErr = L"Укажите API-ключ Яндекс Погоды\nв настройках мода Windhawk\n(developer.tech.yandex.ru)";
+        outErr = LText(L"Enter your Yandex Weather API key\nin Windhawk mod settings\n(developer.tech.yandex.ru)", L"Укажите API-ключ Яндекс Погоды\nв настройках мода Windhawk\n(developer.tech.yandex.ru)");
         return false;
     }
 
@@ -3352,7 +3414,7 @@ bool FetchWeatherYandex(double lat, double lon, const std::wstring& city, const 
         if (JsonExtractDouble(resp, "temperature", temp, nowPos)) {
             ws = WeatherSnapshot{};
             ws.valid = true;
-            ws.providerName = L"Яндекс Погода";
+            ws.providerName = LText(L"Yandex Weather", L"Яндекс Погода");
             ws.city = city;
             ws.tempC = temp;
             ws.feelsLikeC = temp;
@@ -3444,7 +3506,7 @@ bool FetchWeatherYandex(double lat, double lon, const std::wstring& city, const 
         if (JsonExtractDouble(v2Resp, "temp", temp, factPos)) {
             ws = WeatherSnapshot{};
             ws.valid = true;
-            ws.providerName = L"Яндекс Погода";
+            ws.providerName = LText(L"Yandex Weather", L"Яндекс Погода");
             ws.city = city;
             ws.tempC = temp;
             ws.feelsLikeC = temp;
@@ -3525,11 +3587,11 @@ bool FetchWeatherYandex(double lat, double lon, const std::wstring& city, const 
 
     DWORD code = (status != 0) ? status : v2Status;
     if (code == 401 || code == 403) {
-        outErr = L"Яндекс Погода: неверный API-ключ\n(HTTP " + std::to_wstring(code) + L"). Проверьте ключ в Windhawk";
+        outErr = LText(L"Yandex Weather: invalid API key\n(HTTP ", L"Яндекс Погода: неверный API-ключ\n(HTTP ") + std::to_wstring(code) + LText(L"). Check your key in Windhawk", L"). Проверьте ключ в Windhawk");
     } else if (code != 0) {
-        outErr = L"Ошибка Яндекс Погоды (HTTP " + std::to_wstring(code) + L")\nПопробуйте обновить или сменить провайдер";
+        outErr = LText(L"Yandex Weather error (HTTP ", L"Ошибка Яндекс Погоды (HTTP ") + std::to_wstring(code) + LText(L")\nTry refreshing or switching provider", L")\nПопробуйте обновить или сменить провайдер");
     } else {
-        outErr = L"Нет ответа от api.weather.yandex.ru\nПроверьте подключение к интернету";
+        outErr = LText(L"No response from api.weather.yandex.ru\nCheck your internet connection", L"Нет ответа от api.weather.yandex.ru\nПроверьте подключение к интернету");
     }
     return false;
 }
@@ -3656,8 +3718,9 @@ bool FetchWeatherWttr(double lat, double lon, const std::wstring& city, WeatherS
 }
 
 DWORD WINAPI WeatherThreadProc(LPVOID) {
-    double lat = 55.7558, lon = 37.6173;
-    std::wstring city = L"Москва";
+    double lat = IsRussianUi() ? 55.7558 : 51.5072;
+    double lon = IsRussianUi() ? 37.6173 : -0.1276;
+    std::wstring city = LText(L"London", L"Москва");
     bool geoDone = false;
     std::wstring lastCustomCity;
     int lastProviderInt = -1;
@@ -3691,7 +3754,8 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
 
             if (!geoDone) {
                 if (!effectiveCity.empty()) {
-                    std::wstring gPath = L"/v1/search?name=" + UrlEncodeWide(effectiveCity) + L"&count=1&language=ru&format=json";
+                    std::wstring gPath = std::wstring(L"/v1/search?name=") + UrlEncodeWide(effectiveCity) +
+                                         (IsRussianUi() ? L"&count=1&language=ru&format=json" : L"&count=1&language=en&format=json");
                     std::string gJson = HttpGetUtf8(L"geocoding-api.open-meteo.com", gPath.c_str());
                     size_t resPos = gJson.find("\"results\"");
                     if (resPos != std::string::npos) {
@@ -3727,10 +3791,10 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
                 ok = FetchWeatherYandex(lat, lon, city, cfg.yandexWeatherApiKey, ws, errMsg);
             } else if (activeProv == WeatherProvider::Wttr) {
                 ok = FetchWeatherWttr(lat, lon, city, ws);
-                if (!ok) errMsg = L"Нет ответа от wttr.in\nНажмите «Обновить» или смените провайдер";
+                if (!ok) errMsg = LText(L"No response from wttr.in\nClick Refresh or switch provider", L"Нет ответа от wttr.in\nНажмите «Обновить» или смените провайдер");
             } else {
                 ok = FetchWeatherOpenMeteo(lat, lon, city, ws);
-                if (!ok) errMsg = L"Нет ответа от Open-Meteo\nНажмите «Обновить» или проверьте сеть";
+                if (!ok) errMsg = LText(L"No response from Open-Meteo\nClick Refresh or check network", L"Нет ответа от Open-Meteo\nНажмите «Обновить» или проверьте сеть");
             }
 
             if (!ok) {
@@ -3749,7 +3813,12 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
             if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_WEATHER_UPDATED, 0, 0);
         }
 
-        Sleep(500);
+        if (g_weatherWakeEvent && g_stopEvent) {
+            HANDLE waits[2] = { g_weatherWakeEvent, g_stopEvent };
+            WaitForMultipleObjects(2, waits, FALSE, 10000);
+        } else {
+            WaitStopMs(1000);
+        }
     }
     return 0;
 }
@@ -3820,7 +3889,6 @@ std::vector<BluetoothDeviceSnapshot> ScanBluetoothDevices() {
     std::vector<BluetoothDeviceSnapshot> result;
     using GetDevPropFn = BOOL(WINAPI*)(HDEVINFO, PSP_DEVINFO_DATA, const LocalDevPropKey*, ULONG*, PBYTE, DWORD, PDWORD, DWORD);
     HMODULE hSetup = GetModuleHandleW(L"setupapi.dll");
-    if (!hSetup) hSetup = LoadLibraryW(L"setupapi.dll");
     auto fnGetProp = hSetup ? reinterpret_cast<GetDevPropFn>(GetProcAddress(hSetup, "SetupDiGetDevicePropertyW")) : nullptr;
 
     HDEVINFO hInfo = SetupDiGetClassDevsW(&kGuidDevClassBluetooth, nullptr, nullptr, DIGCF_PRESENT);
@@ -3877,7 +3945,7 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
     int lastBrightness = 100, initB = 100;
     BrightnessMode bMode = brightness.Detect(initB);
     bool brightSupported = (bMode != BrightnessMode::None);
-    bool isLaptop = (bMode == BrightnessMode::LaptopIoctl || bMode == BrightnessMode::PowerScheme);
+    bool isLaptop = (bMode == BrightnessMode::LaptopIoctl);
     if (brightSupported) lastBrightness = initB;
 
     {
@@ -3901,14 +3969,14 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
     FILETIME prevIdle = {}, prevKernel = {}, prevUser = {};
     GetSystemTimes(&prevIdle, &prevKernel, &prevUser);
 
-    // Dynamic iphlpapi.dll loader for live Network Speed & VPN detection (zero extra linker flags)
+    // Dynamic iphlpapi.dll loader for live Network Speed
     using GetIfTableFn = DWORD(WINAPI*)(PMIB_IFTABLE, PULONG, BOOL);
-    HMODULE hIphlp = LoadLibraryW(L"iphlpapi.dll");
+    HMODULE hIphlp = LoadLibraryExW(L"iphlpapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     auto fnGetIfTable = hIphlp ? reinterpret_cast<GetIfTableFn>(GetProcAddress(hIphlp, "GetIfTable")) : nullptr;
     std::unordered_map<DWORD, std::pair<DWORD, DWORD>> prevIfOctets;
     bool prevNetValid = false;
 
-    // Dynamic NVML loader for live NVIDIA GPU telemetry (zero extra linker flags)
+    // Dynamic NVML loader for live NVIDIA GPU telemetry (64-bit only; absolute system paths only)
     struct NvmlUtil { unsigned int gpu; unsigned int memory; };
     struct NvmlMem  { unsigned long long total; unsigned long long free; unsigned long long used; };
     using NvmlInitFn    = int(*)(void);
@@ -3920,12 +3988,18 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
     using NvmlTempFn    = int(*)(void*, unsigned int, unsigned int*);
     using NvmlPowerFn   = int(*)(void*, unsigned int*);
 
-    HMODULE hNvml = LoadLibraryW(L"nvml.dll");
-    if (!hNvml) {
+    HMODULE hNvml = nullptr;
+#ifdef _WIN64
+    {
         wchar_t nvPath[MAX_PATH] = {};
-        ExpandEnvironmentStringsW(L"%ProgramFiles%\\NVIDIA Corporation\\NVSMI\\nvml.dll", nvPath, MAX_PATH);
-        hNvml = LoadLibraryW(nvPath);
+        if (ExpandEnvironmentStringsW(L"%SystemRoot%\\System32\\nvml.dll", nvPath, MAX_PATH) > 0) {
+            hNvml = LoadLibraryExW(nvPath, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        }
+        if (!hNvml && ExpandEnvironmentStringsW(L"%ProgramW6432%\\NVIDIA Corporation\\NVSMI\\nvml.dll", nvPath, MAX_PATH) > 0) {
+            hNvml = LoadLibraryExW(nvPath, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        }
     }
+#endif
     void* nvDev = nullptr;
     NvmlShutFn fnNvShut = nullptr;
     NvmlUtilFn fnNvUtil = nullptr;
@@ -3961,12 +4035,18 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
         }
     }
     DWORD tickDisks = 0;
+    DWORD lastDriveMask = 0;
+    uint32_t cachedUsbBusMask = 0;
     std::vector<DiskDriveInfo> cachedDisks;
 
-    // Downloads folder path (%USERPROFILE%\Downloads)
-    wchar_t dlDirBuf[MAX_PATH] = {};
-    ExpandEnvironmentStringsW(L"%USERPROFILE%\\Downloads", dlDirBuf, MAX_PATH);
-    std::wstring dlDir(dlDirBuf);
+    // Downloads folder watcher using KnownFolderPath + FindFirstChangeNotificationW (event-driven!)
+    std::wstring dlDir = GetKnownFolderPathSafe(kFolderIdDownloads, L"%USERPROFILE%\\Downloads");
+    HANDLE hDlChange = INVALID_HANDLE_VALUE;
+    if (!dlDir.empty()) {
+        hDlChange = FindFirstChangeNotificationW(
+            dlDir.c_str(), FALSE,
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE);
+    }
     bool wasDlActive = false;
     uint64_t prevDlBytes = 0;
     std::wstring prevDlFile;
@@ -3974,7 +4054,7 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
     bool knownDlInit = false;
 
     DWORD tickBright = GetTickCount();
-    DWORD tickPrivacy = GetTickCount() - 900;
+    DWORD tickPrivacy = GetTickCount() - 1900;
     DWORD tickBt = GetTickCount();
     DWORD tickPerf = GetTickCount();
     DWORD tickBat = GetTickCount();
@@ -4032,7 +4112,7 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
             if (scr != lastScroll) { lastScroll = scr; notifyLock(L"Scroll Lock", scr); }
         }
 
-        if (cfg.enableBrightnessHud && brightSupported && isLaptop && (now - tickBright >= 260)) {
+        if (cfg.enableBrightnessHud && brightSupported && isLaptop && (now - tickBright >= 500)) {
             tickBright = now;
             int curB = 0;
             if (brightness.QueryCurrent(curB) && curB != lastBrightness) {
@@ -4045,7 +4125,7 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
             }
         }
 
-        if (cfg.enablePrivacyIndicators && (now - tickPrivacy >= 1000)) {
+        if (cfg.enablePrivacyIndicators && (now - tickPrivacy >= 2000)) {
             tickPrivacy = now;
             std::wstring mApp, cApp;
             bool mAct = QueryCapabilityActive(L"microphone", mApp);
@@ -4062,8 +4142,8 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
         }
 
         bool btForced = g_btRescanRequested.exchange(false);
-        if (cfg.enableBluetoothHud && (btForced || (now - tickBt >= 2600))) {
-            if (btForced) Sleep(450);
+        if (cfg.enableBluetoothHud && (btForced || (now - tickBt >= 6000))) {
+            if (btForced && WaitStopMs(450)) break;
             tickBt = GetTickCount();
             auto devs = ScanBluetoothDevices();
             std::wstring cName; bool cConn = false; int cBat = -1; bool found = false;
@@ -4139,16 +4219,25 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
                 }
             }
 
-            // Browser Downloads folder watcher (.crdownload / .part / .opdownload)
-            bool dlAct = false;
-            std::wstring dlName;
-            uint64_t dlSz = 0;
+            // Event-driven Browser Downloads watcher (only enumerates on directory change or active transfer!)
+            bool dlAct = wasDlActive;
+            std::wstring dlName = prevDlFile;
+            uint64_t dlSz = prevDlBytes;
             double dlSpd = 0.0;
             bool dlJustFinished = false;
             std::wstring doneName, donePath;
             uint64_t doneSz = 0;
 
-            if (!dlDir.empty()) {
+            bool dlChanged = false;
+            if (hDlChange != INVALID_HANDLE_VALUE && WaitForSingleObject(hDlChange, 0) == WAIT_OBJECT_0) {
+                dlChanged = true;
+                while (FindNextChangeNotification(hDlChange) && WaitForSingleObject(hDlChange, 0) == WAIT_OBJECT_0) {}
+            }
+
+            if (!dlDir.empty() && (!knownDlInit || dlChanged || wasDlActive)) {
+                dlAct = false;
+                dlName.clear();
+                dlSz = 0;
                 WIN32_FIND_DATAW fd = {};
                 HANDLE hFind = FindFirstFileW((dlDir + L"\\*").c_str(), &fd);
                 if (hFind != INVALID_HANDLE_VALUE) {
@@ -4242,9 +4331,11 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
                 }
             }
 
-            // Logical Disks refresh every 3 seconds (or immediately on USB arrival/removal)
+            // Logical Disks: event-driven via WM_DEVICECHANGE / drive bitmask change, or every 15s for free space
             bool diskForced = g_diskRescanRequested.exchange(false);
-            if (tickDisks == 0 || diskForced || (now - tickDisks >= 3000)) {
+            DWORD curMask = GetLogicalDrives();
+            bool maskChanged = (curMask != lastDriveMask);
+            if (tickDisks == 0 || diskForced || maskChanged || (now - tickDisks >= 15000)) {
                 tickDisks = now;
                 cachedDisks.clear();
                 auto isDriveUsbBus = [](wchar_t letter) -> bool {
@@ -4258,16 +4349,27 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
                     bool isUsb = false;
                     constexpr DWORD kIoctlStorageQueryProperty = 0x002D1400;
                     if (DeviceIoControl(h, kIoctlStorageQueryProperty, &q, sizeof(q), outBuf, sizeof(outBuf), &br, nullptr) && br >= 32) {
-                        // STORAGE_DEVICE_DESCRIPTOR::BusType is at byte offset 28 (DWORD); BusTypeUsb == 7
                         DWORD busType = *reinterpret_cast<const DWORD*>(outBuf + 28);
                         if (busType == 7) isUsb = true;
                     }
                     CloseHandle(h);
                     return isUsb;
                 };
-                DWORD mask = GetLogicalDrives();
+                if (maskChanged || diskForced) {
+                    cachedUsbBusMask = 0;
+                    for (int d = 0; d < 26; ++d) {
+                        if (!(curMask & (1u << d))) continue;
+                        wchar_t letter = static_cast<wchar_t>(L'A' + d);
+                        wchar_t root[4] = { letter, L':', L'\\', L'\0' };
+                        UINT dt = GetDriveTypeW(root);
+                        if (dt == DRIVE_REMOVABLE || (dt == DRIVE_FIXED && isDriveUsbBus(letter))) {
+                            cachedUsbBusMask |= (1u << d);
+                        }
+                    }
+                    lastDriveMask = curMask;
+                }
                 for (int d = 0; d < 26 && cachedDisks.size() < 8; ++d) {
-                    if (!(mask & (1u << d))) continue;
+                    if (!(curMask & (1u << d))) continue;
                     wchar_t letter = static_cast<wchar_t>(L'A' + d);
                     wchar_t root[4] = { letter, L':', L'\\', L'\0' };
                     UINT dt = GetDriveTypeW(root);
@@ -4277,10 +4379,10 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
                     wchar_t lbl[64] = {}, fs[32] = {};
                     GetVolumeInformationW(root, lbl, 64, nullptr, nullptr, nullptr, fs, 32);
                     constexpr double kGb = 1024.0 * 1024.0 * 1024.0;
-                    bool usbBus = (dt == DRIVE_REMOVABLE) || isDriveUsbBus(letter);
+                    bool usbBus = (cachedUsbBusMask & (1u << d)) != 0;
                     DiskDriveInfo di;
                     di.letter = letter;
-                    di.label = lbl[0] ? lbl : (usbBus ? L"USB-диск" : L"Локальный");
+                    di.label = lbl[0] ? lbl : (usbBus ? LText(L"USB Drive", L"USB-диск") : LText(L"Local Disk", L"Локальный"));
                     di.fsName = fs;
                     di.totalGb = static_cast<double>(tot.QuadPart) / kGb;
                     di.freeGb  = static_cast<double>(fr.QuadPart) / kGb;
@@ -4327,8 +4429,14 @@ DWORD WINAPI SystemMonitorThreadProc(LPVOID) {
         }
 
         initDone = true;
-        Sleep(70);
+        if (g_sysWakeEvent && g_stopEvent) {
+            HANDLE waits[2] = { g_sysWakeEvent, g_stopEvent };
+            WaitForMultipleObjects(2, waits, FALSE, 150);
+        } else {
+            WaitStopMs(150);
+        }
     }
+    if (hDlChange != INVALID_HANDLE_VALUE) FindCloseChangeNotification(hDlChange);
     if (nvDev && fnNvShut) fnNvShut();
     if (hNvml) FreeLibrary(hNvml);
     if (hIphlp) FreeLibrary(hIphlp);
@@ -4350,13 +4458,48 @@ static BOOL CALLBACK EnumToastWindowProc(HWND hwnd, LPARAM lp) {
 
     wchar_t title[128] = {};
     if (GetWindowTextW(hwnd, title, 128) <= 0) return TRUE;
-    if (wcsstr(title, L"уведомлени") != nullptr || wcsstr(title, L"Уведомлени") != nullptr ||
-        wcsstr(title, L"Notification") != nullptr || wcsstr(title, L"notification") != nullptr) {
-        auto* ctx = reinterpret_cast<ToastEnumCtx*>(lp);
-        ctx->found = hwnd;
-        return FALSE;
+    // Explicitly exclude Notification Center / Action Center panels!
+    if (wcsstr(title, L"Center") != nullptr || wcsstr(title, L"center") != nullptr ||
+        wcsstr(title, L"Центр") != nullptr || wcsstr(title, L"центр") != nullptr) {
+        return TRUE;
     }
-    return TRUE;
+    if (wcsstr(title, L"уведомлени") == nullptr && wcsstr(title, L"Уведомлени") == nullptr &&
+        wcsstr(title, L"Notification") == nullptr && wcsstr(title, L"notification") == nullptr) {
+        return TRUE;
+    }
+
+    // Restrict to compact toast banner geometry (excludes tall Notification Center sidebars)
+    RECT rc = {};
+    if (!GetWindowRect(hwnd, &rc)) return TRUE;
+    int ww = rc.right - rc.left;
+    int wh = rc.bottom - rc.top;
+    HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    int monH = 1080;
+    if (hMon && GetMonitorInfoW(hMon, &mi)) monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
+    if (ww < 180 || ww > 900 || wh < 40 || wh > 520 || wh > (monH * 45) / 100) return TRUE;
+
+    // Verify owner process is ShellExperienceHost.exe (Windows toast host)
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid == 0) return TRUE;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return TRUE;
+    wchar_t imgPath[MAX_PATH] = {};
+    DWORD sz = MAX_PATH;
+    bool isShellHost = false;
+    if (QueryFullProcessImageNameW(hProc, 0, imgPath, &sz) && sz > 0) {
+        const wchar_t* base = wcsrchr(imgPath, L'\\');
+        base = base ? (base + 1) : imgPath;
+        isShellHost = (_wcsicmp(base, L"ShellExperienceHost.exe") == 0);
+    }
+    CloseHandle(hProc);
+    if (!isShellHost) return TRUE;
+
+    auto* ctx = reinterpret_cast<ToastEnumCtx*>(lp);
+    ctx->found = hwnd;
+    return FALSE;
 }
 
 static bool ExtractIconToPbgra(HICON hIcon, int size, std::vector<BYTE>& outPx, int& outW, int& outH) {
@@ -4618,7 +4761,7 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
     while (!g_stopRequested.load()) {
         ModSettings cfg = GetSettingsSnapshot();
         if (!cfg.enableNotifications || !uia) {
-            Sleep(500);
+            WaitStopMs(1000);
             continue;
         }
 
@@ -4662,7 +4805,7 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
                                 ttl = texts[1];
                                 bdy = texts[2];
                             } else if (texts.size() == 2) {
-                                app = L"Уведомление";
+                                app = LText(L"Notification", L"Уведомление");
                                 ttl = texts[0];
                                 bdy = texts[1];
                             } else {
@@ -4689,11 +4832,11 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
                                 if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_NOTIFICATION, 0, 0);
                             }
 
-                            // Hide Windows corner toast banner so notifications appear only in Dynamic Island!
+                            // Optional: hide Windows corner toast banner (off by default; configurable in Windhawk settings)
                             if (g_hideWinToasts.load()) {
                                 ShowWindowAsync(ctx.found, SW_HIDE);
                                 // Also try official UIA Dismiss/Close button if window remains visible
-                                Sleep(20);
+                                if (WaitStopMs(20)) break;
                                 if (IsWindowVisible(ctx.found)) {
                                     VARIANT vtBtn;
                                     VariantInit(&vtBtn);
@@ -4739,7 +4882,7 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
             }
         }
 
-        Sleep(g_hideWinToasts.load() ? 100 : 350);
+        WaitStopMs(g_hideWinToasts.load() ? 250 : 500);
     }
 
     uia.Reset();
@@ -4759,16 +4902,6 @@ struct VeilBridgeConfig {
     std::wstring exePath;
     std::wstring version;
 };
-
-static void EnsureVeilWindhawkFlagFile() {
-    wchar_t dirBuf[MAX_PATH] = {};
-    if (ExpandEnvironmentStringsW(L"%LocalAppData%\\Veil.Windows", dirBuf, MAX_PATH) == 0) return;
-    CreateDirectoryW(dirBuf, nullptr);
-    std::wstring flagPath = std::wstring(dirBuf) + L"\\windhawk_client.flag";
-    HANDLE h = CreateFileW(flagPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-}
 
 static VeilBridgeConfig ReadVeilBridgeFile() {
     VeilBridgeConfig cfg;
@@ -4986,9 +5119,7 @@ static void EnqueueVeilCmd(const wchar_t* path, const std::string& jsonBody, boo
 }
 
 DWORD WINAPI VeilMonitorThreadProc(LPVOID) {
-    EnsureVeilWindhawkFlagFile();
-
-    VeilBridgeConfig bridge = ReadVeilBridgeFile();
+    VeilBridgeConfig bridge;
     int lastCatalogRev = -1;
     bool prevConnected = false;
     bool prevConnInit = false;
@@ -5013,6 +5144,27 @@ DWORD WINAPI VeilMonitorThreadProc(LPVOID) {
     syncBridgeIntoSnapshot(false);
 
     while (!g_stopRequested.load()) {
+        ModSettings modCfg = GetSettingsSnapshot();
+        if (!modCfg.enableVeilIntegration) {
+            {
+                std::lock_guard<std::mutex> lk(g_veilCmdMutex);
+                g_veilCmdQueue.clear();
+            }
+            if (bridge.running || bridge.found) {
+                bridge = VeilBridgeConfig{};
+                prevConnected = false;
+                prevConnInit = false;
+                syncBridgeIntoSnapshot(false);
+            }
+            if (g_veilWakeEvent && g_stopEvent) {
+                HANDLE waits[2] = { g_veilWakeEvent, g_stopEvent };
+                WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+            } else {
+                WaitStopMs(1000);
+            }
+            continue;
+        }
+
         DWORD now = GetTickCount();
         bool forceRefresh = g_veilRefreshNow.exchange(false);
 
@@ -5028,11 +5180,11 @@ DWORD WINAPI VeilMonitorThreadProc(LPVOID) {
             }
         }
 
-        if (hasCmd || forceRefresh || !bridge.found || !bridge.running || bridge.token.empty() || (now - lastBridgeCheck >= 4000)) {
-            if (!bridge.found || !bridge.running || bridge.token.empty() || forceRefresh || (now - lastBridgeCheck >= 4000)) {
-                bridge = ReadVeilBridgeFile();
-                lastBridgeCheck = now;
-            }
+        // Back off bridge.json reads to 15s when Veil is not installed/running (instant on user click/wake)
+        DWORD bridgeRecheckMs = (bridge.found && bridge.running && !bridge.token.empty()) ? 5000 : 15000;
+        if (hasCmd || forceRefresh || lastBridgeCheck == 0 || (now - lastBridgeCheck >= bridgeRecheckMs)) {
+            bridge = ReadVeilBridgeFile();
+            lastBridgeCheck = now;
         }
 
         if (hasCmd && bridge.running && !bridge.token.empty()) {
@@ -5067,8 +5219,9 @@ DWORD WINAPI VeilMonitorThreadProc(LPVOID) {
             forceRefresh = true;
         }
 
-        DWORD pollInterval = (g_veilFastPoll.load() || prevConnected) ? 1000 : 3500;
-        if (forceRefresh || (now - lastStatusPoll >= pollInterval)) {
+        DWORD pollInterval = (!bridge.found || !bridge.running || bridge.token.empty()) ? 15000
+                           : ((g_veilFastPoll.load() || prevConnected) ? 1000 : 3500);
+        if (forceRefresh || lastStatusPoll == 0 || (now - lastStatusPoll >= pollInterval)) {
             lastStatusPoll = now;
             if (!bridge.found || !bridge.running || bridge.token.empty()) {
                 syncBridgeIntoSnapshot(false);
@@ -5126,11 +5279,13 @@ DWORD WINAPI VeilMonitorThreadProc(LPVOID) {
             }
         }
 
-        // Wait cleanly until next wake event or 180ms tick
-        if (g_veilWakeEvent) {
-            WaitForSingleObject(g_veilWakeEvent, 180);
+        DWORD waitMs = (!bridge.found || !bridge.running || bridge.token.empty()) ? 15000
+                     : (g_veilFastPoll.load() ? 900 : 3000);
+        if (g_veilWakeEvent && g_stopEvent) {
+            HANDLE waits[2] = { g_veilWakeEvent, g_stopEvent };
+            WaitForMultipleObjects(2, waits, FALSE, waitMs);
         } else {
-            Sleep(180);
+            WaitStopMs(waitMs);
         }
     }
     return 0;
@@ -5336,7 +5491,7 @@ std::wstring SanitizePlainText(const std::wstring& raw, int* removedCount = null
 }
 
 DWORD WINAPI PasteCtrlVThreadProc(LPVOID) {
-    Sleep(75);
+    if (WaitStopMs(75)) return 0;
     INPUT inputs[4] = {};
     inputs[0].type = INPUT_KEYBOARD;
     inputs[0].ki.wVk = VK_CONTROL;
@@ -5755,14 +5910,14 @@ bool SavePbgraToPngFile(const std::vector<BYTE>& pbgra, int w, int h, const std:
 }
 
 bool SavePbgraToDesktopPng(const std::vector<BYTE>& pbgra, int w, int h, std::wstring& outSavedPath) {
-    wchar_t deskBuf[MAX_PATH] = {};
-    ExpandEnvironmentStringsW(L"%USERPROFILE%\\Desktop", deskBuf, MAX_PATH);
+    std::wstring deskDir = GetKnownFolderPathSafe(kFolderIdDesktop, L"%USERPROFILE%\\Desktop");
+    if (deskDir.empty()) return false;
     SYSTEMTIME st = {};
     GetLocalTime(&st);
-    wchar_t fileBuf[MAX_PATH] = {};
-    swprintf_s(fileBuf, L"%s\\Screenshot_%04u%02u%02u_%02u%02u%02u.png",
-               deskBuf, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-    outSavedPath = fileBuf;
+    wchar_t nameBuf[64] = {};
+    swprintf_s(nameBuf, L"\\Screenshot_%04u%02u%02u_%02u%02u%02u.png",
+               st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    outSavedPath = deskDir + nameBuf;
     return SavePbgraToPngFile(pbgra, w, h, outSavedPath);
 }
 
@@ -5911,6 +6066,7 @@ private:
     int GetEffectiveScalePercent() const;
     int GetEffectiveTopMargin() const;
     int GetEffectiveOffsetX() const;
+    bool GetEffectiveHideWinToasts() const;
     HMONITOR GetTargetMonitor(int* outCount = nullptr) const;
     void UpdateGlobalHotkeyRegistration();
     bool IsTabVisible(int tabIdx) const;
@@ -5972,6 +6128,7 @@ private:
     void CheckCalendarEvents();
     void PlaySoftAlertSound();
     void OpenTranslatorModal();
+    void PasteClipboardIntoTranslator();
     void CloseTranslatorModal();
     void TriggerTranslateNow();
     void CopyTranslationToClipboard();
@@ -5985,6 +6142,12 @@ private:
     float ComputeLyricLineProgress(int idx, double curPos) const;
 
     // Physics & Rendering
+    static bool IsSpringMoving(const Spring& s);
+    bool NeedsAnimationFrame() const;
+    ID2D1SolidColorBrush* GetSolidBrush(const D2D1_COLOR_F& col);
+    ID2D1SolidColorBrush* GetSolidBrush2(const D2D1_COLOR_F& col);
+    IDWriteTextLayout* GetCachedTextLayout(const wchar_t* text, IDWriteTextFormat* fmt, float w, float h,
+                                           DWRITE_TEXT_ALIGNMENT hAlign, bool wrap);
     void UpdatePhysics(float dt);
     void RenderFrame();
     void PresentFrame();
@@ -6072,11 +6235,27 @@ private:
 
     ComPtr<ID2D1Factory> m_d2dFactory;
     ComPtr<ID2D1DCRenderTarget> m_rt;
+    ComPtr<ID2D1SolidColorBrush> m_solidBrush;
+    ComPtr<ID2D1SolidColorBrush> m_solidBrush2;
     ComPtr<ID2D1Layer> m_clipLayer;
     ComPtr<ID2D1Layer> m_flagClipLayer;
+    ComPtr<ID2D1Layer> m_artClipLayer;
     ComPtr<ID2D1StrokeStyle> m_roundStroke;
     ComPtr<ID2D1Bitmap> m_artBitmap;
     uint32_t m_uploadedArtGen = 0;
+
+    struct TextLayoutCacheEntry {
+        IDWriteTextFormat* fmt = nullptr;
+        int wQ = 0;
+        int hQ = 0;
+        int align = 0;
+        bool wrap = false;
+        std::wstring text;
+        ComPtr<IDWriteTextLayout> layout;
+    };
+    std::vector<TextLayoutCacheEntry> m_textLayoutCache;
+    bool m_needsRepaint = true;
+    bool m_deviceLost = false;
 
     ComPtr<IDWriteFactory> m_dwriteFactory;
     ComPtr<IDWriteTextFormat> m_fmtTitle;
@@ -6147,7 +6326,7 @@ private:
     bool m_lockOn = false;
 
     bool m_micActive = false, m_camActive = false;
-    std::wstring m_privacyTitle = L"Микрофон", m_privacySub = L"Активен";
+    std::wstring m_privacyTitle = LText(L"Microphone", L"Микрофон"), m_privacySub = LText(L"Active", L"Активен");
     bool m_privacyIsMicMuteToast = false;
 
     std::wstring m_btName = L"Bluetooth";
@@ -6155,13 +6334,13 @@ private:
     int m_btBattery = -1;
     std::vector<BluetoothDeviceSnapshot> m_connectedBt;
 
-    std::wstring m_usbDrivePath, m_usbTitle = L"USB-диск", m_usbSub = L"Подключён";
+    std::wstring m_usbDrivePath, m_usbTitle = LText(L"USB Drive", L"USB-диск"), m_usbSub = LText(L"Connected", L"Подключён");
     bool m_usbInserted = true;
 
     bool m_hasBattery = false, m_isCharging = false;
     int m_batteryPercent = 100;
     bool m_lowBatWarn20 = false, m_lowBatWarn10 = false;
-    std::wstring m_batTitle = L"Зарядка", m_batSub = L"От сети";
+    std::wstring m_batTitle = LText(L"Charging", L"Зарядка"), m_batSub = LText(L"On AC Power", L"От сети");
 
     MediaSnapshot m_mediaSnap;
     WeatherSnapshot m_weatherSnap;
@@ -6206,14 +6385,14 @@ private:
     std::wstring m_calEvText;
     bool m_calInputFocused = false;
     float m_calCheckTimer = 0.0f;
-    std::wstring m_calAlertTitle = L"Событие календаря";
+    std::wstring m_calAlertTitle = LText(L"Calendar Reminder", L"Событие календаря");
     std::wstring m_calAlertBody;
 
     // Shelf (Clipboard History, Screenshot Studio, Color Picker & Dropped Files)
     std::deque<std::wstring> m_clipHistory;
     std::deque<std::wstring> m_droppedFiles;
-    std::wstring m_clipToastTitle = L"Скопировано в буфер";
-    std::wstring m_clipToastSub = L"Текст сохранён в буфер";
+    std::wstring m_clipToastTitle = LText(L"Copied to clipboard", L"Скопировано в буфер");
+    std::wstring m_clipToastSub = LText(L"Text copied to clipboard", L"Текст сохранён в буфер");
     D2D1_COLOR_F m_clipToastColor = MakeColor(0.24f, 0.86f, 0.64f);
     std::deque<ScreenshotEntry> m_shotHistory;
     int m_selectedShotIdx = 0;
@@ -6371,7 +6550,7 @@ int DynamicIslandApp::GetEffectiveScalePercent() const {
     if (m_prefs.scaleOverride >= 80 && m_prefs.scaleOverride <= 130) {
         return m_prefs.scaleOverride;
     }
-    return static_cast<int>(ClampF(static_cast<float>(m_cfg.scalePercent), 75.0f, 150.0f));
+    return static_cast<int>(ClampF(static_cast<float>(m_cfg.scalePercent), 80.0f, 130.0f));
 }
 
 int DynamicIslandApp::GetEffectiveTopMargin() const {
@@ -6383,6 +6562,13 @@ int DynamicIslandApp::GetEffectiveTopMargin() const {
 
 int DynamicIslandApp::GetEffectiveOffsetX() const {
     return static_cast<int>(ClampF(static_cast<float>(m_cfg.offsetX + m_prefs.offsetXOverride), -600.0f, 600.0f));
+}
+
+bool DynamicIslandApp::GetEffectiveHideWinToasts() const {
+    if (m_prefs.hideWinToastsOverride >= 0) {
+        return m_prefs.hideWinToastsOverride != 0;
+    }
+    return m_cfg.hideWindowsToasts;
 }
 
 struct MonEnumEntry {
@@ -6426,6 +6612,7 @@ void DynamicIslandApp::UpdateGlobalHotkeyRegistration() {
 
 bool DynamicIslandApp::IsTabVisible(int tabIdx) const {
     if (tabIdx < 0 || tabIdx > 6) return false;
+    if (tabIdx == static_cast<int>(ExpandedTab::Veil) && !m_cfg.enableVeilIntegration) return false;
     uint32_t m = m_prefs.visibleTabsMask & 0x7Fu;
     if (m == 0) m = 0x7Fu;
     return (m & (1u << tabIdx)) != 0;
@@ -6443,15 +6630,15 @@ bool DynamicIslandApp::Init() {
     QueryPerformanceCounter(&m_lastFrameTime);
 
     m_cfg = GetSettingsSnapshot();
-    LoadQuickPrefsFromRegistry(m_prefs);
-    g_hideWinToasts.store(m_prefs.hideWinToasts);
+    LoadQuickPrefs(m_prefs);
+    g_hideWinToasts.store(GetEffectiveHideWinToasts());
     g_weatherProviderOverride.store(m_prefs.weatherProviderOverride);
     if (m_prefs.activeCityIdx > 0 && m_prefs.activeCityIdx <= static_cast<int>(m_prefs.savedCities.size())) {
         std::lock_guard<std::mutex> clk(g_weatherCityMutex);
         g_weatherCityOverrideActive = true;
         g_weatherCityOverride = m_prefs.savedCities[m_prefs.activeCityIdx - 1];
     }
-    g_weatherRefreshRequested.store(true);
+    WakeWeatherThread();
     m_palette = GetThemePalette(GetEffectiveAccentTheme());
     m_currAccentA = m_palette.primary;
     m_currAccentB = m_palette.secondary;
@@ -6524,7 +6711,7 @@ bool DynamicIslandApp::Init() {
 }
 
 bool DynamicIslandApp::CreateOverlayWindow() {
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    HINSTANCE hInst = GetModModuleHandle();
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.style = CS_DBLCLKS;
@@ -6534,12 +6721,15 @@ bool DynamicIslandApp::CreateOverlayWindow() {
     wc.lpszClassName = kWindowClassName;
 
     ATOM atom = RegisterClassExW(&wc);
-    if (!atom && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    if (!atom) return false;
 
     DWORD exStyle = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
     m_hwnd = CreateWindowExW(exStyle, kWindowClassName, L"Dynamic Island", WS_POPUP,
                              0, 0, 100, 100, nullptr, nullptr, hInst, this);
-    if (!m_hwnd) return false;
+    if (!m_hwnd) {
+        UnregisterClassW(kWindowClassName, hInst);
+        return false;
+    }
 
     AddClipboardFormatListener(m_hwnd);
     DragAcceptFiles(m_hwnd, TRUE);
@@ -6564,8 +6754,12 @@ bool DynamicIslandApp::InitD2DResources() {
 
     m_rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     m_rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    D2D1_COLOR_F white = MakeColor(1.0f, 1.0f, 1.0f, 1.0f);
+    m_rt->CreateSolidColorBrush(&white, nullptr, m_solidBrush.Put());
+    m_rt->CreateSolidColorBrush(&white, nullptr, m_solidBrush2.Put());
     m_rt->CreateLayer(nullptr, m_clipLayer.Put());
     m_rt->CreateLayer(nullptr, m_flagClipLayer.Put());
+    m_rt->CreateLayer(nullptr, m_artClipLayer.Put());
 
     D2D1_STROKE_STYLE_PROPERTIES sp = {};
     sp.startCap = D2D1_CAP_STYLE_ROUND; sp.endCap = D2D1_CAP_STYLE_ROUND;
@@ -6601,12 +6795,15 @@ bool DynamicIslandApp::InitD2DResources() {
 }
 
 void DynamicIslandApp::ReleaseD2DResources() {
+    m_textLayoutCache.clear();
     m_artBitmap.Reset();
     m_notifIconCache.clear();
     for (auto& s : m_shotHistory) s.bmp.Reset();
     m_fmtLyricActive.Reset(); m_fmtBigTemp.Reset(); m_fmtBadge.Reset();
     m_fmtHud.Reset(); m_fmtSmall.Reset(); m_fmtSubtitle.Reset(); m_fmtTitle.Reset();
-    m_dwriteFactory.Reset(); m_roundStroke.Reset(); m_flagClipLayer.Reset(); m_clipLayer.Reset();
+    m_dwriteFactory.Reset(); m_roundStroke.Reset();
+    m_artClipLayer.Reset(); m_flagClipLayer.Reset(); m_clipLayer.Reset();
+    m_solidBrush2.Reset(); m_solidBrush.Reset();
     m_rt.Reset(); m_d2dFactory.Reset();
     if (m_memDC) {
         if (m_oldBitmap) { SelectObject(m_memDC, m_oldBitmap); m_oldBitmap = nullptr; }
@@ -6684,25 +6881,37 @@ void DynamicIslandApp::ConfigureSpringsForPreset(AnimPreset preset) {
 void DynamicIslandApp::ApplySettings() {
     ModSettings oldCfg = m_cfg;
     m_cfg = GetSettingsSnapshot();
-    bool prefsDirty = false;
-    if (m_cfg.volumeScrollStep != oldCfg.volumeScrollStep && m_prefs.volumeStepOverride != 0) {
-        m_prefs.volumeStepOverride = 0;
-        prefsDirty = true;
-    }
-    if (m_cfg.brightnessScrollStep != oldCfg.brightnessScrollStep && m_prefs.brightnessStepOverride != 0) {
-        m_prefs.brightnessStepOverride = 0;
-        prefsDirty = true;
-    }
-    if (m_cfg.weatherProvider != oldCfg.weatherProvider && m_prefs.weatherProviderOverride != -1) {
-        m_prefs.weatherProviderOverride = -1;
-        g_weatherProviderOverride.store(-1);
-        prefsDirty = true;
-    }
-    if (prefsDirty) SaveQuickPrefsToRegistry(m_prefs);
+
+    // Windhawk settings always take precedence when saved — clear mirrored in-island overrides
+    bool prefsDirty = (m_prefs.topMarginOverride != -1 || m_prefs.offsetXOverride != 0 ||
+                       m_prefs.scaleOverride != 0 || m_prefs.glassOpacityOverride != 0 ||
+                       m_prefs.accentOverride != -1 || m_prefs.presetOverride != -1 ||
+                       m_prefs.volumeStepOverride != 0 || m_prefs.brightnessStepOverride != 0 ||
+                       m_prefs.weatherProviderOverride != -1 || m_prefs.hideWinToastsOverride != -1);
+    m_prefs.topMarginOverride = -1;
+    m_prefs.offsetXOverride = 0;
+    m_prefs.scaleOverride = 0;
+    m_prefs.glassOpacityOverride = 0;
+    m_prefs.accentOverride = -1;
+    m_prefs.presetOverride = -1;
+    m_prefs.volumeStepOverride = 0;
+    m_prefs.brightnessStepOverride = 0;
+    m_prefs.weatherProviderOverride = -1;
+    m_prefs.hideWinToastsOverride = -1;
+    g_weatherProviderOverride.store(-1);
+    g_hideWinToasts.store(GetEffectiveHideWinToasts());
+    if (prefsDirty) SaveQuickPrefs(m_prefs);
+
     if (m_cfg.weatherProvider != oldCfg.weatherProvider ||
         m_cfg.yandexWeatherApiKey != oldCfg.yandexWeatherApiKey ||
         m_cfg.weatherCity != oldCfg.weatherCity) {
-        g_weatherRefreshRequested.store(true);
+        WakeWeatherThread();
+    }
+    if (m_cfg.enableVeilIntegration != oldCfg.enableVeilIntegration) {
+        if (g_veilWakeEvent) SetEvent(g_veilWakeEvent);
+        if (!m_cfg.enableVeilIntegration && m_activeTab == ExpandedTab::Veil) {
+            m_activeTab = GetFirstVisibleTab();
+        }
     }
     m_palette = GetThemePalette(GetEffectiveAccentTheme());
     ConfigureSpringsForPreset(GetEffectivePreset());
@@ -6782,10 +6991,12 @@ void DynamicIslandApp::ToggleMicMute() {
     m_micMuted = !m_micMuted;
     if (m_captureVol) m_captureVol->SetMute(m_micMuted ? TRUE : FALSE, nullptr);
     m_privacyIsMicMuteToast = true;
-    m_privacyTitle = m_micMuted ? L"Микрофон выключен" : L"Микрофон включён";
+    m_privacyTitle = m_micMuted ? LText(L"Microphone Muted", L"Микрофон выключен") : LText(L"Microphone Active", L"Микрофон включён");
     std::wstring app;
     { std::lock_guard<std::mutex> lk(g_sysMutex); app = g_sys.micApp; }
-    m_privacySub = app.empty() ? (m_micMuted ? L"Глобальный Mute" : L"Готов к работе") : (L"Приложение: " + app);
+    m_privacySub = app.empty()
+        ? std::wstring(m_micMuted ? LText(L"Global Mute", L"Глобальный Mute") : LText(L"Ready", L"Готов к работе"))
+        : (LText(L"App: ", L"Приложение: ") + app);
     if (m_state != IslandState::Expanded) SetState(IslandState::PrivacyToast, 2.2f, true);
     m_shimmerPhase = 0.0f;
 }
@@ -6800,14 +7011,14 @@ void DynamicIslandApp::ToggleCaffeine() {
 }
 
 static std::wstring FriendlyAppNameFromPid(DWORD pid) {
-    if (pid == 0) return L"Система";
+    if (pid == 0) return LText(L"System", L"Система");
     HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!hProc) return L"Приложение";
+    if (!hProc) return LText(L"App", L"Приложение");
     wchar_t path[MAX_PATH] = {};
     DWORD sz = MAX_PATH;
     bool ok = (QueryFullProcessImageNameW(hProc, 0, path, &sz) != FALSE);
     CloseHandle(hProc);
-    if (!ok || sz == 0) return L"Приложение";
+    if (!ok || sz == 0) return LText(L"App", L"Приложение");
 
     std::wstring full(path);
     size_t sl = full.rfind(L'\\');
@@ -6834,7 +7045,7 @@ static std::wstring ShortAudioDeviceName(const std::wstring& full) {
     size_t p = s.find(L" (");
     if (p != std::wstring::npos && p >= 3) s = s.substr(0, p);
     if (s.size() > 18) s.resize(18);
-    return s.empty() ? L"Вывод" : s;
+    return s.empty() ? LText(L"Output", L"Вывод") : s;
 }
 
 void DynamicIslandApp::RefreshAudioMixerAndDevices() {
@@ -6866,7 +7077,7 @@ void DynamicIslandApp::RefreshAudioMixerAndDevices() {
             std::wstring id(idStr);
             CoTaskMemFree(idStr);
 
-            std::wstring friendly = L"Аудио";
+            std::wstring friendly = LText(L"Audio", L"Аудио");
             ComPtr<IPropertyStore> ps;
             if (SUCCEEDED(dev->OpenPropertyStore(STGM_READ, ps.Put())) && ps) {
                 PROPVARIANT pv;
@@ -7085,14 +7296,16 @@ void DynamicIslandApp::CopyScreenshotToClipboard(int idx) {
             GlobalUnlock(hMem);
             m_ignoreNextClipUpdate = true;
             EmptyClipboard();
-            SetClipboardData(CF_DIB, hMem);
+            if (!SetClipboardData(CF_DIB, hMem)) {
+                GlobalFree(hMem);
+            }
         } else {
             GlobalFree(hMem);
         }
     }
     CloseClipboard();
-    m_clipToastTitle = L"Скопировано в буфер";
-    m_clipToastSub = L"Скриншот скопирован в буфер";
+    m_clipToastTitle = LText(L"Copied to clipboard", L"Скопировано в буфер");
+    m_clipToastSub = LText(L"Screenshot copied", L"Скриншот скопирован в буфер");
     m_clipToastColor = MakeColor(0.28f, 0.74f, 1.0f);
     m_copiedShotIdx = idx;
     m_copiedShotTimer = 1.6f;
@@ -7115,9 +7328,9 @@ void DynamicIslandApp::SaveScreenshotByIndex(int idx, bool openExternally) {
     }
 
     if (openExternally) {
-        wchar_t tmpDir[MAX_PATH] = {};
-        GetTempPathW(MAX_PATH, tmpDir);
-        std::wstring tmpFile = std::wstring(tmpDir) + L"DynamicIsland_Preview.png";
+        std::wstring tmpDir = GetModTempDir();
+        if (tmpDir.empty()) return;
+        std::wstring tmpFile = tmpDir + L"\\DynamicIsland_Preview.png";
         if (SavePbgraToPngFile(*srcPx, s.w, s.h, tmpFile)) {
             ShellExecuteW(nullptr, L"open", tmpFile.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
@@ -7128,8 +7341,8 @@ void DynamicIslandApp::SaveScreenshotByIndex(int idx, bool openExternally) {
     if (SavePbgraToDesktopPng(*srcPx, s.w, s.h, savedPath)) {
         m_droppedFiles.push_front(savedPath);
         if (m_droppedFiles.size() > 5) m_droppedFiles.pop_back();
-        m_clipToastTitle = L"Скриншот сохранён";
-        m_clipToastSub = L"Сохранено на Рабочий стол";
+        m_clipToastTitle = LText(L"Screenshot Saved", L"Скриншот сохранён");
+        m_clipToastSub = LText(L"Saved to Desktop", L"Сохранено на Рабочий стол");
         m_clipToastColor = MakeColor(0.20f, 0.88f, 0.56f);
         m_shimmerPhase = 0.0f;
         if (m_state != IslandState::Expanded) SetState(IslandState::ClipboardToast, 2.6f, true);
@@ -7148,13 +7361,13 @@ void DynamicIslandApp::OpenScreenshotInPaint(int idx) {
         srcPx = &baked;
     }
 
-    wchar_t tmpDir[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, tmpDir);
+    std::wstring tmpDir = GetModTempDir();
+    if (tmpDir.empty()) return;
     SYSTEMTIME st = {};
     GetLocalTime(&st);
     wchar_t name[64];
-    swprintf_s(name, L"DynamicIsland_Edit_%02u%02u%02u.png", st.wHour, st.wMinute, st.wSecond);
-    std::wstring tmpFile = std::wstring(tmpDir) + name;
+    swprintf_s(name, L"\\DynamicIsland_Edit_%02u%02u%02u.png", st.wHour, st.wMinute, st.wSecond);
+    std::wstring tmpFile = tmpDir + name;
     if (SavePbgraToPngFile(*srcPx, s.w, s.h, tmpFile)) {
         std::wstring quoted = L"\"" + tmpFile + L"\"";
         ShellExecuteW(nullptr, L"open", L"mspaint.exe", quoted.c_str(), nullptr, SW_SHOWNORMAL);
@@ -7231,12 +7444,32 @@ void DynamicIslandApp::HandleClipboardUpdate() {
     if (m_ignoreNextClipUpdate) { m_ignoreNextClipUpdate = false; return; }
     if (!OpenClipboard(m_hwnd)) return;
 
+    // Respect password manager / OS privacy opt-out clipboard formats!
+    static const UINT kFmtExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT kFmtCanHist = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
+    if (kFmtExclude && IsClipboardFormatAvailable(kFmtExclude)) {
+        CloseClipboard();
+        return;
+    }
+    if (kFmtCanHist && IsClipboardFormatAvailable(kFmtCanHist)) {
+        HANDLE hFlag = GetClipboardData(kFmtCanHist);
+        if (hFlag) {
+            const DWORD* pVal = static_cast<const DWORD*>(GlobalLock(hFlag));
+            bool disallow = (pVal && *pVal == 0);
+            GlobalUnlock(hFlag);
+            if (disallow) {
+                CloseClipboard();
+                return;
+            }
+        }
+    }
+
     // 1. Check for Screenshot / Bitmap in Clipboard (Win+Shift+S / PrtSc)!
     if (IsClipboardFormatAvailable(CF_BITMAP)) {
         HBITMAP hBmp = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
         if (hBmp) {
             BITMAP bm = {};
-            if (GetObjectW(hBmp, sizeof(bm), &bm) > 0 && bm.bmWidth > 8 && bm.bmHeight > 8 && bm.bmWidth <= 8192 && bm.bmHeight <= 8192) {
+            if (GetObjectW(hBmp, sizeof(bm), &bm) > 0 && bm.bmWidth > 8 && bm.bmHeight > 8 && bm.bmWidth <= 4096 && bm.bmHeight <= 4096) {
                 BITMAPINFO bi = {};
                 bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
                 bi.bmiHeader.biWidth = bm.bmWidth;
@@ -7311,13 +7544,15 @@ void DynamicIslandApp::HandleClipboardUpdate() {
                 }
                 CloseClipboard();
                 if (!firstName.empty()) {
-                    std::wstring clipEntry = (cnt == 1) ? (L"📁 " + firstName) : (L"📁 " + std::to_wstring(cnt) + L" файлов: " + firstName);
+                    std::wstring clipEntry = (cnt == 1) ? (L"📁 " + firstName) : (L"📁 " + std::to_wstring(cnt) + LText(L" files: ", L" файлов: ") + firstName);
                     auto it = std::find(m_clipHistory.begin(), m_clipHistory.end(), clipEntry);
                     if (it != m_clipHistory.end()) m_clipHistory.erase(it);
                     m_clipHistory.push_front(clipEntry);
                     while (m_clipHistory.size() > 8) m_clipHistory.pop_back();
 
-                    m_clipToastTitle = (cnt == 1) ? L"Файл в буфере" : (L"Файлы в буфере (" + std::to_wstring(cnt) + L")");
+                    m_clipToastTitle = (cnt == 1)
+                        ? std::wstring(LText(L"File in clipboard", L"Файл в буфере"))
+                        : (LText(L"Files in clipboard (", L"Файлы в буфере (") + std::to_wstring(cnt) + L")");
                     m_clipToastSub = firstName;
                     m_clipToastColor = MakeColor(0.24f, 0.78f, 1.0f);
                     m_shimmerPhase = 0.0f;
@@ -7350,13 +7585,13 @@ void DynamicIslandApp::HandleClipboardUpdate() {
                 D2D1_COLOR_F parsedCol;
                 std::wstring calcRes;
                 if (TryParseHexColor(s, parsedCol)) {
-                    m_clipToastTitle = L"Скопировано в буфер";
+                    m_clipToastTitle = LText(L"Copied to clipboard", L"Скопировано в буфер");
                     m_clipToastColor = parsedCol;
-                    m_clipToastSub = L"Цвет " + s;
+                    m_clipToastSub = LText(L"Color ", L"Цвет ") + s;
                     if (m_state != IslandState::Expanded) SetState(IslandState::ClipboardToast, 2.2f, true);
                 } else if (TryEvalSimpleMath(s, calcRes)) {
                     s = s + L" = " + calcRes;
-                    m_clipToastTitle = L"Скопировано в буфер";
+                    m_clipToastTitle = LText(L"Copied to clipboard", L"Скопировано в буфер");
                     m_clipToastColor = MakeColor(0.28f, 0.74f, 1.0f);
                     m_clipToastSub = s;
                     if (m_state != IslandState::Expanded) SetState(IslandState::ClipboardToast, 2.8f, true);
@@ -7373,19 +7608,24 @@ void DynamicIslandApp::HandleClipboardUpdate() {
 }
 
 void DynamicIslandApp::CopyTextToClipboard(const std::wstring& text) {
-    if (text.empty() || !OpenClipboard(m_hwnd)) return;
-    m_ignoreNextClipUpdate = true;
-    EmptyClipboard();
+    if (text.empty()) return;
     size_t bytes = (text.size() + 1) * sizeof(wchar_t);
     HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (hMem) {
-        void* ptr = GlobalLock(hMem);
-        if (ptr) { memcpy(ptr, text.c_str(), bytes); GlobalUnlock(hMem); }
-        SetClipboardData(CF_UNICODETEXT, hMem);
+    if (!hMem) return;
+    void* ptr = GlobalLock(hMem);
+    if (!ptr) { GlobalFree(hMem); return; }
+    memcpy(ptr, text.c_str(), bytes);
+    GlobalUnlock(hMem);
+
+    if (!OpenClipboard(m_hwnd)) { GlobalFree(hMem); return; }
+    m_ignoreNextClipUpdate = true;
+    EmptyClipboard();
+    if (!SetClipboardData(CF_UNICODETEXT, hMem)) {
+        GlobalFree(hMem);
     }
     CloseClipboard();
 
-    m_clipToastTitle = L"Скопировано в буфер";
+    m_clipToastTitle = LText(L"Copied to clipboard", L"Скопировано в буфер");
     m_clipToastSub = text;
     m_shimmerPhase = 0.0f;
     if (m_state != IslandState::Expanded) SetState(IslandState::ClipboardToast, 1.8f, true);
@@ -7414,8 +7654,8 @@ void DynamicIslandApp::PasteWithoutFormatting() {
     }
 
     if (rawText.empty()) {
-        m_clipToastTitle = L"Буфер пуст";
-        m_clipToastSub = L"Нет текста для вставки";
+        m_clipToastTitle = LText(L"Clipboard empty", L"Буфер пуст");
+        m_clipToastSub = LText(L"No text to paste", L"Нет текста для вставки");
         m_clipToastColor = MakeColor(0.96f, 0.56f, 0.24f);
         m_shimmerPhase = 0.0f;
         SetState(IslandState::ClipboardToast, 1.8f, true);
@@ -7425,8 +7665,8 @@ void DynamicIslandApp::PasteWithoutFormatting() {
     int removedCount = 0;
     std::wstring clean = SanitizePlainText(rawText, &removedCount);
     if (clean.empty()) {
-        m_clipToastTitle = L"Без форматирования";
-        m_clipToastSub = L"После очистки текст пуст";
+        m_clipToastTitle = LText(L"Plain Text", L"Без форматирования");
+        m_clipToastSub = LText(L"No text after stripping", L"После очистки текст пуст");
         m_clipToastColor = MakeColor(0.96f, 0.56f, 0.24f);
         m_shimmerPhase = 0.0f;
         SetState(IslandState::ClipboardToast, 1.8f, true);
@@ -7434,9 +7674,7 @@ void DynamicIslandApp::PasteWithoutFormatting() {
     }
 
     // Rewrite clipboard strictly as CF_UNICODETEXT (strips HTML/RTF/styles)
-    if (OpenClipboard(m_hwnd)) {
-        m_ignoreNextClipUpdate = true;
-        EmptyClipboard();
+    {
         size_t bytes = (clean.size() + 1) * sizeof(wchar_t);
         HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
         if (hMem) {
@@ -7444,10 +7682,18 @@ void DynamicIslandApp::PasteWithoutFormatting() {
             if (ptr) {
                 memcpy(ptr, clean.c_str(), bytes);
                 GlobalUnlock(hMem);
+                if (OpenClipboard(m_hwnd)) {
+                    m_ignoreNextClipUpdate = true;
+                    EmptyClipboard();
+                    if (!SetClipboardData(CF_UNICODETEXT, hMem)) GlobalFree(hMem);
+                    CloseClipboard();
+                } else {
+                    GlobalFree(hMem);
+                }
+            } else {
+                GlobalFree(hMem);
             }
-            SetClipboardData(CF_UNICODETEXT, hMem);
         }
-        CloseClipboard();
     }
 
     // Update top history preview with cleaned single-line text
@@ -7459,20 +7705,22 @@ void DynamicIslandApp::PasteWithoutFormatting() {
         if (m_clipHistory.size() > 8) m_clipHistory.pop_back();
     }
 
-    m_clipToastTitle = L"Без форматирования";
+    m_clipToastTitle = LText(L"Plain Text", L"Без форматирования");
     if (removedCount > 0) {
         wchar_t subBuf[80];
-        swprintf_s(subBuf, L"Вставлено • убрано спецсимв.: %d", removedCount);
+        swprintf_s(subBuf, LText(L"Pasted • stripped chars: %d", L"Вставлено • убрано спецсимв.: %d"), removedCount);
         m_clipToastSub = subBuf;
     } else {
-        m_clipToastSub = L"Вставлено чистым текстом";
+        m_clipToastSub = LText(L"Pasted as plain text", L"Вставлено чистым текстом");
     }
     m_clipToastColor = MakeColor(0.20f, 0.88f, 0.58f);
     m_shimmerPhase = 0.0f;
     SetState(IslandState::ClipboardToast, 2.2f, true);
 
-    HANDLE hTh = CreateThread(nullptr, 0, PasteCtrlVThreadProc, nullptr, 0, nullptr);
-    if (hTh) CloseHandle(hTh);
+    EnqueueBgTask([]() {
+        if (WaitStopMs(75)) return;
+        PasteCtrlVThreadProc(nullptr);
+    });
 }
 
 void DynamicIslandApp::OpenQrForClipboard() {
@@ -7490,8 +7738,8 @@ void DynamicIslandApp::OpenQrForClipboard() {
     if (txt.empty() && !m_clipHistory.empty()) txt = m_clipHistory.front();
     txt = SanitizePlainText(txt);
     if (txt.empty()) {
-        m_clipToastTitle = L"QR-код";
-        m_clipToastSub = L"Скопируйте ссылку или текст";
+        m_clipToastTitle = LText(L"QR Code", L"QR-код");
+        m_clipToastSub = LText(L"Copy a link or text first", L"Скопируйте ссылку или текст");
         m_clipToastColor = MakeColor(0.96f, 0.56f, 0.24f);
         SetState(IslandState::ClipboardToast, 1.8f, true);
         return;
@@ -7511,14 +7759,16 @@ void DynamicIslandApp::OpenQrForClipboard() {
 void DynamicIslandApp::SelectWeatherCityIdx(int idx) {
     if (idx < 0 || idx > static_cast<int>(m_prefs.savedCities.size())) idx = 0;
     m_prefs.activeCityIdx = idx;
-    SaveQuickPrefsToRegistry(m_prefs);
+    SaveQuickPrefs(m_prefs);
     {
         std::lock_guard<std::mutex> clk(g_weatherCityMutex);
         g_weatherCityOverrideActive = true;
         g_weatherCityOverride = (idx == 0) ? L"" : m_prefs.savedCities[idx - 1];
     }
-    m_weatherSnap.statusMessage = (idx == 0) ? L"Определяем город по IP..." : (L"Загружаем погоду: " + m_prefs.savedCities[idx - 1] + L"...");
-    g_weatherRefreshRequested.store(true);
+    m_weatherSnap.statusMessage = (idx == 0)
+        ? std::wstring(LText(L"Detecting city by IP...", L"Определяем город по IP..."))
+        : (LText(L"Loading weather: ", L"Загружаем погоду: ") + m_prefs.savedCities[idx - 1] + L"...");
+    WakeWeatherThread();
     m_shimmerPhase = 0.0f;
 }
 
@@ -7532,7 +7782,8 @@ static DWORD WINAPI CitySearchThreadProc(LPVOID param) {
 
     std::vector<CitySearchItem> found;
     if (query.size() >= 2) {
-        std::wstring gPath = L"/v1/search?name=" + UrlEncodeWide(query) + L"&count=8&language=ru&format=json";
+        std::wstring gPath = std::wstring(L"/v1/search?name=") + UrlEncodeWide(query) +
+                             (IsRussianUi() ? L"&count=8&language=ru&format=json" : L"&count=8&language=en&format=json");
         std::string gJson = HttpGetUtf8(L"geocoding-api.open-meteo.com", gPath.c_str());
         size_t resPos = gJson.find("\"results\"");
         if (resPos != std::string::npos) {
@@ -7638,6 +7889,20 @@ static std::string DecodeJsonStringAt(const std::string& s, size_t& pos) {
     std::string out;
     if (pos >= s.size() || s[pos] != '"') return out;
     ++pos;
+    auto parseHex4 = [&](size_t at, unsigned int& val) -> bool {
+        if (at + 4 > s.size()) return false;
+        unsigned int v = 0;
+        for (int k = 0; k < 4; ++k) {
+            char h = s[at + k];
+            v <<= 4;
+            if (h >= '0' && h <= '9') v |= static_cast<unsigned int>(h - '0');
+            else if (h >= 'a' && h <= 'f') v |= static_cast<unsigned int>(h - 'a' + 10);
+            else if (h >= 'A' && h <= 'F') v |= static_cast<unsigned int>(h - 'A' + 10);
+            else return false;
+        }
+        val = v;
+        return true;
+    };
     while (pos < s.size()) {
         char c = s[pos++];
         if (c == '"') break;
@@ -7650,27 +7915,35 @@ static std::string DecodeJsonStringAt(const std::string& s, size_t& pos) {
                 case 'n':  out.push_back('\n'); break;
                 case 'r':  out.push_back('\r'); break;
                 case 't':  out.push_back('\t'); break;
-                case 'u':
-                    if (pos + 4 <= s.size()) {
-                        unsigned int cp = 0;
-                        for (int k = 0; k < 4; ++k) {
-                            char h = s[pos++];
-                            cp <<= 4;
-                            if (h >= '0' && h <= '9') cp |= static_cast<unsigned int>(h - '0');
-                            else if (h >= 'a' && h <= 'f') cp |= static_cast<unsigned int>(h - 'a' + 10);
-                            else if (h >= 'A' && h <= 'F') cp |= static_cast<unsigned int>(h - 'A' + 10);
+                case 'u': {
+                    unsigned int cp = 0;
+                    if (parseHex4(pos, cp)) {
+                        pos += 4;
+                        if (cp >= 0xD800 && cp <= 0xDBFF && pos + 6 <= s.size() && s[pos] == '\\' && s[pos + 1] == 'u') {
+                            unsigned int low = 0;
+                            if (parseHex4(pos + 2, low) && low >= 0xDC00 && low <= 0xDFFF) {
+                                cp = 0x10000u + (((cp - 0xD800u) << 10) | (low - 0xDC00u));
+                                pos += 6;
+                            }
                         }
-                        if (cp < 0x80) out.push_back(static_cast<char>(cp));
-                        else if (cp < 0x800) {
+                        if (cp < 0x80) {
+                            out.push_back(static_cast<char>(cp));
+                        } else if (cp < 0x800) {
                             out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
                             out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-                        } else {
+                        } else if (cp < 0x10000) {
                             out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+                            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                        } else {
+                            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+                            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
                             out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
                             out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
                         }
                     }
                     break;
+                }
                 default: out.push_back(e); break;
             }
         } else {
@@ -7737,10 +8010,9 @@ static DWORD WINAPI TranslateThreadProc(LPVOID param) {
             if (!utf8Res.empty()) translated = Utf8ToWide(utf8Res);
         }
 
-        // 2. Fallback: MyMemory free API (keyless)
+        // 2. Fallback: MyMemory free API (keyless, auto-detected source language)
         if (translated.empty()) {
-            std::wstring sl = (tl == L"ru") ? L"en" : L"ru";
-            std::wstring mmPath = L"/get?q=" + UrlEncodeWide(src) + L"&langpair=" + sl + L"|" + tl;
+            std::wstring mmPath = L"/get?q=" + UrlEncodeWide(src) + L"&langpair=Autodetect|" + tl;
             std::string mmJson = HttpGetUtf8(L"api.mymemory.translated.net", mmPath.c_str());
             std::string mmTr = JsonExtractString(mmJson, "translatedText");
             if (!mmTr.empty()) translated = Utf8ToWide(mmTr);
@@ -7766,7 +8038,13 @@ void DynamicIslandApp::OpenTranslatorModal() {
     m_openNotifIdx = -1;
     m_shelfTranslateOpen = true;
     m_trCopiedTimer = 0.0f;
+    // Privacy: never read or transmit clipboard contents on modal open; wait for user typing, Ctrl+V, or Paste button!
+    m_trInputFocused = true;
+    SetCitySearchFocus(true);
+    m_citySearchFocused = false;
+}
 
+void DynamicIslandApp::PasteClipboardIntoTranslator() {
     std::wstring txt;
     if (OpenClipboard(m_hwnd)) {
         if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
@@ -7815,36 +8093,46 @@ void DynamicIslandApp::TriggerTranslateNow() {
     static constexpr const wchar_t* kLangCodes[6] = { L"auto", L"ru", L"en", L"de", L"fr", L"es" };
     std::wstring tl = kLangCodes[m_trTargetIdx % 6];
     if (tl == L"auto") {
-        int cyr = 0, lat = 0;
-        for (wchar_t ch : s) {
-            if (ch >= 0x0400 && ch <= 0x04FF) ++cyr;
-            else if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z')) ++lat;
+        if (IsRussianUi()) {
+            int cyr = 0, lat = 0;
+            for (wchar_t ch : s) {
+                if (ch >= 0x0400 && ch <= 0x04FF) ++cyr;
+                else if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z')) ++lat;
+            }
+            tl = (cyr > lat) ? L"en" : L"ru";
+        } else {
+            tl = L"en";
         }
-        tl = (cyr > lat) ? L"en" : L"ru";
     }
 
     ++m_trSeq;
     m_trLoading = true;
-    auto* ctx = new TranslateReqCtx{ s, tl, m_trSeq, m_hwnd };
-    HANDLE h = CreateThread(nullptr, 0, TranslateThreadProc, ctx, 0, nullptr);
-    if (h) CloseHandle(h);
-    else { delete ctx; m_trLoading = false; }
+    uint32_t reqSeq = m_trSeq;
+    HWND targetHwnd = m_hwnd;
+    EnqueueBgTask([s, tl, reqSeq, targetHwnd]() {
+        auto* ctx = new TranslateReqCtx{ s, tl, reqSeq, targetHwnd };
+        TranslateThreadProc(ctx);
+    });
 }
 
 void DynamicIslandApp::CopyTranslationToClipboard() {
     if (m_trResultText.empty()) return;
+    size_t bytes = (m_trResultText.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hMem) return;
+    void* dst = GlobalLock(hMem);
+    if (!dst) { GlobalFree(hMem); return; }
+    memcpy(dst, m_trResultText.c_str(), bytes);
+    GlobalUnlock(hMem);
+
     if (OpenClipboard(m_hwnd)) {
+        m_ignoreNextClipUpdate = true;
         EmptyClipboard();
-        size_t bytes = (m_trResultText.size() + 1) * sizeof(wchar_t);
-        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (hMem) {
-            void* dst = GlobalLock(hMem);
-            if (dst) { memcpy(dst, m_trResultText.c_str(), bytes); GlobalUnlock(hMem); }
-            m_ignoreNextClipUpdate = true;
-            SetClipboardData(CF_UNICODETEXT, hMem);
-        }
+        if (!SetClipboardData(CF_UNICODETEXT, hMem)) GlobalFree(hMem);
         CloseClipboard();
         m_trCopiedTimer = 1.8f;
+    } else {
+        GlobalFree(hMem);
     }
 }
 
@@ -7891,7 +8179,7 @@ void DynamicIslandApp::PinAppFromPath(const std::wstring& rawTarget) {
     if (nm.size() > 22) nm.resize(22);
     if (m_prefs.pinnedApps.size() >= 8) m_prefs.pinnedApps.pop_back();
     m_prefs.pinnedApps.push_back({ nm, t });
-    SaveQuickPrefsToRegistry(m_prefs);
+    SaveQuickPrefs(m_prefs);
 }
 
 void DynamicIslandApp::PinAppFromClipboard() {
@@ -7955,7 +8243,7 @@ void DynamicIslandApp::CheckCalendarEvents() {
             ev.fired = true;
             dirty = true;
             wchar_t hdr[64];
-            swprintf_s(hdr, L"📅 Событие • %02d:%02d", ev.hour, ev.minute);
+            swprintf_s(hdr, LText(L"📅 Event • %02d:%02d", L"📅 Событие • %02d:%02d"), ev.hour, ev.minute);
             m_calAlertTitle = hdr;
             m_calAlertBody = ev.text;
             PlaySoftAlertSound();
@@ -7964,7 +8252,7 @@ void DynamicIslandApp::CheckCalendarEvents() {
             break;
         }
     }
-    if (dirty) SaveQuickPrefsToRegistry(m_prefs);
+    if (dirty) SaveQuickPrefs(m_prefs);
 }
 
 void DynamicIslandApp::TriggerCitySearchNow() {
@@ -7985,10 +8273,12 @@ void DynamicIslandApp::TriggerCitySearchNow() {
     }
     ++m_citySearchSeq;
     m_citySearchLoading = true;
-    auto* ctx = new CitySearchCtx{ q, m_citySearchSeq, m_hwnd };
-    HANDLE h = CreateThread(nullptr, 0, CitySearchThreadProc, ctx, 0, nullptr);
-    if (h) CloseHandle(h);
-    else { delete ctx; m_citySearchLoading = false; }
+    uint32_t reqSeq = m_citySearchSeq;
+    HWND targetHwnd = m_hwnd;
+    EnqueueBgTask([q, reqSeq, targetHwnd]() {
+        auto* ctx = new CitySearchCtx{ q, reqSeq, targetHwnd };
+        CitySearchThreadProc(ctx);
+    });
 }
 
 void DynamicIslandApp::AddWeatherCity(const std::wstring& rawName) {
@@ -8040,7 +8330,7 @@ void DynamicIslandApp::RemoveWeatherCity(int savedIdx) {
         SelectWeatherCityIdx(0);
     } else {
         if (m_prefs.activeCityIdx > savedIdx + 1) --m_prefs.activeCityIdx;
-        SaveQuickPrefsToRegistry(m_prefs);
+        SaveQuickPrefs(m_prefs);
     }
 }
 
@@ -8075,8 +8365,8 @@ void DynamicIslandApp::HandleDropFiles(HDROP hDrop) {
 }
 
 void DynamicIslandApp::HandleDeviceChange(WPARAM wp, LPARAM lp) {
-    if (wp == DBT_DEVNODES_CHANGED && m_cfg.enableBluetoothHud) g_btRescanRequested.store(true);
-    if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) g_diskRescanRequested.store(true);
+    if (wp == DBT_DEVNODES_CHANGED && m_cfg.enableBluetoothHud) { g_btRescanRequested.store(true); WakeSysThread(); }
+    if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) { g_diskRescanRequested.store(true); WakeSysThread(); }
     if (!m_cfg.enableUsbHud || !lp) return;
     auto* hdr = reinterpret_cast<DEV_BROADCAST_HDR*>(lp);
     if (hdr->dbch_devicetype != DBT_DEVTYP_VOLUME) return;
@@ -8090,20 +8380,24 @@ void DynamicIslandApp::HandleDeviceChange(WPARAM wp, LPARAM lp) {
     if (wp == DBT_DEVICEARRIVAL) {
         wchar_t lbl[64] = {};
         GetVolumeInformationW(root, lbl, 64, nullptr, nullptr, nullptr, nullptr, 0);
-        wchar_t tBuf[96], sBuf[96] = L"Внешний накопитель подключён";
-        swprintf_s(tBuf, L"%s (%c:)", (lbl[0] ? lbl : L"USB-диск"), drive);
+        std::wstring titleStr = std::wstring(lbl[0] ? lbl : LText(L"USB Drive", L"USB-диск")) + L" (" + drive + L":)";
+        std::wstring subStr = LText(L"External storage connected", L"Внешний накопитель подключён");
         ULARGE_INTEGER fr = {}, tot = {};
         if (GetDiskFreeSpaceExW(root, &fr, &tot, nullptr) && tot.QuadPart > 0) {
-            swprintf_s(sBuf, L"%.1f / %.1f ГБ свободно",
-                       static_cast<double>(fr.QuadPart) / 1073741824.0,
-                       static_cast<double>(tot.QuadPart) / 1073741824.0);
+            wchar_t sBuf[96] = {};
+            _snwprintf_s(sBuf, _TRUNCATE, LText(L"%.1f / %.1f GB free", L"%.1f / %.1f ГБ свободно"),
+                         static_cast<double>(fr.QuadPart) / 1073741824.0,
+                         static_cast<double>(tot.QuadPart) / 1073741824.0);
+            subStr = sBuf;
         }
-        m_usbInserted = true; m_usbDrivePath = root; m_usbTitle = tBuf; m_usbSub = sBuf;
+        m_usbInserted = true; m_usbDrivePath = root; m_usbTitle = titleStr; m_usbSub = subStr;
         m_shimmerPhase = 0.0f;
         SetState(IslandState::UsbToast, 6.0f, true);
     } else if (wp == DBT_DEVICEREMOVECOMPLETE) {
-        wchar_t tBuf[64]; swprintf_s(tBuf, L"Диск %c: извлечён", drive);
-        m_usbInserted = false; m_usbDrivePath.clear(); m_usbTitle = tBuf; m_usbSub = L"Безопасно отключено";
+        wchar_t tBuf[64] = {};
+        _snwprintf_s(tBuf, _TRUNCATE, LText(L"Drive %c: disconnected", L"Диск %c: отключён"), drive);
+        m_usbInserted = false; m_usbDrivePath.clear(); m_usbTitle = tBuf;
+        m_usbSub = LText(L"Volume removed", L"Накопитель отключён");
         SetState(IslandState::UsbToast, 2.8f, true);
     }
 }
@@ -8124,25 +8418,25 @@ void DynamicIslandApp::HandlePowerBroadcast(WPARAM wp) {
     if (!chg && sps.BatteryLifeTime != static_cast<DWORD>(-1) && sps.BatteryLifeTime >= 60 && sps.BatteryLifeTime < 86400 * 3) {
         int hrs = static_cast<int>(sps.BatteryLifeTime / 3600);
         int mins = static_cast<int>((sps.BatteryLifeTime % 3600) / 60);
-        if (hrs > 0) swprintf_s(remStr, L" • ~%d ч %d мин", hrs, mins);
-        else swprintf_s(remStr, L" • ~%d мин", mins);
+        if (hrs > 0) swprintf_s(remStr, LText(L" • ~%dh %dm", L" • ~%d ч %d мин"), hrs, mins);
+        else swprintf_s(remStr, LText(L" • ~%dm", L" • ~%d мин"), mins);
     }
 
     wchar_t sub[96];
     if (changed) {
-        m_batTitle = chg ? L"Зарядка подключена" : L"Питание от батареи";
-        if (chg) swprintf_s(sub, L"Уровень заряда %d%%", pct);
-        else swprintf_s(sub, L"Осталось %d%%%s", pct, remStr);
+        m_batTitle = chg ? LText(L"Charger Connected", L"Зарядка подключена") : LText(L"On Battery Power", L"Питание от батареи");
+        if (chg) swprintf_s(sub, LText(L"Battery level %d%%", L"Уровень заряда %d%%"), pct);
+        else swprintf_s(sub, LText(L"%d%% remaining%s", L"Осталось %d%%%s"), pct, remStr);
         m_batSub = sub;
         if (chg) m_shimmerPhase = 0.0f;
         SetState(IslandState::BatteryToast, 3.6f, true);
     } else if (!chg && pct <= 10 && !m_lowBatWarn10) {
-        m_lowBatWarn10 = true; m_batTitle = L"Критический заряд";
-        swprintf_s(sub, L"Осталось %d%%%s • Подключите зарядку", pct, remStr); m_batSub = sub;
+        m_lowBatWarn10 = true; m_batTitle = LText(L"Critical Battery", L"Критический заряд");
+        swprintf_s(sub, LText(L"%d%%%s left • Plug in charger", L"Осталось %d%%%s • Подключите зарядку"), pct, remStr); m_batSub = sub;
         SetState(IslandState::BatteryToast, 4.5f, true);
     } else if (!chg && pct <= 20 && !m_lowBatWarn20) {
-        m_lowBatWarn20 = true; m_batTitle = L"Низкий заряд батареи";
-        swprintf_s(sub, L"Осталось %d%%%s", pct, remStr); m_batSub = sub;
+        m_lowBatWarn20 = true; m_batTitle = LText(L"Low Battery", L"Низкий заряд батареи");
+        swprintf_s(sub, LText(L"%d%% remaining%s", L"Осталось %d%%%s"), pct, remStr); m_batSub = sub;
         SetState(IslandState::BatteryToast, 4.0f, true);
     }
 }
@@ -8177,9 +8471,9 @@ void DynamicIslandApp::HandleSystemEvent(WPARAM eventCode, LPARAM extra) {
             m_micActive = snap.micActive; m_camActive = snap.camActive;
             if (m_cfg.enablePrivacyIndicators && extra == 1 && m_state != IslandState::Expanded) {
                 m_privacyIsMicMuteToast = false;
-                if (m_camActive && m_micActive) { m_privacyTitle = L"Камера и микрофон"; m_privacySub = !snap.camApp.empty() ? snap.camApp : snap.micApp; }
-                else if (m_camActive) { m_privacyTitle = L"Камера активна"; m_privacySub = snap.camApp.empty() ? L"Доступ к камере" : snap.camApp; }
-                else { m_privacyTitle = L"Микрофон активен"; m_privacySub = snap.micApp.empty() ? L"Доступ к микрофону" : snap.micApp; }
+                if (m_camActive && m_micActive) { m_privacyTitle = LText(L"Camera & Mic", L"Камера и микрофон"); m_privacySub = !snap.camApp.empty() ? snap.camApp : snap.micApp; }
+                else if (m_camActive) { m_privacyTitle = LText(L"Camera Active", L"Камера активна"); m_privacySub = snap.camApp.empty() ? LText(L"Camera in use", L"Доступ к камере") : snap.camApp; }
+                else { m_privacyTitle = LText(L"Microphone Active", L"Микрофон активен"); m_privacySub = snap.micApp.empty() ? LText(L"Mic in use", L"Доступ к микрофону") : snap.micApp; }
                 SetState(IslandState::PrivacyToast, 2.4f, true);
             }
             break;
@@ -8210,16 +8504,16 @@ void DynamicIslandApp::HandleSystemEvent(WPARAM eventCode, LPARAM extra) {
             wchar_t tBuf[64];
             if (ok) {
                 g_diskRescanRequested.store(true);
-                swprintf_s(tBuf, L"Диск %c: извлечён", letter);
+                swprintf_s(tBuf, LText(L"Drive %c: ejected", L"Диск %c: извлечён"), letter);
                 m_usbInserted = false;
                 m_usbDrivePath.clear();
                 m_usbTitle = tBuf;
-                m_usbSub = L"Можно безопасно вытащить";
+                m_usbSub = LText(L"Safe to remove hardware", L"Можно безопасно вытащить");
                 SetState(IslandState::UsbToast, 3.0f, true);
             } else {
-                swprintf_s(tBuf, L"Диск %c: занят", letter);
+                swprintf_s(tBuf, LText(L"Drive %c: busy", L"Диск %c: занят"), letter);
                 m_usbTitle = tBuf;
-                m_usbSub = L"Закройте открытые файлы на диске";
+                m_usbSub = LText(L"Close open files on this drive", L"Закройте открытые файлы на диске");
                 SetState(IslandState::UsbToast, 3.8f, true);
             }
             break;
@@ -8251,12 +8545,7 @@ void DynamicIslandApp::HandleSystemEvent(WPARAM eventCode, LPARAM extra) {
             break;
         }
         case EVT_APP_FILE_PICKED: {
-            std::wstring picked;
-            {
-                std::lock_guard<std::mutex> lk(g_pickedAppMutex);
-                picked = g_pickedAppPath;
-                g_pickedAppPath.clear();
-            }
+            std::wstring picked = BrowseAppFileModal(m_hwnd);
             if (!picked.empty()) {
                 PinAppFromPath(picked);
             }
@@ -8414,6 +8703,7 @@ void DynamicIslandApp::HandleDragSlider(float dipX) {
         else if (m_draggingSlider == 2 && m_brightnessSupported) {
             m_brightness = t;
             g_pendingBrightnessSet.store(static_cast<int>(roundf(t * 100.0f)));
+            WakeSysThread();
         }
     } else if (m_draggingSlider == 3 && m_mediaSnap.durationSec > 1.0) {
         float barL = m_pillRect.left + 56.0f;
@@ -8425,6 +8715,7 @@ void DynamicIslandApp::HandleDragSlider(float dipX) {
         m_mediaSnap.positionAnchorUtc100ns = GetUtcNow100ns();
         g_pendingMediaSeekSec.store(targetSec);
         g_pendingMediaCmd.store(MCMD_SEEK);
+        WakeMediaThread();
     } else if (m_draggingSlider >= 10) {
         int appIdx = m_draggingSlider - 10;
         float barL = m_pillRect.left + 186.0f;
@@ -8461,6 +8752,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
         dipY >= m_miniBarRect.top && dipY <= m_miniBarRect.bottom) {
         if (dipX >= m_miniBarRect.right - 44.0f) {
             g_pendingMediaCmd.store(MCMD_PLAY_PAUSE);
+            WakeMediaThread();
             m_mediaSnap.isPlaying = !m_mediaSnap.isPlaying;
             m_miniBarKeepWhilePaused = !m_mediaSnap.isPlaying;
             m_springArtScale.velocity += m_mediaSnap.isPlaying ? 3.2f : -2.6f;
@@ -8483,7 +8775,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
         if (m_usbInserted && !m_usbDrivePath.empty()) {
             if (dipX >= m_pillRect.right - 98.0f) {
                 wchar_t letter = m_usbDrivePath[0];
-                m_usbSub = L"Безопасное извлечение...";
+                m_usbSub = LText(L"Safely ejecting...", L"Безопасное извлечение...");
                 m_autoReturnTimer = 5.0f;
                 EjectDriveAsync(letter, m_hwnd);
                 return;
@@ -8616,6 +8908,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
             if (m_mediaSnap.sessionCount > 1 && dipY >= topY + 46.0f && dipY <= topY + 76.0f &&
                 dipX >= rightX - 142.0f && dipX < rightX - 88.0f) {
                 g_mediaSessionSwitchDelta.fetch_add(1);
+                WakeMediaThread();
                 return;
             }
             // Toggle Lyrics / Player button (top-right inside media body)
@@ -8628,14 +8921,15 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                 float cx = (leftX + rightX) * 0.5f;
                 float btnY = m_pillRect.bottom - 30.0f;
                 if (fabsf(dipY - btnY) <= 22.0f) {
-                    if (fabsf(dipX - (cx - 58.0f)) <= 20.0f) { g_pendingMediaCmd.store(MCMD_PREV); return; }
+                    if (fabsf(dipX - (cx - 58.0f)) <= 20.0f) { g_pendingMediaCmd.store(MCMD_PREV); WakeMediaThread(); return; }
                     if (fabsf(dipX - cx) <= 23.0f) {
                         g_pendingMediaCmd.store(MCMD_PLAY_PAUSE);
+                        WakeMediaThread();
                         m_mediaSnap.isPlaying = !m_mediaSnap.isPlaying;
                         m_springArtScale.velocity += m_mediaSnap.isPlaying ? 3.2f : -2.6f;
                         return;
                     }
-                    if (fabsf(dipX - (cx + 58.0f)) <= 20.0f) { g_pendingMediaCmd.store(MCMD_NEXT); return; }
+                    if (fabsf(dipX - (cx + 58.0f)) <= 20.0f) { g_pendingMediaCmd.store(MCMD_NEXT); WakeMediaThread(); return; }
                 }
             }
         } else if (m_activeTab == ExpandedTab::Weather) {
@@ -8706,11 +9000,17 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     return;
                 }
                 // Quick Popular Cities (4 cols x 3 rows)
-                static constexpr const wchar_t* kPopCities[12] = {
+                static constexpr const wchar_t* kPopCitiesEn[12] = {
+                    L"London", L"New York", L"Tokyo", L"Paris",
+                    L"Berlin", L"Dubai", L"Sydney", L"Singapore",
+                    L"Seoul", L"Toronto", L"Madrid", L"Moscow"
+                };
+                static constexpr const wchar_t* kPopCitiesRu[12] = {
                     L"Москва", L"Санкт-Петербург", L"Казань", L"Екатеринбург",
                     L"Новосибирск", L"Сочи", L"Краснодар", L"Минск",
                     L"Алматы", L"Дубай", L"Лондон", L"Токио"
                 };
+                const wchar_t* const* kPopCities = IsRussianUi() ? kPopCitiesRu : kPopCitiesEn;
                 float popTop = pB - 92.0f, popRowH = 26.0f;
                 if (dipY >= popTop && dipY <= popTop + 3.0f * popRowH && dipX >= pL + 14.0f && dipX <= pR - 14.0f) {
                     float qGap = 6.0f;
@@ -8729,7 +9029,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
             // Top-right buttons inside weather body: [📍 Город ▾], [Подробнее / ← Кратко] and [↻]
             if (dipY >= topY + 46.0f && dipY <= topY + 76.0f) {
                 if (dipX >= rightX - 46.0f && dipX <= rightX - 14.0f) {
-                    g_weatherRefreshRequested.store(true);
+                    WakeWeatherThread();
                     m_shimmerPhase = 0.0f;
                     return;
                 }
@@ -8751,9 +9051,9 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
             if (!m_weatherSnap.valid && dipY >= m_pillRect.bottom - 52.0f && dipY <= m_pillRect.bottom - 18.0f) {
                 int nextWp = (static_cast<int>(GetEffectiveWeatherProvider()) + 1) % 3;
                 m_prefs.weatherProviderOverride = nextWp;
-                SaveQuickPrefsToRegistry(m_prefs);
+                SaveQuickPrefs(m_prefs);
                 g_weatherProviderOverride.store(nextWp);
-                g_weatherRefreshRequested.store(true);
+                WakeWeatherThread();
                 return;
             }
         } else if (m_activeTab == ExpandedTab::System) {
@@ -8891,7 +9191,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                             if (ev.year == m_calViewYear && ev.month == m_calViewMonth && ev.day == m_calSelDay) {
                                 if (cur == visIdx && dipX >= rR - 30.0f) {
                                     m_prefs.calEvents.erase(m_prefs.calEvents.begin() + i);
-                                    SaveQuickPrefsToRegistry(m_prefs);
+                                    SaveQuickPrefs(m_prefs);
                                     return;
                                 }
                                 ++cur;
@@ -8922,14 +9222,14 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     // Add event button (pT + 330 .. pB - 14)
                     if (dipY >= pT + 330.0f && dipY <= pB - 14.0f) {
                         std::wstring txt = SanitizePlainText(m_calEvText);
-                        if (txt.empty()) txt = L"Напоминание";
+                        if (txt.empty()) txt = LText(L"Reminder", L"Напоминание");
                         if (m_prefs.calEvents.size() >= 32) m_prefs.calEvents.erase(m_prefs.calEvents.begin());
                         CalendarEventItem ev;
                         ev.year = m_calViewYear; ev.month = m_calViewMonth; ev.day = m_calSelDay;
                         ev.hour = m_calEvHour; ev.minute = m_calEvMin;
                         ev.text = txt; ev.fired = false;
                         m_prefs.calEvents.push_back(std::move(ev));
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         m_calEvText.clear();
                         return;
                     }
@@ -8986,7 +9286,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                 if (dipX >= mL && dipX <= mR && dipY >= mT && dipY <= mB) {
                     m_appAddMenuOpen = false;
                     if (dipY < mT + 31.0f) {
-                        BrowseAppFileAsync(m_hwnd);
+                        PostMessageW(m_hwnd, WM_APP_SYS_EVENT, EVT_APP_FILE_PICKED, 0);
                     } else {
                         PinAppFromClipboard();
                     }
@@ -9012,7 +9312,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                             float cellR = gL + static_cast<float>(col) * (cW + gGap) + cW;
                             if (dipX >= cellR - 22.0f) {
                                 m_prefs.pinnedApps.erase(m_prefs.pinnedApps.begin() + idx);
-                                SaveQuickPrefsToRegistry(m_prefs);
+                                SaveQuickPrefs(m_prefs);
                             } else {
                                 ShellExecuteW(nullptr, L"open", m_prefs.pinnedApps[idx].target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                                 SetState(IslandState::Idle, 0.0f, true);
@@ -9065,7 +9365,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     if (m_sysConfirmAction == 1 && m_sysConfirmTimer > 0.0f) {
                         m_sysConfirmAction = 0; m_sysConfirmTimer = 0.0f;
                         SetState(IslandState::Idle, 0.0f, true);
-                        HMODULE hPowr = LoadLibraryW(L"powrprof.dll");
+                        HMODULE hPowr = LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
                         if (hPowr) {
                             using SetSuspendFn = BOOLEAN(WINAPI*)(BOOLEAN, BOOLEAN, BOOLEAN);
                             auto fn = reinterpret_cast<SetSuspendFn>(GetProcAddress(hPowr, "SetSuspendState"));
@@ -9081,8 +9381,8 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     if (m_sysConfirmAction == 2 && m_sysConfirmTimer > 0.0f) {
                         m_sysConfirmAction = 0; m_sysConfirmTimer = 0.0f;
                         SHEmptyRecycleBinW(nullptr, nullptr, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
-                        m_clipToastTitle = L"Корзина очищена";
-                        m_clipToastSub = L"Удалённые файлы очищены";
+                        m_clipToastTitle = LText(L"Recycle Bin Emptied", L"Корзина очищена");
+                        m_clipToastSub = LText(L"Deleted files cleared", L"Удалённые файлы очищены");
                         m_clipToastColor = MakeColor(0.20f, 0.88f, 0.58f);
                         m_shimmerPhase = 0.0f;
                         SetState(IslandState::ClipboardToast, 2.0f, true);
@@ -9373,7 +9673,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         else if (m_trTargetIdx == 2) m_trTargetIdx = 1;
                         TriggerTranslateNow();
                     } else if (bi == 2) {
-                        OpenTranslatorModal();
+                        PasteClipboardIntoTranslator();
                     }
                     return;
                 }
@@ -9724,7 +10024,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         GetTargetMonitor(&monCnt);
                         if (monCnt > 1) {
                             m_prefs.monitorIdx = (m_prefs.monitorIdx + 1) % monCnt;
-                            SaveQuickPrefsToRegistry(m_prefs);
+                            SaveQuickPrefs(m_prefs);
                             UpdateWindowPositionAndDpi();
                         }
                         return;
@@ -9740,9 +10040,9 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                             float sL = innerR - 96.0f, sR = innerR - 8.0f;
                             if (dipX >= sL && dipX < sL + 26.0f) m_prefs.topMarginOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveTopMargin() - 2), 0.0f, 80.0f));
                             else if (dipX > sR - 26.0f && dipX <= sR) m_prefs.topMarginOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveTopMargin() + 2), 0.0f, 80.0f));
-                            else m_prefs.topMarginOverride = 10;
+                            else m_prefs.topMarginOverride = -1;
                         }
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         UpdateWindowPositionAndDpi();
                     }
                     return;
@@ -9752,10 +10052,10 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                 if (dipY >= topY + 162.0f && dipY <= topY + 220.0f && dipX >= innerL && dipX <= innerR) {
                     if (dipX < (innerL + innerR) * 0.5f) {
                         m_prefs.hideInFullscreen = !m_prefs.hideInFullscreen;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                     } else {
                         m_prefs.enableGlobalHotkey = !m_prefs.enableGlobalHotkey;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         UpdateGlobalHotkeyRegistration();
                     }
                     return;
@@ -9767,7 +10067,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     if (seg < 0) seg = 0; if (seg > 4) seg = 4;
                     m_prefs.accentOverride = seg;
                     m_palette = GetThemePalette(GetEffectiveAccentTheme());
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                     return;
                 }
 
@@ -9782,15 +10082,15 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         int cur = GetEffectiveGlassOpacity();
                         if (dipX < sL + (sR - sL) * 0.34f) m_prefs.glassOpacityOverride = static_cast<int>(ClampF(static_cast<float>(cur - 5), 70.0f, 100.0f));
                         else if (dipX > sR - (sR - sL) * 0.34f) m_prefs.glassOpacityOverride = static_cast<int>(ClampF(static_cast<float>(cur + 5), 70.0f, 100.0f));
-                        else m_prefs.glassOpacityOverride = 100;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        else m_prefs.glassOpacityOverride = 0;
+                        SaveQuickPrefs(m_prefs);
                     } else if (dipX >= rx0) {
                         float sL = rx0 + 10.0f, sR = innerR - 10.0f;
                         int cur = GetEffectiveScalePercent();
                         if (dipX < sL + (sR - sL) * 0.34f) m_prefs.scaleOverride = static_cast<int>(ClampF(static_cast<float>(cur - 5), 80.0f, 130.0f));
                         else if (dipX > sR - (sR - sL) * 0.34f) m_prefs.scaleOverride = static_cast<int>(ClampF(static_cast<float>(cur + 5), 80.0f, 130.0f));
-                        else m_prefs.scaleOverride = 100;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        else m_prefs.scaleOverride = 0;
+                        SaveQuickPrefs(m_prefs);
                         UpdateWindowPositionAndDpi();
                     }
                     return;
@@ -9800,6 +10100,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                 if (dipY >= topY + 364.0f && dipY <= topY + 424.0f && dipX >= innerL + 8.0f && dipX <= innerR - 8.0f) {
                     int idx = static_cast<int>(((dipX - (innerL + 8.0f)) / (innerW - 16.0f)) * 7.0f);
                     if (idx >= 0 && idx < 7) {
+                        if (idx == 6 && !m_cfg.enableVeilIntegration) return;
                         uint32_t cur = m_prefs.visibleTabsMask & 0x7Fu;
                         if (cur == 0) cur = 0x7Fu;
                         uint32_t bit = (1u << idx);
@@ -9811,7 +10112,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         if (!IsTabVisible(static_cast<int>(m_prevTabBeforeSettings))) {
                             m_prevTabBeforeSettings = GetFirstVisibleTab();
                         }
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                     }
                     return;
                 }
@@ -9840,7 +10141,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     int opt = static_cast<int>((dipY - mT - 4.0f) / 21.0f);
                     if (opt >= 0 && opt <= 9) {
                         m_prefs.idleSlots[m_idleSlotMenuIdx] = opt;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                     }
                     m_idleSlotMenuIdx = -1;
                     return;
@@ -9859,19 +10160,19 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                 int tileIdx = static_cast<int>((dipX - innerL) / (tileW + tileGap));
                 if (tileIdx == 0) {
                     m_prefs.lightTheme = !m_prefs.lightTheme;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                 } else if (tileIdx == 1) {
                     m_prefs.closeOnOutsideClick = !m_prefs.closeOnOutsideClick;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                 } else if (tileIdx == 2) {
                     m_prefs.alwaysOnTop = !m_prefs.alwaysOnTop;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                     if (m_prefs.alwaysOnTop && m_hwnd) {
                         SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     }
                 } else if (tileIdx == 3) {
                     m_prefs.defaultToSystemTab = !m_prefs.defaultToSystemTab;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                 }
                 return;
             }
@@ -9897,7 +10198,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         for (int v : kSteps) { if (v > cur) { nextV = v; break; } }
                         if (isVolRow) m_prefs.volumeStepOverride = nextV;
                         else m_prefs.brightnessStepOverride = nextV;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         return;
                     }
                     if (deltaStep != 0) {
@@ -9906,7 +10207,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         } else {
                             m_prefs.brightnessStepOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveBrightnessStep() + deltaStep), 1.0f, 25.0f));
                         }
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                     }
                     return;
                 }
@@ -9916,9 +10217,9 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         int seg = static_cast<int>(((dipX - segL) / (segR - segL)) * 3.0f);
                         if (seg < 0) seg = 0; if (seg > 2) seg = 2;
                         m_prefs.weatherProviderOverride = seg;
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         g_weatherProviderOverride.store(seg);
-                        g_weatherRefreshRequested.store(true);
+                        WakeWeatherThread();
                     }
                     return;
                 }
@@ -9933,7 +10234,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     if (seg < 0) seg = 0; if (seg > 3) seg = 3;
                     m_prefs.presetOverride = seg;
                     ConfigureSpringsForPreset(static_cast<AnimPreset>(seg));
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                     m_springY.velocity += 28.0f;
                 }
                 return;
@@ -9947,7 +10248,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     int seg = static_cast<int>(((dipX - segL) / (segR - segL)) * 4.0f);
                     if (seg < 0) seg = 0; if (seg > 3) seg = 3;
                     m_prefs.tabAnimStyle = seg;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                 }
                 return;
             }
@@ -9962,7 +10263,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                         if (m_prefs.idleSlotCount < 6) ++m_prefs.idleSlotCount;
                     }
                     if (m_idleSlotMenuIdx >= m_prefs.idleSlotCount) m_idleSlotMenuIdx = -1;
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                     return;
                 }
                 float segL = innerL + 8.0f, segR = innerR - 8.0f;
@@ -9986,9 +10287,9 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
             float row6Top = topY + yOff + 412.0f + row5ExtraH, row6Bot = topY + yOff + 474.0f + row5ExtraH;
             if (dipY >= row6Top && dipY <= row6Bot) {
                 if (dipY < row6Top + 24.0f && dipX >= innerR - 148.0f && dipX <= innerR - 8.0f) {
-                    m_prefs.hideWinToasts = !m_prefs.hideWinToasts;
-                    g_hideWinToasts.store(m_prefs.hideWinToasts);
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    m_prefs.hideWinToastsOverride = GetEffectiveHideWinToasts() ? 0 : 1;
+                    g_hideWinToasts.store(GetEffectiveHideWinToasts());
+                    SaveQuickPrefs(m_prefs);
                     return;
                 }
                 float segL = innerL + 8.0f, segR = innerR - 8.0f;
@@ -9997,7 +10298,7 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                     int seg = static_cast<int>(((dipX - segL) / (segR - segL)) * 5.0f);
                     if (seg < 0) seg = 0; if (seg > 4) seg = 4;
                     m_prefs.notifDurationSec = kDurOpts[seg];
-                    SaveQuickPrefsToRegistry(m_prefs);
+                    SaveQuickPrefs(m_prefs);
                 }
                 return;
             }
@@ -10065,7 +10366,7 @@ void DynamicIslandApp::HandleMouseWheel(int delta, bool ctrlHeld, bool shiftHeld
                 int nb = static_cast<int>(ClampF(static_cast<float>(GetEffectiveBrightnessStep() + notches), 1.0f, 25.0f));
                 m_prefs.brightnessStepOverride = nb;
             }
-            SaveQuickPrefsToRegistry(m_prefs);
+            SaveQuickPrefs(m_prefs);
             return;
         }
     }
@@ -10081,7 +10382,7 @@ void DynamicIslandApp::HandleMouseWheel(int delta, bool ctrlHeld, bool shiftHeld
             } else {
                 m_prefs.topMarginOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveTopMargin() + notches * 2), 0.0f, 80.0f));
             }
-            SaveQuickPrefsToRegistry(m_prefs);
+            SaveQuickPrefs(m_prefs);
             UpdateWindowPositionAndDpi();
             return;
         }
@@ -10089,10 +10390,10 @@ void DynamicIslandApp::HandleMouseWheel(int delta, bool ctrlHeld, bool shiftHeld
         if (m_rawMouseDipY >= m_pillRect.top + 292.0f && m_rawMouseDipY <= m_pillRect.top + 354.0f) {
             if (m_rawMouseDipX < midX) {
                 m_prefs.glassOpacityOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveGlassOpacity() + notches * 5), 70.0f, 100.0f));
-                SaveQuickPrefsToRegistry(m_prefs);
+                SaveQuickPrefs(m_prefs);
             } else {
                 m_prefs.scaleOverride = static_cast<int>(ClampF(static_cast<float>(GetEffectiveScalePercent() + notches * 5), 80.0f, 130.0f));
-                SaveQuickPrefsToRegistry(m_prefs);
+                SaveQuickPrefs(m_prefs);
                 UpdateWindowPositionAndDpi();
             }
             return;
@@ -10102,6 +10403,7 @@ void DynamicIslandApp::HandleMouseWheel(int delta, bool ctrlHeld, bool shiftHeld
     // Collapsed/Idle Gesture: Ctrl + Wheel switches tracks (Next / Prev)
     if (m_state != IslandState::Expanded && ctrlHeld && m_mediaSnap.hasSession) {
         g_pendingMediaCmd.store(notches > 0 ? MCMD_NEXT : MCMD_PREV);
+        WakeMediaThread();
         m_springW.velocity += (notches > 0 ? 110.0f : -110.0f);
         return;
     }
@@ -10205,7 +10507,7 @@ void DynamicIslandApp::HandleMouseWheel(int delta, bool ctrlHeld, bool shiftHeld
         } else {
             m_brightness = next;
         }
-        if (m_brightnessSupported) g_pendingBrightnessSet.store(static_cast<int>(roundf(m_brightness * 100.0f)));
+        if (m_brightnessSupported) { g_pendingBrightnessSet.store(static_cast<int>(roundf(m_brightness * 100.0f))); WakeSysThread(); }
         if (m_state == IslandState::Expanded) {
             m_sideHudIsBrightness = true;
             m_sideHudTimer = 1.9f;
@@ -10429,7 +10731,9 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
     m_topmostKeepTimer += dt;
     if (m_topmostKeepTimer >= 1.2f) {
         m_topmostKeepTimer = 0.0f;
-        if (m_hwnd) SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (m_hwnd && m_prefs.alwaysOnTop && !m_isFullscreenHidden) {
+            SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
     }
 
     // Auto-return for transient HUDs
@@ -10805,8 +11109,90 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
 }
 
 // ============================================================================
-// Direct2D Rendering Pipeline
+// Direct2D Cached Brushes, Layouts & Rendering Pipeline
 // ============================================================================
+ID2D1SolidColorBrush* DynamicIslandApp::GetSolidBrush(const D2D1_COLOR_F& col) {
+    if (!m_solidBrush) return nullptr;
+    m_solidBrush->SetColor(&col);
+    return m_solidBrush.Get();
+}
+
+ID2D1SolidColorBrush* DynamicIslandApp::GetSolidBrush2(const D2D1_COLOR_F& col) {
+    if (!m_solidBrush2) return nullptr;
+    m_solidBrush2->SetColor(&col);
+    return m_solidBrush2.Get();
+}
+
+IDWriteTextLayout* DynamicIslandApp::GetCachedTextLayout(const wchar_t* text, IDWriteTextFormat* fmt, float w, float h,
+                                                         DWRITE_TEXT_ALIGNMENT hAlign, bool wrap) {
+    if (!text || !fmt || !m_dwriteFactory) return nullptr;
+    int wQ = static_cast<int>(roundf(w));
+    int hQ = static_cast<int>(roundf(h));
+    int align = static_cast<int>(hAlign);
+    for (auto& entry : m_textLayoutCache) {
+        if (entry.fmt == fmt && entry.wQ == wQ && entry.hQ == hQ &&
+            entry.align == align && entry.wrap == wrap && entry.text == text) {
+            return entry.layout.Get();
+        }
+    }
+    UINT32 len = static_cast<UINT32>(wcslen(text));
+    if (len == 0) return nullptr;
+    ComPtr<IDWriteTextLayout> layout;
+    if (FAILED(m_dwriteFactory->CreateTextLayout(text, len, fmt, w, h, layout.Put())) || !layout) return nullptr;
+    if (wrap) {
+        layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+        layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+    } else {
+        layout->SetTextAlignment(hAlign);
+    }
+    if (m_textLayoutCache.size() >= 128) {
+        m_textLayoutCache.erase(m_textLayoutCache.begin(), m_textLayoutCache.begin() + 32);
+    }
+    IDWriteTextLayout* raw = layout.Get();
+    TextLayoutCacheEntry e;
+    e.fmt = fmt; e.wQ = wQ; e.hQ = hQ; e.align = align; e.wrap = wrap;
+    e.text = text;
+    e.layout = std::move(layout);
+    m_textLayoutCache.push_back(std::move(e));
+    return raw;
+}
+
+bool DynamicIslandApp::IsSpringMoving(const Spring& s) {
+    return fabsf(s.value - s.target) > 0.0025f || fabsf(s.velocity) > 0.015f;
+}
+
+bool DynamicIslandApp::NeedsAnimationFrame() const {
+    if (m_needsRepaint || m_deviceLost) return true;
+    if (IsSpringMoving(m_springW) || IsSpringMoving(m_springH) ||
+        IsSpringMoving(m_springR) || IsSpringMoving(m_springY) ||
+        IsSpringMoving(m_springScaleX) || IsSpringMoving(m_springScaleY) ||
+        IsSpringMoving(m_springBubbleSep) || IsSpringMoving(m_springBubbleSize) ||
+        IsSpringMoving(m_springHover) || IsSpringMoving(m_springContentAlpha) ||
+        IsSpringMoving(m_springContentScale) || IsSpringMoving(m_springVolVal) ||
+        IsSpringMoving(m_springBrightVal) || IsSpringMoving(m_springHudStretch) ||
+        IsSpringMoving(m_springVisibility) || IsSpringMoving(m_springAura) ||
+        IsSpringMoving(m_springTheme) || IsSpringMoving(m_springGearSpin) ||
+        IsSpringMoving(m_springTabAnim) || IsSpringMoving(m_springArtScale) ||
+        IsSpringMoving(m_springSliderHover[0]) || IsSpringMoving(m_springSliderHover[1]) ||
+        IsSpringMoving(m_springLyricScroll) || IsSpringMoving(m_springCompactSlide) ||
+        IsSpringMoving(m_springSideHudVis) || IsSpringMoving(m_springMiniBarVis) ||
+        IsSpringMoving(m_springMiniSlide)) {
+        return true;
+    }
+    if (m_shimmerPhase < 1.35f) return true;
+    if (m_colorPickerActive || m_draggingSlider != 0 || m_drawingShotEdit) return true;
+    if (m_state != IslandState::Idle && m_state != IslandState::Expanded) return true;
+    if (m_sideHudTimer > 0.0f || m_copiedShotTimer > 0.0f || m_sysConfirmTimer > 0.0f ||
+        m_trCopiedTimer > 0.0f || m_citySearchDebounce > 0.0f || m_trDebounce > 0.0f ||
+        m_topEdgePeekHoldTimer > 0.0f) return true;
+    if (m_cfg.enableMedia && m_mediaSnap.hasSession && m_mediaSnap.isPlaying) return true;
+    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Veil && m_veilSnap.connecting) return true;
+    if (m_state == IslandState::Expanded && (m_citySearchFocused || m_calInputFocused || m_trInputFocused || m_veilSearchFocused)) return true;
+    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Weather && m_weatherSnap.valid && m_weatherSnap.wmoCode >= 51) return true;
+    return false;
+}
+
 void DynamicIslandApp::RenderFrame() {
     if (!m_rt || !m_memDC) return;
     RECT bindRect = { 0, 0, m_pixelW, m_pixelH };
@@ -10865,10 +11251,9 @@ void DynamicIslandApp::RenderFrame() {
                 D2D1_COLOR_F cFill = LerpColor(MakeColor(0.004f, 0.004f, 0.006f, bgA), MakeColor(0.95f, 0.96f, 0.98f, bgA), m_springTheme.value);
                 D2D1_COLOR_F cRim = LerpColor(MakeColor(1, 1, 1, 0.14f * masterA * (1.0f - st)),
                                               MakeColor(0.08f, 0.12f, 0.20f, 0.14f * masterA * (1.0f - st)), m_springTheme.value);
-                ComPtr<ID2D1SolidColorBrush> bf, br;
-                m_rt->CreateSolidColorBrush(&cFill, nullptr, bf.Put());
-                m_rt->CreateSolidColorBrush(&cRim, nullptr, br.Put());
-                if (bf && br) DrawLiquidBridge(mx, sx, cy, r1, r2, st, bf.Get(), br.Get());
+                ID2D1SolidColorBrush* bf = GetSolidBrush(cFill);
+                ID2D1SolidColorBrush* br = GetSolidBrush2(cRim);
+                if (bf && br) DrawLiquidBridge(mx, sx, cy, r1, r2, st, bf, br);
             }
         }
 
@@ -10917,7 +11302,10 @@ void DynamicIslandApp::RenderFrame() {
         m_rt->PopAxisAlignedClip();
     }
 
-    m_rt->EndDraw();
+    HRESULT endHr = m_rt->EndDraw();
+    if (endHr == D2DERR_RECREATE_TARGET) {
+        m_deviceLost = true;
+    }
 }
 
 void DynamicIslandApp::PresentFrame() {
@@ -10950,15 +11338,14 @@ void DynamicIslandApp::DrawSoftShadow(const D2D1_RECT_F& pillRect, float radius,
         if (shellA < 0.0015f) continue;
 
         D2D1_COLOR_F col = MakeColor(0, 0, 0, ClampF(shellA, 0.0f, 0.16f));
-        ComPtr<ID2D1SolidColorBrush> b;
-        m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
+        ID2D1SolidColorBrush* b = GetSolidBrush(col);
         if (!b) continue;
         D2D1_ROUNDED_RECT rr = {
             { pillRect.left - expand, pillRect.top - expand * 0.35f + offsetY,
               pillRect.right + expand, pillRect.bottom + expand * 0.72f + offsetY },
             radius + expand * 0.75f, radius + expand * 0.75f
         };
-        m_rt->FillRoundedRectangle(&rr, b.Get());
+        m_rt->FillRoundedRectangle(&rr, b);
     }
 }
 
@@ -11109,7 +11496,7 @@ void DynamicIslandApp::DrawStateContent(IslandState state, const D2D1_RECT_F& pi
         case IslandState::BluetoothToast:  DrawBluetoothToastContent(pillRect, alpha); break;
         case IslandState::UsbToast:        DrawUsbToastContent(pillRect, alpha); break;
         case IslandState::BatteryToast:    DrawBatteryToastContent(pillRect, alpha); break;
-        case IslandState::TimerDoneToast:  DrawSimpleToastContent(pillRect, L"Таймер завершён!", L"Время вышло", MakeColor(0.20f, 0.92f, 0.56f), alpha); break;
+        case IslandState::TimerDoneToast:  DrawSimpleToastContent(pillRect, LText(L"Timer Finished!", L"Таймер завершён!"), LText(L"Time is up", L"Время вышло"), MakeColor(0.20f, 0.92f, 0.56f), alpha); break;
         case IslandState::CalendarEventToast: DrawSimpleToastContent(pillRect, m_calAlertTitle.c_str(), m_calAlertBody.c_str(), MakeColor(1.00f, 0.74f, 0.22f), alpha); break;
         case IslandState::ClipboardToast:  DrawSimpleToastContent(pillRect, m_clipToastTitle.c_str(), m_clipToastSub.c_str(), m_clipToastColor, alpha); break;
         case IslandState::DownloadToast:   DrawDownloadToastContent(pillRect, alpha); break;
@@ -11123,8 +11510,12 @@ void DynamicIslandApp::DrawStateContent(IslandState state, const D2D1_RECT_F& pi
 }
 
 std::wstring DynamicIslandApp::FormatIdleSlot(int slotType) const {
-    static constexpr const wchar_t* kDays[7] = { L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб" };
-    static constexpr const wchar_t* kMonths[12] = { L"янв", L"фев", L"мар", L"апр", L"май", L"июн", L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек" };
+    static constexpr const wchar_t* kDaysEn[7] = { L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat" };
+    static constexpr const wchar_t* kDaysRu[7] = { L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб" };
+    static constexpr const wchar_t* kMonthsEn[12] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
+    static constexpr const wchar_t* kMonthsRu[12] = { L"янв", L"фев", L"мар", L"апр", L"май", L"июн", L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек" };
+    const wchar_t* const* kDays = IsRussianUi() ? kDaysRu : kDaysEn;
+    const wchar_t* const* kMonths = IsRussianUi() ? kMonthsRu : kMonthsEn;
     wchar_t buf[32] = {};
     switch (slotType) {
         case 0: { // Time
@@ -11152,14 +11543,14 @@ std::wstring DynamicIslandApp::FormatIdleSlot(int slotType) const {
             swprintf_s(buf, L"RAM %d%%", static_cast<int>(roundf(m_ramUsage * 100.0f)));
             return buf;
         case 5: // Network Down
-            if (m_netDownBps >= 1024.0 * 1024.0) swprintf_s(buf, L"↓%.1fМ", m_netDownBps / (1024.0 * 1024.0));
-            else if (m_netDownBps >= 1024.0) swprintf_s(buf, L"↓%.0fК", m_netDownBps / 1024.0);
-            else wcscpy_s(buf, L"↓0К");
+            if (m_netDownBps >= 1024.0 * 1024.0) swprintf_s(buf, LText(L"↓%.1fM", L"↓%.1fМ"), m_netDownBps / (1024.0 * 1024.0));
+            else if (m_netDownBps >= 1024.0) swprintf_s(buf, LText(L"↓%.0fK", L"↓%.0fК"), m_netDownBps / 1024.0);
+            else wcscpy_s(buf, LText(L"↓0K", L"↓0К"));
             return buf;
         case 6: // Network Up
-            if (m_netUpBps >= 1024.0 * 1024.0) swprintf_s(buf, L"↑%.1fМ", m_netUpBps / (1024.0 * 1024.0));
-            else if (m_netUpBps >= 1024.0) swprintf_s(buf, L"↑%.0fК", m_netUpBps / 1024.0);
-            else wcscpy_s(buf, L"↑0К");
+            if (m_netUpBps >= 1024.0 * 1024.0) swprintf_s(buf, LText(L"↑%.1fM", L"↑%.1fМ"), m_netUpBps / (1024.0 * 1024.0));
+            else if (m_netUpBps >= 1024.0) swprintf_s(buf, LText(L"↑%.0fK", L"↑%.0fК"), m_netUpBps / 1024.0);
+            else wcscpy_s(buf, LText(L"↑0K", L"↑0К"));
             return buf;
         case 7: // Keyboard Layout
             return m_layoutCode.empty() ? L"EN" : m_layoutCode;
@@ -11183,14 +11574,14 @@ std::wstring DynamicIslandApp::FormatIdleSlot(int slotType) const {
             const VeilServerInfo* srv = m_veilSnap.hasActiveServer ? &m_veilSnap.activeServer
                                       : (m_veilSnap.hasSelectedServer ? &m_veilSnap.selectedServer : nullptr);
             std::wstring srvName = (srv && !srv->displayName.empty()) ? cleanCompactName(srv->displayName) : L"";
-            if (!m_veilSnap.running) return L"○ Veil выкл";
+            if (!m_veilSnap.running) return LText(L"○ Veil off", L"○ Veil выкл");
             if (m_veilSnap.connecting) {
-                return srvName.empty() ? L"◌ Подкл..." : (L"◌ " + srvName);
+                return srvName.empty() ? std::wstring(LText(L"◌ Conn...", L"◌ Подкл...")) : (L"◌ " + srvName);
             }
             if (m_veilSnap.connected) {
-                return srvName.empty() ? L"● Вкл" : (L"● Вкл · " + srvName);
+                return srvName.empty() ? std::wstring(LText(L"● On", L"● Вкл")) : (LText(L"● On · ", L"● Вкл · ") + srvName);
             }
-            return srvName.empty() ? L"○ Выкл" : (L"○ Выкл · " + srvName);
+            return srvName.empty() ? std::wstring(LText(L"○ Off", L"○ Выкл")) : (LText(L"○ Off · ", L"○ Выкл · ") + srvName);
         }
         default: // 8 = Empty
             return L"";
@@ -11307,8 +11698,8 @@ void DynamicIslandApp::DrawSatelliteContent(const D2D1_RECT_F& satRect, float al
         DrawCircularRing(cx, cy, 12.0f, frac, m_timerRunning ? m_palette.primary : MakeColor(1.0f, 0.72f, 0.24f), alpha);
         int totS = static_cast<int>(ceilf(m_timerRemSec));
         wchar_t tBuf[12];
-        if (totS >= 3600) swprintf_s(tBuf, L"%dч", totS / 3600);
-        else if (totS >= 60) swprintf_s(tBuf, L"%dм", totS / 60);
+        if (totS >= 3600) swprintf_s(tBuf, LText(L"%dh", L"%dч"), totS / 3600);
+        else if (totS >= 60) swprintf_s(tBuf, LText(L"%dm", L"%dм"), totS / 60);
         else swprintf_s(tBuf, L"%d", totS);
         DrawTextAligned(tBuf, m_fmtSmall.Get(), { cx - 12.0f, cy - 9.0f, cx + 12.0f, cy + 9.0f }, PrimaryText(0.95f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
@@ -11561,7 +11952,7 @@ void DynamicIslandApp::DrawLockKeyContent(const D2D1_RECT_F& pillRect, float alp
     D2D1_RECT_F sr = { pillRect.right - 54.0f, cy - 10.5f, pillRect.right - 12.0f, cy + 10.5f };
     D2D1_ROUNDED_RECT srr = { sr, 10.5f, 10.5f };
     if (bb) m_rt->FillRoundedRectangle(&srr, bb.Get());
-    DrawTextAligned(m_lockOn ? L"ВКЛ" : L"ВЫКЛ", m_fmtSmall.Get(), sr, scCol, DWRITE_TEXT_ALIGNMENT_CENTER);
+    DrawTextAligned(m_lockOn ? LText(L"ON", L"ВКЛ") : LText(L"OFF", L"ВЫКЛ"), m_fmtSmall.Get(), sr, scCol, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
 void DynamicIslandApp::DrawPrivacyToastContent(const D2D1_RECT_F& pillRect, float alpha) {
@@ -11597,10 +11988,10 @@ void DynamicIslandApp::DrawBluetoothToastContent(const D2D1_RECT_F& pillRect, fl
     DrawTextAligned(m_btName.c_str(), m_fmtTitle.Get(), { ix + 26.0f, pillRect.top + 9.0f, tr, cy + 1.0f }, PrimaryText(0.96f * alpha));
     wchar_t btSub[64];
     if (m_btConnected) {
-        if (showRing) swprintf_s(btSub, L"Подключено • %d%%", m_btBattery);
-        else wcscpy_s(btSub, L"Подключено по Bluetooth");
+        if (showRing) swprintf_s(btSub, LText(L"Connected • %d%%", L"Подключено • %d%%"), m_btBattery);
+        else wcscpy_s(btSub, LText(L"Bluetooth connected", L"Подключено по Bluetooth"));
     } else {
-        wcscpy_s(btSub, L"Отключено");
+        wcscpy_s(btSub, LText(L"Off", L"Отключено"));
     }
     DrawTextAligned(btSub, m_fmtSubtitle.Get(), { ix + 26.0f, cy - 1.0f, tr, pillRect.bottom - 9.0f }, SecondaryText(0.88f * alpha));
 
@@ -11639,13 +12030,13 @@ void DynamicIslandApp::DrawUsbToastContent(const D2D1_RECT_F& pillRect, float al
         D2D1_COLOR_F obg = MakeColor(0.16f, 0.86f, 0.60f, (hO ? 0.34f : 0.22f) * alpha);
         ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
         if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
-        DrawTextAligned(L"Открыть", m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
         D2D1_ROUNDED_RECT err = { ejectR, 14.0f, 14.0f };
         D2D1_COLOR_F ebg = hE ? MakeColor(1.0f, 0.66f, 0.20f, 0.30f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
         ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
         if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
-        DrawTextAligned(L"⏏ Извлечь", m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"⏏ Eject", L"⏏ Извлечь"), m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 }
 
@@ -11678,18 +12069,18 @@ void DynamicIslandApp::DrawDownloadToastContent(const D2D1_RECT_F& pillRect, flo
     }
 
     float textR = pillRect.right - 174.0f;
-    DrawTextAligned(m_doneDlName.empty() ? L"Файл загружен" : m_doneDlName.c_str(),
+    DrawTextAligned(m_doneDlName.empty() ? LText(L"Download Complete", L"Файл загружен") : m_doneDlName.c_str(),
                     m_fmtTitle.Get(), { ix + 25.0f, pillRect.top + 10.0f, textR, cy + 1.0f }, PrimaryText(0.96f * alpha));
 
     wchar_t sub[64];
     if (m_doneDlBytes >= 1024ULL * 1024ULL * 1024ULL) {
-        swprintf_s(sub, L"%.2f ГБ • Загрузки", static_cast<double>(m_doneDlBytes) / 1073741824.0);
+        swprintf_s(sub, LText(L"%.2f GB • Downloads", L"%.2f ГБ • Загрузки"), static_cast<double>(m_doneDlBytes) / 1073741824.0);
     } else if (m_doneDlBytes >= 1024ULL * 1024ULL) {
-        swprintf_s(sub, L"%.1f МБ • Загрузки", static_cast<double>(m_doneDlBytes) / 1048576.0);
+        swprintf_s(sub, LText(L"%.1f MB • Downloads", L"%.1f МБ • Загрузки"), static_cast<double>(m_doneDlBytes) / 1048576.0);
     } else if (m_doneDlBytes >= 1024ULL) {
-        swprintf_s(sub, L"%.0f КБ • Загрузки", static_cast<double>(m_doneDlBytes) / 1024.0);
+        swprintf_s(sub, LText(L"%.0f KB • Downloads", L"%.0f КБ • Загрузки"), static_cast<double>(m_doneDlBytes) / 1024.0);
     } else {
-        wcscpy_s(sub, L"Загрузка завершена");
+        wcscpy_s(sub, LText(L"Download finished", L"Загрузка завершена"));
     }
     DrawTextAligned(sub, m_fmtSubtitle.Get(), { ix + 25.0f, cy - 1.0f, textR, pillRect.bottom - 10.0f }, SecondaryText(0.88f * alpha));
 
@@ -11705,13 +12096,13 @@ void DynamicIslandApp::DrawDownloadToastContent(const D2D1_RECT_F& pillRect, flo
     D2D1_COLOR_F obg = MakeColor(0.18f, 0.90f, 0.56f, (hO ? 0.34f : 0.22f) * alpha);
     ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
     if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
-    DrawTextAligned(L"Открыть", m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+    DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     D2D1_ROUNDED_RECT frr = { folderR, 14.0f, 14.0f };
     D2D1_COLOR_F fbg = SurfaceFill(hF ? 0.18f : 0.11f, hF ? 0.16f : 0.09f, alpha);
     ComPtr<ID2D1SolidColorBrush> fb; m_rt->CreateSolidColorBrush(&fbg, nullptr, fb.Put());
     if (fb) m_rt->FillRoundedRectangle(&frr, fb.Get());
-    DrawTextAligned(L"📁 Папка", m_fmtSmall.Get(), folderR, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+    DrawTextAligned(LText(L"📁 Folder", L"📁 Папка"), m_fmtSmall.Get(), folderR, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
 void DynamicIslandApp::DrawSimpleToastContent(const D2D1_RECT_F& pillRect, const wchar_t* title, const wchar_t* sub,
@@ -11791,7 +12182,7 @@ void DynamicIslandApp::DrawNotificationToastContent(const D2D1_RECT_F& pillRect,
         D2D1_COLOR_F bbg = WithAlpha(m_palette.primary, (hov ? 0.36f : 0.24f) * alpha);
         ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&bbg, nullptr, ob.Put());
         if (ob) m_rt->FillRoundedRectangle(&rr, ob.Get());
-        DrawTextAligned(L"Перейти", m_fmtSmall.Get(), openBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"View", L"Перейти"), m_fmtSmall.Get(), openBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     float txtL = ix + 24.0f, txtR = openBtn.left - 8.0f;
@@ -11853,7 +12244,7 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, (hov ? 0.36f : 0.24f) * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"✎ Редактор", m_fmtSmall.Get(), editBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"✎ Edit", L"✎ Редактор"), m_fmtSmall.Get(), editBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F shelfBtn = { pillRect.right - 118.0f, cy - 13.0f, pillRect.right - 64.0f, cy + 13.0f };
@@ -11863,7 +12254,7 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         D2D1_COLOR_F bg = SurfaceFill(hov ? 0.20f : 0.13f, hov ? 0.16f : 0.10f, alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"Полка", m_fmtSmall.Get(), shelfBtn, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Shelf", L"Полка"), m_fmtSmall.Get(), shelfBtn, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F saveBtn = { pillRect.right - 60.0f, cy - 13.0f, pillRect.right - 14.0f, cy + 13.0f };
@@ -11876,11 +12267,12 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         DrawTextAligned(L"PNG", m_fmtSmall.Get(), saveBtn, MakeColor(0.24f, 0.92f, 0.60f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
-    wchar_t sub[64] = L"Alt+Shift+E — редактор";
+    wchar_t sub[64] = {};
+    wcscpy_s(sub, LText(L"Alt+Shift+E — Editor", L"Alt+Shift+E — редактор"));
     if (!m_shotHistory.empty()) {
         swprintf_s(sub, L"%d×%d • Alt+Shift+E", m_shotHistory[0].w, m_shotHistory[0].h);
     }
-    DrawTextAligned(L"Скриншот готов", m_fmtTitle.Get(), { thumbBox.right + 10.0f, pillRect.top + 9.0f, editBtn.left - 6.0f, cy + 1.0f }, PrimaryText(0.96f * alpha));
+    DrawTextAligned(LText(L"Screenshot Ready", L"Скриншот готов"), m_fmtTitle.Get(), { thumbBox.right + 10.0f, pillRect.top + 9.0f, editBtn.left - 6.0f, cy + 1.0f }, PrimaryText(0.96f * alpha));
     DrawTextAligned(sub, m_fmtSmall.Get(), { thumbBox.right + 10.0f, cy, editBtn.left - 6.0f, pillRect.bottom - 9.0f }, SecondaryText(0.86f * alpha));
 }
 
@@ -11897,7 +12289,7 @@ void DynamicIslandApp::DrawColorPickerContent(const D2D1_RECT_F& pillRect, float
     if (rb) { D2D1_ELLIPSE el = { { ix, cy }, 13.0f, 13.0f }; m_rt->DrawEllipse(&el, rb.Get(), 1.8f, nullptr); }
 
     DrawTextAligned(m_pickedHex.c_str(), m_fmtTitle.Get(), { ix + 22.0f, pillRect.top + 6.0f, pillRect.right - 14.0f, cy + 2.0f }, PrimaryText(0.98f * alpha));
-    DrawTextAligned(L"ЛКМ — копировать • ПКМ — выход", m_fmtSmall.Get(), { ix + 22.0f, cy, pillRect.right - 14.0f, pillRect.bottom - 6.0f }, SecondaryText(0.82f * alpha));
+    DrawTextAligned(LText(L"LMB — copy • RMB — cancel", L"ЛКМ — копировать • ПКМ — выход"), m_fmtSmall.Get(), { ix + 22.0f, cy, pillRect.right - 14.0f, pillRect.bottom - 6.0f }, SecondaryText(0.82f * alpha));
 }
 
 void DynamicIslandApp::DrawVeilToastContent(const D2D1_RECT_F& pillRect, float alpha) {
@@ -12073,7 +12465,9 @@ void DynamicIslandApp::DrawExpandedContent(const D2D1_RECT_F& pillRect, float al
 }
 
 void DynamicIslandApp::DrawExpandedHeader(const D2D1_RECT_F& pillRect, float alpha) {
-    static constexpr const wchar_t* kTabNames[7] = { L"Медиа", L"Погода", L"Система", L"Звук", L"Монитор", L"Полка", L"Veil" };
+    static constexpr const wchar_t* kTabNamesEn[7] = { L"Media", L"Weather", L"System", L"Audio", L"Monitor", L"Shelf", L"Veil" };
+    static constexpr const wchar_t* kTabNamesRu[7] = { L"Медиа", L"Погода", L"Система", L"Звук", L"Монитор", L"Полка", L"Veil" };
+    const wchar_t* const* kTabNames = IsRussianUi() ? kTabNamesRu : kTabNamesEn;
     static constexpr float kTabWidths[7] = { 52.0f, 56.0f, 62.0f, 46.0f, 62.0f, 50.0f, 46.0f };
     float leftX = pillRect.left, topY = pillRect.top;
     float curX = leftX + 14.0f;
@@ -12129,7 +12523,7 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = m_showLyricsMode ? WithAlpha(m_currAccentA, 0.28f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(m_showLyricsMode ? L"Плеер" : L"♪ Текст", m_fmtSmall.Get(), lyrBtn,
+        DrawTextAligned(m_showLyricsMode ? LText(L"Player", L"Плеер") : LText(L"♪ Lyrics", L"♪ Текст"), m_fmtSmall.Get(), lyrBtn,
                         m_showLyricsMode ? WithAlpha(m_currAccentA, alpha) : PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     D2D1_RECT_F swSessBtn = { lyrBtn.left - 54.0f, bodyTop + 1.0f, lyrBtn.left - 6.0f, bodyTop + 23.0f };
@@ -12145,10 +12539,10 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
     float titleRightLimit = (m_mediaSnap.sessionCount > 1) ? (swSessBtn.left - 8.0f) : (lyrBtn.left - 8.0f);
 
     if (!m_mediaSnap.hasSession) {
-        DrawTextAligned(L"Сейчас ничего не играет", m_fmtTitle.Get(),
+        DrawTextAligned(LText(L"Nothing playing right now", L"Сейчас ничего не играет"), m_fmtTitle.Get(),
                         { pillRect.left + 20.0f, bodyTop + 36.0f, pillRect.right - 20.0f, bodyTop + 66.0f },
                         PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        DrawTextAligned(L"Включите YouTube Music, Spotify, Яндекс или видео в браузере", m_fmtSubtitle.Get(),
+        DrawTextAligned(LText(L"Play music or video in Spotify, YouTube Music, or browser", L"Включите YouTube Music, Spotify, Яндекс или видео в браузере"), m_fmtSubtitle.Get(),
                         { pillRect.left + 20.0f, bodyTop + 68.0f, pillRect.right - 20.0f, bodyTop + 96.0f },
                         SecondaryText(0.80f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
@@ -12165,12 +12559,13 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
                             m_mediaSnap.lyricsDurationSec > 10.0 &&
                             fabs(m_mediaSnap.durationSec - m_mediaSnap.lyricsDurationSec) > 8.0);
         if (durMismatch) {
-            wchar_t hdrBuf[128];
+            wchar_t durBuf[64] = {};
             int vd = static_cast<int>(round(m_mediaSnap.durationSec));
             int ld = static_cast<int>(round(m_mediaSnap.lyricsDurationSec));
-            swprintf_s(hdrBuf, L"%s  •  Клип %d:%02d / Текст %d:%02d",
-                       m_mediaSnap.title.c_str(), vd / 60, vd % 60, ld / 60, ld % 60);
-            DrawTextAligned(hdrBuf, m_fmtSmall.Get(),
+            _snwprintf_s(durBuf, _TRUNCATE, LText(L"  •  Video %d:%02d / Lyrics %d:%02d", L"  •  Клип %d:%02d / Текст %d:%02d"),
+                         vd / 60, vd % 60, ld / 60, ld % 60);
+            std::wstring hdrStr = m_mediaSnap.title + durBuf;
+            DrawTextAligned(hdrStr.c_str(), m_fmtSmall.Get(),
                             { miniArt.right + 8.0f, bodyTop, titleRightLimit, bodyTop + 24.0f }, PrimaryText(0.92f * alpha));
         } else {
             DrawTextAligned(m_mediaSnap.title.c_str(), m_fmtHud.Get(),
@@ -12179,7 +12574,7 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
 
         float stageTop = bodyTop + 30.0f, stageBot = pillRect.bottom - 14.0f;
         if (m_mediaSnap.lyricsLoading) {
-            DrawTextAligned(L"Загружаем синхронизированный текст (LRCLIB)...", m_fmtSubtitle.Get(),
+            DrawTextAligned(LText(L"Fetching synced lyrics (LRCLIB)...", L"Загружаем синхронизированный текст (LRCLIB)..."), m_fmtSubtitle.Get(),
                             { pillRect.left + 20.0f, stageTop, pillRect.right - 20.0f, stageBot }, SecondaryText(0.85f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (m_mediaSnap.hasSyncedLyrics && !m_mediaSnap.syncedLyrics.empty()) {
             int total = static_cast<int>(m_mediaSnap.syncedLyrics.size());
@@ -12258,7 +12653,7 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
             DrawTextAligned(m_mediaSnap.plainLyricsPreview.c_str(), m_fmtSubtitle.Get(),
                             { pillRect.left + 20.0f, stageTop, pillRect.right - 20.0f, stageBot }, PrimaryText(0.85f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
-            DrawTextAligned(L"Синхронизированный текст не найден", m_fmtSubtitle.Get(),
+            DrawTextAligned(LText(L"No synced lyrics found", L"Синхронизированный текст не найден"), m_fmtSubtitle.Get(),
                             { pillRect.left + 20.0f, stageTop, pillRect.right - 20.0f, stageBot }, SecondaryText(0.80f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         return;
@@ -12383,14 +12778,14 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_COLOR_F bg = m_weatherDetailsMode ? WithAlpha(m_palette.primary, 0.24f * alpha) : SurfaceFill(0.11f, 0.09f, alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(m_weatherDetailsMode ? L"← Кратко" : L"Подробнее", m_fmtSmall.Get(), detBtn,
+        DrawTextAligned(m_weatherDetailsMode ? LText(L"← Compact", L"← Кратко") : LText(L"Details", L"Подробнее"), m_fmtSmall.Get(), detBtn,
                         m_weatherDetailsMode ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.90f * alpha),
                         DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     if (!m_weatherSnap.valid) {
         std::wstring msg = m_weatherSnap.statusMessage.empty()
-            ? (std::wstring(L"Загружаем погоду (") + WeatherProviderDisplayName(GetEffectiveWeatherProvider()) + L")...")
+            ? (std::wstring(LText(L"Loading weather (", L"Загружаем погоду (")) + WeatherProviderDisplayName(GetEffectiveWeatherProvider()) + L")...")
             : m_weatherSnap.statusMessage;
         DrawTextAligned(msg.c_str(), m_fmtSubtitle.Get(),
                         { pillRect.left + 20.0f, bodyTop + 34.0f, pillRect.right - 20.0f, bodyTop + 102.0f },
@@ -12403,7 +12798,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, 0.22f * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"Сменить провайдер погоды", m_fmtSmall.Get(), swBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Switch weather provider", L"Сменить провайдер погоды"), m_fmtSmall.Get(), swBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
 
@@ -12435,13 +12830,17 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
 
     // ---- COMPACT WEATHER VIEW (480 x 226 px, 6-Hour Strip) ----
     if (!m_weatherDetailsMode) {
-        wchar_t statBuf[128];
+        wchar_t statBuf[160] = {};
         if (m_weatherSnap.pressureMmHg > 0) {
-            swprintf_s(statBuf, L"Ощущ. %d°   •   Влажн. %d%%   •   Ветер %.0f км/ч   •   %d мм",
-                       static_cast<int>(round(m_weatherSnap.feelsLikeC)), m_weatherSnap.humidity, m_weatherSnap.windKmh, m_weatherSnap.pressureMmHg);
+            _snwprintf_s(statBuf, _TRUNCATE,
+                         LText(L"Feels %d°   •   Hum %d%%   •   Wind %.0f km/h   •   %d mm",
+                               L"Ощущ. %d°   •   Влажн. %d%%   •   Ветер %.0f км/ч   •   %d мм"),
+                         static_cast<int>(round(m_weatherSnap.feelsLikeC)), m_weatherSnap.humidity, m_weatherSnap.windKmh, m_weatherSnap.pressureMmHg);
         } else {
-            swprintf_s(statBuf, L"Ощущ. %d°   •   Влажн. %d%%   •   Ветер %.0f км/ч",
-                       static_cast<int>(round(m_weatherSnap.feelsLikeC)), m_weatherSnap.humidity, m_weatherSnap.windKmh);
+            _snwprintf_s(statBuf, _TRUNCATE,
+                         LText(L"Feels %d°   •   Hum %d%%   •   Wind %.0f km/h",
+                               L"Ощущ. %d°   •   Влажн. %d%%   •   Ветер %.0f км/ч"),
+                         static_cast<int>(round(m_weatherSnap.feelsLikeC)), m_weatherSnap.humidity, m_weatherSnap.windKmh);
         }
         DrawTextAligned(statBuf, m_fmtSmall.Get(), { pillRect.left + padX, bodyTop + 56.0f, pillRect.right - padX, bodyTop + 74.0f }, SecondaryText(0.86f * alpha));
 
@@ -12509,7 +12908,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
     }
-    DrawTextAligned(L"Прогноз на неделю", m_fmtSmall.Get(), { dCard.left + 12.0f, dashTop + 6.0f, dCard.right - 12.0f, dashTop + 22.0f }, SecondaryText(0.80f * alpha));
+    DrawTextAligned(LText(L"7-Day Forecast", L"Прогноз на неделю"), m_fmtSmall.Get(), { dCard.left + 12.0f, dashTop + 6.0f, dCard.right - 12.0f, dashTop + 22.0f }, SecondaryText(0.80f * alpha));
 
     double globMin = 1e9, globMax = -1e9;
     int validDays = 0;
@@ -12573,7 +12972,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
             }
         }
     } else {
-        DrawTextAligned(L"Недельный прогноз недоступен\nдля выбранного провайдера", m_fmtSmall.Get(),
+        DrawTextAligned(LText(L"7-day forecast unavailable\nfor this provider", L"Недельный прогноз недоступен\nдля выбранного провайдера"), m_fmtSmall.Get(),
                         dCard, SecondaryText(0.75f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12599,75 +12998,80 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     };
 
     // 1. Wind + Gusts
-    wchar_t wMain[32], wSub[32];
-    if (!m_weatherSnap.windDir.empty()) swprintf_s(wMain, L"%.0f км/ч %s", m_weatherSnap.windKmh, m_weatherSnap.windDir.c_str());
-    else swprintf_s(wMain, L"%.0f км/ч", m_weatherSnap.windKmh);
-    if (m_weatherSnap.windGustKmh > m_weatherSnap.windKmh + 2.0) swprintf_s(wSub, L"Порывы до %.0f км/ч", m_weatherSnap.windGustKmh);
-    else swprintf_s(wSub, L"Ощущается как %d°", static_cast<int>(round(m_weatherSnap.feelsLikeC)));
-    drawGridMetric(0, 0, L"Ветер", wMain, wSub, PrimaryText(0.96f * alpha));
+    wchar_t wMain[64] = {}, wSub[64] = {};
+    if (!m_weatherSnap.windDir.empty()) _snwprintf_s(wMain, _TRUNCATE, LText(L"%.0f km/h %s", L"%.0f км/ч %s"), m_weatherSnap.windKmh, m_weatherSnap.windDir.c_str());
+    else _snwprintf_s(wMain, _TRUNCATE, LText(L"%.0f km/h", L"%.0f км/ч"), m_weatherSnap.windKmh);
+    if (m_weatherSnap.windGustKmh > m_weatherSnap.windKmh + 2.0) _snwprintf_s(wSub, _TRUNCATE, LText(L"Gusts %.0f km/h", L"Порывы до %.0f км/ч"), m_weatherSnap.windGustKmh);
+    else _snwprintf_s(wSub, _TRUNCATE, LText(L"Feels like %d°", L"Ощущается как %d°"), static_cast<int>(round(m_weatherSnap.feelsLikeC)));
+    drawGridMetric(0, 0, LText(L"Wind", L"Ветер"), wMain, wSub, PrimaryText(0.96f * alpha));
 
     // 2. Pressure
-    wchar_t pMain[28], pSub[32];
+    wchar_t pMain[40] = {}, pSub[48] = {};
     if (m_weatherSnap.pressureMmHg > 0) {
-        swprintf_s(pMain, L"%d мм рт.", m_weatherSnap.pressureMmHg);
-        const wchar_t* pState = (m_weatherSnap.pressureMmHg < 746) ? L"Пониженное" : (m_weatherSnap.pressureMmHg > 764 ? L"Повышенное" : L"Нормальное");
+        _snwprintf_s(pMain, _TRUNCATE, LText(L"%d mmHg", L"%d мм рт."), m_weatherSnap.pressureMmHg);
+        const wchar_t* pState = (m_weatherSnap.pressureMmHg < 746) ? LText(L"Low", L"Пониженное")
+                              : (m_weatherSnap.pressureMmHg > 764 ? LText(L"High", L"Повышенное") : LText(L"Normal", L"Нормальное"));
         wcscpy_s(pSub, pState);
     } else {
         wcscpy_s(pMain, L"—");
-        wcscpy_s(pSub, L"Нет данных");
+        wcscpy_s(pSub, LText(L"No data", L"Нет данных"));
     }
-    drawGridMetric(1, 0, L"Давление", pMain, pSub, PrimaryText(0.96f * alpha));
+    drawGridMetric(1, 0, LText(L"Pressure", L"Давление"), pMain, pSub, PrimaryText(0.96f * alpha));
 
     // 3. Humidity & Dew Point
-    wchar_t hMain[24], hSub[32];
-    swprintf_s(hMain, L"%d%%", m_weatherSnap.humidity);
-    if (m_weatherSnap.dewPointC > -100.0) swprintf_s(hSub, L"Точка росы %d°", static_cast<int>(round(m_weatherSnap.dewPointC)));
-    else swprintf_s(hSub, L"Ощущается %d°", static_cast<int>(round(m_weatherSnap.feelsLikeC)));
-    drawGridMetric(0, 1, L"Влажность", hMain, hSub, MakeColor(0.36f, 0.78f, 1.0f, alpha));
+    wchar_t hMain[24] = {}, hSub[48] = {};
+    _snwprintf_s(hMain, _TRUNCATE, L"%d%%", m_weatherSnap.humidity);
+    if (m_weatherSnap.dewPointC > -100.0) _snwprintf_s(hSub, _TRUNCATE, LText(L"Dew point %d°", L"Точка росы %d°"), static_cast<int>(round(m_weatherSnap.dewPointC)));
+    else _snwprintf_s(hSub, _TRUNCATE, LText(L"Feels %d°", L"Ощущается %d°"), static_cast<int>(round(m_weatherSnap.feelsLikeC)));
+    drawGridMetric(0, 1, LText(L"Humidity", L"Влажность"), hMain, hSub, MakeColor(0.36f, 0.78f, 1.0f, alpha));
 
     // 4. UV Index & Cloud Cover
-    wchar_t uMain[28], uSub[32];
+    wchar_t uMain[48] = {}, uSub[48] = {};
     D2D1_COLOR_F uvCol = PrimaryText(0.96f * alpha);
     if (m_weatherSnap.uvIndex >= 0.0) {
         int uvi = static_cast<int>(round(m_weatherSnap.uvIndex));
-        const wchar_t* uvLvl = (uvi <= 2) ? L"Низкий" : (uvi <= 5 ? L"Умер." : (uvi <= 7 ? L"Высокий" : L"Очень выс."));
-        swprintf_s(uMain, L"%d • %s", uvi, uvLvl);
+        const wchar_t* uvLvl = (uvi <= 2) ? LText(L"Low", L"Низкий")
+                             : (uvi <= 5 ? LText(L"Mod.", L"Умер.")
+                             : (uvi <= 7 ? LText(L"High", L"Высокий") : LText(L"Very High", L"Очень выс.")));
+        _snwprintf_s(uMain, _TRUNCATE, L"%d • %s", uvi, uvLvl);
         if (uvi >= 6) uvCol = MakeColor(1.00f, 0.54f, 0.24f, alpha);
         else if (uvi >= 3) uvCol = MakeColor(1.00f, 0.78f, 0.26f, alpha);
         else uvCol = MakeColor(0.26f, 0.88f, 0.56f, alpha);
     } else if (m_weatherSnap.cloudCover >= 0) {
-        swprintf_s(uMain, L"%d%%", m_weatherSnap.cloudCover);
+        _snwprintf_s(uMain, _TRUNCATE, L"%d%%", m_weatherSnap.cloudCover);
     } else {
         wcscpy_s(uMain, L"—");
     }
-    if (m_weatherSnap.cloudCover >= 0 && m_weatherSnap.uvIndex >= 0.0) swprintf_s(uSub, L"Облачность %d%%", m_weatherSnap.cloudCover);
-    else wcscpy_s(uSub, L"Атмосфера");
-    drawGridMetric(1, 1, (m_weatherSnap.uvIndex >= 0.0) ? L"УФ-индекс" : L"Облачность", uMain, uSub, uvCol);
+    if (m_weatherSnap.cloudCover >= 0 && m_weatherSnap.uvIndex >= 0.0) _snwprintf_s(uSub, _TRUNCATE, LText(L"Clouds %d%%", L"Облачность %d%%"), m_weatherSnap.cloudCover);
+    else wcscpy_s(uSub, LText(L"Atmosphere", L"Атмосфера"));
+    drawGridMetric(1, 1, (m_weatherSnap.uvIndex >= 0.0) ? LText(L"UV Index", L"УФ-индекс") : LText(L"Clouds", L"Облачность"), uMain, uSub, uvCol);
 
     // 5. Visibility & Precipitation
-    wchar_t vMain[28], vSub[32];
-    if (m_weatherSnap.visibilityKm > 0.0) swprintf_s(vMain, L"%.1f км", m_weatherSnap.visibilityKm);
+    wchar_t vMain[40] = {}, vSub[48] = {};
+    if (m_weatherSnap.visibilityKm > 0.0) _snwprintf_s(vMain, _TRUNCATE, LText(L"%.1f km", L"%.1f км"), m_weatherSnap.visibilityKm);
     else wcscpy_s(vMain, L"—");
-    if (m_weatherSnap.precipMm >= 0.0) swprintf_s(vSub, L"Осадки %.1f мм/ч", m_weatherSnap.precipMm);
-    else wcscpy_s(vSub, L"Осадки: —");
-    drawGridMetric(0, 2, L"Видимость", vMain, vSub, PrimaryText(0.96f * alpha));
+    if (m_weatherSnap.precipMm >= 0.0) _snwprintf_s(vSub, _TRUNCATE, LText(L"Precip %.1f mm/h", L"Осадки %.1f мм/ч"), m_weatherSnap.precipMm);
+    else wcscpy_s(vSub, LText(L"Precip: —", L"Осадки: —"));
+    drawGridMetric(0, 2, LText(L"Visibility", L"Видимость"), vMain, vSub, PrimaryText(0.96f * alpha));
 
     // 6. Air Quality (AQI + PM2.5)
-    wchar_t aMain[32], aSub[32];
+    wchar_t aMain[48] = {}, aSub[48] = {};
     D2D1_COLOR_F aqCol = PrimaryText(0.96f * alpha);
     if (m_weatherSnap.aqi >= 0) {
-        const wchar_t* aqTxt = (m_weatherSnap.aqi <= 20) ? L"Отлично" : (m_weatherSnap.aqi <= 40 ? L"Хорошо" : (m_weatherSnap.aqi <= 60 ? L"Умер." : L"Плохо"));
-        swprintf_s(aMain, L"%d • %s", m_weatherSnap.aqi, aqTxt);
+        const wchar_t* aqTxt = (m_weatherSnap.aqi <= 20) ? LText(L"Great", L"Отлично")
+                             : (m_weatherSnap.aqi <= 40 ? LText(L"Good", L"Хорошо")
+                             : (m_weatherSnap.aqi <= 60 ? LText(L"Fair", L"Умер.") : LText(L"Poor", L"Плохо")));
+        _snwprintf_s(aMain, _TRUNCATE, L"%d • %s", m_weatherSnap.aqi, aqTxt);
         if (m_weatherSnap.aqi <= 40) aqCol = MakeColor(0.22f, 0.90f, 0.56f, alpha);
         else if (m_weatherSnap.aqi <= 60) aqCol = MakeColor(1.00f, 0.78f, 0.24f, alpha);
         else aqCol = MakeColor(0.98f, 0.36f, 0.40f, alpha);
-        if (m_weatherSnap.pm25 >= 0.0) swprintf_s(aSub, L"PM2.5: %.1f мкг/м³", m_weatherSnap.pm25);
-        else wcscpy_s(aSub, L"Индекс EAQI");
+        if (m_weatherSnap.pm25 >= 0.0) _snwprintf_s(aSub, _TRUNCATE, LText(L"PM2.5: %.1f µg/m³", L"PM2.5: %.1f мкг/м³"), m_weatherSnap.pm25);
+        else wcscpy_s(aSub, LText(L"EAQI Index", L"Индекс EAQI"));
     } else {
         wcscpy_s(aMain, L"—");
-        wcscpy_s(aSub, L"Доступно в Open-M");
+        wcscpy_s(aSub, LText(L"Open-Meteo only", L"Доступно в Open-M"));
     }
-    drawGridMetric(1, 2, L"Качество воздуха", aMain, aSub, aqCol);
+    drawGridMetric(1, 2, LText(L"Air Quality", L"Качество воздуха"), aMain, aSub, aqCol);
 
     // Daylight Strip (Sunrise | Daylight Duration | Sunset)
     D2D1_RECT_F sunCard = { rightColL, dashBot - sunBarH, rightColR, dashBot };
@@ -12679,13 +13083,13 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     }
     std::wstring srTxt = L"☀ " + m_weatherSnap.sunrise;
     std::wstring ssTxt = L"☾ " + m_weatherSnap.sunset;
-    std::wstring dayLenTxt = L"Световой день";
+    std::wstring dayLenTxt = LText(L"Daylight", L"Световой день");
     int srH = 0, srM = 0, ssH = 0, ssM = 0;
     if (swscanf(m_weatherSnap.sunrise.c_str(), L"%d:%d", &srH, &srM) == 2 &&
         swscanf(m_weatherSnap.sunset.c_str(), L"%d:%d", &ssH, &ssM) == 2) {
         int mins = (ssH * 60 + ssM) - (srH * 60 + srM);
         if (mins > 0) {
-            wchar_t dl[32]; swprintf_s(dl, L"День: %dч %02dм", mins / 60, mins % 60);
+            wchar_t dl[32]; swprintf_s(dl, LText(L"Day: %dh %02dm", L"День: %dч %02dм"), mins / 60, mins % 60);
             dayLenTxt = dl;
         }
     }
@@ -12715,7 +13119,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
 
         // Header: Title + [✕]
-        DrawTextAligned(L"Поиск и выбор города", m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 11.0f, popR.right - 46.0f, popR.top + 33.0f }, PrimaryText(0.96f * alpha));
+        DrawTextAligned(LText(L"Search & Select City", L"Поиск и выбор города"), m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 11.0f, popR.right - 46.0f, popR.top + 33.0f }, PrimaryText(0.96f * alpha));
 
         D2D1_RECT_F closeBtn = { popR.right - 36.0f, popR.top + 11.0f, popR.right - 12.0f, popR.top + 33.0f };
         {
@@ -12741,7 +13145,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
 
             bool caretVis = m_citySearchFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
             if (m_citySearchQuery.empty()) {
-                std::wstring ph = caretVis ? L"| Введите название города..." : L"Введите название города...";
+                std::wstring ph = caretVis ? LText(L"| Type a city name...", L"| Введите название города...") : LText(L"Type a city name...", L"Введите название города...");
                 DrawTextAligned(ph.c_str(), m_fmtSubtitle.Get(), { sBox.left + 32.0f, sBox.top, sBox.right - 14.0f, sBox.bottom }, SecondaryText(0.62f * alpha));
             } else {
                 std::wstring shown = m_citySearchQuery + (caretVis ? L"|" : L"");
@@ -12757,16 +13161,16 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
 
         if (!m_citySearchQuery.empty()) {
             // Mode A: Live Global City Search Results
-            DrawTextAligned(L"Результаты поиска", m_fmtSmall.Get(), { popR.left + 16.0f, popR.top + 78.0f, popR.right - 16.0f, popR.top + 93.0f }, SecondaryText(0.78f * alpha));
+            DrawTextAligned(LText(L"Search Results", L"Результаты поиска"), m_fmtSmall.Get(), { popR.left + 16.0f, popR.top + 78.0f, popR.right - 16.0f, popR.top + 93.0f }, SecondaryText(0.78f * alpha));
             float resTop = popR.top + 96.0f, resRowH = 35.0f;
             if (m_citySearchQuery.size() < 2) {
-                DrawTextAligned(L"Введите минимум 2 буквы для поиска города...", m_fmtSubtitle.Get(),
+                DrawTextAligned(LText(L"Type at least 2 characters to search...", L"Введите минимум 2 буквы для поиска города..."), m_fmtSubtitle.Get(),
                                 { popR.left + 16.0f, resTop + 20.0f, popR.right - 16.0f, resTop + 56.0f }, SecondaryText(0.72f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             } else if (m_citySearchLoading && m_citySearchResults.empty()) {
-                DrawTextAligned(L"Ищем города...", m_fmtSubtitle.Get(),
+                DrawTextAligned(LText(L"Searching cities...", L"Ищем города..."), m_fmtSubtitle.Get(),
                                 { popR.left + 16.0f, resTop + 20.0f, popR.right - 16.0f, resTop + 56.0f }, SecondaryText(0.80f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             } else if (m_citySearchResults.empty()) {
-                DrawTextAligned(L"Ничего не найдено — проверьте написание", m_fmtSubtitle.Get(),
+                DrawTextAligned(LText(L"No cities found — check spelling", L"Ничего не найдено — проверьте написание"), m_fmtSubtitle.Get(),
                                 { popR.left + 16.0f, resTop + 20.0f, popR.right - 16.0f, resTop + 56.0f }, SecondaryText(0.74f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             } else {
                 int visRes = static_cast<int>(m_citySearchResults.size()) > 6 ? 6 : static_cast<int>(m_citySearchResults.size());
@@ -12798,12 +13202,12 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                     D2D1_COLOR_F abg = MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.34f : 0.20f) * alpha);
                     ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&abg, nullptr, ab.Put());
                     if (ab) m_rt->FillRoundedRectangle(&arr, ab.Get());
-                    DrawTextAligned(L"+ Выбрать", m_fmtSmall.Get(), addR, MakeColor(0.24f, 0.94f, 0.64f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                    DrawTextAligned(LText(L"+ Select", L"+ Выбрать"), m_fmtSmall.Get(), addR, MakeColor(0.24f, 0.94f, 0.64f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
         } else {
             // Mode B: My Saved Cities + Quick Popular Cities
-            DrawTextAligned(L"Мои города", m_fmtSmall.Get(), { popR.left + 16.0f, popR.top + 78.0f, popR.right - 16.0f, popR.top + 93.0f }, SecondaryText(0.78f * alpha));
+            DrawTextAligned(LText(L"Saved Cities", L"Мои города"), m_fmtSmall.Get(), { popR.left + 16.0f, popR.top + 78.0f, popR.right - 16.0f, popR.top + 93.0f }, SecondaryText(0.78f * alpha));
             float myTop = popR.top + 95.0f, myRowH = 26.0f;
             float cGap = 8.0f;
             float cW = (popW - 28.0f - cGap) * 0.5f;
@@ -12820,7 +13224,7 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                 ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
                 if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
 
-                std::wstring lbl = (i == 0) ? L"📍 Авто (по IP)" : m_prefs.savedCities[i - 1];
+                std::wstring lbl = (i == 0) ? std::wstring(LText(L"📍 Auto (IP)", L"📍 Авто (по IP)")) : m_prefs.savedCities[i - 1];
                 if (sel) lbl = L"✓ " + lbl;
                 DrawTextAligned(lbl.c_str(), m_fmtSmall.Get(), { cr.left + 8.0f, cr.top, cr.right - (i > 0 ? 24.0f : 8.0f), cr.bottom },
                                 sel ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.92f * alpha));
@@ -12831,13 +13235,19 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
             }
 
             // Quick Popular Cities (4 x 3)
-            static constexpr const wchar_t* kPopShort[12] = {
+            static constexpr const wchar_t* kPopShortEn[12] = {
+                L"London", L"New York", L"Tokyo", L"Paris",
+                L"Berlin", L"Dubai", L"Sydney", L"Singapore",
+                L"Seoul", L"Toronto", L"Madrid", L"Moscow"
+            };
+            static constexpr const wchar_t* kPopShortRu[12] = {
                 L"Москва", L"СПб", L"Казань", L"Екб",
                 L"Новосиб.", L"Сочи", L"Краснодар", L"Минск",
                 L"Алматы", L"Дубай", L"Лондон", L"Токио"
             };
+            const wchar_t* const* kPopShort = IsRussianUi() ? kPopShortRu : kPopShortEn;
             float popTop = popR.bottom - 92.0f, popRowH = 26.0f;
-            DrawTextAligned(L"Быстро добавить", m_fmtSmall.Get(), { popR.left + 16.0f, popTop - 16.0f, popR.right - 16.0f, popTop - 1.0f }, SecondaryText(0.78f * alpha));
+            DrawTextAligned(LText(L"Quick Add", L"Быстро добавить"), m_fmtSmall.Get(), { popR.left + 16.0f, popTop - 16.0f, popR.right - 16.0f, popTop - 1.0f }, SecondaryText(0.78f * alpha));
             float qGap = 6.0f;
             float qW = (popW - 28.0f - qGap * 3.0f) / 4.0f;
             for (int i = 0; i < 12; ++i) {
@@ -12990,8 +13400,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
                         active ? WithAlpha(accent, 0.88f * alpha) : SecondaryText(0.76f * alpha));
     };
 
-    drawCtrlTile(0, L"Микрофон", m_micMuted ? L"Выключен" : L"Включён", m_micMuted, MakeColor(0.96f, 0.34f, 0.40f), true);
-    drawCtrlTile(1, L"Не засыпать", m_caffeineOn ? L"Активен ✓" : L"Выкл.", m_caffeineOn, MakeColor(1.00f, 0.76f, 0.24f));
+    drawCtrlTile(0, LText(L"Microphone", L"Микрофон"), m_micMuted ? LText(L"Muted", L"Выключен") : LText(L"Active", L"Включён"), m_micMuted, MakeColor(0.96f, 0.34f, 0.40f), true);
+    drawCtrlTile(1, LText(L"Keep Awake", L"Не засыпать"), m_caffeineOn ? LText(L"Active ✓", L"Активен ✓") : LText(L"Off", L"Выкл."), m_caffeineOn, MakeColor(1.00f, 0.76f, 0.24f));
 
     wchar_t tSub[32];
     if (m_timerRemSec > 0.5f) {
@@ -13000,10 +13410,10 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         if (hh > 0) swprintf_s(tSub, L"%d:%02d:%02d", hh, mm, ss);
         else swprintf_s(tSub, L"%s %02d:%02d", m_timerRunning ? L"▶" : L"⏸", mm, ss);
     } else {
-        if (m_timerSetH > 0) swprintf_s(tSub, L"%dч %02dм • настр.", m_timerSetH, m_timerSetM);
-        else swprintf_s(tSub, L"%02d:%02d • настр.", m_timerSetM, m_timerSetS);
+        if (m_timerSetH > 0) swprintf_s(tSub, LText(L"%dh %02dm • set", L"%dч %02dм • настр."), m_timerSetH, m_timerSetM);
+        else swprintf_s(tSub, LText(L"%02d:%02d • set", L"%02d:%02d • настр."), m_timerSetM, m_timerSetS);
     }
-    drawCtrlTile(2, L"⏱ Таймер", tSub, m_timerRunning, m_palette.primary);
+    drawCtrlTile(2, LText(L"⏱ Timer", L"⏱ Таймер"), tSub, m_timerRunning, m_palette.primary);
 
     SYSTEMTIME cst = {};
     GetLocalTime(&cst);
@@ -13011,11 +13421,13 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     for (const auto& ev : m_prefs.calEvents) {
         if (!ev.fired && ev.year == cst.wYear && ev.month == cst.wMonth && ev.day == cst.wDay) ++todayEvCount;
     }
-    static constexpr const wchar_t* kShortMon[12] = { L"янв", L"фев", L"мар", L"апр", L"май", L"июн", L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек" };
-    wchar_t cSub[32];
-    if (todayEvCount > 0) swprintf_s(cSub, L"%u %s • %d соб.", cst.wDay, kShortMon[(cst.wMonth - 1) % 12], todayEvCount);
-    else swprintf_s(cSub, L"%u %s • открыть", cst.wDay, kShortMon[(cst.wMonth - 1) % 12]);
-    drawCtrlTile(3, L"📅 Календарь", cSub, todayEvCount > 0, MakeColor(0.24f, 0.80f, 1.00f));
+    static constexpr const wchar_t* kShortMonEn[12] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
+    static constexpr const wchar_t* kShortMonRu[12] = { L"янв", L"фев", L"мар", L"апр", L"май", L"июн", L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек" };
+    const wchar_t* const* kShortMon = IsRussianUi() ? kShortMonRu : kShortMonEn;
+    wchar_t cSub[40] = {};
+    if (todayEvCount > 0) _snwprintf_s(cSub, _TRUNCATE, LText(L"%u %s • %d ev.", L"%u %s • %d соб."), cst.wDay, kShortMon[(cst.wMonth - 1) % 12], todayEvCount);
+    else _snwprintf_s(cSub, _TRUNCATE, LText(L"%u %s • open", L"%u %s • открыть"), cst.wDay, kShortMon[(cst.wMonth - 1) % 12]);
+    drawCtrlTile(3, LText(L"📅 Calendar", L"📅 Календарь"), cSub, todayEvCount > 0, MakeColor(0.24f, 0.80f, 1.00f));
 
     // ========================================================================
     // Section 3: App Launcher (left) + Compact Connected USB Drives (right)
@@ -13042,7 +13454,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
         if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
 
-        DrawTextAligned(hasUsb ? L"Быстрый запуск" : L"Быстрый запуск  •  перетащите файл/папку", m_fmtSmall.Get(),
+        DrawTextAligned(hasUsb ? LText(L"Quick Launch", L"Быстрый запуск") : LText(L"Quick Launch  •  drop a file or folder", L"Быстрый запуск  •  перетащите файл/папку"), m_fmtSmall.Get(),
                         { alL + 12.0f, alTop + 5.0f, alR - 12.0f, alTop + 23.0f }, SecondaryText(0.78f * alpha));
 
         float gL = alL + 8.0f, gR = alR - 8.0f;
@@ -13074,7 +13486,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
                 D2D1_COLOR_F cbg = SurfaceFill(hov ? 0.08f : 0.035f, hov ? 0.07f : 0.03f, alpha);
                 ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
                 if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
-                DrawTextAligned(L"+ пусто", m_fmtSmall.Get(), cr, SecondaryText((hov ? 0.62f : 0.32f) * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                DrawTextAligned(LText(L"+ empty", L"+ пусто"), m_fmtSmall.Get(), cr, SecondaryText((hov ? 0.62f : 0.32f) * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
     }
@@ -13091,7 +13503,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
         if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
 
-        DrawTextAligned(L"🔌 USB-диски", m_fmtSmall.Get(),
+        DrawTextAligned(LText(L"🔌 USB Drives", L"🔌 USB-диски"), m_fmtSmall.Get(),
                         { usbL + 10.0f, alTop + 5.0f, usbR - 10.0f, alTop + 22.0f }, SecondaryText(0.82f * alpha));
 
         float itemH = 56.0f;
@@ -13105,10 +13517,10 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             if (ibb) m_rt->FillRoundedRectangle(&itemRR, ibb.Get());
 
             DrawUsbIcon(itemR.left + 12.0f, ry0 + 13.0f, 0.66f, MakeColor(0.18f, 0.88f, 0.62f, alpha));
-            wchar_t dTitle[48], dFree[32];
-            swprintf_s(dTitle, L"%s (%c:)", d->label.c_str(), d->letter);
-            swprintf_s(dFree, L"%.0f/%.0f ГБ", d->freeGb, d->totalGb);
-            DrawTextAligned(dTitle, m_fmtSmall.Get(), { itemR.left + 24.0f, ry0 + 3.0f, itemR.right - 66.0f, ry0 + 22.0f }, PrimaryText(0.95f * alpha));
+            std::wstring dTitle = d->label + L" (" + d->letter + L":)";
+            wchar_t dFree[40] = {};
+            _snwprintf_s(dFree, _TRUNCATE, LText(L"%.0f/%.0f GB", L"%.0f/%.0f ГБ"), d->freeGb, d->totalGb);
+            DrawTextAligned(dTitle.c_str(), m_fmtSmall.Get(), { itemR.left + 24.0f, ry0 + 3.0f, itemR.right - 66.0f, ry0 + 22.0f }, PrimaryText(0.95f * alpha));
             DrawTextAligned(dFree, m_fmtSmall.Get(),  { itemR.right - 68.0f, ry0 + 3.0f, itemR.right - 6.0f, ry0 + 22.0f }, SecondaryText(0.70f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
             float btnGap = 5.0f;
@@ -13122,13 +13534,13 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_COLOR_F obg = MakeColor(0.16f, 0.86f, 0.60f, (hO ? 0.34f : 0.22f) * alpha);
             ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
             if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
-            DrawTextAligned(L"Открыть", m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
             D2D1_ROUNDED_RECT err = { ejectR, 9.5f, 9.5f };
             D2D1_COLOR_F ebg = hE ? MakeColor(1.0f, 0.66f, 0.20f, 0.30f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
             ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
             if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
-            DrawTextAligned(L"⏏ Извлечь", m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"⏏ Eject", L"⏏ Извлечь"), m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 
@@ -13146,7 +13558,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         ComPtr<ID2D1SolidColorBrush> mrb; m_rt->CreateSolidColorBrush(&mrim, nullptr, mrb.Put());
         if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb.Get(), 1.1f);
 
-        const wchar_t* optLbls[2] = { L"📁 Выбрать файл...", L"📋 Из буфера обмена" };
+        const wchar_t* optLbls[2] = { LText(L"📁 Browse file...", L"📁 Выбрать файл..."), LText(L"📋 From clipboard", L"📋 Из буфера обмена") };
         for (int o = 0; o < 2; ++o) {
             D2D1_RECT_F orr = { mL + 4.0f, mT + 4.0f + o * 27.0f, mR - 4.0f, mT + 30.0f + o * 27.0f };
             bool hov = isHov(orr);
@@ -13166,7 +13578,9 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     float uTop = pillRect.bottom - 46.0f, uBot = pillRect.bottom - 14.0f;
     float uGap = 8.0f;
     float uBtnW = (innerW - uGap * 3.0f) / 4.0f;
-    static constexpr const wchar_t* kUtilLabels[4] = { L"🔒 Блокировка", L"🌙 Сон", L"🗑 Корзина", L"⚡ Диспетчер задач" };
+    static constexpr const wchar_t* kUtilLabelsEn[4] = { L"🔒 Lock", L"🌙 Sleep", L"🗑 Trash", L"⚡ Task Mgr" };
+    static constexpr const wchar_t* kUtilLabelsRu[4] = { L"🔒 Блокировка", L"🌙 Сон", L"🗑 Корзина", L"⚡ Диспетчер задач" };
+    const wchar_t* const* kUtilLabels = IsRussianUi() ? kUtilLabelsRu : kUtilLabelsEn;
     for (int i = 0; i < 4; ++i) {
         float x0 = innerL + static_cast<float>(i) * (uBtnW + uGap);
         D2D1_RECT_F ur = { x0, uTop, x0 + uBtnW, uBot };
@@ -13178,7 +13592,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             : SurfaceFill(hov ? 0.14f : 0.075f, hov ? 0.12f : 0.065f, alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        const wchar_t* lbl = armed ? (i == 1 ? L"Точно сон?" : L"Очистить?") : kUtilLabels[i];
+        const wchar_t* lbl = armed ? (i == 1 ? LText(L"Sleep now?", L"Точно сон?") : LText(L"Empty?", L"Очистить?")) : kUtilLabels[i];
         D2D1_COLOR_F tc = armed
             ? (i == 1 ? MakeColor(1.00f, 0.78f, 0.28f, alpha) : MakeColor(1.00f, 0.44f, 0.48f, alpha))
             : SecondaryText((hov ? 0.96f : 0.86f) * alpha);
@@ -13206,12 +13620,12 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
         if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
 
-        DrawTextAligned(L"⏱ Расширенный таймер (колесо / стрелки)", m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 10.0f, popR.right - 42.0f, popR.top + 32.0f }, PrimaryText(0.96f * alpha));
+        DrawTextAligned(LText(L"⏱ Extended Timer (wheel / arrows)", L"⏱ Расширенный таймер (колесо / стрелки)"), m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 10.0f, popR.right - 42.0f, popR.top + 32.0f }, PrimaryText(0.96f * alpha));
         D2D1_RECT_F xBtn = { popR.right - 34.0f, popR.top + 10.0f, popR.right - 12.0f, popR.top + 32.0f };
         DrawTextAligned(L"✕", m_fmtSmall.Get(), xBtn, SecondaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
-        // 3 Columns: Часы | Минуты | Секунды
-        const wchar_t* colNames[3] = { L"Часы", L"Минуты", L"Секунды" };
+        // 3 Columns: Hours | Minutes | Seconds
+        const wchar_t* colNames[3] = { LText(L"Hours", L"Часы"), LText(L"Minutes", L"Минуты"), LText(L"Seconds", L"Секунды") };
         int colVals[3] = { m_timerSetH, m_timerSetM, m_timerSetS };
         float colW = (popW - 44.0f - 20.0f) / 3.0f;
         for (int c = 0; c < 3; ++c) {
@@ -13229,8 +13643,10 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             DrawTextAligned(L"▼", m_fmtSmall.Get(), { cr.left, cr.bottom - 22.0f, cr.right, cr.bottom - 2.0f }, WithAlpha(m_palette.primary, 0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
-        // Quick Presets Row: 1м | 5м | 15м | 30м | 1ч | 2ч
-        static constexpr const wchar_t* kPreLbl[6] = { L"1м", L"5м", L"15м", L"30м", L"1ч", L"2ч" };
+        // Quick Presets Row: 1m | 5m | 15m | 30m | 1h | 2h
+        static constexpr const wchar_t* kPreLblEn[6] = { L"1m", L"5m", L"15m", L"30m", L"1h", L"2h" };
+        static constexpr const wchar_t* kPreLblRu[6] = { L"1м", L"5м", L"15м", L"30м", L"1ч", L"2ч" };
+        const wchar_t* const* kPreLbl = IsRussianUi() ? kPreLblRu : kPreLblEn;
         float pW = (popW - 32.0f) / 6.0f;
         for (int i = 0; i < 6; ++i) {
             D2D1_RECT_F pr = { popR.left + 16.0f + i * pW + 2.0f, popR.top + 140.0f, popR.left + 16.0f + (i + 1) * pW - 2.0f, popR.top + 166.0f };
@@ -13244,7 +13660,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
 
         // Bottom Actions: [▶ Старт] | [Сброс] | [Закрыть]
         float bW = (popW - 32.0f - 16.0f) / 3.0f;
-        const wchar_t* bLbl[3] = { L"▶ Старт", L"Сброс", L"Закрыть" };
+        const wchar_t* bLbl[3] = { LText(L"▶ Start", L"▶ Старт"), LText(L"Reset", L"Сброс"), LText(L"Close", L"Закрыть") };
         for (int i = 0; i < 3; ++i) {
             D2D1_RECT_F br = { popR.left + 16.0f + i * (bW + 8.0f), popR.bottom - 42.0f, popR.left + 16.0f + i * (bW + 8.0f) + bW, popR.bottom - 12.0f };
             bool hov = isHov(br);
@@ -13278,10 +13694,15 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
         if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
 
-        static constexpr const wchar_t* kFullMonths[12] = {
+        static constexpr const wchar_t* kFullMonthsEn[12] = {
+            L"January", L"February", L"March", L"April", L"May", L"June",
+            L"July", L"August", L"September", L"October", L"November", L"December"
+        };
+        static constexpr const wchar_t* kFullMonthsRu[12] = {
             L"Январь", L"Февраль", L"Март", L"Апрель", L"Май", L"Июнь",
             L"Июль", L"Август", L"Сентябрь", L"Октябрь", L"Ноябрь", L"Декабрь"
         };
+        const wchar_t* const* kFullMonths = IsRussianUi() ? kFullMonthsRu : kFullMonthsEn;
         wchar_t mHdr[48];
         swprintf_s(mHdr, L"%s %d", kFullMonths[(m_calViewMonth - 1) % 12], m_calViewYear);
 
@@ -13300,7 +13721,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         drawSmallBtn(prevB, L"◂");
         DrawTextAligned(mHdr, m_fmtHud.Get(), { prevB.right + 4.0f, popR.top + 11.0f, nextB.left - 4.0f, popR.top + 35.0f }, PrimaryText(0.96f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         drawSmallBtn(nextB, L"▸");
-        drawSmallBtn(todB, L"Сегодня");
+        drawSmallBtn(todB, LText(L"Today", L"Сегодня"));
         drawSmallBtn(clsB, L"✕");
 
         // Left: Month Grid with Week Numbers (Нед + Пн..Вс)
@@ -13311,7 +13732,9 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         float cellH = (gridB - gridT) / 6.0f;
 
         DrawTextAligned(L"№", m_fmtSmall.Get(), { wkColL, popR.top + 44.0f, wkColR, gridT - 2.0f }, SecondaryText(0.55f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        static constexpr const wchar_t* kDow[7] = { L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб", L"Вс" };
+        static constexpr const wchar_t* kDowEn[7] = { L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa", L"Su" };
+        static constexpr const wchar_t* kDowRu[7] = { L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб", L"Вс" };
+        const wchar_t* const* kDow = IsRussianUi() ? kDowRu : kDowEn;
         for (int c = 0; c < 7; ++c) {
             D2D1_COLOR_F dc = (c >= 5) ? MakeColor(0.96f, 0.52f, 0.48f, 0.85f * alpha) : SecondaryText(0.76f * alpha);
             DrawTextAligned(kDow[c], m_fmtSmall.Get(), { gridL + c * cellW, popR.top + 44.0f, gridL + (c + 1) * cellW, gridT - 2.0f }, dc, DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -13386,7 +13809,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         // Right Side: Events for Selected Day + Add New Event
         float rL = popR.left + 334.0f, rR = popR.right - 14.0f;
         wchar_t evHdr[48];
-        swprintf_s(evHdr, L"События на %d %s", m_calSelDay, kShortMon[(m_calViewMonth - 1) % 12]);
+        swprintf_s(evHdr, LText(L"Events on %d %s", L"События на %d %s"), m_calSelDay, kShortMon[(m_calViewMonth - 1) % 12]);
         DrawTextAligned(evHdr, m_fmtHud.Get(), { rL, popR.top + 42.0f, rR, popR.top + 62.0f }, PrimaryText(0.94f * alpha));
 
         float evTop = popR.top + 66.0f, evRowH = 38.0f;
@@ -13410,11 +13833,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             }
         }
         if (drawnEv == 0) {
-            DrawTextAligned(L"На этот день событий нет", m_fmtSmall.Get(), { rL, evTop + 26.0f, rR, evTop + 56.0f }, SecondaryText(0.60f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"No events on this day", L"На этот день событий нет"), m_fmtSmall.Get(), { rL, evTop + 26.0f, rR, evTop + 56.0f }, SecondaryText(0.60f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Add New Event Section (bottom-right)
-        DrawTextAligned(L"Новое напоминание (время + текст)", m_fmtSmall.Get(), { rL, popR.top + 234.0f, rR, popR.top + 250.0f }, SecondaryText(0.76f * alpha));
+        DrawTextAligned(LText(L"New reminder (time + text)", L"Новое напоминание (время + текст)"), m_fmtSmall.Get(), { rL, popR.top + 234.0f, rR, popR.top + 250.0f }, SecondaryText(0.76f * alpha));
         float half = (rR - rL - 10.0f) * 0.5f;
         auto drawTimeStep = [&](float l, float r, int val, const wchar_t* unit) {
             D2D1_RECT_F sr = { l, popR.top + 252.0f, r, popR.top + 282.0f };
@@ -13427,8 +13850,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             DrawTextAligned(vb, m_fmtSmall.Get(), { sr.left + 28.0f, sr.top, sr.right - 28.0f, sr.bottom }, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             DrawTextAligned(L"+", m_fmtHud.Get(), { sr.right - 30.0f, sr.top, sr.right, sr.bottom }, PrimaryText(0.88f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         };
-        drawTimeStep(rL, rL + half, m_calEvHour, L"ч");
-        drawTimeStep(rL + half + 10.0f, rR, m_calEvMin, L"м");
+        drawTimeStep(rL, rL + half, m_calEvHour, LText(L"h", L"ч"));
+        drawTimeStep(rL + half + 10.0f, rR, m_calEvMin, LText(L"m", L"м"));
 
         D2D1_RECT_F inR = { rL, popR.top + 290.0f, rR, popR.top + 322.0f };
         {
@@ -13441,7 +13864,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             if (irb) m_rt->DrawRoundedRectangle(&irr, irb.Get(), m_calInputFocused ? 1.4f : 1.0f);
             bool caret = m_calInputFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
             if (m_calEvText.empty()) {
-                DrawTextAligned(caret ? L"| Текст напоминания..." : L"Текст напоминания...", m_fmtSmall.Get(), { inR.left + 10.0f, inR.top, inR.right - 10.0f, inR.bottom }, SecondaryText(0.58f * alpha));
+                DrawTextAligned(caret ? LText(L"| Reminder text...", L"| Текст напоминания...") : LText(L"Reminder text...", L"Текст напоминания..."), m_fmtSmall.Get(), { inR.left + 10.0f, inR.top, inR.right - 10.0f, inR.bottom }, SecondaryText(0.58f * alpha));
             } else {
                 std::wstring shown = m_calEvText + (caret ? L"|" : L"");
                 DrawTextAligned(shown.c_str(), m_fmtSmall.Get(), { inR.left + 10.0f, inR.top, inR.right - 10.0f, inR.bottom }, PrimaryText(0.96f * alpha));
@@ -13455,7 +13878,7 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_COLOR_F abg = MakeColor(0.18f, 0.88f, 0.56f, (hov ? 0.36f : 0.24f) * alpha);
             ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&abg, nullptr, ab.Put());
             if (ab) m_rt->FillRoundedRectangle(&arr, ab.Get());
-            DrawTextAligned(L"+ Добавить событие (Enter)", m_fmtSmall.Get(), addBtn, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"+ Add Event (Enter)", L"+ Добавить событие (Enter)"), m_fmtSmall.Get(), addBtn, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 }
@@ -13485,7 +13908,7 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
         if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
     }
 
-    DrawTextAligned(L"Устройства вывода звука", m_fmtSmall.Get(), { devCard.left + 12.0f, devCard.top + 6.0f, devCard.right - 140.0f, devCard.top + 24.0f }, SecondaryText(0.82f * alpha));
+    DrawTextAligned(LText(L"Audio Output Devices", L"Устройства вывода звука"), m_fmtSmall.Get(), { devCard.left + 12.0f, devCard.top + 6.0f, devCard.right - 140.0f, devCard.top + 24.0f }, SecondaryText(0.82f * alpha));
 
     // Quick Mic Mute pill + Refresh pill inside card header
     D2D1_RECT_F micBtn = { devCard.right - 134.0f, devCard.top + 4.0f, devCard.right - 38.0f, devCard.top + 25.0f };
@@ -13498,7 +13921,7 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
         D2D1_COLOR_F ic = m_micMuted ? MakeColor(0.98f, 0.42f, 0.46f, alpha) : PrimaryText(0.90f * alpha);
         DrawMicIcon(micBtn.left + 13.0f, (micBtn.top + micBtn.bottom) * 0.5f, 0.72f, m_micMuted, ic);
-        DrawTextAligned(m_micMuted ? L"Микр. выкл" : L"Микр. вкл", m_fmtSmall.Get(), { micBtn.left + 22.0f, micBtn.top, micBtn.right - 4.0f, micBtn.bottom }, ic);
+        DrawTextAligned(m_micMuted ? LText(L"Mic Muted", L"Микр. выкл") : LText(L"Mic On", L"Микр. вкл"), m_fmtSmall.Get(), { micBtn.left + 22.0f, micBtn.top, micBtn.right - 4.0f, micBtn.bottom }, ic);
     }
     D2D1_RECT_F refBtn = { devCard.right - 33.0f, devCard.top + 4.0f, devCard.right - 8.0f, devCard.top + 25.0f };
     {
@@ -13511,7 +13934,7 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
     }
 
     if (m_audioDevices.empty()) {
-        DrawTextAligned(L"Устройства вывода не найдены", m_fmtSmall.Get(), { devCard.left + 12.0f, devCard.top + 32.0f, devCard.right - 12.0f, devCard.bottom - 8.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"No output devices found", L"Устройства вывода не найдены"), m_fmtSmall.Get(), { devCard.left + 12.0f, devCard.top + 32.0f, devCard.right - 12.0f, devCard.bottom - 8.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
         float devGridTop = pillRect.top + 80.0f;
         float devRowH = 33.0f;
@@ -13565,12 +13988,12 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
     }
 
     wchar_t mixHdr[64];
-    swprintf_s(mixHdr, L"Микшер приложений (%d)", static_cast<int>(m_appSessions.size()));
+    swprintf_s(mixHdr, LText(L"App Volume Mixer (%d)", L"Микшер приложений (%d)"), static_cast<int>(m_appSessions.size()));
     DrawTextAligned(mixHdr, m_fmtSmall.Get(), { mixCard.left + 12.0f, mixTop + 6.0f, mixCard.left + 210.0f, mixTop + 22.0f }, SecondaryText(0.82f * alpha));
-    DrawTextAligned(L"Клик слева — Mute • колесо/тянуть — громкость", m_fmtSmall.Get(), { mixCard.left + 210.0f, mixTop + 6.0f, mixCard.right - 12.0f, mixTop + 22.0f }, SecondaryText(0.64f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    DrawTextAligned(LText(L"Click left — Mute • wheel/drag — volume", L"Клик слева — Mute • колесо/тянуть — громкость"), m_fmtSmall.Get(), { mixCard.left + 210.0f, mixTop + 6.0f, mixCard.right - 12.0f, mixTop + 22.0f }, SecondaryText(0.64f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     if (m_appSessions.empty()) {
-        DrawTextAligned(L"Нет активных аудиопотоков приложений", m_fmtSubtitle.Get(),
+        DrawTextAligned(LText(L"No active app audio streams", L"Нет активных аудиопотоков приложений"), m_fmtSubtitle.Get(),
                         { mixCard.left + 12.0f, mixTop + 30.0f, mixCard.right - 12.0f, mixBot - 8.0f }, SecondaryText(0.66f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
         float listTop = pillRect.top + 188.0f;
@@ -13690,7 +14113,7 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
     {
         D2D1_RECT_F r = drawCardShell(0, 0);
         wchar_t val[24]; swprintf_s(val, L"%d%%", static_cast<int>(roundf(m_cpuUsage * 100.0f)));
-        DrawTextAligned(L"Процессор (CPU)", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 8.0f, r.right - 80.0f, r.top + 24.0f }, SecondaryText(0.80f * alpha));
+        DrawTextAligned(LText(L"Processor (CPU)", L"Процессор (CPU)"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 8.0f, r.right - 80.0f, r.top + 24.0f }, SecondaryText(0.80f * alpha));
         DrawTextAligned(val, m_fmtTitle.Get(), { r.right - 86.0f, r.top + 6.0f, r.right - 12.0f, r.top + 28.0f }, MakeColor(0.28f, 0.74f, 1.0f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
         D2D1_RECT_F gBox = { r.left + 12.0f, r.top + 36.0f, r.right - 12.0f, r.bottom - 10.0f };
         drawSparkline(gBox, m_histCpu, 1.0f, MakeColor(0.28f, 0.74f, 1.0f));
@@ -13701,9 +14124,9 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F r = drawCardShell(1, 0);
         wchar_t val[24], sub[40];
         swprintf_s(val, L"%d%%", static_cast<int>(roundf(m_ramUsage * 100.0f)));
-        if (m_ramTotalGb > 0.1f) swprintf_s(sub, L"%.1f / %.1f ГБ", m_ramUsedGb, m_ramTotalGb);
-        else wcscpy_s(sub, L"Оперативная память");
-        DrawTextAligned(L"Память (RAM)", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 8.0f, r.right - 80.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
+        if (m_ramTotalGb > 0.1f) swprintf_s(sub, LText(L"%.1f / %.1f GB", L"%.1f / %.1f ГБ"), m_ramUsedGb, m_ramTotalGb);
+        else wcscpy_s(sub, LText(L"System Memory", L"Оперативная память"));
+        DrawTextAligned(LText(L"Memory (RAM)", L"Память (RAM)"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 8.0f, r.right - 80.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
         DrawTextAligned(sub, m_fmtSmall.Get(), { r.left + 12.0f, r.top + 22.0f, r.right - 80.0f, r.top + 36.0f }, SecondaryText(0.66f * alpha));
         DrawTextAligned(val, m_fmtTitle.Get(), { r.right - 86.0f, r.top + 6.0f, r.right - 12.0f, r.top + 28.0f }, MakeColor(0.68f, 0.48f, 1.0f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
         D2D1_RECT_F gBox = { r.left + 12.0f, r.top + 40.0f, r.right - 12.0f, r.bottom - 10.0f };
@@ -13713,7 +14136,7 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
     // Card (0,1): GPU Live Sparkline + Temp + VRAM + Power
     {
         D2D1_RECT_F r = drawCardShell(0, 1);
-        std::wstring title = m_gpuName.empty() ? L"Видеокарта (GPU)" : m_gpuName;
+        std::wstring title = m_gpuName.empty() ? std::wstring(LText(L"Graphics (GPU)", L"Видеокарта (GPU)")) : m_gpuName;
         DrawTextAligned(title.c_str(), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 96.0f, r.top + 22.0f }, SecondaryText(0.82f * alpha));
         if (m_gpuValid) {
             wchar_t val[32];
@@ -13724,9 +14147,9 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
 
             wchar_t sub[64];
             if (m_gpuVramTotalGb > 0.1f && m_gpuPowerW >= 0) {
-                swprintf_s(sub, L"VRAM %.1f / %.1f ГБ • %d Вт", m_gpuVramUsedGb, m_gpuVramTotalGb, m_gpuPowerW);
+                swprintf_s(sub, LText(L"VRAM %.1f / %.1f GB • %dW", L"VRAM %.1f / %.1f ГБ • %d Вт"), m_gpuVramUsedGb, m_gpuVramTotalGb, m_gpuPowerW);
             } else if (m_gpuVramTotalGb > 0.1f) {
-                swprintf_s(sub, L"VRAM %.1f / %.1f ГБ", m_gpuVramUsedGb, m_gpuVramTotalGb);
+                swprintf_s(sub, LText(L"VRAM %.1f / %.1f GB", L"VRAM %.1f / %.1f ГБ"), m_gpuVramUsedGb, m_gpuVramTotalGb);
             } else {
                 wcscpy_s(sub, L"NVIDIA NVML");
             }
@@ -13734,7 +14157,7 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
             D2D1_RECT_F gBox = { r.left + 12.0f, r.top + 40.0f, r.right - 12.0f, r.bottom - 10.0f };
             drawSparkline(gBox, m_histGpu, 1.0f, MakeColor(0.20f, 0.90f, 0.64f));
         } else {
-            DrawTextAligned(L"Датчики NVML не найдены", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 42.0f, r.right - 12.0f, r.bottom - 12.0f }, SecondaryText(0.66f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"NVML sensors unavailable", L"Датчики NVML не найдены"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 42.0f, r.right - 12.0f, r.bottom - 12.0f }, SecondaryText(0.66f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
 
@@ -13742,15 +14165,15 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
     {
         D2D1_RECT_F r = drawCardShell(1, 1);
         wchar_t dlStr[28], ulStr[28];
-        if (m_netDownBps >= 1024.0 * 1024.0) swprintf_s(dlStr, L"↓ %.1f МБ/с", m_netDownBps / (1024.0 * 1024.0));
-        else if (m_netDownBps >= 1024.0) swprintf_s(dlStr, L"↓ %.0f КБ/с", m_netDownBps / 1024.0);
-        else wcscpy_s(dlStr, L"↓ 0 КБ/с");
+        if (m_netDownBps >= 1024.0 * 1024.0) swprintf_s(dlStr, LText(L"↓ %.1f MB/s", L"↓ %.1f МБ/с"), m_netDownBps / (1024.0 * 1024.0));
+        else if (m_netDownBps >= 1024.0) swprintf_s(dlStr, LText(L"↓ %.0f KB/s", L"↓ %.0f КБ/с"), m_netDownBps / 1024.0);
+        else wcscpy_s(dlStr, LText(L"↓ 0 KB/s", L"↓ 0 КБ/с"));
 
-        if (m_netUpBps >= 1024.0 * 1024.0) swprintf_s(ulStr, L"↑ %.1f МБ/с", m_netUpBps / (1024.0 * 1024.0));
-        else if (m_netUpBps >= 1024.0) swprintf_s(ulStr, L"↑ %.0f КБ/с", m_netUpBps / 1024.0);
-        else wcscpy_s(ulStr, L"↑ 0 КБ/с");
+        if (m_netUpBps >= 1024.0 * 1024.0) swprintf_s(ulStr, LText(L"↑ %.1f MB/s", L"↑ %.1f МБ/с"), m_netUpBps / (1024.0 * 1024.0));
+        else if (m_netUpBps >= 1024.0) swprintf_s(ulStr, LText(L"↑ %.0f KB/s", L"↑ %.0f КБ/с"), m_netUpBps / 1024.0);
+        else wcscpy_s(ulStr, LText(L"↑ 0 KB/s", L"↑ 0 КБ/с"));
 
-        DrawTextAligned(L"Сеть (Скач. / Разд.)", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 21.0f }, SecondaryText(0.80f * alpha));
+        DrawTextAligned(LText(L"Network (Down / Up)", L"Сеть (Скач. / Разд.)"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 21.0f }, SecondaryText(0.80f * alpha));
         DrawTextAligned(dlStr, m_fmtHud.Get(), { r.left + 12.0f, r.top + 21.0f, r.left + cardW * 0.52f, r.top + 38.0f }, MakeColor(0.18f, 0.90f, 0.56f, alpha));
         DrawTextAligned(ulStr, m_fmtHud.Get(), { r.left + cardW * 0.50f, r.top + 21.0f, r.right - 12.0f, r.top + 38.0f }, MakeColor(1.00f, 0.64f, 0.22f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
@@ -13765,9 +14188,9 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
     // Card (0,2): Logical Disks (C:, D:, ...) with click-to-open & fill bars
     {
         D2D1_RECT_F r = drawCardShell(0, 2);
-        DrawTextAligned(L"Диски (клик — открыть)", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
+        DrawTextAligned(LText(L"Drives (click to open)", L"Диски (клик — открыть)"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
         if (m_disks.empty()) {
-            DrawTextAligned(L"Загрузка списка дисков...", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 42.0f, r.right - 12.0f, r.bottom - 10.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"Loading drive list...", L"Загрузка списка дисков..."), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 42.0f, r.right - 12.0f, r.bottom - 10.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
             int visD = static_cast<int>(m_disks.size()) > 4 ? 4 : static_cast<int>(m_disks.size());
             float listTop = r.top + 26.0f;
@@ -13783,10 +14206,11 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
                     ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
                     if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
                 }
-                wchar_t leftTxt[48], rightTxt[48];
-                swprintf_s(leftTxt, L"%c: %s", d.letter, d.label.c_str());
-                swprintf_s(rightTxt, L"%.0f / %.0f ГБ (%d%%)", d.freeGb, d.totalGb, static_cast<int>(roundf(d.usedFrac * 100.0f)));
-                DrawTextAligned(leftTxt, m_fmtSmall.Get(), { rr.left + 4.0f, rr.top + 1.0f, rr.left + (rr.right - rr.left) * 0.44f, rr.top + 15.0f }, PrimaryText(0.94f * alpha));
+                std::wstring leftTxt = std::wstring(1, d.letter) + L": " + d.label;
+                wchar_t rightTxt[56] = {};
+                _snwprintf_s(rightTxt, _TRUNCATE, LText(L"%.0f / %.0f GB (%d%%)", L"%.0f / %.0f ГБ (%d%%)"),
+                             d.freeGb, d.totalGb, static_cast<int>(roundf(d.usedFrac * 100.0f)));
+                DrawTextAligned(leftTxt.c_str(), m_fmtSmall.Get(), { rr.left + 4.0f, rr.top + 1.0f, rr.left + (rr.right - rr.left) * 0.44f, rr.top + 15.0f }, PrimaryText(0.94f * alpha));
                 DrawTextAligned(rightTxt, m_fmtSmall.Get(), { rr.left + (rr.right - rr.left) * 0.42f, rr.top + 1.0f, rr.right - 4.0f, rr.top + 15.0f }, SecondaryText(0.78f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
                 float by = rr.bottom - 4.5f;
@@ -13806,32 +14230,32 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
     // Card (1,2): System Uptime, Power & Devices Summary
     {
         D2D1_RECT_F r = drawCardShell(1, 2);
-        DrawTextAligned(L"Состояние системы", m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
+        DrawTextAligned(LText(L"System Status", L"Состояние системы"), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 7.0f, r.right - 12.0f, r.top + 22.0f }, SecondaryText(0.80f * alpha));
 
         ULONGLONG upSec = GetTickCount64() / 1000ULL;
         ULONGLONG upHrs = upSec / 3600ULL;
         ULONGLONG upMin = (upSec % 3600ULL) / 60ULL;
         wchar_t upBuf[48];
-        if (upHrs >= 24) swprintf_s(upBuf, L"Аптайм: %llud %lluч %lluм", upHrs / 24, upHrs % 24, upMin);
-        else swprintf_s(upBuf, L"Аптайм: %lluч %02lluм", upHrs, upMin);
+        if (upHrs >= 24) swprintf_s(upBuf, LText(L"Uptime: %llud %lluh %llum", L"Аптайм: %llud %lluч %lluм"), upHrs / 24, upHrs % 24, upMin);
+        else swprintf_s(upBuf, LText(L"Uptime: %lluh %02llum", L"Аптайм: %lluч %02lluм"), upHrs, upMin);
 
         wchar_t pwrBuf[48];
-        if (m_hasBattery) swprintf_s(pwrBuf, L"Батарея: %d%%%s", m_batteryPercent, m_isCharging ? L" (зарядка)" : L"");
-        else wcscpy_s(pwrBuf, L"Питание: от сети");
+        if (m_hasBattery) swprintf_s(pwrBuf, LText(L"Battery: %d%%%s", L"Батарея: %d%%%s"), m_batteryPercent, m_isCharging ? LText(L" (chg)", L" (зарядка)") : L"");
+        else wcscpy_s(pwrBuf, LText(L"Power: AC", L"Питание: от сети"));
 
-        std::wstring btLine = L"Bluetooth: нет подключений";
+        std::wstring btLine = LText(L"Bluetooth: none", L"Bluetooth: нет подключений");
         if (!m_connectedBt.empty()) {
             btLine = L"BT: " + m_connectedBt[0].name;
             if (m_connectedBt[0].battery >= 0) {
                 wchar_t sb[16]; swprintf_s(sb, L" (%d%%)", m_connectedBt[0].battery); btLine += sb;
             }
         }
-        wchar_t layBuf[32]; swprintf_s(layBuf, L"Раскладка: %s", m_layoutCode.c_str());
+        std::wstring layBuf = std::wstring(LText(L"Layout: ", L"Раскладка: ")) + m_layoutCode;
 
         DrawTextAligned(upBuf, m_fmtSubtitle.Get(),  { r.left + 12.0f, r.top + 28.0f, r.right - 12.0f, r.top + 50.0f }, PrimaryText(0.94f * alpha));
         DrawTextAligned(pwrBuf, m_fmtSmall.Get(),    { r.left + 12.0f, r.top + 54.0f, r.right - 12.0f, r.top + 72.0f }, SecondaryText(0.88f * alpha));
         DrawTextAligned(btLine.c_str(), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 76.0f, r.right - 12.0f, r.top + 94.0f }, SecondaryText(0.88f * alpha));
-        DrawTextAligned(layBuf, m_fmtSmall.Get(),    { r.left + 12.0f, r.top + 98.0f, r.right - 12.0f, r.top + 116.0f }, SecondaryText(0.84f * alpha));
+        DrawTextAligned(layBuf.c_str(), m_fmtSmall.Get(), { r.left + 12.0f, r.top + 98.0f, r.right - 12.0f, r.top + 116.0f }, SecondaryText(0.84f * alpha));
     }
 }
 
@@ -13851,13 +14275,12 @@ void DynamicIslandApp::DrawShotEditOp(const ShotEditOp& op, const ScreenshotEntr
         if (x1 - x0 < 2.0f || y1 - y0 < 2.0f) return;
 
         if (op.blurMode == ShotBlurMode::SolidBlack) {
-            D2D1_COLOR_F bc = MakeColor(0.06f, 0.06f, 0.07f, 0.98f * alpha);
-            ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bc, nullptr, bb.Put());
-            if (bb) { D2D1_RECT_F rr = { x0, y0, x1, y1 }; m_rt->FillRectangle(&rr, bb.Get()); }
+            ID2D1SolidColorBrush* bb = GetSolidBrush(MakeColor(0.06f, 0.06f, 0.07f, 0.98f * alpha));
+            if (bb) { D2D1_RECT_F rr = { x0, y0, x1, y1 }; m_rt->FillRectangle(&rr, bb); }
             return;
         }
 
-        // Sample real screenshot colors for authentic live Mosaic / Gaussian preview!
+        // Sample real screenshot colors for authentic live Mosaic / Gaussian preview (reusing 1 cached brush!)
         float cell = (op.blurMode == ShotBlurMode::Gaussian) ? std::max<float>(5.0f, minD / 64.0f) : std::max<float>(8.0f, minD / 42.0f);
         bool hasPx = (!src.pbgra.empty() && src.w > 0 && src.h > 0);
         for (float cy = y0; cy < y1; cy += cell) {
@@ -13876,42 +14299,38 @@ void DynamicIslandApp::DrawShotEditOp(const ShotEditOp& op, const ScreenshotEntr
                         float g = src.pbgra[idx + 1] / 255.0f;
                         float b = src.pbgra[idx + 0] / 255.0f;
                         if (op.blurMode == ShotBlurMode::Gaussian) {
-                            // Soft frosted blend
                             mc = MakeColor(r * 0.82f + 0.14f, g * 0.82f + 0.14f, b * 0.82f + 0.16f, 0.86f * alpha);
                         } else {
                             mc = MakeColor(r, g, b, 0.98f * alpha);
                         }
                     }
                 }
-                ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mc, nullptr, mb.Put());
+                ID2D1SolidColorBrush* mb = GetSolidBrush(mc);
                 if (mb) {
                     D2D1_RECT_F cr = { cx, cy, cx + cw, cy + ch };
-                    m_rt->FillRectangle(&cr, mb.Get());
+                    m_rt->FillRectangle(&cr, mb);
                 }
             }
         }
-        D2D1_COLOR_F rim = MakeColor(1.0f, 1.0f, 1.0f, 0.38f * alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) { D2D1_RECT_F rr = { x0, y0, x1, y1 }; m_rt->DrawRectangle(&rr, rb.Get(), 1.0f); }
+        ID2D1SolidColorBrush* rb = GetSolidBrush(MakeColor(1.0f, 1.0f, 1.0f, 0.38f * alpha));
+        if (rb) { D2D1_RECT_F rr = { x0, y0, x1, y1 }; m_rt->DrawRectangle(&rr, rb, 1.0f); }
         return;
     }
 
     float opAlpha = (op.tool == ShotEditTool::Marker) ? (0.36f * alpha) : alpha;
-    D2D1_COLOR_F col = WithAlpha(op.color, opAlpha);
-    ComPtr<ID2D1SolidColorBrush> br;
-    m_rt->CreateSolidColorBrush(&col, nullptr, br.Put());
+    ID2D1SolidColorBrush* br = GetSolidBrush(WithAlpha(op.color, opAlpha));
     if (!br) return;
 
     if (op.tool == ShotEditTool::Pen || op.tool == ShotEditTool::Marker) {
         float wLine = (op.tool == ShotEditTool::Marker) ? (stroke * 3.8f) : stroke;
         if (op.pts.size() == 1) {
             D2D1_ELLIPSE el = { { imgRect.left + op.pts[0].x * rw, imgRect.top + op.pts[0].y * rh }, wLine * 0.5f, wLine * 0.5f };
-            m_rt->FillEllipse(&el, br.Get());
+            m_rt->FillEllipse(&el, br);
         } else {
             for (size_t i = 1; i < op.pts.size(); ++i) {
                 D2D1_POINT_2F p0 = { imgRect.left + op.pts[i - 1].x * rw, imgRect.top + op.pts[i - 1].y * rh };
                 D2D1_POINT_2F p1 = { imgRect.left + op.pts[i].x * rw, imgRect.top + op.pts[i].y * rh };
-                m_rt->DrawLine(p0, p1, br.Get(), wLine);
+                m_rt->DrawLine(p0, p1, br, wLine);
             }
         }
     } else if (op.tool == ShotEditTool::Rect) {
@@ -13920,14 +14339,14 @@ void DynamicIslandApp::DrawShotEditOp(const ShotEditOp& op, const ScreenshotEntr
         float y0 = imgRect.top + (op.y0 < op.y1 ? op.y0 : op.y1) * rh;
         float y1 = imgRect.top + (op.y0 > op.y1 ? op.y0 : op.y1) * rh;
         D2D1_ROUNDED_RECT rr = { { x0, y0, x1, y1 }, 4.0f, 4.0f };
-        m_rt->DrawRoundedRectangle(&rr, br.Get(), stroke);
+        m_rt->DrawRoundedRectangle(&rr, br, stroke);
     } else if (op.tool == ShotEditTool::Arrow) {
         D2D1_POINT_2F p0 = { imgRect.left + op.x0 * rw, imgRect.top + op.y0 * rh };
         D2D1_POINT_2F p1 = { imgRect.left + op.x1 * rw, imgRect.top + op.y1 * rh };
         float ang = atan2f(p1.y - p0.y, p1.x - p0.x);
         float headLen = std::max<float>(13.0f, stroke * 4.2f);
         D2D1_POINT_2F shaftEnd = { p1.x - cosf(ang) * (headLen * 0.65f), p1.y - sinf(ang) * (headLen * 0.65f) };
-        m_rt->DrawLine(p0, shaftEnd, br.Get(), stroke);
+        m_rt->DrawLine(p0, shaftEnd, br, stroke);
 
         // Filled triangular arrowhead
         D2D1_POINT_2F h1 = { p1.x + cosf(ang + 2.68f) * headLen, p1.y + sinf(ang + 2.68f) * headLen };
@@ -13941,7 +14360,7 @@ void DynamicIslandApp::DrawShotEditOp(const ShotEditOp& op, const ScreenshotEntr
                 sink->AddLine(h2);
                 sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                 sink->Close();
-                m_rt->FillGeometry(pg.Get(), br.Get());
+                m_rt->FillGeometry(pg.Get(), br);
             }
         }
     }
@@ -13959,7 +14378,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         float tbTop = topY - 2.0f, tbBot = topY + 24.0f;
         float curX = pillRect.left + padX;
         const float toolWs[5] = { 64.0f, 74.0f, 68.0f, 74.0f, 74.0f };
-        const wchar_t* toolLabels[5] = { L"✎ Кисть", L"→ Стрелка", L"▭ Рамка", L"▓ Блюр ▾", L"🖍 Маркер" };
+        const wchar_t* toolLabels[5] = { LText(L"✎ Pen", L"✎ Кисть"), LText(L"→ Arrow", L"→ Стрелка"), LText(L"▭ Rect", L"▭ Рамка"), LText(L"▓ Blur ▾", L"▓ Блюр ▾"), LText(L"🖍 Mark", L"🖍 Маркер") };
         float blurBtnX = curX;
         for (int t = 0; t < 5; ++t) {
             if (t == 3) blurBtnX = curX;
@@ -14030,7 +14449,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_COLOR_F bg = SurfaceFill(0.12f, 0.10f, alpha);
             ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
             if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-            DrawTextAligned(L"← Назад", m_fmtSmall.Get(), backBtn, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"← Back", L"← Назад"), m_fmtSmall.Get(), backBtn, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Main Drawing Canvas (left)
@@ -14070,7 +14489,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             ComPtr<ID2D1SolidColorBrush> mrb; m_rt->CreateSolidColorBrush(&mrim, nullptr, mrb.Put());
             if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb.Get(), 1.0f);
 
-            const wchar_t* blurLabels[3] = { L"▓ Мозаика", L"◌ Размытие", L"■ Замазать" };
+            const wchar_t* blurLabels[3] = { LText(L"▓ Mosaic", L"▓ Мозаика"), LText(L"◌ Blur", L"◌ Размытие"), LText(L"■ Blackout", L"■ Замазать") };
             for (int o = 0; o < 3; ++o) {
                 D2D1_RECT_F orr = { menuR.left + 4.0f, menuR.top + 4.0f + o * 26.0f, menuR.right - 4.0f, menuR.top + 28.0f + o * 26.0f };
                 bool sel = (static_cast<int>(m_shotBlurMode) == o);
@@ -14097,7 +14516,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_COLOR_F bbg = MakeColor(0.08f, 0.14f, 0.12f, 0.88f * bAlpha);
             ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
             if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
-            DrawTextAligned(L"✓ Скопировано в буфер", m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"✓ Copied to clipboard", L"✓ Скопировано в буфер"), m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Right vertical thumbnail history strip (up to 4 screenshots)
@@ -14126,7 +14545,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         float innerL = pillRect.left + padX, innerR = pillRect.right - padX;
         float btnGap = 6.0f;
         float btnW = (innerR - innerL - btnGap * 5.0f) / 6.0f;
-        const wchar_t* labels[6] = { L"Сохранить PNG", L"В буфер", L"🎨 Paint", L"Просмотр", L"✂ Новый", L"Удалить" };
+        const wchar_t* labels[6] = { LText(L"Save PNG", L"Сохранить PNG"), LText(L"Copy", L"В буфер"), L"🎨 Paint", LText(L"Preview", L"Просмотр"), LText(L"✂ Snip", L"✂ Новый"), LText(L"Delete", L"Удалить") };
         D2D1_COLOR_F tints[6] = {
             MakeColor(0.18f, 0.86f, 0.56f),
             m_palette.primary,
@@ -14151,7 +14570,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
     float midX = (pillRect.left + pillRect.right) * 0.5f;
 
     // Column Headers + QR + Plain Paste + Snip + Color Picker + Clear Files buttons
-    DrawTextAligned(L"Умный буфер", m_fmtSmall.Get(), { pillRect.left + padX, topY, midX - 226.0f, topY + 19.0f }, SecondaryText(0.86f * alpha));
+    DrawTextAligned(LText(L"Smart Clipboard", L"Умный буфер"), m_fmtSmall.Get(), { pillRect.left + padX, topY, midX - 226.0f, topY + 19.0f }, SecondaryText(0.86f * alpha));
 
     D2D1_RECT_F trBtn = { midX - 222.0f, topY - 1.0f, midX - 158.0f, topY + 19.0f };
     {
@@ -14161,7 +14580,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = MakeColor(0.24f, 0.72f, 1.00f, (hov ? 0.34f : 0.20f) * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"🌐 Перевод", m_fmtSmall.Get(), trBtn, MakeColor(0.38f, 0.80f, 1.00f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"🌐 Trans.", L"🌐 Перевод"), m_fmtSmall.Get(), trBtn, MakeColor(0.38f, 0.80f, 1.00f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F qrBtn = { midX - 154.0f, topY - 1.0f, midX - 122.0f, topY + 19.0f };
@@ -14183,7 +14602,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.30f : 0.20f) * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"Без формата", m_fmtSmall.Get(), plainBtn, MakeColor(0.24f, 0.92f, 0.62f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Plain Paste", L"Без формата"), m_fmtSmall.Get(), plainBtn, MakeColor(0.24f, 0.92f, 0.62f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F snipBtn = { midX + 10.0f, topY - 1.0f, midX + 82.0f, topY + 19.0f };
@@ -14194,7 +14613,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = MakeColor(1.00f, 0.74f, 0.22f, (hov ? 0.30f : 0.20f) * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"✂ Скрин", m_fmtSmall.Get(), snipBtn, MakeColor(1.00f, 0.78f, 0.28f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"✂ Snip", L"✂ Скрин"), m_fmtSmall.Get(), snipBtn, MakeColor(1.00f, 0.78f, 0.28f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F pickBtn = { midX + 88.0f, topY - 1.0f, midX + 158.0f, topY + 19.0f };
@@ -14205,10 +14624,10 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, (hov ? 0.32f : 0.22f) * alpha);
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
-        DrawTextAligned(L"💧 Цвет", m_fmtSmall.Get(), pickBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"💧 Color", L"💧 Цвет"), m_fmtSmall.Get(), pickBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     if (!m_droppedFiles.empty()) {
-        DrawTextAligned(L"Очистить", m_fmtSmall.Get(), { pillRect.right - 74.0f, topY, pillRect.right - padX, topY + 19.0f }, MakeColor(0.96f, 0.42f, 0.46f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        DrawTextAligned(LText(L"Clear", L"Очистить"), m_fmtSmall.Get(), { pillRect.right - 74.0f, topY, pillRect.right - padX, topY + 19.0f }, MakeColor(0.96f, 0.42f, 0.46f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
 
     // Center divider (stops cleanly above the bottom Notification History 2x2 grid)
@@ -14226,7 +14645,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
 
     // Left: Smart Clipboard History (up to 8 spacious rows, with #HEX color dots, math results & URL opener!)
     if (m_clipHistory.empty()) {
-        DrawTextAligned(L"Скопируйте текст,\n#цвет или пример", m_fmtSmall.Get(), { pillRect.left + padX, listTop + 48.0f, midX - 12.0f, listTop + 100.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Copy text,\n#color or math", L"Скопируйте текст,\n#цвет или пример"), m_fmtSmall.Get(), { pillRect.left + padX, listTop + 48.0f, midX - 12.0f, listTop + 100.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
         int maxRows = 8;
         for (int i = 0; i < maxRows && i < static_cast<int>(m_clipHistory.size()); ++i) {
@@ -14296,7 +14715,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                 D2D1_COLOR_F bbg = MakeColor(0.08f, 0.14f, 0.12f, 0.86f * bAlpha);
                 ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
                 if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
-                DrawTextAligned(L"✓ В буфере", m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                DrawTextAligned(LText(L"✓ Copied", L"✓ В буфере"), m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
 
             // Bottom bar: resolution on left, [✎] editor, [PNG] save & [✕] delete buttons on right
@@ -14344,7 +14763,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
 
     if (m_droppedFiles.empty()) {
         float emptyTop = filesTop + (m_shotHistory.empty() ? 48.0f : 12.0f);
-        DrawTextAligned(L"Перетащите файлы\nпрямо на остров", m_fmtSmall.Get(), { rightColL, emptyTop, rightColR, emptyTop + 48.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Drop files directly\nonto the island", L"Перетащите файлы\nпрямо на остров"), m_fmtSmall.Get(), { rightColL, emptyTop, rightColR, emptyTop + 48.0f }, SecondaryText(0.65f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
         int maxFiles = static_cast<int>((notifTop - 10.0f - filesTop) / fileRowH);
         if (maxFiles < 1) maxFiles = 1;
@@ -14366,11 +14785,11 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
     // Bottom Compact Notification History Strip (up to 4 cards, click to open full popup!)
     {
         wchar_t nhHdr[40];
-        if (!m_notifHistory.empty()) swprintf_s(nhHdr, L"Уведомления (%d)", static_cast<int>(m_notifHistory.size()));
-        else wcscpy_s(nhHdr, L"Уведомления");
+        if (!m_notifHistory.empty()) swprintf_s(nhHdr, LText(L"Notifications (%d)", L"Уведомления (%d)"), static_cast<int>(m_notifHistory.size()));
+        else wcscpy_s(nhHdr, LText(L"Notifications", L"Уведомления"));
         DrawTextAligned(nhHdr, m_fmtSmall.Get(), { pillRect.left + padX, notifTop, pillRect.right - 90.0f, notifTop + 16.0f }, SecondaryText(0.84f * alpha));
         if (!m_notifHistory.empty()) {
-            DrawTextAligned(L"Очистить", m_fmtSmall.Get(), { pillRect.right - 76.0f, notifTop, pillRect.right - padX, notifTop + 16.0f },
+            DrawTextAligned(LText(L"Clear", L"Очистить"), m_fmtSmall.Get(), { pillRect.right - 76.0f, notifTop, pillRect.right - padX, notifTop + 16.0f },
                             MakeColor(0.96f, 0.42f, 0.46f, alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
         }
 
@@ -14381,7 +14800,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_COLOR_F ebg = SurfaceFill(0.055f, 0.05f, alpha);
             ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
             if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
-            DrawTextAligned(L"Новые уведомления Windows появятся здесь", m_fmtSmall.Get(), er, SecondaryText(0.62f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"New Windows notifications will appear here", L"Новые уведомления Windows появятся здесь"), m_fmtSmall.Get(), er, SecondaryText(0.62f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
             int cnt = std::min<int>(static_cast<int>(m_notifHistory.size()), 4);
             float nGap = 8.0f;
@@ -14476,7 +14895,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         float bTop = popR.bottom - 42.0f, bBot = popR.bottom - 14.0f;
         float bGap = 8.0f;
         float bW = (popW - 32.0f - bGap * 2.0f) / 3.0f;
-        const wchar_t* bLabels[3] = { L"Копировать", L"Удалить", L"Закрыть" };
+        const wchar_t* bLabels[3] = { LText(L"Copy", L"Копировать"), LText(L"Delete", L"Удалить"), LText(L"Close", L"Закрыть") };
         D2D1_COLOR_F bCols[3] = { m_palette.primary, MakeColor(0.96f, 0.34f, 0.40f), PrimaryText(0.90f) };
         for (int i = 0; i < 3; ++i) {
             D2D1_RECT_F br = { popR.left + 16.0f + i * (bW + bGap), bTop, popR.left + 16.0f + i * (bW + bGap) + bW, bBot };
@@ -14527,7 +14946,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             }
         }
         DrawTextAligned(m_qrLabel.c_str(), m_fmtHud.Get(), { dimR.left + 24.0f, qBox.bottom + 8.0f, dimR.right - 24.0f, qBox.bottom + 28.0f }, MakeColor(1.0f, 1.0f, 1.0f, 0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        DrawTextAligned(L"Наведите камеру телефона • клик — закрыть", m_fmtSmall.Get(), { dimR.left + 24.0f, qBox.bottom + 27.0f, dimR.right - 24.0f, qBox.bottom + 45.0f }, MakeColor(0.75f, 0.78f, 0.85f, 0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+        DrawTextAligned(LText(L"Scan with phone camera • click to close", L"Наведите камеру телефона • клик — закрыть"), m_fmtSmall.Get(), { dimR.left + 24.0f, qBox.bottom + 27.0f, dimR.right - 24.0f, qBox.bottom + 45.0f }, MakeColor(0.75f, 0.78f, 0.85f, 0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     // Floating Quick Translator Modal Overlay (Google Translate + MyMemory fallback)
@@ -14555,7 +14974,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         };
 
         // Header
-        std::wstring hdrTitle = L"🌐 Google Переводчик";
+        std::wstring hdrTitle = LText(L"🌐 Inline Translator", L"🌐 Google Переводчик");
         if (!m_trDetectedLang.empty()) hdrTitle += L"  •  " + m_trDetectedLang;
         DrawTextAligned(hdrTitle.c_str(), m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 11.0f, popR.right - 46.0f, popR.top + 33.0f }, PrimaryText(0.96f * alpha));
 
@@ -14569,7 +14988,9 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         }
 
         // Target Language Selector Bar (popR.top + 42 .. popR.top + 68)
-        static constexpr const wchar_t* kTrLbls[6] = { L"Авто (RU↔EN)", L"Русский", L"English", L"Deutsch", L"Français", L"Español" };
+        static constexpr const wchar_t* kTrLblsEn[6] = { L"Auto", L"Russian", L"English", L"Deutsch", L"Français", L"Español" };
+        static constexpr const wchar_t* kTrLblsRu[6] = { L"Авто (RU↔EN)", L"Русский", L"English", L"Deutsch", L"Français", L"Español" };
+        const wchar_t* const* kTrLbls = IsRussianUi() ? kTrLblsRu : kTrLblsEn;
         D2D1_RECT_F lBar = { popR.left + 14.0f, popR.top + 42.0f, popR.right - 14.0f, popR.top + 68.0f };
         float lW = (lBar.right - lBar.left) / 6.0f;
         for (int i = 0; i < 6; ++i) {
@@ -14594,14 +15015,14 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             ComPtr<ID2D1SolidColorBrush> srb; m_rt->CreateSolidColorBrush(&srim, nullptr, srb.Put());
             if (srb) m_rt->DrawRoundedRectangle(&srr, srb.Get(), 1.2f);
 
-            DrawTextAligned(L"Исходный текст (печатайте или Ctrl+V)", m_fmtSmall.Get(), { srcBox.left + 12.0f, srcBox.top + 6.0f, srcBox.right - 40.0f, srcBox.top + 22.0f }, SecondaryText(0.68f * alpha));
+            DrawTextAligned(LText(L"Source text (type or press Ctrl+V)", L"Исходный текст (печатайте или Ctrl+V)"), m_fmtSmall.Get(), { srcBox.left + 12.0f, srcBox.top + 6.0f, srcBox.right - 40.0f, srcBox.top + 22.0f }, SecondaryText(0.68f * alpha));
             if (!m_trSourceText.empty()) {
                 DrawTextAligned(L"✕", m_fmtSmall.Get(), { srcBox.right - 32.0f, srcBox.top + 5.0f, srcBox.right - 8.0f, srcBox.top + 24.0f }, SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
             bool caret = m_trInputFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
             D2D1_RECT_F stR = { srcBox.left + 12.0f, srcBox.top + 24.0f, srcBox.right - 12.0f, srcBox.bottom - 8.0f };
             if (m_trSourceText.empty()) {
-                DrawTextWrapped(caret ? L"| Введите фразу для перевода..." : L"Введите фразу для перевода...", m_fmtSubtitle.Get(), stR, SecondaryText(0.55f * alpha));
+                DrawTextWrapped(caret ? LText(L"| Type or paste text to translate...", L"| Введите фразу для перевода...") : LText(L"Type or paste text to translate...", L"Введите фразу для перевода..."), m_fmtSubtitle.Get(), stR, SecondaryText(0.55f * alpha));
             } else {
                 std::wstring shown = m_trSourceText + (caret ? L"|" : L"");
                 DrawTextWrapped(shown.c_str(), m_fmtSubtitle.Get(), stR, PrimaryText(0.95f * alpha));
@@ -14619,27 +15040,27 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             ComPtr<ID2D1SolidColorBrush> rrb; m_rt->CreateSolidColorBrush(&rrim, nullptr, rrb.Put());
             if (rrb) m_rt->DrawRoundedRectangle(&rrr, rrb.Get(), 1.0f);
 
-            const wchar_t* resHdr = (m_trCopiedTimer > 0.0f) ? L"✓ Перевод скопирован в буфер!"
-                                  : (m_trLoading ? L"Переводим..." : L"Перевод (клик — скопировать)");
+            const wchar_t* resHdr = (m_trCopiedTimer > 0.0f) ? LText(L"✓ Translation copied!", L"✓ Перевод скопирован в буфер!")
+                                  : (m_trLoading ? LText(L"Translating...", L"Переводим...") : LText(L"Translation (click to copy)", L"Перевод (клик — скопировать)"));
             D2D1_COLOR_F rhCol = (m_trCopiedTimer > 0.0f) ? MakeColor(0.22f, 0.94f, 0.62f, alpha) : MakeColor(0.42f, 0.82f, 1.00f, 0.90f * alpha);
             DrawTextAligned(resHdr, m_fmtSmall.Get(), { resBox.left + 12.0f, resBox.top + 6.0f, resBox.right - 12.0f, resBox.top + 22.0f }, rhCol);
 
             D2D1_RECT_F rtR = { resBox.left + 12.0f, resBox.top + 25.0f, resBox.right - 12.0f, resBox.bottom - 8.0f };
             if (m_trLoading && m_trResultText.empty()) {
-                DrawTextAligned(L"Запрос к Google Translate...", m_fmtSubtitle.Get(), rtR, SecondaryText(0.72f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                DrawTextAligned(LText(L"Requesting translation...", L"Запрос к Google Translate..."), m_fmtSubtitle.Get(), rtR, SecondaryText(0.72f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             } else if (!m_trResultText.empty()) {
                 DrawTextWrapped(m_trResultText.c_str(), m_fmtTitle.Get(), rtR, PrimaryText(0.98f * alpha));
             } else if (!m_trSourceText.empty()) {
-                DrawTextAligned(L"Нажмите Enter для перевода", m_fmtSmall.Get(), rtR, SecondaryText(0.60f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                DrawTextAligned(LText(L"Press Enter to translate", L"Нажмите Enter для перевода"), m_fmtSmall.Get(), rtR, SecondaryText(0.60f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
 
         // Bottom Actions (popR.bottom - 42 .. popR.bottom - 12)
         float bW = (popW - 28.0f - 16.0f) / 3.0f;
         const wchar_t* bLbls[3] = {
-            (m_trCopiedTimer > 0.0f) ? L"✓ Скопировано" : L"📋 Копировать перевод",
-            L"⇄ Поменять язык",
-            L"📋 Взять из буфера"
+            (m_trCopiedTimer > 0.0f) ? LText(L"✓ Copied", L"✓ Скопировано") : LText(L"📋 Copy result", L"📋 Копировать перевод"),
+            LText(L"⇄ Swap lang", L"⇄ Поменять язык"),
+            LText(L"📋 Paste clip", L"📋 Взять из буфера")
         };
         for (int i = 0; i < 3; ++i) {
             D2D1_RECT_F br = { popR.left + 14.0f + i * (bW + 8.0f), popR.bottom - 42.0f, popR.left + 14.0f + i * (bW + 8.0f) + bW, popR.bottom - 12.0f };
@@ -14713,9 +15134,9 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     };
     auto fmtSpeed = [](double bps) -> std::wstring {
         wchar_t b[32];
-        if (bps >= 1024.0 * 1024.0) swprintf_s(b, L"%.1f МБ/с", bps / (1024.0 * 1024.0));
-        else if (bps >= 1024.0) swprintf_s(b, L"%.0f КБ/с", bps / 1024.0);
-        else swprintf_s(b, L"%.0f Б/с", bps);
+        if (bps >= 1024.0 * 1024.0) swprintf_s(b, LText(L"%.1f MB/s", L"%.1f МБ/с"), bps / (1024.0 * 1024.0));
+        else if (bps >= 1024.0) swprintf_s(b, LText(L"%.0f KB/s", L"%.0f КБ/с"), bps / 1024.0);
+        else swprintf_s(b, LText(L"%.0f B/s", L"%.0f Б/с"), bps);
         return b;
     };
     auto fmtUptime = [](int sec) -> std::wstring {
@@ -14739,10 +15160,10 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
         if (hb) { D2D1_ELLIPSE el = { { cx, bodyTop + 30.0f }, 22.0f, 22.0f }; m_rt->FillEllipse(&el, hb.Get()); }
         DrawShieldIcon(cx, bodyTop + 30.0f, 1.35f, accentCol);
 
-        const wchar_t* title = m_veilSnap.bridgeFound ? L"Veil VPN не запущен" : L"Veil VPN не найден";
+        const wchar_t* title = m_veilSnap.bridgeFound ? LText(L"Veil VPN Not Running", L"Veil VPN не запущен") : LText(L"Veil VPN Not Found", L"Veil VPN не найден");
         const wchar_t* sub = (m_veilSnap.bridgeFound && !m_veilSnap.exePath.empty())
-            ? L"Запустите Veil, чтобы управлять серверами и режимами прямо из острова"
-            : L"Запустите Veil для Windows — локальный мост подключится автоматически";
+            ? LText(L"Launch Veil to control servers and modes right from the island", L"Запустите Veil, чтобы управлять серверами и режимами прямо из острова")
+            : LText(L"Launch Veil for Windows — the local bridge will connect automatically", L"Запустите Veil для Windows — локальный мост подключится автоматически");
         DrawTextAligned(title, m_fmtTitle.Get(), { innerL, bodyTop + 58.0f, innerR, bodyTop + 80.0f }, PrimaryText(0.96f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawTextAligned(sub, m_fmtSmall.Get(), { innerL + 10.0f, bodyTop + 80.0f, innerR - 10.0f, bodyTop + 102.0f }, SecondaryText(0.78f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
@@ -14751,13 +15172,13 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F runR = { cx - 146.0f, btnT, cx + 18.0f, btnB };
             D2D1_RECT_F refR = { cx + 26.0f, btnT, cx + 146.0f, btnB };
             drawCard(runR, 11.0f, MakeColor(0.18f, 0.88f, 0.56f), 0.24f, isHover(runR));
-            DrawTextAligned(L"▶ Запустить Veil", m_fmtHud.Get(), runR, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"▶ Launch Veil", L"▶ Запустить Veil"), m_fmtHud.Get(), runR, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             drawCard(refR, 11.0f, m_palette.primary, 0.0f, isHover(refR));
-            DrawTextAligned(L"↻ Обновить", m_fmtSmall.Get(), refR, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"↻ Refresh", L"↻ Обновить"), m_fmtSmall.Get(), refR, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
             D2D1_RECT_F chkR = { cx - 110.0f, btnT, cx + 110.0f, btnB };
             drawCard(chkR, 11.0f, m_palette.primary, 0.18f, isHover(chkR));
-            DrawTextAligned(L"↻ Проверить подключение", m_fmtSmall.Get(), chkR, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+            DrawTextAligned(LText(L"↻ Check Connection", L"↻ Проверить подключение"), m_fmtSmall.Get(), chkR, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         return;
     }
@@ -14792,7 +15213,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     }
     std::wstring line1 = (curSrv && !curSrv->displayName.empty())
         ? curSrv->displayName
-        : (m_veilSnap.connected ? L"Подключён" : (m_veilSnap.connecting ? L"Подключение..." : L"Отключён"));
+        : std::wstring(m_veilSnap.connected ? LText(L"Connected", L"Подключён") : (m_veilSnap.connecting ? LText(L"Connecting...", L"Подключение...") : LText(L"Disconnected", L"Отключён")));
     DrawTextAligned(line1.c_str(), m_fmtTitle.Get(), { titleX, heroT + 7.0f, infoR - 104.0f, heroT + 27.0f }, PrimaryText(0.98f * alpha));
 
     if (m_veilSnap.trafficBlocked) {
@@ -14800,7 +15221,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     } else if (curSrv) {
         std::wstring meta = curSrv->protocol;
         if (curSrv->pingMs >= 0) {
-            wchar_t pb[24]; swprintf_s(pb, L"%s%d мс", meta.empty() ? L"" : L" • ", curSrv->pingMs);
+            wchar_t pb[24]; swprintf_s(pb, LText(L"%s%d ms", L"%s%d мс"), meta.empty() ? L"" : L" • ", curSrv->pingMs);
             meta += pb;
         }
         D2D1_COLOR_F mCol = (curSrv->pingMs >= 0 && curSrv->pingMs < 120) ? WithAlpha(greenCol, alpha)
@@ -14816,8 +15237,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
         if (!m_veilSnap.engine.empty()) line2 += L"  •  " + m_veilSnap.engine;
     } else {
         wchar_t sBuf[96];
-        swprintf_s(sBuf, L"Отключён  •  %s  •  Серверов: %d",
-                   m_veilSnap.isAdmin ? L"Админ ✓" : L"Без админа",
+        swprintf_s(sBuf, LText(L"Off  •  %s  •  Servers: %d", L"Отключён  •  %s  •  Серверов: %d"),
+                   m_veilSnap.isAdmin ? LText(L"Admin ✓", L"Админ ✓") : LText(L"No Admin", L"Без админа"),
                    m_veilSnap.serverCount > 0 ? m_veilSnap.serverCount : static_cast<int>(m_veilSnap.servers.size()));
         line2 = sBuf;
     }
@@ -14838,7 +15259,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
         DrawTextAligned(ipLine.c_str(), m_fmtSmall.Get(), { infoL, heroT + 49.0f, infoR, heroT + 68.0f },
                         m_veilSnap.viaVpn ? WithAlpha(greenCol, 0.90f * alpha) : SecondaryText(0.76f * alpha));
     } else {
-        DrawTextAligned(L"Нажмите кнопку слева для подключения VPN", m_fmtSmall.Get(), { infoL, heroT + 49.0f, infoR, heroT + 68.0f }, SecondaryText(0.66f * alpha));
+        DrawTextAligned(LText(L"Click the power button on the left to connect", L"Нажмите кнопку слева для подключения VPN"), m_fmtSmall.Get(), { infoL, heroT + 49.0f, infoR, heroT + 68.0f }, SecondaryText(0.66f * alpha));
     }
 
     // Right 2x2 Action Buttons
@@ -14848,11 +15269,11 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
         DrawTextAligned(lbl, m_fmtSmall.Get(), r, accent ? WithAlpha(ac, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
     drawHeroBtn({ innerR - 190.0f, heroT + 9.0f,  innerR - 102.0f, heroT + 34.0f },
-                m_veilSnap.pingBusy ? L"✕ Стоп" : L"⚡ Пинг", m_veilSnap.pingBusy, amberCol);
+                m_veilSnap.pingBusy ? LText(L"✕ Stop", L"✕ Стоп") : LText(L"⚡ Ping", L"⚡ Пинг"), m_veilSnap.pingBusy, amberCol);
     drawHeroBtn({ innerR - 96.0f,  heroT + 9.0f,  innerR - 8.0f,   heroT + 34.0f },
-                L"↗ Окно", false, m_palette.primary);
+                LText(L"↗ App", L"↗ Окно"), false, m_palette.primary);
     drawHeroBtn({ innerR - 190.0f, heroT + 40.0f, innerR - 102.0f, heroT + 65.0f },
-                m_veilSnap.updatingSubs ? L"↻ Обновл." : L"↻ Подписки", m_veilSnap.updatingSubs, m_palette.primary);
+                m_veilSnap.updatingSubs ? LText(L"↻ Sync...", L"↻ Обновл.") : LText(L"↻ Subs", L"↻ Подписки"), m_veilSnap.updatingSubs, m_palette.primary);
     drawHeroBtn({ innerR - 96.0f,  heroT + 40.0f, innerR - 8.0f,   heroT + 65.0f },
                 L"🌐 IP", false, m_palette.primary);
 
@@ -14885,7 +15306,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
 
     D2D1_RECT_F spR = { innerL + 410.0f, stripT, innerR, stripB };
     drawCard(spR, 11.0f, greenCol, m_veilSnap.systemProxy ? 0.14f : 0.0f, isHover(spR));
-    DrawTextAligned(L"Сист. прокси", m_fmtSmall.Get(), { spR.left + 11.0f, spR.top, spR.right - 48.0f, spR.bottom }, PrimaryText(0.92f * alpha));
+    DrawTextAligned(LText(L"Sys Proxy", L"Сист. прокси"), m_fmtSmall.Get(), { spR.left + 11.0f, spR.top, spR.right - 48.0f, spR.bottom }, PrimaryText(0.92f * alpha));
     DrawToggleSwitch(spR.right - 26.0f, (spR.top + spR.bottom) * 0.5f, m_veilSnap.systemProxy, alpha);
 
     // 3. Full-Width Compact Server List Card (top + 173 .. bottom - 14)
@@ -14914,7 +15335,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
 
         bool caret = m_veilSearchFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
         if (m_veilSearchQuery.empty()) {
-            DrawTextAligned(caret ? L"🔍 |" : L"🔍 Поиск...", m_fmtSmall.Get(),
+            DrawTextAligned(caret ? L"🔍 |" : LText(L"🔍 Search...", L"🔍 Поиск..."), m_fmtSmall.Get(),
                             { searchR.left + 8.0f, searchR.top, searchR.right - 6.0f, searchR.bottom },
                             SecondaryText(0.68f * alpha));
         } else {
@@ -14929,7 +15350,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     }
 
     wchar_t allLbl[28], favLbl[24];
-    swprintf_s(allLbl, L"Все (%d)", totalSrv);
+    swprintf_s(allLbl, LText(L"All (%d)", L"Все (%d)"), totalSrv);
     swprintf_s(favLbl, L"★ (%d)", favCnt);
 
     D2D1_RECT_F fAllR  = { fx0 + 191.0f, fT, fx0 + 257.0f, fB };
@@ -14944,7 +15365,7 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     drawCard(fFavR, 9.0f, amberCol, m_veilFavOnly ? 0.24f : 0.0f, isHover(fFavR));
     DrawTextAligned(favLbl, m_fmtSmall.Get(), fFavR, m_veilFavOnly ? WithAlpha(amberCol, alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
-    std::wstring subLbl = L"📂 Все подписки ▾";
+    std::wstring subLbl = LText(L"📂 All subs ▾", L"📂 Все подписки ▾");
     if (m_veilSubFilterIdx >= 0 && m_veilSubFilterIdx < static_cast<int>(m_veilSnap.subscriptions.size())) {
         subLbl = L"📂 " + m_veilSnap.subscriptions[m_veilSubFilterIdx].title + L" ▾";
     }
@@ -14953,11 +15374,11 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
                     (m_veilSubFilterIdx >= 0) ? PrimaryText(0.96f * alpha) : SecondaryText(0.86f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     drawCard(fSortR, 9.0f, m_palette.primary, m_veilSortByPing ? 0.26f : 0.0f, isHover(fSortR));
-    DrawTextAligned(m_veilSortByPing ? L"↑ Пинг" : L"↕ Пинг", m_fmtSmall.Get(), fSortR,
+    DrawTextAligned(m_veilSortByPing ? LText(L"↑ Ping", L"↑ Пинг") : LText(L"↕ Ping", L"↕ Пинг"), m_fmtSmall.Get(), fSortR,
                     m_veilSortByPing ? WithAlpha(m_palette.primary, alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     drawCard(fPngR, 9.0f, m_veilSnap.pingBusy ? amberCol : greenCol, m_veilSnap.pingBusy ? 0.24f : 0.14f, isHover(fPngR));
-    DrawTextAligned(m_veilSnap.pingBusy ? L"✕ Стоп" : L"⚡ Всех", m_fmtSmall.Get(), fPngR,
+    DrawTextAligned(m_veilSnap.pingBusy ? LText(L"✕ Stop", L"✕ Стоп") : LText(L"⚡ All", L"⚡ Всех"), m_fmtSmall.Get(), fPngR,
                     m_veilSnap.pingBusy ? WithAlpha(amberCol, alpha) : WithAlpha(greenCol, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     // Ultra-Compact Single-Line Server Rows (12 visible rows, 26 px tall)
@@ -14966,8 +15387,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     float rowL = innerL + 8.0f, rowR = innerR - 11.0f;
 
     if (filtered.empty()) {
-        const wchar_t* emptyMsg = !m_veilSearchQuery.empty() ? L"По запросу ничего не найдено"
-                                : (m_veilFavOnly ? L"Нет избранных серверов" : L"Список серверов пуст");
+        const wchar_t* emptyMsg = !m_veilSearchQuery.empty() ? LText(L"No matching servers found", L"По запросу ничего не найдено")
+                                : (m_veilFavOnly ? LText(L"No favorite servers", L"Нет избранных серверов") : LText(L"Server list is empty", L"Список серверов пуст"));
         DrawTextAligned(emptyMsg, m_fmtSubtitle.Get(),
                         { rowL, listT + 140.0f, rowR, listT + 170.0f }, SecondaryText(0.72f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else {
@@ -15044,13 +15465,13 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
                     pCol = WithAlpha(redCol, alpha);
                     pBg  = WithAlpha(redCol, (pHov ? 0.24f : 0.16f) * alpha);
                 } else if (srv->pingMs >= 0) {
-                    swprintf_s(pBuf, L"%d мс", srv->pingMs);
+                    swprintf_s(pBuf, LText(L"%d ms", L"%d мс"), srv->pingMs);
                     float bgA = pHov ? 0.26f : 0.16f;
                     if (srv->pingMs < 110) { pCol = WithAlpha(greenCol, alpha); pBg = WithAlpha(greenCol, bgA * alpha); }
                     else if (srv->pingMs < 230) { pCol = WithAlpha(amberCol, alpha); pBg = WithAlpha(amberCol, bgA * alpha); }
                     else { pCol = WithAlpha(redCol, alpha); pBg = WithAlpha(redCol, bgA * alpha); }
                 } else if (pHov) {
-                    wcscpy_s(pBuf, L"⚡ пинг");
+                    wcscpy_s(pBuf, LText(L"⚡ ping", L"⚡ пинг"));
                     pCol = WithAlpha(m_palette.primary, alpha);
                     pBg  = WithAlpha(m_palette.primary, 0.20f * alpha);
                 }
@@ -15128,7 +15549,7 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
 
         float halfW = (subBg.right - subBg.left) * 0.5f;
-        const wchar_t* pageLbls[2] = { L"⚙ Основные", L"🎨 Вид и экран" };
+        const wchar_t* pageLbls[2] = { LText(L"⚙ General", L"⚙ Основные"), LText(L"🎨 Display & UI", L"🎨 Вид и экран") };
         for (int p = 0; p < 2; ++p) {
             D2D1_RECT_F pr = { subBg.left + p * halfW + 2.5f, subBg.top + 2.5f, subBg.left + (p + 1) * halfW - 2.5f, subBg.bottom - 2.5f };
             bool act = (m_settingsPage == p);
@@ -15152,7 +15573,7 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         float r1T = pillRect.top + 80.0f, r1B = pillRect.top + 154.0f;
         D2D1_RECT_F monCard = { innerL, r1T, innerR, r1B };
         drawCardBg(monCard, 14.0f, false, m_palette.primary, isHover(monCard));
-        DrawTextAligned(L"Монитор и позиция", m_fmtSmall.Get(), { innerL + 12.0f, r1T + 6.0f, innerR - 162.0f, r1T + 26.0f }, SecondaryText(0.86f * alpha));
+        DrawTextAligned(LText(L"Monitor & Position", L"Монитор и позиция"), m_fmtSmall.Get(), { innerL + 12.0f, r1T + 6.0f, innerR - 162.0f, r1T + 26.0f }, SecondaryText(0.86f * alpha));
 
         int monCnt = 1;
         GetTargetMonitor(&monCnt);
@@ -15165,8 +15586,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mbg, nullptr, mb.Put());
             if (mb) m_rt->FillRoundedRectangle(&mrr, mb.Get());
             wchar_t mLbl[32];
-            if (monCnt > 1) swprintf_s(mLbl, L"🖥 Монитор %d/%d ↻", curMon + 1, monCnt);
-            else wcscpy_s(mLbl, L"🖥 Монитор 1 (осн.)");
+            if (monCnt > 1) swprintf_s(mLbl, LText(L"🖥 Display %d/%d ↻", L"🖥 Монитор %d/%d ↻"), curMon + 1, monCnt);
+            else wcscpy_s(mLbl, LText(L"🖥 Display 1 (Main)", L"🖥 Монитор 1 (осн.)"));
             DrawTextAligned(mLbl, m_fmtSmall.Get(), monBtn, PrimaryText(0.95f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -15185,8 +15606,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         wchar_t oxBuf[16], tmBuf[16];
         swprintf_s(oxBuf, L"%+dpx", m_prefs.offsetXOverride);
         swprintf_s(tmBuf, L"%dpx", GetEffectiveTopMargin());
-        drawMiniStepper(innerL, midX, r1T + 38.0f, L"Смещение X", oxBuf, m_palette.primary);
-        drawMiniStepper(midX, innerR, r1T + 38.0f, L"Отступ", tmBuf, MakeColor(0.24f, 0.86f, 0.62f));
+        drawMiniStepper(innerL, midX, r1T + 38.0f, LText(L"Offset X", L"Смещение X"), oxBuf, m_palette.primary);
+        drawMiniStepper(midX, innerR, r1T + 38.0f, LText(L"Margin", L"Отступ"), tmBuf, MakeColor(0.24f, 0.86f, 0.62f));
 
         // Row 2: Fullscreen Auto-Hide & Global Hotkey Alt+Space (top + 162 .. top + 220)
         float r2T = pillRect.top + 162.0f, r2B = pillRect.top + 220.0f;
@@ -15195,20 +15616,20 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_RECT_F fsTile = { innerL, r2T, innerL + halfCardW, r2B };
         D2D1_RECT_F hkTile = { innerL + halfCardW + cGap, r2T, innerR, r2B };
         drawCardBg(fsTile, 14.0f, m_prefs.hideInFullscreen, MakeColor(0.96f, 0.56f, 0.22f), isHover(fsTile));
-        DrawTextAligned(L"Скрывать в играх / видео", m_fmtHud.Get(), { fsTile.left + 12.0f, r2T + 9.0f, fsTile.right - 12.0f, r2T + 29.0f }, PrimaryText(0.96f * alpha));
-        DrawTextAligned(m_prefs.hideInFullscreen ? L"Автоскрытие в полноэкранном ✓" : L"Всегда поверх игр и видео", m_fmtSmall.Get(), { fsTile.left + 12.0f, r2T + 30.0f, fsTile.right - 12.0f, r2B - 8.0f },
+        DrawTextAligned(LText(L"Hide in Fullscreen", L"Скрывать в играх / видео"), m_fmtHud.Get(), { fsTile.left + 12.0f, r2T + 9.0f, fsTile.right - 12.0f, r2T + 29.0f }, PrimaryText(0.96f * alpha));
+        DrawTextAligned(m_prefs.hideInFullscreen ? LText(L"Auto-hide in fullscreen ✓", L"Автоскрытие в полноэкранном ✓") : LText(L"Stay visible in fullscreen", L"Всегда поверх игр и видео"), m_fmtSmall.Get(), { fsTile.left + 12.0f, r2T + 30.0f, fsTile.right - 12.0f, r2B - 8.0f },
                         m_prefs.hideInFullscreen ? MakeColor(1.0f, 0.72f, 0.34f, alpha) : SecondaryText(0.76f * alpha));
 
         drawCardBg(hkTile, 14.0f, m_prefs.enableGlobalHotkey, MakeColor(0.26f, 0.74f, 1.0f), isHover(hkTile));
-        DrawTextAligned(L"Клавиша Alt + Space", m_fmtHud.Get(), { hkTile.left + 12.0f, r2T + 9.0f, hkTile.right - 12.0f, r2T + 29.0f }, PrimaryText(0.96f * alpha));
-        DrawTextAligned(m_prefs.enableGlobalHotkey ? L"Открыть / свернуть остров ✓" : L"Отключено", m_fmtSmall.Get(), { hkTile.left + 12.0f, r2T + 30.0f, hkTile.right - 12.0f, r2B - 8.0f },
+        DrawTextAligned(LText(L"Hotkey Alt + Space", L"Клавиша Alt + Space"), m_fmtHud.Get(), { hkTile.left + 12.0f, r2T + 9.0f, hkTile.right - 12.0f, r2T + 29.0f }, PrimaryText(0.96f * alpha));
+        DrawTextAligned(m_prefs.enableGlobalHotkey ? LText(L"Toggle island visibility ✓", L"Открыть / свернуть остров ✓") : LText(L"Off", L"Отключено"), m_fmtSmall.Get(), { hkTile.left + 12.0f, r2T + 30.0f, hkTile.right - 12.0f, r2B - 8.0f },
                         m_prefs.enableGlobalHotkey ? MakeColor(0.36f, 0.80f, 1.0f, alpha) : SecondaryText(0.76f * alpha));
 
         // Row 3: Accent Color 5-Segment Selector (top + 228 .. top + 286)
         float r3T = pillRect.top + 228.0f, r3B = pillRect.top + 286.0f;
         D2D1_RECT_F accCard = { innerL, r3T, innerR, r3B };
         drawCardBg(accCard, 14.0f, false, m_palette.primary, isHover(accCard));
-        DrawTextAligned(L"Акцентный цвет", m_fmtSmall.Get(), { accCard.left + 12.0f, r3T + 5.0f, accCard.right - 12.0f, r3T + 19.0f }, SecondaryText(0.84f * alpha));
+        DrawTextAligned(LText(L"Accent Color", L"Акцентный цвет"), m_fmtSmall.Get(), { accCard.left + 12.0f, r3T + 5.0f, accCard.right - 12.0f, r3T + 19.0f }, SecondaryText(0.84f * alpha));
 
         static constexpr const wchar_t* kAccNames[5] = { L"Aurora", L"Emerald", L"Amber", L"Rose", L"Mono" };
         D2D1_COLOR_F kAccDots[5] = {
@@ -15251,16 +15672,18 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             DrawTextAligned(vBuf, m_fmtHud.Get(), { sr.left + third, sr.top, sr.right - third, sr.bottom }, WithAlpha(col, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             DrawTextAligned(L"+", m_fmtTitle.Get(), { sr.right - third, sr.top, sr.right, sr.bottom }, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         };
-        drawBigStepperCard(opCard, L"Прозрачность фона", GetEffectiveGlassOpacity(), m_palette.primary);
-        drawBigStepperCard(scCard, L"Масштаб острова",   GetEffectiveScalePercent(), MakeColor(0.20f, 0.86f, 0.58f));
+        drawBigStepperCard(opCard, LText(L"Background Opacity", L"Прозрачность фона"), GetEffectiveGlassOpacity(), m_palette.primary);
+        drawBigStepperCard(scCard, LText(L"Island Scale", L"Масштаб острова"),   GetEffectiveScalePercent(), MakeColor(0.20f, 0.86f, 0.58f));
 
         // Row 5: Visible Tabs 7-Chip Toggle Bar (top + 364 .. top + 424)
         float r5T = pillRect.top + 364.0f, r5B = pillRect.top + 424.0f;
         D2D1_RECT_F tabCard = { innerL, r5T, innerR, r5B };
         drawCardBg(tabCard, 14.0f, false, m_palette.primary, isHover(tabCard));
-        DrawTextAligned(L"Видимые вкладки", m_fmtSmall.Get(), { tabCard.left + 12.0f, r5T + 6.0f, tabCard.right - 12.0f, r5T + 20.0f }, SecondaryText(0.84f * alpha));
+        DrawTextAligned(LText(L"Visible Tabs", L"Видимые вкладки"), m_fmtSmall.Get(), { tabCard.left + 12.0f, r5T + 6.0f, tabCard.right - 12.0f, r5T + 20.0f }, SecondaryText(0.84f * alpha));
 
-        static constexpr const wchar_t* kVisTabNames[7] = { L"Медиа", L"Погода", L"Система", L"Звук", L"Монит.", L"Полка", L"Veil" };
+        static constexpr const wchar_t* kVisTabNamesEn[7] = { L"Media", L"Weather", L"System", L"Audio", L"Mon.", L"Shelf", L"Veil" };
+        static constexpr const wchar_t* kVisTabNamesRu[7] = { L"Медиа", L"Погода", L"Система", L"Звук", L"Монит.", L"Полка", L"Veil" };
+        const wchar_t* const* kVisTabNames = IsRussianUi() ? kVisTabNamesRu : kVisTabNamesEn;
         D2D1_RECT_F tSeg = { tabCard.left + 8.0f, r5T + 24.0f, tabCard.right - 8.0f, r5B - 8.0f };
         float tW = (tSeg.right - tSeg.left) / 7.0f;
         for (int i = 0; i < 7; ++i) {
@@ -15280,9 +15703,9 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         float r6T = pillRect.top + 432.0f, r6B = pillRect.top + 474.0f;
         D2D1_RECT_F hintCard = { innerL, r6T, innerR, r6B };
         drawCardBg(hintCard, 12.0f, false, m_palette.primary, false);
-        DrawTextAligned(L"Жесты: Колесо — громкость • Shift+колесо — яркость • Ctrl+колесо — трек",
+        DrawTextAligned(LText(L"Gestures: Wheel = Vol • Shift+Wheel = Bright • Ctrl+Wheel = Track", L"Жесты: Колесо — громкость • Shift+колесо — яркость • Ctrl+колесо — трек"),
                         m_fmtSmall.Get(), { hintCard.left + 10.0f, r6T + 4.0f, hintCard.right - 10.0f, r6T + 20.0f }, SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        DrawTextAligned(L"СКМ — пауза музыки • Alt+Space — остров • Alt+Shift+S — полка",
+        DrawTextAligned(LText(L"Mid-Click = Play/Pause • Alt+Space = Island • Alt+Shift+S = Shelf", L"СКМ — пауза музыки • Alt+Space — остров • Alt+Shift+S — полка"),
                         m_fmtSmall.Get(), { hintCard.left + 10.0f, r6T + 21.0f, hintCard.right - 10.0f, r6B - 4.0f }, SecondaryText(0.68f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
@@ -15303,13 +15726,13 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_COLOR_F accent;
     };
     TileInfo tiles[4] = {
-        { L"Тема", m_prefs.lightTheme ? L"Светлая" : L"Тёмная", m_prefs.lightTheme,
+        { LText(L"Theme", L"Тема"), m_prefs.lightTheme ? LText(L"Light", L"Светлая") : LText(L"Dark", L"Тёмная"), m_prefs.lightTheme,
           m_prefs.lightTheme ? MakeColor(1.00f, 0.72f, 0.20f) : MakeColor(0.56f, 0.46f, 1.00f) },
-        { L"Клик снаружи", m_prefs.closeOnOutsideClick ? L"Сворачивает" : L"Отключено", m_prefs.closeOnOutsideClick,
+        { LText(L"Outside Click", L"Клик снаружи"), m_prefs.closeOnOutsideClick ? LText(L"Collapses", L"Сворачивает") : LText(L"Off", L"Отключено"), m_prefs.closeOnOutsideClick,
           MakeColor(0.20f, 0.84f, 0.56f) },
-        { L"Поверх окон", m_prefs.alwaysOnTop ? L"Всегда сверху" : L"Автоскрытие", m_prefs.alwaysOnTop,
+        { LText(L"Always on Top", L"Поверх окон"), m_prefs.alwaysOnTop ? LText(L"Pinned Top", L"Всегда сверху") : LText(L"Auto-Hide", L"Автоскрытие"), m_prefs.alwaysOnTop,
           MakeColor(0.26f, 0.68f, 1.00f) },
-        { L"Старт", m_prefs.defaultToSystemTab ? L"Система" : L"Последняя", m_prefs.defaultToSystemTab,
+        { LText(L"Start Tab", L"Старт"), m_prefs.defaultToSystemTab ? LText(L"System", L"Система") : LText(L"Last Tab", L"Последняя"), m_prefs.defaultToSystemTab,
           MakeColor(0.96f, 0.54f, 0.26f) }
     };
 
@@ -15382,8 +15805,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
 
     // Left Card: Volume & Brightness Scroll Steppers
     drawCardBg(leftCard, 14.0f, false, m_palette.primary, isHover(leftCard));
-    DrawTextAligned(L"Шаг прокрута", m_fmtSmall.Get(), { leftCard.left + 10.0f, row2Top + 5.0f, leftCard.right - 46.0f, row2Top + 19.0f }, SecondaryText(0.84f * alpha));
-    DrawTextAligned(L"колесо", m_fmtSmall.Get(), { leftCard.right - 56.0f, row2Top + 5.0f, leftCard.right - 10.0f, row2Top + 19.0f }, SecondaryText(0.56f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    DrawTextAligned(LText(L"Scroll Step", L"Шаг прокрута"), m_fmtSmall.Get(), { leftCard.left + 10.0f, row2Top + 5.0f, leftCard.right - 46.0f, row2Top + 19.0f }, SecondaryText(0.84f * alpha));
+    DrawTextAligned(LText(L"wheel", L"колесо"), m_fmtSmall.Get(), { leftCard.right - 56.0f, row2Top + 5.0f, leftCard.right - 10.0f, row2Top + 19.0f }, SecondaryText(0.56f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     auto drawStepperRow = [&](float y0, const wchar_t* lbl, int valPct, const D2D1_COLOR_F& col) {
         float y1 = y0 + 20.0f, cy = (y0 + y1) * 0.5f;
@@ -15415,17 +15838,17 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         DrawTextAligned(vBuf, m_fmtSmall.Get(), valR, WithAlpha(col, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawTextAligned(L"+", m_fmtHud.Get(), plusR, PrimaryText(0.88f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     };
-    drawStepperRow(row2Top + 23.0f, L"Громкость", GetEffectiveVolumeStep(), m_palette.primary);
-    drawStepperRow(row2Top + 46.0f, L"Яркость",   GetEffectiveBrightnessStep(), MakeColor(1.00f, 0.76f, 0.22f));
+    drawStepperRow(row2Top + 23.0f, LText(L"Volume", L"Громкость"), GetEffectiveVolumeStep(), m_palette.primary);
+    drawStepperRow(row2Top + 46.0f, LText(L"Brightness", L"Яркость"),   GetEffectiveBrightnessStep(), MakeColor(1.00f, 0.76f, 0.22f));
 
     // Right Card: Weather Provider Segmented Control
     WeatherProvider wp = GetEffectiveWeatherProvider();
     int wpIdx = static_cast<int>(wp);
     bool yandexMissingKey = (wp == WeatherProvider::Yandex && m_cfg.yandexWeatherApiKey.empty());
     drawCardBg(rightCard, 14.0f, false, m_palette.primary, isHover(rightCard));
-    DrawTextAligned(L"Погода", m_fmtSmall.Get(), { rightCard.left + 10.0f, row2Top + 5.0f, rightCard.left + 76.0f, row2Top + 19.0f }, SecondaryText(0.84f * alpha));
+    DrawTextAligned(LText(L"Weather", L"Погода"), m_fmtSmall.Get(), { rightCard.left + 10.0f, row2Top + 5.0f, rightCard.left + 76.0f, row2Top + 19.0f }, SecondaryText(0.84f * alpha));
 
-    const wchar_t* stTxt = yandexMissingKey ? L"Нужен ключ" : (wp == WeatherProvider::Yandex ? L"Ключ активен" : L"Без ключа");
+    const wchar_t* stTxt = yandexMissingKey ? LText(L"Key needed", L"Нужен ключ") : (wp == WeatherProvider::Yandex ? LText(L"Key active", L"Ключ активен") : LText(L"No key", L"Без ключа"));
     D2D1_COLOR_F stCol = yandexMissingKey ? MakeColor(1.00f, 0.64f, 0.22f, alpha) : MakeColor(0.22f, 0.86f, 0.56f, alpha);
     DrawTextAligned(stTxt, m_fmtSmall.Get(), { rightCard.left + 72.0f, row2Top + 5.0f, rightCard.right - 10.0f, row2Top + 19.0f }, stCol, DWRITE_TEXT_ALIGNMENT_TRAILING);
 
@@ -15436,7 +15859,7 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
     }
-    const wchar_t* wpLabels[3] = { L"Open-M", L"Яндекс", L"wttr" };
+    const wchar_t* wpLabels[3] = { L"Open-M", LText(L"Yandex", L"Яндекс"), L"wttr" };
     float wSegW = (wSegBg.right - wSegBg.left) / 3.0f;
     for (int i = 0; i < 3; ++i) {
         D2D1_RECT_F sr = { wSegBg.left + i * wSegW + 2.0f, wSegBg.top + 2.0f, wSegBg.left + (i + 1) * wSegW - 2.0f, wSegBg.bottom - 2.0f };
@@ -15451,9 +15874,9 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         DrawTextAligned(wpLabels[i], m_fmtSmall.Get(), sr,
                         act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
-    const wchar_t* wpHint = yandexMissingKey ? L"Вставьте API-ключ в Windhawk"
-        : (wp == WeatherProvider::Yandex ? L"Яндекс Погода (v3 / v2)"
-        : (wp == WeatherProvider::Wttr ? L"wttr.in • резервный источник" : L"Open-Meteo • точный прогноз"));
+    const wchar_t* wpHint = yandexMissingKey ? LText(L"Add API key in Windhawk", L"Вставьте API-ключ в Windhawk")
+        : (wp == WeatherProvider::Yandex ? LText(L"Yandex Weather (v3 / v2)", L"Яндекс Погода (v3 / v2)")
+        : (wp == WeatherProvider::Wttr ? LText(L"wttr.in • fallback provider", L"wttr.in • резервный источник") : LText(L"Open-Meteo • forecast + AQI", L"Open-Meteo • точный прогноз")));
     DrawTextAligned(wpHint, m_fmtSmall.Get(), { rightCard.left + 8.0f, row2Top + 54.0f, rightCard.right - 8.0f, row2Bot - 3.0f }, SecondaryText(0.70f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     // ========================================================================
@@ -15466,9 +15889,9 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     int pIdx = static_cast<int>(GetEffectivePreset());
     if (pIdx < 0 || pIdx > 3) pIdx = 0;
     const wchar_t* presetNames[4] = { L"Smooth", L"Snappy", L"Bouncy", L"Silky" };
-    const wchar_t* presetDesc[4]  = { L"Сбалансированный iOS", L"Быстрый и чёткий", L"Упругий с отскоком", L"Мягкий кинематографичный" };
+    const wchar_t* presetDesc[4]  = { LText(L"Balanced iOS spring", L"Сбалансированный iOS"), LText(L"Fast & crisp response", L"Быстрый и чёткий"), LText(L"Playful elastic overshoot", L"Упругий с отскоком"), LText(L"Soft cinematic glide", L"Мягкий кинематографичный") };
 
-    DrawTextAligned(L"Физика пружин", m_fmtSmall.Get(), { physCard.left + 12.0f, row3Top + 6.0f, physCard.left + 140.0f, row3Top + 20.0f }, SecondaryText(0.84f * alpha));
+    DrawTextAligned(LText(L"Spring Physics", L"Физика пружин"), m_fmtSmall.Get(), { physCard.left + 12.0f, row3Top + 6.0f, physCard.left + 140.0f, row3Top + 20.0f }, SecondaryText(0.84f * alpha));
     DrawTextAligned(presetDesc[pIdx], m_fmtSmall.Get(), { physCard.left + 140.0f, row3Top + 6.0f, physCard.right - 12.0f, row3Top + 20.0f }, WithAlpha(m_palette.primary, 0.92f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     D2D1_RECT_F pSegBg = { physCard.left + 8.0f, row3Top + 25.0f, physCard.right - 8.0f, row3Bot - 8.0f };
@@ -15502,10 +15925,10 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
 
     int aIdx = m_prefs.tabAnimStyle;
     if (aIdx < 0 || aIdx > 3) aIdx = 0;
-    const wchar_t* animNames[4] = { L"Карусель", L"Масштаб", L"Плавный", L"Нет" };
-    const wchar_t* animDesc[4]  = { L"Выезд вкладок по кругу", L"Глубина и зум", L"Мягкое перетекание", L"Мгновенно" };
+    const wchar_t* animNames[4] = { LText(L"Carousel", L"Карусель"), LText(L"Zoom", L"Масштаб"), LText(L"Fade", L"Плавный"), LText(L"None", L"Нет") };
+    const wchar_t* animDesc[4]  = { LText(L"Horizontal slide carousel", L"Выезд вкладок по кругу"), LText(L"Depth scale zoom", L"Глубина и зум"), LText(L"Smooth crossfade", L"Мягкое перетекание"), LText(L"Instant switch", L"Мгновенно") };
 
-    DrawTextAligned(L"Анимация вкладок", m_fmtSmall.Get(), { animCard.left + 12.0f, row4Top + 6.0f, animCard.left + 150.0f, row4Top + 20.0f }, SecondaryText(0.84f * alpha));
+    DrawTextAligned(LText(L"Tab Transition", L"Анимация вкладок"), m_fmtSmall.Get(), { animCard.left + 12.0f, row4Top + 6.0f, animCard.left + 150.0f, row4Top + 20.0f }, SecondaryText(0.84f * alpha));
     DrawTextAligned(animDesc[aIdx], m_fmtSmall.Get(), { animCard.left + 150.0f, row4Top + 6.0f, animCard.right - 12.0f, row4Top + 20.0f }, WithAlpha(m_palette.primary, 0.92f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     D2D1_RECT_F aSegBg = { animCard.left + 8.0f, row4Top + 25.0f, animCard.right - 8.0f, row4Bot - 8.0f };
@@ -15539,7 +15962,7 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     D2D1_RECT_F idleCard = { innerL, row5Top, innerR, row5Bot };
     drawCardBg(idleCard, 14.0f, false, m_palette.primary, isHover(idleCard));
 
-    DrawTextAligned(L"Свёрнутый остров", m_fmtSmall.Get(), { idleCard.left + 12.0f, row5Top + 5.0f, idleCard.right - 100.0f, row5Top + 21.0f }, SecondaryText(0.84f * alpha));
+    DrawTextAligned(LText(L"Collapsed Pill", L"Свёрнутый остров"), m_fmtSmall.Get(), { idleCard.left + 12.0f, row5Top + 5.0f, idleCard.right - 100.0f, row5Top + 21.0f }, SecondaryText(0.84f * alpha));
 
     // Slot count stepper [− N +] (1..6) on top-right of card
     D2D1_RECT_F cntPill = { idleCard.right - 90.0f, row5Top + 4.0f, idleCard.right - 8.0f, row5Top + 22.0f };
@@ -15548,13 +15971,15 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_COLOR_F cbg = SurfaceFill(0.11f, 0.09f, alpha);
         ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
         if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
-        wchar_t cLbl[16]; swprintf_s(cLbl, L"%d сл.", slotCnt);
+        wchar_t cLbl[16]; swprintf_s(cLbl, LText(L"%d sl.", L"%d сл."), slotCnt);
         DrawTextAligned(L"−", m_fmtHud.Get(), { cntPill.left, cntPill.top, cntPill.left + 24.0f, cntPill.bottom }, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawTextAligned(cLbl, m_fmtSmall.Get(), { cntPill.left + 22.0f, cntPill.top, cntPill.right - 22.0f, cntPill.bottom }, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawTextAligned(L"+", m_fmtHud.Get(), { cntPill.right - 24.0f, cntPill.top, cntPill.right, cntPill.bottom }, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
-    static constexpr const wchar_t* kSlotNames[10] = { L"Время", L"Дата", L"Погода", L"CPU", L"RAM", L"Сеть ↓", L"Сеть ↑", L"Язык", L"Пусто", L"Veil" };
+    static constexpr const wchar_t* kSlotNamesEn[10] = { L"Time", L"Date", L"Weather", L"CPU", L"RAM", L"Net ↓", L"Net ↑", L"Lang", L"Empty", L"Veil" };
+    static constexpr const wchar_t* kSlotNamesRu[10] = { L"Время", L"Дата", L"Погода", L"CPU", L"RAM", L"Сеть ↓", L"Сеть ↑", L"Язык", L"Пусто", L"Veil" };
+    const wchar_t* const* kSlotNames = IsRussianUi() ? kSlotNamesRu : kSlotNamesEn;
 
     D2D1_RECT_F iSegBg = { idleCard.left + 8.0f, row5Top + 26.0f, idleCard.right - 8.0f, row5Bot - 8.0f };
     float iGap = 6.0f;
@@ -15591,21 +16016,22 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     drawCardBg(notifDurCard, 14.0f, false, m_palette.primary, isHover(notifDurCard));
 
     wchar_t ndDesc[40];
-    swprintf_s(ndDesc, L"Уведомления  •  %d сек", m_prefs.notifDurationSec);
+    swprintf_s(ndDesc, LText(L"Notifications  •  %d sec", L"Уведомления  •  %d сек"), m_prefs.notifDurationSec);
     DrawTextAligned(ndDesc, m_fmtSmall.Get(), { notifDurCard.left + 12.0f, row6Top + 5.0f, notifDurCard.right - 152.0f, row6Top + 21.0f }, SecondaryText(0.84f * alpha));
 
     D2D1_RECT_F hideWinR = { notifDurCard.right - 146.0f, row6Top + 4.0f, notifDurCard.right - 8.0f, row6Top + 22.0f };
     {
+        bool hideToasts = GetEffectiveHideWinToasts();
         bool hov = isHover(hideWinR);
         D2D1_ROUNDED_RECT hrr = { hideWinR, 8.5f, 8.5f };
-        D2D1_COLOR_F hbg = m_prefs.hideWinToasts
+        D2D1_COLOR_F hbg = hideToasts
             ? MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.34f : 0.22f) * alpha)
             : SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
         ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
         if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
-        DrawTextAligned(m_prefs.hideWinToasts ? L"Скрывать Windows ✓" : L"Скрывать Windows",
+        DrawTextAligned(hideToasts ? LText(L"Hide Win ✓", L"Скрывать Windows ✓") : LText(L"Hide Win", L"Скрывать Windows"),
                         m_fmtSmall.Get(), hideWinR,
-                        m_prefs.hideWinToasts ? MakeColor(0.24f, 0.94f, 0.64f, alpha) : SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+                        hideToasts ? MakeColor(0.24f, 0.94f, 0.64f, alpha) : SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     D2D1_RECT_F nSegBg = { notifDurCard.left + 8.0f, row6Top + 25.0f, notifDurCard.right - 8.0f, row6Bot - 8.0f };
@@ -15616,7 +16042,9 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
     }
     static constexpr int kDurOpts[5] = { 2, 4, 6, 10, 15 };
-    static constexpr const wchar_t* kDurLabels[5] = { L"2с", L"4с", L"6с", L"10с", L"15с" };
+    static constexpr const wchar_t* kDurLabelsEn[5] = { L"2s", L"4s", L"6s", L"10s", L"15s" };
+    static constexpr const wchar_t* kDurLabelsRu[5] = { L"2с", L"4с", L"6с", L"10с", L"15с" };
+    const wchar_t* const* kDurLabels = IsRussianUi() ? kDurLabelsRu : kDurLabelsEn;
     float nSegW = (nSegBg.right - nSegBg.left) / 5.0f;
     for (int i = 0; i < 5; ++i) {
         D2D1_RECT_F sr = { nSegBg.left + i * nSegW + 2.5f, nSegBg.top + 2.5f, nSegBg.left + (i + 1) * nSegW - 2.5f, nSegBg.bottom - 2.5f };
@@ -15806,14 +16234,12 @@ void DynamicIslandApp::DrawCountryFlag(const D2D1_RECT_F& rect, const std::wstri
     float x = cx - r, y = cy - r, w = r * 2.0f, h = r * 2.0f;
 
     auto fillRect = [&](float rx0, float ry0, float rx1, float ry1, const D2D1_COLOR_F& c) {
-        D2D1_COLOR_F col = WithAlpha(c, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
-        if (b) { D2D1_RECT_F dr = { x + rx0 * w, y + ry0 * h, x + rx1 * w, y + ry1 * h }; m_rt->FillRectangle(&dr, b.Get()); }
+        ID2D1SolidColorBrush* b = GetSolidBrush(WithAlpha(c, alpha));
+        if (b) { D2D1_RECT_F dr = { x + rx0 * w, y + ry0 * h, x + rx1 * w, y + ry1 * h }; m_rt->FillRectangle(&dr, b); }
     };
     auto fillCirc = [&](float fcx, float fcy, float fr, const D2D1_COLOR_F& c) {
-        D2D1_COLOR_F col = WithAlpha(c, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
-        if (b) { D2D1_ELLIPSE el = { { x + fcx * w, y + fcy * h }, fr * w, fr * h }; m_rt->FillEllipse(&el, b.Get()); }
+        ID2D1SolidColorBrush* b = GetSolidBrush(WithAlpha(c, alpha));
+        if (b) { D2D1_ELLIPSE el = { { x + fcx * w, y + fcy * h }, fr * w, fr * h }; m_rt->FillEllipse(&el, b); }
     };
     auto fillTri = [&](float x0, float y0, float x1, float y1, float x2, float y2, const D2D1_COLOR_F& c) {
         if (!m_d2dFactory) return;
@@ -15826,30 +16252,26 @@ void DynamicIslandApp::DrawCountryFlag(const D2D1_RECT_F& rect, const std::wstri
         sink->AddLine({ x + x2 * w, y + y2 * h });
         sink->EndFigure(D2D1_FIGURE_END_CLOSED);
         sink->Close();
-        D2D1_COLOR_F col = WithAlpha(c, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
-        if (b) m_rt->FillGeometry(geo.Get(), b.Get(), nullptr);
+        ID2D1SolidColorBrush* b = GetSolidBrush(WithAlpha(c, alpha));
+        if (b) m_rt->FillGeometry(geo.Get(), b, nullptr);
     };
     auto drawLineF = [&](float x0, float y0, float x1, float y1, float sw, const D2D1_COLOR_F& c) {
-        D2D1_COLOR_F col = WithAlpha(c, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
-        if (b) m_rt->DrawLine({ x + x0 * w, y + y0 * h }, { x + x1 * w, y + y1 * h }, b.Get(), sw * w);
+        ID2D1SolidColorBrush* b = GetSolidBrush(WithAlpha(c, alpha));
+        if (b) m_rt->DrawLine({ x + x0 * w, y + y0 * h }, { x + x1 * w, y + y1 * h }, b, sw * w);
     };
 
     // Empty countryCode -> Crisp Vector Globe Badge
     if (cc.empty()) {
-        D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.11f, alpha);
-        ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bg, nullptr, bb.Put());
-        if (bb) { D2D1_ELLIPSE el = { { cx, cy }, r, r }; m_rt->FillEllipse(&el, bb.Get()); }
-        D2D1_COLOR_F gc = SecondaryText(0.86f * alpha);
-        ComPtr<ID2D1SolidColorBrush> gb; m_rt->CreateSolidColorBrush(&gc, nullptr, gb.Put());
+        ID2D1SolidColorBrush* bb = GetSolidBrush(SurfaceFill(0.14f, 0.11f, alpha));
+        if (bb) { D2D1_ELLIPSE el = { { cx, cy }, r, r }; m_rt->FillEllipse(&el, bb); }
+        ID2D1SolidColorBrush* gb = GetSolidBrush(SecondaryText(0.86f * alpha));
         if (gb) {
             float gr = r * 0.54f;
             D2D1_ELLIPSE o = { { cx, cy }, gr, gr };
             D2D1_ELLIPSE m = { { cx, cy }, gr * 0.48f, gr };
-            m_rt->DrawEllipse(&o, gb.Get(), 1.15f);
-            m_rt->DrawEllipse(&m, gb.Get(), 1.0f);
-            m_rt->DrawLine({ cx - gr, cy }, { cx + gr, cy }, gb.Get(), 1.0f);
+            m_rt->DrawEllipse(&o, gb, 1.15f);
+            m_rt->DrawEllipse(&m, gb, 1.0f);
+            m_rt->DrawLine({ cx - gr, cy }, { cx + gr, cy }, gb, 1.0f);
         }
         return;
     }
@@ -16213,19 +16635,15 @@ void DynamicIslandApp::DrawAlbumCover(const D2D1_RECT_F& rect, float radius, flo
 
             ComPtr<ID2D1RoundedRectangleGeometry> cg;
             m_d2dFactory->CreateRoundedRectangleGeometry(&rr, cg.Put());
-            if (cg && m_clipLayer) {
-                ComPtr<ID2D1Layer> artLayer;
-                m_rt->CreateLayer(nullptr, artLayer.Put());
-                if (artLayer) {
-                    D2D1_LAYER_PARAMETERS lp = {};
-                    lp.contentBounds = rect; lp.geometricMask = cg.Get();
-                    lp.maskAntialiasMode = D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
-                    lp.maskTransform = MatrixIdentity(); lp.opacity = alpha;
-                    m_rt->PushLayer(&lp, artLayer.Get());
-                    m_rt->DrawBitmap(m_artBitmap.Get(), &rect, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &srcR);
-                    m_rt->PopLayer();
-                    return;
-                }
+            if (cg && m_artClipLayer) {
+                D2D1_LAYER_PARAMETERS lp = {};
+                lp.contentBounds = rect; lp.geometricMask = cg.Get();
+                lp.maskAntialiasMode = D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
+                lp.maskTransform = MatrixIdentity(); lp.opacity = alpha;
+                m_rt->PushLayer(&lp, m_artClipLayer.Get());
+                m_rt->DrawBitmap(m_artBitmap.Get(), &rect, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &srcR);
+                m_rt->PopLayer();
+                return;
             }
         }
     }
@@ -16245,37 +16663,30 @@ void DynamicIslandApp::DrawWeatherIcon(float cx, float cy, float scale, int wmoC
         DrawSunIcon(cx, cy, 0.75f, alpha);
         return;
     }
-    // Cloud base (for overcast, rain, snow, storm)
     D2D1_COLOR_F cloudCol = LerpColor(MakeColor(0.88f, 0.92f, 0.98f, alpha), MakeColor(0.45f, 0.52f, 0.64f, alpha), m_springTheme.value);
-    ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cloudCol, nullptr, cb.Put());
-    if (cb) {
+    if (auto* cb = GetSolidBrush(cloudCol)) {
         D2D1_ELLIPSE c1 = { { cx - 4.0f * scale, cy + 1.0f * scale }, 5.5f * scale, 5.0f * scale };
         D2D1_ELLIPSE c2 = { { cx + 2.5f * scale, cy - 1.5f * scale }, 6.5f * scale, 6.0f * scale };
         D2D1_ELLIPSE c3 = { { cx + 7.0f * scale, cy + 1.8f * scale }, 4.5f * scale, 4.2f * scale };
         D2D1_ROUNDED_RECT base = { { cx - 7.0f * scale, cy + 1.0f * scale, cx + 9.5f * scale, cy + 6.0f * scale }, 2.5f * scale, 2.5f * scale };
-        m_rt->FillEllipse(&c1, cb.Get()); m_rt->FillEllipse(&c2, cb.Get());
-        m_rt->FillEllipse(&c3, cb.Get()); m_rt->FillRoundedRectangle(&base, cb.Get());
+        m_rt->FillEllipse(&c1, cb); m_rt->FillEllipse(&c2, cb);
+        m_rt->FillEllipse(&c3, cb); m_rt->FillRoundedRectangle(&base, cb);
     }
-    // Animated rain drops or snow flakes
     if ((wmoCode >= 51 && wmoCode <= 67) || (wmoCode >= 80 && wmoCode <= 82) || wmoCode >= 95) {
-        D2D1_COLOR_F rc = MakeColor(0.32f, 0.74f, 1.0f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rc, nullptr, rb.Put());
-        if (rb) {
+        if (auto* rb = GetSolidBrush(MakeColor(0.32f, 0.74f, 1.0f, alpha))) {
             for (int i = 0; i < 3; ++i) {
                 float drop = fmodf(m_elapsedTime * 1.8f + i * 0.35f, 1.0f);
                 float rx = cx + (-4.0f + i * 4.5f) * scale;
                 float ry = cy + (6.5f + drop * 5.0f) * scale;
-                m_rt->DrawLine({ rx, ry }, { rx - 1.2f * scale, ry + 2.8f * scale }, rb.Get(), 1.5f * scale, m_roundStroke.Get());
+                m_rt->DrawLine({ rx, ry }, { rx - 1.2f * scale, ry + 2.8f * scale }, rb, 1.5f * scale, m_roundStroke.Get());
             }
         }
     } else if (wmoCode >= 71 && wmoCode <= 86) {
-        D2D1_COLOR_F sc = MakeColor(0.76f, 0.90f, 1.0f, alpha);
-        ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sc, nullptr, sb.Put());
-        if (sb) {
+        if (auto* sb = GetSolidBrush(MakeColor(0.76f, 0.90f, 1.0f, alpha))) {
             for (int i = 0; i < 3; ++i) {
                 float drop = fmodf(m_elapsedTime * 0.9f + i * 0.33f, 1.0f);
                 D2D1_ELLIPSE fl = { { cx + (-4.0f + i * 4.5f) * scale, cy + (7.5f + drop * 4.5f) * scale }, 1.5f * scale, 1.5f * scale };
-                m_rt->FillEllipse(&fl, sb.Get());
+                m_rt->FillEllipse(&fl, sb);
             }
         }
     }
@@ -16283,7 +16694,7 @@ void DynamicIslandApp::DrawWeatherIcon(float cx, float cy, float scale, int wmoC
 
 void DynamicIslandApp::DrawSpeakerIcon(float cx, float cy, float level, bool muted, float alpha) {
     D2D1_COLOR_F col = muted ? MakeColor(0.96f, 0.34f, 0.40f, alpha) : PrimaryText(0.94f * alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
+    auto* b = GetSolidBrush(col);
     if (!b) return;
     ComPtr<ID2D1PathGeometry> spk;
     if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(spk.Put())) && spk) {
@@ -16293,12 +16704,12 @@ void DynamicIslandApp::DrawSpeakerIcon(float cx, float cy, float level, bool mut
             s->AddLine({ cx - 2.4f, cy - 3.2f }); s->AddLine({ cx + 2.2f, cy - 7.0f });
             s->AddLine({ cx + 2.2f, cy + 7.0f }); s->AddLine({ cx - 2.4f, cy + 3.2f });
             s->AddLine({ cx - 6.0f, cy + 3.2f }); s->EndFigure(D2D1_FIGURE_END_CLOSED); s->Close();
-            m_rt->FillGeometry(spk.Get(), b.Get(), nullptr);
+            m_rt->FillGeometry(spk.Get(), b, nullptr);
         }
     }
     if (muted || level < 0.02f) {
-        m_rt->DrawLine({ cx + 5.0f, cy - 3.4f }, { cx + 11.0f, cy + 3.4f }, b.Get(), 1.8f, m_roundStroke.Get());
-        m_rt->DrawLine({ cx + 11.0f, cy - 3.4f }, { cx + 5.0f, cy + 3.4f }, b.Get(), 1.8f, m_roundStroke.Get());
+        m_rt->DrawLine({ cx + 5.0f, cy - 3.4f }, { cx + 11.0f, cy + 3.4f }, b, 1.8f, m_roundStroke.Get());
+        m_rt->DrawLine({ cx + 11.0f, cy - 3.4f }, { cx + 5.0f, cy + 3.4f }, b, 1.8f, m_roundStroke.Get());
     } else {
         for (int w = 0; w < 3; ++w) {
             float wa = SmoothStep(w * 0.33f, w * 0.33f + 0.16f, level) * alpha;
@@ -16311,9 +16722,9 @@ void DynamicIslandApp::DrawSpeakerIcon(float cx, float cy, float level, bool mut
                     s->BeginFigure({ cx + 2.0f + cosf(-ang) * r, cy + sinf(-ang) * r }, D2D1_FIGURE_BEGIN_HOLLOW);
                     D2D1_ARC_SEGMENT seg = { { cx + 2.0f + cosf(ang) * r, cy + sinf(ang) * r }, { r, r }, 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL };
                     s->AddArc(&seg); s->EndFigure(D2D1_FIGURE_END_OPEN); s->Close();
-                    D2D1_COLOR_F wc = WithAlpha(m_palette.primary, 0.90f * wa);
-                    ComPtr<ID2D1SolidColorBrush> wb; m_rt->CreateSolidColorBrush(&wc, nullptr, wb.Put());
-                    if (wb) m_rt->DrawGeometry(arc.Get(), wb.Get(), 1.7f, m_roundStroke.Get());
+                    if (auto* wb = GetSolidBrush2(WithAlpha(m_palette.primary, 0.90f * wa))) {
+                        m_rt->DrawGeometry(arc.Get(), wb, 1.7f, m_roundStroke.Get());
+                    }
                 }
             }
         }
@@ -16321,24 +16732,23 @@ void DynamicIslandApp::DrawSpeakerIcon(float cx, float cy, float level, bool mut
 }
 
 void DynamicIslandApp::DrawSunIcon(float cx, float cy, float level, float alpha) {
-    D2D1_COLOR_F col = MakeColor(1.00f, 0.76f, 0.22f, alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
+    auto* b = GetSolidBrush(MakeColor(1.00f, 0.76f, 0.22f, alpha));
     if (!b) return;
     float coreR = 3.8f + level * 1.1f;
     D2D1_ELLIPSE sun = { { cx, cy }, coreR, coreR };
-    m_rt->FillEllipse(&sun, b.Get());
+    m_rt->FillEllipse(&sun, b);
     float rIn = coreR + 2.1f, rOut = rIn + 1.4f + level * 2.4f, rot = level * 1.4f + m_elapsedTime * 0.25f;
     for (int i = 0; i < 8; ++i) {
         float a = rot + static_cast<float>(i) * (kPi * 0.25f);
-        m_rt->DrawLine({ cx + cosf(a) * rIn, cy + sinf(a) * rIn }, { cx + cosf(a) * rOut, cy + sinf(a) * rOut }, b.Get(), 1.65f, m_roundStroke.Get());
+        m_rt->DrawLine({ cx + cosf(a) * rIn, cy + sinf(a) * rIn }, { cx + cosf(a) * rOut, cy + sinf(a) * rOut }, b, 1.65f, m_roundStroke.Get());
     }
 }
 
 void DynamicIslandApp::DrawMicIcon(float cx, float cy, float scale, bool muted, const D2D1_COLOR_F& color) {
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
+    auto* b = GetSolidBrush(color);
     if (!b) return;
     D2D1_ROUNDED_RECT hd = { { cx - 2.8f * scale, cy - 6.8f * scale, cx + 2.8f * scale, cy + 0.8f * scale }, 2.8f * scale, 2.8f * scale };
-    m_rt->FillRoundedRectangle(&hd, b.Get());
+    m_rt->FillRoundedRectangle(&hd, b);
     float r = 5.2f * scale;
     ComPtr<ID2D1PathGeometry> arc;
     if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(arc.Put())) && arc) {
@@ -16347,19 +16757,19 @@ void DynamicIslandApp::DrawMicIcon(float cx, float cy, float scale, bool muted, 
             s->BeginFigure({ cx - r, cy - 0.8f * scale }, D2D1_FIGURE_BEGIN_HOLLOW);
             D2D1_ARC_SEGMENT seg = { { cx + r, cy - 0.8f * scale }, { r, r }, 0.0f, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL };
             s->AddArc(&seg); s->EndFigure(D2D1_FIGURE_END_OPEN); s->Close();
-            m_rt->DrawGeometry(arc.Get(), b.Get(), 1.55f * scale, m_roundStroke.Get());
+            m_rt->DrawGeometry(arc.Get(), b, 1.55f * scale, m_roundStroke.Get());
         }
     }
-    m_rt->DrawLine({ cx, cy + 4.4f * scale }, { cx, cy + 7.2f * scale }, b.Get(), 1.55f * scale, m_roundStroke.Get());
-    m_rt->DrawLine({ cx - 3.2f * scale, cy + 7.2f * scale }, { cx + 3.2f * scale, cy + 7.2f * scale }, b.Get(), 1.55f * scale, m_roundStroke.Get());
-    if (muted) m_rt->DrawLine({ cx - 6.8f * scale, cy - 6.4f * scale }, { cx + 6.8f * scale, cy + 6.4f * scale }, b.Get(), 1.9f * scale, m_roundStroke.Get());
+    m_rt->DrawLine({ cx, cy + 4.4f * scale }, { cx, cy + 7.2f * scale }, b, 1.55f * scale, m_roundStroke.Get());
+    m_rt->DrawLine({ cx - 3.2f * scale, cy + 7.2f * scale }, { cx + 3.2f * scale, cy + 7.2f * scale }, b, 1.55f * scale, m_roundStroke.Get());
+    if (muted) m_rt->DrawLine({ cx - 6.8f * scale, cy - 6.4f * scale }, { cx + 6.8f * scale, cy + 6.4f * scale }, b, 1.9f * scale, m_roundStroke.Get());
 }
 
 void DynamicIslandApp::DrawCameraIcon(float cx, float cy, float scale, const D2D1_COLOR_F& color) {
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
+    auto* b = GetSolidBrush(color);
     if (!b) return;
     D2D1_ROUNDED_RECT bd = { { cx - 6.8f * scale, cy - 4.4f * scale, cx + 2.8f * scale, cy + 4.4f * scale }, 2.2f * scale, 2.2f * scale };
-    m_rt->FillRoundedRectangle(&bd, b.Get());
+    m_rt->FillRoundedRectangle(&bd, b);
     ComPtr<ID2D1PathGeometry> ln;
     if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(ln.Put())) && ln) {
         ComPtr<ID2D1GeometrySink> s;
@@ -16367,13 +16777,13 @@ void DynamicIslandApp::DrawCameraIcon(float cx, float cy, float scale, const D2D
             s->BeginFigure({ cx + 3.2f * scale, cy - 1.2f * scale }, D2D1_FIGURE_BEGIN_FILLED);
             s->AddLine({ cx + 7.2f * scale, cy - 3.8f * scale }); s->AddLine({ cx + 7.2f * scale, cy + 3.8f * scale });
             s->AddLine({ cx + 3.2f * scale, cy + 1.2f * scale }); s->EndFigure(D2D1_FIGURE_END_CLOSED); s->Close();
-            m_rt->FillGeometry(ln.Get(), b.Get(), nullptr);
+            m_rt->FillGeometry(ln.Get(), b, nullptr);
         }
     }
 }
 
 void DynamicIslandApp::DrawBluetoothIcon(float cx, float cy, float scale, const D2D1_COLOR_F& color) {
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
+    auto* b = GetSolidBrush(color);
     if (!b) return;
     ComPtr<ID2D1PathGeometry> rn;
     if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(rn.Put())) && rn) {
@@ -16383,18 +16793,18 @@ void DynamicIslandApp::DrawBluetoothIcon(float cx, float cy, float scale, const 
             s->AddLine({ cx + 4.0f * scale, cy + 3.6f * scale }); s->AddLine({ cx, cy + 7.4f * scale });
             s->AddLine({ cx, cy - 7.4f * scale }); s->AddLine({ cx + 4.0f * scale, cy - 3.6f * scale });
             s->AddLine({ cx - 3.8f * scale, cy + 3.8f * scale }); s->EndFigure(D2D1_FIGURE_END_OPEN); s->Close();
-            m_rt->DrawGeometry(rn.Get(), b.Get(), 1.75f * scale, m_roundStroke.Get());
+            m_rt->DrawGeometry(rn.Get(), b, 1.75f * scale, m_roundStroke.Get());
         }
     }
 }
 
 void DynamicIslandApp::DrawUsbIcon(float cx, float cy, float scale, const D2D1_COLOR_F& color) {
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
+    auto* b = GetSolidBrush(color);
     if (!b) return;
     D2D1_ROUNDED_RECT pl = { { cx - 3.6f * scale, cy - 7.6f * scale, cx + 3.6f * scale, cy - 2.6f * scale }, 1.0f, 1.0f };
-    m_rt->DrawRoundedRectangle(&pl, b.Get(), 1.4f * scale, nullptr);
+    m_rt->DrawRoundedRectangle(&pl, b, 1.4f * scale, nullptr);
     D2D1_ROUNDED_RECT bd = { { cx - 5.4f * scale, cy - 2.6f * scale, cx + 5.4f * scale, cy + 7.4f * scale }, 2.4f * scale, 2.4f * scale };
-    m_rt->FillRoundedRectangle(&bd, b.Get());
+    m_rt->FillRoundedRectangle(&bd, b);
 }
 
 void DynamicIslandApp::DrawBatteryGlyph(float cx, float cy, float level, bool charging, float alpha) {
@@ -16405,44 +16815,37 @@ void DynamicIslandApp::DrawBatteryGlyph(float cx, float cy, float level, bool ch
     D2D1_ROUNDED_RECT srr = { sh, 4.5f, 4.5f };
 
     if (charging) {
-        D2D1_COLOR_F glow = MakeColor(0.18f, 0.92f, 0.52f, (0.14f + 0.14f * pulse) * alpha);
-        ComPtr<ID2D1SolidColorBrush> gb; m_rt->CreateSolidColorBrush(&glow, nullptr, gb.Put());
-        if (gb) {
+        if (auto* gb = GetSolidBrush(MakeColor(0.18f, 0.92f, 0.52f, (0.14f + 0.14f * pulse) * alpha))) {
             D2D1_ROUNDED_RECT grr = { { sh.left - 3.0f, sh.top - 3.0f, sh.right + 3.0f, sh.bottom + 3.0f }, 7.0f, 7.0f };
-            m_rt->FillRoundedRectangle(&grr, gb.Get());
+            m_rt->FillRoundedRectangle(&grr, gb);
         }
     }
 
     D2D1_COLOR_F rc = charging ? MakeColor(0.24f, 0.92f, 0.54f, 0.82f * alpha) : SecondaryText(0.65f * alpha);
-    ComPtr<ID2D1SolidColorBrush> rb, fb;
-    m_rt->CreateSolidColorBrush(&rc, nullptr, rb.Put());
-    m_rt->CreateSolidColorBrush(&fc, nullptr, fb.Put());
-    if (rb) {
-        m_rt->DrawRoundedRectangle(&srr, rb.Get(), 1.5f, nullptr);
+    if (auto* rb = GetSolidBrush(rc)) {
+        m_rt->DrawRoundedRectangle(&srr, rb, 1.5f, nullptr);
         D2D1_ROUNDED_RECT tip = { { sh.right + 1.5f, cy - 3.5f, sh.right + 4.2f, cy + 3.5f }, 1.2f, 1.2f };
-        m_rt->FillRoundedRectangle(&tip, rb.Get());
+        m_rt->FillRoundedRectangle(&tip, rb);
     }
-    if (fb) {
+    if (auto* fb = GetSolidBrush(fc)) {
         float iw = (sh.right - sh.left - 5.0f) * ClampF(level, 0.05f, 1.0f);
         D2D1_ROUNDED_RECT fr = { { sh.left + 2.5f, sh.top + 2.5f, sh.left + 2.5f + iw, sh.bottom - 2.5f }, 2.5f, 2.5f };
-        m_rt->FillRoundedRectangle(&fr, fb.Get());
+        m_rt->FillRoundedRectangle(&fr, fb);
     }
     if (charging) {
-        D2D1_COLOR_F boltC = MakeColor(1.0f, 1.0f, 1.0f, (0.85f + 0.15f * pulse) * alpha);
-        ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&boltC, nullptr, bb.Put());
-        if (bb) {
+        if (auto* bb = GetSolidBrush(MakeColor(1.0f, 1.0f, 1.0f, (0.85f + 0.15f * pulse) * alpha))) {
             float bx = cx - 1.0f;
-            m_rt->DrawLine({ bx + 1.8f, cy - 5.2f }, { bx - 2.2f, cy + 0.4f }, bb.Get(), 1.8f, m_roundStroke.Get());
-            m_rt->DrawLine({ bx - 2.2f, cy + 0.4f }, { bx + 1.6f, cy + 0.4f }, bb.Get(), 1.8f, m_roundStroke.Get());
-            m_rt->DrawLine({ bx + 1.6f, cy + 0.4f }, { bx - 1.8f, cy + 5.2f }, bb.Get(), 1.8f, m_roundStroke.Get());
+            m_rt->DrawLine({ bx + 1.8f, cy - 5.2f }, { bx - 2.2f, cy + 0.4f }, bb, 1.8f, m_roundStroke.Get());
+            m_rt->DrawLine({ bx - 2.2f, cy + 0.4f }, { bx + 1.6f, cy + 0.4f }, bb, 1.8f, m_roundStroke.Get());
+            m_rt->DrawLine({ bx + 1.6f, cy + 0.4f }, { bx - 1.8f, cy + 5.2f }, bb, 1.8f, m_roundStroke.Get());
         }
     }
 }
 
 void DynamicIslandApp::DrawCircularRing(float cx, float cy, float radius, float frac, const D2D1_COLOR_F& col, float alpha) {
-    D2D1_COLOR_F tc = SurfaceFill(0.16f, 0.14f, alpha);
-    ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tc, nullptr, tb.Put());
-    if (tb) { D2D1_ELLIPSE el = { { cx, cy }, radius, radius }; m_rt->DrawEllipse(&el, tb.Get(), 2.4f, nullptr); }
+    if (auto* tb = GetSolidBrush(SurfaceFill(0.16f, 0.14f, alpha))) {
+        D2D1_ELLIPSE el = { { cx, cy }, radius, radius }; m_rt->DrawEllipse(&el, tb, 2.4f, nullptr);
+    }
     float f = ClampF(frac, 0.0f, 0.999f);
     if (f <= 0.01f) return;
     float sA = -kPi * 0.5f, swA = f * 2.0f * kPi, eA = sA + swA;
@@ -16454,9 +16857,9 @@ void DynamicIslandApp::DrawCircularRing(float cx, float cy, float radius, float 
             D2D1_ARC_SEGMENT seg = { { cx + cosf(eA) * radius, cy + sinf(eA) * radius }, { radius, radius }, 0.0f,
                                      D2D1_SWEEP_DIRECTION_CLOCKWISE, (swA > kPi) ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL };
             s->AddArc(&seg); s->EndFigure(D2D1_FIGURE_END_OPEN); s->Close();
-            D2D1_COLOR_F ac = WithAlpha(col, alpha);
-            ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&ac, nullptr, ab.Put());
-            if (ab) m_rt->DrawGeometry(arc.Get(), ab.Get(), 2.5f, m_roundStroke.Get());
+            if (auto* ab = GetSolidBrush(WithAlpha(col, alpha))) {
+                m_rt->DrawGeometry(arc.Get(), ab, 2.5f, m_roundStroke.Get());
+            }
         }
     }
 }
@@ -16466,13 +16869,10 @@ void DynamicIslandApp::DrawTextAligned(const wchar_t* text, IDWriteTextFormat* f
     if (!text || !fmt || !m_dwriteFactory) return;
     float w = rect.right - rect.left, h = rect.bottom - rect.top;
     if (w <= 4.0f || h <= 4.0f) return;
-    UINT32 len = static_cast<UINT32>(wcslen(text));
-    if (len == 0) return;
-    ComPtr<IDWriteTextLayout> layout;
-    if (FAILED(m_dwriteFactory->CreateTextLayout(text, len, fmt, w, h, layout.Put())) || !layout) return;
-    layout->SetTextAlignment(hAlign);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
-    if (b) m_rt->DrawTextLayout({ rect.left, rect.top }, layout.Get(), b.Get(),
+    IDWriteTextLayout* layout = GetCachedTextLayout(text, fmt, w, h, hAlign, false);
+    if (!layout) return;
+    ID2D1SolidColorBrush* b = GetSolidBrush(color);
+    if (b) m_rt->DrawTextLayout({ rect.left, rect.top }, layout, b,
                                 static_cast<D2D1_DRAW_TEXT_OPTIONS>(D2D1_DRAW_TEXT_OPTIONS_CLIP | 0x00000004));
 }
 
@@ -16481,15 +16881,10 @@ void DynamicIslandApp::DrawTextWrapped(const wchar_t* text, IDWriteTextFormat* f
     if (!text || !fmt || !m_dwriteFactory) return;
     float w = rect.right - rect.left, h = rect.bottom - rect.top;
     if (w <= 4.0f || h <= 4.0f) return;
-    UINT32 len = static_cast<UINT32>(wcslen(text));
-    if (len == 0) return;
-    ComPtr<IDWriteTextLayout> layout;
-    if (FAILED(m_dwriteFactory->CreateTextLayout(text, len, fmt, w, h, layout.Put())) || !layout) return;
-    layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
-    layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-    layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
-    if (b) m_rt->DrawTextLayout({ rect.left, rect.top }, layout.Get(), b.Get(),
+    IDWriteTextLayout* layout = GetCachedTextLayout(text, fmt, w, h, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+    if (!layout) return;
+    ID2D1SolidColorBrush* b = GetSolidBrush(color);
+    if (b) m_rt->DrawTextLayout({ rect.left, rect.top }, layout, b,
                                 static_cast<D2D1_DRAW_TEXT_OPTIONS>(D2D1_DRAW_TEXT_OPTIONS_CLIP | 0x00000004));
 }
 
@@ -16498,19 +16893,13 @@ void DynamicIslandApp::DrawKaraokeLine(const wchar_t* text, IDWriteTextFormat* f
     if (!text || !fmt || !m_dwriteFactory) return;
     float w = rect.right - rect.left, h = rect.bottom - rect.top;
     if (w <= 4.0f || h <= 4.0f) return;
-    UINT32 len = static_cast<UINT32>(wcslen(text));
-    if (len == 0) return;
-
-    ComPtr<IDWriteTextLayout> layout;
-    if (FAILED(m_dwriteFactory->CreateTextLayout(text, len, fmt, w, h, layout.Put())) || !layout) return;
-    layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    IDWriteTextLayout* layout = GetCachedTextLayout(text, fmt, w, h, DWRITE_TEXT_ALIGNMENT_CENTER, false);
+    if (!layout) return;
 
     DWRITE_TEXT_METRICS metrics = {};
     if (FAILED(layout->GetMetrics(&metrics)) || metrics.widthIncludingTrailingWhitespace < 2.0f) {
-        D2D1_COLOR_F fallback = PrimaryText(alpha);
-        ComPtr<ID2D1SolidColorBrush> fb;
-        m_rt->CreateSolidColorBrush(&fallback, nullptr, fb.Put());
-        if (fb) m_rt->DrawTextLayout({ rect.left, rect.top }, layout.Get(), fb.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        ID2D1SolidColorBrush* fb = GetSolidBrush(PrimaryText(alpha));
+        if (fb) m_rt->DrawTextLayout({ rect.left, rect.top }, layout, fb, D2D1_DRAW_TEXT_OPTIONS_CLIP);
         return;
     }
 
@@ -16538,7 +16927,7 @@ void DynamicIslandApp::DrawKaraokeLine(const wchar_t* text, IDWriteTextFormat* f
     ComPtr<ID2D1LinearGradientBrush> brush;
     m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), brush.Put());
     if (brush) {
-        m_rt->DrawTextLayout({ rect.left, rect.top }, layout.Get(), brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        m_rt->DrawTextLayout({ rect.left, rect.top }, layout, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
 }
 
@@ -16559,6 +16948,9 @@ LRESULT CALLBACK DynamicIslandApp::StaticWndProc(HWND hwnd, UINT msg, WPARAM wp,
 }
 
 LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg != WM_NCHITTEST && msg != WM_SETCURSOR && msg != WM_MOUSEACTIVATE) {
+        m_needsRepaint = true;
+    }
     switch (msg) {
         case WM_MOUSEACTIVATE:
             if (m_state == IslandState::Expanded &&
@@ -16680,7 +17072,7 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                         ev.hour = m_calEvHour; ev.minute = m_calEvMin;
                         ev.text = txt; ev.fired = false;
                         m_prefs.calEvents.push_back(std::move(ev));
-                        SaveQuickPrefsToRegistry(m_prefs);
+                        SaveQuickPrefs(m_prefs);
                         m_calEvText.clear();
                     }
                     return 0;
@@ -16899,6 +17291,7 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             float dy = static_cast<float>(GET_Y_LPARAM(lp)) / m_totalScale;
             if (HitTestIsland(dx, dy) && m_mediaSnap.hasSession) {
                 g_pendingMediaCmd.store(MCMD_PLAY_PAUSE);
+                WakeMediaThread();
                 m_mediaSnap.isPlaying = !m_mediaSnap.isPlaying;
                 m_springArtScale.velocity += m_mediaSnap.isPlaying ? 3.2f : -2.6f;
                 m_springW.velocity += 65.0f;
@@ -16976,11 +17369,11 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             if (wp != 0 && m_state != IslandState::Expanded && !m_colorPickerActive) {
                 m_veilToastConnected = m_veilSnap.connected;
                 if (m_veilSnap.connected) {
-                    m_veilToastTitle = L"Veil VPN подключён";
+                    m_veilToastTitle = LText(L"Veil VPN Connected", L"Veil VPN подключён");
                     if (m_veilSnap.hasActiveServer) {
                         std::wstring sub = m_veilSnap.activeServer.displayName;
                         if (m_veilSnap.activeServer.pingMs >= 0) {
-                            wchar_t pb[24]; swprintf_s(pb, L" • %d мс", m_veilSnap.activeServer.pingMs);
+                            wchar_t pb[24]; swprintf_s(pb, LText(L" • %d ms", L" • %d мс"), m_veilSnap.activeServer.pingMs);
                             sub += pb;
                         }
                         m_veilToastSub = sub;
@@ -16988,8 +17381,8 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                         m_veilToastSub = m_veilSnap.modeValue;
                     }
                 } else {
-                    m_veilToastTitle = L"Veil VPN отключён";
-                    m_veilToastSub = m_veilSnap.trafficBlocked ? L"Kill Switch активен" : L"Прямое соединение";
+                    m_veilToastTitle = LText(L"Veil VPN Disconnected", L"Veil VPN отключён");
+                    m_veilToastSub = m_veilSnap.trafficBlocked ? LText(L"Kill Switch active", L"Kill Switch активен") : LText(L"Direct connection", L"Прямое соединение");
                 }
                 m_shimmerPhase = 0.0f;
                 SetState(IslandState::VeilToast, 3.4f, true);
@@ -17113,6 +17506,8 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
 void DynamicIslandApp::RunMessageLoop() {
     MSG msg = {};
+    DWORD lastIdleRenderTick = GetTickCount();
+
     while (!g_stopRequested.load()) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) return;
@@ -17121,17 +17516,68 @@ void DynamicIslandApp::RunMessageLoop() {
         }
         if (g_stopRequested.load()) break;
 
-        if (FAILED(DwmFlush())) Sleep(8);
+        bool animating = NeedsAnimationFrame();
+        if (!animating) {
+            DWORD idleWakeMs = 1000;
+            if (m_state == IslandState::Expanded) {
+                idleWakeMs = (m_prefs.closeOnOutsideClick || m_activeTab == ExpandedTab::Audio ||
+                              m_activeTab == ExpandedTab::Monitor || m_activeTab == ExpandedTab::Veil) ? 120 : 500;
+            } else if (m_isFullscreenHidden || !m_prefs.alwaysOnTop) {
+                idleWakeMs = 150;
+            } else if (m_timerRunning || m_dlActive) {
+                idleWakeMs = 500;
+            }
+
+            HANDLE stopH = g_stopEvent;
+            DWORD waitCount = stopH ? 1u : 0u;
+            DWORD wr = MsgWaitForMultipleObjects(waitCount, &stopH, FALSE, idleWakeMs, QS_ALLINPUT);
+            if (g_stopRequested.load() || (waitCount > 0 && wr == WAIT_OBJECT_0)) break;
+
+            // Drain any newly arrived messages immediately before updating & rendering
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT) return;
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if (g_stopRequested.load()) break;
+        } else {
+            if (FAILED(DwmFlush())) {
+                if (WaitStopMs(8)) break;
+            }
+        }
 
         LARGE_INTEGER now = {};
         QueryPerformanceCounter(&now);
         float dt = static_cast<float>(now.QuadPart - m_lastFrameTime.QuadPart) / static_cast<float>(m_qpcFreq.QuadPart);
         m_lastFrameTime = now;
-        dt = ClampF(dt, 0.001f, 0.05f);
+        dt = ClampF(dt, 0.001f, 1.5f);
 
+        bool wasHidden = m_isFullscreenHidden;
+        bool wasPeek = m_topEdgePeekActive;
         UpdatePhysics(dt);
-        RenderFrame();
-        PresentFrame();
+
+        DWORD nowTick = GetTickCount();
+        bool periodicDue = (!m_isFullscreenHidden && (nowTick - lastIdleRenderTick >= 950)) ||
+                           (m_state == IslandState::Expanded && (nowTick - lastIdleRenderTick >= 950));
+        bool shouldDraw = animating || m_needsRepaint || NeedsAnimationFrame() ||
+                          (wasHidden != m_isFullscreenHidden) || (wasPeek != m_topEdgePeekActive) || periodicDue;
+
+        if (shouldDraw) {
+            m_needsRepaint = false;
+            lastIdleRenderTick = nowTick;
+            RenderFrame();
+            if (m_deviceLost) {
+                m_deviceLost = false;
+                ReleaseD2DResources();
+                if (InitD2DResources()) {
+                    RecreateBackBuffer();
+                    RebuildAlbumArtBitmap();
+                    RebuildShotBitmaps();
+                    RenderFrame();
+                }
+            }
+            PresentFrame();
+        }
     }
 }
 
@@ -17151,7 +17597,6 @@ void DynamicIslandApp::Shutdown() {
     m_hwnd = nullptr;
     g_overlayHwnd.store(nullptr);
     ReleaseD2DResources();
-    UnregisterClassW(kWindowClassName, GetModuleHandleW(nullptr));
 }
 
 DWORD WINAPI OverlayWorkerThread(LPVOID) {
@@ -17168,39 +17613,53 @@ DWORD WINAPI OverlayWorkerThread(LPVOID) {
 } // namespace
 
 // ============================================================================
-// Windhawk Mod Lifecycle Callbacks
+// Windhawk Tool Mod Callbacks
 // ============================================================================
-BOOL Wh_ModInit() {
-    Wh_Log(L"Dynamic Island Complete Edition (v0.3.1) initializing...");
-    g_instanceMutex = CreateMutexW(nullptr, FALSE, kSingleInstanceMutex);
-    if (!g_instanceMutex) return FALSE;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-        return FALSE;
-    }
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Dynamic Island Complete Edition (v%s) initializing...", WH_MOD_VERSION);
 
     LoadSettingsFromWindhawk();
     g_stopRequested.store(false);
     g_btRescanRequested.store(false);
+    g_diskRescanRequested.store(false);
     g_pendingBrightnessSet.store(-1);
     g_pendingMediaCmd.store(MCMD_NONE);
     g_pendingMediaSeekSec.store(-1);
     g_weatherRefreshRequested.store(false);
     g_weatherProviderOverride.store(-1);
     g_loopbackReinitRequested.store(false);
+    g_veilFastPoll.store(false);
+    g_veilRefreshNow.store(true);
 
-    g_workerThread = CreateThread(nullptr, 0, OverlayWorkerThread, nullptr, 0, nullptr);
-    if (!g_workerThread) {
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
+    g_stopEvent        = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_bgTaskWakeEvent  = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_veilWakeEvent    = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_mediaWakeEvent   = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_weatherWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_sysWakeEvent     = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_stopEvent || !g_bgTaskWakeEvent || !g_veilWakeEvent ||
+        !g_mediaWakeEvent || !g_weatherWakeEvent || !g_sysWakeEvent) {
+        if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
+        if (g_bgTaskWakeEvent) { CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr; }
+        if (g_veilWakeEvent) { CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr; }
+        if (g_mediaWakeEvent) { CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr; }
+        if (g_weatherWakeEvent) { CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr; }
+        if (g_sysWakeEvent) { CloseHandle(g_sysWakeEvent); g_sysWakeEvent = nullptr; }
         return FALSE;
     }
 
-    g_veilFastPoll.store(false);
-    g_veilRefreshNow.store(true);
-    g_veilWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_workerThread = CreateThread(nullptr, 0, OverlayWorkerThread, nullptr, 0, nullptr);
+    if (!g_workerThread) {
+        CloseHandle(g_stopEvent); g_stopEvent = nullptr;
+        CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr;
+        CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr;
+        CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr;
+        CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr;
+        CloseHandle(g_sysWakeEvent); g_sysWakeEvent = nullptr;
+        return FALSE;
+    }
 
+    g_bgTaskThread     = CreateThread(nullptr, 0, BgTaskWorkerThreadProc, nullptr, 0, nullptr);
     g_sysMonitorThread = CreateThread(nullptr, 0, SystemMonitorThreadProc, nullptr, 0, nullptr);
     g_mediaThread      = CreateThread(nullptr, 0, MediaMonitorThreadProc, nullptr, 0, nullptr);
     g_loopbackThread   = CreateThread(nullptr, 0, AudioLoopbackThreadProc, nullptr, 0, nullptr);
@@ -17210,34 +17669,232 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     LoadSettingsFromWindhawk();
+    if (g_veilWakeEvent) SetEvent(g_veilWakeEvent);
+    if (g_mediaWakeEvent) SetEvent(g_mediaWakeEvent);
+    if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
+    if (g_sysWakeEvent) SetEvent(g_sysWakeEvent);
     HWND hwnd = g_overlayHwnd.load();
     if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_RELOAD_SETTINGS, 0, 0);
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     Wh_Log(L"Dynamic Island uninitializing...");
     g_stopRequested.store(true);
+    if (g_stopEvent) SetEvent(g_stopEvent);
+    if (g_bgTaskWakeEvent) SetEvent(g_bgTaskWakeEvent);
+    if (g_veilWakeEvent) SetEvent(g_veilWakeEvent);
+    if (g_mediaWakeEvent) SetEvent(g_mediaWakeEvent);
+    if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
+    if (g_sysWakeEvent) SetEvent(g_sysWakeEvent);
+    CancelAllActiveHttpSessions();
 
     HWND hwnd = g_overlayHwnd.load();
     if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_CLOSE, 0, 0);
 
-    auto joinThread = [](HANDLE& h, DWORD ms) {
-        if (h) { WaitForSingleObject(h, ms); CloseHandle(h); h = nullptr; }
+    auto joinThread = [](HANDLE& h) {
+        if (h) {
+            WaitForSingleObject(h, INFINITE);
+            CloseHandle(h);
+            h = nullptr;
+        }
     };
-    if (g_veilWakeEvent) SetEvent(g_veilWakeEvent);
-    joinThread(g_loopbackThread, 1500);
-    joinThread(g_sysMonitorThread, 1500);
-    joinThread(g_mediaThread, 1500);
-    joinThread(g_weatherThread, 1500);
-    joinThread(g_notifThread, 1500);
-    joinThread(g_veilThread, 1500);
-    joinThread(g_workerThread, 3000);
-    if (g_veilWakeEvent) { CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr; }
+    joinThread(g_workerThread);
+    joinThread(g_bgTaskThread);
+    joinThread(g_loopbackThread);
+    joinThread(g_sysMonitorThread);
+    joinThread(g_mediaThread);
+    joinThread(g_weatherThread);
+    joinThread(g_notifThread);
+    joinThread(g_veilThread);
 
-    if (g_instanceMutex) {
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
+    UnregisterClassW(kWindowClassName, GetModModuleHandle());
+    CleanupModTempDir();
+
+    if (g_sysWakeEvent) { CloseHandle(g_sysWakeEvent); g_sysWakeEvent = nullptr; }
+    if (g_weatherWakeEvent) { CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr; }
+    if (g_mediaWakeEvent) { CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr; }
+    if (g_veilWakeEvent) { CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr; }
+    if (g_bgTaskWakeEvent) { CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr; }
+    if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
