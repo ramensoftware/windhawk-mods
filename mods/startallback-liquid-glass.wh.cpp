@@ -2,12 +2,12 @@
 // @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
-// @version         1.0.3
+// @version         1.0.4
 // @author          d00xy4b14n
 // @github          https://github.com/upvalc
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ld3d11 -ldxgi -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -luxtheme -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
+// @compilerOptions -ld3d11 -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -luxtheme -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -25,7 +25,7 @@ cursor and pairs with dock-style icon magnification.
   - **Enhanced classic taskbar**
   - **Centered task icons**
   - **Segments: Just central segment**
-  - Horizontal bottom taskbar
+  - Primary monitor horizontal bottom taskbar
 
 Disable separate taskbar dock animation mods (such as Mac Dock Animation) so
 two paint handlers do not fight over `MSTaskListWClass`.
@@ -174,6 +174,14 @@ namespace {
 using Microsoft::WRL::ComPtr;
 constexpr int maxWidth = 8192, maxHeight = 384;
 std::atomic<HWND> g_stripPopup{nullptr};
+HANDLE layoutChanged{};
+std::atomic<bool> workerSleeping{false};
+
+inline void wakeWorker() {
+    if (workerSleeping.exchange(false, std::memory_order_acq_rel) && layoutChanged) {
+        SetEvent(layoutChanged);
+    }
+}
 
 enum class BackdropMode { Smart, Realtime, Wallpaper };
 enum class GlassToneMode { Auto, Dark, Light };
@@ -300,6 +308,26 @@ bool isStartAllBackHidden(HWND tray, HWND layer) {
     return false;
 }
 
+// Matches StartAllBack's separate top-level Start button without depending on
+// localized window text (e.g. "Start" vs non-English Windows).
+HWND startButton(HWND tray) {
+    if (!owned(tray)) return nullptr;
+    const DWORD tid = GetWindowThreadProcessId(tray, nullptr);
+    HWND button = nullptr;
+    for (int i = 0; i < 64; ++i) {
+        button = FindWindowExW(nullptr, button, L"Button", nullptr);
+        if (!button) break;
+        if (!owned(button) || GetWindowThreadProcessId(button, nullptr) != tid ||
+            GetWindow(button, GW_OWNER) != tray) continue;
+        RECT r{};
+        if (GetWindowRect(button, &r)) {
+            const int bw = r.right - r.left, bh = r.bottom - r.top;
+            if (bw >= 16 && bw <= 256 && bh >= 16 && bh <= 256) return button;
+        }
+    }
+    return nullptr;
+}
+
 // Require Shell_TrayWnd, SIBTranslucentLayer, StartAllBack's Start button,
 // and our own popups to be off-screen or hidden before capturing the screen,
 // avoiding taskbar icons bleeding into the backdrop during hide transitions.
@@ -332,9 +360,8 @@ bool isFullyHiddenForCapture(HWND tray, HWND layer, HWND crestWnd, bool crestVis
     if (!windowGone(tray, true)) return false;
     if (!windowGone(layer, true)) return false;
 
-    // StartAllBack places a separate top-level "Start" Button window over the orb.
-    HWND startBtn = FindWindowExW(nullptr, nullptr, L"Button", L"Start");
-    if (startBtn && owned(startBtn) && !windowGone(startBtn, true)) return false;
+    HWND startBtn = startButton(tray);
+    if (startBtn && !windowGone(startBtn, true)) return false;
     return true;
 }
 
@@ -695,6 +722,7 @@ class Lens {
         float cursorX, glowAmt, pad1, pad2;
     };
     static_assert(sizeof(Params) == 112);
+    ComPtr<ID3DBlob> vsBlob, psBlob;
     ComPtr<ID3D11VertexShader> vertex;
     ComPtr<ID3D11PixelShader> shader;
     ComPtr<ID3D11SamplerState> sampler;
@@ -720,21 +748,30 @@ class Lens {
     }
 
 public:
+    void releaseDevice() {
+        vertex.Reset(); shader.Reset(); sampler.Reset(); constants.Reset();
+        input.Reset(); output.Reset(); view.Reset(); target.Reset();
+        sw = sh = 0;
+    }
     HRESULT init(ID3D11Device* dev) {
-        ComPtr<ID3DBlob> vs, ps, error;
-        auto compile = [&](const char* entry, const char* model, ID3DBlob** bytes) {
-            HRESULT hr = D3DCompile(optics, sizeof(optics) - 1, "SABGlass", nullptr, nullptr,
-                    entry, model, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3,
-                    0, bytes, error.ReleaseAndGetAddressOf());
-            if (FAILED(hr) && error) {
-                Wh_Log(L"Shader compilation failed: %S", static_cast<const char*>(error->GetBufferPointer()));
-            }
-            return hr;
-        };
-        CHECK_HR(compile("vs", "vs_4_0", &vs));
-        CHECK_HR(compile("ps", "ps_4_0", &ps));
-        CHECK_HR(dev->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vertex));
-        CHECK_HR(dev->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &shader));
+        if (!vsBlob || !psBlob) {
+            ComPtr<ID3DBlob> vs, ps, error;
+            auto compile = [&](const char* entry, const char* model, ID3DBlob** bytes) {
+                HRESULT hr = D3DCompile(optics, sizeof(optics) - 1, "SABGlass", nullptr, nullptr,
+                        entry, model, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3,
+                        0, bytes, error.ReleaseAndGetAddressOf());
+                if (FAILED(hr) && error) {
+                    Wh_Log(L"Shader compilation failed: %S", static_cast<const char*>(error->GetBufferPointer()));
+                }
+                return hr;
+            };
+            CHECK_HR(compile("vs", "vs_4_0", &vs));
+            CHECK_HR(compile("ps", "ps_4_0", &ps));
+            vsBlob = vs;
+            psBlob = ps;
+        }
+        CHECK_HR(dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &vertex));
+        CHECK_HR(dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &shader));
         D3D11_SAMPLER_DESC sm{};
         sm.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
         sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -959,7 +996,8 @@ class LiveDuplicator {
 
 public:
     bool active = false;
-    void reset() { dupl.Reset(); boundMon = nullptr; active = false; }
+    int idleTimeouts = 0;
+    void reset() { dupl.Reset(); boundMon = nullptr; active = false; idleTimeouts = 0; }
 
     bool initForMonitor(ID3D11Device* dev, HMONITOR mon) {
         if (dupl && boundMon == mon) return true;
@@ -983,6 +1021,7 @@ public:
                     boundMon = mon;
                     monRect = od.DesktopCoordinates;
                     active = true;
+                    idleTimeouts = 0;
                     retryAfter = 0;
                     return true;
                 }
@@ -998,11 +1037,15 @@ public:
         DXGI_OUTDUPL_FRAME_INFO info{};
         ComPtr<IDXGIResource> res;
         HRESULT hr = dupl->AcquireNextFrame(0, &info, &res);
-        if (hr == DXGI_ERROR_WAIT_TIMEOUT) return false;
+        if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
+            if (idleTimeouts < 1000) ++idleTimeouts;
+            return false;
+        }
         if (FAILED(hr)) {
             if (hr == DXGI_ERROR_ACCESS_LOST) reset();
             return false;
         }
+        idleTimeouts = 0;
         bool updated = false;
         ComPtr<ID3D11Texture2D> desktopTex;
         if (res && SUCCEEDED(res.As(&desktopTex))) {
@@ -1046,11 +1089,13 @@ struct EngineWindow {
         if (!IsWindowVisible(w)) return TRUE;
         wchar_t cls[96]{};
         if (!GetClassNameW(w, cls, 96)) return TRUE;
+        if (!wcscmp(cls, L"SHELLDLL_DefView") || !wcscmp(cls, L"SysListView32") ||
+            !wcscmp(cls, L"SysHeader32") || !wcscmp(cls, L"ScrollBar")) return TRUE;
         DWORD wpid = 0;
         GetWindowThreadProcessId(w, &wpid);
+        if (wpid == GetCurrentProcessId()) return TRUE;
         const bool wpeClass = (wcsncmp(cls, L"WPE", 3) == 0);
         if (!wpeClass && !isWallpaperEngineProcess(wpid)) return TRUE;
-        if (wpeClass && wpid == GetCurrentProcessId()) return TRUE;
 
         RECT r{};
         if (!GetWindowRect(w, &r)) return TRUE;
@@ -1238,6 +1283,9 @@ class Wallpaper {
     int capW = 0, capH = 0;
     uint64_t lastLiveHash = 0;
     Canvas lastLiveCv{};
+    EngineWindow cachedEngine{};
+    RECT cachedMonRc{};
+    ULONGLONG lastEngineScan = 0;
 
     void freeCap() {
         if (capDc && capOld) SelectObject(capDc, capOld);
@@ -1276,15 +1324,21 @@ class Wallpaper {
         if (ww < cv.w || wh < cv.h || ww > maxWidth || wh > 8192) return false;
         if (!ensureCap(ww, wh)) return false;
 
-        memset(capPixels, 0, size_t(ww) * size_t(wh) * 4);
+        // Zero only the sparse probe grid instead of clearing the full monitor DIB.
+        const int stepY = std::max(1, wh / 32);
+        const int stepX = std::max(1, ww / 32);
+        for (int y = 0; y < wh; y += stepY) {
+            uint32_t* row = capPixels + size_t(y) * ww;
+            for (int x = 0; x < ww; x += stepX) row[x] = 0;
+        }
         if (!PrintWindow(hwnd, capDc, PW_RENDERFULLCONTENT)) return false;
         GdiFlush();
 
         // Reject all-zero output if PrintWindow did not capture rendered content.
         bool anyInk = false;
-        for (int y = 0; y < wh && !anyInk; y += std::max(1, wh / 32)) {
+        for (int y = 0; y < wh && !anyInk; y += stepY) {
             const uint32_t* row = capPixels + size_t(y) * ww;
-            for (int x = 0; x < ww; x += std::max(1, ww / 32)) {
+            for (int x = 0; x < ww; x += stepX) {
                 if ((row[x] & 0x00FFFFFFu) != 0) { anyInk = true; break; }
             }
         }
@@ -1401,6 +1455,9 @@ public:
         screenW = screenH = 0;
         lastLiveHash = 0;
         lastLiveCv = {};
+        cachedEngine = {};
+        cachedMonRc = {};
+        lastEngineScan = 0;
         path[0] = 0;
         stamp = {};
     }
@@ -1408,7 +1465,7 @@ public:
                  const Canvas& cv, HWND tray, bool resize) {
         const ULONGLONG now = GetTickCount64();
         if (!resize && now < poll) return false;
-        poll = now + 2500;
+        poll = now + (ready ? 5000 : 2500);
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
         RECT monRc{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
@@ -1416,15 +1473,30 @@ public:
             if (GetMonitorInfoW(hm, &mi)) monRc = mi.rcMonitor;
         }
         const int dw = monRc.right - monRc.left, dh = monRc.bottom - monRc.top;
-        EngineWindow engine;
-        const bool active = engine.find(monRc);
-        const bool engineRunning = active || EngineWindow::isRunning();
+        const bool engineRunning = EngineWindow::isRunning();
+        bool active = false;
+        if (cachedEngine.pid && EqualRect(&cachedMonRc, &monRc) &&
+            cachedEngine.wpeHwnd && IsWindow(cachedEngine.wpeHwnd) && IsWindowVisible(cachedEngine.wpeHwnd) &&
+            cachedEngine.captureHwnd && IsWindow(cachedEngine.captureHwnd) && IsWindowVisible(cachedEngine.captureHwnd)) {
+            active = true;
+        } else {
+            cachedEngine = {};
+            const ULONGLONG scanInterval = engineRunning ? 2500 : 10000;
+            if (resize || !lastEngineScan || (now - lastEngineScan) >= scanInterval) {
+                lastEngineScan = now;
+                if (cachedEngine.find(monRc)) {
+                    cachedMonRc = monRc;
+                    active = true;
+                }
+            }
+        }
+        const bool wpeActive = active || engineRunning;
 
         if (active) {
             bool uploaded = false;
-            bool capOk = captureEngineWindow(engine.captureHwnd, lens, dev, dc, cv, resize, uploaded);
-            if (!capOk && engine.wpeHwnd && engine.wpeHwnd != engine.captureHwnd) {
-                capOk = captureEngineWindow(engine.wpeHwnd, lens, dev, dc, cv, resize, uploaded);
+            bool capOk = captureEngineWindow(cachedEngine.captureHwnd, lens, dev, dc, cv, resize, uploaded);
+            if (!capOk && cachedEngine.wpeHwnd && cachedEngine.wpeHwnd != cachedEngine.captureHwnd) {
+                capOk = captureEngineWindow(cachedEngine.wpeHwnd, lens, dev, dc, cv, resize, uploaded);
             }
             if (capOk) {
                 fromEngine = true;
@@ -1439,8 +1511,8 @@ public:
         wchar_t file[MAX_PATH]{};
         WIN32_FILE_ATTRIBUTE_DATA meta{};
         bool valid = false;
-        if (engineRunning) {
-            if (active && SUCCEEDED(engine.selected(file)) && file[0] && file[1] == L':' && file[2] == L'\\') {
+        if (wpeActive) {
+            if (active && SUCCEEDED(cachedEngine.selected(file)) && file[0] && file[1] == L':' && file[2] == L'\\') {
                 const auto ext = wcsrchr(file, L'.');
                 if (ext && _wcsicmp(ext, L".pkg") == 0) {
                     auto slash = wcsrchr(file, L'\\');
@@ -1453,7 +1525,7 @@ public:
                 }
                 valid = (dw >= cv.w && dh >= cv.h);
             } else {
-                poll = now + 1000;
+                poll = now + 1500;
                 return false;
             }
         } else {
@@ -1469,10 +1541,10 @@ public:
         valid = valid && GetDriveTypeW(root) == DRIVE_FIXED && GetFileAttributesExW(file,
               GetFileExInfoStandard, &meta) && (video || (!meta.nFileSizeHigh && meta.nFileSizeLow <= 64000000)) &&
               !(meta.dwFileAttributes & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY));
-        const bool same = engineRunning == fromEngine && !wcscmp(path, file) &&
+        const bool same = wpeActive == fromEngine && !wcscmp(path, file) &&
                           CompareFileTime(&stamp, &meta.ftLastWriteTime) == 0;
         if (!same || !valid) still.Reset();
-        fromEngine = engineRunning;
+        fromEngine = wpeActive;
         if (!resize && dw == screenW && dh == screenH && same && (ready || !valid)) return false;
         screenW = dw; screenH = dh;
         stamp = meta.ftLastWriteTime;
@@ -1503,20 +1575,6 @@ bool traySegment(HWND tray, RECT& box) {
     OffsetRect(&box, bounds.left, bounds.top);
     return box.left > bounds.left && box.right < bounds.right &&
            box.top >= bounds.top && box.bottom <= bounds.bottom;
-}
-
-HWND startButton(HWND tray) {
-    const DWORD tid = GetWindowThreadProcessId(tray, nullptr);
-    HWND button = nullptr;
-    for (int i = 0; i < 64; ++i) {
-        button = FindWindowExW(nullptr, button, L"Button", nullptr);
-        if (!button) break;
-        if (!owned(button) || GetWindowThreadProcessId(button, nullptr) != tid ||
-            GetWindow(button, GW_OWNER) != tray) continue;
-        wchar_t title[32]{};
-        if (GetWindowTextW(button, title, 32) && !wcscmp(title, L"Start")) return button;
-    }
-    return nullptr;
 }
 
 // Only correct an observed inversion. Unrelated topmost windows (tooltips,
@@ -1699,7 +1757,13 @@ class DockLayer {
                 GetWindowThreadProcessId(popup, nullptr) == GetCurrentThreadId())
                 guardBelow(reinterpret_cast<WINDOWPOS*>(lp), popup);
         }
-        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) self.positionChanged();
+        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) {
+            self.positionChanged();
+            wakeWorker();
+        } else if (msg == WM_SETCURSOR || msg == WM_MOUSEMOVE) {
+            self.checkStack();
+            wakeWorker();
+        }
         return result;
     }
 
@@ -1710,17 +1774,44 @@ class DockLayer {
         if (start && !SetWindowSubclass(start, watch, UINT_PTR(this), DWORD_PTR(this))) start = nullptr;
     }
 
+    static HWND nextVisible(HWND w) {
+        HWND cur = GetWindow(w, GW_HWNDNEXT);
+        for (int i = 0; cur && i < 32; ++i) {
+            if (IsWindowVisible(cur)) return cur;
+            cur = GetWindow(cur, GW_HWNDNEXT);
+        }
+        return nullptr;
+    }
+
+    static bool topmostDiffers(HWND a, HWND b) {
+        return ((GetWindowLongPtrW(a, GWL_EXSTYLE) ^ GetWindowLongPtrW(b, GWL_EXSTYLE)) & WS_EX_TOPMOST) != 0;
+    }
+
+    void checkStack() {
+        if (busy || !host || !tray || !IsWindowVisible(tray) || !IsWindowVisible(host)) return;
+        HWND after = (crest && IsWindowVisible(crest)) ? crest : tray;
+        if (nextVisible(after) != host || topmostDiffers(after, host) ||
+            (after == crest && (nextVisible(tray) != crest || topmostDiffers(tray, crest)))) {
+            busy = true;
+            order();
+            busy = false;
+        }
+    }
+
     void order() {
         if (!host || !tray || !IsWindowVisible(tray)) return;
         trackStart();
         orderButtons(tray, start, g_stripPopup.load(std::memory_order_relaxed));
         HWND after = tray;
         if (crest && IsWindowVisible(crest)) {
-            if (below(tray, crest)) SetWindowPos(crest, tray, 0, 0, 0, 0, orderFlags);
+            if (nextVisible(tray) != crest || topmostDiffers(tray, crest)) {
+                SetWindowPos(crest, tray, 0, 0, 0, 0, orderFlags);
+            }
             after = crest;
         }
-        if (below(after, host) || (after != tray && below(tray, host)))
+        if (IsWindowVisible(host) && (nextVisible(after) != host || topmostDiffers(after, host))) {
             SetWindowPos(host, after, 0, 0, 0, 0, orderFlags);
+        }
     }
 
     static void guardBelow(WINDOWPOS* pos, HWND floor) {
@@ -1832,7 +1923,13 @@ class DockLayer {
             HWND floor = self.crest && IsWindowVisible(self.crest) ? self.crest : self.tray;
             guardBelow(reinterpret_cast<WINDOWPOS*>(lp), floor);
         }
-        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) self.positionChanged();
+        if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW || msg == WM_STYLECHANGED) {
+            self.positionChanged();
+            wakeWorker();
+        } else if (msg == WM_SETCURSOR || msg == WM_MOUSEMOVE) {
+            self.checkStack();
+            wakeWorker();
+        }
         return result;
     }
 
@@ -1930,7 +2027,6 @@ class Glass {
     Options last{};
     DockLayer layer;
     LayerFrame pending{}, lastSubmitted{};
-    ULONGLONG lastLayerSubmitTick = 0;
     bool crestVisible = false;
     bool excludeCaptureApplied = false;
     bool realtimeFrameReady = false;
@@ -2037,10 +2133,8 @@ public:
             next.show = crestVisible;
             next.canvas = canvas;
         }
-        const ULONGLONG now = GetTickCount64();
-        if (next == lastSubmitted && lastLayerSubmitTick && (now - lastLayerSubmitTick) < 350) return;
+        if (next == lastSubmitted) return;
         lastSubmitted = next;
-        lastLayerSubmitTick = now;
         layer.submit(next);
     }
     ~Glass() { clear(); }
@@ -2056,12 +2150,12 @@ public:
         compositor.Reset();
         liveDupl.reset();
         smartCap.reset();
-        lens = {}; wallpaper.reset();
+        lens.releaseDevice();
+        wallpaper.reset();
         context.Reset(); gpu.Reset();
         layer.detach();
         pending = {};
         lastSubmitted = {};
-        lastLayerSubmitTick = 0;
         crestWnd = nullptr;
         current = {}; canvas = {};
         spL.reset(); spR.reset(); spBulge.reset(); spBulgeX.reset();
@@ -2086,13 +2180,13 @@ public:
             }
             if (current.host) clear();
             hideCrest();
-            delay = 300;
+            delay = 1500;
             return S_FALSE;
         }
         locateMisses = 0;
         if (current.host && (current.host != s.host || current.tray != s.tray)) clear();
         const Canvas cv = computeCanvas(s, opt);
-        if (cv.w < 16 || cv.h < 16) { hideCrest(); delay = 300; return S_FALSE; }
+        if (cv.w < 16 || cv.h < 16) { hideCrest(); delay = 1500; return S_FALSE; }
         if (!bodyTarget) CHECK_HR(bind(s.host));
 
         const bool segGeomChanged = (s.x != current.x || s.y != current.y || s.w != current.w ||
@@ -2157,7 +2251,7 @@ public:
                         POINT cp{};
                         const int screenH = GetSystemMetrics(SM_CYSCREEN);
                         const bool nearBottom = GetCursorPos(&cp) && cp.y >= screenH - 140;
-                        const DWORD capInterval = nearBottom ? 60 : 500;
+                        const DWORD capInterval = nearBottom ? 150 : 2000;
                         freshBackdrop = smartCap.captureIfDue(lens, gpu.Get(), context.Get(), cv, s.tray,
                                                               segGeomChanged || resize || modeChanged || !smartCap.hasUploadedCanvas(cv),
                                                               capInterval);
@@ -2165,12 +2259,12 @@ public:
                             activeSource = ActiveSource::SmartCap;
                             avgLum = smartCap.avgLum;
                         }
-                        delay = nearBottom ? 35 : 220;
+                        delay = nearBottom ? 80 : 800;
                     }
                 }
             } else {
                 fullyHiddenSince = 0;
-                delay = 220;
+                delay = 1000;
             }
 
             if (freshBackdrop || segGeomChanged || resize || optChanged || !renderedValid) {
@@ -2229,11 +2323,18 @@ public:
                 avgLum = wallpaper.avgLum;
             }
         } else if (opt.backdrop == BackdropMode::Smart) {
-            if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck || (now - lastOcclCheck) >= 150) {
-                cachedWindowBehind = hasWindowBehindDock(s, crestWnd);
-                lastOcclCheck = now;
+            const bool canCap = smartCap.canServe(cv);
+            if (canCap) {
+                const DWORD occlInterval = engaged ? 180 : 600;
+                if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck ||
+                    (now - lastOcclCheck) >= occlInterval) {
+                    cachedWindowBehind = hasWindowBehindDock(s, crestWnd);
+                    lastOcclCheck = now;
+                }
+            } else {
+                cachedWindowBehind = false;
             }
-            if (cachedWindowBehind && smartCap.canServe(cv)) {
+            if (canCap && cachedWindowBehind) {
                 const bool needCap = resize || modeChanged ||
                                      activeSource != ActiveSource::SmartCap || !smartCap.hasUploadedCanvas(cv);
                 freshBackdrop = smartCap.uploadCanvas(lens, gpu.Get(), context.Get(), cv, needCap);
@@ -2386,8 +2487,16 @@ public:
 
         const bool lightMoving = (wantGlow != strength) || (std::abs(aimCanvasX - lightX) > 0.4f);
         const bool anyMotion = moving || lightMoving || dm.clickWave > 0.001f || stateChanged;
-        const bool continuous = (opt.backdrop == BackdropMode::Realtime && liveDupl.active);
-        delay = (anyMotion || continuous) ? 7 : ((engaged || revealSettling) ? 16 : 75);
+        const bool realtimeActive = (opt.backdrop == BackdropMode::Realtime && liveDupl.active);
+        if (anyMotion) {
+            delay = 7;
+        } else if (realtimeActive) {
+            delay = (liveDupl.idleTimeouts < 20) ? 7 : ((liveDupl.idleTimeouts < 60) ? 33 : 120);
+        } else if (engaged || revealSettling) {
+            delay = 16;
+        } else {
+            delay = 750;
+        }
 
         // Keep the layer region synced while hovering still (StartAllBack resets it on repaint).
         syncLayerRgn(s, opt, exL, exR, bgH, mergeL, mergeR);
@@ -3025,7 +3134,6 @@ struct Strip {
 
 // Position changes can arrive inside WM_PRINTCLIENT or BeginPaint. A sample
 // taken before that transition must never be published for the new layout.
-HANDLE layoutChanged{};
 uint64_t layoutGeneration = 0;  // protected by motionLock
 
 void retireMotion() {
@@ -3157,8 +3265,13 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
         if (layoutChanged) SetEvent(layoutChanged);
         return result;
     }
-    if (msg == WM_LBUTTONDOWN) clickX.store(int(short(LOWORD(lp))));
+    if (msg == WM_LBUTTONDOWN) {
+        clickX.store(int(short(LOWORD(lp))));
+        wakeWorker();
+    }
+    if (msg == WM_MOUSEMOVE || msg == WM_SETCURSOR) wakeWorker();
     if ((msg == WM_SHOWWINDOW && !wp) || msg == WM_CANCELMODE) strip.hide();
+    if (msg == WM_SHOWWINDOW) wakeWorker();
     // Leaving the native rectangle can mean entering the raised icon. Let
     // the worker ease out and the last nonempty overflow frame retire itself.
     if (msg == WM_MOUSELEAVE && layoutChanged) SetEvent(layoutChanged);
@@ -3276,9 +3389,7 @@ public:
         if (!cachedMetrics.valid || metricsGeneration != sampledGeneration ||
             !EqualRect(&metricsSeg, &box) || metricsOrigin.x != first.x || metricsOrigin.y != first.y) {
             ListMetrics lm{};
-            DWORD_PTR res = 0;
-            if (SendMessageTimeoutW(list, metricsMessage, 0, reinterpret_cast<LPARAM>(&lm),
-                                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 50, &res) && res && lm.valid) {
+            if (SendMessageW(list, metricsMessage, 0, reinterpret_cast<LPARAM>(&lm)) && lm.valid) {
                 cachedMetrics = lm;
                 metricsGeneration = sampledGeneration;
                 metricsSeg = box;
@@ -3340,7 +3451,7 @@ public:
             }
         }
         if (amount != dest || x != aim || clicked >= 0) delay = std::min<DWORD>(delay, 7);
-        else delay = std::min<DWORD>(delay, (on || revealSettling) ? 16 : 48);
+        else delay = std::min<DWORD>(delay, (on || revealSettling) ? 16 : 750);
 
         // Preserve the overflow allowance through the last eased frame.
         int over = amount > 0.f ? std::min(256, int(std::round(o.overflow * dpi * bs))) : 0;
@@ -3456,25 +3567,25 @@ Options config;
 void load() {
     Options o{};
     auto bd = WindhawkUtils::StringSetting::make(L"Backdrop");
-    if (bd && wcscmp(bd, L"realtime") == 0)       o.backdrop = BackdropMode::Realtime;
-    else if (bd && wcscmp(bd, L"wallpaper") == 0) o.backdrop = BackdropMode::Wallpaper;
-    else                                          o.backdrop = BackdropMode::Smart;
+    if (wcscmp(bd, L"realtime") == 0)       o.backdrop = BackdropMode::Realtime;
+    else if (wcscmp(bd, L"wallpaper") == 0) o.backdrop = BackdropMode::Wallpaper;
+    else                                    o.backdrop = BackdropMode::Smart;
 
     auto gm = WindhawkUtils::StringSetting::make(L"GlassMode");
-    if (gm && wcscmp(gm, L"dark") == 0)       o.toneMode = GlassToneMode::Dark;
-    else if (gm && wcscmp(gm, L"light") == 0) o.toneMode = GlassToneMode::Light;
-    else                                      o.toneMode = GlassToneMode::Auto;
+    if (wcscmp(gm, L"dark") == 0)       o.toneMode = GlassToneMode::Dark;
+    else if (wcscmp(gm, L"light") == 0) o.toneMode = GlassToneMode::Light;
+    else                                o.toneMode = GlassToneMode::Auto;
 
     auto as = WindhawkUtils::StringSetting::make(L"ActiveStyle");
-    if (as && wcscmp(as, L"pill") == 0)        o.activeStyle = ActiveStyle::Pill;
-    else if (as && wcscmp(as, L"none") == 0)   o.activeStyle = ActiveStyle::None;
-    else if (as && wcscmp(as, L"native") == 0) o.activeStyle = ActiveStyle::Native;
-    else                                       o.activeStyle = ActiveStyle::Glow;
+    if (wcscmp(as, L"pill") == 0)        o.activeStyle = ActiveStyle::Pill;
+    else if (wcscmp(as, L"none") == 0)   o.activeStyle = ActiveStyle::None;
+    else if (wcscmp(as, L"native") == 0) o.activeStyle = ActiveStyle::Native;
+    else                                 o.activeStyle = ActiveStyle::Glow;
 
     auto ac = WindhawkUtils::StringSetting::make(L"ActiveColor");
-    if (ac && wcscmp(ac, L"white") == 0)       o.activeColor = ActiveColor::White;
-    else if (ac && wcscmp(ac, L"accent") == 0) o.activeColor = ActiveColor::Accent;
-    else                                       o.activeColor = ActiveColor::Icon;
+    if (wcscmp(ac, L"white") == 0)       o.activeColor = ActiveColor::White;
+    else if (wcscmp(ac, L"accent") == 0) o.activeColor = ActiveColor::Accent;
+    else                                 o.activeColor = ActiveColor::Icon;
 
     o.activeStrength = std::clamp(Wh_GetIntSetting(L"ActiveStrength"), 0, 100);
     o.radius     = std::clamp(Wh_GetIntSetting(L"Radius"), 4, 64);
@@ -3502,6 +3613,12 @@ void load() {
 }
 
 DWORD WINAPI run(void*) {
+    // Separate-process folder Explorer instances never own Shell_TrayWnd.
+    if (HWND existingTray = FindWindowW(L"Shell_TrayWnd", nullptr);
+        existingTray && !owned(existingTray)) {
+        WaitForSingleObject(stopEvent, INFINITE);
+        return 0;
+    }
     const HRESULT init = RoInitialize(RO_INIT_MULTITHREADED);
     if (FAILED(init)) { Wh_Log(L"COM failed: %08X", unsigned(init)); return 1; }
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -3515,7 +3632,10 @@ DWORD WINAPI run(void*) {
         int lastScreenY = 0;
         ULONGLONG revealUntil = 0;
         int missingFrames = 0;
+        int failStreak = 0;
         for (;;) {
+            const bool longWait = delay >= 100;
+            if (longWait) workerSleeping.store(true, std::memory_order_release);
             const ULONGLONG deadline = GetTickCount64() + delay;
             bool stopped = false;
             for (;;) {
@@ -3537,6 +3657,7 @@ DWORD WINAPI run(void*) {
                 }
                 break;
             }
+            if (longWait) workerSleeping.store(false, std::memory_order_relaxed);
             if (stopped) break;
 
             AcquireSRWLockShared(&lock);
@@ -3565,16 +3686,19 @@ DWORD WINAPI run(void*) {
             }
             const bool revealSettling = (revealUntil != 0 && loopNow < revealUntil);
 
-            DWORD nextDelay = 75;
+            DWORD nextDelay = 1500;
             const auto hover = glass.sampleHover(s, options, revealSettling, loopNow);
             auto dm = tasks.sync(s, options, hover, revealSettling, nextDelay);
-            DWORD glassDelay = 75;
+            DWORD glassDelay = 1500;
             auto hr = glass.frame(s, options, dm, hover, revealSettling, glassDelay);
             if (FAILED(hr)) {
                 if (hr != previous) Wh_Log(L"Glass failed: %08X", unsigned(hr));
                 glass.clear();
-                delay = 1000;
+                const int shift = std::min(failStreak, 5);
+                delay = std::min<DWORD>(30000, 1000u << shift);
+                ++failStreak;
             } else {
+                failStreak = 0;
                 if (hr == S_OK && previous != S_OK) {
                     Wh_Log(L"Active on %dx%d segment", s.w, s.h);
                 }
@@ -3611,7 +3735,10 @@ BOOL Wh_ModInit() {
     }
     return TRUE;
 }
-void Wh_ModSettingsChanged() { load(); }
+void Wh_ModSettingsChanged() {
+    load();
+    if (layoutChanged) SetEvent(layoutChanged);
+}
 void Wh_ModUninit() {
     if (!worker) return;
     SetEvent(stopEvent);
