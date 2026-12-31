@@ -31,8 +31,8 @@ A native Direct2D **Dynamic Island** for Windows 11 running as an isolated Windh
   - Screenshot history with a built-in annotation & redaction editor (pen, highlighter, arrow, rectangle, mosaic/blur/blackout redaction, undo, copy, and PNG export).
   - Quick inline Translator modal (translates only text you explicitly type or paste — never reads the clipboard automatically on open).
   - Notification history with real app icons and full-message preview modal.
-- **Smart OS Toasts & HUDs**: Native toasts for Volume, Brightness, Keyboard Layout, Caps/Num/Scroll Lock, Mic/Camera privacy, Bluetooth battery, USB plug/eject, Battery charging, Completed Downloads, Screenshots, and Windows toast notifications (with optional corner-banner suppression, disabled by default).
-- **Optional Veil VPN Integration**: Disabled by default (`enableVeilIntegration`). When explicitly enabled and Veil for Windows is installed, connects via Veil's local bridge API (`127.0.0.1`) for one-click connect/disconnect, mode/engine switching, live speed, server search, ping sorting, and vector country flags.
+- **Smart OS Toasts & HUDs**: Native toasts for Volume, Brightness, Keyboard Layout, Caps/Num/Scroll Lock, Mic/Camera privacy, Bluetooth battery, USB plug/eject, Battery charging, Completed Downloads, Screenshots, and Windows toast notifications (with optional corner-banner suppression, disabled by default). Note: Windows toast banner capture and duplicate system-toast filtering currently support English and Russian Windows display languages.
+- **Optional Veil VPN Integration**: Disabled by default (`enableVeilIntegration`). When explicitly enabled and Veil for Windows is installed, connects strictly to Veil's local loopback bridge API (`127.0.0.1` / `localhost` / `::1`) for one-click connect/disconnect, mode/engine switching, live speed, server search, ping sorting, and vector country flags.
 - **Flexible Placement & Gestures**:
   - Multi-monitor selection, custom X offset (-600..600), top margin (0–80), UI scale (80–130%), glass opacity (70–100%), 5 accent palettes, 4 spring presets, and 4 tab transition animations.
   - Auto-hide in fullscreen and optional edge-peek mode when Always-on-Top is disabled.
@@ -40,19 +40,19 @@ A native Direct2D **Dynamic Island** for Windows 11 running as an isolated Windh
 
 ## Network & Privacy Disclosure
 
-All network requests use HTTPS (except the optional local loopback Veil bridge on `127.0.0.1`). No telemetry or analytics are collected. External hosts contacted by enabled features:
+All network requests use HTTPS (except the optional local loopback Veil bridge on `127.0.0.1` / `localhost` / `::1`). No telemetry or analytics are collected. External hosts contacted by enabled features:
 
-| Service / Host | Data Sent | When | How to Disable |
+| Service / Host | Data Sent | When | Default / How to Disable |
 | :--- | :--- | :--- | :--- |
-| `lrclib.net` (`/api/get`, `/api/search`) | Track title, artist, duration | On track change (and when track duration arrives) | `enableLyrics = false` |
-| `itunes.apple.com` + artwork CDN host returned in response | Track artist & title | Only when SMTC supplies no album art after 1.1 s | `enableCoverArtFallback = false` (**off by default**) |
-| `get.geojs.io` (`/v1/ip/geo.json`) | Client IP (for city geolocation) | On start / city change when `weatherCity` is empty | `enableWeather = false` or set `weatherCity` |
-| `geocoding-api.open-meteo.com` | City name or typed search query | On custom city lookup or while typing in City Search | `enableWeather = false` |
-| `api.open-meteo.com` & `air-quality-api.open-meteo.com` | City coordinates (lat/lon) | On start, city switch, and every 20 min (Open-Meteo provider) | `enableWeather = false` or switch provider |
-| `api.weather.yandex.ru` | City coordinates & your API key | Only when Yandex Weather provider is selected | Switch `weatherProvider` or `enableWeather = false` |
-| `wttr.in` | City coordinates | Only when wttr.in provider is selected | Switch `weatherProvider` or `enableWeather = false` |
-| `translate.googleapis.com` & fallback `api.mymemory.translated.net` | Up to 360 chars of text you explicitly type or paste | Only when you type/paste inside the Translator modal (clipboard is never read automatically on open) | Do not use the Translator modal |
-| Veil Local Bridge (`127.0.0.1`, port & token from `%LocalAppData%\Veil.Windows\bridge.json`) | Auth token (`X-Veil-Token`), status polls, user commands | Only when Veil integration is enabled and Veil is running | `enableVeilIntegration = false` (**off by default**) |
+| `lrclib.net` (`/api/get`, `/api/search`) | Track title, artist, duration | On track change (and when track duration arrives) | **On by default** (`enableLyrics = false`) |
+| `itunes.apple.com` + `*.mzstatic.com` (allowlisted artwork CDN) | Track artist & title | Only when SMTC supplies no album art after 1.1 s | **Off by default** (`enableCoverArtFallback = false`) |
+| `get.geojs.io` (`/v1/ip/geo.json`) | Client IP (for city geolocation) | On start / city reset ONLY when `weatherCity` is empty (never called when a custom city fails lookup) | **On by default** when `weatherCity` is empty (`enableWeather = false` or set `weatherCity`) |
+| `geocoding-api.open-meteo.com` | City name or typed search query | On custom city lookup or while typing in City Search | Active when `enableWeather = true` (`enableWeather = false`) |
+| `api.open-meteo.com` & `air-quality-api.open-meteo.com` | City coordinates (lat/lon) | On start, city switch, and every 20 min (Open-Meteo provider) | **On by default** (`enableWeather = false` or switch provider) |
+| `api.weather.yandex.ru` | City coordinates & your API key | Only when Yandex Weather provider is selected | Off unless Yandex provider is chosen (`weatherProvider` / `enableWeather = false`) |
+| `wttr.in` | City coordinates | Only when wttr.in provider is selected | Off unless wttr.in provider is chosen (`weatherProvider` / `enableWeather = false`) |
+| `translate.googleapis.com` & fallback `api.mymemory.translated.net` | Up to 360 chars of text you explicitly type or paste | Only when you type/paste inside the Translator modal (clipboard is never read automatically on open) | On-demand only (do not use the Translator modal) |
+| Veil Local Bridge (loopback only: `127.0.0.1` / `localhost` / `::1`, port & token from `%LocalAppData%\Veil.Windows\bridge.json`) | Auth token (`X-Veil-Token`), status polls, user commands | Only when Veil integration is enabled and Veil is running | **Off by default** (`enableVeilIntegration = false`) |
 
 ## Why a Separate Mod (Comparison with Existing Mods)
 
@@ -241,6 +241,7 @@ Several great Dynamic Island mods already exist in the Windhawk repository, incl
 #include <setupapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <sddl.h>
 #include <commdlg.h>
 #include <tlhelp32.h>
 #include <winhttp.h>
@@ -350,9 +351,6 @@ static constexpr GUID kCLSID_CUIAutomation = {
 static constexpr GUID kIID_IUIAutomation = {
     0x30CBE57D, 0xD9D0, 0x452A, { 0xAB, 0x13, 0x7A, 0xC5, 0xAC, 0x48, 0x25, 0xEE }
 };
-static constexpr GUID kIID_IUIAutomationInvokePattern = {
-    0xFB377FBE, 0x8EA6, 0x46D5, { 0x9C, 0x73, 0x64, 0x99, 0x64, 0x2D, 0x30, 0x59 }
-};
 static constexpr GUID kGuidDevClassBluetooth = {
     0xE0CBF06C, 0xCD8B, 0x4647, { 0xBB, 0x8A, 0x26, 0x3B, 0x43, 0xF0, 0xF9, 0x74 }
 };
@@ -455,17 +453,39 @@ static std::wstring GetKnownFolderPathSafe(const GUID& folderId, const wchar_t* 
 static constexpr GUID kFolderIdDesktop   = { 0xB4BFCC3A, 0xDB2C, 0x424C, { 0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41 } };
 static constexpr GUID kFolderIdDownloads = { 0x374DE290, 0x123F, 0x4565, { 0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B } };
 
+static std::wstring GetUserSidString() {
+    static const std::wstring s_sid = []() -> std::wstring {
+        HANDLE hTok = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hTok) || !hTok) return L"default";
+        DWORD req = 0;
+        GetTokenInformation(hTok, TokenUser, nullptr, 0, &req);
+        std::wstring res = L"default";
+        if (req > 0 && req < 4096) {
+            std::vector<BYTE> buf(req);
+            if (GetTokenInformation(hTok, TokenUser, buf.data(), req, &req)) {
+                auto* tu = reinterpret_cast<TOKEN_USER*>(buf.data());
+                LPWSTR sidStr = nullptr;
+                if (tu && tu->User.Sid && ConvertSidToStringSidW(tu->User.Sid, &sidStr) && sidStr) {
+                    res = sidStr;
+                    LocalFree(sidStr);
+                }
+            }
+        }
+        CloseHandle(hTok);
+        return res;
+    }();
+    return s_sid;
+}
+
+static std::wstring GetUserStorageKey(const wchar_t* name) {
+    return GetUserSidString() + L"_" + name;
+}
+
 static std::wstring GetModTempDir() {
     wchar_t base[MAX_PATH] = {};
     if (Wh_GetModStoragePath(base, ARRAYSIZE(base)) > 0 && base[0] != L'\0') {
         CreateDirectoryW(base, nullptr);
-        std::wstring tmp = std::wstring(base) + L"\\temp";
-        CreateDirectoryW(tmp.c_str(), nullptr);
-        return tmp;
-    }
-    wchar_t sysTmp[MAX_PATH] = {};
-    if (GetTempPathW(MAX_PATH, sysTmp) > 0) {
-        std::wstring tmp = std::wstring(sysTmp) + L"WindhawkDynamicIsland";
+        std::wstring tmp = std::wstring(base) + L"\\temp_" + GetUserSidString();
         CreateDirectoryW(tmp.c_str(), nullptr);
         return tmp;
     }
@@ -487,20 +507,36 @@ static void CleanupModTempDir() {
     }
 }
 
+enum class BgTaskSlot { Any = 0, Lyrics, CoverArt, CitySearch, Translate };
+
+struct QueuedBgTask {
+    BgTaskSlot slot = BgTaskSlot::Any;
+    std::function<void()> fn;
+};
+
 static std::mutex g_bgTaskMutex;
-static std::deque<std::function<void()>> g_bgTaskQueue;
+static std::deque<QueuedBgTask> g_bgTaskQueue;
 static HANDLE g_bgTaskWakeEvent = nullptr;
 static HANDLE g_bgTaskThread = nullptr;
 
-static void EnqueueBgTask(std::function<void()> fn) {
-    if (g_stopRequested.load() || !fn) return;
+static bool EnqueueBgTask(std::function<void()> fn, BgTaskSlot slot = BgTaskSlot::Any) {
+    if (g_stopRequested.load() || !fn) return false;
     {
         std::lock_guard<std::mutex> lk(g_bgTaskMutex);
-        if (g_bgTaskQueue.size() < 24) {
-            g_bgTaskQueue.push_back(std::move(fn));
+        if (slot != BgTaskSlot::Any) {
+            for (auto& existing : g_bgTaskQueue) {
+                if (existing.slot == slot) {
+                    existing.fn = std::move(fn);
+                    if (g_bgTaskWakeEvent) SetEvent(g_bgTaskWakeEvent);
+                    return true;
+                }
+            }
         }
+        if (g_bgTaskQueue.size() >= 24) return false;
+        g_bgTaskQueue.push_back({ slot, std::move(fn) });
     }
     if (g_bgTaskWakeEvent) SetEvent(g_bgTaskWakeEvent);
+    return true;
 }
 
 static DWORD WINAPI BgTaskWorkerThreadProc(LPVOID) {
@@ -510,7 +546,7 @@ static DWORD WINAPI BgTaskWorkerThreadProc(LPVOID) {
         {
             std::lock_guard<std::mutex> lk(g_bgTaskMutex);
             if (!g_bgTaskQueue.empty()) {
-                task = std::move(g_bgTaskQueue.front());
+                task = std::move(g_bgTaskQueue.front().fn);
                 g_bgTaskQueue.pop_front();
             }
         }
@@ -520,6 +556,48 @@ static DWORD WINAPI BgTaskWorkerThreadProc(LPVOID) {
         }
         HANDLE waits[2] = { g_bgTaskWakeEvent, g_stopEvent };
         if (g_bgTaskWakeEvent && g_stopEvent) {
+            WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+        } else {
+            WaitStopMs(100);
+        }
+    }
+    if (SUCCEEDED(comHr)) CoUninitialize();
+    return 0;
+}
+
+static std::mutex g_localTaskMutex;
+static std::deque<std::function<void()>> g_localTaskQueue;
+static HANDLE g_localTaskWakeEvent = nullptr;
+static HANDLE g_localTaskThread = nullptr;
+
+static bool EnqueueLocalTask(std::function<void()> fn) {
+    if (g_stopRequested.load() || !fn) return false;
+    {
+        std::lock_guard<std::mutex> lk(g_localTaskMutex);
+        if (g_localTaskQueue.size() >= 16) return false;
+        g_localTaskQueue.push_back(std::move(fn));
+    }
+    if (g_localTaskWakeEvent) SetEvent(g_localTaskWakeEvent);
+    return true;
+}
+
+static DWORD WINAPI LocalTaskWorkerThreadProc(LPVOID) {
+    HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    while (!g_stopRequested.load()) {
+        std::function<void()> task;
+        {
+            std::lock_guard<std::mutex> lk(g_localTaskMutex);
+            if (!g_localTaskQueue.empty()) {
+                task = std::move(g_localTaskQueue.front());
+                g_localTaskQueue.pop_front();
+            }
+        }
+        if (task) {
+            try { task(); } catch (...) {}
+            continue;
+        }
+        HANDLE waits[2] = { g_localTaskWakeEvent, g_stopEvent };
+        if (g_localTaskWakeEvent && g_stopEvent) {
             WaitForMultipleObjects(2, waits, FALSE, INFINITE);
         } else {
             WaitStopMs(100);
@@ -730,10 +808,14 @@ static DWORD WINAPI EjectDriveThreadProc(LPVOID param) {
 
 static void EjectDriveAsync(wchar_t driveLetter, HWND hwnd) {
     if (!driveLetter) return;
-    EnqueueBgTask([driveLetter, hwnd]() {
+    bool queued = EnqueueLocalTask([driveLetter, hwnd]() {
         auto* ctx = new EjectDriveCtx{ driveLetter, hwnd };
         EjectDriveThreadProc(ctx);
     });
+    if (!queued && hwnd && IsWindow(hwnd)) {
+        LPARAM extra = (static_cast<LPARAM>(driveLetter) << 1);
+        PostMessageW(hwnd, WM_APP_SYS_EVENT, EVT_USB_EJECT_RESULT, extra);
+    }
 }
 
 constexpr const wchar_t* kWindowClassName = L"WindhawkDynamicIslandCompleteWnd";
@@ -844,42 +926,53 @@ std::wstring UrlEncodeWide(const std::wstring& input) {
     return out;
 }
 
-static std::mutex g_httpSessionsMutex;
-static std::unordered_set<HINTERNET> g_activeHttpSessions;
+static std::mutex g_httpHandlesMutex;
+static std::vector<HINTERNET> g_activeHttpHandles;
+
+static bool TrackHttpHandle(HINTERNET h) {
+    if (!h) return false;
+    std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
+    if (g_stopRequested.load()) {
+        WinHttpCloseHandle(h);
+        return false;
+    }
+    g_activeHttpHandles.push_back(h);
+    return true;
+}
+
+static void CloseTrackedHttpHandle(HINTERNET& h) {
+    if (!h) return;
+    bool shouldClose = false;
+    {
+        std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
+        auto it = std::find(g_activeHttpHandles.begin(), g_activeHttpHandles.end(), h);
+        if (it != g_activeHttpHandles.end()) {
+            g_activeHttpHandles.erase(it);
+            shouldClose = true;
+        }
+    }
+    HINTERNET raw = h;
+    h = nullptr;
+    if (shouldClose) WinHttpCloseHandle(raw);
+}
 
 static HINTERNET OpenTrackedHttpSession(DWORD accessType) {
     if (g_stopRequested.load()) return nullptr;
     HINTERNET h = WinHttpOpen(L"WindhawkDynamicIsland/" WH_MOD_VERSION, accessType,
                               WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!h) return nullptr;
-    std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
-    if (g_stopRequested.load()) {
-        WinHttpCloseHandle(h);
-        return nullptr;
-    }
-    g_activeHttpSessions.insert(h);
+    if (!TrackHttpHandle(h)) return nullptr;
     return h;
-}
-
-static void CloseTrackedHttpSession(HINTERNET h) {
-    if (!h) return;
-    bool shouldClose = false;
-    {
-        std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
-        shouldClose = (g_activeHttpSessions.erase(h) > 0);
-    }
-    if (shouldClose) WinHttpCloseHandle(h);
 }
 
 static void CancelAllActiveHttpSessions() {
     std::vector<HINTERNET> toClose;
     {
-        std::lock_guard<std::mutex> lk(g_httpSessionsMutex);
-        toClose.assign(g_activeHttpSessions.begin(), g_activeHttpSessions.end());
-        g_activeHttpSessions.clear();
+        std::lock_guard<std::mutex> lk(g_httpHandlesMutex);
+        toClose.swap(g_activeHttpHandles);
     }
-    for (HINTERNET h : toClose) {
-        WinHttpCloseHandle(h);
+    // Close in reverse order (requests -> connections -> sessions) to abort synchronous WinHTTP calls immediately
+    for (auto it = toClose.rbegin(); it != toClose.rend(); ++it) {
+        WinHttpCloseHandle(*it);
     }
 }
 
@@ -888,21 +981,24 @@ std::string HttpRequestUtf8(const wchar_t* method, const wchar_t* host, const wc
                             DWORD* outStatus = nullptr) {
     if (outStatus) *outStatus = 0;
     std::string result;
+    if (g_stopRequested.load()) return result;
     HINTERNET hSession = OpenTrackedHttpSession(WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY);
     if (!hSession) return result;
-    WinHttpSetTimeouts(hSession, 4500, 4500, 4500, 6000);
+    if (g_stopRequested.load()) { CloseTrackedHttpHandle(hSession); return result; }
+    WinHttpSetTimeouts(hSession, 3500, 3500, 3500, 4500);
 
-    HINTERNET hConnect = WinHttpConnect(hSession, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
-    if (hConnect) {
-        HINTERNET hReq = WinHttpOpenRequest(hConnect, method, path, nullptr, WINHTTP_NO_REFERER,
-                                            WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
-        if (hReq) {
+    HINTERNET hConnect = g_stopRequested.load() ? nullptr : WinHttpConnect(hSession, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (TrackHttpHandle(hConnect)) {
+        HINTERNET hReq = g_stopRequested.load() ? nullptr : WinHttpOpenRequest(hConnect, method, path, nullptr, WINHTTP_NO_REFERER,
+                                                                               WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (TrackHttpHandle(hReq)) {
             LPCWSTR hdrs = (extraHeaders && extraHeaders[0] != L'\0') ? extraHeaders : WINHTTP_NO_ADDITIONAL_HEADERS;
             DWORD hdrLen = (extraHeaders && extraHeaders[0] != L'\0') ? static_cast<DWORD>(-1L) : 0;
             LPVOID optData = (body && !body->empty()) ? const_cast<char*>(body->data()) : WINHTTP_NO_REQUEST_DATA;
             DWORD optLen = (body && !body->empty()) ? static_cast<DWORD>(body->size()) : 0;
 
-            if (WinHttpSendRequest(hReq, hdrs, hdrLen, optData, optLen, optLen, 0) &&
+            if (!g_stopRequested.load() &&
+                WinHttpSendRequest(hReq, hdrs, hdrLen, optData, optLen, optLen, 0) &&
                 WinHttpReceiveResponse(hReq, nullptr)) {
                 DWORD status = 0;
                 DWORD sz = sizeof(status);
@@ -923,11 +1019,11 @@ std::string HttpRequestUtf8(const wchar_t* method, const wchar_t* host, const wc
                     }
                 }
             }
-            WinHttpCloseHandle(hReq);
+            CloseTrackedHttpHandle(hReq);
         }
-        WinHttpCloseHandle(hConnect);
+        CloseTrackedHttpHandle(hConnect);
     }
-    CloseTrackedHttpSession(hSession);
+    CloseTrackedHttpHandle(hSession);
     return result;
 }
 
@@ -941,15 +1037,17 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
                                  DWORD* outStatus = nullptr) {
     if (outStatus) *outStatus = 0;
     std::string result;
+    if (g_stopRequested.load()) return result;
     HINTERNET hSession = OpenTrackedHttpSession(WINHTTP_ACCESS_TYPE_NO_PROXY);
     if (!hSession) return result;
+    if (g_stopRequested.load()) { CloseTrackedHttpHandle(hSession); return result; }
     WinHttpSetTimeouts(hSession, timeoutMs, timeoutMs, timeoutMs, timeoutMs + 500);
 
-    HINTERNET hConnect = WinHttpConnect(hSession, host, port, 0);
-    if (hConnect) {
-        HINTERNET hReq = WinHttpOpenRequest(hConnect, method, path, nullptr, WINHTTP_NO_REFERER,
-                                            WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
-        if (hReq) {
+    HINTERNET hConnect = g_stopRequested.load() ? nullptr : WinHttpConnect(hSession, host, port, 0);
+    if (TrackHttpHandle(hConnect)) {
+        HINTERNET hReq = g_stopRequested.load() ? nullptr : WinHttpOpenRequest(hConnect, method, path, nullptr, WINHTTP_NO_REFERER,
+                                                                               WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
+        if (TrackHttpHandle(hReq)) {
             std::wstring hdrs = L"X-Veil-Client: Dynamic Island\r\nConnection: close\r\n";
             if (!token.empty()) hdrs += L"X-Veil-Token: " + token + L"\r\n";
             if (jsonBody) hdrs += L"Content-Type: application/json; charset=utf-8\r\n";
@@ -957,7 +1055,8 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
             LPVOID optData = (jsonBody && !jsonBody->empty()) ? const_cast<char*>(jsonBody->data()) : WINHTTP_NO_REQUEST_DATA;
             DWORD optLen = (jsonBody && !jsonBody->empty()) ? static_cast<DWORD>(jsonBody->size()) : 0;
 
-            if (WinHttpSendRequest(hReq, hdrs.c_str(), static_cast<DWORD>(-1L), optData, optLen, optLen, 0) &&
+            if (!g_stopRequested.load() &&
+                WinHttpSendRequest(hReq, hdrs.c_str(), static_cast<DWORD>(-1L), optData, optLen, optLen, 0) &&
                 WinHttpReceiveResponse(hReq, nullptr)) {
                 DWORD status = 0, sz = sizeof(status);
                 WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
@@ -975,11 +1074,11 @@ std::string HttpRequestLocalUtf8(const wchar_t* host, INTERNET_PORT port, const 
                     }
                 }
             }
-            WinHttpCloseHandle(hReq);
+            CloseTrackedHttpHandle(hReq);
         }
-        WinHttpCloseHandle(hConnect);
+        CloseTrackedHttpHandle(hConnect);
     }
-    CloseTrackedHttpSession(hSession);
+    CloseTrackedHttpHandle(hSession);
     return result;
 }
 
@@ -1325,87 +1424,105 @@ struct QuickPrefs {
     std::vector<CalendarEventItem> calEvents; // Up to 32 scheduled calendar reminders
 };
 
-std::wstring ReadStorageStr(PCWSTR key, size_t cap = 512) {
+static int GetUserInt(PCWSTR key, int defVal) {
+    return Wh_GetIntValue(GetUserStorageKey(key).c_str(), defVal);
+}
+
+static void SetUserInt(PCWSTR key, int val) {
+    Wh_SetIntValue(GetUserStorageKey(key).c_str(), val);
+}
+
+static std::wstring GetUserStr(PCWSTR key, size_t cap = 512) {
     std::vector<wchar_t> buf(cap, L'\0');
-    size_t n = Wh_GetStringValue(key, buf.data(), cap);
+    size_t n = Wh_GetStringValue(GetUserStorageKey(key).c_str(), buf.data(), cap);
     if (n == 0) return {};
     return std::wstring(buf.data());
 }
 
-void LoadQuickPrefs(QuickPrefs& p) {
-    p.lightTheme = Wh_GetIntValue(L"LightTheme", 0) != 0;
-    p.closeOnOutsideClick = Wh_GetIntValue(L"CloseOnOutsideClick", 1) != 0;
-    p.alwaysOnTop = Wh_GetIntValue(L"AlwaysOnTop", 1) != 0;
-    p.hideInFullscreen = Wh_GetIntValue(L"HideInFullscreen", 1) != 0;
-    p.enableGlobalHotkey = Wh_GetIntValue(L"EnableGlobalHotkey", 1) != 0;
+static void SetUserStr(PCWSTR key, PCWSTR val) {
+    Wh_SetStringValue(GetUserStorageKey(key).c_str(), val);
+}
 
-    int po = Wh_GetIntValue(L"PresetOverride", -1);
+static void DelUserVal(PCWSTR key) {
+    Wh_DeleteValue(GetUserStorageKey(key).c_str());
+}
+
+static constexpr size_t kMaxPinTargetLen = 2048;
+
+void LoadQuickPrefs(QuickPrefs& p) {
+    p.lightTheme = GetUserInt(L"LightTheme", 0) != 0;
+    p.closeOnOutsideClick = GetUserInt(L"CloseOnOutsideClick", 1) != 0;
+    p.alwaysOnTop = GetUserInt(L"AlwaysOnTop", 1) != 0;
+    p.hideInFullscreen = GetUserInt(L"HideInFullscreen", 1) != 0;
+    p.enableGlobalHotkey = GetUserInt(L"EnableGlobalHotkey", 1) != 0;
+
+    int po = GetUserInt(L"PresetOverride", -1);
     p.presetOverride = (po >= -1 && po <= 3) ? po : -1;
-    int vs = Wh_GetIntValue(L"VolumeStepOverride", 0);
+    int vs = GetUserInt(L"VolumeStepOverride", 0);
     p.volumeStepOverride = (vs >= 0 && vs <= 25) ? vs : 0;
-    int bs = Wh_GetIntValue(L"BrightnessStepOverride", 0);
+    int bs = GetUserInt(L"BrightnessStepOverride", 0);
     p.brightnessStepOverride = (bs >= 0 && bs <= 25) ? bs : 0;
-    int wp = Wh_GetIntValue(L"WeatherProviderOverride", -1);
+    int wp = GetUserInt(L"WeatherProviderOverride", -1);
     p.weatherProviderOverride = (wp >= -1 && wp <= 2) ? wp : -1;
-    int ta = Wh_GetIntValue(L"TabAnimStyle", 0);
+    int ta = GetUserInt(L"TabAnimStyle", 0);
     p.tabAnimStyle = (ta >= 0 && ta <= 3) ? ta : 0;
 
-    int cnt = Wh_GetIntValue(L"IdleSlotCount", 3);
+    int cnt = GetUserInt(L"IdleSlotCount", 3);
     p.idleSlotCount = (cnt >= 1 && cnt <= 6) ? cnt : 3;
     for (int i = 0; i < 6; ++i) {
         wchar_t kName[24];
         swprintf_s(kName, L"IdleSlot%d", i);
-        int v = Wh_GetIntValue(kName, i);
+        int v = GetUserInt(kName, i);
         p.idleSlots[i] = (v >= 0 && v <= 9) ? v : i;
     }
 
     p.savedCities.clear();
-    int cityCnt = Wh_GetIntValue(L"SavedCityCount", 0);
+    int cityCnt = GetUserInt(L"SavedCityCount", 0);
     if (cityCnt < 0) cityCnt = 0;
     if (cityCnt > 7) cityCnt = 7;
     for (int i = 0; i < cityCnt; ++i) {
         wchar_t kName[24];
         swprintf_s(kName, L"SavedCity%d", i);
-        std::wstring city = ReadStorageStr(kName, 128);
+        std::wstring city = GetUserStr(kName, 128);
         if (!city.empty()) p.savedCities.push_back(std::move(city));
     }
-    p.activeCityIdx = Wh_GetIntValue(L"ActiveCityIdx", 0);
+    p.activeCityIdx = GetUserInt(L"ActiveCityIdx", 0);
     if (p.activeCityIdx < 0 || p.activeCityIdx > static_cast<int>(p.savedCities.size())) p.activeCityIdx = 0;
 
-    int nd = Wh_GetIntValue(L"NotifDurationSec", 5);
+    int nd = GetUserInt(L"NotifDurationSec", 5);
     p.notifDurationSec = (nd >= 2 && nd <= 15) ? nd : 5;
-    int ht = Wh_GetIntValue(L"HideWinToastsOverride", -1);
+    int ht = GetUserInt(L"HideWinToastsOverride", -1);
     p.hideWinToastsOverride = (ht >= -1 && ht <= 1) ? ht : -1;
-    p.defaultToSystemTab = Wh_GetIntValue(L"DefaultToSystemTab", 1) != 0;
+    p.defaultToSystemTab = GetUserInt(L"DefaultToSystemTab", 1) != 0;
 
-    int mi = Wh_GetIntValue(L"MonitorIdx", 0);
+    int mi = GetUserInt(L"MonitorIdx", 0);
     p.monitorIdx = (mi >= 0 && mi <= 8) ? mi : 0;
-    int ox = Wh_GetIntValue(L"OffsetXOverride", 0);
+    int ox = GetUserInt(L"OffsetXOverride", 0);
     p.offsetXOverride = static_cast<int>(ClampF(static_cast<float>(ox), -600.0f, 600.0f));
-    int tm = Wh_GetIntValue(L"TopMarginOverride", -1);
+    int tm = GetUserInt(L"TopMarginOverride", -1);
     p.topMarginOverride = (tm >= -1 && tm <= 80) ? tm : -1;
-    int ac = Wh_GetIntValue(L"AccentOverride", -1);
+    int ac = GetUserInt(L"AccentOverride", -1);
     p.accentOverride = (ac >= -1 && ac <= 4) ? ac : -1;
-    int go = Wh_GetIntValue(L"GlassOpacityOverride", 0);
+    int go = GetUserInt(L"GlassOpacityOverride", 0);
     p.glassOpacityOverride = (go == 0 || (go >= 70 && go <= 100)) ? go : 0;
-    int sc = Wh_GetIntValue(L"ScaleOverride", 0);
+    int sc = GetUserInt(L"ScaleOverride", 0);
     p.scaleOverride = (sc == 0 || (sc >= 80 && sc <= 130)) ? sc : 0;
 
-    uint32_t vm = static_cast<uint32_t>(Wh_GetIntValue(L"VisibleTabsMask", 0x7F)) & 0x7Fu;
+    uint32_t vm = static_cast<uint32_t>(GetUserInt(L"VisibleTabsMask", 0x7F)) & 0x7Fu;
     p.visibleTabsMask = (vm != 0) ? vm : 0x7Fu;
 
-    p.pinnedAppsInit = Wh_GetIntValue(L"PinnedAppsInit", 0) != 0;
+    p.pinnedAppsInit = GetUserInt(L"PinnedAppsInit", 0) != 0;
     p.pinnedApps.clear();
     if (p.pinnedAppsInit) {
-        int appCnt = Wh_GetIntValue(L"PinnedAppCount", 0);
+        int appCnt = GetUserInt(L"PinnedAppCount", 0);
         if (appCnt < 0) appCnt = 0;
         if (appCnt > 8) appCnt = 8;
         for (int i = 0; i < appCnt; ++i) {
             wchar_t kN[28], kT[28];
             swprintf_s(kN, L"PinnedAppName%d", i);
             swprintf_s(kT, L"PinnedAppTarget%d", i);
-            std::wstring nm = ReadStorageStr(kN, 128);
-            std::wstring tg = ReadStorageStr(kT, 512);
+            std::wstring nm = GetUserStr(kN, 128);
+            std::wstring tg = GetUserStr(kT, kMaxPinTargetLen + 8);
             if (!nm.empty() && !tg.empty()) p.pinnedApps.push_back({ std::move(nm), std::move(tg) });
         }
     } else {
@@ -1419,15 +1536,15 @@ void LoadQuickPrefs(QuickPrefs& p) {
     }
 
     p.calEvents.clear();
-    int evCnt = Wh_GetIntValue(L"CalEventCount", 0);
+    int evCnt = GetUserInt(L"CalEventCount", 0);
     if (evCnt < 0) evCnt = 0;
     if (evCnt > 32) evCnt = 32;
     for (int i = 0; i < evCnt; ++i) {
         wchar_t kM[28], kX[28];
         swprintf_s(kM, L"CalEventMeta%d", i);
         swprintf_s(kX, L"CalEventText%d", i);
-        std::wstring meta = ReadStorageStr(kM, 64);
-        std::wstring txt = ReadStorageStr(kX, 256);
+        std::wstring meta = GetUserStr(kM, 64);
+        std::wstring txt = GetUserStr(kX, 256);
         int yy = 0, mm = 0, dd = 0, hh = 0, mn = 0, fd = 0;
         if (!meta.empty() && !txt.empty() &&
             swscanf_s(meta.c_str(), L"%d-%d-%d %d:%d %d", &yy, &mm, &dd, &hh, &mn, &fd) == 6) {
@@ -1441,55 +1558,67 @@ void LoadQuickPrefs(QuickPrefs& p) {
 }
 
 void SaveQuickPrefs(const QuickPrefs& p) {
-    Wh_SetIntValue(L"LightTheme", p.lightTheme ? 1 : 0);
-    Wh_SetIntValue(L"CloseOnOutsideClick", p.closeOnOutsideClick ? 1 : 0);
-    Wh_SetIntValue(L"AlwaysOnTop", p.alwaysOnTop ? 1 : 0);
-    Wh_SetIntValue(L"HideInFullscreen", p.hideInFullscreen ? 1 : 0);
-    Wh_SetIntValue(L"EnableGlobalHotkey", p.enableGlobalHotkey ? 1 : 0);
-    Wh_SetIntValue(L"PresetOverride", p.presetOverride);
-    Wh_SetIntValue(L"VolumeStepOverride", p.volumeStepOverride);
-    Wh_SetIntValue(L"BrightnessStepOverride", p.brightnessStepOverride);
-    Wh_SetIntValue(L"WeatherProviderOverride", p.weatherProviderOverride);
-    Wh_SetIntValue(L"TabAnimStyle", p.tabAnimStyle);
-    Wh_SetIntValue(L"IdleSlotCount", p.idleSlotCount);
+    SetUserInt(L"LightTheme", p.lightTheme ? 1 : 0);
+    SetUserInt(L"CloseOnOutsideClick", p.closeOnOutsideClick ? 1 : 0);
+    SetUserInt(L"AlwaysOnTop", p.alwaysOnTop ? 1 : 0);
+    SetUserInt(L"HideInFullscreen", p.hideInFullscreen ? 1 : 0);
+    SetUserInt(L"EnableGlobalHotkey", p.enableGlobalHotkey ? 1 : 0);
+    SetUserInt(L"PresetOverride", p.presetOverride);
+    SetUserInt(L"VolumeStepOverride", p.volumeStepOverride);
+    SetUserInt(L"BrightnessStepOverride", p.brightnessStepOverride);
+    SetUserInt(L"WeatherProviderOverride", p.weatherProviderOverride);
+    SetUserInt(L"TabAnimStyle", p.tabAnimStyle);
+    SetUserInt(L"IdleSlotCount", p.idleSlotCount);
     for (int i = 0; i < 6; ++i) {
         wchar_t kName[24];
         swprintf_s(kName, L"IdleSlot%d", i);
-        Wh_SetIntValue(kName, p.idleSlots[i]);
+        SetUserInt(kName, p.idleSlots[i]);
     }
-    Wh_SetIntValue(L"ActiveCityIdx", p.activeCityIdx);
-    Wh_SetIntValue(L"NotifDurationSec", p.notifDurationSec);
-    Wh_SetIntValue(L"HideWinToastsOverride", p.hideWinToastsOverride);
-    Wh_SetIntValue(L"DefaultToSystemTab", p.defaultToSystemTab ? 1 : 0);
-    Wh_SetIntValue(L"MonitorIdx", p.monitorIdx);
-    Wh_SetIntValue(L"OffsetXOverride", p.offsetXOverride);
-    Wh_SetIntValue(L"TopMarginOverride", p.topMarginOverride);
-    Wh_SetIntValue(L"AccentOverride", p.accentOverride);
-    Wh_SetIntValue(L"GlassOpacityOverride", p.glassOpacityOverride);
-    Wh_SetIntValue(L"ScaleOverride", p.scaleOverride);
-    Wh_SetIntValue(L"VisibleTabsMask", static_cast<int>(p.visibleTabsMask & 0x7Fu));
+    SetUserInt(L"ActiveCityIdx", p.activeCityIdx);
+    SetUserInt(L"NotifDurationSec", p.notifDurationSec);
+    SetUserInt(L"HideWinToastsOverride", p.hideWinToastsOverride);
+    SetUserInt(L"DefaultToSystemTab", p.defaultToSystemTab ? 1 : 0);
+    SetUserInt(L"MonitorIdx", p.monitorIdx);
+    SetUserInt(L"OffsetXOverride", p.offsetXOverride);
+    SetUserInt(L"TopMarginOverride", p.topMarginOverride);
+    SetUserInt(L"AccentOverride", p.accentOverride);
+    SetUserInt(L"GlassOpacityOverride", p.glassOpacityOverride);
+    SetUserInt(L"ScaleOverride", p.scaleOverride);
+    SetUserInt(L"VisibleTabsMask", static_cast<int>(p.visibleTabsMask & 0x7Fu));
 
     int cityCnt = static_cast<int>(std::min<size_t>(p.savedCities.size(), 7));
-    Wh_SetIntValue(L"SavedCityCount", cityCnt);
+    SetUserInt(L"SavedCityCount", cityCnt);
     for (int i = 0; i < cityCnt; ++i) {
         wchar_t kName[24];
         swprintf_s(kName, L"SavedCity%d", i);
-        Wh_SetStringValue(kName, p.savedCities[i].c_str());
+        SetUserStr(kName, p.savedCities[i].c_str());
+    }
+    for (int i = cityCnt; i < 7; ++i) {
+        wchar_t kName[24];
+        swprintf_s(kName, L"SavedCity%d", i);
+        DelUserVal(kName);
     }
 
-    Wh_SetIntValue(L"PinnedAppsInit", p.pinnedAppsInit ? 1 : 0);
+    SetUserInt(L"PinnedAppsInit", p.pinnedAppsInit ? 1 : 0);
     int appCnt = static_cast<int>(std::min<size_t>(p.pinnedApps.size(), 8));
-    Wh_SetIntValue(L"PinnedAppCount", appCnt);
+    SetUserInt(L"PinnedAppCount", appCnt);
     for (int i = 0; i < appCnt; ++i) {
         wchar_t kN[28], kT[28];
         swprintf_s(kN, L"PinnedAppName%d", i);
         swprintf_s(kT, L"PinnedAppTarget%d", i);
-        Wh_SetStringValue(kN, p.pinnedApps[i].name.c_str());
-        Wh_SetStringValue(kT, p.pinnedApps[i].target.c_str());
+        SetUserStr(kN, p.pinnedApps[i].name.c_str());
+        SetUserStr(kT, p.pinnedApps[i].target.c_str());
+    }
+    for (int i = appCnt; i < 8; ++i) {
+        wchar_t kN[28], kT[28];
+        swprintf_s(kN, L"PinnedAppName%d", i);
+        swprintf_s(kT, L"PinnedAppTarget%d", i);
+        DelUserVal(kN);
+        DelUserVal(kT);
     }
 
     int evCnt = static_cast<int>(std::min<size_t>(p.calEvents.size(), 32));
-    Wh_SetIntValue(L"CalEventCount", evCnt);
+    SetUserInt(L"CalEventCount", evCnt);
     for (int i = 0; i < evCnt; ++i) {
         wchar_t kM[28], kX[28], meta[48];
         swprintf_s(kM, L"CalEventMeta%d", i);
@@ -1497,8 +1626,15 @@ void SaveQuickPrefs(const QuickPrefs& p) {
         swprintf_s(meta, L"%04d-%02d-%02d %02d:%02d %d",
                    p.calEvents[i].year, p.calEvents[i].month, p.calEvents[i].day,
                    p.calEvents[i].hour, p.calEvents[i].minute, p.calEvents[i].fired ? 1 : 0);
-        Wh_SetStringValue(kM, meta);
-        Wh_SetStringValue(kX, p.calEvents[i].text.c_str());
+        SetUserStr(kM, meta);
+        SetUserStr(kX, p.calEvents[i].text.c_str());
+    }
+    for (int i = evCnt; i < 32; ++i) {
+        wchar_t kM[28], kX[28];
+        swprintf_s(kM, L"CalEventMeta%d", i);
+        swprintf_s(kX, L"CalEventText%d", i);
+        DelUserVal(kM);
+        DelUserVal(kX);
     }
 }
 
@@ -1853,7 +1989,7 @@ static inline void WakeMediaThread() {
     if (g_mediaWakeEvent) SetEvent(g_mediaWakeEvent);
 }
 static inline void WakeWeatherThread() {
-    WakeWeatherThread();
+    g_weatherRefreshRequested.store(true);
     if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
 }
 static inline void WakeSysThread() {
@@ -2502,7 +2638,7 @@ std::wstring FriendlyMediaSourceName(const std::wstring& aumid) {
     if (wcsstr(aumid.c_str(), L"chrome") || wcsstr(aumid.c_str(), L"Chrome")) return L"Chrome";
     if (wcsstr(aumid.c_str(), L"msedge") || wcsstr(aumid.c_str(), L"Edge")) return L"Edge";
     if (wcsstr(aumid.c_str(), L"firefox") || wcsstr(aumid.c_str(), L"Firefox")) return L"Firefox";
-    if (wcsstr(aumid.c_str(), L"Yandex") || wcsstr(aumid.c_str(), L"yandex")) return L"Яндекс";
+    if (wcsstr(aumid.c_str(), L"Yandex") || wcsstr(aumid.c_str(), L"yandex")) return LText(L"Yandex", L"Яндекс");
     if (wcsstr(aumid.c_str(), L"Telegram") || wcsstr(aumid.c_str(), L"telegram")) return L"Telegram";
     if (wcsstr(aumid.c_str(), L"vlc") || wcsstr(aumid.c_str(), L"VLC")) return L"VLC";
     if (wcsstr(aumid.c_str(), L"Music") || wcsstr(aumid.c_str(), L"YouTube")) return L"YouTube Music";
@@ -2592,7 +2728,12 @@ void FetchCoverArtFallback(const std::wstring& rawTitle, const std::wstring& raw
                 if (slash != std::string::npos) {
                     std::wstring host = Utf8ToWide(artUrl.substr(prefix.size(), slash - prefix.size()));
                     std::wstring path = Utf8ToWide(artUrl.substr(slash));
-                    std::string imgStr = HttpGetUtf8(host.c_str(), path.c_str());
+                    static constexpr wchar_t kMzSuffix[] = L".mzstatic.com";
+                    constexpr size_t kMzLen = ARRAYSIZE(kMzSuffix) - 1;
+                    bool hostAllowed = host.size() > kMzLen &&
+                        _wcsicmp(host.c_str() + host.size() - kMzLen, kMzSuffix) == 0 &&
+                        host.find_first_of(L"@?#\\ \t\r\n") == std::wstring::npos;
+                    std::string imgStr = hostAllowed ? HttpGetUtf8(host.c_str(), path.c_str()) : std::string();
                     if (!imgStr.empty()) {
                         std::vector<BYTE> encoded(imgStr.begin(), imgStr.end());
                         int decW = 0, decH = 0;
@@ -2871,9 +3012,12 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                         if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_MEDIA_UPDATED, 1, 0);
 
                         if (cfg.enableLyrics && !title.empty()) {
-                            EnqueueBgTask([title, artist, durSec]() {
+                            if (!EnqueueBgTask([title, artist, durSec]() {
                                 FetchLyricsForTrack(title, artist, durSec);
-                            });
+                            }, BgTaskSlot::Lyrics)) {
+                                std::lock_guard<std::mutex> lock(g_mediaMutex);
+                                g_media.lyricsLoading = false;
+                            }
                         }
                     } else {
                         if (stateChanged) {
@@ -2903,13 +3047,14 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                             if (durJustArrived && cfg.enableLyrics && !title.empty()) {
                                 EnqueueBgTask([title, artist, durSec]() {
                                     FetchLyricsForTrack(title, artist, durSec);
-                                });
+                                }, BgTaskSlot::Lyrics);
                             }
                         }
 
-                        // Continuously re-check SMTC thumbnail for delayed Chrome/YouTube cover art!
-                        bool wantThumbRecheck = (!hasRealSmtcArt && (nowTick - lastThumbCheckTick >= 400)) ||
-                                                (hasRealSmtcArt && (nowTick - trackStartTick < 8000) && (nowTick - lastThumbCheckTick >= 1000));
+                        // Re-check SMTC thumbnail for delayed Chrome/YouTube cover art (bounded to first 8s of track!)
+                        bool wantThumbRecheck = (nowTick - trackStartTick < 8000) &&
+                                                ((!hasRealSmtcArt && (nowTick - lastThumbCheckTick >= 450)) ||
+                                                 (hasRealSmtcArt && (nowTick - lastThumbCheckTick >= 1000)));
                         if (wantThumbRecheck && props && props.Thumbnail()) {
                             lastThumbCheckTick = nowTick;
                             std::vector<BYTE> encoded;
@@ -2944,7 +3089,7 @@ DWORD WINAPI MediaMonitorThreadProc(LPVOID) {
                             webArtFallbackStarted = true;
                             EnqueueBgTask([title, artist]() {
                                 FetchCoverArtFallback(title, artist);
-                            });
+                            }, BgTaskSlot::CoverArt);
                         }
                     }
                 } else {
@@ -3597,7 +3742,9 @@ bool FetchWeatherYandex(double lat, double lon, const std::wstring& city, const 
 }
 
 bool FetchWeatherWttr(double lat, double lon, const std::wstring& city, WeatherSnapshot& ws) {
-    std::wstring path = L"/" + Utf8ToWide(FormatCoordDot(lat)) + L"," + Utf8ToWide(FormatCoordDot(lon)) + L"?format=j1&lang=ru";
+    bool isRu = IsRussianUi();
+    std::wstring path = L"/" + Utf8ToWide(FormatCoordDot(lat)) + L"," + Utf8ToWide(FormatCoordDot(lon)) +
+                        (isRu ? L"?format=j1&lang=ru" : L"?format=j1");
     std::string resp = HttpGetUtf8(L"wttr.in", path.c_str());
     if (resp.empty()) return false;
     size_t curPos = resp.find("\"current_condition\"");
@@ -3623,11 +3770,11 @@ bool FetchWeatherWttr(double lat, double lon, const std::wstring& city, WeatherS
     if (JsonExtractDouble(resp, "visibility", vis, curPos) && vis >= 0.0) ws.visibilityKm = vis;
     if (JsonExtractDouble(resp, "cloudcover", cld, curPos) && cld >= 0.0) ws.cloudCover = static_cast<int>(round(cld));
 
-    size_t ruPos = resp.find("\"lang_ru\"", curPos);
+    size_t descPos = resp.find(isRu ? "\"lang_ru\"" : "\"weatherDesc\"", curPos);
     size_t wPos = resp.find("\"weather\"", curPos);
-    if (ruPos != std::string::npos && (wPos == std::string::npos || ruPos < wPos)) {
-        std::string ruDesc = JsonExtractString(resp, "value", ruPos);
-        if (!ruDesc.empty()) ws.condition = Utf8ToWide(ruDesc);
+    if (descPos != std::string::npos && (wPos == std::string::npos || descPos < wPos)) {
+        std::string descVal = JsonExtractString(resp, "value", descPos);
+        if (!descVal.empty()) ws.condition = Utf8ToWide(descVal);
     }
     if (ws.condition.empty()) ws.condition = WmoCodeToRussian(ws.wmoCode);
 
@@ -3752,6 +3899,7 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
             lastProviderInt = static_cast<int>(activeProv);
             lastYandexKey = cfg.yandexWeatherApiKey;
 
+            bool cityLookupFailed = false;
             if (!geoDone) {
                 if (!effectiveCity.empty()) {
                     std::wstring gPath = std::wstring(L"/v1/search?name=") + UrlEncodeWide(effectiveCity) +
@@ -3768,8 +3916,9 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
                             geoDone = true;
                         }
                     }
-                }
-                if (!geoDone) {
+                    // Never fall back to IP geolocation when an explicit city was configured
+                    if (!geoDone) cityLookupFailed = true;
+                } else {
                     std::string geoJson = HttpGetUtf8(L"get.geojs.io", L"/v1/ip/geo.json");
                     if (!geoJson.empty()) {
                         double glat = 0, glon = 0;
@@ -3787,7 +3936,10 @@ DWORD WINAPI WeatherThreadProc(LPVOID) {
             WeatherSnapshot ws;
             std::wstring errMsg;
             bool ok = false;
-            if (activeProv == WeatherProvider::Yandex) {
+            if (cityLookupFailed) {
+                errMsg = std::wstring(LText(L"City not found: ", L"Город не найден: ")) + effectiveCity +
+                         LText(L"\nCheck the city name or select another city", L"\nПроверьте название или выберите другой город");
+            } else if (activeProv == WeatherProvider::Yandex) {
                 ok = FetchWeatherYandex(lat, lon, city, cfg.yandexWeatherApiKey, ws, errMsg);
             } else if (activeProv == WeatherProvider::Wttr) {
                 ok = FetchWeatherWttr(lat, lon, city, ws);
@@ -4743,8 +4895,9 @@ static bool ResolveAppIconPbgra(const std::wstring& appName, HWND toastHwnd, IUI
         }
     }
 
-    if (ok && !key.empty() && s_rawIconCache.size() < 48) {
-        s_rawIconCache[key] = { outPx, outW, outH };
+    if (!key.empty() && s_rawIconCache.size() < 64) {
+        if (ok) s_rawIconCache[key] = { outPx, outW, outH };
+        else s_rawIconCache[key] = { {}, 0, 0 };
     }
     return ok;
 }
@@ -4756,7 +4909,7 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
                      kIID_IUIAutomation, reinterpret_cast<void**>(uia.Put()));
 
     std::wstring lastSig;
-    DWORD lastSigTick = 0;
+    DWORD noToastSinceTick = 0;
 
     while (!g_stopRequested.load()) {
         ModSettings cfg = GetSettingsSnapshot();
@@ -4768,6 +4921,7 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
         ToastEnumCtx ctx;
         EnumWindows(EnumToastWindowProc, reinterpret_cast<LPARAM>(&ctx));
         if (ctx.found) {
+            noToastSinceTick = 0;
             ComPtr<IUIAutomationElement> root;
             if (SUCCEEDED(uia->ElementFromHandle(ctx.found, root.Put())) && root) {
                 VARIANT vt;
@@ -4817,10 +4971,8 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
                             if (bdy.size() > 110) bdy.resize(110);
 
                             std::wstring sig = app + L"|" + ttl + L"|" + bdy;
-                            DWORD now = GetTickCount();
-                            if (sig != lastSig || (now - lastSigTick > 7000)) {
+                            if (sig != lastSig) {
                                 lastSig = sig;
-                                lastSigTick = now;
                                 std::vector<BYTE> icPx;
                                 int icW = 0, icH = 0;
                                 ResolveAppIconPbgra(app, ctx.found, uia.Get(), root.Get(), icPx, icW, icH);
@@ -4832,54 +4984,18 @@ DWORD WINAPI NotificationMonitorThreadProc(LPVOID) {
                                 if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_APP_NOTIFICATION, 0, 0);
                             }
 
-                            // Optional: hide Windows corner toast banner (off by default; configurable in Windhawk settings)
+                            // Optional: hide Windows corner toast banner without ever invoking app action buttons
                             if (g_hideWinToasts.load()) {
                                 ShowWindowAsync(ctx.found, SW_HIDE);
-                                // Also try official UIA Dismiss/Close button if window remains visible
-                                if (WaitStopMs(20)) break;
-                                if (IsWindowVisible(ctx.found)) {
-                                    VARIANT vtBtn;
-                                    VariantInit(&vtBtn);
-                                    vtBtn.vt = VT_I4;
-                                    vtBtn.lVal = UIA_ButtonControlTypeId;
-                                    ComPtr<IUIAutomationCondition> btnCond;
-                                    if (SUCCEEDED(uia->CreatePropertyCondition(UIA_ControlTypePropertyId, vtBtn, btnCond.Put())) && btnCond) {
-                                        ComPtr<IUIAutomationElementArray> btns;
-                                        if (SUCCEEDED(root->FindAll(TreeScope_Subtree, btnCond.Get(), btns.Put())) && btns) {
-                                            int bLen = 0;
-                                            btns->get_Length(&bLen);
-                                            for (int bi = 0; bi < bLen; ++bi) {
-                                                ComPtr<IUIAutomationElement> bEl;
-                                                if (FAILED(btns->GetElement(bi, bEl.Put())) || !bEl) continue;
-                                                BSTR bn = nullptr;
-                                                if (SUCCEEDED(bEl->get_CurrentName(&bn)) && bn) {
-                                                    std::wstring bs(bn);
-                                                    SysFreeString(bn);
-                                                    bool isDismiss =
-                                                        bs.find(L"Закрыть") != std::wstring::npos ||
-                                                        bs.find(L"Отклонить") != std::wstring::npos ||
-                                                        bs.find(L"Close") != std::wstring::npos ||
-                                                        bs.find(L"Dismiss") != std::wstring::npos;
-                                                    if (isDismiss) {
-                                                        ComPtr<IUnknown> patUnk;
-                                                        if (SUCCEEDED(bEl->GetCurrentPattern(UIA_InvokePatternId, patUnk.Put())) && patUnk) {
-                                                            ComPtr<IUIAutomationInvokePattern> inv;
-                                                            if (SUCCEEDED(patUnk->QueryInterface(kIID_IUIAutomationInvokePattern, reinterpret_cast<void**>(inv.Put()))) && inv) {
-                                                                inv->Invoke();
-                                                                break;
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
+        } else if (!lastSig.empty()) {
+            DWORD now = GetTickCount();
+            if (noToastSinceTick == 0) noToastSinceTick = now;
+            else if (now - noToastSinceTick > 1500) lastSig.clear();
         }
 
         WaitStopMs(g_hideWinToasts.load() ? 250 : 500);
@@ -4919,7 +5035,19 @@ static VeilBridgeConfig ReadVeilBridgeFile() {
             cfg.found = true;
             cfg.running = JsonExtractBool(json, "running", false);
             std::string hStr = JsonExtractString(json, "host");
-            if (!hStr.empty()) cfg.host = Utf8ToWide(hStr);
+            if (!hStr.empty()) {
+                std::wstring candidate = Utf8ToWide(hStr);
+                bool isLoopback = (_wcsicmp(candidate.c_str(), L"127.0.0.1") == 0 ||
+                                   _wcsicmp(candidate.c_str(), L"localhost") == 0 ||
+                                   _wcsicmp(candidate.c_str(), L"::1") == 0);
+                if (isLoopback) {
+                    cfg.host = std::move(candidate);
+                } else {
+                    // Reject non-loopback hosts so X-Veil-Token is never sent over plain HTTP off-box
+                    cfg.host = L"127.0.0.1";
+                    cfg.running = false;
+                }
+            }
             double pVal = 41957.0;
             if (JsonExtractDouble(json, "port", pVal) && pVal >= 1.0 && pVal <= 65535.0) {
                 cfg.port = static_cast<INTERNET_PORT>(static_cast<int>(pVal));
@@ -5490,8 +5618,7 @@ std::wstring SanitizePlainText(const std::wstring& raw, int* removedCount = null
     return out;
 }
 
-DWORD WINAPI PasteCtrlVThreadProc(LPVOID) {
-    if (WaitStopMs(75)) return 0;
+static void SendCtrlVPasteInput() {
     INPUT inputs[4] = {};
     inputs[0].type = INPUT_KEYBOARD;
     inputs[0].ki.wVk = VK_CONTROL;
@@ -5504,7 +5631,6 @@ DWORD WINAPI PasteCtrlVThreadProc(LPVOID) {
     inputs[3].ki.wVk = VK_CONTROL;
     inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(4, inputs, sizeof(INPUT));
-    return 0;
 }
 
 // Compact pure-C++ QR Code Generator (Byte mode, ECC Level L, Versions 1..6 up to 134 UTF-8 bytes)
@@ -5909,15 +6035,23 @@ bool SavePbgraToPngFile(const std::vector<BYTE>& pbgra, int w, int h, const std:
     return SUCCEEDED(enc->Commit());
 }
 
-bool SavePbgraToDesktopPng(const std::vector<BYTE>& pbgra, int w, int h, std::wstring& outSavedPath) {
+bool SavePbgraToDesktopPng(const std::vector<BYTE>& pbgra, int w, int h, std::wstring& outSavedPath,
+                           const wchar_t* prefix = L"Screenshot") {
     std::wstring deskDir = GetKnownFolderPathSafe(kFolderIdDesktop, L"%USERPROFILE%\\Desktop");
     if (deskDir.empty()) return false;
     SYSTEMTIME st = {};
     GetLocalTime(&st);
-    wchar_t nameBuf[64] = {};
-    swprintf_s(nameBuf, L"\\Screenshot_%04u%02u%02u_%02u%02u%02u.png",
-               st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-    outSavedPath = deskDir + nameBuf;
+    wchar_t baseBuf[96] = {};
+    _snwprintf_s(baseBuf, _TRUNCATE, L"\\%s_%04u%02u%02u_%02u%02u%02u",
+                 prefix ? prefix : L"Screenshot",
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    std::wstring candidate = deskDir + baseBuf + L".png";
+    for (int suffix = 1; suffix <= 99 && GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES; ++suffix) {
+        wchar_t sBuf[16] = {};
+        swprintf_s(sBuf, L"_%d.png", suffix);
+        candidate = deskDir + baseBuf + sBuf;
+    }
+    outSavedPath = candidate;
     return SavePbgraToPngFile(pbgra, w, h, outSavedPath);
 }
 
@@ -6143,9 +6277,12 @@ private:
 
     // Physics & Rendering
     static bool IsSpringMoving(const Spring& s);
-    bool NeedsAnimationFrame() const;
+    bool IsIslandCompletelyHidden() const;
+    DWORD GetDesiredFrameIntervalMs() const;
     ID2D1SolidColorBrush* GetSolidBrush(const D2D1_COLOR_F& col);
     ID2D1SolidColorBrush* GetSolidBrush2(const D2D1_COLOR_F& col);
+    ID2D1LinearGradientBrush* GetLinearGradBrush2(const D2D1_COLOR_F& c0, const D2D1_COLOR_F& c1,
+                                                  D2D1_POINT_2F startPt, D2D1_POINT_2F endPt);
     IDWriteTextLayout* GetCachedTextLayout(const wchar_t* text, IDWriteTextFormat* fmt, float w, float h,
                                            DWRITE_TEXT_ALIGNMENT hAlign, bool wrap);
     void UpdatePhysics(float dt);
@@ -6224,7 +6361,9 @@ private:
                          float progress01, float alpha);
 
     // Win32 / D2D
+    static constexpr UINT_PTR kTimerPastePlain = 1;
     HWND m_hwnd = nullptr;
+    HWND m_pasteTargetHwnd = nullptr;
     HDC m_memDC = nullptr;
     HBITMAP m_dibBitmap = nullptr;
     HBITMAP m_oldBitmap = nullptr;
@@ -6235,8 +6374,30 @@ private:
 
     ComPtr<ID2D1Factory> m_d2dFactory;
     ComPtr<ID2D1DCRenderTarget> m_rt;
-    ComPtr<ID2D1SolidColorBrush> m_solidBrush;
-    ComPtr<ID2D1SolidColorBrush> m_solidBrush2;
+    ComPtr<ID2D1SolidColorBrush> m_solidBrushPool[8];
+    int m_solidBrushNext = 0;
+    ComPtr<ID2D1RoundedRectangleGeometry> m_cachedClipGeo;
+    D2D1_RECT_F m_cachedClipRect = {};
+    float m_cachedClipR = -1.0f;
+    ComPtr<ID2D1RoundedRectangleGeometry> m_artClipGeo;
+    D2D1_RECT_F m_artClipRect = {};
+    float m_artClipR = -1.0f;
+    struct LinGrad2Entry {
+        D2D1_COLOR_F c0 = {}, c1 = {};
+        ComPtr<ID2D1LinearGradientBrush> brush;
+    };
+    std::vector<LinGrad2Entry> m_linGrad2Cache;
+    ComPtr<ID2D1LinearGradientBrush> m_pillBodyBrush;
+    D2D1_COLOR_F m_pillBodyC0 = {}, m_pillBodyC1 = {}, m_pillBodyC2 = {};
+    ComPtr<ID2D1RadialGradientBrush> m_pillSpecBrush;
+    float m_pillSpecA = -1.0f;
+    ComPtr<ID2D1LinearGradientBrush> m_pillRimBrush;
+    D2D1_COLOR_F m_pillRimC0 = {}, m_pillRimC1 = {}, m_pillRimC2 = {};
+    ComPtr<ID2D1RadialGradientBrush> m_auraBrush;
+    D2D1_COLOR_F m_auraC0 = {}, m_auraC1 = {};
+    ComPtr<ID2D1LinearGradientBrush> m_karaokeBrush;
+    D2D1_COLOR_F m_karaokeC0 = {}, m_karaokeC1 = {}, m_karaokeC2 = {};
+    float m_karaokeP = -1.0f;
     ComPtr<ID2D1Layer> m_clipLayer;
     ComPtr<ID2D1Layer> m_flagClipLayer;
     ComPtr<ID2D1Layer> m_artClipLayer;
@@ -6256,6 +6417,7 @@ private:
     std::vector<TextLayoutCacheEntry> m_textLayoutCache;
     bool m_needsRepaint = true;
     bool m_deviceLost = false;
+    DWORD m_deviceLostRetryTick = 0;
 
     ComPtr<IDWriteFactory> m_dwriteFactory;
     ComPtr<IDWriteTextFormat> m_fmtTitle;
@@ -6755,8 +6917,10 @@ bool DynamicIslandApp::InitD2DResources() {
     m_rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     m_rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     D2D1_COLOR_F white = MakeColor(1.0f, 1.0f, 1.0f, 1.0f);
-    m_rt->CreateSolidColorBrush(&white, nullptr, m_solidBrush.Put());
-    m_rt->CreateSolidColorBrush(&white, nullptr, m_solidBrush2.Put());
+    for (int i = 0; i < 8; ++i) {
+        m_rt->CreateSolidColorBrush(&white, nullptr, m_solidBrushPool[i].Put());
+    }
+    m_solidBrushNext = 0;
     m_rt->CreateLayer(nullptr, m_clipLayer.Put());
     m_rt->CreateLayer(nullptr, m_flagClipLayer.Put());
     m_rt->CreateLayer(nullptr, m_artClipLayer.Put());
@@ -6803,7 +6967,13 @@ void DynamicIslandApp::ReleaseD2DResources() {
     m_fmtHud.Reset(); m_fmtSmall.Reset(); m_fmtSubtitle.Reset(); m_fmtTitle.Reset();
     m_dwriteFactory.Reset(); m_roundStroke.Reset();
     m_artClipLayer.Reset(); m_flagClipLayer.Reset(); m_clipLayer.Reset();
-    m_solidBrush2.Reset(); m_solidBrush.Reset();
+    m_cachedClipGeo.Reset(); m_cachedClipR = -1.0f;
+    m_artClipGeo.Reset(); m_artClipR = -1.0f;
+    m_linGrad2Cache.clear();
+    m_pillBodyBrush.Reset(); m_pillSpecBrush.Reset(); m_pillSpecA = -1.0f;
+    m_pillRimBrush.Reset(); m_auraBrush.Reset(); m_karaokeBrush.Reset(); m_karaokeP = -1.0f;
+    for (int i = 0; i < 8; ++i) m_solidBrushPool[i].Reset();
+    m_solidBrushNext = 0;
     m_rt.Reset(); m_d2dFactory.Reset();
     if (m_memDC) {
         if (m_oldBitmap) { SelectObject(m_memDC, m_oldBitmap); m_oldBitmap = nullptr; }
@@ -6882,23 +7052,25 @@ void DynamicIslandApp::ApplySettings() {
     ModSettings oldCfg = m_cfg;
     m_cfg = GetSettingsSnapshot();
 
-    // Windhawk settings always take precedence when saved — clear mirrored in-island overrides
-    bool prefsDirty = (m_prefs.topMarginOverride != -1 || m_prefs.offsetXOverride != 0 ||
-                       m_prefs.scaleOverride != 0 || m_prefs.glassOpacityOverride != 0 ||
-                       m_prefs.accentOverride != -1 || m_prefs.presetOverride != -1 ||
-                       m_prefs.volumeStepOverride != 0 || m_prefs.brightnessStepOverride != 0 ||
-                       m_prefs.weatherProviderOverride != -1 || m_prefs.hideWinToastsOverride != -1);
-    m_prefs.topMarginOverride = -1;
-    m_prefs.offsetXOverride = 0;
-    m_prefs.scaleOverride = 0;
-    m_prefs.glassOpacityOverride = 0;
-    m_prefs.accentOverride = -1;
-    m_prefs.presetOverride = -1;
-    m_prefs.volumeStepOverride = 0;
-    m_prefs.brightnessStepOverride = 0;
-    m_prefs.weatherProviderOverride = -1;
-    m_prefs.hideWinToastsOverride = -1;
-    g_weatherProviderOverride.store(-1);
+    // Only clear an in-island override when its corresponding Windhawk setting actually changed
+    bool prefsDirty = false;
+    auto clearInt = [&](int& ov, int defVal, bool changed) {
+        if (changed && ov != defVal) { ov = defVal; prefsDirty = true; }
+    };
+    clearInt(m_prefs.topMarginOverride, -1, m_cfg.topMargin != oldCfg.topMargin);
+    clearInt(m_prefs.offsetXOverride, 0, m_cfg.offsetX != oldCfg.offsetX);
+    clearInt(m_prefs.scaleOverride, 0, m_cfg.scalePercent != oldCfg.scalePercent);
+    clearInt(m_prefs.glassOpacityOverride, 0, m_cfg.glassOpacity != oldCfg.glassOpacity);
+    clearInt(m_prefs.accentOverride, -1, m_cfg.accentTheme != oldCfg.accentTheme);
+    clearInt(m_prefs.presetOverride, -1, m_cfg.animPreset != oldCfg.animPreset);
+    clearInt(m_prefs.volumeStepOverride, 0, m_cfg.volumeScrollStep != oldCfg.volumeScrollStep);
+    clearInt(m_prefs.brightnessStepOverride, 0, m_cfg.brightnessScrollStep != oldCfg.brightnessScrollStep);
+    if (m_cfg.weatherProvider != oldCfg.weatherProvider && m_prefs.weatherProviderOverride != -1) {
+        m_prefs.weatherProviderOverride = -1;
+        g_weatherProviderOverride.store(-1);
+        prefsDirty = true;
+    }
+    clearInt(m_prefs.hideWinToastsOverride, -1, m_cfg.hideWindowsToasts != oldCfg.hideWindowsToasts);
     g_hideWinToasts.store(GetEffectiveHideWinToasts());
     if (prefsDirty) SaveQuickPrefs(m_prefs);
 
@@ -6916,6 +7088,9 @@ void DynamicIslandApp::ApplySettings() {
     m_palette = GetThemePalette(GetEffectiveAccentTheme());
     ConfigureSpringsForPreset(GetEffectivePreset());
     UpdateWindowPositionAndDpi();
+    if (m_hwnd && m_prefs.alwaysOnTop) {
+        SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+    }
 }
 
 // ============================================================================
@@ -7029,7 +7204,7 @@ static std::wstring FriendlyAppNameFromPid(DWORD pid) {
     if (_wcsicmp(name.c_str(), L"chrome") == 0) return L"Chrome";
     if (_wcsicmp(name.c_str(), L"msedge") == 0) return L"Edge";
     if (_wcsicmp(name.c_str(), L"firefox") == 0) return L"Firefox";
-    if (_wcsicmp(name.c_str(), L"browser") == 0) return L"Яндекс Браузер";
+    if (_wcsicmp(name.c_str(), L"browser") == 0) return LText(L"Yandex Browser", L"Яндекс Браузер");
     if (_wcsicmp(name.c_str(), L"Discord") == 0) return L"Discord";
     if (_wcsicmp(name.c_str(), L"Telegram") == 0) return L"Telegram";
     if (_wcsicmp(name.c_str(), L"Spotify") == 0) return L"Spotify";
@@ -7216,13 +7391,14 @@ void DynamicIslandApp::SwitchDefaultAudioDevice(const std::wstring& deviceId) {
     using SetDefaultEndpointFn = HRESULT(STDMETHODCALLTYPE*)(void*, PCWSTR, ERole);
     void** vtbl = *static_cast<void***>(pPolicy);
     auto fnSetDefault = reinterpret_cast<SetDefaultEndpointFn>(vtbl[13]);
-    fnSetDefault(pPolicy, deviceId.c_str(), eConsole);
-    fnSetDefault(pPolicy, deviceId.c_str(), eMultimedia);
-    fnSetDefault(pPolicy, deviceId.c_str(), eCommunications);
+    HRESULT hr1 = fnSetDefault(pPolicy, deviceId.c_str(), eConsole);
+    HRESULT hr2 = fnSetDefault(pPolicy, deviceId.c_str(), eMultimedia);
     static_cast<IUnknown*>(pPolicy)->Release();
 
-    for (auto& d : m_audioDevices) d.isDefault = (d.id == deviceId);
-    m_shimmerPhase = 0.0f;
+    if (SUCCEEDED(hr1) || SUCCEEDED(hr2)) {
+        for (auto& d : m_audioDevices) d.isDefault = (d.id == deviceId);
+        m_shimmerPhase = 0.0f;
+    }
 }
 
 // ============================================================================
@@ -7361,15 +7537,10 @@ void DynamicIslandApp::OpenScreenshotInPaint(int idx) {
         srcPx = &baked;
     }
 
-    std::wstring tmpDir = GetModTempDir();
-    if (tmpDir.empty()) return;
-    SYSTEMTIME st = {};
-    GetLocalTime(&st);
-    wchar_t name[64];
-    swprintf_s(name, L"\\DynamicIsland_Edit_%02u%02u%02u.png", st.wHour, st.wMinute, st.wSecond);
-    std::wstring tmpFile = tmpDir + name;
-    if (SavePbgraToPngFile(*srcPx, s.w, s.h, tmpFile)) {
-        std::wstring quoted = L"\"" + tmpFile + L"\"";
+    // Save the editable copy to Desktop so Ctrl+S edits in Paint persist after mod uninit
+    std::wstring editFile;
+    if (SavePbgraToDesktopPng(*srcPx, s.w, s.h, editFile, L"Screenshot_Edit")) {
+        std::wstring quoted = L"\"" + editFile + L"\"";
         ShellExecuteW(nullptr, L"open", L"mspaint.exe", quoted.c_str(), nullptr, SW_SHOWNORMAL);
     }
 }
@@ -7446,17 +7617,19 @@ void DynamicIslandApp::HandleClipboardUpdate() {
 
     // Respect password manager / OS privacy opt-out clipboard formats!
     static const UINT kFmtExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT kFmtIgnore  = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
     static const UINT kFmtCanHist = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
-    if (kFmtExclude && IsClipboardFormatAvailable(kFmtExclude)) {
+    if ((kFmtExclude && IsClipboardFormatAvailable(kFmtExclude)) ||
+        (kFmtIgnore && IsClipboardFormatAvailable(kFmtIgnore))) {
         CloseClipboard();
         return;
     }
     if (kFmtCanHist && IsClipboardFormatAvailable(kFmtCanHist)) {
         HANDLE hFlag = GetClipboardData(kFmtCanHist);
-        if (hFlag) {
+        if (hFlag && GlobalSize(hFlag) >= sizeof(DWORD)) {
             const DWORD* pVal = static_cast<const DWORD*>(GlobalLock(hFlag));
             bool disallow = (pVal && *pVal == 0);
-            GlobalUnlock(hFlag);
+            if (pVal) GlobalUnlock(hFlag);
             if (disallow) {
                 CloseClipboard();
                 return;
@@ -7469,7 +7642,15 @@ void DynamicIslandApp::HandleClipboardUpdate() {
         HBITMAP hBmp = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
         if (hBmp) {
             BITMAP bm = {};
-            if (GetObjectW(hBmp, sizeof(bm), &bm) > 0 && bm.bmWidth > 8 && bm.bmHeight > 8 && bm.bmWidth <= 4096 && bm.bmHeight <= 4096) {
+#ifdef _WIN64
+            constexpr int kMaxShotDim = 4096;
+            constexpr size_t kMaxShotCount = 4;
+#else
+            constexpr int kMaxShotDim = 2560;
+            constexpr size_t kMaxShotCount = 2;
+#endif
+            if (GetObjectW(hBmp, sizeof(bm), &bm) > 0 && bm.bmWidth > 8 && bm.bmHeight > 8 &&
+                bm.bmWidth <= kMaxShotDim && bm.bmHeight <= kMaxShotDim) {
                 BITMAPINFO bi = {};
                 bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
                 bi.bmiHeader.biWidth = bm.bmWidth;
@@ -7478,7 +7659,13 @@ void DynamicIslandApp::HandleClipboardUpdate() {
                 bi.bmiHeader.biBitCount = 32;
                 bi.bmiHeader.biCompression = BI_RGB;
 
-                std::vector<BYTE> px(static_cast<size_t>(bm.bmWidth) * static_cast<size_t>(bm.bmHeight) * 4);
+                std::vector<BYTE> px;
+                try {
+                    px.resize(static_cast<size_t>(bm.bmWidth) * static_cast<size_t>(bm.bmHeight) * 4);
+                } catch (const std::bad_alloc&) {
+                    CloseClipboard();
+                    return;
+                }
                 HDC sdc = GetDC(nullptr);
                 int lines = sdc ? GetDIBits(sdc, hBmp, 0, static_cast<UINT>(bm.bmHeight), px.data(), &bi, DIB_RGB_COLORS) : 0;
                 if (sdc) ReleaseDC(nullptr, sdc);
@@ -7507,7 +7694,7 @@ void DynamicIslandApp::HandleClipboardUpdate() {
                     entry.pixelHash = pHash;
                     entry.timeLabel = tLbl;
                     m_shotHistory.push_front(std::move(entry));
-                    while (m_shotHistory.size() > 4) m_shotHistory.pop_back();
+                    while (m_shotHistory.size() > kMaxShotCount) m_shotHistory.pop_back();
                     m_selectedShotIdx = 0;
                     m_shotEditOps.clear();
                     m_drawingShotEdit = false;
@@ -7717,10 +7904,10 @@ void DynamicIslandApp::PasteWithoutFormatting() {
     m_shimmerPhase = 0.0f;
     SetState(IslandState::ClipboardToast, 2.2f, true);
 
-    EnqueueBgTask([]() {
-        if (WaitStopMs(75)) return;
-        PasteCtrlVThreadProc(nullptr);
-    });
+    m_pasteTargetHwnd = GetForegroundWindow();
+    if (m_hwnd && IsWindow(m_hwnd) && m_pasteTargetHwnd && m_pasteTargetHwnd != m_hwnd) {
+        SetTimer(m_hwnd, kTimerPastePlain, 75, nullptr);
+    }
 }
 
 void DynamicIslandApp::OpenQrForClipboard() {
@@ -8015,7 +8202,12 @@ static DWORD WINAPI TranslateThreadProc(LPVOID param) {
             std::wstring mmPath = L"/get?q=" + UrlEncodeWide(src) + L"&langpair=Autodetect|" + tl;
             std::string mmJson = HttpGetUtf8(L"api.mymemory.translated.net", mmPath.c_str());
             std::string mmTr = JsonExtractString(mmJson, "translatedText");
-            if (!mmTr.empty()) translated = Utf8ToWide(mmTr);
+            bool mmErr = mmTr.find("MYMEMORY WARNING") != std::string::npos ||
+                         mmTr.find("QUERY LENGTH LIMIT") != std::string::npos ||
+                         mmTr.find("INVALID LANGUAGE") != std::string::npos ||
+                         mmTr.find("PLEASE SELECT TWO DISTINCT") != std::string::npos ||
+                         mmTr.find("NO QUERY SPECIFIED") != std::string::npos;
+            if (!mmTr.empty() && !mmErr) translated = Utf8ToWide(mmTr);
         }
     }
 
@@ -8057,7 +8249,11 @@ void DynamicIslandApp::PasteClipboardIntoTranslator() {
         CloseClipboard();
     }
     txt = SanitizePlainText(txt);
-    if (txt.empty() && !m_clipHistory.empty()) txt = m_clipHistory.front();
+    if (txt.empty()) {
+        for (const auto& entry : m_clipHistory) {
+            if (entry.rfind(L"📁 ", 0) != 0) { txt = entry; break; }
+        }
+    }
     for (wchar_t& ch : txt) if (ch == L'\r' || ch == L'\n') ch = L' ';
     if (txt.size() > 360) txt.resize(360);
 
@@ -8101,7 +8297,22 @@ void DynamicIslandApp::TriggerTranslateNow() {
             }
             tl = (cyr > lat) ? L"en" : L"ru";
         } else {
-            tl = L"en";
+            wchar_t uiIso[16] = {};
+            std::wstring osLang;
+            if (GetLocaleInfoW(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                               LOCALE_SISO639LANGNAME, uiIso, ARRAYSIZE(uiIso)) > 0) {
+                osLang = uiIso;
+            }
+            int nonAscii = 0, asciiLat = 0;
+            for (wchar_t ch : s) {
+                if (ch > 127) ++nonAscii;
+                else if ((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z')) ++asciiLat;
+            }
+            if (!osLang.empty() && _wcsicmp(osLang.c_str(), L"en") != 0) {
+                tl = (nonAscii > 0 || asciiLat == 0) ? L"en" : osLang;
+            } else {
+                tl = L"en";
+            }
         }
     }
 
@@ -8109,10 +8320,12 @@ void DynamicIslandApp::TriggerTranslateNow() {
     m_trLoading = true;
     uint32_t reqSeq = m_trSeq;
     HWND targetHwnd = m_hwnd;
-    EnqueueBgTask([s, tl, reqSeq, targetHwnd]() {
+    if (!EnqueueBgTask([s, tl, reqSeq, targetHwnd]() {
         auto* ctx = new TranslateReqCtx{ s, tl, reqSeq, targetHwnd };
         TranslateThreadProc(ctx);
-    });
+    }, BgTaskSlot::Translate)) {
+        m_trLoading = false;
+    }
 }
 
 void DynamicIslandApp::CopyTranslationToClipboard() {
@@ -8148,7 +8361,7 @@ void DynamicIslandApp::PinAppFromPath(const std::wstring& rawTarget) {
     if (a == std::wstring::npos) return;
     size_t b = t.find_last_not_of(L" \"");
     t = t.substr(a, b - a + 1);
-    if (t.empty()) return;
+    if (t.empty() || t.size() > kMaxPinTargetLen) return;
 
     for (const auto& item : m_prefs.pinnedApps) {
         if (_wcsicmp(item.target.c_str(), t.c_str()) == 0) return;
@@ -8200,7 +8413,21 @@ void DynamicIslandApp::PinAppFromClipboard() {
         }
         CloseClipboard();
     }
-    if (!txt.empty()) PinAppFromPath(txt);
+    if (!txt.empty()) {
+        std::wstring cand = SanitizePlainText(txt);
+        for (wchar_t& ch : cand) if (ch == L'\r' || ch == L'\n' || ch == L'\t') ch = L' ';
+        size_t a = cand.find_first_not_of(L" \"");
+        if (a != std::wstring::npos) {
+            size_t b = cand.find_last_not_of(L" \"");
+            cand = cand.substr(a, b - a + 1);
+            bool isUrl = (cand.rfind(L"http://", 0) == 0 || cand.rfind(L"https://", 0) == 0);
+            bool exists = !isUrl && !cand.empty() && cand.size() <= kMaxPinTargetLen &&
+                          (GetFileAttributesW(cand.c_str()) != INVALID_FILE_ATTRIBUTES);
+            if ((isUrl && cand.size() <= kMaxPinTargetLen) || exists) {
+                PinAppFromPath(cand);
+            }
+        }
+    }
 }
 
 void DynamicIslandApp::OpenCalendarPopup() {
@@ -8275,10 +8502,12 @@ void DynamicIslandApp::TriggerCitySearchNow() {
     m_citySearchLoading = true;
     uint32_t reqSeq = m_citySearchSeq;
     HWND targetHwnd = m_hwnd;
-    EnqueueBgTask([q, reqSeq, targetHwnd]() {
+    if (!EnqueueBgTask([q, reqSeq, targetHwnd]() {
         auto* ctx = new CitySearchCtx{ q, reqSeq, targetHwnd };
         CitySearchThreadProc(ctx);
-    });
+    }, BgTaskSlot::CitySearch)) {
+        m_citySearchLoading = false;
+    }
 }
 
 void DynamicIslandApp::AddWeatherCity(const std::wstring& rawName) {
@@ -8372,12 +8601,15 @@ void DynamicIslandApp::HandleDeviceChange(WPARAM wp, LPARAM lp) {
     if (hdr->dbch_devicetype != DBT_DEVTYP_VOLUME) return;
 
     auto* vol = reinterpret_cast<DEV_BROADCAST_VOLUME*>(lp);
+    if ((vol->dbcv_flags & (DBTF_NET | DBTF_MEDIA)) != 0) return;
     wchar_t drive = 0;
     for (int i = 0; i < 26; ++i) if (vol->dbcv_unitmask & (1u << i)) { drive = static_cast<wchar_t>(L'A' + i); break; }
     if (!drive) return;
 
     wchar_t root[8] = { drive, L':', L'\\', L'\0' };
     if (wp == DBT_DEVICEARRIVAL) {
+        UINT dt = GetDriveTypeW(root);
+        if (dt != DRIVE_REMOVABLE && dt != DRIVE_FIXED) return;
         wchar_t lbl[64] = {};
         GetVolumeInformationW(root, lbl, 64, nullptr, nullptr, nullptr, nullptr, 0);
         std::wstring titleStr = std::wstring(lbl[0] ? lbl : LText(L"USB Drive", L"USB-диск")) + L" (" + drive + L":)";
@@ -9314,7 +9546,22 @@ void DynamicIslandApp::HandleLeftClick(float dipX, float dipY) {
                                 m_prefs.pinnedApps.erase(m_prefs.pinnedApps.begin() + idx);
                                 SaveQuickPrefs(m_prefs);
                             } else {
-                                ShellExecuteW(nullptr, L"open", m_prefs.pinnedApps[idx].target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                                std::wstring launchTarget = m_prefs.pinnedApps[idx].target;
+#ifndef _WIN64
+                                // Under 32-bit WOW64, redirect explicit System32 paths to Sysnative so 64-bit tools work
+                                wchar_t winDir[MAX_PATH] = {};
+                                if (GetSystemWindowsDirectoryW(winDir, MAX_PATH) > 0) {
+                                    std::wstring sys32 = std::wstring(winDir) + L"\\System32\\";
+                                    if (launchTarget.size() > sys32.size() &&
+                                        _wcsnicmp(launchTarget.c_str(), sys32.c_str(), sys32.size()) == 0) {
+                                        std::wstring nativePath = std::wstring(winDir) + L"\\Sysnative\\" + launchTarget.substr(sys32.size());
+                                        if (GetFileAttributesW(nativePath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                                            launchTarget = std::move(nativePath);
+                                        }
+                                    }
+                                }
+#endif
+                                ShellExecuteW(nullptr, L"open", launchTarget.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                                 SetState(IslandState::Idle, 0.0f, true);
                             }
                         } else {
@@ -10683,8 +10930,9 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
         m_fullscreenCheckTimer = 0.0f;
         bool wasHidden = m_isFullscreenHidden;
         m_isFullscreenHidden = CheckFullscreenActive();
-        if (wasHidden && !m_isFullscreenHidden && m_hwnd) {
-            SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (wasHidden && !m_isFullscreenHidden && m_hwnd && m_prefs.alwaysOnTop) {
+            SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         }
     }
 
@@ -10706,7 +10954,8 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
 
                 if (inTopCenterTrigger || m_isHovered) {
                     if (!m_topEdgePeekActive && m_hwnd) {
-                        SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                        SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
                     }
                     m_topEdgePeekActive = true;
                     m_topEdgePeekHoldTimer = 0.55f;
@@ -10726,14 +10975,6 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
     } else {
         m_topEdgePeekActive = false;
         m_topEdgePeekHoldTimer = 0.0f;
-    }
-
-    m_topmostKeepTimer += dt;
-    if (m_topmostKeepTimer >= 1.2f) {
-        m_topmostKeepTimer = 0.0f;
-        if (m_hwnd && m_prefs.alwaysOnTop && !m_isFullscreenHidden) {
-            SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        }
     }
 
     // Auto-return for transient HUDs
@@ -11111,16 +11352,45 @@ void DynamicIslandApp::UpdatePhysics(float dt) {
 // ============================================================================
 // Direct2D Cached Brushes, Layouts & Rendering Pipeline
 // ============================================================================
+static inline bool ColorNearlyEq(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b) {
+    return fabsf(a.r - b.r) < 0.002f && fabsf(a.g - b.g) < 0.002f &&
+           fabsf(a.b - b.b) < 0.002f && fabsf(a.a - b.a) < 0.002f;
+}
+
 ID2D1SolidColorBrush* DynamicIslandApp::GetSolidBrush(const D2D1_COLOR_F& col) {
-    if (!m_solidBrush) return nullptr;
-    m_solidBrush->SetColor(&col);
-    return m_solidBrush.Get();
+    ID2D1SolidColorBrush* b = m_solidBrushPool[m_solidBrushNext & 7].Get();
+    m_solidBrushNext = (m_solidBrushNext + 1) & 7;
+    if (b) b->SetColor(&col);
+    return b;
 }
 
 ID2D1SolidColorBrush* DynamicIslandApp::GetSolidBrush2(const D2D1_COLOR_F& col) {
-    if (!m_solidBrush2) return nullptr;
-    m_solidBrush2->SetColor(&col);
-    return m_solidBrush2.Get();
+    return GetSolidBrush(col);
+}
+
+ID2D1LinearGradientBrush* DynamicIslandApp::GetLinearGradBrush2(const D2D1_COLOR_F& c0, const D2D1_COLOR_F& c1,
+                                                                D2D1_POINT_2F startPt, D2D1_POINT_2F endPt) {
+    if (!m_rt) return nullptr;
+    for (auto& e : m_linGrad2Cache) {
+        if (e.brush && ColorNearlyEq(e.c0, c0) && ColorNearlyEq(e.c1, c1)) {
+            e.brush->SetStartPoint(startPt);
+            e.brush->SetEndPoint(endPt);
+            return e.brush.Get();
+        }
+    }
+    D2D1_GRADIENT_STOP stops[2] = { { 0.0f, c0 }, { 1.0f, c1 } };
+    ComPtr<ID2D1GradientStopCollection> sc;
+    if (FAILED(m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put())) || !sc) {
+        return nullptr;
+    }
+    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { startPt, endPt };
+    ComPtr<ID2D1LinearGradientBrush> b;
+    if (FAILED(m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), b.Put())) || !b) return nullptr;
+    if (m_linGrad2Cache.size() >= 16) m_linGrad2Cache.erase(m_linGrad2Cache.begin());
+    ID2D1LinearGradientBrush* raw = b.Get();
+    LinGrad2Entry entry; entry.c0 = c0; entry.c1 = c1; entry.brush = std::move(b);
+    m_linGrad2Cache.push_back(std::move(entry));
+    return raw;
 }
 
 IDWriteTextLayout* DynamicIslandApp::GetCachedTextLayout(const wchar_t* text, IDWriteTextFormat* fmt, float w, float h,
@@ -11162,8 +11432,13 @@ bool DynamicIslandApp::IsSpringMoving(const Spring& s) {
     return fabsf(s.value - s.target) > 0.0025f || fabsf(s.velocity) > 0.015f;
 }
 
-bool DynamicIslandApp::NeedsAnimationFrame() const {
-    if (m_needsRepaint || m_deviceLost) return true;
+bool DynamicIslandApp::IsIslandCompletelyHidden() const {
+    return m_isFullscreenHidden && !m_topEdgePeekActive && m_state == IslandState::Idle &&
+           m_springVisibility.value < 0.01f && !IsSpringMoving(m_springVisibility) && !IsSpringMoving(m_springY);
+}
+
+DWORD DynamicIslandApp::GetDesiredFrameIntervalMs() const {
+    if (m_needsRepaint || m_deviceLost) return 0;
     if (IsSpringMoving(m_springW) || IsSpringMoving(m_springH) ||
         IsSpringMoving(m_springR) || IsSpringMoving(m_springY) ||
         IsSpringMoving(m_springScaleX) || IsSpringMoving(m_springScaleY) ||
@@ -11178,19 +11453,26 @@ bool DynamicIslandApp::NeedsAnimationFrame() const {
         IsSpringMoving(m_springLyricScroll) || IsSpringMoving(m_springCompactSlide) ||
         IsSpringMoving(m_springSideHudVis) || IsSpringMoving(m_springMiniBarVis) ||
         IsSpringMoving(m_springMiniSlide)) {
-        return true;
+        return 0;
     }
-    if (m_shimmerPhase < 1.35f) return true;
-    if (m_colorPickerActive || m_draggingSlider != 0 || m_drawingShotEdit) return true;
-    if (m_state != IslandState::Idle && m_state != IslandState::Expanded) return true;
+    if (m_shimmerPhase < 1.35f) return 0;
+    if (m_colorPickerActive || m_draggingSlider != 0 || m_drawingShotEdit) return 0;
+    if (m_state != IslandState::Idle && m_state != IslandState::Expanded) return 0;
     if (m_sideHudTimer > 0.0f || m_copiedShotTimer > 0.0f || m_sysConfirmTimer > 0.0f ||
         m_trCopiedTimer > 0.0f || m_citySearchDebounce > 0.0f || m_trDebounce > 0.0f ||
-        m_topEdgePeekHoldTimer > 0.0f) return true;
-    if (m_cfg.enableMedia && m_mediaSnap.hasSession && m_mediaSnap.isPlaying) return true;
-    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Veil && m_veilSnap.connecting) return true;
-    if (m_state == IslandState::Expanded && (m_citySearchFocused || m_calInputFocused || m_trInputFocused || m_veilSearchFocused)) return true;
-    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Weather && m_weatherSnap.valid && m_weatherSnap.wmoCode >= 51) return true;
-    return false;
+        m_topEdgePeekHoldTimer > 0.0f) return 0;
+
+    // Never animate when completely tucked away or hidden behind fullscreen apps
+    if (IsIslandCompletelyHidden()) return INFINITE;
+
+    // Cap steady playback / spinner / rain / caret redraws so GPU/CPU stay low!
+    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Veil && m_veilSnap.connecting) return 33;
+    if (m_cfg.enableMedia && m_mediaSnap.hasSession && m_mediaSnap.isPlaying) {
+        if (m_state == IslandState::Idle || m_activeTab == ExpandedTab::Media || m_miniBarVisible) return 33;
+    }
+    if (m_state == IslandState::Expanded && m_activeTab == ExpandedTab::Weather && m_weatherSnap.valid && m_weatherSnap.wmoCode >= 51) return 50;
+    if (m_state == IslandState::Expanded && (m_citySearchFocused || m_calInputFocused || m_trInputFocused || m_veilSearchFocused)) return 450;
+    return INFINITE;
 }
 
 void DynamicIslandApp::RenderFrame() {
@@ -11277,13 +11559,22 @@ void DynamicIslandApp::RenderFrame() {
 
         float cAlpha = ClampF(m_springContentAlpha.value, 0.0f, 1.0f) * SmoothStep(0.28f, 0.88f, vis);
         if (cAlpha > 0.01f) {
-            D2D1_ROUNDED_RECT clipRR = { m_pillRect, pillR, pillR };
-            ComPtr<ID2D1RoundedRectangleGeometry> cg;
-            m_d2dFactory->CreateRoundedRectangleGeometry(&clipRR, cg.Put());
-            if (cg && m_clipLayer) {
+            bool clipChanged = !m_cachedClipGeo ||
+                               fabsf(m_cachedClipRect.left - m_pillRect.left) > 0.05f ||
+                               fabsf(m_cachedClipRect.top - m_pillRect.top) > 0.05f ||
+                               fabsf(m_cachedClipRect.right - m_pillRect.right) > 0.05f ||
+                               fabsf(m_cachedClipRect.bottom - m_pillRect.bottom) > 0.05f ||
+                               fabsf(m_cachedClipR - pillR) > 0.05f;
+            if (clipChanged) {
+                D2D1_ROUNDED_RECT clipRR = { m_pillRect, pillR, pillR };
+                m_d2dFactory->CreateRoundedRectangleGeometry(&clipRR, m_cachedClipGeo.Put());
+                m_cachedClipRect = m_pillRect;
+                m_cachedClipR = pillR;
+            }
+            if (m_cachedClipGeo && m_clipLayer) {
                 D2D1_LAYER_PARAMETERS lp = {};
                 lp.contentBounds = { -1e6f, -1e6f, 1e6f, 1e6f };
-                lp.geometricMask = cg.Get();
+                lp.geometricMask = m_cachedClipGeo.Get();
                 lp.maskAntialiasMode = D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
                 lp.maskTransform = MatrixIdentity();
                 lp.opacity = 1.0f;
@@ -11358,20 +11649,23 @@ void DynamicIslandApp::DrawAmbientAura(const D2D1_RECT_F& pillRect, float alphaM
     float rx = (pillRect.right - pillRect.left) * 0.55f + 18.0f;
     float ry = (pillRect.bottom - pillRect.top) * 0.58f + 12.0f;
 
-    D2D1_GRADIENT_STOP stops[3] = {
-        { 0.0f, WithAlpha(m_currAccentA, 0.17f * auraS * breathe) },
-        { 0.55f, WithAlpha(m_currAccentB, 0.06f * auraS * breathe) },
-        { 1.0f, WithAlpha(m_currAccentB, 0.0f) }
-    };
-    ComPtr<ID2D1GradientStopCollection> sc;
-    m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (!sc) return;
-    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES rg = { { cx, cy }, { 0.0f, 0.0f }, rx, ry };
-    ComPtr<ID2D1RadialGradientBrush> ab;
-    m_rt->CreateRadialGradientBrush(&rg, nullptr, sc.Get(), ab.Put());
-    if (!ab) return;
+    D2D1_COLOR_F c0 = WithAlpha(m_currAccentA, 0.17f * auraS * breathe);
+    D2D1_COLOR_F c1 = WithAlpha(m_currAccentB, 0.06f * auraS * breathe);
+    if (!m_auraBrush || !ColorNearlyEq(c0, m_auraC0) || !ColorNearlyEq(c1, m_auraC1)) {
+        D2D1_GRADIENT_STOP stops[3] = { { 0.0f, c0 }, { 0.55f, c1 }, { 1.0f, WithAlpha(m_currAccentB, 0.0f) } };
+        ComPtr<ID2D1GradientStopCollection> sc;
+        m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
+        if (!sc) return;
+        D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES rg = { { cx, cy }, { 0.0f, 0.0f }, rx, ry };
+        m_rt->CreateRadialGradientBrush(&rg, nullptr, sc.Get(), m_auraBrush.Put());
+        m_auraC0 = c0; m_auraC1 = c1;
+    }
+    if (!m_auraBrush) return;
+    m_auraBrush->SetCenter({ cx, cy });
+    m_auraBrush->SetRadiusX(rx);
+    m_auraBrush->SetRadiusY(ry);
     D2D1_ELLIPSE el = { { cx, cy }, rx, ry };
-    m_rt->FillEllipse(&el, ab.Get());
+    m_rt->FillEllipse(&el, m_auraBrush.Get());
 }
 
 void DynamicIslandApp::DrawLiquidBridge(float mx, float sx, float cy, float r1, float r2, float stretchT,
@@ -11408,36 +11702,47 @@ void DynamicIslandApp::DrawPillBody(const D2D1_RECT_F& rect, float radius, float
     float lt = ClampF(m_springTheme.value, 0.0f, 1.0f);
     D2D1_ROUNDED_RECT rr = { rect, radius, radius };
 
-    // 1. Smoothly crossfading Dark (Pure Black) <-> Light (Frosted Pearl White) body
+    // 1. Smoothly crossfading Dark (Pure Black) <-> Light (Frosted Pearl White) body (cached brush!)
     {
         D2D1_COLOR_F topC = LerpColor(MakeColor(0.022f, 0.022f, 0.026f, bgA), MakeColor(0.99f, 0.99f, 1.00f, bgA), lt);
         D2D1_COLOR_F midC = LerpColor(MakeColor(0.000f, 0.000f, 0.000f, bgA), MakeColor(0.94f, 0.95f, 0.97f, bgA), lt);
         D2D1_COLOR_F botC = LerpColor(MakeColor(0.008f, 0.008f, 0.010f, bgA), MakeColor(0.96f, 0.97f, 0.99f, bgA), lt);
-        D2D1_GRADIENT_STOP stops[3] = { { 0.0f, topC }, { 0.40f, midC }, { 1.0f, botC } };
-        ComPtr<ID2D1GradientStopCollection> sc;
-        m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { rect.left, rect.top }, { rect.left, rect.bottom } };
-            ComPtr<ID2D1LinearGradientBrush> b;
-            m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        if (!m_pillBodyBrush || !ColorNearlyEq(topC, m_pillBodyC0) || !ColorNearlyEq(midC, m_pillBodyC1) || !ColorNearlyEq(botC, m_pillBodyC2)) {
+            D2D1_GRADIENT_STOP stops[3] = { { 0.0f, topC }, { 0.40f, midC }, { 1.0f, botC } };
+            ComPtr<ID2D1GradientStopCollection> sc;
+            m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
+            if (sc) {
+                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { rect.left, rect.top }, { rect.left, rect.bottom } };
+                m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), m_pillBodyBrush.Put());
+                m_pillBodyC0 = topC; m_pillBodyC1 = midC; m_pillBodyC2 = botC;
+            }
+        }
+        if (m_pillBodyBrush) {
+            m_pillBodyBrush->SetStartPoint({ rect.left, rect.top });
+            m_pillBodyBrush->SetEndPoint({ rect.left, rect.bottom });
+            m_rt->FillRoundedRectangle(&rr, m_pillBodyBrush.Get());
         }
     }
 
-    // 2. Delicate top specular reflection (dark theme only)
+    // 2. Delicate top specular reflection (dark theme only, cached brush!)
     if (withSpecular && rimMul > 0.01f && lt < 0.95f) {
         float cx = (rect.left + rect.right) * 0.5f, w = rect.right - rect.left, h = rect.bottom - rect.top;
-        D2D1_GRADIENT_STOP stops[2] = {
-            { 0.0f, MakeColor(1, 1, 1, 0.026f * rimMul * (1.0f - lt)) },
-            { 1.0f, MakeColor(1, 1, 1, 0.0f) }
-        };
-        ComPtr<ID2D1GradientStopCollection> sc;
-        m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES rg = { { cx, rect.top - h * 0.15f }, { 0, 0 }, w * 0.55f, h * 0.65f };
-            ComPtr<ID2D1RadialGradientBrush> gb;
-            m_rt->CreateRadialGradientBrush(&rg, nullptr, sc.Get(), gb.Put());
-            if (gb) m_rt->FillRoundedRectangle(&rr, gb.Get());
+        float specA = 0.026f * rimMul * (1.0f - lt);
+        if (!m_pillSpecBrush || fabsf(specA - m_pillSpecA) > 0.001f) {
+            D2D1_GRADIENT_STOP stops[2] = { { 0.0f, MakeColor(1, 1, 1, specA) }, { 1.0f, MakeColor(1, 1, 1, 0.0f) } };
+            ComPtr<ID2D1GradientStopCollection> sc;
+            m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
+            if (sc) {
+                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES rg = { { cx, rect.top - h * 0.15f }, { 0, 0 }, w * 0.55f, h * 0.65f };
+                m_rt->CreateRadialGradientBrush(&rg, nullptr, sc.Get(), m_pillSpecBrush.Put());
+                m_pillSpecA = specA;
+            }
+        }
+        if (m_pillSpecBrush) {
+            m_pillSpecBrush->SetCenter({ cx, rect.top - h * 0.15f });
+            m_pillSpecBrush->SetRadiusX(w * 0.55f);
+            m_pillSpecBrush->SetRadiusY(h * 0.65f);
+            m_rt->FillRoundedRectangle(&rr, m_pillSpecBrush.Get());
         }
     }
 
@@ -11461,7 +11766,7 @@ void DynamicIslandApp::DrawPillBody(const D2D1_RECT_F& rect, float radius, float
         }
     }
 
-    // 4. Crisp 1px Rim (subtle white on Dark, cool hairline border on Light)
+    // 4. Crisp 1px Rim (cached brush!)
     if (rimMul > 0.01f) {
         D2D1_ROUNDED_RECT rimRR = {
             { rect.left + 0.5f, rect.top + 0.5f, rect.right - 0.5f, rect.bottom - 0.5f },
@@ -11470,14 +11775,20 @@ void DynamicIslandApp::DrawPillBody(const D2D1_RECT_F& rect, float radius, float
         D2D1_COLOR_F rTop = LerpColor(MakeColor(1, 1, 1, ClampF(0.22f * rimMul, 0, 0.6f)), MakeColor(0.08f, 0.12f, 0.22f, ClampF(0.14f * rimMul, 0, 0.35f)), lt);
         D2D1_COLOR_F rMid = LerpColor(MakeColor(1, 1, 1, ClampF(0.07f * rimMul, 0, 0.25f)), MakeColor(0.08f, 0.12f, 0.22f, ClampF(0.12f * rimMul, 0, 0.30f)), lt);
         D2D1_COLOR_F rBot = LerpColor(MakeColor(1, 1, 1, ClampF(0.12f * rimMul, 0, 0.35f)), MakeColor(0.08f, 0.12f, 0.22f, ClampF(0.18f * rimMul, 0, 0.40f)), lt);
-        D2D1_GRADIENT_STOP stops[3] = { { 0.0f, rTop }, { 0.5f, rMid }, { 1.0f, rBot } };
-        ComPtr<ID2D1GradientStopCollection> sc;
-        m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { rect.left, rect.top }, { rect.left, rect.bottom } };
-            ComPtr<ID2D1LinearGradientBrush> rb;
-            m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), rb.Put());
-            if (rb) m_rt->DrawRoundedRectangle(&rimRR, rb.Get(), 1.0f, nullptr);
+        if (!m_pillRimBrush || !ColorNearlyEq(rTop, m_pillRimC0) || !ColorNearlyEq(rMid, m_pillRimC1) || !ColorNearlyEq(rBot, m_pillRimC2)) {
+            D2D1_GRADIENT_STOP stops[3] = { { 0.0f, rTop }, { 0.5f, rMid }, { 1.0f, rBot } };
+            ComPtr<ID2D1GradientStopCollection> sc;
+            m_rt->CreateGradientStopCollection(stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
+            if (sc) {
+                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { rect.left, rect.top }, { rect.left, rect.bottom } };
+                m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), m_pillRimBrush.Put());
+                m_pillRimC0 = rTop; m_pillRimC1 = rMid; m_pillRimC2 = rBot;
+            }
+        }
+        if (m_pillRimBrush) {
+            m_pillRimBrush->SetStartPoint({ rect.left, rect.top });
+            m_pillRimBrush->SetEndPoint({ rect.left, rect.bottom });
+            m_rt->DrawRoundedRectangle(&rimRR, m_pillRimBrush.Get(), 1.0f, nullptr);
         }
     }
 }
@@ -11644,8 +11955,6 @@ void DynamicIslandApp::DrawRestingContent(const D2D1_RECT_F& pillRect, float alp
     }
 
     D2D1_COLOR_F divCol = SurfaceFill(0.18f, 0.16f, alpha);
-    ComPtr<ID2D1SolidColorBrush> db;
-    m_rt->CreateSolidColorBrush(&divCol, nullptr, db.Put());
 
     float curX = pillRect.left + padL;
     for (size_t i = 0; i < items.size(); ++i) {
@@ -11660,8 +11969,10 @@ void DynamicIslandApp::DrawRestingContent(const D2D1_RECT_F& pillRect, float alp
         }
         DrawTextAligned(items[i].text.c_str(), fmt, { curX + 2.0f, pillRect.top, curX + w - 2.0f, pillRect.bottom }, col, DWRITE_TEXT_ALIGNMENT_CENTER);
         curX += w;
-        if (i + 1 < items.size() && db) {
-            m_rt->DrawLine({ curX, cy - 6.5f }, { curX, cy + 6.5f }, db.Get(), 1.0f, m_roundStroke.Get());
+        if (i + 1 < items.size()) {
+            if (auto* db = GetSolidBrush(divCol)) {
+                m_rt->DrawLine({ curX, cy - 6.5f }, { curX, cy + 6.5f }, db, 1.0f, m_roundStroke.Get());
+            }
         }
     }
 }
@@ -11674,19 +11985,19 @@ void DynamicIslandApp::DrawSatelliteContent(const D2D1_RECT_F& satRect, float al
     if (m_micActive || m_camActive) {
         if (m_camActive && !m_micActive) {
             D2D1_COLOR_F g = MakeColor(0.18f, 0.90f, 0.48f, 0.26f * pulse * alpha);
-            ComPtr<ID2D1SolidColorBrush> gb; m_rt->CreateSolidColorBrush(&g, nullptr, gb.Put());
-            if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.0f, 11.0f }; m_rt->FillEllipse(&el, gb.Get()); }
+            ID2D1SolidColorBrush* gb = GetSolidBrush(g);
+            if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.0f, 11.0f }; m_rt->FillEllipse(&el, gb); }
             DrawCameraIcon(cx, cy, 0.92f, MakeColor(0.18f, 0.92f, 0.50f, alpha));
         } else {
             D2D1_COLOR_F c = m_micMuted ? MakeColor(0.96f, 0.32f, 0.38f, alpha) : MakeColor(1.0f, 0.58f, 0.14f, alpha);
             D2D1_COLOR_F g = WithAlpha(c, (m_micMuted ? 0.20f : 0.26f * pulse) * alpha);
-            ComPtr<ID2D1SolidColorBrush> gb; m_rt->CreateSolidColorBrush(&g, nullptr, gb.Put());
-            if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.0f, 11.0f }; m_rt->FillEllipse(&el, gb.Get()); }
+            ID2D1SolidColorBrush* gb = GetSolidBrush(g);
+            if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.0f, 11.0f }; m_rt->FillEllipse(&el, gb); }
             DrawMicIcon(cx, cy, 0.92f, m_micMuted, c);
             if (m_camActive) {
                 D2D1_COLOR_F cd = MakeColor(0.18f, 0.92f, 0.50f, alpha);
-                ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cd, nullptr, cb.Put());
-                if (cb) { D2D1_ELLIPSE d = { { cx + 8.5f, cy - 8.5f }, 2.7f, 2.7f }; m_rt->FillEllipse(&d, cb.Get()); }
+                ID2D1SolidColorBrush* cb = GetSolidBrush(cd);
+                if (cb) { D2D1_ELLIPSE d = { { cx + 8.5f, cy - 8.5f }, 2.7f, 2.7f }; m_rt->FillEllipse(&d, cb); }
             }
         }
         return;
@@ -11709,14 +12020,14 @@ void DynamicIslandApp::DrawSatelliteContent(const D2D1_RECT_F& satRect, float al
     if (m_dlActive) {
         D2D1_COLOR_F dc = MakeColor(0.22f, 0.78f, 1.0f, alpha);
         D2D1_COLOR_F bg = WithAlpha(dc, 0.24f * pulse * alpha);
-        ComPtr<ID2D1SolidColorBrush> gb; m_rt->CreateSolidColorBrush(&bg, nullptr, gb.Put());
-        if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.5f, 11.5f }; m_rt->FillEllipse(&el, gb.Get()); }
+        ID2D1SolidColorBrush* gb = GetSolidBrush(bg);
+        if (gb) { D2D1_ELLIPSE el = { { cx, cy }, 11.5f, 11.5f }; m_rt->FillEllipse(&el, gb); }
         float bob = sinf(m_elapsedTime * 5.0f) * 2.0f;
-        ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&dc, nullptr, ab.Put());
+        ID2D1SolidColorBrush* ab = GetSolidBrush(dc);
         if (ab) {
-            m_rt->DrawLine({ cx, cy - 6.0f + bob }, { cx, cy + 4.5f + bob }, ab.Get(), 2.0f, m_roundStroke.Get());
-            m_rt->DrawLine({ cx - 4.0f, cy + 1.0f + bob }, { cx, cy + 5.2f + bob }, ab.Get(), 2.0f, m_roundStroke.Get());
-            m_rt->DrawLine({ cx + 4.0f, cy + 1.0f + bob }, { cx, cy + 5.2f + bob }, ab.Get(), 2.0f, m_roundStroke.Get());
+            m_rt->DrawLine({ cx, cy - 6.0f + bob }, { cx, cy + 4.5f + bob }, ab, 2.0f, m_roundStroke.Get());
+            m_rt->DrawLine({ cx - 4.0f, cy + 1.0f + bob }, { cx, cy + 5.2f + bob }, ab, 2.0f, m_roundStroke.Get());
+            m_rt->DrawLine({ cx + 4.0f, cy + 1.0f + bob }, { cx, cy + 5.2f + bob }, ab, 2.0f, m_roundStroke.Get());
         }
     }
 }
@@ -11742,9 +12053,8 @@ void DynamicIslandApp::DrawSideHudContent(const D2D1_RECT_F& sideRect, float alp
     D2D1_ROUNDED_RECT bgRR = { { cx - barW * 0.5f, barTop, cx + barW * 0.5f, barBot }, barW * 0.5f, barW * 0.5f };
     {
         D2D1_COLOR_F bg = SurfaceFill(0.16f, 0.14f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b;
-        m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&bgRR, b);
     }
 
     if (lvl > 0.005f) {
@@ -11752,14 +12062,8 @@ void DynamicIslandApp::DrawSideHudContent(const D2D1_RECT_F& sideRect, float alp
         D2D1_ROUNDED_RECT fgRR = { { cx - barW * 0.5f, fillTop, cx + barW * 0.5f, barBot }, barW * 0.5f, barW * 0.5f };
         D2D1_COLOR_F cTop = isBr ? MakeColor(1.00f, 0.80f, 0.24f, alpha) : WithAlpha(m_palette.primary, alpha);
         D2D1_COLOR_F cBot = isBr ? MakeColor(0.98f, 0.52f, 0.14f, alpha) : WithAlpha(m_palette.secondary, alpha);
-        D2D1_GRADIENT_STOP stops[2] = { { 0.0f, cTop }, { 1.0f, cBot } };
-        ComPtr<ID2D1GradientStopCollection> sc;
-        m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { cx, barTop }, { cx, barBot } };
-            ComPtr<ID2D1LinearGradientBrush> fg;
-            m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fg.Put());
-            if (fg) m_rt->FillRoundedRectangle(&fgRR, fg.Get());
+        if (auto* fg = GetLinearGradBrush2(cTop, cBot, { cx, barTop }, { cx, barBot })) {
+            m_rt->FillRoundedRectangle(&fgRR, fg);
         }
     }
 
@@ -11786,19 +12090,17 @@ void DynamicIslandApp::DrawMiniMediaBarContent(const D2D1_RECT_F& barRect, float
     float btnCX = barRect.right - 22.0f;
     {
         D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b;
-        m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) { D2D1_ELLIPSE el = { { btnCX, cy }, 13.5f, 13.5f }; m_rt->FillEllipse(&el, b.Get()); }
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) { D2D1_ELLIPSE el = { { btnCX, cy }, 13.5f, 13.5f }; m_rt->FillEllipse(&el, b); }
 
         D2D1_COLOR_F fg = PrimaryText(0.94f * alpha);
-        ComPtr<ID2D1SolidColorBrush> fb;
-        m_rt->CreateSolidColorBrush(&fg, nullptr, fb.Put());
+        ID2D1SolidColorBrush* fb = GetSolidBrush(fg);
         if (fb) {
             if (m_mediaSnap.isPlaying) {
                 D2D1_ROUNDED_RECT l1 = { { btnCX - 4.0f, cy - 5.2f, btnCX - 1.2f, cy + 5.2f }, 1.2f, 1.2f };
                 D2D1_ROUNDED_RECT l2 = { { btnCX + 1.2f, cy - 5.2f, btnCX + 4.0f, cy + 5.2f }, 1.2f, 1.2f };
-                m_rt->FillRoundedRectangle(&l1, fb.Get());
-                m_rt->FillRoundedRectangle(&l2, fb.Get());
+                m_rt->FillRoundedRectangle(&l1, fb);
+                m_rt->FillRoundedRectangle(&l2, fb);
             } else {
                 ComPtr<ID2D1PathGeometry> tri;
                 if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(tri.Put())) && tri) {
@@ -11808,7 +12110,7 @@ void DynamicIslandApp::DrawMiniMediaBarContent(const D2D1_RECT_F& barRect, float
                         sink->AddLine({ btnCX + 5.4f, cy });
                         sink->AddLine({ btnCX - 3.2f, cy + 5.4f });
                         sink->EndFigure(D2D1_FIGURE_END_CLOSED); sink->Close();
-                        m_rt->FillGeometry(tri.Get(), fb.Get(), nullptr);
+                        m_rt->FillGeometry(tri.Get(), fb, nullptr);
                     }
                 }
             }
@@ -11857,18 +12159,14 @@ void DynamicIslandApp::DrawVolumeHudContent(const D2D1_RECT_F& pillRect, float a
     float barL = pillRect.left + 48.0f, barR = pillRect.right - 56.0f, barH = 7.5f;
     D2D1_ROUNDED_RECT bgRR = { { barL, cy - barH * 0.5f, barR, cy + barH * 0.5f }, barH * 0.5f, barH * 0.5f };
     D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.12f, alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-    if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+    if (b) m_rt->FillRoundedRectangle(&bgRR, b);
 
     if (lvl > 0.005f) {
         float fillR = LerpF(barL + barH, barR, lvl);
         D2D1_ROUNDED_RECT fgRR = { { barL, cy - barH * 0.5f, fillR, cy + barH * 0.5f }, barH * 0.5f, barH * 0.5f };
-        D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_palette.primary, alpha) }, { 1.0f, WithAlpha(m_palette.secondary, alpha) } };
-        ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { barL, cy }, { barR, cy } };
-            ComPtr<ID2D1LinearGradientBrush> fg; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fg.Put());
-            if (fg) m_rt->FillRoundedRectangle(&fgRR, fg.Get());
+        if (auto* fg = GetLinearGradBrush2(WithAlpha(m_palette.primary, alpha), WithAlpha(m_palette.secondary, alpha), { barL, cy }, { barR, cy })) {
+            m_rt->FillRoundedRectangle(&fgRR, fg);
         }
     }
 
@@ -11886,18 +12184,14 @@ void DynamicIslandApp::DrawBrightnessHudContent(const D2D1_RECT_F& pillRect, flo
     float barL = pillRect.left + 48.0f, barR = pillRect.right - 56.0f, barH = 7.5f;
     D2D1_ROUNDED_RECT bgRR = { { barL, cy - barH * 0.5f, barR, cy + barH * 0.5f }, barH * 0.5f, barH * 0.5f };
     D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.12f, alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-    if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+    if (b) m_rt->FillRoundedRectangle(&bgRR, b);
 
     if (lvl > 0.005f) {
         float fillR = LerpF(barL + barH, barR, lvl);
         D2D1_ROUNDED_RECT fgRR = { { barL, cy - barH * 0.5f, fillR, cy + barH * 0.5f }, barH * 0.5f, barH * 0.5f };
-        D2D1_GRADIENT_STOP stops[2] = { { 0.0f, MakeColor(1.0f, 0.78f, 0.22f, alpha) }, { 1.0f, MakeColor(0.98f, 0.52f, 0.12f, alpha) } };
-        ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-        if (sc) {
-            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { barL, cy }, { barR, cy } };
-            ComPtr<ID2D1LinearGradientBrush> fg; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fg.Put());
-            if (fg) m_rt->FillRoundedRectangle(&fgRR, fg.Get());
+        if (auto* fg = GetLinearGradBrush2(MakeColor(1.0f, 0.78f, 0.22f, alpha), MakeColor(0.98f, 0.52f, 0.12f, alpha), { barL, cy }, { barR, cy })) {
+            m_rt->FillRoundedRectangle(&fgRR, fg);
         }
     }
 
@@ -11909,12 +12203,8 @@ void DynamicIslandApp::DrawKeyboardLayoutContent(const D2D1_RECT_F& pillRect, fl
     float cy = (pillRect.top + pillRect.bottom) * 0.5f;
     D2D1_RECT_F br = { pillRect.left + 10.0f, cy - 12.0f, pillRect.left + 44.0f, cy + 12.0f };
     D2D1_ROUNDED_RECT rr = { br, 8.0f, 8.0f };
-    D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_palette.primary, alpha) }, { 1.0f, WithAlpha(m_palette.secondary, alpha) } };
-    ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (sc) {
-        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { br.left, br.top }, { br.right, br.bottom } };
-        ComPtr<ID2D1LinearGradientBrush> bb; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), bb.Put());
-        if (bb) m_rt->FillRoundedRectangle(&rr, bb.Get());
+    if (auto* bb = GetLinearGradBrush2(WithAlpha(m_palette.primary, alpha), WithAlpha(m_palette.secondary, alpha), { br.left, br.top }, { br.right, br.bottom })) {
+        m_rt->FillRoundedRectangle(&rr, bb);
     }
     DrawTextAligned(m_layoutCode.c_str(), m_fmtBadge.Get(), br, MakeColor(1, 1, 1, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     DrawTextAligned(m_layoutName.c_str(), m_fmtTitle.Get(), { br.right + 11.0f, pillRect.top, pillRect.right - 14.0f, pillRect.bottom }, PrimaryText(0.95f * alpha));
@@ -11927,23 +12217,22 @@ void DynamicIslandApp::DrawLockKeyContent(const D2D1_RECT_F& pillRect, float alp
     D2D1_RECT_F kr = { pillRect.left + 12.0f, cy - 11.5f, pillRect.left + 38.0f, cy + 11.5f };
     D2D1_ROUNDED_RECT krr = { kr, 6.5f, 6.5f };
     D2D1_COLOR_F bg = WithAlpha(scCol, (m_lockOn ? 0.22f : 0.14f) * alpha);
-    ComPtr<ID2D1SolidColorBrush> bb, rb;
-    m_rt->CreateSolidColorBrush(&bg, nullptr, bb.Put());
-    m_rt->CreateSolidColorBrush(&scCol, nullptr, rb.Put());
-    if (bb) m_rt->FillRoundedRectangle(&krr, bb.Get());
+    ID2D1SolidColorBrush* bb = GetSolidBrush(bg);
+    ID2D1SolidColorBrush* rb = GetSolidBrush(scCol);
+    if (bb) m_rt->FillRoundedRectangle(&krr, bb);
     if (rb) {
-        m_rt->DrawRoundedRectangle(&krr, rb.Get(), 1.3f, nullptr);
+        m_rt->DrawRoundedRectangle(&krr, rb, 1.3f, nullptr);
         float kx = (kr.left + kr.right) * 0.5f;
         if (m_lockName.find(L"Num") != std::wstring::npos) {
             DrawTextAligned(L"123", m_fmtSmall.Get(), kr, scCol, DWRITE_TEXT_ALIGNMENT_CENTER);
         } else if (m_lockName.find(L"Scroll") != std::wstring::npos) {
-            m_rt->DrawLine({ kx, cy - 4.5f }, { kx, cy + 4.0f }, rb.Get(), 1.6f, m_roundStroke.Get());
-            m_rt->DrawLine({ kx, cy + 4.2f }, { kx - 3.2f, cy + 0.8f }, rb.Get(), 1.6f, m_roundStroke.Get());
-            m_rt->DrawLine({ kx, cy + 4.2f }, { kx + 3.2f, cy + 0.8f }, rb.Get(), 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx, cy - 4.5f }, { kx, cy + 4.0f }, rb, 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx, cy + 4.2f }, { kx - 3.2f, cy + 0.8f }, rb, 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx, cy + 4.2f }, { kx + 3.2f, cy + 0.8f }, rb, 1.6f, m_roundStroke.Get());
         } else {
-            m_rt->DrawLine({ kx, cy - 4.5f }, { kx - 3.6f, cy + 0.5f }, rb.Get(), 1.6f, m_roundStroke.Get());
-            m_rt->DrawLine({ kx, cy - 4.5f }, { kx + 3.6f, cy + 0.5f }, rb.Get(), 1.6f, m_roundStroke.Get());
-            m_rt->DrawLine({ kx - 3.2f, cy + 4.2f }, { kx + 3.2f, cy + 4.2f }, rb.Get(), 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx, cy - 4.5f }, { kx - 3.6f, cy + 0.5f }, rb, 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx, cy - 4.5f }, { kx + 3.6f, cy + 0.5f }, rb, 1.6f, m_roundStroke.Get());
+            m_rt->DrawLine({ kx - 3.2f, cy + 4.2f }, { kx + 3.2f, cy + 4.2f }, rb, 1.6f, m_roundStroke.Get());
         }
     }
 
@@ -11951,7 +12240,7 @@ void DynamicIslandApp::DrawLockKeyContent(const D2D1_RECT_F& pillRect, float alp
 
     D2D1_RECT_F sr = { pillRect.right - 54.0f, cy - 10.5f, pillRect.right - 12.0f, cy + 10.5f };
     D2D1_ROUNDED_RECT srr = { sr, 10.5f, 10.5f };
-    if (bb) m_rt->FillRoundedRectangle(&srr, bb.Get());
+    if (auto* sb2 = GetSolidBrush(bg)) m_rt->FillRoundedRectangle(&srr, sb2);
     DrawTextAligned(m_lockOn ? LText(L"ON", L"ВКЛ") : LText(L"OFF", L"ВЫКЛ"), m_fmtSmall.Get(), sr, scCol, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
@@ -11960,8 +12249,8 @@ void DynamicIslandApp::DrawPrivacyToastContent(const D2D1_RECT_F& pillRect, floa
     D2D1_COLOR_F col = (m_privacyIsMicMuteToast && m_micMuted) ? MakeColor(0.96f, 0.32f, 0.38f, alpha)
                      : (m_camActive && !m_privacyIsMicMuteToast ? MakeColor(0.16f, 0.88f, 0.48f, alpha) : MakeColor(1.0f, 0.58f, 0.14f, alpha));
     D2D1_COLOR_F bg = WithAlpha(col, 0.20f * alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 16.5f, 16.5f }; m_rt->FillEllipse(&el, b.Get()); }
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 16.5f, 16.5f }; m_rt->FillEllipse(&el, b); }
     if (m_camActive && !m_privacyIsMicMuteToast && !m_micActive) DrawCameraIcon(ix, cy, 1.0f, col);
     else DrawMicIcon(ix, cy, 1.0f, m_micMuted, col);
 
@@ -11975,12 +12264,12 @@ void DynamicIslandApp::DrawBluetoothToastContent(const D2D1_RECT_F& pillRect, fl
     if (m_btConnected) {
         float pulse = 0.5f + 0.5f * sinf(m_elapsedTime * 4.5f);
         D2D1_COLOR_F ringC = WithAlpha(col, (0.28f - 0.16f * pulse) * alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&ringC, nullptr, prb.Put());
-        if (prb) { D2D1_ELLIPSE pel = { { ix, cy }, 17.5f + 3.5f * pulse, 17.5f + 3.5f * pulse }; m_rt->DrawEllipse(&pel, prb.Get(), 1.4f, nullptr); }
+        ID2D1SolidColorBrush* prb = GetSolidBrush(ringC);
+        if (prb) { D2D1_ELLIPSE pel = { { ix, cy }, 17.5f + 3.5f * pulse, 17.5f + 3.5f * pulse }; m_rt->DrawEllipse(&pel, prb, 1.4f, nullptr); }
     }
     D2D1_COLOR_F bg = WithAlpha(col, 0.22f * alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, b.Get()); }
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, b); }
     DrawBluetoothIcon(ix, cy, 1.0f, col);
 
     bool showRing = (m_btConnected && m_btBattery >= 0 && m_btBattery <= 100);
@@ -12008,8 +12297,8 @@ void DynamicIslandApp::DrawUsbToastContent(const D2D1_RECT_F& pillRect, float al
     float cy = (pillRect.top + pillRect.bottom) * 0.5f, ix = pillRect.left + 29.0f;
     D2D1_COLOR_F col = m_usbInserted ? MakeColor(0.16f, 0.86f, 0.60f, alpha) : SecondaryText(alpha);
     D2D1_COLOR_F bg = WithAlpha(col, 0.20f * alpha);
-    ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, b.Get()); }
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, b); }
     DrawUsbIcon(ix, cy, 1.0f, col);
 
     bool showBtns = m_usbInserted && !m_usbDrivePath.empty();
@@ -12028,14 +12317,14 @@ void DynamicIslandApp::DrawUsbToastContent(const D2D1_RECT_F& pillRect, float al
 
         D2D1_ROUNDED_RECT orr = { openR, 14.0f, 14.0f };
         D2D1_COLOR_F obg = MakeColor(0.16f, 0.86f, 0.60f, (hO ? 0.34f : 0.22f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
-        if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
+        ID2D1SolidColorBrush* ob = GetSolidBrush(obg);
+        if (ob) m_rt->FillRoundedRectangle(&orr, ob);
         DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
         D2D1_ROUNDED_RECT err = { ejectR, 14.0f, 14.0f };
         D2D1_COLOR_F ebg = hE ? MakeColor(1.0f, 0.66f, 0.20f, 0.30f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
-        if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
+        ID2D1SolidColorBrush* eb = GetSolidBrush(ebg);
+        if (eb) m_rt->FillRoundedRectangle(&err, eb);
         DrawTextAligned(LText(L"⏏ Eject", L"⏏ Извлечь"), m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 }
@@ -12056,16 +12345,15 @@ void DynamicIslandApp::DrawDownloadToastContent(const D2D1_RECT_F& pillRect, flo
     float ix = pillRect.left + 30.0f;
     D2D1_COLOR_F col = MakeColor(0.18f, 0.90f, 0.56f, alpha);
     D2D1_COLOR_F bg = WithAlpha(col, 0.20f * alpha);
-    ComPtr<ID2D1SolidColorBrush> bb, ib;
-    m_rt->CreateSolidColorBrush(&bg, nullptr, bb.Put());
-    m_rt->CreateSolidColorBrush(&col, nullptr, ib.Put());
-    if (bb) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, bb.Get()); }
+    ID2D1SolidColorBrush* bb = GetSolidBrush(bg);
+    ID2D1SolidColorBrush* ib = GetSolidBrush(col);
+    if (bb) { D2D1_ELLIPSE el = { { ix, cy }, 17.5f, 17.5f }; m_rt->FillEllipse(&el, bb); }
     if (ib) {
         // Download arrow + tray glyph
-        m_rt->DrawLine({ ix, cy - 7.0f }, { ix, cy + 3.0f }, ib.Get(), 2.1f, m_roundStroke.Get());
-        m_rt->DrawLine({ ix, cy + 3.2f }, { ix - 4.4f, cy - 1.2f }, ib.Get(), 2.1f, m_roundStroke.Get());
-        m_rt->DrawLine({ ix, cy + 3.2f }, { ix + 4.4f, cy - 1.2f }, ib.Get(), 2.1f, m_roundStroke.Get());
-        m_rt->DrawLine({ ix - 6.0f, cy + 7.0f }, { ix + 6.0f, cy + 7.0f }, ib.Get(), 2.1f, m_roundStroke.Get());
+        m_rt->DrawLine({ ix, cy - 7.0f }, { ix, cy + 3.0f }, ib, 2.1f, m_roundStroke.Get());
+        m_rt->DrawLine({ ix, cy + 3.2f }, { ix - 4.4f, cy - 1.2f }, ib, 2.1f, m_roundStroke.Get());
+        m_rt->DrawLine({ ix, cy + 3.2f }, { ix + 4.4f, cy - 1.2f }, ib, 2.1f, m_roundStroke.Get());
+        m_rt->DrawLine({ ix - 6.0f, cy + 7.0f }, { ix + 6.0f, cy + 7.0f }, ib, 2.1f, m_roundStroke.Get());
     }
 
     float textR = pillRect.right - 174.0f;
@@ -12094,14 +12382,14 @@ void DynamicIslandApp::DrawDownloadToastContent(const D2D1_RECT_F& pillRect, flo
 
     D2D1_ROUNDED_RECT orr = { openR, 14.0f, 14.0f };
     D2D1_COLOR_F obg = MakeColor(0.18f, 0.90f, 0.56f, (hO ? 0.34f : 0.22f) * alpha);
-    ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
-    if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
+    ID2D1SolidColorBrush* ob = GetSolidBrush(obg);
+    if (ob) m_rt->FillRoundedRectangle(&orr, ob);
     DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
     D2D1_ROUNDED_RECT frr = { folderR, 14.0f, 14.0f };
     D2D1_COLOR_F fbg = SurfaceFill(hF ? 0.18f : 0.11f, hF ? 0.16f : 0.09f, alpha);
-    ComPtr<ID2D1SolidColorBrush> fb; m_rt->CreateSolidColorBrush(&fbg, nullptr, fb.Put());
-    if (fb) m_rt->FillRoundedRectangle(&frr, fb.Get());
+    ID2D1SolidColorBrush* fb = GetSolidBrush(fbg);
+    if (fb) m_rt->FillRoundedRectangle(&frr, fb);
     DrawTextAligned(LText(L"📁 Folder", L"📁 Папка"), m_fmtSmall.Get(), folderR, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
@@ -12109,12 +12397,11 @@ void DynamicIslandApp::DrawSimpleToastContent(const D2D1_RECT_F& pillRect, const
                                               const D2D1_COLOR_F& col, float alpha) {
     float cy = (pillRect.top + pillRect.bottom) * 0.5f, ix = pillRect.left + 26.0f;
     D2D1_COLOR_F bg = WithAlpha(col, 0.22f * alpha);
-    ComPtr<ID2D1SolidColorBrush> b, c;
-    m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
+    ID2D1SolidColorBrush* b = GetSolidBrush(bg);
     D2D1_COLOR_F cc = WithAlpha(col, alpha);
-    m_rt->CreateSolidColorBrush(&cc, nullptr, c.Put());
-    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 14.0f, 14.0f }; m_rt->FillEllipse(&el, b.Get()); }
-    if (c) { D2D1_ELLIPSE d = { { ix, cy }, 5.0f, 5.0f }; m_rt->FillEllipse(&d, c.Get()); }
+    ID2D1SolidColorBrush* c = GetSolidBrush(cc);
+    if (b) { D2D1_ELLIPSE el = { { ix, cy }, 14.0f, 14.0f }; m_rt->FillEllipse(&el, b); }
+    if (c) { D2D1_ELLIPSE d = { { ix, cy }, 5.0f, 5.0f }; m_rt->FillEllipse(&d, c); }
     DrawTextAligned(title, m_fmtTitle.Get(), { ix + 22.0f, pillRect.top + 7.0f, pillRect.right - 16.0f, cy + 1.0f }, PrimaryText(0.96f * alpha));
     DrawTextAligned(sub, m_fmtSubtitle.Get(), { ix + 22.0f, cy - 1.0f, pillRect.right - 16.0f, pillRect.bottom - 7.0f }, SecondaryText(0.86f * alpha));
 }
@@ -12158,8 +12445,8 @@ void DynamicIslandApp::DrawNotifAppIcon(const ToastNotificationData& nf, const D
     for (wchar_t c : nf.appName) h = h * 31 + static_cast<size_t>(c);
     D2D1_COLOR_F col = kMonogramCols[h % 6];
     D2D1_COLOR_F bg = WithAlpha(col, 0.24f * alpha);
-    ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bg, nullptr, bb.Put());
-    if (bb) { D2D1_ELLIPSE el = { { cx, cy }, r, r }; m_rt->FillEllipse(&el, bb.Get()); }
+    ID2D1SolidColorBrush* bb = GetSolidBrush(bg);
+    if (bb) { D2D1_ELLIPSE el = { { cx, cy }, r, r }; m_rt->FillEllipse(&el, bb); }
     wchar_t ch[2] = { nf.appName.empty() ? L'•' : nf.appName[0], L'\0' };
     CharUpperBuffW(ch, 1);
     DrawTextAligned(ch, m_fmtHud.Get(), rect, WithAlpha(col, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -12180,8 +12467,8 @@ void DynamicIslandApp::DrawNotificationToastContent(const D2D1_RECT_F& pillRect,
                    m_rawMouseDipY >= openBtn.top && m_rawMouseDipY <= openBtn.bottom;
         D2D1_ROUNDED_RECT rr = { openBtn, 12.0f, 12.0f };
         D2D1_COLOR_F bbg = WithAlpha(m_palette.primary, (hov ? 0.36f : 0.24f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&bbg, nullptr, ob.Put());
-        if (ob) m_rt->FillRoundedRectangle(&rr, ob.Get());
+        ID2D1SolidColorBrush* ob = GetSolidBrush(bbg);
+        if (ob) m_rt->FillRoundedRectangle(&rr, ob);
         DrawTextAligned(LText(L"View", L"Перейти"), m_fmtSmall.Get(), openBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12230,8 +12517,8 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
     {
         D2D1_ROUNDED_RECT bg = { thumbBox, 7.0f, 7.0f };
         D2D1_COLOR_F bc = SurfaceFill(0.12f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bc, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&bg, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bc);
+        if (b) m_rt->FillRoundedRectangle(&bg, b);
     }
     if (!m_shotHistory.empty() && m_shotHistory[0].bmp) {
         DrawBitmapFitRounded(m_shotHistory[0].bmp.Get(), thumbBox, 6.0f, alpha);
@@ -12242,8 +12529,8 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         bool hov = m_isHovered && m_rawMouseDipX >= editBtn.left && m_rawMouseDipX <= editBtn.right && m_rawMouseDipY >= editBtn.top && m_rawMouseDipY <= editBtn.bottom;
         D2D1_ROUNDED_RECT rr = { editBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, (hov ? 0.36f : 0.24f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"✎ Edit", L"✎ Редактор"), m_fmtSmall.Get(), editBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12252,8 +12539,8 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         bool hov = m_isHovered && m_rawMouseDipX >= shelfBtn.left && m_rawMouseDipX <= shelfBtn.right && m_rawMouseDipY >= shelfBtn.top && m_rawMouseDipY <= shelfBtn.bottom;
         D2D1_ROUNDED_RECT rr = { shelfBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = SurfaceFill(hov ? 0.20f : 0.13f, hov ? 0.16f : 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"Shelf", L"Полка"), m_fmtSmall.Get(), shelfBtn, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12262,8 +12549,8 @@ void DynamicIslandApp::DrawScreenshotToastContent(const D2D1_RECT_F& pillRect, f
         bool hov = m_isHovered && m_rawMouseDipX >= saveBtn.left && m_rawMouseDipX <= saveBtn.right && m_rawMouseDipY >= saveBtn.top && m_rawMouseDipY <= saveBtn.bottom;
         D2D1_ROUNDED_RECT rr = { saveBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = MakeColor(0.18f, 0.86f, 0.56f, (hov ? 0.38f : 0.26f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(L"PNG", m_fmtSmall.Get(), saveBtn, MakeColor(0.24f, 0.92f, 0.60f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12282,11 +12569,11 @@ void DynamicIslandApp::DrawColorPickerContent(const D2D1_RECT_F& pillRect, float
 
     // Live color swatch circle with crisp white rim
     D2D1_COLOR_F swCol = WithAlpha(m_pickedColor, alpha);
-    ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&swCol, nullptr, sb.Put());
-    if (sb) { D2D1_ELLIPSE el = { { ix, cy }, 13.0f, 13.0f }; m_rt->FillEllipse(&el, sb.Get()); }
+    ID2D1SolidColorBrush* sb = GetSolidBrush(swCol);
+    if (sb) { D2D1_ELLIPSE el = { { ix, cy }, 13.0f, 13.0f }; m_rt->FillEllipse(&el, sb); }
     D2D1_COLOR_F rim = MakeColor(1.0f, 1.0f, 1.0f, 0.85f * alpha);
-    ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-    if (rb) { D2D1_ELLIPSE el = { { ix, cy }, 13.0f, 13.0f }; m_rt->DrawEllipse(&el, rb.Get(), 1.8f, nullptr); }
+    ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+    if (rb) { D2D1_ELLIPSE el = { { ix, cy }, 13.0f, 13.0f }; m_rt->DrawEllipse(&el, rb, 1.8f, nullptr); }
 
     DrawTextAligned(m_pickedHex.c_str(), m_fmtTitle.Get(), { ix + 22.0f, pillRect.top + 6.0f, pillRect.right - 14.0f, cy + 2.0f }, PrimaryText(0.98f * alpha));
     DrawTextAligned(LText(L"LMB — copy • RMB — cancel", L"ЛКМ — копировать • ПКМ — выход"), m_fmtSmall.Get(), { ix + 22.0f, cy, pillRect.right - 14.0f, pillRect.bottom - 6.0f }, SecondaryText(0.82f * alpha));
@@ -12301,9 +12588,8 @@ void DynamicIslandApp::DrawVeilToastContent(const D2D1_RECT_F& pillRect, float a
         ? MakeColor(0.18f, 0.92f, 0.56f, alpha)
         : (m_veilSnap.trafficBlocked ? MakeColor(0.98f, 0.36f, 0.40f, alpha) : MakeColor(0.66f, 0.72f, 0.84f, alpha));
     D2D1_COLOR_F halo = WithAlpha(col, (m_veilToastConnected ? 0.24f * pulse : 0.16f) * alpha);
-    ComPtr<ID2D1SolidColorBrush> hb;
-    m_rt->CreateSolidColorBrush(&halo, nullptr, hb.Put());
-    if (hb) { D2D1_ELLIPSE el = { { ix, cy }, 16.5f, 16.5f }; m_rt->FillEllipse(&el, hb.Get()); }
+    ID2D1SolidColorBrush* hb = GetSolidBrush(halo);
+    if (hb) { D2D1_ELLIPSE el = { { ix, cy }, 16.5f, 16.5f }; m_rt->FillEllipse(&el, hb); }
     if (m_veilToastConnected && m_veilSnap.hasActiveServer && !m_veilSnap.activeServer.countryCode.empty()) {
         DrawCountryFlag({ ix - 13.0f, cy - 13.0f, ix + 13.0f, cy + 13.0f }, m_veilSnap.activeServer.countryCode, alpha);
     } else {
@@ -12316,8 +12602,8 @@ void DynamicIslandApp::DrawVeilToastContent(const D2D1_RECT_F& pillRect, float a
                    m_rawMouseDipY >= btnR.top && m_rawMouseDipY <= btnR.bottom;
         D2D1_ROUNDED_RECT rr = { btnR, 13.0f, 13.0f };
         D2D1_COLOR_F bg = WithAlpha(col, (hov ? 0.34f : 0.20f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bg, nullptr, bb.Put());
-        if (bb) m_rt->FillRoundedRectangle(&rr, bb.Get());
+        ID2D1SolidColorBrush* bb = GetSolidBrush(bg);
+        if (bb) m_rt->FillRoundedRectangle(&rr, bb);
         DrawTextAligned(L"Veil", m_fmtSmall.Get(), btnR, col, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12377,9 +12663,8 @@ void DynamicIslandApp::DrawExpandedContent(const D2D1_RECT_F& pillRect, float al
 
     // Subtle header separator hairline
     D2D1_COLOR_F sepCol = SurfaceFill(0.10f, 0.10f, alpha);
-    ComPtr<ID2D1SolidColorBrush> sb;
-    m_rt->CreateSolidColorBrush(&sepCol, nullptr, sb.Put());
-    if (sb) m_rt->DrawLine({ pillRect.left + 16.0f, pillRect.top + 42.0f }, { pillRect.right - 16.0f, pillRect.top + 42.0f }, sb.Get(), 1.0f);
+    ID2D1SolidColorBrush* sb = GetSolidBrush(sepCol);
+    if (sb) m_rt->DrawLine({ pillRect.left + 16.0f, pillRect.top + 42.0f }, { pillRect.right - 16.0f, pillRect.top + 42.0f }, sb, 1.0f);
 
     float t = m_springTabAnim.value;
     bool animating = (m_prefs.tabAnimStyle != 3) && (m_prevTab != m_activeTab) && (fabsf(1.0f - t) > 0.004f || fabsf(m_springTabAnim.velocity) > 0.02f);
@@ -12481,17 +12766,15 @@ void DynamicIslandApp::DrawExpandedHeader(const D2D1_RECT_F& pillRect, float alp
             D2D1_COLOR_F bg = (i == 6 && m_veilSnap.connected)
                 ? MakeColor(0.16f, 0.88f, 0.54f, 0.24f * alpha)
                 : SurfaceFill(0.14f, 0.11f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b;
-            m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
         }
         if (i == 6 && (m_veilSnap.connected || m_veilSnap.connecting || m_veilSnap.trafficBlocked)) {
             D2D1_COLOR_F dotCol = m_veilSnap.connected
                 ? MakeColor(0.18f, 0.92f, 0.56f, alpha)
                 : (m_veilSnap.connecting ? MakeColor(1.00f, 0.74f, 0.22f, alpha) : MakeColor(0.98f, 0.36f, 0.40f, alpha));
-            ComPtr<ID2D1SolidColorBrush> db;
-            m_rt->CreateSolidColorBrush(&dotCol, nullptr, db.Put());
-            if (db) { D2D1_ELLIPSE el = { { r.left + 8.5f, (r.top + r.bottom) * 0.5f }, 2.7f, 2.7f }; m_rt->FillEllipse(&el, db.Get()); }
+            ID2D1SolidColorBrush* db = GetSolidBrush(dotCol);
+            if (db) { D2D1_ELLIPSE el = { { r.left + 8.5f, (r.top + r.bottom) * 0.5f }, 2.7f, 2.7f }; m_rt->FillEllipse(&el, db); }
             DrawTextAligned(kTabNames[i], m_fmtSmall.Get(), { r.left + 8.0f, r.top, r.right - 2.0f, r.bottom },
                             active ? PrimaryText(0.98f * alpha) : WithAlpha(dotCol, 0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
@@ -12505,9 +12788,8 @@ void DynamicIslandApp::DrawExpandedHeader(const D2D1_RECT_F& pillRect, float alp
     bool isSettings = (m_activeTab == ExpandedTab::Settings);
     {
         D2D1_COLOR_F bg = isSettings ? WithAlpha(m_palette.primary, 0.28f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b;
-        m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) { D2D1_ELLIPSE el = { { gx, gy }, 13.0f, 13.0f }; m_rt->FillEllipse(&el, b.Get()); }
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) { D2D1_ELLIPSE el = { { gx, gy }, 13.0f, 13.0f }; m_rt->FillEllipse(&el, b); }
     }
     D2D1_COLOR_F gearCol = isSettings ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.85f * alpha);
     DrawGearIcon(gx, gy, 7.2f, m_springGearSpin.value, gearCol);
@@ -12521,8 +12803,8 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT rr = { lyrBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = m_showLyricsMode ? WithAlpha(m_currAccentA, 0.28f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(m_showLyricsMode ? LText(L"Player", L"Плеер") : LText(L"♪ Lyrics", L"♪ Текст"), m_fmtSmall.Get(), lyrBtn,
                         m_showLyricsMode ? WithAlpha(m_currAccentA, alpha) : PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
@@ -12530,8 +12812,8 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
     if (m_mediaSnap.sessionCount > 1) {
         D2D1_ROUNDED_RECT rr = { swSessBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.12f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         wchar_t sBuf[16];
         swprintf_s(sBuf, L"⇄ %d/%d", m_mediaSnap.activeSessionIdx + 1, m_mediaSnap.sessionCount);
         DrawTextAligned(sBuf, m_fmtSmall.Get(), swSessBtn, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -12594,9 +12876,8 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
                     12.0f, 12.0f
                 };
                 D2D1_COLOR_F bandCol = WithAlpha(m_currAccentA, (0.09f + 0.03f * (1.0f - m_springTheme.value)) * alpha);
-                ComPtr<ID2D1SolidColorBrush> bb;
-                m_rt->CreateSolidColorBrush(&bandCol, nullptr, bb.Put());
-                if (bb) m_rt->FillRoundedRectangle(&bandRR, bb.Get());
+                ID2D1SolidColorBrush* bb = GetSolidBrush(bandCol);
+                if (bb) m_rt->FillRoundedRectangle(&bandRR, bb);
             }
 
             D2D1_MATRIX_3X2_F savedMat = MatrixIdentity();
@@ -12621,11 +12902,10 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
                         float pulse = 0.45f + 0.55f * (0.5f + 0.5f * sinf(m_elapsedTime * 3.4f - d * 0.85f));
                         float r = 3.2f + 1.2f * pulse;
                         D2D1_COLOR_F dc = PrimaryText(finalAlpha * pulse);
-                        ComPtr<ID2D1SolidColorBrush> db;
-                        m_rt->CreateSolidColorBrush(&dc, nullptr, db.Put());
+                        ID2D1SolidColorBrush* db = GetSolidBrush(dc);
                         if (db) {
                             D2D1_ELLIPSE el = { { stageCX + (d - 1) * 14.0f, lineCY }, r, r };
-                            m_rt->FillEllipse(&el, db.Get());
+                            m_rt->FillEllipse(&el, db);
                         }
                     }
                     continue;
@@ -12696,19 +12976,15 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
     DrawTextAligned(dBuf, m_fmtSmall.Get(), { trR + 6.0f, progY - 9.0f, pillRect.right - padX, progY + 9.0f }, SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     D2D1_COLOR_F trBg = SurfaceFill(0.16f, 0.14f, alpha);
-    ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&trBg, nullptr, tb.Put());
-    if (tb) m_rt->DrawLine({ trL, progY }, { trR, progY }, tb.Get(), 4.5f, m_roundStroke.Get());
+    ID2D1SolidColorBrush* tb = GetSolidBrush(trBg);
+    if (tb) m_rt->DrawLine({ trL, progY }, { trR, progY }, tb, 4.5f, m_roundStroke.Get());
 
-    D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_currAccentA, alpha) }, { 1.0f, WithAlpha(m_currAccentB, alpha) } };
-    ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (sc) {
-        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { trL, progY }, { trR, progY } };
-        ComPtr<ID2D1LinearGradientBrush> fb; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fb.Put());
-        if (fb) m_rt->DrawLine({ trL, progY }, { fillX, progY }, fb.Get(), 4.5f, m_roundStroke.Get());
+    if (auto* fb = GetLinearGradBrush2(WithAlpha(m_currAccentA, alpha), WithAlpha(m_currAccentB, alpha), { trL, progY }, { trR, progY })) {
+        m_rt->DrawLine({ trL, progY }, { fillX, progY }, fb, 4.5f, m_roundStroke.Get());
     }
     D2D1_COLOR_F knCol = PrimaryText(0.96f * alpha);
-    ComPtr<ID2D1SolidColorBrush> kb; m_rt->CreateSolidColorBrush(&knCol, nullptr, kb.Put());
-    if (kb) { D2D1_ELLIPSE k = { { fillX, progY }, 4.2f, 4.2f }; m_rt->FillEllipse(&k, kb.Get()); }
+    ID2D1SolidColorBrush* kb = GetSolidBrush(knCol);
+    if (kb) { D2D1_ELLIPSE k = { { fillX, progY }, 4.2f, 4.2f }; m_rt->FillEllipse(&k, kb); }
 
     // Real Transport Controls (Prev / Play-Pause / Next)
     float cx = (pillRect.left + pillRect.right) * 0.5f, btnY = pillRect.bottom - 30.0f;
@@ -12716,11 +12992,11 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
     for (int i = 0; i < 3; ++i) {
         if (i == 1) {
             D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) { D2D1_ELLIPSE el = { { bx[i], btnY }, 19.0f, 19.0f }; m_rt->FillEllipse(&el, b.Get()); }
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) { D2D1_ELLIPSE el = { { bx[i], btnY }, 19.0f, 19.0f }; m_rt->FillEllipse(&el, b); }
         }
         D2D1_COLOR_F fg = PrimaryText(0.92f * alpha);
-        ComPtr<ID2D1SolidColorBrush> fb; m_rt->CreateSolidColorBrush(&fg, nullptr, fb.Put());
+        ID2D1SolidColorBrush* fb = GetSolidBrush(fg);
         if (!fb) continue;
         if (i == 0 || i == 2) {
             float dir = (i == 2) ? 1.0f : -1.0f;
@@ -12734,15 +13010,15 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
                         sink->AddLine({ bx[i] + ox + 3.4f * dir, btnY });
                         sink->AddLine({ bx[i] + ox - 3.8f * dir, btnY + 5.0f });
                         sink->EndFigure(D2D1_FIGURE_END_CLOSED); sink->Close();
-                        m_rt->FillGeometry(tri.Get(), fb.Get(), nullptr);
+                        m_rt->FillGeometry(tri.Get(), fb, nullptr);
                     }
                 }
             }
         } else if (m_mediaSnap.isPlaying) {
             D2D1_ROUNDED_RECT l1 = { { bx[i] - 5.2f, btnY - 7.0f, bx[i] - 1.6f, btnY + 7.0f }, 1.5f, 1.5f };
             D2D1_ROUNDED_RECT l2 = { { bx[i] + 1.6f, btnY - 7.0f, bx[i] + 5.2f, btnY + 7.0f }, 1.5f, 1.5f };
-            m_rt->FillRoundedRectangle(&l1, fb.Get());
-            m_rt->FillRoundedRectangle(&l2, fb.Get());
+            m_rt->FillRoundedRectangle(&l1, fb);
+            m_rt->FillRoundedRectangle(&l2, fb);
         } else {
             ComPtr<ID2D1PathGeometry> tri;
             if (SUCCEEDED(m_d2dFactory->CreatePathGeometry(tri.Put())) && tri) {
@@ -12752,7 +13028,7 @@ void DynamicIslandApp::DrawTabMedia(const D2D1_RECT_F& pillRect, float alpha) {
                     sink->AddLine({ bx[i] + 7.0f, btnY });
                     sink->AddLine({ bx[i] - 4.2f, btnY + 7.4f });
                     sink->EndFigure(D2D1_FIGURE_END_CLOSED); sink->Close();
-                    m_rt->FillGeometry(tri.Get(), fb.Get(), nullptr);
+                    m_rt->FillGeometry(tri.Get(), fb, nullptr);
                 }
             }
         }
@@ -12767,8 +13043,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     {
         D2D1_ROUNDED_RECT rr = { refBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(L"↻", m_fmtHud.Get(), refBtn, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -12776,8 +13052,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     if (m_weatherSnap.valid) {
         D2D1_ROUNDED_RECT rr = { detBtn, 11.0f, 11.0f };
         D2D1_COLOR_F bg = m_weatherDetailsMode ? WithAlpha(m_palette.primary, 0.24f * alpha) : SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(m_weatherDetailsMode ? LText(L"← Compact", L"← Кратко") : LText(L"Details", L"Подробнее"), m_fmtSmall.Get(), detBtn,
                         m_weatherDetailsMode ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.90f * alpha),
                         DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -12796,8 +13072,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F swBtn = { cx - 96.0f, pillRect.bottom - 44.0f, cx + 96.0f, pillRect.bottom - 18.0f };
         D2D1_ROUNDED_RECT rr = { swBtn, 12.0f, 12.0f };
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, 0.22f * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"Switch weather provider", L"Сменить провайдер погоды"), m_fmtSmall.Get(), swBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
@@ -12816,8 +13092,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         if (cHov || m_weatherCityPickerOpen) {
             D2D1_ROUNDED_RECT crr = { cityBtn, 9.0f, 9.0f };
             D2D1_COLOR_F cbg = SurfaceFill(0.12f, 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-            if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+            ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+            if (cb) m_rt->FillRoundedRectangle(&crr, cb);
         }
         std::wstring cityLbl = L"📍 " + m_weatherSnap.city + L" ▾";
         DrawTextAligned(cityLbl.c_str(), m_fmtTitle.Get(), { cityBtn.left + 4.0f, cityBtn.top, cityBtn.right - 4.0f, cityBtn.bottom }, PrimaryText(0.96f * alpha));
@@ -12852,8 +13128,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
             D2D1_RECT_F cr = { x0, cardTop, x0 + cardW, cardBot };
             D2D1_ROUNDED_RECT rr = { cr, 12.0f, 12.0f };
             D2D1_COLOR_F bg = SurfaceFill(0.08f, 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
 
             wchar_t hBuf[12], htBuf[12];
             swprintf_s(hBuf, L"%02d:00", m_weatherSnap.hourlyHour[i]);
@@ -12877,8 +13153,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F cr = { x0, hTop, x0 + hCardW, hBot };
         D2D1_ROUNDED_RECT rr = { cr, 11.0f, 11.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
 
         wchar_t hBuf[12], htBuf[12];
         swprintf_s(hBuf, L"%02d:00", m_weatherSnap.hourlyHour[i]);
@@ -12905,8 +13181,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     {
         D2D1_ROUNDED_RECT rr = { dCard, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     DrawTextAligned(LText(L"7-Day Forecast", L"Прогноз на неделю"), m_fmtSmall.Get(), { dCard.left + 12.0f, dashTop + 6.0f, dCard.right - 12.0f, dashTop + 22.0f }, SecondaryText(0.80f * alpha));
 
@@ -12949,8 +13225,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
             DrawTextAligned(maxB, m_fmtSmall.Get(), { barR + 6.0f, ry - 9.0f, dCard.right - 10.0f, ry + 9.0f }, PrimaryText(0.94f * alpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
 
             D2D1_COLOR_F trBg = SurfaceFill(0.14f, 0.12f, alpha);
-            ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&trBg, nullptr, tb.Put());
-            if (tb) m_rt->DrawLine({ barL, ry }, { barR, ry }, tb.Get(), 4.2f, m_roundStroke.Get());
+            ID2D1SolidColorBrush* tb = GetSolidBrush(trBg);
+            if (tb) m_rt->DrawLine({ barL, ry }, { barR, ry }, tb, 4.2f, m_roundStroke.Get());
 
             float f0 = ClampF(static_cast<float>((d.minTempC - globMin) / span), 0.0f, 1.0f);
             float f1 = ClampF(static_cast<float>((d.maxTempC - globMin) / span), 0.0f, 1.0f);
@@ -12958,17 +13234,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
             float x1 = LerpF(barL, barR, f1);
             if (x1 < x0 + 6.0f) x1 = (x0 + 6.0f <= barR) ? (x0 + 6.0f) : barR;
 
-            D2D1_GRADIENT_STOP stops[2] = {
-                { 0.0f, MakeColor(0.28f, 0.72f, 1.00f, alpha) },
-                { 1.0f, MakeColor(1.00f, 0.72f, 0.24f, alpha) }
-            };
-            ComPtr<ID2D1GradientStopCollection> sc;
-            m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-            if (sc) {
-                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { barL, ry }, { barR, ry } };
-                ComPtr<ID2D1LinearGradientBrush> fb;
-                m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fb.Put());
-                if (fb) m_rt->DrawLine({ x0, ry }, { x1, ry }, fb.Get(), 4.2f, m_roundStroke.Get());
+            if (auto* fb = GetLinearGradBrush2(MakeColor(0.28f, 0.72f, 1.00f, alpha), MakeColor(1.00f, 0.72f, 0.24f, alpha), { barL, ry }, { barR, ry })) {
+                m_rt->DrawLine({ x0, ry }, { x1, ry }, fb, 4.2f, m_roundStroke.Get());
             }
         }
     } else {
@@ -12989,8 +13256,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F cr = { x0, y0, x0 + mCardW, y0 + mCardH };
         D2D1_ROUNDED_RECT rr = { cr, 12.0f, 12.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
 
         DrawTextAligned(label, m_fmtSmall.Get(), { x0 + 10.0f, y0 + 7.0f, x0 + mCardW - 8.0f, y0 + 21.0f }, SecondaryText(0.76f * alpha));
         DrawTextAligned(mainVal, m_fmtTitle.Get(), { x0 + 10.0f, y0 + 24.0f, x0 + mCardW - 8.0f, y0 + 48.0f }, valCol);
@@ -13078,8 +13345,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
     {
         D2D1_ROUNDED_RECT rr = { sunCard, 12.0f, 12.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     std::wstring srTxt = L"☀ " + m_weatherSnap.sunrise;
     std::wstring ssTxt = L"☾ " + m_weatherSnap.sunset;
@@ -13103,8 +13370,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.02f, 0.02f, 0.04f, 0.74f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f;
         float cy = (dimR.top + dimR.bottom) * 0.5f;
@@ -13112,11 +13379,11 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F popR = { cx - popW * 0.5f, cy - popH * 0.5f, cx + popW * 0.5f, cy + popH * 0.5f };
         D2D1_ROUNDED_RECT prr = { popR, 18.0f, 18.0f };
         D2D1_COLOR_F pbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.09f, 0.09f, 0.11f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-        if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+        ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+        if (pb) m_rt->FillRoundedRectangle(&prr, pb);
         D2D1_COLOR_F prim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
-        if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
+        ID2D1SolidColorBrush* prb = GetSolidBrush(prim);
+        if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.2f);
 
         // Header: Title + [✕]
         DrawTextAligned(LText(L"Search & Select City", L"Поиск и выбор города"), m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 11.0f, popR.right - 46.0f, popR.top + 33.0f }, PrimaryText(0.96f * alpha));
@@ -13125,8 +13392,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         {
             D2D1_ROUNDED_RECT crr = { closeBtn, 9.0f, 9.0f };
             D2D1_COLOR_F cbg = SurfaceFill(0.14f, 0.12f, alpha);
-            ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-            if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+            ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+            if (cb) m_rt->FillRoundedRectangle(&crr, cb);
             DrawTextAligned(L"✕", m_fmtSmall.Get(), closeBtn, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -13135,11 +13402,11 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
         {
             D2D1_ROUNDED_RECT srr = { sBox, 10.0f, 10.0f };
             D2D1_COLOR_F sbg = SurfaceFill(m_citySearchFocused ? 0.13f : 0.08f, m_citySearchFocused ? 0.11f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             D2D1_COLOR_F srim = m_citySearchFocused ? WithAlpha(m_palette.primary, 0.78f * alpha) : SurfaceFill(0.18f, 0.15f, alpha);
-            ComPtr<ID2D1SolidColorBrush> srb; m_rt->CreateSolidColorBrush(&srim, nullptr, srb.Put());
-            if (srb) m_rt->DrawRoundedRectangle(&srr, srb.Get(), m_citySearchFocused ? 1.5f : 1.0f);
+            ID2D1SolidColorBrush* srb = GetSolidBrush(srim);
+            if (srb) m_rt->DrawRoundedRectangle(&srr, srb, m_citySearchFocused ? 1.5f : 1.0f);
 
             DrawTextAligned(L"🔍", m_fmtSmall.Get(), { sBox.left + 8.0f, sBox.top, sBox.left + 30.0f, sBox.bottom }, SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
@@ -13153,8 +13420,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                 D2D1_RECT_F clrR = { sBox.right - 30.0f, sBox.top + 5.0f, sBox.right - 8.0f, sBox.bottom - 5.0f };
                 D2D1_ROUNDED_RECT clrr = { clrR, 7.0f, 7.0f };
                 D2D1_COLOR_F clbg = SurfaceFill(0.16f, 0.14f, alpha);
-                ComPtr<ID2D1SolidColorBrush> clb; m_rt->CreateSolidColorBrush(&clbg, nullptr, clb.Put());
-                if (clb) m_rt->FillRoundedRectangle(&clrr, clb.Get());
+                ID2D1SolidColorBrush* clb = GetSolidBrush(clbg);
+                if (clb) m_rt->FillRoundedRectangle(&clrr, clb);
                 DrawTextAligned(L"✕", m_fmtSmall.Get(), clrR, SecondaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
@@ -13180,8 +13447,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                     bool hov = m_isHovered && m_rawMouseDipX >= rr.left && m_rawMouseDipX <= rr.right && m_rawMouseDipY >= rr.top && m_rawMouseDipY <= rr.bottom;
                     D2D1_ROUNDED_RECT rrr = { rr, 9.0f, 9.0f };
                     D2D1_COLOR_F rbg = hov ? WithAlpha(m_palette.primary, 0.24f * alpha) : SurfaceFill(0.08f, 0.07f, alpha);
-                    ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rbg, nullptr, rb.Put());
-                    if (rb) m_rt->FillRoundedRectangle(&rrr, rb.Get());
+                    ID2D1SolidColorBrush* rb = GetSolidBrush(rbg);
+                    if (rb) m_rt->FillRoundedRectangle(&rrr, rb);
 
                     const auto& item = m_citySearchResults[i];
                     std::wstring sub;
@@ -13200,8 +13467,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                     D2D1_RECT_F addR = { rr.right - 76.0f, rr.top + 5.0f, rr.right - 8.0f, rr.bottom - 5.0f };
                     D2D1_ROUNDED_RECT arr = { addR, 10.0f, 10.0f };
                     D2D1_COLOR_F abg = MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.34f : 0.20f) * alpha);
-                    ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&abg, nullptr, ab.Put());
-                    if (ab) m_rt->FillRoundedRectangle(&arr, ab.Get());
+                    ID2D1SolidColorBrush* ab = GetSolidBrush(abg);
+                    if (ab) m_rt->FillRoundedRectangle(&arr, ab);
                     DrawTextAligned(LText(L"+ Select", L"+ Выбрать"), m_fmtSmall.Get(), addR, MakeColor(0.24f, 0.94f, 0.64f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
@@ -13221,8 +13488,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                 bool hov = m_isHovered && m_rawMouseDipX >= cr.left && m_rawMouseDipX <= cr.right && m_rawMouseDipY >= cr.top && m_rawMouseDipY <= cr.bottom;
                 D2D1_ROUNDED_RECT crr = { cr, 8.0f, 8.0f };
                 D2D1_COLOR_F cbg = sel ? WithAlpha(m_palette.primary, 0.28f * alpha) : SurfaceFill(hov ? 0.14f : 0.08f, hov ? 0.12f : 0.07f, alpha);
-                ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-                if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+                ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+                if (cb) m_rt->FillRoundedRectangle(&crr, cb);
 
                 std::wstring lbl = (i == 0) ? std::wstring(LText(L"📍 Auto (IP)", L"📍 Авто (по IP)")) : m_prefs.savedCities[i - 1];
                 if (sel) lbl = L"✓ " + lbl;
@@ -13258,8 +13525,8 @@ void DynamicIslandApp::DrawTabWeather(const D2D1_RECT_F& pillRect, float alpha) 
                 bool hov = m_isHovered && m_rawMouseDipX >= qr.left && m_rawMouseDipX <= qr.right && m_rawMouseDipY >= qr.top && m_rawMouseDipY <= qr.bottom;
                 D2D1_ROUNDED_RECT qrr = { qr, 7.5f, 7.5f };
                 D2D1_COLOR_F qbg = SurfaceFill(hov ? 0.16f : 0.08f, hov ? 0.14f : 0.07f, alpha);
-                ComPtr<ID2D1SolidColorBrush> qb; m_rt->CreateSolidColorBrush(&qbg, nullptr, qb.Put());
-                if (qb) m_rt->FillRoundedRectangle(&qrr, qb.Get());
+                ID2D1SolidColorBrush* qb = GetSolidBrush(qbg);
+                if (qb) m_rt->FillRoundedRectangle(&qrr, qb);
                 DrawTextAligned(kPopShort[i], m_fmtSmall.Get(), qr, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
@@ -13284,11 +13551,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT rr = { slCard, 15.0f, 15.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
     }
 
     float barL = pillRect.left + 62.0f, barR = pillRect.right - 68.0f;
@@ -13299,8 +13566,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     if (hV > 0.01f) {
         D2D1_ROUNDED_RECT rb = { { innerL + 6.0f, r1Y - 15.5f, innerR - 6.0f, r1Y + 15.5f }, 11.0f, 11.0f };
         D2D1_COLOR_F rc = SurfaceFill(0.07f * hV, 0.06f * hV, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&rc, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rb, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(rc);
+        if (b) m_rt->FillRoundedRectangle(&rb, b);
     }
     float vLvl = m_volumeMuted ? 0.0f : ClampF(m_springVolVal.value, 0.0f, 1.0f);
     float bh1 = 8.0f + 2.5f * hV;
@@ -13308,22 +13575,18 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT bgRR = { { barL, r1Y - bh1 * 0.5f, barR, r1Y + bh1 * 0.5f }, bh1 * 0.5f, bh1 * 0.5f };
         D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.12f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&bgRR, b);
         if (vLvl > 0.005f) {
             float fillR = LerpF(barL + bh1, barR, vLvl);
             D2D1_ROUNDED_RECT fgRR = { { barL, r1Y - bh1 * 0.5f, fillR, r1Y + bh1 * 0.5f }, bh1 * 0.5f, bh1 * 0.5f };
-            D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_palette.primary, alpha) }, { 1.0f, WithAlpha(m_palette.secondary, alpha) } };
-            ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-            if (sc) {
-                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { barL, r1Y }, { barR, r1Y } };
-                ComPtr<ID2D1LinearGradientBrush> fg; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fg.Put());
-                if (fg) m_rt->FillRoundedRectangle(&fgRR, fg.Get());
+            if (auto* fg = GetLinearGradBrush2(WithAlpha(m_palette.primary, alpha), WithAlpha(m_palette.secondary, alpha), { barL, r1Y }, { barR, r1Y })) {
+                m_rt->FillRoundedRectangle(&fgRR, fg);
             }
             if (hV > 0.05f) {
                 D2D1_COLOR_F tc = PrimaryText(0.95f * hV * alpha);
-                ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tc, nullptr, tb.Put());
-                if (tb) { D2D1_ELLIPSE el = { { fillR - bh1 * 0.35f, r1Y }, (bh1 * 0.5f + 1.5f) * hV, (bh1 * 0.5f + 1.5f) * hV }; m_rt->FillEllipse(&el, tb.Get()); }
+                ID2D1SolidColorBrush* tb = GetSolidBrush(tc);
+                if (tb) { D2D1_ELLIPSE el = { { fillR - bh1 * 0.35f, r1Y }, (bh1 * 0.5f + 1.5f) * hV, (bh1 * 0.5f + 1.5f) * hV }; m_rt->FillEllipse(&el, tb); }
             }
         }
         wchar_t vb[16]; if (m_volumeMuted) wcscpy_s(vb, L"MUTE"); else swprintf_s(vb, L"%d%%", static_cast<int>(roundf(vLvl * 100.0f)));
@@ -13336,8 +13599,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     if (hB > 0.01f && m_brightnessSupported) {
         D2D1_ROUNDED_RECT rb = { { innerL + 6.0f, r2Y - 15.5f, innerR - 6.0f, r2Y + 15.5f }, 11.0f, 11.0f };
         D2D1_COLOR_F rc = MakeColor(1.0f, 0.80f, 0.30f, 0.08f * hB * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&rc, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rb, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(rc);
+        if (b) m_rt->FillRoundedRectangle(&rb, b);
     }
     float bLvl = ClampF(m_springBrightVal.value, 0.0f, 1.0f);
     float bh2 = 8.0f + 2.5f * hB;
@@ -13345,22 +13608,18 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT bgRR = { { barL, r2Y - bh2 * 0.5f, barR, r2Y + bh2 * 0.5f }, bh2 * 0.5f, bh2 * 0.5f };
         D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.12f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&bgRR, b);
         if (m_brightnessSupported && bLvl > 0.005f) {
             float fillR = LerpF(barL + bh2, barR, bLvl);
             D2D1_ROUNDED_RECT fgRR = { { barL, r2Y - bh2 * 0.5f, fillR, r2Y + bh2 * 0.5f }, bh2 * 0.5f, bh2 * 0.5f };
-            D2D1_GRADIENT_STOP stops[2] = { { 0.0f, MakeColor(1.0f, 0.78f, 0.22f, alpha) }, { 1.0f, MakeColor(0.98f, 0.52f, 0.14f, alpha) } };
-            ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-            if (sc) {
-                D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { barL, r2Y }, { barR, r2Y } };
-                ComPtr<ID2D1LinearGradientBrush> fg; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), fg.Put());
-                if (fg) m_rt->FillRoundedRectangle(&fgRR, fg.Get());
+            if (auto* fg = GetLinearGradBrush2(MakeColor(1.0f, 0.78f, 0.22f, alpha), MakeColor(0.98f, 0.52f, 0.14f, alpha), { barL, r2Y }, { barR, r2Y })) {
+                m_rt->FillRoundedRectangle(&fgRR, fg);
             }
             if (hB > 0.05f) {
                 D2D1_COLOR_F tc = PrimaryText(0.95f * hB * alpha);
-                ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tc, nullptr, tb.Put());
-                if (tb) { D2D1_ELLIPSE el = { { fillR - bh2 * 0.35f, r2Y }, (bh2 * 0.5f + 1.5f) * hB, (bh2 * 0.5f + 1.5f) * hB }; m_rt->FillEllipse(&el, tb.Get()); }
+                ID2D1SolidColorBrush* tb = GetSolidBrush(tc);
+                if (tb) { D2D1_ELLIPSE el = { { fillR - bh2 * 0.35f, r2Y }, (bh2 * 0.5f + 1.5f) * hB, (bh2 * 0.5f + 1.5f) * hB }; m_rt->FillEllipse(&el, tb); }
             }
         }
         wchar_t bb[16]; if (m_brightnessSupported) swprintf_s(bb, L"%d%%", static_cast<int>(roundf(bLvl * 100.0f))); else wcscpy_s(bb, L"—");
@@ -13382,11 +13641,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_ROUNDED_RECT rr = { tr, 14.0f, 14.0f };
         D2D1_COLOR_F bg = active ? WithAlpha(accent, (hov ? 0.28f : 0.20f) * alpha)
                                  : SurfaceFill(hov ? 0.12f : 0.075f, hov ? 0.10f : 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = active ? WithAlpha(accent, 0.45f * alpha) : SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
 
         float textL = x0 + 11.0f;
         if (isMic) {
@@ -13448,11 +13707,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F alCard = { alL, alTop, alR, alBot };
         D2D1_ROUNDED_RECT rr = { alCard, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
 
         DrawTextAligned(hasUsb ? LText(L"Quick Launch", L"Быстрый запуск") : LText(L"Quick Launch  •  drop a file or folder", L"Быстрый запуск  •  перетащите файл/папку"), m_fmtSmall.Get(),
                         { alL + 12.0f, alTop + 5.0f, alR - 12.0f, alTop + 23.0f }, SecondaryText(0.78f * alpha));
@@ -13473,8 +13732,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             if (i < static_cast<int>(m_prefs.pinnedApps.size())) {
                 bool hov = !m_timerPopupOpen && !m_calPopupOpen && !m_appAddMenuOpen && isHov(cr);
                 D2D1_COLOR_F cbg = SurfaceFill(hov ? 0.16f : 0.095f, hov ? 0.14f : 0.08f, alpha);
-                ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-                if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+                ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+                if (cb) m_rt->FillRoundedRectangle(&crr, cb);
                 DrawTextAligned(m_prefs.pinnedApps[i].name.c_str(), m_fmtSmall.Get(),
                                 { cr.left + 8.0f, cr.top, cr.right - (hov ? 22.0f : 8.0f), cr.bottom }, PrimaryText(0.94f * alpha));
                 if (hov) {
@@ -13484,8 +13743,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             } else {
                 bool hov = !m_timerPopupOpen && !m_calPopupOpen && !m_appAddMenuOpen && isHov(cr);
                 D2D1_COLOR_F cbg = SurfaceFill(hov ? 0.08f : 0.035f, hov ? 0.07f : 0.03f, alpha);
-                ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-                if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+                ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+                if (cb) m_rt->FillRoundedRectangle(&crr, cb);
                 DrawTextAligned(LText(L"+ empty", L"+ пусто"), m_fmtSmall.Get(), cr, SecondaryText((hov ? 0.62f : 0.32f) * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
@@ -13497,11 +13756,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F uCard = { usbL, alTop, usbR, alBot };
         D2D1_ROUNDED_RECT rr = { uCard, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
 
         DrawTextAligned(LText(L"🔌 USB Drives", L"🔌 USB-диски"), m_fmtSmall.Get(),
                         { usbL + 10.0f, alTop + 5.0f, usbR - 10.0f, alTop + 22.0f }, SecondaryText(0.82f * alpha));
@@ -13513,8 +13772,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F itemR = { usbL + 7.0f, ry0, usbR - 7.0f, ry0 + 52.0f };
             D2D1_ROUNDED_RECT itemRR = { itemR, 10.0f, 10.0f };
             D2D1_COLOR_F ibg = SurfaceFill(0.065f, 0.055f, alpha);
-            ComPtr<ID2D1SolidColorBrush> ibb; m_rt->CreateSolidColorBrush(&ibg, nullptr, ibb.Put());
-            if (ibb) m_rt->FillRoundedRectangle(&itemRR, ibb.Get());
+            ID2D1SolidColorBrush* ibb = GetSolidBrush(ibg);
+            if (ibb) m_rt->FillRoundedRectangle(&itemRR, ibb);
 
             DrawUsbIcon(itemR.left + 12.0f, ry0 + 13.0f, 0.66f, MakeColor(0.18f, 0.88f, 0.62f, alpha));
             std::wstring dTitle = d->label + L" (" + d->letter + L":)";
@@ -13532,14 +13791,14 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
 
             D2D1_ROUNDED_RECT orr = { openR, 9.5f, 9.5f };
             D2D1_COLOR_F obg = MakeColor(0.16f, 0.86f, 0.60f, (hO ? 0.34f : 0.22f) * alpha);
-            ComPtr<ID2D1SolidColorBrush> ob; m_rt->CreateSolidColorBrush(&obg, nullptr, ob.Put());
-            if (ob) m_rt->FillRoundedRectangle(&orr, ob.Get());
+            ID2D1SolidColorBrush* ob = GetSolidBrush(obg);
+            if (ob) m_rt->FillRoundedRectangle(&orr, ob);
             DrawTextAligned(LText(L"Open", L"Открыть"), m_fmtSmall.Get(), openR, MakeColor(0.24f, 0.94f, 0.68f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
 
             D2D1_ROUNDED_RECT err = { ejectR, 9.5f, 9.5f };
             D2D1_COLOR_F ebg = hE ? MakeColor(1.0f, 0.66f, 0.20f, 0.30f * alpha) : SurfaceFill(0.12f, 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
-            if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
+            ID2D1SolidColorBrush* eb = GetSolidBrush(ebg);
+            if (eb) m_rt->FillRoundedRectangle(&err, eb);
             DrawTextAligned(LText(L"⏏ Eject", L"⏏ Извлечь"), m_fmtSmall.Get(), ejectR, hE ? MakeColor(1.0f, 0.78f, 0.32f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
@@ -13552,11 +13811,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F mRect = { mL, mT, mR, mB };
         D2D1_ROUNDED_RECT mrr = { mRect, 11.0f, 11.0f };
         D2D1_COLOR_F mbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.10f, 0.10f, 0.13f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mbg, nullptr, mb.Put());
-        if (mb) m_rt->FillRoundedRectangle(&mrr, mb.Get());
+        ID2D1SolidColorBrush* mb = GetSolidBrush(mbg);
+        if (mb) m_rt->FillRoundedRectangle(&mrr, mb);
         D2D1_COLOR_F mrim = SurfaceFill(0.26f, 0.22f, alpha);
-        ComPtr<ID2D1SolidColorBrush> mrb; m_rt->CreateSolidColorBrush(&mrim, nullptr, mrb.Put());
-        if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb.Get(), 1.1f);
+        ID2D1SolidColorBrush* mrb = GetSolidBrush(mrim);
+        if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb, 1.1f);
 
         const wchar_t* optLbls[2] = { LText(L"📁 Browse file...", L"📁 Выбрать файл..."), LText(L"📋 From clipboard", L"📋 Из буфера обмена") };
         for (int o = 0; o < 2; ++o) {
@@ -13565,8 +13824,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             if (hov) {
                 D2D1_ROUNDED_RECT hrr = { orr, 7.5f, 7.5f };
                 D2D1_COLOR_F hbg = WithAlpha(m_palette.primary, 0.26f * alpha);
-                ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-                if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+                ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+                if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
             }
             DrawTextAligned(optLbls[o], m_fmtSmall.Get(), { orr.left + 8.0f, orr.top, orr.right - 6.0f, orr.bottom }, PrimaryText(0.95f * alpha));
         }
@@ -13590,8 +13849,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = armed
             ? (i == 1 ? MakeColor(1.00f, 0.62f, 0.18f, 0.30f * alpha) : MakeColor(0.96f, 0.30f, 0.36f, 0.30f * alpha))
             : SurfaceFill(hov ? 0.14f : 0.075f, hov ? 0.12f : 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         const wchar_t* lbl = armed ? (i == 1 ? LText(L"Sleep now?", L"Точно сон?") : LText(L"Empty?", L"Очистить?")) : kUtilLabels[i];
         D2D1_COLOR_F tc = armed
             ? (i == 1 ? MakeColor(1.00f, 0.78f, 0.28f, alpha) : MakeColor(1.00f, 0.44f, 0.48f, alpha))
@@ -13606,19 +13865,19 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.02f, 0.02f, 0.04f, 0.76f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f, cy = (dimR.top + dimR.bottom) * 0.5f;
         float popW = 432.0f, popH = 232.0f;
         D2D1_RECT_F popR = { cx - popW * 0.5f, cy - popH * 0.5f, cx + popW * 0.5f, cy + popH * 0.5f };
         D2D1_ROUNDED_RECT prr = { popR, 18.0f, 18.0f };
         D2D1_COLOR_F pbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.09f, 0.09f, 0.11f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-        if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+        ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+        if (pb) m_rt->FillRoundedRectangle(&prr, pb);
         D2D1_COLOR_F prim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
-        if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
+        ID2D1SolidColorBrush* prb = GetSolidBrush(prim);
+        if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.2f);
 
         DrawTextAligned(LText(L"⏱ Extended Timer (wheel / arrows)", L"⏱ Расширенный таймер (колесо / стрелки)"), m_fmtHud.Get(), { popR.left + 16.0f, popR.top + 10.0f, popR.right - 42.0f, popR.top + 32.0f }, PrimaryText(0.96f * alpha));
         D2D1_RECT_F xBtn = { popR.right - 34.0f, popR.top + 10.0f, popR.right - 12.0f, popR.top + 32.0f };
@@ -13633,8 +13892,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F cr = { x0, popR.top + 42.0f, x0 + colW, popR.top + 132.0f };
             D2D1_ROUNDED_RECT crr = { cr, 12.0f, 12.0f };
             D2D1_COLOR_F cbg = SurfaceFill(0.10f, 0.085f, alpha);
-            ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-            if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+            ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+            if (cb) m_rt->FillRoundedRectangle(&crr, cb);
 
             DrawTextAligned(L"▲", m_fmtSmall.Get(), { cr.left, cr.top + 2.0f, cr.right, cr.top + 24.0f }, WithAlpha(m_palette.primary, 0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             wchar_t vb[16]; swprintf_s(vb, L"%02d", colVals[c]);
@@ -13653,8 +13912,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = isHov(pr);
             D2D1_ROUNDED_RECT rrr = { pr, 8.0f, 8.0f };
             D2D1_COLOR_F bg = SurfaceFill(hov ? 0.16f : 0.09f, hov ? 0.14f : 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rrr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rrr, b);
             DrawTextAligned(kPreLbl[i], m_fmtSmall.Get(), pr, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -13667,8 +13926,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_ROUNDED_RECT brr = { br, 10.0f, 10.0f };
             D2D1_COLOR_F bg = (i == 0) ? MakeColor(0.18f, 0.88f, 0.56f, (hov ? 0.36f : 0.24f) * alpha)
                                        : SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&brr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&brr, b);
             DrawTextAligned(bLbl[i], m_fmtSmall.Get(), br, (i == 0) ? MakeColor(0.24f, 0.96f, 0.66f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
@@ -13680,19 +13939,19 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.02f, 0.02f, 0.04f, 0.78f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f, cy = (dimR.top + dimR.bottom) * 0.5f;
         float popW = 616.0f, popH = 380.0f;
         D2D1_RECT_F popR = { cx - popW * 0.5f, cy - popH * 0.5f, cx + popW * 0.5f, cy + popH * 0.5f };
         D2D1_ROUNDED_RECT prr = { popR, 18.0f, 18.0f };
         D2D1_COLOR_F pbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.09f, 0.09f, 0.11f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-        if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+        ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+        if (pb) m_rt->FillRoundedRectangle(&prr, pb);
         D2D1_COLOR_F prim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
-        if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
+        ID2D1SolidColorBrush* prb = GetSolidBrush(prim);
+        if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.2f);
 
         static constexpr const wchar_t* kFullMonthsEn[12] = {
             L"January", L"February", L"March", L"April", L"May", L"June",
@@ -13714,8 +13973,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         auto drawSmallBtn = [&](const D2D1_RECT_F& r, const wchar_t* lbl) {
             D2D1_ROUNDED_RECT rr = { r, 8.0f, 8.0f };
             D2D1_COLOR_F bg = SurfaceFill(isHov(r) ? 0.18f : 0.11f, isHov(r) ? 0.16f : 0.09f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(lbl, m_fmtSmall.Get(), r, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         };
         drawSmallBtn(prevB, L"◂");
@@ -13779,12 +14038,12 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
                     D2D1_ROUNDED_RECT crr = { cr, 9.0f, 9.0f };
                     D2D1_COLOR_F cbg = isSel ? WithAlpha(m_palette.primary, 0.34f * alpha)
                                              : (isToday ? MakeColor(0.20f, 0.88f, 0.58f, 0.22f * alpha) : SurfaceFill(0.12f, 0.10f, alpha));
-                    ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-                    if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+                    ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+                    if (cb) m_rt->FillRoundedRectangle(&crr, cb);
                     if (isToday) {
                         D2D1_COLOR_F rim = MakeColor(0.20f, 0.88f, 0.58f, 0.72f * alpha);
-                        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-                        if (rb) m_rt->DrawRoundedRectangle(&crr, rb.Get(), 1.2f);
+                        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+                        if (rb) m_rt->DrawRoundedRectangle(&crr, rb, 1.2f);
                     }
                 }
                 wchar_t db[8]; swprintf_s(db, L"%d", dayNum);
@@ -13793,8 +14052,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
                 DrawTextAligned(db, m_fmtSmall.Get(), { cr.left, cr.top, cr.right, cr.bottom - (hasEv ? 6.0f : 0.0f) }, tc, DWRITE_TEXT_ALIGNMENT_CENTER);
                 if (hasEv) {
                     D2D1_COLOR_F dc = MakeColor(1.00f, 0.74f, 0.22f, alpha);
-                    ComPtr<ID2D1SolidColorBrush> dbDot; m_rt->CreateSolidColorBrush(&dc, nullptr, dbDot.Put());
-                    if (dbDot) { D2D1_ELLIPSE el = { { (cr.left + cr.right) * 0.5f, cr.bottom - 6.0f }, 2.6f, 2.6f }; m_rt->FillEllipse(&el, dbDot.Get()); }
+                    ID2D1SolidColorBrush* dbDot = GetSolidBrush(dc);
+                    if (dbDot) { D2D1_ELLIPSE el = { { (cr.left + cr.right) * 0.5f, cr.bottom - 6.0f }, 2.6f, 2.6f }; m_rt->FillEllipse(&el, dbDot); }
                 }
             }
         }
@@ -13802,8 +14061,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         // Vertical Divider
         {
             D2D1_COLOR_F divC = SurfaceFill(0.14f, 0.12f, alpha);
-            ComPtr<ID2D1SolidColorBrush> dbDiv; m_rt->CreateSolidColorBrush(&divC, nullptr, dbDiv.Put());
-            if (dbDiv) m_rt->DrawLine({ popR.left + 327.0f, popR.top + 44.0f }, { popR.left + 327.0f, popR.bottom - 14.0f }, dbDiv.Get(), 1.0f);
+            ID2D1SolidColorBrush* dbDiv = GetSolidBrush(divC);
+            if (dbDiv) m_rt->DrawLine({ popR.left + 327.0f, popR.top + 44.0f }, { popR.left + 327.0f, popR.bottom - 14.0f }, dbDiv, 1.0f);
         }
 
         // Right Side: Events for Selected Day + Add New Event
@@ -13820,8 +14079,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
                 D2D1_RECT_F er = { rL, y0, rR, y0 + 34.0f };
                 D2D1_ROUNDED_RECT err = { er, 9.0f, 9.0f };
                 D2D1_COLOR_F ebg = ev.fired ? SurfaceFill(0.06f, 0.05f, alpha) : MakeColor(1.00f, 0.74f, 0.22f, 0.14f * alpha);
-                ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
-                if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
+                ID2D1SolidColorBrush* eb = GetSolidBrush(ebg);
+                if (eb) m_rt->FillRoundedRectangle(&err, eb);
                 wchar_t tmB[16]; swprintf_s(tmB, L"%02d:%02d", ev.hour, ev.minute);
                 DrawTextAligned(tmB, m_fmtSmall.Get(), { er.left + 8.0f, er.top, er.left + 48.0f, er.bottom },
                                 ev.fired ? SecondaryText(0.55f * alpha) : MakeColor(1.00f, 0.78f, 0.28f, alpha));
@@ -13843,8 +14102,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F sr = { l, popR.top + 252.0f, r, popR.top + 282.0f };
             D2D1_ROUNDED_RECT srr = { sr, 9.0f, 9.0f };
             D2D1_COLOR_F sbg = SurfaceFill(0.11f, 0.09f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             wchar_t vb[16]; swprintf_s(vb, L"%02d %s", val, unit);
             DrawTextAligned(L"−", m_fmtHud.Get(), { sr.left, sr.top, sr.left + 30.0f, sr.bottom }, PrimaryText(0.88f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             DrawTextAligned(vb, m_fmtSmall.Get(), { sr.left + 28.0f, sr.top, sr.right - 28.0f, sr.bottom }, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -13857,11 +14116,11 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT irr = { inR, 9.0f, 9.0f };
             D2D1_COLOR_F ibg = SurfaceFill(m_calInputFocused ? 0.13f : 0.08f, m_calInputFocused ? 0.11f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> ib; m_rt->CreateSolidColorBrush(&ibg, nullptr, ib.Put());
-            if (ib) m_rt->FillRoundedRectangle(&irr, ib.Get());
+            ID2D1SolidColorBrush* ib = GetSolidBrush(ibg);
+            if (ib) m_rt->FillRoundedRectangle(&irr, ib);
             D2D1_COLOR_F irim = m_calInputFocused ? WithAlpha(m_palette.primary, 0.78f * alpha) : SurfaceFill(0.18f, 0.15f, alpha);
-            ComPtr<ID2D1SolidColorBrush> irb; m_rt->CreateSolidColorBrush(&irim, nullptr, irb.Put());
-            if (irb) m_rt->DrawRoundedRectangle(&irr, irb.Get(), m_calInputFocused ? 1.4f : 1.0f);
+            ID2D1SolidColorBrush* irb = GetSolidBrush(irim);
+            if (irb) m_rt->DrawRoundedRectangle(&irr, irb, m_calInputFocused ? 1.4f : 1.0f);
             bool caret = m_calInputFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
             if (m_calEvText.empty()) {
                 DrawTextAligned(caret ? LText(L"| Reminder text...", L"| Текст напоминания...") : LText(L"Reminder text...", L"Текст напоминания..."), m_fmtSmall.Get(), { inR.left + 10.0f, inR.top, inR.right - 10.0f, inR.bottom }, SecondaryText(0.58f * alpha));
@@ -13876,8 +14135,8 @@ void DynamicIslandApp::DrawTabSystem(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = isHov(addBtn);
             D2D1_ROUNDED_RECT arr = { addBtn, 10.0f, 10.0f };
             D2D1_COLOR_F abg = MakeColor(0.18f, 0.88f, 0.56f, (hov ? 0.36f : 0.24f) * alpha);
-            ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&abg, nullptr, ab.Put());
-            if (ab) m_rt->FillRoundedRectangle(&arr, ab.Get());
+            ID2D1SolidColorBrush* ab = GetSolidBrush(abg);
+            if (ab) m_rt->FillRoundedRectangle(&arr, ab);
             DrawTextAligned(LText(L"+ Add Event (Enter)", L"+ Добавить событие (Enter)"), m_fmtSmall.Get(), addBtn, MakeColor(0.24f, 0.96f, 0.66f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
@@ -13901,11 +14160,11 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT rr = { devCard, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
     }
 
     DrawTextAligned(LText(L"Audio Output Devices", L"Устройства вывода звука"), m_fmtSmall.Get(), { devCard.left + 12.0f, devCard.top + 6.0f, devCard.right - 140.0f, devCard.top + 24.0f }, SecondaryText(0.82f * alpha));
@@ -13917,8 +14176,8 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_ROUNDED_RECT rr = { micBtn, 10.0f, 10.0f };
         D2D1_COLOR_F bg = m_micMuted ? MakeColor(0.96f, 0.30f, 0.36f, (hov ? 0.34f : 0.24f) * alpha)
                                      : SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F ic = m_micMuted ? MakeColor(0.98f, 0.42f, 0.46f, alpha) : PrimaryText(0.90f * alpha);
         DrawMicIcon(micBtn.left + 13.0f, (micBtn.top + micBtn.bottom) * 0.5f, 0.72f, m_micMuted, ic);
         DrawTextAligned(m_micMuted ? LText(L"Mic Muted", L"Микр. выкл") : LText(L"Mic On", L"Микр. вкл"), m_fmtSmall.Get(), { micBtn.left + 22.0f, micBtn.top, micBtn.right - 4.0f, micBtn.bottom }, ic);
@@ -13928,8 +14187,8 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
         bool hov = isHov(refBtn);
         D2D1_ROUNDED_RECT rr = { refBtn, 10.0f, 10.0f };
         D2D1_COLOR_F bg = SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(L"↻", m_fmtHud.Get(), refBtn, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -13950,16 +14209,16 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = isHov(dr);
             D2D1_ROUNDED_RECT rr = { dr, 9.5f, 9.5f };
             D2D1_COLOR_F bg = def ? WithAlpha(m_palette.primary, 0.26f * alpha) : SurfaceFill(hov ? 0.13f : 0.075f, hov ? 0.11f : 0.065f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             if (def) {
                 D2D1_COLOR_F rim = WithAlpha(m_palette.primary, 0.50f * alpha);
-                ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-                if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+                ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+                if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
             }
             D2D1_COLOR_F dotC = def ? WithAlpha(m_palette.primary, alpha) : SecondaryText(0.45f * alpha);
-            ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dotC, nullptr, db2.Put());
-            if (db2) { D2D1_ELLIPSE el = { { dr.left + 12.0f, (dr.top + dr.bottom) * 0.5f }, 3.4f, 3.4f }; m_rt->FillEllipse(&el, db2.Get()); }
+            ID2D1SolidColorBrush* db2 = GetSolidBrush(dotC);
+            if (db2) { D2D1_ELLIPSE el = { { dr.left + 12.0f, (dr.top + dr.bottom) * 0.5f }, 3.4f, 3.4f }; m_rt->FillEllipse(&el, db2); }
 
             DrawTextAligned(m_audioDevices[i].shortName.c_str(), m_fmtSmall.Get(),
                             { dr.left + 22.0f, dr.top, dr.right - 24.0f, dr.bottom },
@@ -13980,11 +14239,11 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT rr = { mixCard, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
     }
 
     wchar_t mixHdr[64];
@@ -14007,15 +14266,15 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
             if (hov) {
                 D2D1_ROUNDED_RECT hrr = { { mixCard.left + 6.0f, ry - 14.5f, mixCard.right - 6.0f, ry + 14.5f }, 9.0f, 9.0f };
                 D2D1_COLOR_F hc = SurfaceFill(0.09f, 0.08f, alpha);
-                ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hc, nullptr, hb.Put());
-                if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+                ID2D1SolidColorBrush* hb = GetSolidBrush(hc);
+                if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
             }
 
             DrawSpeakerIcon(mixCard.left + 18.0f, ry, app.muted ? 0.0f : app.volume, app.muted, alpha * 0.90f);
             if (app.active && !app.muted) {
                 D2D1_COLOR_F ac = MakeColor(0.20f, 0.88f, 0.52f, alpha);
-                ComPtr<ID2D1SolidColorBrush> ab; m_rt->CreateSolidColorBrush(&ac, nullptr, ab.Put());
-                if (ab) { D2D1_ELLIPSE el = { { mixCard.left + 34.0f, ry }, 2.8f, 2.8f }; m_rt->FillEllipse(&el, ab.Get()); }
+                ID2D1SolidColorBrush* ab = GetSolidBrush(ac);
+                if (ab) { D2D1_ELLIPSE el = { { mixCard.left + 34.0f, ry }, 2.8f, 2.8f }; m_rt->FillEllipse(&el, ab); }
             }
 
             DrawTextAligned(app.appName.c_str(), m_fmtSmall.Get(),
@@ -14026,14 +14285,14 @@ void DynamicIslandApp::DrawTabAudio(const D2D1_RECT_F& pillRect, float alpha) {
             float lvl = app.muted ? 0.0f : ClampF(app.volume, 0.0f, 1.0f);
             D2D1_ROUNDED_RECT bgRR = { { mBarL, ry - bh * 0.5f, mBarR, ry + bh * 0.5f }, bh * 0.5f, bh * 0.5f };
             D2D1_COLOR_F bg = SurfaceFill(0.14f, 0.12f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&bgRR, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&bgRR, b);
             if (lvl > 0.005f) {
                 float fillR = LerpF(mBarL + bh, mBarR, lvl);
                 D2D1_ROUNDED_RECT fgRR = { { mBarL, ry - bh * 0.5f, fillR, ry + bh * 0.5f }, bh * 0.5f, bh * 0.5f };
                 D2D1_COLOR_F fc = app.active ? WithAlpha(m_palette.primary, alpha) : SecondaryText(0.75f * alpha);
-                ComPtr<ID2D1SolidColorBrush> fb; m_rt->CreateSolidColorBrush(&fc, nullptr, fb.Put());
-                if (fb) m_rt->FillRoundedRectangle(&fgRR, fb.Get());
+                ID2D1SolidColorBrush* fb = GetSolidBrush(fc);
+                if (fb) m_rt->FillRoundedRectangle(&fgRR, fb);
             }
 
             wchar_t pb[16];
@@ -14062,21 +14321,18 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
         D2D1_RECT_F r = { x0, y0, x0 + cardW, y0 + cardH };
         D2D1_ROUNDED_RECT rr = { r, 14.0f, 14.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.075f, 0.065f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
         return r;
     };
 
     auto drawSparkline = [&](const D2D1_RECT_F& box, const std::deque<float>& data, float maxVal, const D2D1_COLOR_F& col, bool fillArea = true) {
         if (data.size() < 2 || maxVal <= 0.0001f) return;
         float w = box.right - box.left, h = box.bottom - box.top;
-        ComPtr<ID2D1SolidColorBrush> lb;
         D2D1_COLOR_F lc = WithAlpha(col, 0.92f * alpha);
-        m_rt->CreateSolidColorBrush(&lc, nullptr, lb.Put());
-        if (!lb) return;
 
         size_t n = data.size();
         auto ptAt = [&](size_t i) -> D2D1_POINT_2F {
@@ -14099,13 +14355,15 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
                     sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                     sink->Close();
                     D2D1_COLOR_F fc = WithAlpha(col, 0.16f * alpha);
-                    ComPtr<ID2D1SolidColorBrush> fb; m_rt->CreateSolidColorBrush(&fc, nullptr, fb.Put());
-                    if (fb) m_rt->FillGeometry(pg.Get(), fb.Get());
+                    ID2D1SolidColorBrush* fb = GetSolidBrush(fc);
+                    if (fb) m_rt->FillGeometry(pg.Get(), fb);
                 }
             }
         }
+        ID2D1SolidColorBrush* lb = GetSolidBrush(lc);
+        if (!lb) return;
         for (size_t i = 1; i < n; ++i) {
-            m_rt->DrawLine(ptAt(i - 1), ptAt(i), lb.Get(), 2.0f, m_roundStroke.Get());
+            m_rt->DrawLine(ptAt(i - 1), ptAt(i), lb, 2.0f, m_roundStroke.Get());
         }
     };
 
@@ -14203,8 +14461,8 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
                 if (hov) {
                     D2D1_ROUNDED_RECT hrr = { rr, 7.0f, 7.0f };
                     D2D1_COLOR_F hbg = SurfaceFill(0.12f, 0.10f, alpha);
-                    ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-                    if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+                    ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+                    if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
                 }
                 std::wstring leftTxt = std::wstring(1, d.letter) + L": " + d.label;
                 wchar_t rightTxt[56] = {};
@@ -14218,11 +14476,10 @@ void DynamicIslandApp::DrawTabMonitor(const D2D1_RECT_F& pillRect, float alpha) 
                 D2D1_COLOR_F tb = SurfaceFill(0.15f, 0.13f, alpha);
                 D2D1_COLOR_F fc = (d.usedFrac >= 0.92f) ? MakeColor(0.96f, 0.30f, 0.36f, alpha)
                                 : (d.usedFrac >= 0.80f ? MakeColor(1.00f, 0.72f, 0.20f, alpha) : MakeColor(0.24f, 0.76f, 1.00f, alpha));
-                ComPtr<ID2D1SolidColorBrush> tbr, fbr;
-                m_rt->CreateSolidColorBrush(&tb, nullptr, tbr.Put());
-                m_rt->CreateSolidColorBrush(&fc, nullptr, fbr.Put());
-                if (tbr) m_rt->DrawLine({ bl, by }, { br, by }, tbr.Get(), 3.6f, m_roundStroke.Get());
-                if (fbr) m_rt->DrawLine({ bl, by }, { LerpF(bl, br, ClampF(d.usedFrac, 0.03f, 1.0f)), by }, fbr.Get(), 3.6f, m_roundStroke.Get());
+                ID2D1SolidColorBrush* tbr = GetSolidBrush(tb);
+                ID2D1SolidColorBrush* fbr = GetSolidBrush(fc);
+                if (tbr) m_rt->DrawLine({ bl, by }, { br, by }, tbr, 3.6f, m_roundStroke.Get());
+                if (fbr) m_rt->DrawLine({ bl, by }, { LerpF(bl, br, ClampF(d.usedFrac, 0.03f, 1.0f)), by }, fbr, 3.6f, m_roundStroke.Get());
             }
         }
     }
@@ -14387,8 +14644,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = m_isHovered && m_rawMouseDipX >= tr.left && m_rawMouseDipX <= tr.right && m_rawMouseDipY >= tr.top && m_rawMouseDipY <= tr.bottom;
             D2D1_ROUNDED_RECT rr = { tr, 8.0f, 8.0f };
             D2D1_COLOR_F bg = active ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(hov ? 0.14f : 0.08f, hov ? 0.12f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(toolLabels[t], m_fmtSmall.Get(), tr, active ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             curX += toolWs[t] + 4.0f;
         }
@@ -14399,15 +14656,15 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         for (int c = 0; c < 6; ++c) {
             float dotCx = curX + 9.0f;
             D2D1_COLOR_F sc = WithAlpha(kShotEditorColors[c], alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sc, nullptr, sb.Put());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sc);
             if (sb) {
                 D2D1_ELLIPSE el = { { dotCx, dotCy }, (c == m_shotColorIdx ? 7.2f : 5.8f), (c == m_shotColorIdx ? 7.2f : 5.8f) };
-                m_rt->FillEllipse(&el, sb.Get());
+                m_rt->FillEllipse(&el, sb);
             }
             if (c == m_shotColorIdx) {
                 D2D1_COLOR_F rim = MakeColor(1.0f, 1.0f, 1.0f, 0.92f * alpha);
-                ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-                if (rb) { D2D1_ELLIPSE el = { { dotCx, dotCy }, 9.0f, 9.0f }; m_rt->DrawEllipse(&el, rb.Get(), 1.5f); }
+                ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+                if (rb) { D2D1_ELLIPSE el = { { dotCx, dotCy }, 9.0f, 9.0f }; m_rt->DrawEllipse(&el, rb, 1.5f); }
             }
             curX += 20.0f;
         }
@@ -14420,8 +14677,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             bool active = (m_shotThickIdx == k);
             D2D1_ROUNDED_RECT rr = { kr, 7.0f, 7.0f };
             D2D1_COLOR_F bg = active ? WithAlpha(m_palette.primary, 0.28f * alpha) : SurfaceFill(0.08f, 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(thLbl[k], m_fmtSmall.Get(), kr, active ? WithAlpha(m_palette.primary, alpha) : SecondaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             curX += 25.0f;
         }
@@ -14431,24 +14688,24 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT rr = { undoBtn, 8.0f, 8.0f };
             D2D1_COLOR_F bg = SurfaceFill(m_shotEditOps.empty() ? 0.05f : 0.12f, m_shotEditOps.empty() ? 0.04f : 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(L"↶", m_fmtSmall.Get(), undoBtn, PrimaryText((m_shotEditOps.empty() ? 0.35f : 0.94f) * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         D2D1_RECT_F clrBtn = { pillRect.right - 124.0f, tbTop, pillRect.right - 96.0f, tbBot };
         {
             D2D1_ROUNDED_RECT rr = { clrBtn, 8.0f, 8.0f };
             D2D1_COLOR_F bg = SurfaceFill(m_shotEditOps.empty() ? 0.05f : 0.12f, m_shotEditOps.empty() ? 0.04f : 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(L"✕", m_fmtSmall.Get(), clrBtn, MakeColor(0.96f, 0.42f, 0.46f, (m_shotEditOps.empty() ? 0.35f : 0.94f) * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         D2D1_RECT_F backBtn = { pillRect.right - 90.0f, tbTop, pillRect.right - padX, tbBot };
         {
             D2D1_ROUNDED_RECT rr = { backBtn, 9.0f, 9.0f };
             D2D1_COLOR_F bg = SurfaceFill(0.12f, 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(LText(L"← Back", L"← Назад"), m_fmtSmall.Get(), backBtn, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -14459,8 +14716,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT rr = { stageBox, 12.0f, 12.0f };
             D2D1_COLOR_F bg = SurfaceFill(0.06f, 0.055f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
         }
         D2D1_RECT_F imgPad = { stageBox.left + 8.0f, stageBox.top + 8.0f, stageBox.right - 8.0f, stageBox.bottom - 8.0f };
         m_shotCanvasImgRect = ComputeAspectFitRect(static_cast<float>(cur.w), static_cast<float>(cur.h), imgPad);
@@ -14483,11 +14740,11 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F menuR = { blurBtnX, tbBot + 4.0f, blurBtnX + 126.0f, tbBot + 90.0f };
             D2D1_ROUNDED_RECT mrr = { menuR, 10.0f, 10.0f };
             D2D1_COLOR_F mbg = m_prefs.lightTheme ? MakeColor(0.96f, 0.96f, 0.98f, 0.98f * alpha) : MakeColor(0.11f, 0.11f, 0.13f, 0.98f * alpha);
-            ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mbg, nullptr, mb.Put());
-            if (mb) m_rt->FillRoundedRectangle(&mrr, mb.Get());
+            ID2D1SolidColorBrush* mb = GetSolidBrush(mbg);
+            if (mb) m_rt->FillRoundedRectangle(&mrr, mb);
             D2D1_COLOR_F mrim = SurfaceFill(0.22f, 0.18f, alpha);
-            ComPtr<ID2D1SolidColorBrush> mrb; m_rt->CreateSolidColorBrush(&mrim, nullptr, mrb.Put());
-            if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb.Get(), 1.0f);
+            ID2D1SolidColorBrush* mrb = GetSolidBrush(mrim);
+            if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb, 1.0f);
 
             const wchar_t* blurLabels[3] = { LText(L"▓ Mosaic", L"▓ Мозаика"), LText(L"◌ Blur", L"◌ Размытие"), LText(L"■ Blackout", L"■ Замазать") };
             for (int o = 0; o < 3; ++o) {
@@ -14497,8 +14754,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                 if (sel || hov) {
                     D2D1_ROUNDED_RECT hrr = { orr, 7.0f, 7.0f };
                     D2D1_COLOR_F hbg = sel ? WithAlpha(m_palette.primary, 0.24f * alpha) : SurfaceFill(0.14f, 0.12f, alpha);
-                    ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-                    if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+                    ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+                    if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
                 }
                 DrawTextAligned(blurLabels[o], m_fmtSmall.Get(), { orr.left + 8.0f, orr.top, orr.right - 18.0f, orr.bottom }, sel ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.92f * alpha));
                 if (sel) {
@@ -14514,8 +14771,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F badge = { cx - 78.0f, cy - 16.0f, cx + 78.0f, cy + 16.0f };
             D2D1_ROUNDED_RECT brr = { badge, 12.0f, 12.0f };
             D2D1_COLOR_F bbg = MakeColor(0.08f, 0.14f, 0.12f, 0.88f * bAlpha);
-            ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
-            if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
+            ID2D1SolidColorBrush* bb = GetSolidBrush(bbg);
+            if (bb) m_rt->FillRoundedRectangle(&brr, bb);
             DrawTextAligned(LText(L"✓ Copied to clipboard", L"✓ Скопировано в буфер"), m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -14527,16 +14784,16 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_ROUNDED_RECT rr = { tr, 9.0f, 9.0f };
             bool sel = (i == m_selectedShotIdx);
             D2D1_COLOR_F bg = sel ? WithAlpha(m_palette.primary, 0.22f * alpha) : SurfaceFill(0.08f, 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             if (m_shotHistory[i].bmp) {
                 D2D1_RECT_F inR = { tr.left + 4.0f, tr.top + 4.0f, tr.right - 4.0f, tr.bottom - 4.0f };
                 DrawBitmapFitRounded(m_shotHistory[i].bmp.Get(), inR, 6.0f, alpha);
             }
             if (sel) {
                 D2D1_COLOR_F rim = WithAlpha(m_palette.primary, 0.85f * alpha);
-                ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-                if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.6f, nullptr);
+                ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+                if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.6f, nullptr);
             }
         }
 
@@ -14560,8 +14817,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = m_isHovered && m_rawMouseDipX >= br.left && m_rawMouseDipX <= br.right && m_rawMouseDipY >= br.top && m_rawMouseDipY <= br.bottom;
             D2D1_ROUNDED_RECT rr = { br, 11.0f, 11.0f };
             D2D1_COLOR_F bg = WithAlpha(tints[i], ((i == 0 ? 0.24f : 0.16f) + (hov ? 0.10f : 0.0f)) * alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             DrawTextAligned(labels[i], m_fmtSmall.Get(), br, WithAlpha(tints[i], alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
         return;
@@ -14578,8 +14835,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                    m_rawMouseDipY >= trBtn.top && m_rawMouseDipY <= trBtn.bottom;
         D2D1_ROUNDED_RECT rr = { trBtn, 9.5f, 9.5f };
         D2D1_COLOR_F bg = MakeColor(0.24f, 0.72f, 1.00f, (hov ? 0.34f : 0.20f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"🌐 Trans.", L"🌐 Перевод"), m_fmtSmall.Get(), trBtn, MakeColor(0.38f, 0.80f, 1.00f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -14589,8 +14846,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                    m_rawMouseDipY >= qrBtn.top && m_rawMouseDipY <= qrBtn.bottom;
         D2D1_ROUNDED_RECT rr = { qrBtn, 9.5f, 9.5f };
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, (hov ? 0.34f : 0.20f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(L"QR", m_fmtSmall.Get(), qrBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -14600,8 +14857,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                    m_rawMouseDipY >= plainBtn.top && m_rawMouseDipY <= plainBtn.bottom;
         D2D1_ROUNDED_RECT rr = { plainBtn, 9.5f, 9.5f };
         D2D1_COLOR_F bg = MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.30f : 0.20f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"Plain Paste", L"Без формата"), m_fmtSmall.Get(), plainBtn, MakeColor(0.24f, 0.92f, 0.62f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -14611,8 +14868,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                    m_rawMouseDipY >= snipBtn.top && m_rawMouseDipY <= snipBtn.bottom;
         D2D1_ROUNDED_RECT rr = { snipBtn, 9.5f, 9.5f };
         D2D1_COLOR_F bg = MakeColor(1.00f, 0.74f, 0.22f, (hov ? 0.30f : 0.20f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"✂ Snip", L"✂ Скрин"), m_fmtSmall.Get(), snipBtn, MakeColor(1.00f, 0.78f, 0.28f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
@@ -14622,8 +14879,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                    m_rawMouseDipY >= pickBtn.top && m_rawMouseDipY <= pickBtn.bottom;
         D2D1_ROUNDED_RECT rr = { pickBtn, 9.5f, 9.5f };
         D2D1_COLOR_F bg = WithAlpha(m_palette.primary, (hov ? 0.32f : 0.22f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         DrawTextAligned(LText(L"💧 Color", L"💧 Цвет"), m_fmtSmall.Get(), pickBtn, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     if (!m_droppedFiles.empty()) {
@@ -14633,10 +14890,10 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
     // Center divider (stops cleanly above the bottom Notification History 2x2 grid)
     float notifTop = pillRect.bottom - 126.0f;
     D2D1_COLOR_F dc = SurfaceFill(0.10f, 0.10f, alpha);
-    ComPtr<ID2D1SolidColorBrush> db; m_rt->CreateSolidColorBrush(&dc, nullptr, db.Put());
+    ID2D1SolidColorBrush* db = GetSolidBrush(dc);
     if (db) {
-        m_rt->DrawLine({ midX, topY + 2.0f }, { midX, notifTop - 8.0f }, db.Get(), 1.0f);
-        m_rt->DrawLine({ pillRect.left + padX, notifTop - 5.0f }, { pillRect.right - padX, notifTop - 5.0f }, db.Get(), 1.0f);
+        m_rt->DrawLine({ midX, topY + 2.0f }, { midX, notifTop - 8.0f }, db, 1.0f);
+        m_rt->DrawLine({ pillRect.left + padX, notifTop - 5.0f }, { pillRect.right - padX, notifTop - 5.0f }, db, 1.0f);
     }
 
     float listTop = topY + 24.0f;
@@ -14654,8 +14911,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                        m_rawMouseDipY >= r.top && m_rawMouseDipY <= r.bottom;
             D2D1_ROUNDED_RECT rr = { r, 9.0f, 9.0f };
             D2D1_COLOR_F bg = SurfaceFill(hov ? 0.13f : 0.08f, hov ? 0.11f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
 
             const std::wstring& txt = m_clipHistory[i];
             D2D1_COLOR_F hexCol;
@@ -14663,8 +14920,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             float txtR = r.right - 10.0f;
             if (TryParseHexColor(txt, hexCol)) {
                 D2D1_COLOR_F hc = WithAlpha(hexCol, alpha);
-                ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hc, nullptr, hb.Put());
-                if (hb) { D2D1_ELLIPSE el = { { r.left + 15.0f, (r.top + r.bottom) * 0.5f }, 5.5f, 5.5f }; m_rt->FillEllipse(&el, hb.Get()); }
+                ID2D1SolidColorBrush* hb = GetSolidBrush(hc);
+                if (hb) { D2D1_ELLIPSE el = { { r.left + 15.0f, (r.top + r.bottom) * 0.5f }, 5.5f, 5.5f }; m_rt->FillEllipse(&el, hb); }
                 txtL = r.left + 26.0f;
             }
             bool isUrl = (txt.rfind(L"http://", 0) == 0 || txt.rfind(L"https://", 0) == 0);
@@ -14700,8 +14957,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                            m_rawMouseDipY >= sCard.top && m_rawMouseDipY <= sCard.bottom;
             D2D1_ROUNDED_RECT srr = { sCard, 10.0f, 10.0f };
             D2D1_COLOR_F sbg = SurfaceFill(cardHov ? 0.12f : 0.08f, cardHov ? 0.10f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
 
             // Live thumbnail preview (clicking copies to clipboard!)
             D2D1_RECT_F imgR = { sCard.left + 5.0f, sCard.top + 5.0f, sCard.right - 5.0f, sCard.bottom - 25.0f };
@@ -14713,8 +14970,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                 D2D1_RECT_F badge = { imgR.left + 8.0f, (imgR.top + imgR.bottom) * 0.5f - 11.0f, imgR.right - 8.0f, (imgR.top + imgR.bottom) * 0.5f + 11.0f };
                 D2D1_ROUNDED_RECT brr = { badge, 9.0f, 9.0f };
                 D2D1_COLOR_F bbg = MakeColor(0.08f, 0.14f, 0.12f, 0.86f * bAlpha);
-                ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
-                if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
+                ID2D1SolidColorBrush* bb = GetSolidBrush(bbg);
+                if (bb) m_rt->FillRoundedRectangle(&brr, bb);
                 DrawTextAligned(LText(L"✓ Copied", L"✓ В буфере"), m_fmtSmall.Get(), badge, MakeColor(0.24f, 0.94f, 0.62f, bAlpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
 
@@ -14729,8 +14986,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             {
                 D2D1_ROUNDED_RECT vrr = { viewPill, 6.0f, 6.0f };
                 D2D1_COLOR_F vbg = WithAlpha(m_palette.primary, (vHov ? 0.34f : 0.20f) * alpha);
-                ComPtr<ID2D1SolidColorBrush> vb; m_rt->CreateSolidColorBrush(&vbg, nullptr, vb.Put());
-                if (vb) m_rt->FillRoundedRectangle(&vrr, vb.Get());
+                ID2D1SolidColorBrush* vb = GetSolidBrush(vbg);
+                if (vb) m_rt->FillRoundedRectangle(&vrr, vb);
                 DrawTextAligned(L"✎", m_fmtSmall.Get(), viewPill, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
 
@@ -14740,8 +14997,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             {
                 D2D1_ROUNDED_RECT sprr = { savePill, 6.0f, 6.0f };
                 D2D1_COLOR_F spbg = MakeColor(0.18f, 0.86f, 0.56f, (pHov ? 0.38f : 0.24f) * alpha);
-                ComPtr<ID2D1SolidColorBrush> spb; m_rt->CreateSolidColorBrush(&spbg, nullptr, spb.Put());
-                if (spb) m_rt->FillRoundedRectangle(&sprr, spb.Get());
+                ID2D1SolidColorBrush* spb = GetSolidBrush(spbg);
+                if (spb) m_rt->FillRoundedRectangle(&sprr, spb);
                 DrawTextAligned(L"PNG", m_fmtSmall.Get(), savePill, MakeColor(0.24f, 0.92f, 0.60f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
 
@@ -14751,8 +15008,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             {
                 D2D1_ROUNDED_RECT drr = { delPill, 6.0f, 6.0f };
                 D2D1_COLOR_F dbg = MakeColor(0.96f, 0.34f, 0.40f, (dHov ? 0.38f : 0.20f) * alpha);
-                ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-                if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+                ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+                if (db2) m_rt->FillRoundedRectangle(&drr, db2);
                 DrawTextAligned(L"✕", m_fmtSmall.Get(), delPill, MakeColor(0.98f, 0.42f, 0.48f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
         }
@@ -14773,8 +15030,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                        m_rawMouseDipY >= r.top && m_rawMouseDipY <= r.bottom;
             D2D1_ROUNDED_RECT rr = { r, 8.0f, 8.0f };
             D2D1_COLOR_F bg = SurfaceFill(hov ? 0.13f : 0.08f, hov ? 0.11f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&rr, b);
             const std::wstring& full = m_droppedFiles[i];
             size_t sl = full.rfind(L'\\');
             std::wstring base = (sl != std::wstring::npos) ? full.substr(sl + 1) : full;
@@ -14798,8 +15055,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_RECT_F er = { pillRect.left + padX, rowTop, pillRect.right - padX, rowBot };
             D2D1_ROUNDED_RECT err = { er, 12.0f, 12.0f };
             D2D1_COLOR_F ebg = SurfaceFill(0.055f, 0.05f, alpha);
-            ComPtr<ID2D1SolidColorBrush> eb; m_rt->CreateSolidColorBrush(&ebg, nullptr, eb.Put());
-            if (eb) m_rt->FillRoundedRectangle(&err, eb.Get());
+            ID2D1SolidColorBrush* eb = GetSolidBrush(ebg);
+            if (eb) m_rt->FillRoundedRectangle(&err, eb);
             DrawTextAligned(LText(L"New Windows notifications will appear here", L"Новые уведомления Windows появятся здесь"), m_fmtSmall.Get(), er, SecondaryText(0.62f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         } else {
             int cnt = std::min<int>(static_cast<int>(m_notifHistory.size()), 4);
@@ -14818,8 +15075,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                            m_rawMouseDipY >= nr.top && m_rawMouseDipY <= nr.bottom;
                 D2D1_ROUNDED_RECT nrr = { nr, 11.0f, 11.0f };
                 D2D1_COLOR_F nbg = SurfaceFill(hov ? 0.14f : 0.08f, hov ? 0.12f : 0.07f, alpha);
-                ComPtr<ID2D1SolidColorBrush> nb; m_rt->CreateSolidColorBrush(&nbg, nullptr, nb.Put());
-                if (nb) m_rt->FillRoundedRectangle(&nrr, nb.Get());
+                ID2D1SolidColorBrush* nb = GetSolidBrush(nbg);
+                if (nb) m_rt->FillRoundedRectangle(&nrr, nb);
 
                 // Real App Icon (24x24) + app name + time + preview
                 D2D1_RECT_F cardIconR = { nr.left + 8.0f, nr.top + 10.0f, nr.left + 32.0f, nr.top + 34.0f };
@@ -14848,8 +15105,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.02f, 0.02f, 0.04f, 0.72f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f;
         float cy = (dimR.top + dimR.bottom) * 0.5f;
@@ -14857,11 +15114,11 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F popR = { cx - popW * 0.5f, cy - popH * 0.5f, cx + popW * 0.5f, cy + popH * 0.5f };
         D2D1_ROUNDED_RECT prr = { popR, 18.0f, 18.0f };
         D2D1_COLOR_F pbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.09f, 0.09f, 0.11f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-        if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+        ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+        if (pb) m_rt->FillRoundedRectangle(&prr, pb);
         D2D1_COLOR_F prim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
-        if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
+        ID2D1SolidColorBrush* prb = GetSolidBrush(prim);
+        if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.2f);
 
         // Popup Header: Real App Icon + Name + Time + [✕]
         D2D1_RECT_F popIconR = { popR.left + 14.0f, popR.top + 12.0f, popR.left + 40.0f, popR.top + 38.0f };
@@ -14875,15 +15132,15 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT crr = { closeBtn, 9.0f, 9.0f };
             D2D1_COLOR_F cbg = SurfaceFill(0.14f, 0.12f, alpha);
-            ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-            if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+            ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+            if (cb) m_rt->FillRoundedRectangle(&crr, cb);
             DrawTextAligned(L"✕", m_fmtSmall.Get(), closeBtn, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Divider
         D2D1_COLOR_F sep = SurfaceFill(0.12f, 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> spb; m_rt->CreateSolidColorBrush(&sep, nullptr, spb.Put());
-        if (spb) m_rt->DrawLine({ popR.left + 16.0f, popR.top + 44.0f }, { popR.right - 16.0f, popR.top + 44.0f }, spb.Get(), 1.0f);
+        ID2D1SolidColorBrush* spb = GetSolidBrush(sep);
+        if (spb) m_rt->DrawLine({ popR.left + 16.0f, popR.top + 44.0f }, { popR.right - 16.0f, popR.top + 44.0f }, spb, 1.0f);
 
         // Full Title & Full Body (wrapped multi-line!)
         DrawTextWrapped(nf.title.c_str(), m_fmtTitle.Get(), { popR.left + 18.0f, popR.top + 52.0f, popR.right - 18.0f, popR.top + 96.0f }, PrimaryText(0.97f * alpha));
@@ -14903,8 +15160,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_ROUNDED_RECT brr = { br, 10.0f, 10.0f };
             D2D1_COLOR_F bbg = (i == 2) ? SurfaceFill(hov ? 0.18f : 0.11f, hov ? 0.15f : 0.09f, alpha)
                                         : WithAlpha(bCols[i], (hov ? 0.30f : 0.18f) * alpha);
-            ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
-            if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
+            ID2D1SolidColorBrush* bb = GetSolidBrush(bbg);
+            if (bb) m_rt->FillRoundedRectangle(&brr, bb);
             DrawTextAligned(bLabels[i], m_fmtSmall.Get(), br, WithAlpha(bCols[i], alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
@@ -14914,8 +15171,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.03f, 0.03f, 0.05f, 0.86f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f;
         float cy = (dimR.top + dimR.bottom) * 0.5f - 10.0f;
@@ -14923,13 +15180,13 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F qBox = { cx - boxS * 0.5f, cy - boxS * 0.5f, cx + boxS * 0.5f, cy + boxS * 0.5f };
         D2D1_ROUNDED_RECT qrr = { qBox, 14.0f, 14.0f };
         D2D1_COLOR_F wCol = MakeColor(1.0f, 1.0f, 1.0f, alpha);
-        ComPtr<ID2D1SolidColorBrush> wb; m_rt->CreateSolidColorBrush(&wCol, nullptr, wb.Put());
-        if (wb) m_rt->FillRoundedRectangle(&qrr, wb.Get());
+        ID2D1SolidColorBrush* wb = GetSolidBrush(wCol);
+        if (wb) m_rt->FillRoundedRectangle(&qrr, wb);
 
         float quiet = 14.0f;
         float cell = (boxS - quiet * 2.0f) / static_cast<float>(m_qrSize);
         D2D1_COLOR_F kCol = MakeColor(0.05f, 0.05f, 0.07f, alpha);
-        ComPtr<ID2D1SolidColorBrush> kb; m_rt->CreateSolidColorBrush(&kCol, nullptr, kb.Put());
+        ID2D1SolidColorBrush* kb = GetSolidBrush(kCol);
         if (kb) {
             for (int y = 0; y < m_qrSize; ++y) {
                 for (int x = 0; x < m_qrSize; ++x) {
@@ -14940,7 +15197,7 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
                             qBox.left + quiet + (x + 1) * cell + 0.35f,
                             qBox.top + quiet + (y + 1) * cell + 0.35f
                         };
-                        m_rt->FillRectangle(&mr, kb.Get());
+                        m_rt->FillRectangle(&mr, kb);
                     }
                 }
             }
@@ -14954,19 +15211,19 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_RECT_F dimR = { pillRect.left + 4.0f, pillRect.top + 43.0f, pillRect.right - 4.0f, pillRect.bottom - 4.0f };
         D2D1_ROUNDED_RECT drr = { dimR, 22.0f, 22.0f };
         D2D1_COLOR_F dbg = MakeColor(0.02f, 0.02f, 0.04f, 0.78f * alpha);
-        ComPtr<ID2D1SolidColorBrush> db2; m_rt->CreateSolidColorBrush(&dbg, nullptr, db2.Put());
-        if (db2) m_rt->FillRoundedRectangle(&drr, db2.Get());
+        ID2D1SolidColorBrush* db2 = GetSolidBrush(dbg);
+        if (db2) m_rt->FillRoundedRectangle(&drr, db2);
 
         float cx = (dimR.left + dimR.right) * 0.5f, cy = (dimR.top + dimR.bottom) * 0.5f;
         float popW = 604.0f, popH = 382.0f;
         D2D1_RECT_F popR = { cx - popW * 0.5f, cy - popH * 0.5f, cx + popW * 0.5f, cy + popH * 0.5f };
         D2D1_ROUNDED_RECT prr = { popR, 18.0f, 18.0f };
         D2D1_COLOR_F pbg = m_prefs.lightTheme ? MakeColor(0.97f, 0.97f, 0.99f, 0.99f * alpha) : MakeColor(0.09f, 0.09f, 0.11f, 0.99f * alpha);
-        ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-        if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+        ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+        if (pb) m_rt->FillRoundedRectangle(&prr, pb);
         D2D1_COLOR_F prim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&prim, nullptr, prb.Put());
-        if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.2f);
+        ID2D1SolidColorBrush* prb = GetSolidBrush(prim);
+        if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.2f);
 
         auto isHovT = [&](const D2D1_RECT_F& r) -> bool {
             return m_isHovered && m_rawMouseDipX >= r.left && m_rawMouseDipX <= r.right &&
@@ -14982,13 +15239,13 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT xrr = { xBtn, 8.5f, 8.5f };
             D2D1_COLOR_F xbg = SurfaceFill(isHovT(xBtn) ? 0.20f : 0.12f, isHovT(xBtn) ? 0.18f : 0.10f, alpha);
-            ComPtr<ID2D1SolidColorBrush> xb; m_rt->CreateSolidColorBrush(&xbg, nullptr, xb.Put());
-            if (xb) m_rt->FillRoundedRectangle(&xrr, xb.Get());
+            ID2D1SolidColorBrush* xb = GetSolidBrush(xbg);
+            if (xb) m_rt->FillRoundedRectangle(&xrr, xb);
             DrawTextAligned(L"✕", m_fmtSmall.Get(), xBtn, PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
         // Target Language Selector Bar (popR.top + 42 .. popR.top + 68)
-        static constexpr const wchar_t* kTrLblsEn[6] = { L"Auto", L"Russian", L"English", L"Deutsch", L"Français", L"Español" };
+        static constexpr const wchar_t* kTrLblsEn[6] = { L"Auto → EN", L"Russian", L"English", L"Deutsch", L"Français", L"Español" };
         static constexpr const wchar_t* kTrLblsRu[6] = { L"Авто (RU↔EN)", L"Русский", L"English", L"Deutsch", L"Français", L"Español" };
         const wchar_t* const* kTrLbls = IsRussianUi() ? kTrLblsRu : kTrLblsEn;
         D2D1_RECT_F lBar = { popR.left + 14.0f, popR.top + 42.0f, popR.right - 14.0f, popR.top + 68.0f };
@@ -14999,8 +15256,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             bool hov = isHovT(lr);
             D2D1_ROUNDED_RECT lrr = { lr, 8.5f, 8.5f };
             D2D1_COLOR_F lbg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(hov ? 0.14f : 0.08f, hov ? 0.12f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> lb; m_rt->CreateSolidColorBrush(&lbg, nullptr, lb.Put());
-            if (lb) m_rt->FillRoundedRectangle(&lrr, lb.Get());
+            ID2D1SolidColorBrush* lb = GetSolidBrush(lbg);
+            if (lb) m_rt->FillRoundedRectangle(&lrr, lb);
             DrawTextAligned(kTrLbls[i], m_fmtSmall.Get(), lr, act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
 
@@ -15009,11 +15266,11 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT srr = { srcBox, 12.0f, 12.0f };
             D2D1_COLOR_F sbg = SurfaceFill(0.10f, 0.085f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             D2D1_COLOR_F srim = m_trInputFocused ? WithAlpha(m_palette.primary, 0.65f * alpha) : SurfaceFill(0.16f, 0.14f, alpha);
-            ComPtr<ID2D1SolidColorBrush> srb; m_rt->CreateSolidColorBrush(&srim, nullptr, srb.Put());
-            if (srb) m_rt->DrawRoundedRectangle(&srr, srb.Get(), 1.2f);
+            ID2D1SolidColorBrush* srb = GetSolidBrush(srim);
+            if (srb) m_rt->DrawRoundedRectangle(&srr, srb, 1.2f);
 
             DrawTextAligned(LText(L"Source text (type or press Ctrl+V)", L"Исходный текст (печатайте или Ctrl+V)"), m_fmtSmall.Get(), { srcBox.left + 12.0f, srcBox.top + 6.0f, srcBox.right - 40.0f, srcBox.top + 22.0f }, SecondaryText(0.68f * alpha));
             if (!m_trSourceText.empty()) {
@@ -15034,11 +15291,11 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
         {
             D2D1_ROUNDED_RECT rrr = { resBox, 12.0f, 12.0f };
             D2D1_COLOR_F rbg = MakeColor(0.18f, 0.72f, 1.00f, 0.11f * alpha);
-            ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rbg, nullptr, rb.Put());
-            if (rb) m_rt->FillRoundedRectangle(&rrr, rb.Get());
+            ID2D1SolidColorBrush* rb = GetSolidBrush(rbg);
+            if (rb) m_rt->FillRoundedRectangle(&rrr, rb);
             D2D1_COLOR_F rrim = MakeColor(0.24f, 0.76f, 1.00f, 0.30f * alpha);
-            ComPtr<ID2D1SolidColorBrush> rrb; m_rt->CreateSolidColorBrush(&rrim, nullptr, rrb.Put());
-            if (rrb) m_rt->DrawRoundedRectangle(&rrr, rrb.Get(), 1.0f);
+            ID2D1SolidColorBrush* rrb = GetSolidBrush(rrim);
+            if (rrb) m_rt->DrawRoundedRectangle(&rrr, rrb, 1.0f);
 
             const wchar_t* resHdr = (m_trCopiedTimer > 0.0f) ? LText(L"✓ Translation copied!", L"✓ Перевод скопирован в буфер!")
                                   : (m_trLoading ? LText(L"Translating...", L"Переводим...") : LText(L"Translation (click to copy)", L"Перевод (клик — скопировать)"));
@@ -15068,8 +15325,8 @@ void DynamicIslandApp::DrawTabShelf(const D2D1_RECT_F& pillRect, float alpha) {
             D2D1_ROUNDED_RECT brr = { br, 10.0f, 10.0f };
             D2D1_COLOR_F bbg = (i == 0) ? MakeColor(0.18f, 0.88f, 0.56f, (hov ? 0.36f : 0.24f) * alpha)
                                         : SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bbg, nullptr, bb.Put());
-            if (bb) m_rt->FillRoundedRectangle(&brr, bb.Get());
+            ID2D1SolidColorBrush* bb = GetSolidBrush(bbg);
+            if (bb) m_rt->FillRoundedRectangle(&brr, bb);
             DrawTextAligned(bLbls[i], m_fmtSmall.Get(), br,
                             (i == 0) ? MakeColor(0.24f, 0.96f, 0.66f, alpha) : PrimaryText(0.92f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
@@ -15124,19 +15381,21 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
         D2D1_COLOR_F bg = (tintA > 0.001f)
             ? WithAlpha(tintCol, (tintA + (hov ? 0.05f : 0.0f)) * alpha)
             : SurfaceFill(hov ? 0.095f : 0.068f, hov ? 0.085f : 0.058f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
         D2D1_COLOR_F rim = (tintA > 0.001f)
             ? WithAlpha(tintCol, 0.36f * alpha)
             : SurfaceFill(hov ? 0.18f : 0.11f, hov ? 0.16f : 0.10f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-        if (rb) m_rt->DrawRoundedRectangle(&rr, rb.Get(), 1.0f);
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+        if (rb) m_rt->DrawRoundedRectangle(&rr, rb, 1.0f);
     };
     auto fmtSpeed = [](double bps) -> std::wstring {
-        wchar_t b[32];
-        if (bps >= 1024.0 * 1024.0) swprintf_s(b, LText(L"%.1f MB/s", L"%.1f МБ/с"), bps / (1024.0 * 1024.0));
-        else if (bps >= 1024.0) swprintf_s(b, LText(L"%.0f KB/s", L"%.0f КБ/с"), bps / 1024.0);
-        else swprintf_s(b, LText(L"%.0f B/s", L"%.0f Б/с"), bps);
+        if (!std::isfinite(bps) || bps < 0.0) bps = 0.0;
+        if (bps > 1e15) bps = 1e15;
+        wchar_t b[32] = {};
+        if (bps >= 1024.0 * 1024.0) _snwprintf_s(b, _TRUNCATE, LText(L"%.1f MB/s", L"%.1f МБ/с"), bps / (1024.0 * 1024.0));
+        else if (bps >= 1024.0) _snwprintf_s(b, _TRUNCATE, LText(L"%.0f KB/s", L"%.0f КБ/с"), bps / 1024.0);
+        else _snwprintf_s(b, _TRUNCATE, LText(L"%.0f B/s", L"%.0f Б/с"), bps);
         return b;
     };
     auto fmtUptime = [](int sec) -> std::wstring {
@@ -15156,8 +15415,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
 
         D2D1_COLOR_F accentCol = m_veilSnap.bridgeFound ? MakeColor(0.24f, 0.72f, 1.00f, alpha) : MakeColor(0.62f, 0.68f, 0.80f, alpha);
         D2D1_COLOR_F halo = WithAlpha(accentCol, 0.16f * alpha);
-        ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&halo, nullptr, hb.Put());
-        if (hb) { D2D1_ELLIPSE el = { { cx, bodyTop + 30.0f }, 22.0f, 22.0f }; m_rt->FillEllipse(&el, hb.Get()); }
+        ID2D1SolidColorBrush* hb = GetSolidBrush(halo);
+        if (hb) { D2D1_ELLIPSE el = { { cx, bodyTop + 30.0f }, 22.0f, 22.0f }; m_rt->FillEllipse(&el, hb); }
         DrawShieldIcon(cx, bodyTop + 30.0f, 1.35f, accentCol);
 
         const wchar_t* title = m_veilSnap.bridgeFound ? LText(L"Veil VPN Not Running", L"Veil VPN не запущен") : LText(L"Veil VPN Not Found", L"Veil VPN не найден");
@@ -15290,8 +15549,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
             if (act || hov) {
                 D2D1_ROUNDED_RECT srr = { sr, 8.0f, 8.0f };
                 D2D1_COLOR_F sc = act ? WithAlpha(ac, 0.30f * alpha) : SurfaceFill(0.11f, 0.09f, alpha);
-                ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sc, nullptr, sb.Put());
-                if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+                ID2D1SolidColorBrush* sb = GetSolidBrush(sc);
+                if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             }
             DrawTextAligned(labels[i], m_fmtSmall.Get(), sr, act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
@@ -15327,11 +15586,11 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
     {
         D2D1_ROUNDED_RECT srr = { searchR, 9.0f, 9.0f };
         D2D1_COLOR_F sbg = SurfaceFill(m_veilSearchFocused ? 0.14f : 0.085f, m_veilSearchFocused ? 0.12f : 0.07f, alpha);
-        ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-        if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+        ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+        if (sb) m_rt->FillRoundedRectangle(&srr, sb);
         D2D1_COLOR_F srim = m_veilSearchFocused ? WithAlpha(m_palette.primary, 0.78f * alpha) : SurfaceFill(0.16f, 0.14f, alpha);
-        ComPtr<ID2D1SolidColorBrush> srb; m_rt->CreateSolidColorBrush(&srim, nullptr, srb.Put());
-        if (srb) m_rt->DrawRoundedRectangle(&srr, srb.Get(), m_veilSearchFocused ? 1.4f : 1.0f);
+        ID2D1SolidColorBrush* srb = GetSolidBrush(srim);
+        if (srb) m_rt->DrawRoundedRectangle(&srr, srb, m_veilSearchFocused ? 1.4f : 1.0f);
 
         bool caret = m_veilSearchFocused && (fmodf(m_elapsedTime, 1.0f) < 0.55f);
         if (m_veilSearchQuery.empty()) {
@@ -15412,8 +15671,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
             if (isAct) {
                 D2D1_ROUNDED_RECT bar = { { rr.left + 2.0f, y0 + 5.0f, rr.left + 4.6f, y1 - 5.0f }, 1.3f, 1.3f };
                 D2D1_COLOR_F bc = WithAlpha(greenCol, alpha);
-                ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&bc, nullptr, bb.Put());
-                if (bb) m_rt->FillRoundedRectangle(&bar, bb.Get());
+                ID2D1SolidColorBrush* bb = GetSolidBrush(bc);
+                if (bb) m_rt->FillRoundedRectangle(&bar, bb);
             }
 
             // Compact Circular Vector Flag (18 x 18 px)
@@ -15475,12 +15734,12 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
                     pCol = WithAlpha(m_palette.primary, alpha);
                     pBg  = WithAlpha(m_palette.primary, 0.20f * alpha);
                 }
-                ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pBg, nullptr, pb.Put());
-                if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+                ID2D1SolidColorBrush* pb = GetSolidBrush(pBg);
+                if (pb) m_rt->FillRoundedRectangle(&prr, pb);
                 if (pHov) {
                     D2D1_COLOR_F pRim = WithAlpha(pCol, 0.55f * alpha);
-                    ComPtr<ID2D1SolidColorBrush> prb; m_rt->CreateSolidColorBrush(&pRim, nullptr, prb.Put());
-                    if (prb) m_rt->DrawRoundedRectangle(&prr, prb.Get(), 1.0f);
+                    ID2D1SolidColorBrush* prb = GetSolidBrush(pRim);
+                    if (prb) m_rt->DrawRoundedRectangle(&prr, prb, 1.0f);
                 }
                 DrawTextAligned(pBuf, m_fmtSmall.Get(), pR, pCol, DWRITE_TEXT_ALIGNMENT_CENTER);
             }
@@ -15501,8 +15760,8 @@ void DynamicIslandApp::DrawTabVeil(const D2D1_RECT_F& pillRect, float alpha) {
             float thumbY = trackT + frac * (trackH - thumbH);
             D2D1_ROUNDED_RECT th = { { innerR - 6.5f, thumbY, innerR - 3.0f, thumbY + thumbH }, 1.8f, 1.8f };
             D2D1_COLOR_F tc = SurfaceFill(0.28f, 0.24f, alpha);
-            ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tc, nullptr, tb.Put());
-            if (tb) m_rt->FillRoundedRectangle(&th, tb.Get());
+            ID2D1SolidColorBrush* tb = GetSolidBrush(tc);
+            if (tb) m_rt->FillRoundedRectangle(&th, tb);
         }
     }
 }
@@ -15523,18 +15782,16 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_COLOR_F fill = active
             ? WithAlpha(accent, (hovered ? 0.21f : 0.16f) * alpha)
             : SurfaceFill(hovered ? 0.105f : 0.072f, hovered ? 0.095f : 0.062f, alpha);
-        ComPtr<ID2D1SolidColorBrush> fb;
-        m_rt->CreateSolidColorBrush(&fill, nullptr, fb.Put());
-        if (fb) m_rt->FillRoundedRectangle(&rr, fb.Get());
+        ID2D1SolidColorBrush* fb = GetSolidBrush(fill);
+        if (fb) m_rt->FillRoundedRectangle(&rr, fb);
 
         D2D1_COLOR_F rim = active
             ? WithAlpha(accent, (hovered ? 0.50f : 0.34f) * alpha)
             : SurfaceFill(hovered ? 0.18f : 0.10f, hovered ? 0.16f : 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> rb;
-        m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
         if (rb) {
             D2D1_ROUNDED_RECT rIn = { { r.left + 0.5f, r.top + 0.5f, r.right - 0.5f, r.bottom - 0.5f }, radius - 0.5f, radius - 0.5f };
-            m_rt->DrawRoundedRectangle(&rIn, rb.Get(), 1.0f, nullptr);
+            m_rt->DrawRoundedRectangle(&rIn, rb, 1.0f, nullptr);
         }
     };
 
@@ -15545,8 +15802,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_RECT_F subBg = { innerL, pillRect.top + 46.0f, innerR, pillRect.top + 72.0f };
         D2D1_ROUNDED_RECT srr = { subBg, 10.0f, 10.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.09f, 0.08f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&srr, b);
 
         float halfW = (subBg.right - subBg.left) * 0.5f;
         const wchar_t* pageLbls[2] = { LText(L"⚙ General", L"⚙ Основные"), LText(L"🎨 Display & UI", L"🎨 Вид и экран") };
@@ -15557,8 +15814,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             if (act || hov) {
                 D2D1_ROUNDED_RECT prr = { pr, 8.0f, 8.0f };
                 D2D1_COLOR_F pbg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-                ComPtr<ID2D1SolidColorBrush> pb; m_rt->CreateSolidColorBrush(&pbg, nullptr, pb.Put());
-                if (pb) m_rt->FillRoundedRectangle(&prr, pb.Get());
+                ID2D1SolidColorBrush* pb = GetSolidBrush(pbg);
+                if (pb) m_rt->FillRoundedRectangle(&prr, pb);
             }
             DrawTextAligned(pageLbls[p], m_fmtSmall.Get(), pr,
                             act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15583,8 +15840,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             bool hov = isHover(monBtn);
             D2D1_ROUNDED_RECT mrr = { monBtn, 9.0f, 9.0f };
             D2D1_COLOR_F mbg = WithAlpha(m_palette.primary, (hov ? 0.32f : 0.20f) * alpha);
-            ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mbg, nullptr, mb.Put());
-            if (mb) m_rt->FillRoundedRectangle(&mrr, mb.Get());
+            ID2D1SolidColorBrush* mb = GetSolidBrush(mbg);
+            if (mb) m_rt->FillRoundedRectangle(&mrr, mb);
             wchar_t mLbl[32];
             if (monCnt > 1) swprintf_s(mLbl, LText(L"🖥 Display %d/%d ↻", L"🖥 Монитор %d/%d ↻"), curMon + 1, monCnt);
             else wcscpy_s(mLbl, LText(L"🖥 Display 1 (Main)", L"🖥 Монитор 1 (осн.)"));
@@ -15597,8 +15854,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             D2D1_RECT_F sr = { r - 96.0f, y0 + 2.0f, r - 8.0f, y0 + 24.0f };
             D2D1_ROUNDED_RECT srr = { sr, 9.0f, 9.0f };
             D2D1_COLOR_F sbg = SurfaceFill(0.11f, 0.09f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             DrawTextAligned(L"−", m_fmtHud.Get(), { sr.left, sr.top, sr.left + 24.0f, sr.bottom }, PrimaryText(0.88f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             DrawTextAligned(valStr, m_fmtSmall.Get(), { sr.left + 22.0f, sr.top, sr.right - 22.0f, sr.bottom }, WithAlpha(col, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
             DrawTextAligned(L"+", m_fmtHud.Get(), { sr.right - 24.0f, sr.top, sr.right, sr.bottom }, PrimaryText(0.88f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15645,11 +15902,11 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             bool hov = isHover(sr);
             D2D1_ROUNDED_RECT srr = { sr, 8.5f, 8.5f };
             D2D1_COLOR_F sbg = act ? WithAlpha(kAccDots[i], 0.30f * alpha) : SurfaceFill(hov ? 0.14f : 0.08f, hov ? 0.12f : 0.07f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             D2D1_COLOR_F dc = WithAlpha(kAccDots[i], alpha);
-            ComPtr<ID2D1SolidColorBrush> db; m_rt->CreateSolidColorBrush(&dc, nullptr, db.Put());
-            if (db) { D2D1_ELLIPSE el = { { sr.left + 13.0f, (sr.top + sr.bottom) * 0.5f }, 4.2f, 4.2f }; m_rt->FillEllipse(&el, db.Get()); }
+            ID2D1SolidColorBrush* db = GetSolidBrush(dc);
+            if (db) { D2D1_ELLIPSE el = { { sr.left + 13.0f, (sr.top + sr.bottom) * 0.5f }, 4.2f, 4.2f }; m_rt->FillEllipse(&el, db); }
             DrawTextAligned(kAccNames[i], m_fmtSmall.Get(), { sr.left + 20.0f, sr.top, sr.right - 4.0f, sr.bottom },
                             act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
@@ -15664,8 +15921,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             D2D1_RECT_F sr = { cr.left + 10.0f, cr.top + 25.0f, cr.right - 10.0f, cr.bottom - 9.0f };
             D2D1_ROUNDED_RECT srr = { sr, 9.5f, 9.5f };
             D2D1_COLOR_F sbg = SurfaceFill(0.11f, 0.09f, alpha);
-            ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-            if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+            ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+            if (sb) m_rt->FillRoundedRectangle(&srr, sb);
             wchar_t vBuf[16]; swprintf_s(vBuf, L"%d%%", valPct);
             float third = (sr.right - sr.left) / 3.0f;
             DrawTextAligned(L"−", m_fmtTitle.Get(), { sr.left, sr.top, sr.left + third, sr.bottom }, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15693,8 +15950,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             D2D1_ROUNDED_RECT trr = { tr, 8.0f, 8.0f };
             D2D1_COLOR_F tbg = on ? WithAlpha(m_palette.primary, (hov ? 0.34f : 0.24f) * alpha)
                                   : SurfaceFill(hov ? 0.12f : 0.06f, hov ? 0.10f : 0.05f, alpha);
-            ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tbg, nullptr, tb.Put());
-            if (tb) m_rt->FillRoundedRectangle(&trr, tb.Get());
+            ID2D1SolidColorBrush* tb = GetSolidBrush(tbg);
+            if (tb) m_rt->FillRoundedRectangle(&trr, tb);
             DrawTextAligned(kVisTabNames[i], m_fmtSmall.Get(), tr,
                             on ? PrimaryText(0.96f * alpha) : SecondaryText(0.50f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
@@ -15746,48 +16003,48 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         // Circular icon badge (top-left)
         float icx = x0 + 20.0f, icy = row1Top + 20.0f;
         D2D1_COLOR_F badgeBg = highlight ? WithAlpha(tiles[i].accent, 0.26f * alpha) : SurfaceFill(0.14f, 0.12f, alpha);
-        ComPtr<ID2D1SolidColorBrush> bb; m_rt->CreateSolidColorBrush(&badgeBg, nullptr, bb.Put());
-        if (bb) { D2D1_ELLIPSE el = { { icx, icy }, 11.5f, 11.5f }; m_rt->FillEllipse(&el, bb.Get()); }
+        ID2D1SolidColorBrush* bb = GetSolidBrush(badgeBg);
+        if (bb) { D2D1_ELLIPSE el = { { icx, icy }, 11.5f, 11.5f }; m_rt->FillEllipse(&el, bb); }
 
         D2D1_COLOR_F iconCol = highlight ? WithAlpha(tiles[i].accent, alpha) : SecondaryText(0.82f * alpha);
-        ComPtr<ID2D1SolidColorBrush> ib; m_rt->CreateSolidColorBrush(&iconCol, nullptr, ib.Put());
+        ID2D1SolidColorBrush* ib = GetSolidBrush(iconCol);
         if (i == 0) {
             if (m_prefs.lightTheme) {
                 DrawSunIcon(icx, icy, 0.45f, alpha);
             } else if (ib) {
                 // Crisp crescent moon icon
                 D2D1_ELLIPSE m1 = { { icx, icy }, 5.6f, 5.6f };
-                m_rt->DrawEllipse(&m1, ib.Get(), 1.8f, nullptr);
+                m_rt->DrawEllipse(&m1, ib, 1.8f, nullptr);
                 D2D1_ELLIPSE m2 = { { icx + 2.4f, icy - 1.6f }, 3.4f, 3.4f };
                 D2D1_COLOR_F cut = MakeColor(0.08f, 0.08f, 0.14f, 0.85f * alpha);
-                ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cut, nullptr, cb.Put());
-                if (cb) m_rt->FillEllipse(&m2, cb.Get());
+                ID2D1SolidColorBrush* cb = GetSolidBrush(cut);
+                if (cb) m_rt->FillEllipse(&m2, cb);
             }
         } else if (i == 1 && ib) {
             // Outside-click window + pointer glyph
             D2D1_ROUNDED_RECT winR = { { icx - 5.5f, icy - 4.5f, icx + 5.5f, icy + 4.5f }, 2.0f, 2.0f };
-            m_rt->DrawRoundedRectangle(&winR, ib.Get(), 1.5f, nullptr);
-            m_rt->DrawLine({ icx - 2.0f, icy }, { icx + 2.0f, icy }, ib.Get(), 1.5f, m_roundStroke.Get());
+            m_rt->DrawRoundedRectangle(&winR, ib, 1.5f, nullptr);
+            m_rt->DrawLine({ icx - 2.0f, icy }, { icx + 2.0f, icy }, ib, 1.5f, m_roundStroke.Get());
         } else if (i == 2 && ib) {
             // Stacked layers (Always-on-Top) glyph
-            m_rt->DrawLine({ icx - 5.5f, icy - 1.5f }, { icx, icy - 5.0f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx, icy - 5.0f }, { icx + 5.5f, icy - 1.5f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx + 5.5f, icy - 1.5f }, { icx, icy + 2.0f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx, icy + 2.0f }, { icx - 5.5f, icy - 1.5f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx - 4.8f, icy + 2.4f }, { icx, icy + 5.4f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx, icy + 5.4f }, { icx + 4.8f, icy + 2.4f }, ib.Get(), 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx - 5.5f, icy - 1.5f }, { icx, icy - 5.0f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx, icy - 5.0f }, { icx + 5.5f, icy - 1.5f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx + 5.5f, icy - 1.5f }, { icx, icy + 2.0f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx, icy + 2.0f }, { icx - 5.5f, icy - 1.5f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx - 4.8f, icy + 2.4f }, { icx, icy + 5.4f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx, icy + 5.4f }, { icx + 4.8f, icy + 2.4f }, ib, 1.5f, m_roundStroke.Get());
         } else if (i == 3 && ib) {
             // Home / Start on System glyph
-            m_rt->DrawLine({ icx - 5.2f, icy + 0.5f }, { icx, icy - 4.8f }, ib.Get(), 1.5f, m_roundStroke.Get());
-            m_rt->DrawLine({ icx, icy - 4.8f }, { icx + 5.2f, icy + 0.5f }, ib.Get(), 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx - 5.2f, icy + 0.5f }, { icx, icy - 4.8f }, ib, 1.5f, m_roundStroke.Get());
+            m_rt->DrawLine({ icx, icy - 4.8f }, { icx + 5.2f, icy + 0.5f }, ib, 1.5f, m_roundStroke.Get());
             D2D1_RECT_F hBox = { icx - 3.6f, icy + 0.5f, icx + 3.6f, icy + 5.0f };
-            m_rt->DrawRectangle(&hBox, ib.Get(), 1.4f);
+            m_rt->DrawRectangle(&hBox, ib, 1.4f);
         }
 
         // Top-right status dot
         D2D1_COLOR_F dotCol = (i == 0 || tiles[i].active) ? WithAlpha(tiles[i].accent, 0.95f * alpha) : SurfaceFill(0.24f, 0.22f, alpha);
-        ComPtr<ID2D1SolidColorBrush> db; m_rt->CreateSolidColorBrush(&dotCol, nullptr, db.Put());
-        if (db) { D2D1_ELLIPSE d = { { tr.right - 13.0f, row1Top + 14.0f }, 3.2f, 3.2f }; m_rt->FillEllipse(&d, db.Get()); }
+        ID2D1SolidColorBrush* db = GetSolidBrush(dotCol);
+        if (db) { D2D1_ELLIPSE d = { { tr.right - 13.0f, row1Top + 14.0f }, 3.2f, 3.2f }; m_rt->FillEllipse(&d, db); }
 
         // Title & status subtitle
         DrawTextAligned(tiles[i].title, m_fmtHud.Get(), { x0 + 10.0f, row1Top + 33.0f, tr.right - 8.0f, row1Top + 48.0f }, PrimaryText(0.96f * alpha));
@@ -15811,15 +16068,15 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     auto drawStepperRow = [&](float y0, const wchar_t* lbl, int valPct, const D2D1_COLOR_F& col) {
         float y1 = y0 + 20.0f, cy = (y0 + y1) * 0.5f;
         D2D1_COLOR_F dc = WithAlpha(col, alpha);
-        ComPtr<ID2D1SolidColorBrush> db; m_rt->CreateSolidColorBrush(&dc, nullptr, db.Put());
-        if (db) { D2D1_ELLIPSE dot = { { leftCard.left + 14.0f, cy }, 3.0f, 3.0f }; m_rt->FillEllipse(&dot, db.Get()); }
+        ID2D1SolidColorBrush* db = GetSolidBrush(dc);
+        if (db) { D2D1_ELLIPSE dot = { { leftCard.left + 14.0f, cy }, 3.0f, 3.0f }; m_rt->FillEllipse(&dot, db); }
         DrawTextAligned(lbl, m_fmtSmall.Get(), { leftCard.left + 22.0f, y0, leftCard.right - 88.0f, y1 }, PrimaryText(0.92f * alpha));
 
         D2D1_RECT_F sr = { leftCard.right - 84.0f, y0 + 1.0f, leftCard.right - 8.0f, y1 - 1.0f };
         D2D1_ROUNDED_RECT srr = { sr, 9.0f, 9.0f };
         D2D1_COLOR_F sbg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sbg, nullptr, sb.Put());
-        if (sb) m_rt->FillRoundedRectangle(&srr, sb.Get());
+        ID2D1SolidColorBrush* sb = GetSolidBrush(sbg);
+        if (sb) m_rt->FillRoundedRectangle(&srr, sb);
 
         D2D1_RECT_F minusR = { sr.left, sr.top, sr.left + 24.0f, sr.bottom };
         D2D1_RECT_F valR   = { sr.left + 22.0f, sr.top, sr.right - 22.0f, sr.bottom };
@@ -15829,8 +16086,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             D2D1_RECT_F hr = isHover(minusR) ? minusR : plusR;
             D2D1_ROUNDED_RECT hrr = { hr, 8.5f, 8.5f };
             D2D1_COLOR_F hbg = WithAlpha(col, 0.24f * alpha);
-            ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-            if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+            ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+            if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
         }
 
         wchar_t vBuf[12]; swprintf_s(vBuf, L"%d%%", valPct);
@@ -15856,8 +16113,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     {
         D2D1_ROUNDED_RECT rr = { wSegBg, 9.5f, 9.5f };
         D2D1_COLOR_F bg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     const wchar_t* wpLabels[3] = { L"Open-M", LText(L"Yandex", L"Яндекс"), L"wttr" };
     float wSegW = (wSegBg.right - wSegBg.left) / 3.0f;
@@ -15868,8 +16125,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (act || hov) {
             D2D1_ROUNDED_RECT srr = { sr, 7.5f, 7.5f };
             D2D1_COLOR_F bg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&srr, b);
         }
         DrawTextAligned(wpLabels[i], m_fmtSmall.Get(), sr,
                         act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15898,8 +16155,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     {
         D2D1_ROUNDED_RECT rr = { pSegBg, 10.0f, 10.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     float pSegW = (pSegBg.right - pSegBg.left) / 4.0f;
     for (int i = 0; i < 4; ++i) {
@@ -15909,8 +16166,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (act || hov) {
             D2D1_ROUNDED_RECT srr = { sr, 8.0f, 8.0f };
             D2D1_COLOR_F bg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&srr, b);
         }
         DrawTextAligned(presetNames[i], m_fmtSmall.Get(), sr,
                         act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15935,8 +16192,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     {
         D2D1_ROUNDED_RECT rr = { aSegBg, 10.0f, 10.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     float aSegW = (aSegBg.right - aSegBg.left) / 4.0f;
     for (int i = 0; i < 4; ++i) {
@@ -15946,8 +16203,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (act || hov) {
             D2D1_ROUNDED_RECT srr = { sr, 8.0f, 8.0f };
             D2D1_COLOR_F bg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&srr, b);
         }
         DrawTextAligned(animNames[i], m_fmtSmall.Get(), sr,
                         act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15969,8 +16226,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     {
         D2D1_ROUNDED_RECT crr = { cntPill, 8.5f, 8.5f };
         D2D1_COLOR_F cbg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> cb; m_rt->CreateSolidColorBrush(&cbg, nullptr, cb.Put());
-        if (cb) m_rt->FillRoundedRectangle(&crr, cb.Get());
+        ID2D1SolidColorBrush* cb = GetSolidBrush(cbg);
+        if (cb) m_rt->FillRoundedRectangle(&crr, cb);
         wchar_t cLbl[16]; swprintf_s(cLbl, LText(L"%d sl.", L"%d сл."), slotCnt);
         DrawTextAligned(L"−", m_fmtHud.Get(), { cntPill.left, cntPill.top, cntPill.left + 24.0f, cntPill.bottom }, PrimaryText(0.90f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
         DrawTextAligned(cLbl, m_fmtSmall.Get(), { cntPill.left + 22.0f, cntPill.top, cntPill.right - 22.0f, cntPill.bottom }, WithAlpha(m_palette.primary, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15999,8 +16256,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_COLOR_F bg = open ? WithAlpha(m_palette.primary, 0.34f * alpha)
                                : (empty ? SurfaceFill(hov ? 0.12f : 0.07f, hov ? 0.10f : 0.06f, alpha)
                                         : WithAlpha(m_palette.primary, (hov ? 0.28f : 0.18f) * alpha));
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&srr, b);
 
         wchar_t lbl[40];
         swprintf_s(lbl, L"%d: %s %s", i + 1, kSlotNames[curType], open ? L"▴" : L"▾");
@@ -16027,8 +16284,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_COLOR_F hbg = hideToasts
             ? MakeColor(0.20f, 0.88f, 0.58f, (hov ? 0.34f : 0.22f) * alpha)
             : SurfaceFill(hov ? 0.16f : 0.10f, hov ? 0.14f : 0.08f, alpha);
-        ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-        if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+        ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+        if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
         DrawTextAligned(hideToasts ? LText(L"Hide Win ✓", L"Скрывать Windows ✓") : LText(L"Hide Win", L"Скрывать Windows"),
                         m_fmtSmall.Get(), hideWinR,
                         hideToasts ? MakeColor(0.24f, 0.94f, 0.64f, alpha) : SecondaryText(0.82f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -16038,8 +16295,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
     {
         D2D1_ROUNDED_RECT rr = { nSegBg, 10.0f, 10.0f };
         D2D1_COLOR_F bg = SurfaceFill(0.11f, 0.09f, alpha);
-        ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+        ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+        if (b) m_rt->FillRoundedRectangle(&rr, b);
     }
     static constexpr int kDurOpts[5] = { 2, 4, 6, 10, 15 };
     static constexpr const wchar_t* kDurLabelsEn[5] = { L"2s", L"4s", L"6s", L"10s", L"15s" };
@@ -16053,8 +16310,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         if (act || hov) {
             D2D1_ROUNDED_RECT srr = { sr, 8.0f, 8.0f };
             D2D1_COLOR_F bg = act ? WithAlpha(m_palette.primary, 0.30f * alpha) : SurfaceFill(0.10f, 0.08f, alpha);
-            ComPtr<ID2D1SolidColorBrush> b; m_rt->CreateSolidColorBrush(&bg, nullptr, b.Put());
-            if (b) m_rt->FillRoundedRectangle(&srr, b.Get());
+            ID2D1SolidColorBrush* b = GetSolidBrush(bg);
+            if (b) m_rt->FillRoundedRectangle(&srr, b);
         }
         DrawTextAligned(kDurLabels[i], m_fmtSmall.Get(), sr,
                         act ? PrimaryText(0.98f * alpha) : SecondaryText(0.84f * alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -16072,11 +16329,11 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
         D2D1_RECT_F menuR = { mL, mT, mR, mB };
         D2D1_ROUNDED_RECT mrr = { menuR, 11.0f, 11.0f };
         D2D1_COLOR_F mbg = m_prefs.lightTheme ? MakeColor(0.96f, 0.96f, 0.98f, 0.98f * alpha) : MakeColor(0.10f, 0.10f, 0.12f, 0.98f * alpha);
-        ComPtr<ID2D1SolidColorBrush> mb; m_rt->CreateSolidColorBrush(&mbg, nullptr, mb.Put());
-        if (mb) m_rt->FillRoundedRectangle(&mrr, mb.Get());
+        ID2D1SolidColorBrush* mb = GetSolidBrush(mbg);
+        if (mb) m_rt->FillRoundedRectangle(&mrr, mb);
         D2D1_COLOR_F mrim = SurfaceFill(0.24f, 0.20f, alpha);
-        ComPtr<ID2D1SolidColorBrush> mrb; m_rt->CreateSolidColorBrush(&mrim, nullptr, mrb.Put());
-        if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb.Get(), 1.0f);
+        ID2D1SolidColorBrush* mrb = GetSolidBrush(mrim);
+        if (mrb) m_rt->DrawRoundedRectangle(&mrr, mrb, 1.0f);
 
         int activeOpt = m_prefs.idleSlots[m_idleSlotMenuIdx];
         for (int o = 0; o < 10; ++o) {
@@ -16086,8 +16343,8 @@ void DynamicIslandApp::DrawTabSettings(const D2D1_RECT_F& pillRect, float alpha)
             if (sel || hov) {
                 D2D1_ROUNDED_RECT hrr = { orr, 6.5f, 6.5f };
                 D2D1_COLOR_F hbg = sel ? WithAlpha(m_palette.primary, 0.26f * alpha) : SurfaceFill(0.14f, 0.12f, alpha);
-                ComPtr<ID2D1SolidColorBrush> hb; m_rt->CreateSolidColorBrush(&hbg, nullptr, hb.Put());
-                if (hb) m_rt->FillRoundedRectangle(&hrr, hb.Get());
+                ID2D1SolidColorBrush* hb = GetSolidBrush(hbg);
+                if (hb) m_rt->FillRoundedRectangle(&hrr, hb);
             }
             DrawTextAligned(kSlotNames[o], m_fmtSmall.Get(), { orr.left + 8.0f, orr.top, orr.right - 18.0f, orr.bottom },
                             sel ? WithAlpha(m_palette.primary, alpha) : PrimaryText(0.92f * alpha));
@@ -16159,14 +16416,14 @@ void DynamicIslandApp::DrawVeilPowerButton(float cx, float cy, bool connected, b
     {
         D2D1_ELLIPSE topHi = { { cx, cy - r * 0.34f }, r * 0.62f, r * 0.30f };
         D2D1_COLOR_F hiCol = MakeColor(1.0f, 1.0f, 1.0f, (connected || connecting ? 0.22f : 0.11f) * alpha);
-        ComPtr<ID2D1SolidColorBrush> hib; m_rt->CreateSolidColorBrush(&hiCol, nullptr, hib.Put());
-        if (hib) m_rt->FillEllipse(&topHi, hib.Get());
+        ID2D1SolidColorBrush* hib = GetSolidBrush(hiCol);
+        if (hib) m_rt->FillEllipse(&topHi, hib);
 
         D2D1_COLOR_F rimCol = connected ? MakeColor(0.54f, 1.00f, 0.76f, 0.62f * alpha)
                             : (connecting ? MakeColor(1.00f, 0.88f, 0.48f, 0.65f * alpha)
                             : (hovered ? MakeColor(0.22f, 0.90f, 0.58f, 0.52f * alpha) : SurfaceFill(0.22f, 0.20f, alpha)));
-        ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rimCol, nullptr, rb.Put());
-        if (rb) { D2D1_ELLIPSE re = { { cx, cy }, r, r }; m_rt->DrawEllipse(&re, rb.Get(), 1.25f); }
+        ID2D1SolidColorBrush* rb = GetSolidBrush(rimCol);
+        if (rb) { D2D1_ELLIPSE re = { { cx, cy }, r, r }; m_rt->DrawEllipse(&re, rb, 1.25f); }
     }
 
     // 4. Animated Rotating Arc Spinner when Connecting
@@ -16188,8 +16445,8 @@ void DynamicIslandApp::DrawVeilPowerButton(float cx, float cy, bool connected, b
                 sink->EndFigure(D2D1_FIGURE_END_OPEN);
                 sink->Close();
                 D2D1_COLOR_F sc = MakeColor(1.00f, 0.88f, 0.46f, 0.95f * alpha);
-                ComPtr<ID2D1SolidColorBrush> sb; m_rt->CreateSolidColorBrush(&sc, nullptr, sb.Put());
-                if (sb) m_rt->DrawGeometry(spinGeo.Get(), sb.Get(), 2.2f, m_roundStroke.Get());
+                ID2D1SolidColorBrush* sb = GetSolidBrush(sc);
+                if (sb) m_rt->DrawGeometry(spinGeo.Get(), sb, 2.2f, m_roundStroke.Get());
             }
         }
     }
@@ -16198,8 +16455,7 @@ void DynamicIslandApp::DrawVeilPowerButton(float cx, float cy, bool connected, b
     D2D1_COLOR_F iconCol = (connected || connecting)
         ? MakeColor(1.00f, 1.00f, 1.00f, 0.98f * alpha)
         : (hovered ? MakeColor(0.28f, 0.96f, 0.64f, alpha) : PrimaryText(0.86f * alpha));
-    ComPtr<ID2D1SolidColorBrush> ib;
-    m_rt->CreateSolidColorBrush(&iconCol, nullptr, ib.Put());
+    ID2D1SolidColorBrush* ib = GetSolidBrush(iconCol);
     if (ib && m_d2dFactory) {
         float ir = 8.4f;
         float icy = cy + 1.0f;
@@ -16219,11 +16475,11 @@ void DynamicIslandApp::DrawVeilPowerButton(float cx, float cy, bool connected, b
                 sink->AddArc(&seg);
                 sink->EndFigure(D2D1_FIGURE_END_OPEN);
                 sink->Close();
-                m_rt->DrawGeometry(arcGeo.Get(), ib.Get(), 2.4f, m_roundStroke.Get());
+                m_rt->DrawGeometry(arcGeo.Get(), ib, 2.4f, m_roundStroke.Get());
             }
         }
         // Clean vertical power stem centered inside top gap
-        m_rt->DrawLine({ cx, cy - 9.4f }, { cx, cy - 1.4f }, ib.Get(), 2.5f, m_roundStroke.Get());
+        m_rt->DrawLine({ cx, cy - 9.4f }, { cx, cy - 1.4f }, ib, 2.5f, m_roundStroke.Get());
     }
 }
 
@@ -16529,17 +16785,16 @@ void DynamicIslandApp::DrawCountryFlag(const D2D1_RECT_F& rect, const std::wstri
         // Subtle top-left glass reflection + crisp circular border so dark flags pop cleanly
         D2D1_ELLIPSE hi = { { cx - r * 0.20f, cy - r * 0.32f }, r * 0.52f, r * 0.26f };
         D2D1_COLOR_F hic = MakeColor(1.0f, 1.0f, 1.0f, 0.14f * alpha);
-        ComPtr<ID2D1SolidColorBrush> hib; m_rt->CreateSolidColorBrush(&hic, nullptr, hib.Put());
-        if (hib) m_rt->FillEllipse(&hi, hib.Get());
+        ID2D1SolidColorBrush* hib = GetSolidBrush(hic);
+        if (hib) m_rt->FillEllipse(&hi, hib);
     }
     D2D1_COLOR_F rim = SurfaceFill(0.28f, 0.22f, alpha);
-    ComPtr<ID2D1SolidColorBrush> rb; m_rt->CreateSolidColorBrush(&rim, nullptr, rb.Put());
-    if (rb) { D2D1_ELLIPSE re = { { cx, cy }, r, r }; m_rt->DrawEllipse(&re, rb.Get(), 1.0f); }
+    ID2D1SolidColorBrush* rb = GetSolidBrush(rim);
+    if (rb) { D2D1_ELLIPSE re = { { cx, cy }, r, r }; m_rt->DrawEllipse(&re, rb, 1.0f); }
 }
 
 void DynamicIslandApp::DrawShieldIcon(float cx, float cy, float scale, const D2D1_COLOR_F& color) {
-    ComPtr<ID2D1SolidColorBrush> b;
-    m_rt->CreateSolidColorBrush(&color, nullptr, b.Put());
+    ID2D1SolidColorBrush* b = GetSolidBrush(color);
     if (!b) return;
     float s = scale;
     D2D1_POINT_2F p0 = { cx, cy - 7.2f * s };
@@ -16549,51 +16804,44 @@ void DynamicIslandApp::DrawShieldIcon(float cx, float cy, float scale, const D2D
     D2D1_POINT_2F p4 = { cx - 5.2f * s, cy + 1.8f * s };
     D2D1_POINT_2F p5 = { cx - 6.0f * s, cy - 4.8f * s };
     float sw = 1.7f * s;
-    m_rt->DrawLine(p0, p1, b.Get(), sw, m_roundStroke.Get());
-    m_rt->DrawLine(p1, p2, b.Get(), sw, m_roundStroke.Get());
-    m_rt->DrawLine(p2, p3, b.Get(), sw, m_roundStroke.Get());
-    m_rt->DrawLine(p3, p4, b.Get(), sw, m_roundStroke.Get());
-    m_rt->DrawLine(p4, p5, b.Get(), sw, m_roundStroke.Get());
-    m_rt->DrawLine(p5, p0, b.Get(), sw, m_roundStroke.Get());
+    m_rt->DrawLine(p0, p1, b, sw, m_roundStroke.Get());
+    m_rt->DrawLine(p1, p2, b, sw, m_roundStroke.Get());
+    m_rt->DrawLine(p2, p3, b, sw, m_roundStroke.Get());
+    m_rt->DrawLine(p3, p4, b, sw, m_roundStroke.Get());
+    m_rt->DrawLine(p4, p5, b, sw, m_roundStroke.Get());
+    m_rt->DrawLine(p5, p0, b, sw, m_roundStroke.Get());
     // Inner checkmark
-    m_rt->DrawLine({ cx - 2.4f * s, cy + 0.2f * s }, { cx - 0.5f * s, cy + 2.2f * s }, b.Get(), 1.5f * s, m_roundStroke.Get());
-    m_rt->DrawLine({ cx - 0.5f * s, cy + 2.2f * s }, { cx + 2.8f * s, cy - 1.8f * s }, b.Get(), 1.5f * s, m_roundStroke.Get());
+    m_rt->DrawLine({ cx - 2.4f * s, cy + 0.2f * s }, { cx - 0.5f * s, cy + 2.2f * s }, b, 1.5f * s, m_roundStroke.Get());
+    m_rt->DrawLine({ cx - 0.5f * s, cy + 2.2f * s }, { cx + 2.8f * s, cy - 1.8f * s }, b, 1.5f * s, m_roundStroke.Get());
 }
 
 void DynamicIslandApp::DrawToggleSwitch(float cx, float cy, bool on, float alpha) {
     float w = 36.0f, h = 20.0f;
     D2D1_ROUNDED_RECT track = { { cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f }, h * 0.5f, h * 0.5f };
     D2D1_COLOR_F tCol = on ? MakeColor(0.20f, 0.84f, 0.48f, alpha) : SurfaceFill(0.20f, 0.18f, alpha);
-    ComPtr<ID2D1SolidColorBrush> tb; m_rt->CreateSolidColorBrush(&tCol, nullptr, tb.Put());
-    if (tb) m_rt->FillRoundedRectangle(&track, tb.Get());
+    ID2D1SolidColorBrush* tb = GetSolidBrush(tCol);
+    if (tb) m_rt->FillRoundedRectangle(&track, tb);
 
     float knobX = on ? (cx + w * 0.5f - h * 0.5f) : (cx - w * 0.5f + h * 0.5f);
     D2D1_COLOR_F kCol = MakeColor(1.0f, 1.0f, 1.0f, 0.98f * alpha);
-    ComPtr<ID2D1SolidColorBrush> kb; m_rt->CreateSolidColorBrush(&kCol, nullptr, kb.Put());
-    if (kb) { D2D1_ELLIPSE k = { { knobX, cy }, h * 0.5f - 2.4f, h * 0.5f - 2.4f }; m_rt->FillEllipse(&k, kb.Get()); }
+    ID2D1SolidColorBrush* kb = GetSolidBrush(kCol);
+    if (kb) { D2D1_ELLIPSE k = { { knobX, cy }, h * 0.5f - 2.4f, h * 0.5f - 2.4f }; m_rt->FillEllipse(&k, kb); }
 }
 
 void DynamicIslandApp::DrawGearIcon(float cx, float cy, float radius, float angleRad, const D2D1_COLOR_F& col) {
-    ComPtr<ID2D1SolidColorBrush> b;
-    m_rt->CreateSolidColorBrush(&col, nullptr, b.Put());
+    ID2D1SolidColorBrush* b = GetSolidBrush(col);
     if (!b) return;
     D2D1_ELLIPSE ring = { { cx, cy }, radius * 0.52f, radius * 0.52f };
-    m_rt->DrawEllipse(&ring, b.Get(), 1.8f, nullptr);
+    m_rt->DrawEllipse(&ring, b, 1.8f, nullptr);
     for (int i = 0; i < 6; ++i) {
         float a = angleRad + static_cast<float>(i) * (kPi / 3.0f);
         m_rt->DrawLine({ cx + cosf(a) * radius * 0.65f, cy + sinf(a) * radius * 0.65f },
-                       { cx + cosf(a) * radius * 1.04f, cy + sinf(a) * radius * 1.04f }, b.Get(), 2.0f, m_roundStroke.Get());
+                       { cx + cosf(a) * radius * 1.04f, cy + sinf(a) * radius * 1.04f }, b, 2.0f, m_roundStroke.Get());
     }
 }
 
 void DynamicIslandApp::DrawEqualizer(float x, float cy, int bars, float barW, float gap, float maxH, float alpha) {
-    D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_currAccentA, alpha) }, { 1.0f, WithAlpha(m_currAccentB, alpha) } };
-    ComPtr<ID2D1GradientStopCollection> sc;
-    m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (!sc) return;
-    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { x, cy - maxH * 0.5f }, { x, cy + maxH * 0.5f } };
-    ComPtr<ID2D1LinearGradientBrush> b;
-    m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), b.Put());
+    auto* b = GetLinearGradBrush2(WithAlpha(m_currAccentA, alpha), WithAlpha(m_currAccentB, alpha), { x, cy - maxH * 0.5f }, { x, cy + maxH * 0.5f });
     if (!b) return;
 
     for (int i = 0; i < bars; ++i) {
@@ -16608,7 +16856,7 @@ void DynamicIslandApp::DrawEqualizer(float x, float cy, int bars, float barW, fl
         float h = ClampF(barW + energy * (maxH - barW), barW, maxH);
         float bx = x + i * (barW + gap);
         D2D1_ROUNDED_RECT rr = { { bx, cy - h * 0.5f, bx + barW, cy + h * 0.5f }, barW * 0.5f, barW * 0.5f };
-        m_rt->FillRoundedRectangle(&rr, b.Get());
+        m_rt->FillRoundedRectangle(&rr, b);
     }
 }
 
@@ -16633,11 +16881,18 @@ void DynamicIslandApp::DrawAlbumCover(const D2D1_RECT_F& rect, float radius, flo
                 srcR = { 0.0f, dy, bmpSz.width, dy + cropH };
             }
 
-            ComPtr<ID2D1RoundedRectangleGeometry> cg;
-            m_d2dFactory->CreateRoundedRectangleGeometry(&rr, cg.Put());
-            if (cg && m_artClipLayer) {
+            bool needArtGeo = !m_artClipGeo ||
+                fabsf(m_artClipRect.left - rect.left) > 0.05f || fabsf(m_artClipRect.top - rect.top) > 0.05f ||
+                fabsf(m_artClipRect.right - rect.right) > 0.05f || fabsf(m_artClipRect.bottom - rect.bottom) > 0.05f ||
+                fabsf(m_artClipR - radius) > 0.05f;
+            if (needArtGeo) {
+                m_artClipGeo.Reset();
+                m_d2dFactory->CreateRoundedRectangleGeometry(&rr, m_artClipGeo.Put());
+                m_artClipRect = rect; m_artClipR = radius;
+            }
+            if (m_artClipGeo && m_artClipLayer) {
                 D2D1_LAYER_PARAMETERS lp = {};
-                lp.contentBounds = rect; lp.geometricMask = cg.Get();
+                lp.contentBounds = rect; lp.geometricMask = m_artClipGeo.Get();
                 lp.maskAntialiasMode = D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
                 lp.maskTransform = MatrixIdentity(); lp.opacity = alpha;
                 m_rt->PushLayer(&lp, m_artClipLayer.Get());
@@ -16649,12 +16904,8 @@ void DynamicIslandApp::DrawAlbumCover(const D2D1_RECT_F& rect, float radius, flo
     }
 
     // Fallback vibrant gradient cover tile
-    D2D1_GRADIENT_STOP stops[2] = { { 0.0f, WithAlpha(m_currAccentA, alpha) }, { 1.0f, WithAlpha(m_currAccentB, alpha) } };
-    ComPtr<ID2D1GradientStopCollection> sc; m_rt->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (sc) {
-        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { rect.left, rect.top }, { rect.right, rect.bottom } };
-        ComPtr<ID2D1LinearGradientBrush> b; m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), b.Put());
-        if (b) m_rt->FillRoundedRectangle(&rr, b.Get());
+    if (auto* b = GetLinearGradBrush2(WithAlpha(m_currAccentA, alpha), WithAlpha(m_currAccentB, alpha), { rect.left, rect.top }, { rect.right, rect.bottom })) {
+        m_rt->FillRoundedRectangle(&rr, b);
     }
 }
 
@@ -16913,21 +17164,25 @@ void DynamicIslandApp::DrawKaraokeLine(const wchar_t* text, IDWriteTextFormat* f
     D2D1_COLOR_F edgeCol = LerpColor(PrimaryText(1.0f * alpha), WithAlpha(m_currAccentA, 1.0f * alpha), 0.30f);
     D2D1_COLOR_F unsungCol = PrimaryText(0.42f * alpha);
 
-    D2D1_GRADIENT_STOP stops[4] = {
-        { 0.0f, sungCol },
-        { softLead, sungCol },
-        { p, edgeCol },
-        { softTrail, unsungCol }
-    };
-    ComPtr<ID2D1GradientStopCollection> sc;
-    m_rt->CreateGradientStopCollection(stops, 4, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
-    if (!sc) return;
-
-    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { textL, rect.top }, { textR, rect.top } };
-    ComPtr<ID2D1LinearGradientBrush> brush;
-    m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), brush.Put());
-    if (brush) {
-        m_rt->DrawTextLayout({ rect.left, rect.top }, layout, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    if (!m_karaokeBrush || fabsf(p - m_karaokeP) > 0.005f ||
+        !ColorNearlyEq(sungCol, m_karaokeC0) || !ColorNearlyEq(edgeCol, m_karaokeC1) || !ColorNearlyEq(unsungCol, m_karaokeC2)) {
+        D2D1_GRADIENT_STOP stops[4] = {
+            { 0.0f, sungCol },
+            { softLead, sungCol },
+            { p, edgeCol },
+            { softTrail, unsungCol }
+        };
+        ComPtr<ID2D1GradientStopCollection> sc;
+        m_rt->CreateGradientStopCollection(stops, 4, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, sc.Put());
+        if (!sc) return;
+        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lg = { { textL, rect.top }, { textR, rect.top } };
+        m_rt->CreateLinearGradientBrush(&lg, nullptr, sc.Get(), m_karaokeBrush.Put());
+        m_karaokeP = p; m_karaokeC0 = sungCol; m_karaokeC1 = edgeCol; m_karaokeC2 = unsungCol;
+    }
+    if (m_karaokeBrush) {
+        m_karaokeBrush->SetStartPoint({ textL, rect.top });
+        m_karaokeBrush->SetEndPoint({ textR, rect.top });
+        m_rt->DrawTextLayout({ rect.left, rect.top }, layout, m_karaokeBrush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
 }
 
@@ -16948,10 +17203,47 @@ LRESULT CALLBACK DynamicIslandApp::StaticWndProc(HWND hwnd, UINT msg, WPARAM wp,
 }
 
 LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg != WM_NCHITTEST && msg != WM_SETCURSOR && msg != WM_MOUSEACTIVATE) {
-        m_needsRepaint = true;
+    // Only mark dirty on messages that can actually change visible state (never WM_WINDOWPOSCHANGED/WM_NCHITTEST/etc.)
+    switch (msg) {
+        case WM_CHAR:
+        case WM_MOUSELEAVE:
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONUP:
+        case WM_MOUSEWHEEL:
+        case WM_CLIPBOARDUPDATE:
+        case WM_DROPFILES:
+        case WM_DEVICECHANGE:
+        case WM_POWERBROADCAST:
+        case WM_HOTKEY:
+        case WM_DISPLAYCHANGE:
+        case WM_DPICHANGED:
+        case WM_APP_RELOAD_SETTINGS:
+        case WM_APP_VOLUME_CHANGED:
+        case WM_APP_MIC_MUTE_CHANGED:
+        case WM_APP_AUDIO_DEVICE_CHANGED:
+        case WM_APP_SYS_EVENT:
+        case WM_APP_MEDIA_UPDATED:
+        case WM_APP_WEATHER_UPDATED:
+        case WM_APP_NOTIFICATION:
+        case WM_APP_VEIL_UPDATED:
+            m_needsRepaint = true;
+            break;
+        default:
+            break;
     }
     switch (msg) {
+        case WM_TIMER:
+            if (wp == kTimerPastePlain) {
+                KillTimer(m_hwnd, kTimerPastePlain);
+                if (m_pasteTargetHwnd && GetForegroundWindow() == m_pasteTargetHwnd) {
+                    SendCtrlVPasteInput();
+                }
+                m_pasteTargetHwnd = nullptr;
+            }
+            return 0;
+
         case WM_MOUSEACTIVATE:
             if (m_state == IslandState::Expanded &&
                 ((m_activeTab == ExpandedTab::Weather && m_weatherCityPickerOpen) ||
@@ -17157,8 +17449,14 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MOUSEMOVE: {
             float dx = static_cast<float>(GET_X_LPARAM(lp)) / m_totalScale;
             float dy = static_cast<float>(GET_Y_LPARAM(lp)) / m_totalScale;
+            bool wasHov = m_isHovered;
+            int prevSl = m_hoveredSlider, prevMix = m_hoveredMixerIdx;
             m_rawMouseDipX = dx; m_rawMouseDipY = dy;
             m_isHovered = HitTestIsland(dx, dy);
+            if (m_isHovered || wasHov || m_draggingSlider != 0 || m_drawingShotEdit || m_state == IslandState::Expanded) {
+                m_needsRepaint = true;
+            }
+            (void)prevSl; (void)prevMix;
 
             m_hoveredSlider = 0;
             m_hoveredMixerIdx = -1;
@@ -17443,11 +17741,22 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                 CharLowerBuffW(out.data(), static_cast<DWORD>(out.size()));
                 return out;
             };
+            std::wstring appLow = toLowerStr(incoming.appName);
             std::wstring allLow = toLowerStr(incoming.appName + L" " + incoming.title + L" " + incoming.body);
+            auto appHas = [&](const wchar_t* kw) -> bool {
+                return appLow.find(kw) != std::wstring::npos;
+            };
             auto hasSub = [&](const wchar_t* kw) -> bool {
                 return allLow.find(kw) != std::wstring::npos;
             };
-            bool isDupSysToast =
+            // Restrict duplicate system-toast suppression to Windows system senders so 3rd-party messages are never dropped
+            bool isSystemSender =
+                appHas(L"windows") || appHas(L"параметры") || appHas(L"settings") ||
+                appHas(L"автозапуск") || appHas(L"autoplay") || appHas(L"ножниц") ||
+                appHas(L"snipping") || appHas(L"проводник") || appHas(L"explorer") ||
+                appHas(L"система") || appHas(L"system") || appHas(L"bluetooth") ||
+                appHas(L"уведомление") || appHas(L"notification");
+            bool isDupSysToast = isSystemSender && (
                 hasSub(L"ножниц") || hasSub(L"snipping") || hasSub(L"снимок экрана") || hasSub(L"screenshot") ||
                 hasSub(L"автозапуск") || hasSub(L"autoplay") || hasSub(L"выберите действие") ||
                 hasSub(L"съёмн") || hasSub(L"съемн") || hasSub(L"removable") ||
@@ -17456,7 +17765,7 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                 hasSub(L"устройство готово") || hasSub(L"device is ready") ||
                 hasSub(L"usb-накопител") || hasSub(L"usb-устройств") || hasSub(L"usb device") ||
                 hasSub(L"bluetooth") ||
-                hasSub(L"низкий заряд") || hasSub(L"low battery") || hasSub(L"экономия заряда") || hasSub(L"battery saver");
+                hasSub(L"низкий заряд") || hasSub(L"low battery") || hasSub(L"экономия заряда") || hasSub(L"battery saver"));
             if (isDupSysToast) {
                 return 0;
             }
@@ -17506,7 +17815,7 @@ LRESULT DynamicIslandApp::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
 void DynamicIslandApp::RunMessageLoop() {
     MSG msg = {};
-    DWORD lastIdleRenderTick = GetTickCount();
+    DWORD lastRenderTick = GetTickCount();
 
     while (!g_stopRequested.load()) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -17516,34 +17825,46 @@ void DynamicIslandApp::RunMessageLoop() {
         }
         if (g_stopRequested.load()) break;
 
-        bool animating = NeedsAnimationFrame();
-        if (!animating) {
-            DWORD idleWakeMs = 1000;
-            if (m_state == IslandState::Expanded) {
-                idleWakeMs = (m_prefs.closeOnOutsideClick || m_activeTab == ExpandedTab::Audio ||
-                              m_activeTab == ExpandedTab::Monitor || m_activeTab == ExpandedTab::Veil) ? 120 : 500;
-            } else if (m_isFullscreenHidden || !m_prefs.alwaysOnTop) {
-                idleWakeMs = 150;
-            } else if (m_timerRunning || m_dlActive) {
-                idleWakeMs = 500;
+        DWORD frameInterval = GetDesiredFrameIntervalMs();
+        if (frameInterval == 0) {
+            DWORD tBefore = GetTickCount();
+            if (FAILED(DwmFlush())) {
+                if (WaitStopMs(16)) break;
+            } else {
+                // Guard against DwmFlush returning immediately when display is off or session locked
+                DWORD elapsed = GetTickCount() - tBefore;
+                if (elapsed < 4) {
+                    if (WaitStopMs(12)) break;
+                }
+            }
+        } else {
+            DWORD waitMs = frameInterval;
+            if (waitMs == INFINITE) {
+                waitMs = 1000;
+                if (m_state == IslandState::Expanded) {
+                    waitMs = (m_prefs.closeOnOutsideClick || m_activeTab == ExpandedTab::Audio ||
+                              m_activeTab == ExpandedTab::Monitor || m_activeTab == ExpandedTab::Veil) ? 80 : 500;
+                } else if (m_isFullscreenHidden || !m_prefs.alwaysOnTop) {
+                    waitMs = 150;
+                } else if (m_timerRunning || m_dlActive) {
+                    waitMs = 500;
+                }
+            } else {
+                DWORD sinceLast = GetTickCount() - lastRenderTick;
+                waitMs = (sinceLast < frameInterval) ? (frameInterval - sinceLast) : 1;
             }
 
             HANDLE stopH = g_stopEvent;
             DWORD waitCount = stopH ? 1u : 0u;
-            DWORD wr = MsgWaitForMultipleObjects(waitCount, &stopH, FALSE, idleWakeMs, QS_ALLINPUT);
+            DWORD wr = MsgWaitForMultipleObjects(waitCount, &stopH, FALSE, waitMs, QS_ALLINPUT);
             if (g_stopRequested.load() || (waitCount > 0 && wr == WAIT_OBJECT_0)) break;
 
-            // Drain any newly arrived messages immediately before updating & rendering
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
                 if (msg.message == WM_QUIT) return;
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
             if (g_stopRequested.load()) break;
-        } else {
-            if (FAILED(DwmFlush())) {
-                if (WaitStopMs(8)) break;
-            }
         }
 
         LARGE_INTEGER now = {};
@@ -17557,26 +17878,34 @@ void DynamicIslandApp::RunMessageLoop() {
         UpdatePhysics(dt);
 
         DWORD nowTick = GetTickCount();
-        bool periodicDue = (!m_isFullscreenHidden && (nowTick - lastIdleRenderTick >= 950)) ||
-                           (m_state == IslandState::Expanded && (nowTick - lastIdleRenderTick >= 950));
-        bool shouldDraw = animating || m_needsRepaint || NeedsAnimationFrame() ||
+        DWORD nextInterval = GetDesiredFrameIntervalMs();
+        bool timedDue = (nextInterval != INFINITE) &&
+                        ((nextInterval == 0) || (nowTick - lastRenderTick >= nextInterval));
+        bool periodicDue = (!IsIslandCompletelyHidden() && (nowTick - lastRenderTick >= 950));
+        bool shouldDraw = m_needsRepaint || m_deviceLost || timedDue ||
                           (wasHidden != m_isFullscreenHidden) || (wasPeek != m_topEdgePeekActive) || periodicDue;
 
         if (shouldDraw) {
-            m_needsRepaint = false;
-            lastIdleRenderTick = nowTick;
-            RenderFrame();
             if (m_deviceLost) {
-                m_deviceLost = false;
+                if (nowTick - m_deviceLostRetryTick < 500) continue;
+                m_deviceLostRetryTick = nowTick;
                 ReleaseD2DResources();
                 if (InitD2DResources()) {
+                    m_deviceLost = false;
                     RecreateBackBuffer();
                     RebuildAlbumArtBitmap();
                     RebuildShotBitmaps();
-                    RenderFrame();
+                } else {
+                    Wh_Log(L"Dynamic Island: D2D recovery failed, retrying...");
+                    continue;
                 }
             }
-            PresentFrame();
+            m_needsRepaint = false;
+            lastRenderTick = nowTick;
+            RenderFrame();
+            if (!m_deviceLost) {
+                PresentFrame();
+            }
         }
     }
 }
@@ -17588,6 +17917,7 @@ void DynamicIslandApp::Shutdown() {
     }
     ReleaseAudioEndpoints();
     if (m_hwnd && IsWindow(m_hwnd)) {
+        KillTimer(m_hwnd, kTimerPastePlain);
         UnregisterHotKey(m_hwnd, 101);
         UnregisterHotKey(m_hwnd, 102);
         UnregisterHotKey(m_hwnd, 103);
@@ -17631,16 +17961,18 @@ BOOL WhTool_ModInit() {
     g_veilFastPoll.store(false);
     g_veilRefreshNow.store(true);
 
-    g_stopEvent        = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_bgTaskWakeEvent  = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_veilWakeEvent    = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_mediaWakeEvent   = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_weatherWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_sysWakeEvent     = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_bgTaskWakeEvent || !g_veilWakeEvent ||
+    g_stopEvent          = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_bgTaskWakeEvent    = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_localTaskWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_veilWakeEvent      = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_mediaWakeEvent     = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_weatherWakeEvent   = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_sysWakeEvent       = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_stopEvent || !g_bgTaskWakeEvent || !g_localTaskWakeEvent || !g_veilWakeEvent ||
         !g_mediaWakeEvent || !g_weatherWakeEvent || !g_sysWakeEvent) {
         if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
         if (g_bgTaskWakeEvent) { CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr; }
+        if (g_localTaskWakeEvent) { CloseHandle(g_localTaskWakeEvent); g_localTaskWakeEvent = nullptr; }
         if (g_veilWakeEvent) { CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr; }
         if (g_mediaWakeEvent) { CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr; }
         if (g_weatherWakeEvent) { CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr; }
@@ -17652,6 +17984,7 @@ BOOL WhTool_ModInit() {
     if (!g_workerThread) {
         CloseHandle(g_stopEvent); g_stopEvent = nullptr;
         CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr;
+        CloseHandle(g_localTaskWakeEvent); g_localTaskWakeEvent = nullptr;
         CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr;
         CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr;
         CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr;
@@ -17660,6 +17993,7 @@ BOOL WhTool_ModInit() {
     }
 
     g_bgTaskThread     = CreateThread(nullptr, 0, BgTaskWorkerThreadProc, nullptr, 0, nullptr);
+    g_localTaskThread  = CreateThread(nullptr, 0, LocalTaskWorkerThreadProc, nullptr, 0, nullptr);
     g_sysMonitorThread = CreateThread(nullptr, 0, SystemMonitorThreadProc, nullptr, 0, nullptr);
     g_mediaThread      = CreateThread(nullptr, 0, MediaMonitorThreadProc, nullptr, 0, nullptr);
     g_loopbackThread   = CreateThread(nullptr, 0, AudioLoopbackThreadProc, nullptr, 0, nullptr);
@@ -17684,6 +18018,7 @@ void WhTool_ModUninit() {
     g_stopRequested.store(true);
     if (g_stopEvent) SetEvent(g_stopEvent);
     if (g_bgTaskWakeEvent) SetEvent(g_bgTaskWakeEvent);
+    if (g_localTaskWakeEvent) SetEvent(g_localTaskWakeEvent);
     if (g_veilWakeEvent) SetEvent(g_veilWakeEvent);
     if (g_mediaWakeEvent) SetEvent(g_mediaWakeEvent);
     if (g_weatherWakeEvent) SetEvent(g_weatherWakeEvent);
@@ -17702,6 +18037,7 @@ void WhTool_ModUninit() {
     };
     joinThread(g_workerThread);
     joinThread(g_bgTaskThread);
+    joinThread(g_localTaskThread);
     joinThread(g_loopbackThread);
     joinThread(g_sysMonitorThread);
     joinThread(g_mediaThread);
@@ -17716,6 +18052,7 @@ void WhTool_ModUninit() {
     if (g_weatherWakeEvent) { CloseHandle(g_weatherWakeEvent); g_weatherWakeEvent = nullptr; }
     if (g_mediaWakeEvent) { CloseHandle(g_mediaWakeEvent); g_mediaWakeEvent = nullptr; }
     if (g_veilWakeEvent) { CloseHandle(g_veilWakeEvent); g_veilWakeEvent = nullptr; }
+    if (g_localTaskWakeEvent) { CloseHandle(g_localTaskWakeEvent); g_localTaskWakeEvent = nullptr; }
     if (g_bgTaskWakeEvent) { CloseHandle(g_bgTaskWakeEvent); g_bgTaskWakeEvent = nullptr; }
     if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
 }
