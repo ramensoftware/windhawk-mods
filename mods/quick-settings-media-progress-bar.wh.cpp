@@ -94,6 +94,7 @@ Adds a modern, interactive seek bar and live playback timestamps directly to the
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include <winrt/Windows.Foundation.h>
@@ -153,8 +154,11 @@ void LoadSettings() {
     g_settings.remainingTimeSetting = Wh_GetIntSetting(L"remainingTime") != 0;
     g_settings.remainingTime = g_settings.remainingTimeSetting;
     // A choice made by clicking the time holds until the setting itself is changed.
-    if (Wh_GetIntValue(L"clickedOverSetting", -1) == (int)g_settings.remainingTimeSetting) {
+    int clickedOverSetting = Wh_GetIntValue(L"clickedOverSetting", -1);
+    if (clickedOverSetting == (int)g_settings.remainingTimeSetting) {
         g_settings.remainingTime = !g_settings.remainingTimeSetting;
+    } else if (clickedOverSetting != -1) {
+        Wh_DeleteValue(L"clickedOverSetting");
     }
     g_settings.accentColorTrack = Wh_GetIntSetting(L"accentColorTrack") != 0;
     g_settings.seekStepSeconds = Wh_GetIntSetting(L"seekStepSeconds");
@@ -359,19 +363,33 @@ std::wstring GetAppDisplayName(winrt::hstring const& appId) {
     return name;
 }
 
+// Display names already looked up, by app ID. Only used on the UI thread.
+std::unordered_map<std::wstring, std::wstring> g_appDisplayNames;
+
+bool MatchesExcludedApp(PCWSTR name) {
+    for (auto const& excluded : g_settings.excludedApps) {
+        if (FindStringOrdinal(FIND_FROMSTART, name, -1, excluded.c_str(), -1, TRUE) >= 0) return true;
+    }
+    return false;
+}
+
 // Some apps identify themselves with a hash (Firefox and Zen do), so the display
-// name is checked as well.
+// name is checked as well. Looking it up can be slow, so the ID is checked first.
 void UpdateSessionExcluded() {
     g_sessionExcluded = false;
     if (g_sessionAppId.empty() || g_settings.excludedApps.empty()) return;
 
-    std::wstring displayName = GetAppDisplayName(g_sessionAppId);
-    for (auto const& excluded : g_settings.excludedApps) {
-        for (PCWSTR name : {g_sessionAppId.c_str(), displayName.c_str()}) {
-            if (FindStringOrdinal(FIND_FROMSTART, name, -1, excluded.c_str(), -1, TRUE) >= 0) {
-                g_sessionExcluded = true;
-            }
+    std::wstring displayName;
+    g_sessionExcluded = MatchesExcludedApp(g_sessionAppId.c_str());
+    if (!g_sessionExcluded) {
+        std::wstring appId{g_sessionAppId};
+        if (auto it = g_appDisplayNames.find(appId); it != g_appDisplayNames.end()) {
+            displayName = it->second;
+        } else {
+            displayName = GetAppDisplayName(g_sessionAppId);
+            if (!displayName.empty()) g_appDisplayNames[appId] = displayName;
         }
+        g_sessionExcluded = MatchesExcludedApp(displayName.c_str());
     }
     Wh_Log(L"Media app %s (%s) excluded: %d", g_sessionAppId.c_str(), displayName.c_str(),
            g_sessionExcluded);
@@ -594,12 +612,13 @@ void CommitScrub(wux::Controls::Slider const& slider) {
     SeekTo(target);
 }
 
-// Whether the flyout is on screen. Assumes it is when XAML can't tell.
+// Whether the flyout is on screen. Assumes it is when XAML can't tell, but not when
+// the bar itself is gone, as there is nothing to update then.
 static bool IsFlyoutVisible() {
     try {
-        if (auto slider = g_attachedSlider.get()) {
-            if (auto xamlRoot = slider.XamlRoot()) return xamlRoot.IsHostVisible();
-        }
+        auto slider = g_attachedSlider.get();
+        if (!slider) return false;
+        if (auto xamlRoot = slider.XamlRoot()) return xamlRoot.IsHostVisible();
     } catch (...) {}
     return true;
 }
@@ -877,7 +896,7 @@ wux::Controls::Slider FindNativeSlider(wux::DependencyObject const& parent) {
 }
 
 // Overlays added so far. The shell can keep more than one media card alive.
-[[clang::no_destroy]] std::vector<winrt::weak_ref<wux::Controls::Grid>> g_overlays;
+std::vector<winrt::weak_ref<wux::Controls::Grid>> g_overlays;
 
 // Makes the given overlay the one that gets updated.
 void BindOverlay(wux::Controls::Grid const& grid) {
@@ -1203,7 +1222,9 @@ void SetupProgressBarUI(wux::FrameworkElement const& mtc) {
     // Listen to PointerPressed to detect scrubbing and track clicks.
     // CRITICAL: DO NOT mark e.Handled(true)! WinUI Slider and Thumb MUST receive PointerPressed
     // naturally to calculate click coordinates, update Value, and initiate dragging.
-    auto pressedHandler = wux::Input::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const&) {
+    auto pressedHandler = wux::Input::PointerEventHandler([](winrt::Windows::Foundation::IInspectable const&, wux::Input::PointerRoutedEventArgs const& e) {
+        // Touch and pen contacts count as the left button too.
+        if (!e.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) return;
         Wh_Log(L"progressSlider: PointerPressed (interaction started)");
         g_isUserScrubbing = true;
     });
@@ -1488,7 +1509,12 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed");
 
     // Load on the UI thread, which is the one that reads g_settings.
-    bool queued = RunOnUiThread([]() {
+    // The lock makes OnControlCenterDiscovered wait if Quick Settings opens right now.
+    // RunOnUiThread takes the same lock, so it can't be used here.
+    std::lock_guard<std::mutex> lock(g_queueMutex);
+    if (g_unloading) return;
+    bool queued = g_uiDispatcherQueue && g_uiDispatcherQueue.TryEnqueue([]() {
+        if (g_unloading) return;
         LoadSettings();
         UpdateSessionExcluded();
         if (auto mtc = g_weakMtc.get()) {
