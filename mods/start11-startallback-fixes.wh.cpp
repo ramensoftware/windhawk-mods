@@ -2,7 +2,7 @@
 // @id              start11-startallback-fixes
 // @name            Start11 + StartAllBack compatibility fixes
 // @description     Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button
-// @version         1.0
+// @version         1.1
 // @author          NDruce
 // @github          https://github.com/NDruce
 // @donateUrl       https://ko-fi.com/and_b/tip
@@ -18,16 +18,27 @@
 Fixes two conflicts between Start11 3.x and StartAllBack 3.9.x when the
 StartAllBack taskbar is used together with the Start11 menu.
 
+![Start11 with the StartAllBack taskbar, before and after](https://i.imgur.com/NY75Zpv.png)
+
 * **The search button returns to the taskbar.** With the StartAllBack taskbar,
   Start11 takes the code path it has for the Windows 10 taskbar. If the Start11
   search is off, and the search button is hidden, it turns the button back on by
   writing `SearchboxTaskbarMode = 1` to the registry. The mod ignores these
-  writes, so only the choice of the user counts.
+  writes.
 * **The menu opens at the left edge of the screen.** The same code path aligns
   the menu to the left without checking where the Start button is. The mod moves
   the menu to the button.
 
 The mod does nothing if StartAllBack isn't active.
+
+## Showing and hiding the search button
+
+While the option **Don't let Start11 show the search button** is on, the part of
+Start11 which runs inside of Explorer can neither show nor hide the button, no
+matter why it tries to. Use the settings of StartAllBack or Windows to show or
+hide the button. If you want Start11 to manage it, turn the option off.
+
+## Compatibility
 
 Tested with Start11 3.0.0.9 and StartAllBack 3.9.30. The mod relies on the names
 of modules, window classes and registry values, not on addresses inside of the
@@ -99,6 +110,10 @@ bool ShouldHandleSearchValue(PCSTR valueName, void* returnAddress) {
            IsStart11Address(returnAddress) && IsStartAllBackActive();
 }
 
+// The writes which hide the button are ignored too. Besides turning the button
+// on, Start11 has a refresh which writes 0, and then 1 a second later. If only
+// the second write was ignored, a button which the user wants to see would
+// disappear.
 using RegSetValueExA_t = decltype(&RegSetValueExA);
 RegSetValueExA_t RegSetValueExA_Original;
 LSTATUS WINAPI RegSetValueExA_Hook(HKEY key,
@@ -150,17 +165,18 @@ LSTATUS WINAPI RegQueryValueExA_Hook(HKEY key,
 // Menu position
 
 // StartAllBack has a window of the same class for its own menu, hence the check
-// of the module.
+// of the module. It's also the cheapest check, so it goes first: the hooks run
+// for every window which is moved in the process.
 bool IsStart11Menu(HWND hWnd) {
-    WCHAR className[32];
-    if (!GetClassNameW(hWnd, className, ARRAYSIZE(className)) ||
-        _wcsicmp(className, L"DV2ControlHost") != 0) {
+    HMODULE start11 = GetModuleHandleW(L"Start10_64.dll");
+    if (!start11 ||
+        (HMODULE)GetWindowLongPtrW(hWnd, GWLP_HINSTANCE) != start11) {
         return false;
     }
 
-    HMODULE start11 = GetModuleHandleW(L"Start10_64.dll");
-    return start11 &&
-           (HMODULE)GetWindowLongPtrW(hWnd, GWLP_HINSTANCE) == start11;
+    WCHAR className[32];
+    return GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+           _wcsicmp(className, L"DV2ControlHost") == 0;
 }
 
 HWND FindTaskbar(HMONITOR monitor) {
@@ -179,7 +195,8 @@ HWND FindTaskbar(HMONITOR monitor) {
 
 int GetMenuX(int x, int y, int width, int height) {
     MenuPosition position = g_settings.menuPosition;
-    if (position == MenuPosition::unchanged || width <= 0 || height <= 0) {
+    if (position == MenuPosition::unchanged || width <= 0 || height <= 0 ||
+        !IsStartAllBackActive()) {
         return x;
     }
 
@@ -191,20 +208,21 @@ int GetMenuX(int x, int y, int width, int height) {
         return x;
     }
 
-    HWND taskbar = FindTaskbar(monitor);
-    RECT taskbarRect;
-    if (!taskbar || !GetWindowRect(taskbar, &taskbarRect) ||
-        taskbarRect.right - taskbarRect.left <
-            taskbarRect.bottom - taskbarRect.top) {
-        return x;
-    }
-
     int newX;
     if (position == MenuPosition::screen) {
         newX = (monitorInfo.rcMonitor.left + monitorInfo.rcMonitor.right -
                 width) /
                2;
     } else {
+        // With a vertical taskbar, the menu can't be above the button.
+        HWND taskbar = FindTaskbar(monitor);
+        RECT taskbarRect;
+        if (!taskbar || !GetWindowRect(taskbar, &taskbarRect) ||
+            taskbarRect.right - taskbarRect.left <
+                taskbarRect.bottom - taskbarRect.top) {
+            return x;
+        }
+
         HWND button = FindWindowExW(taskbar, nullptr, L"Start", nullptr);
         RECT buttonRect;
         if (!button || !IsWindowVisible(button) ||
@@ -270,7 +288,8 @@ MoveWindow_Hook(HWND hWnd, int x, int y, int width, int height, BOOL repaint) {
 void LoadSettings() {
     g_settings.blockSearchButton = Wh_GetIntSetting(L"blockSearchButton");
 
-    PCWSTR position = Wh_GetStringSetting(L"menuPosition");
+    WindhawkUtils::StringSetting position =
+        WindhawkUtils::StringSetting::make(L"menuPosition");
     if (wcscmp(position, L"buttonLeft") == 0) {
         g_settings.menuPosition = MenuPosition::buttonLeft;
     } else if (wcscmp(position, L"screen") == 0) {
@@ -280,7 +299,6 @@ void LoadSettings() {
     } else {
         g_settings.menuPosition = MenuPosition::button;
     }
-    Wh_FreeStringSetting(position);
 }
 
 BOOL Wh_ModInit() {
@@ -308,10 +326,6 @@ BOOL Wh_ModInit() {
                                           &SetWindowPos_Original) &&
            WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook,
                                           &MoveWindow_Original);
-}
-
-void Wh_ModUninit() {
-    Wh_Log(L">");
 }
 
 void Wh_ModSettingsChanged() {
