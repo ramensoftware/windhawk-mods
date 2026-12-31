@@ -20,6 +20,7 @@ Taskbars are tracked after Explorer first makes them visible, including taskbars
 Choose a fade, slide, roll, center, or instant transition. Show and hide durations can be set independently from 0 to 2000 milliseconds. The taskbar is revealed without taking focus from the active window.
 
 The mod runs inside `explorer.exe`. It checks the pointer position about every 35 milliseconds and refreshes taskbar discovery once per second. Animation frames use a window timer so the taskbar thread can continue handling input during transitions. The edge trigger is a narrow 3-pixel strip along the taskbar's monitor edge.
+![Taskbar reveal animation](https://raw.githubusercontent.com/anuj-dev11/windhawk-mods/preview-assets/hover-to-reveal-taskbar.gif)
 */
 // ==/WindhawkModReadme==
 
@@ -356,7 +357,7 @@ bool StartAnimation(HWND hwnd, bool show) {
             return false;
         }
         state->progress = IsWindowVisible(hwnd) ? 1.0 : 0.0;
-    } else if (!state->active && IsWindowVisible(hwnd)) {
+    } else if (!state->active) {
         GetWindowRect(hwnd, &state->fullRect);
     }
 
