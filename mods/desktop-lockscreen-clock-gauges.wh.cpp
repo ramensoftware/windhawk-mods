@@ -100,7 +100,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
     - enableGPU: true
       $name: "Show GPU Gauge"
       $description: "Show or hide the circular GPU 3D engine utilization gauge."
-    - enableBattery: true
+    - enableBattery: false
       $name: "Show Battery Gauge"
       $description: "Show battery % and charging state (auto-hidden on desktops without a battery)."
     - enableDisk: false
@@ -109,7 +109,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
     - enableNetwork: true
       $name: "Show Network Speed"
       $description: "Show compact download/upload speeds below the gauges."
-    - enableGreeting: false
+    - enableGreeting: true
       $name: "Show Greeting / Custom Text"
       $description: "Show a time-of-day greeting or custom line above the time pill."
   $name: "Modules"
@@ -183,7 +183,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
         - auto: "Auto (Row <=3, Grid 4+)"
         - row: "Single Row"
         - grid: "2-Column Grid"
-    - percentPosition: below
+    - percentPosition: inside
       $name: "Percentage Position"
       $description: "Display the percentage beneath the ring or centered inside the ring."
       $options:
@@ -232,7 +232,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
     - cardBlur: true
       $name: "Acrylic Blur / Glass Sheen"
       $description: "Uses real AcrylicBrush blur on Lock Screen and a layered glass sheen on Desktop rounded cards."
-    - textShadow: false
+    - textShadow: true
       $name: "Text Drop Shadow"
       $description: "Add a subtle dark drop shadow behind text for bright wallpapers."
   $name: "Appearance & Theme Presets"
@@ -261,7 +261,7 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
   $description: "Custom hex codes (#RGB, #RRGGBB, #AARRGGBB) and highlight triggers."
 
 - Fonts:
-    - fontFamily: "Segoe UI Variable Display"
+    - fontFamily: "Bahnschrift"
       $name: "Primary Font"
       $description: "Pick a built-in Windows font or choose Custom to type any font name below."
       $options:
@@ -286,10 +286,10 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
         - Trebuchet MS: "Trebuchet MS"
         - Verdana: "Verdana"
         - custom: "Custom (uses Custom Primary Font below)"
-    - customFontFamily: ""
+    - customFontFamily: "Anurati"
       $name: "Custom Primary Font"
       $description: "Typed font name used when Primary Font is set to Custom."
-    - weekdayFontFamily: ""
+    - weekdayFontFamily: custom
       $name: "Weekday Font Override"
       $description: "Optional separate font for the weekday line."
       $options:
@@ -304,9 +304,9 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
         - Trebuchet MS: "Trebuchet MS"
         - Verdana: "Verdana"
         - custom: "Custom (uses Custom Weekday Font below)"
-    - customWeekdayFontFamily: ""
+    - customWeekdayFontFamily: "Anurati"
       $name: "Custom Weekday Font"
-      $description: "Typed font name used when Weekday Font Override is set to Custom."
+      $description: "Typed font name used when Weekday Font Override is set to Custom (falls back gracefully if not installed)."
   $name: "Fonts"
   $description: "Choose from built-in Windows fonts or type a custom font name."
 
@@ -350,23 +350,23 @@ Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual
     - use24Hour: false
       $name: "Use 24-Hour Clock"
       $description: "Show 24-hour time instead of 12-hour AM/PM format."
-    - timeSeparator: dot
+    - timeSeparator: colon
       $name: "Time Separator"
       $description: "Character shown between hours, minutes, and seconds."
       $options:
         - dot: "Dot (10.45 AM)"
         - colon: "Colon (10:45 AM)"
-    - pillIconPosition: auto
+    - pillIconPosition: left
       $name: "Clock Pill Icon Position"
       $description: "Place the small clock icon on the left or right inside the time pill. Auto puts it left for Uppercase Spaced."
       $options:
         - auto: "Auto"
         - left: "Left"
         - right: "Right"
-    - showSeconds: false
+    - showSeconds: true
       $name: "Show Seconds"
       $description: "Show live seconds inside the time pill."
-    - dateFormat: default
+    - dateFormat: uppercase_spaced
       $name: "Date Format"
       $description: "Choose a date format preset or Custom."
       $options:
@@ -504,10 +504,10 @@ struct ModSettings {
     bool enableCPU = true;
     bool enableRAM = true;
     bool enableGPU = true;
-    bool enableBattery = true;
+    bool enableBattery = false;
     bool enableDisk = false;
     bool enableNetwork = true;
-    bool enableGreeting = false;
+    bool enableGreeting = true;
 
     std::wstring greetingMode = L"auto";
     std::wstring greetingName;
@@ -524,8 +524,8 @@ struct ModSettings {
 
     StatsLayoutMode statsLayout = StatsLayoutMode::Auto;
     ClockAlignMode clockTextAlign = ClockAlignMode::Auto;
-    PillIconMode pillIconPosition = PillIconMode::Auto;
-    bool percentInside = false;
+    PillIconMode pillIconPosition = PillIconMode::Left;
+    bool percentInside = true;
     double marginX = 54.0;
     double marginY = 48.0;
     double verticalOffset = 0.0;
@@ -534,7 +534,7 @@ struct ModSettings {
     bool cardBackdrop = false;
     bool cardBlur = true;
     double cardOpacity = 0.55;
-    bool textShadow = false;
+    bool textShadow = true;
     ColorRGBA cardBgColor{255, 10, 12, 18};
 
     ColorRGBA primaryColor{255, 255, 242, 212};
@@ -544,13 +544,13 @@ struct ModSettings {
     double alertThreshold = 75.0;
     double lowBatteryThreshold = 20.0;
 
-    std::wstring fontFamily = L"Segoe UI Variable Display";
-    std::wstring weekdayFontFamily;
+    std::wstring fontFamily = L"Bahnschrift";
+    std::wstring weekdayFontFamily = L"Anurati";
 
     bool use24Hour = false;
-    bool useDotTimeSeparator = true;
-    bool showSeconds = false;
-    std::wstring dateFormat = L"default";
+    bool useDotTimeSeparator = false;
+    bool showSeconds = true;
+    std::wstring dateFormat = L"uppercase_spaced";
     std::wstring customDateFormat = L"ddd, dd MMM yyyy";
     uint32_t generation = 0;
 
@@ -771,7 +771,7 @@ static ModSettings ReadSettingsFromWindhawk() {
 
     std::wstring ff = ReadStrSetting(L"Fonts.fontFamily");
     if (ff == L"custom") ff = ReadStrSetting(L"Fonts.customFontFamily");
-    cfg.fontFamily = ff.empty() ? L"Segoe UI Variable Display" : ff;
+    cfg.fontFamily = ff.empty() ? L"Bahnschrift" : ff;
 
     std::wstring wf = ReadStrSetting(L"Fonts.weekdayFontFamily");
     if (wf == L"custom") wf = ReadStrSetting(L"Fonts.customWeekdayFontFamily");
@@ -781,7 +781,7 @@ static ModSettings ReadSettingsFromWindhawk() {
     cfg.useDotTimeSeparator = (ReadStrSetting(L"TimeAndDate.timeSeparator") != L"colon");
     cfg.showSeconds = Wh_GetIntSetting(L"TimeAndDate.showSeconds") != 0;
     std::wstring df = ReadStrSetting(L"TimeAndDate.dateFormat");
-    cfg.dateFormat = df.empty() ? L"default" : df;
+    cfg.dateFormat = df.empty() ? L"uppercase_spaced" : df;
     std::wstring cdf = ReadStrSetting(L"TimeAndDate.customDateFormat");
     cfg.customDateFormat = cdf.empty() ? L"ddd, dd MMM yyyy" : cdf;
     return cfg;
