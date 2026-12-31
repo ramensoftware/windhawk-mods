@@ -27,21 +27,21 @@ The mod runs inside `explorer.exe`. It checks the pointer position about every 3
   $name: Animation
   $description: Transition used when the taskbar appears or hides.
   $options:
-  - fade
-  - slide
-  - roll
-  - center
-  - none
+    - fade: Fade
+    - slide: Slide
+    - roll: Roll
+    - center: Center
+    - none: Instant
 - showDuration: 180
   $name: Show duration (ms)
   $description: Time taken to reveal the taskbar. Set to 0 for instant changes.
-  $min: 0
-  $max: 2000
+  #! $min: 0
+  #! $max: 2000
 - hideDuration: 180
   $name: Hide duration (ms)
   $description: Time taken to hide the taskbar. Set to 0 for instant changes.
-  $min: 0
-  $max: 2000
+  #! $min: 0
+  #! $max: 2000
 */
 // ==/WindhawkModSettings==
 
