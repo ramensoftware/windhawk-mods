@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.10.1
+// @version         1.10.2
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -276,7 +276,9 @@ setting turns both off.
     cannot take a value this session (no storage folder, a value over the size cap, or no answer
     for 30 s). That value is then kept in the old key for the session, with a mark beside it,
     `pbid-store-fallback-<key>`; the next start that has the folder moves it over and removes both.
-  - None of them is written while everything is saved in the mod's storage. Keys left at the
+    A value over the size cap is refused again at each start, so it stays in the old key until it
+    is small enough.
+  - None of them is left once everything is saved in the mod's storage. Keys left at the
     moment the mod is uninstalled stay in Power BI's browser profile (each is a copy of your own
     settings, Stencil blocks or notes; a reset of that profile removes them).
 
@@ -2186,6 +2188,8 @@ LR"PBT(      }
   ack(id, key, epoch, rev, info = {}) {
     const ex = this.exports.find(x => x.id === id);
     if (ex) { this.exports = this.exports.filter(x => x !== ex); ex.resolve(info && info.export ? { ok: true, path: info.export } : { ok: false, reason: 'answer' }); return; }
+    // A save made after the page stopped waiting (10 minutes) is still reported.
+    if (info && info.export) { this.lateExport({ ok: true, path: info.export }); return; }
     const S = this.keys[key], r = this.answerFor(S, id);
     if (!r) return;
     S.fails = 0;
@@ -2255,7 +2259,8 @@ LR"PBT(      }
   },
   nack(id, key, info = {}) {
     const ex = this.exports.find(x => x.id === id);
-    if (ex) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: (info && info.reason) || 'refused' }); return; }
+    if (ex) { this.exports = this.exports.filter(x => x !== ex); ex.resolve({ ok: false, reason: (info && info.reason) || 'refused', kept: info && info.kept }); return; }
+    if (info && info.kept) { this.lateExport({ ok: false, reason: 'kept', kept: info.kept }); return; }
     const S = this.keys[key], r = this.answerFor(S, id);
     if (!r) return;
     const reason = (info && info.reason) || '', retry = info && Number.isFinite(info.retryAfter) ? info.retryAfter : null;
@@ -2392,6 +2397,8 @@ LR"PBT(    Object.assign(S, { epoch, rev, stale: whole ? false : S.stale || !nex
   // ---- Export my data (Help) ----
   // The mod writes its three files as one JSON file where the user picks in a Save dialog; the answer is
   // { ok, path } or { ok: false, reason }.
+  // Set by the help panel: shows an export's answer that came after the page stopped waiting.
+  lateExport() {},
   exportData() {
     if (!STORE_KEYS.some(k => this.keys[k].mode === 'store' && this.keys[k].loaded)) return Promise.resolve({ ok: false, reason: STORE_KEYS.some(k => this.refusedOf(k)) ? 'refused' : 'legacy' });
     return new Promise(resolve => this.exports.push({ id: this.newId(), resolve, taken: 0 }));
@@ -19280,8 +19287,7 @@ LR"PBT(    const conflicts = pbt.store ? pbt.store.conflictCount() : 0;
     const exportTip = `Export my data\nSaves your settings, Stencil blocks, templates, removed pages and notes kept on this PC as one JSON file, in a place you choose. Do this before you uninstall the mod: uninstalling removes them.${conflicts ? `\n${conflicts} value${conflicts === 1 ? '' : 's'} from an older version did not replace newer ones; the file includes ${conflicts === 1 ? 'it' : 'them'} under "conflicts".` : ''}`;
     const exportBtn = pbt.store && HOST === 'mod' ? pbt.tip(el('button', { class: 'pbt-btn pbt-help-export', text: conflicts ? `Export my data (${conflicts} conflict${conflicts === 1 ? '' : 's'})` : 'Export my data', onclick: e => {
       e.stopPropagation();
-      // Cancel in the Save dialog says nothing.
-      pbt.store.exportData().then(r => r.reason === 'cancelled' ? null : pbt.toast(r.ok ? `Saved ${r.path}` : r.reason === 'open' ? 'The Save dialog for your export is open already. It may be behind this window.' : r.reason === 'legacy' ? 'Your data is still kept in Power BI\'s own storage this session, so there is nothing in the mod\'s storage to export.' : r.reason === 'refused' ? 'The mod\'s storage could not be opened in this window, so there is nothing to export now. Try again after Power BI restarts.' : `The export did not finish (${r.reason}). Try again in a moment.`, { title: 'Export my data', tone: r.ok ? 'info' : 'warn', ms: r.ok ? 10000 : 8000 }));
+      pbt.store.exportData().then(r => this.exportToast(r));
     } }), exportTip) : null;
     const footer = el('footer', { class: 'pbt-help-foot' }, el('span', { text: pbt.fingerprint.credit }), diag, exportBtn, el('span', { class: 'pbt-help-fp', text: pbt.fingerprint.code }));
 
@@ -19372,8 +19378,15 @@ LR"PBT(    const move = ev => {
     pbt.on(window, 'resize', () => { if (this.panel && this.pos) this.place(this.pos); });
   },
   stop() { this.close(); },
+  // Export my data's answer; Cancel in the Save dialog says nothing.
+  exportToast(r) {
+    if (r.reason === 'cancelled') return;
+    pbt.toast(r.ok ? `Saved ${r.path}` : r.reason === 'kept' ? `Windows removed the file you chose to replace but could not put the export in its place. Your export is saved as ${r.kept}; rename it to keep it.` : r.reason === 'open' ? 'The Save dialog for your export is open already. It may be behind this window.' : r.reason === 'legacy' ? 'Your data is still kept in Power BI\'s own storage this session, so there is nothing in the mod\'s storage to export.' : r.reason === 'refused' ? 'The mod\'s storage could not be opened in this window, so there is nothing to export now. Try again after Power BI restarts.' : `The export did not finish (${r.reason}). Try again in a moment.`, { title: 'Export my data', tone: r.ok ? 'info' : 'warn', ms: r.ok ? 10000 : 8000 });
+  },
 };
 pbt.help = help;
+// A save that finished after the page stopped waiting is reported too.
+if (pbt.store) pbt.store.lateExport = r => help.exportToast(r);
 pbt.module(help);
 
 )PBT"
@@ -24179,7 +24192,28 @@ constexpr UINT kPushMsg = WM_APP + 0x5A1;
 // WM_NCDESTROY, so Wh_ModUninit checks each handle for a window that still exists.
 static std::mutex g_pushLock;
 static std::vector<HWND> g_pushList;
-static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR);
+// The hand-over window's code is a comctl32 subclass. comctl32 is loaded by name, as ole32 is for
+// the Save dialog, and kept loaded: a window left at a disable keeps comctl32's procedure until
+// RetargetPushWindowsLeft hands it to DefWindowProcW.
+struct SubclassApi {
+    BOOL(WINAPI* set)(HWND, SUBCLASSPROC, UINT_PTR, DWORD_PTR) = nullptr;
+    BOOL(WINAPI* remove)(HWND, SUBCLASSPROC, UINT_PTR) = nullptr;
+    LRESULT(WINAPI* def)(HWND, UINT, WPARAM, LPARAM) = nullptr;
+};
+static const SubclassApi& Subclass() {
+    static const SubclassApi api = [] {
+        SubclassApi a;
+        if (HMODULE cc = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+            a.set = reinterpret_cast<decltype(a.set)>(GetProcAddress(cc, "SetWindowSubclass"));
+            a.remove = reinterpret_cast<decltype(a.remove)>(GetProcAddress(cc, "RemoveWindowSubclass"));
+            a.def = reinterpret_cast<decltype(a.def)>(GetProcAddress(cc, "DefSubclassProc"));
+        }
+        if (!a.set || !a.remove || !a.def) a = SubclassApi{};
+        return a;
+    }();
+    return api;
+}
 static HWND MakePushWindow() {
     HMODULE self = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&PushWndProc), &self);
@@ -24189,8 +24223,12 @@ static HWND MakePushWindow() {
     wc.lpszClassName = kPushClass;
     RegisterClassW(&wc);  // fails harmlessly when the class is registered already
     HWND w = CreateWindowExW(0, kPushClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, self, nullptr);
+    // Without the subclass the web view gets no hand-over window, as when CreateWindowExW fails.
+    if (w && (!Subclass().set || !Subclass().set(w, PushWndProc, 1, 0))) {
+        DestroyWindow(w);
+        w = nullptr;
+    }
     if (w) {
-        SetWindowLongPtrW(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(PushWndProc));
         std::lock_guard<std::mutex> lock(g_pushLock);
         g_pushList.push_back(w);
     }
@@ -26815,8 +26853,9 @@ struct ProjectWork {
     Tracked* t;
     std::shared_ptr<const std::wstring> script, push;
 };
-static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR) {
     if (msg == WM_NCDESTROY) {
+        Subclass().remove(w, PushWndProc, id);
         Polling(w, true, false);
         std::lock_guard<std::mutex> lock(g_pushLock);
         for (auto it = g_pushList.begin(); it != g_pushList.end(); ++it) if (*it == w) { g_pushList.erase(it); break; }
@@ -26853,7 +26892,7 @@ static LRESULT CALLBACK PushWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         delete work;
         return 0;
     }
-    return DefWindowProcW(w, msg, wp, lp);
+    return Subclass().def(w, msg, wp, lp);
 }
 // On the web view's thread, at a disable: hand-overs still queued are dropped with the window that
 // would have run them.
@@ -27052,6 +27091,7 @@ static DWORD WINAPI SaveExportThread(void* p) {
     // user chose to replace holds either what it held or the whole export, never part of it, and
     // keeps its own permissions (ReplaceFileW); a new file takes the folder's.
     bool ok = false;
+    std::wstring kept;  // the temporary file holding the export, when it could not be put in place
     const size_t slash = path.find_last_of(L'\\');
     if (!path.empty() && slash != std::wstring::npos) {
         std::string bytes;
@@ -27069,6 +27109,7 @@ static DWORD WINAPI SaveExportThread(void* p) {
                 if (!ok && GetLastError() == ERROR_UNABLE_TO_MOVE_REPLACEMENT) {
                     ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
                     keepTmp = !ok;
+                    if (keepTmp) kept = tmp;
                 }
             } else ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
             if (!ok && !keepTmp) DeleteFileW(tmp.c_str());
@@ -27080,6 +27121,10 @@ static DWORD WINAPI SaveExportThread(void* p) {
         a.info = L"{\"export\":";
         AppendJsonString(a.info, path);
         a.info += L"}";
+    } else if (!kept.empty()) {
+        a = StoreNack(a.id, a.key, L"kept", -1);
+        a.extra = L",\"kept\":";
+        AppendJsonString(a.extra, kept);
     } else a = StoreNack(a.id, a.key, reason.c_str(), -1);
     PostScript(job->reply, job->thread, StoreScript(StoreCall(a)));
     return 0;
@@ -27118,7 +27163,10 @@ static bool StartSaveExport(const StoreJob& job, StoreAnswer& a) {
 // cancels the Save dialog and the replace question it may show; it is sent again until the thread
 // is gone.
 static BOOL CALLBACK CloseSaveWindow(HWND w, LPARAM) {
-    PostMessageW(w, WM_CLOSE, 0, 0);
+    // Dialog windows only (#32770): the Save dialog and its replace question, not the IME or text
+    // services windows the system keeps on the same thread.
+    wchar_t cls[16];
+    if (GetClassNameW(w, cls, 16) && wcscmp(cls, L"#32770") == 0) PostMessageW(w, WM_CLOSE, 0, 0);
     return TRUE;
 }
 static void CloseSaveDialog() {
@@ -27296,7 +27344,9 @@ void Wh_ModBeforeUninit() {
 // A hand-over window Wh_ModBeforeUninit could not reach: its thread is still running, but the
 // thread hook could not be set on it. Its procedure goes back to the system's DefWindowProcW
 // (allowed from any thread of the same process), so no message can reach this module's code once
-// the image is gone. Hand-overs still queued for it stay in the queue unread, a few bytes each.
+// the image is gone. RemoveWindowSubclass works only on the window's own thread, and
+// RemoveWindowSubclassFromAnyThread waits for that thread to answer a sent message, so this
+// replaces comctl32's procedure (the subclass record it leaves is a few bytes). Hand-overs still queued for it stay in the queue unread, a few bytes each.
 static long RetargetPushWindowsLeft() {
     std::lock_guard<std::mutex> lock(g_pushLock);
     long n = 0;
