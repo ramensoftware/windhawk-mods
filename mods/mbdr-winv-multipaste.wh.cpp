@@ -26,6 +26,8 @@ The mod doesn't read, store, or log clipboard contents.
 the panel once to load its components and allow Windhawk to download symbols.
 Reopen the panel if the first selection closes it.
 
+Tested on Windows 11 26H2 (OS build 26300.10253).
+
 ## Related mod
 
 [Win+V Panel Tweaks](https://windhawk.net/mods/winv-panel-tweaks) offers
