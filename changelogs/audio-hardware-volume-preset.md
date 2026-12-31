@@ -1,3 +1,9 @@
+## 1.8.0 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/52bd315ced99a70507c8171bf5c81f7e8b28c61d/mods/audio-hardware-volume-preset.wh.cpp))
+
+* Added two new Mini-HUD notification themes (Midnight Blue and High Contrast) alongside Dark and Light using a unified HudThemePalette table.
+* Updated bottom-corner Mini-HUD positioning (ComputeHudPos) so pills sit cleanly above the taskbar when it is shown and align flush to the screen corner when the taskbar is hidden (e.g. auto-hide slid down or hidden).
+* Updated README documentation to cover the new Mini-HUD themes and shown/hidden taskbar corner alignment.
+
 ## 1.7.0 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a349a2e96730a91a437830952eafa9419066f81d/mods/audio-hardware-volume-preset.wh.cpp))
 
 * Redesigned the Mini-HUD notification pill with a prominent volume percentage badge, level bar, and scenario colors (Green on connect, Red on disconnect, Amber on safety limit/ceiling clamps, Blue on blocked output switches).

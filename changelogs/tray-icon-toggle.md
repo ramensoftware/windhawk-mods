@@ -1,3 +1,10 @@
+## 1.3 ([Dec 31, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0aad59c6bee6d867c5d7bde73b3de99e7b3eefa5/mods/tray-icon-toggle.wh.cpp))
+
+* New settings to choose the theme and the language of the list. It still follows Windows unless you change them.
+* New setting to open the list only when you hold Ctrl, Shift or Alt while right-clicking.
+* The mod now works together with Nested Tray Drawer. Icons moved to its drawer no longer stay in the menu too.
+* Fixed icons that didn't hide on Windows 11 23H2.
+
 ## 1.2 ([Dec 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/91dfe8d59e6363d976cdc08d53ab655d002c6462/mods/tray-icon-toggle.wh.cpp))
 
 * The app list has a new design, with separate tabs for running apps and other apps.

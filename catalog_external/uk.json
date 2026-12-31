@@ -366,7 +366,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
-        "updated": 1798586232285,
+        "updated": 1798711530524,
         "users": 3
       },
       "metadata": {
@@ -380,12 +380,12 @@
         ],
         "license": "MIT",
         "name": "Animated Gradient Window Borders",
-        "version": "2.28"
+        "version": "2.30"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8129",
       "source": {
-        "sha256": "107e1e0604b7c292f9750ebe79420277de2ab9866224d3e148daf2680d941f50",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0cde51f063cb2dfd7d96afecbda035c07d6b0d88/mods/animated-gradient-borders.wh.cpp"
+        "sha256": "3f9e54b79ee3b0dc439439c99eaa636cf8d247f9408ffb8f865af226b91583e7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a171eabfa141de350ad01bb5b519cbc62db29a8f/mods/animated-gradient-borders.wh.cpp"
       }
     },
     "app-groups": {
@@ -518,13 +518,13 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798664884538,
+        "updated": 1798711530524,
         "users": 1
       },
       "metadata": {
         "author": "amix4all",
         "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lgdi32 -lshell32 -lole32 -loleaut32 -ldwmapi -liphlpapi",
-        "description": "Customizable cursor trails, click effects and an original animated neon pointer, plus optional extras (all off by default): music reaction, file type label, info badges, seasonal themes.",
+        "description": "Neon cursor trails, click effects and an animated pointer in matching colors, with a full tray menu and optional extras.",
         "github": "https://github.com/amix4all",
         "homepage": "https://www.instagram.com/bitsyflicks/",
         "include": [
@@ -533,12 +533,12 @@
         ],
         "license": "MIT",
         "name": "Aura Cursor - Trails & Click FX",
-        "version": "2.17"
+        "version": "2.18"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8130",
       "source": {
-        "sha256": "03b32c520a54e4f21d0773072db937c9a547f79fdb682ecc37bdc32aa8c2442a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/217a495c662b19335f737efc8f4b0d6091d32e78/mods/aura-cursor-fluid-trail.wh.cpp"
+        "sha256": "055b6a43b3a441268eb11f07db7ee873cd58944720b6110c2132aa4afb872213",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4bf81d00415c93c2f31e996a692b1279994086ab/mods/aura-cursor-fluid-trail.wh.cpp"
       }
     },
     "batteryhub-custom-taskbar-integration": {
@@ -1112,6 +1112,35 @@
       "source": {
         "sha256": "f39e18a59e2cae4765c31f950a699318737013d05d27925a5b6ba60127a42ac0",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/08a7c6b9a612290254af7423384c9a34441b8271/mods/custom-device-volume-osd.wh.cpp"
+      }
+    },
+    "deskpins": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798711530524,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798711530524,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Tynfolz",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32 -ldwmapi -lshcore",
+        "description": "Pin any window always-on-top, DeskPins style: click the tray icon, then click a window. Click the pin to unpin, drag it to move it. Global hotkeys are configurable in the mod settings.",
+        "github": "https://github.com/Tynfolz",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "DeskPins",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9339",
+      "source": {
+        "sha256": "3fbcf13e0d25f6986cf556b9755b429e1f80d1802583a65d1058c8dc1e0db8a6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/390db43ccc00359118e901ca86ed4fb93eac72e8/mods/deskpins.wh.cpp"
       }
     },
     "desktop-app-groups-liquid": {
@@ -3686,7 +3715,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798664884538,
+        "updated": 1798711530524,
         "users": 0
       },
       "metadata": {
@@ -3705,8 +3734,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9477",
       "source": {
-        "sha256": "cd28d0c3c23b8ed51c9967a536a8882ece22915646062ca430f42af405106346",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/46ef98ad52bff7007a1673f65a0c24ea524fc887/mods/native-minimize-animation-fix.wh.cpp"
+        "sha256": "4afb6ede0c4751c2f75a3b74e82ea8a8f1f11f6937ebb20727bcfe12c543fb9f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6afbc30078cc2483c432e81ab2ba082973209e48/mods/native-minimize-animation-fix.wh.cpp"
       }
     },
     "native-toast-zh": {
@@ -4015,6 +4044,35 @@
       "source": {
         "sha256": "4e98410ce88335f66ff7e499573d5b214ee76b3314ec4c999ae428f615c3b262",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5332ca918f3caf531d06f90d15e9a38d7cb6045c/mods/onenote-dark-ink-color.wh.cpp"
+      }
+    },
+    "outdoor-temperature": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798711530524,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798711530524,
+        "users": 0
+      },
+      "metadata": {
+        "author": "KontataGood",
+        "compilerOptions": "-lgdi32 -lshell32",
+        "description": "Show outdoor temperature in °C or °F with adaptive colors in the system tray or on the taskbar.",
+        "github": "https://github.com/KontataGood",
+        "homepage": "https://github.com/KontataGood/outdoor-temperature",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Outdoor Temperature",
+        "version": "1.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9531",
+      "source": {
+        "sha256": "69443c00ba84f5bd9fb37e4ead30d39a7d88036a6c2c8736027c00b4088f7626",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6487c3be82bad6d56dd9290b7e05f851990e46c/mods/outdoor-temperature.wh.cpp"
       }
     },
     "outlook-close-to-tray": {
@@ -5075,6 +5133,38 @@
       "source": {
         "sha256": "3894d6569274948e7a82f4b0b7ccdf70a20cffee59ed40fe84430a798ee8d551",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
+      }
+    },
+    "taskbar-attention-color": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798711530524,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798711530524,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "OdinAas",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Customize the color and opacity of the taskbar attention highlight, border, and running indicator (Windows 11 only).",
+        "github": "https://github.com/OdinAas123",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Attention Highlight Color",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9294",
+      "source": {
+        "sha256": "7645e1731be50a85ff1ddbb6c411eb976e9ecc0c64e29ae8c419def5e3210044",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d673818258f1429675e86cb4708b0a0194e75c0d/mods/taskbar-attention-color.wh.cpp"
       }
     },
     "taskbar-clock-clear-notifications": {

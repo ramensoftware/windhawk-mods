@@ -2,12 +2,107 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-30T21:02:17.000Z</updated>
+    <updated>2026-12-31T10:00:25.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.8.0]]></title>
+        <id>https://windhawk.net/mods/audio-hardware-volume-preset#52bd315ced99a70507c8171bf5c81f7e8b28c61d</id>
+        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
+        <updated>2026-12-31T10:00:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added two new Mini-HUD notification themes (Midnight Blue and High Contrast) alongside Dark and Light using a unified HudThemePalette table.</li>
+<li>Updated bottom-corner Mini-HUD positioning (ComputeHudPos) so pills sit cleanly above the taskbar when it is shown and align flush to the screen corner when the taskbar is hidden (e.g. auto-hide slid down or hidden).</li>
+<li>Updated README documentation to cover the new Mini-HUD themes and shown/hidden taskbar corner alignment.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Move Window to Monitor 1.3.0]]></title>
+        <id>https://windhawk.net/mods/move-window-to-monitor#a0e02dea009c099ed99621129532c0df57cf01b5</id>
+        <link href="https://windhawk.net/mods/move-window-to-monitor"/>
+        <updated>2026-12-31T10:00:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>
+<p>[New] Win+Ctrl+Alt as an additional modifier option</p>
+</li>
+<li>
+<p>[New] Optional Page Up/Down shortcuts to move windows to the previous/next monitor (off by default)</p>
+</li>
+<li>
+<p>[New] Windows notification (and a log message) when a shortcut is already in use</p>
+</li>
+<li>
+<p>[Changed] The settings log now includes the animation settings</p>
+</li>
+<li>
+<p>[Changed] Each hotkey press logs the class and process of the foreground window (helps to report windows that shouldn't move)</p>
+</li>
+<li>
+<p>[Changed] Polished the code</p>
+</li>
+<li>
+<p>[Fixed] Notification center, tray flyouts, task view and other shell windows can no longer be moved</p>
+</li>
+<li>
+<p>[Fixed] A left click elsewhere no longer aborts the animation and leaves the window halfway; only dragging the moving window cancels it</p>
+</li>
+<li>
+<p>[Fixed] Disabling the mod during an animation now finishes the move</p>
+</li>
+<li>
+<p>[Fixed] Slow applications can no longer end up short of the target position</p>
+</li>
+<li>
+<p>[Fixed] The monitor DPI could silently fall back to 96, affecting the window size with &quot;Keep window size&quot;</p>
+</li>
+</ul>
+]]></content>
+        <author>
+            <name>TomberWolf</name>
+            <uri>https://github.com/TomberWolf</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Refractive Glass Cursor 1.1]]></title>
+        <id>https://windhawk.net/mods/refractive-glass-cursor#2ad3d1100329ee92c63d72d34bdd35c169856940</id>
+        <link href="https://windhawk.net/mods/refractive-glass-cursor"/>
+        <updated>2026-12-31T10:00:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed Windhawk hanging when the graphics driver or the system blocks while the mod starts or draws (#9450). The normal cursor comes back until it responds again, and the log says what the mod was waiting for.</li>
+<li>Monitors connected to different graphics cards are now supported without restarting the glass when the mouse crosses between them.</li>
+<li>Fixed a possible thread-safety problem when the mod is turned off.</li>
+</ul>
+]]></content>
+        <author>
+            <name>janu832</name>
+            <uri>https://github.com/janu832</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Tray Icon Toggle 1.3]]></title>
+        <id>https://windhawk.net/mods/tray-icon-toggle#0aad59c6bee6d867c5d7bde73b3de99e7b3eefa5</id>
+        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
+        <updated>2026-12-31T10:00:09.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New settings to choose the theme and the language of the list. It still follows Windows unless you change them.</li>
+<li>New setting to open the list only when you hold Ctrl, Shift or Alt while right-clicking.</li>
+<li>The mod now works together with Nested Tray Drawer. Icons moved to its drawer no longer stay in the menu too.</li>
+<li>Fixed icons that didn't hide on Windows 11 23H2.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Leandro Ribeiro</name>
+            <uri>https://github.com/leandroribeir0</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Simple Wallpaper Switcher 0.5.0]]></title>
         <id>https://windhawk.net/mods/simple-wallpaper-switcher#0ea7a51a5eb8591b1bacf44cde540f4b5dffdd0e</id>
@@ -367,89 +462,6 @@ An accent border on it also uses the same lighter shade as in dark mode.</li>
         <author>
             <name>EvZem</name>
             <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Modern Icon Picker (.dll.mun) 0.1.6]]></title>
-        <id>https://windhawk.net/mods/modern-icon-picker#bc904b85e8cebfeab2aea7c780022a71e8afc20b</id>
-        <link href="https://windhawk.net/mods/modern-icon-picker"/>
-        <updated>2026-12-29T12:03:02.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added support for Windows Accessibility <strong>Text Size</strong> (<code>TextScaleFactor</code>) in fonts, list rows, grid labels, and layout sizing alongside per-monitor DPI scaling.</li>
-<li>Enabled 32-bit (<code>x86</code>) compilation by removing <code>@architecture x86-64</code> and converting <code>EnumResourceNamesW</code> callbacks to <code>CALLBACK</code> functions so 32-bit file managers like XYplorer can be added via the custom process inclusion list.</li>
-<li>Added a <strong>Third-Party File Managers</strong> section to the README.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Explorer WinUI-Like Content Animation 1.0.5]]></title>
-        <id>https://windhawk.net/mods/file-explorer-content-animation#33f1b8ef309ea9636ab9a26246d2c7255f99cae3</id>
-        <link href="https://windhawk.net/mods/file-explorer-content-animation"/>
-        <updated>2026-12-29T12:02:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the folder area flashing black during navigation on monitors with HDR or automatic color management (#8714).</li>
-<li>Fixed the background briefly turning solid during navigation with the Blur effect of Windows 11 File Explorer Styler or Translucent Windows.</li>
-<li>The animations now use a frozen DWM thumbnail of the window instead of a screen capture, which is also faster. Screen capture is kept only as a fallback, and for the Blur effect.</li>
-<li>Page transitions: going back, forward or up now slides the previous folder out before the new one slides in.</li>
-<li>Refreshing, sorting or grouping a folder, and changing the icon size or the view mode, now use the content transition of the Windows theme. Ctrl + mouse wheel keeps the native behavior.</li>
-<li>Expanding and collapsing groups now uses the Windows theme duration and easing instead of linear motion (x64 only).</li>
-<li>Staggered item reveal: files added to the open folder and the box for renaming now animate in, and the other items and group headers slide to their new places when files are added or deleted.</li>
-<li>Staggered item reveal: the add and delete animations now read their timing from the Windows theme.</li>
-<li>Fixed items that were only updated being animated as if they had been deleted.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[TimeTrack 1.2]]></title>
-        <id>https://windhawk.net/mods/timetrack#4498a38dfe9c9067b86e6bbacf2c79917736b195</id>
-        <link href="https://windhawk.net/mods/timetrack"/>
-        <updated>2026-12-29T09:02:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a lightweight <strong>Timezone</strong> selector at the bottom of Settings (defaulting to the Windows system timezone) using dynamic Windows timezone and DST rules</li>
-<li>Aligned midnight rollover, 7-day history chart dates, and saved timestamps with the selected timezone, updating immediately on settings changes</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Left Taskbar Quick Pin Dock 3.2026.2812]]></title>
-        <id>https://windhawk.net/mods/taskbar-quick-pin#c425af3c268b6b1f3848fda1053e4b84a0c8ebd2</id>
-        <link href="https://windhawk.net/mods/taskbar-quick-pin"/>
-        <updated>2026-12-29T09:02:26.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Start button detection &amp; alignment: Removed the false-positive InputSite
-match in FindStartCallback, added HKCU...\Explorer\Advanced\TaskbarAl
-alignment detection (treats early boot startLeft &lt;= tbr.left as PENDING
-when centered), and added a Shell_TrayWnd-anchored UIA StartButton fallback
-with event-invalidated caching (skipped on confirmed left-aligned taskbars).</li>
-<li>Validation-first layout &amp; state machine: Moved QpDecideTaskbarLayout ahead
-of g_fixedDockWidth and g_dockPositionLocked commits, changed width gates
-from &gt; to &gt;= MIN_VALID_DOCK_WIDTH, and added full STATE_BOOT resets when
-recovering from QP_LAYOUT_UNSUPPORTED or QpScheduleFullRecovery.</li>
-<li>Single geometry State Owner: Called RefreshDpiScale() and LoadPinnedApps()
-before thread startup in WhTool_ModInit, removed the synchronous init-thread
-RefreshTaskbarCache() call, marshaled recovery resets onto WorkerThread,
-and added bounded cache-invalidating backoff to the boot watchdog.</li>
-<li>Event-driven boot wake: Added a UI-thread-owned scoped SetWinEventHook
-(EVENT_OBJECT_LOCATIONCHANGE) on Shell_TrayWnd during STATE_BOOT /
-STATE_STABILIZING that wakes WorkerThread via g_bootGeomWakeEvent and
-disarms automatically in STATE_STABLE.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ashix</name>
-            <uri>https://github.com/k-ashix</uri>
         </author>
     </entry>
 </feed>

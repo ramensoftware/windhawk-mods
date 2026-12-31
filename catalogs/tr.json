@@ -1108,7 +1108,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798308081000,
+        "updated": 1798711225000,
         "users": 69
       },
       "metadata": {
@@ -1121,7 +1121,7 @@
           "windhawk.exe"
         ],
         "name": "Safe Audio & Headphone Volume Guard",
-        "version": "1.7.0"
+        "version": "1.8.0"
       }
     },
     "audio-scroll-switcher": {
@@ -14316,12 +14316,12 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.05812866772100987,
-        "updated": 1798524165000,
+        "updated": 1798711219000,
         "users": 196
       },
       "metadata": {
         "author": "TomberWolf",
-        "compilerOptions": "-luser32 -lgdi32 -lshcore -ldwmapi",
+        "compilerOptions": "-luser32 -lshcore -ldwmapi -lshell32",
         "description": "Moves the active window to a specific monitor using configurable hotkeys (default: Ctrl+Alt+Arrows)",
         "github": "https://github.com/TomberWolf",
         "include": [
@@ -14329,7 +14329,7 @@
         ],
         "license": "MIT",
         "name": "Move Window to Monitor",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "msg-box-font-fix": {
@@ -18025,7 +18025,7 @@
         "ratingUsers": 71,
         "reviews": 0,
         "trendingSorting": 72,
-        "updated": 1798200069000,
+        "updated": 1798711214000,
         "users": 720
       },
       "metadata": {
@@ -18037,7 +18037,7 @@
           "windhawk.exe"
         ],
         "name": "Refractive Glass Cursor",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "regedit-auto-trim-whitespace-on-navigation-bar": {
@@ -25579,7 +25579,7 @@
         "ratingUsers": 39,
         "reviews": 0,
         "trendingSorting": 5.074867292970942,
-        "updated": 1798549510000,
+        "updated": 1798711209000,
         "users": 615
       },
       "metadata": {
@@ -25596,7 +25596,7 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Tray Icon Toggle",
-        "version": "1.2"
+        "version": "1.3"
       },
       "metadataEnglish": {
         "description": "Hide tray icons you never use from the hidden icons menu: right-click its arrow (^) and turn them off"
