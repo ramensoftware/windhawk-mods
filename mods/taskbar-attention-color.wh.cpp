@@ -32,12 +32,24 @@ Customize the color and opacity of the taskbar attention highlight background, b
 3. Colors accept `#RGB` or `#RRGGBB`, for example `#2E7CD6` or `#FFF`. Opacity is 0-100.
 4. Compatible with **Windows 11 Taskbar Styler** can be used simultaneously
 
+### Global style and Local styles
+
+- **Enable global style** (on by default): applies the six global color/opacity options above to taskbar buttons without a matching local style (or to all apps when local styles are disabled).
+- **Enable local styles** (off by default): add entries under **Local styles**. Each entry applies to one app and can override the global style.
+- When both are enabled, a matching local style is used first; apps without a matching entry fall back to the global style.
+- If only local styles are enabled, apps without a matching entry keep the default Windows style.
+- In **App name or AppID**, enter the app name shown on the taskbar (for example `QQ`, `微信`, `钉钉`) or its AppID (for example `ali.dingtalk.release`, `MSEdge`). Matching is case-insensitive and ignores a trailing `.exe`. If several entries match the same app, the first entry wins. The AppID is the taskbar button's UI Automation `AutomationId` with the `Appid:` prefix removed.
+
 ### Notes
 
 - **Windows 11 (x64) only.**
 - If you use other taskbar-customization mods and see display issues, temporarily disable the other taskbar mods to troubleshoot.
 - Invalid color values (for example, a 5-digit hex value) are ignored and the previous valid color is kept.
 - If changing opacity seems to have no effect, make sure the taskbar button is actually in an unread/attention state.
+
+### Difference from Windows 11 Taskbar Styler
+
+Windows 11 Taskbar Styler can also restyle taskbar attention states, including per-app styles, by writing XAML visual-state style rules. This mod is a small, dedicated alternative for users who want simple controls without writing XAML rules: it provides one global color/opacity set plus per-app entries matched by taskbar app name or AppID. Both mods can be used at the same time.
 
 # 自定义任务栏未读高亮
 
@@ -55,12 +67,24 @@ Customize the color and opacity of the taskbar attention highlight background, b
 3. 颜色支持 `#RGB` 或 `#RRGGBB`，例如 `#2E7CD6`、`#FFF`；透明度范围为 0-100。
 4. 已兼容 **Windows 11 Taskbar Styler** 可同时使用
 
+### 全局样式与局部样式
+
+- **启用全局样式**（默认开启）：没有匹配到局部样式的任务栏按钮使用上面的 6 项全局颜色/透明度设置（关闭局部样式时，所有应用都使用全局样式）。
+- **启用局部样式**（默认关闭）：在**局部样式**中添加条目。每个条目对应一个应用，可覆盖全局样式。
+- 两者同时开启时，匹配到的局部样式优先；未匹配到局部条目的应用回退到全局样式。
+- 只开启局部样式而未开启全局样式时，未匹配到局部条目的应用保持默认系统样式。
+- **应用名称或 AppID** 填写任务栏上显示的应用名称（例如 `QQ`、`微信`、`钉钉`），或该应用的 AppID（例如 `ali.dingtalk.release`、`MSEdge`）。匹配不区分大小写，并忽略末尾的 `.exe`；多个条目匹配同一应用时，使用最上面的条目。AppID 即任务栏按钮的 UI Automation `AutomationId` 去掉 `Appid:` 前缀后的部分。
+
 ## 注意事项
 
 - **仅限 Windows 11（x64）使用**
 - 如果同时安装了其他修改任务栏的模组，出现显示异常时请先临时禁用其他任务栏模组排查。
 - 颜色格式写错（例如 5 位十六进制）会被忽略并保持上一次的有效颜色。
 - 修改透明度后如果看起来没有变化，请确认任务栏按钮当前确实处于未读/请求注意状态。
+
+### 与 Windows 11 Taskbar Styler 的区别
+
+Windows 11 Taskbar Styler 也可以通过编写 XAML 视觉状态样式规则来修改任务栏提醒高亮状态（包括按应用设置样式）。本模组是一个小型、专用的替代方案，面向希望用简单设置、不想编写 XAML 规则的用户：它提供一组全局颜色/透明度设置，并可按任务栏应用名称或 AppID 为单个应用添加样式条目。两者可以同时使用。
 
 ## 效果展示 / Demo
 
