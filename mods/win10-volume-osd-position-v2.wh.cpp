@@ -1,14 +1,12 @@
 // ==WindhawkMod==
-// @id              win10-volume-osd-position-v2
+// @id              win10-volume-osd-position-v3
 // @name            Windows 10 Volume OSD Position
 // @description     Customize the position and target monitor of the native Windows 10 volume and media OSD.
-// @version         0.2
+// @version         0.3
 // @author          Jerry
 // @github          https://github.com/Jerry0SS
 // @license         MIT
 // @include         explorer.exe
-// @include         ShellExperienceHost.exe
-// @architecture    x86-64
 // @compilerOptions -luser32
 // ==/WindhawkMod==
 
@@ -70,54 +68,89 @@ struct Settings {
 
 Settings g_settings = {};
 
+SRWLOCK g_settingsLock = SRWLOCK_INIT;
+SRWLOCK g_windowLock = SRWLOCK_INIT;
+
+HWND g_osdWindow = nullptr;
+POINT g_originalPosition = {};
+bool g_hasOriginalPosition = false;
+
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original = nullptr;
 
 using MoveWindow_t = decltype(&MoveWindow);
 MoveWindow_t MoveWindow_Original = nullptr;
 
+using InternalGetWindowText_t =
+    int (WINAPI*)(HWND, LPWSTR, int);
+
+InternalGetWindowText_t g_internalGetWindowText = nullptr;
+
 thread_local bool g_insideHook = false;
 
+// --------------------------------------------------
+// Settings
+// --------------------------------------------------
+
+Settings GetSettings() {
+    AcquireSRWLockShared(&g_settingsLock);
+
+    Settings settings = g_settings;
+
+    ReleaseSRWLockShared(&g_settingsLock);
+
+    return settings;
+}
+
 void LoadSettings() {
+    Settings settings = {};
+
+    settings.position = 2;
 
     PCWSTR position = Wh_GetStringSetting(L"position");
 
     if (position) {
         if (wcscmp(position, L"topLeft") == 0)
-            g_settings.position = 0;
+            settings.position = 0;
         else if (wcscmp(position, L"topRight") == 0)
-            g_settings.position = 1;
+            settings.position = 1;
         else if (wcscmp(position, L"bottomLeft") == 0)
-            g_settings.position = 2;
+            settings.position = 2;
         else if (wcscmp(position, L"bottomRight") == 0)
-            g_settings.position = 3;
+            settings.position = 3;
         else if (wcscmp(position, L"center") == 0)
-            g_settings.position = 4;
-        else
-            g_settings.position = 2;
+            settings.position = 4;
 
         Wh_FreeStringSetting(position);
-    } else {
-        g_settings.position = 2;
     }
 
-    g_settings.horizontalOffset =
+    settings.horizontalOffset =
         Wh_GetIntSetting(L"horizontalOffset");
 
-    g_settings.verticalOffset =
+    settings.verticalOffset =
         Wh_GetIntSetting(L"verticalOffset");
 
     PCWSTR monitor = Wh_GetStringSetting(L"monitor");
 
-    g_settings.monitor =
+    settings.monitor =
         monitor && wcscmp(monitor, L"cursor") == 0 ? 1 : 0;
 
     if (monitor)
         Wh_FreeStringSetting(monitor);
 
-    g_settings.debugLog =
+    settings.debugLog =
         Wh_GetIntSetting(L"debugLog") != 0;
+
+    AcquireSRWLockExclusive(&g_settingsLock);
+
+    g_settings = settings;
+
+    ReleaseSRWLockExclusive(&g_settingsLock);
 }
+
+// --------------------------------------------------
+// Window identification
+// --------------------------------------------------
 
 bool HasClass(HWND hwnd, const wchar_t* className) {
     wchar_t buffer[128] = {};
@@ -132,7 +165,36 @@ bool IsOsdWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return false;
 
+    DWORD processId = 0;
+
+    if (!GetWindowThreadProcessId(hwnd, &processId))
+        return false;
+
+    if (processId != GetCurrentProcessId())
+        return false;
+
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd)
+        return false;
+
+    if (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CHILD)
+        return false;
+
     if (!HasClass(hwnd, L"NativeHWNDHost"))
+        return false;
+
+    WCHAR title[2] = {};
+
+    int titleLength = 0;
+
+    if (g_internalGetWindowText) {
+        titleLength = g_internalGetWindowText(
+            hwnd, title, ARRAYSIZE(title));
+    } else {
+        titleLength = GetWindowTextW(
+            hwnd, title, ARRAYSIZE(title));
+    }
+
+    if (titleLength != 0)
         return false;
 
     HWND child = FindWindowExW(
@@ -144,8 +206,48 @@ bool IsOsdWindow(HWND hwnd) {
     return child != nullptr;
 }
 
-HMONITOR GetTargetMonitor() {
-    if (g_settings.monitor == 1) {
+// --------------------------------------------------
+// Original position
+// --------------------------------------------------
+
+void RememberOsdWindow(
+    HWND hwnd,
+    bool hasRequestedPosition = false,
+    int requestedX = 0,
+    int requestedY = 0) {
+
+    AcquireSRWLockExclusive(&g_windowLock);
+
+    if (g_osdWindow != hwnd) {
+        g_osdWindow = hwnd;
+        g_hasOriginalPosition = false;
+    }
+
+    if (!g_hasOriginalPosition) {
+        if (hasRequestedPosition) {
+            g_originalPosition.x = requestedX;
+            g_originalPosition.y = requestedY;
+            g_hasOriginalPosition = true;
+        } else {
+            RECT rect = {};
+
+            if (GetWindowRect(hwnd, &rect)) {
+                g_originalPosition.x = rect.left;
+                g_originalPosition.y = rect.top;
+                g_hasOriginalPosition = true;
+            }
+        }
+    }
+
+    ReleaseSRWLockExclusive(&g_windowLock);
+}
+
+// --------------------------------------------------
+// Monitor selection
+// --------------------------------------------------
+
+HMONITOR GetTargetMonitor(const Settings& settings) {
+    if (settings.monitor == 1) {
         POINT cursor = {};
 
         if (GetCursorPos(&cursor)) {
@@ -162,7 +264,11 @@ HMONITOR GetTargetMonitor() {
         MONITOR_DEFAULTTOPRIMARY);
 }
 
-int ClampCoordinate(int value, int minimum, int maximum) {
+int ClampCoordinate(
+    int value,
+    int minimum,
+    int maximum) {
+
     if (maximum < minimum)
         maximum = minimum;
 
@@ -174,6 +280,10 @@ int ClampCoordinate(int value, int minimum, int maximum) {
 
     return value;
 }
+
+// --------------------------------------------------
+// Position calculation
+// --------------------------------------------------
 
 bool CalculatePosition(
     HWND hwnd,
@@ -188,7 +298,9 @@ bool CalculatePosition(
     if (width <= 0 || height <= 0)
         return false;
 
-    HMONITOR monitor = GetTargetMonitor();
+    Settings settings = GetSettings();
+
+    HMONITOR monitor = GetTargetMonitor(settings);
 
     MONITORINFO info = {};
     info.cbSize = sizeof(info);
@@ -203,13 +315,13 @@ bool CalculatePosition(
     int right = area.right;
     int bottom = area.bottom;
 
-    int offsetX = g_settings.horizontalOffset;
-    int offsetY = g_settings.verticalOffset;
+    int offsetX = settings.horizontalOffset;
+    int offsetY = settings.verticalOffset;
 
     int newX = left;
     int newY = top;
 
-    switch (g_settings.position) {
+    switch (settings.position) {
         case 0:
             newX = left + offsetX;
             newY = top + offsetY;
@@ -254,6 +366,10 @@ bool CalculatePosition(
     return true;
 }
 
+// --------------------------------------------------
+// SetWindowPos hook
+// --------------------------------------------------
+
 BOOL WINAPI SetWindowPos_Hook(
     HWND hwnd,
     HWND hwndInsertAfter,
@@ -275,16 +391,19 @@ BOOL WINAPI SetWindowPos_Hook(
         RECT rect = {};
 
         if (GetWindowRect(hwnd, &rect)) {
-            int width =
-                rect.right - rect.left;
-
-            int height =
-                rect.bottom - rect.top;
+            int width = rect.right - rect.left;
+            int height = rect.bottom - rect.top;
 
             if (!(flags & SWP_NOSIZE)) {
                 width = cx;
                 height = cy;
             }
+
+            RememberOsdWindow(
+                hwnd,
+                !(flags & SWP_NOMOVE),
+                x,
+                y);
 
             int newX = x;
             int newY = y;
@@ -301,7 +420,7 @@ BOOL WINAPI SetWindowPos_Hook(
 
                 flags &= ~SWP_NOMOVE;
 
-                if (g_settings.debugLog) {
+                if (GetSettings().debugLog) {
                     Wh_Log(
                         L"SetWindowPos OSD: %d,%d",
                         x, y);
@@ -324,6 +443,10 @@ BOOL WINAPI SetWindowPos_Hook(
     return result;
 }
 
+// --------------------------------------------------
+// MoveWindow hook
+// --------------------------------------------------
+
 BOOL WINAPI MoveWindow_Hook(
     HWND hwnd,
     int x,
@@ -339,23 +462,27 @@ BOOL WINAPI MoveWindow_Hook(
 
     g_insideHook = true;
 
-    int newX = x;
-    int newY = y;
+    if (IsOsdWindow(hwnd)) {
+        RememberOsdWindow(hwnd, true, x, y);
 
-    if (CalculatePosition(
-            hwnd,
-            width,
-            height,
-            &newX,
-            &newY)) {
+        int newX = x;
+        int newY = y;
 
-        x = newX;
-        y = newY;
+        if (CalculatePosition(
+                hwnd,
+                width,
+                height,
+                &newX,
+                &newY)) {
 
-        if (g_settings.debugLog) {
-            Wh_Log(
-                L"MoveWindow OSD: %d,%d",
-                x, y);
+            x = newX;
+            y = newY;
+
+            if (GetSettings().debugLog) {
+                Wh_Log(
+                    L"MoveWindow OSD: %d,%d",
+                    x, y);
+            }
         }
     }
 
@@ -372,10 +499,71 @@ BOOL WINAPI MoveWindow_Hook(
     return result;
 }
 
+// --------------------------------------------------
+// Existing OSD detection
+// --------------------------------------------------
+
+BOOL CALLBACK FindOsdCallback(
+    HWND hwnd,
+    LPARAM param) {
+
+    if (IsOsdWindow(hwnd)) {
+        HWND* result = reinterpret_cast<HWND*>(param);
+        *result = hwnd;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+HWND FindExistingOsdWindow() {
+    HWND result = nullptr;
+
+    EnumWindows(
+        FindOsdCallback,
+        reinterpret_cast<LPARAM>(&result));
+
+    return result;
+}
+
+void ApplyCurrentPosition() {
+    HWND hwnd = FindExistingOsdWindow();
+
+    if (!hwnd)
+        return;
+
+    RememberOsdWindow(hwnd);
+
+    SetWindowPos(
+        hwnd,
+        nullptr,
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE |
+        SWP_NOSIZE |
+        SWP_NOZORDER |
+        SWP_NOACTIVATE |
+        SWP_NOOWNERZORDER);
+}
+
+// --------------------------------------------------
+// Windhawk lifecycle
+// --------------------------------------------------
+
 BOOL Wh_ModInit() {
     LoadSettings();
 
-    Wh_Log(L"Windows 10 Volume OSD Position v2 initializing");
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+
+    if (user32) {
+        g_internalGetWindowText =
+            reinterpret_cast<InternalGetWindowText_t>(
+                GetProcAddress(
+                    user32,
+                    "InternalGetWindowText"));
+    }
 
     WindhawkUtils::SetFunctionHook(
         SetWindowPos,
@@ -387,13 +575,48 @@ BOOL Wh_ModInit() {
         MoveWindow_Hook,
         &MoveWindow_Original);
 
+    Wh_Log(L"Windows 10 Volume OSD Position v0.3 initialized");
+
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    ApplyCurrentPosition();
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    ApplyCurrentPosition();
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Windows 10 Volume OSD Position v2 unloaded");
+    HWND hwnd = nullptr;
+    POINT originalPosition = {};
+    bool hasOriginalPosition = false;
+
+    AcquireSRWLockShared(&g_windowLock);
+
+    hwnd = g_osdWindow;
+    originalPosition = g_originalPosition;
+    hasOriginalPosition = g_hasOriginalPosition;
+
+    ReleaseSRWLockShared(&g_windowLock);
+
+    if (hasOriginalPosition &&
+        IsOsdWindow(hwnd)) {
+
+        SetWindowPos(
+            hwnd,
+            nullptr,
+            originalPosition.x,
+            originalPosition.y,
+            0,
+            0,
+            SWP_NOSIZE |
+            SWP_NOZORDER |
+            SWP_NOACTIVATE |
+            SWP_NOOWNERZORDER);
+    }
+
+    Wh_Log(L"Windows 10 Volume OSD Position v0.3 unloaded");
 }
