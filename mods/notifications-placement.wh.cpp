@@ -2,7 +2,7 @@
 // @id              notifications-placement
 // @name            Customize Windows notifications placement
 // @description     Move notifications to another monitor or another corner of the screen
-// @version         1.2.4
+// @version         1.3
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -45,6 +45,9 @@ Settings.
 Set the **Monitor** setting to 0 to use the monitor where the mouse cursor is
 currently located.
 
+Set the **Monitor** setting to -1 to use the primary monitor (the one with the
+main taskbar).
+
 ### By interface name
 
 If monitor numbers change frequently (e.g., after locking your PC or
@@ -81,7 +84,8 @@ number when both are configured.
   $name: Monitor
   $description: >-
     The monitor number that notifications will appear on, set to zero to use the
-    monitor where the mouse cursor is located
+    monitor where the mouse cursor is located, or to -1 to use the primary
+    monitor.
 - monitorInterfaceName: ""
   $name: Monitor interface name
   $description: >-
@@ -121,12 +125,18 @@ number when both are configured.
 
 #undef GetCurrentTime
 
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.UI.Input.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/base.h>
 
 #include <atomic>
+#include <cmath>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -172,9 +182,10 @@ enum class Target {
 
 Target g_target;
 
-bool g_inCToastCenterExperienceManager_PositionView;
+thread_local bool g_inCToastCenterExperienceManager_PositionView;
 
-bool g_customAnimationDirectionApplied;
+// Only accessed on the thread of the notification window.
+std::optional<VerticalAlignment> g_originalToastCenterViewAlignment;
 
 WINUSERAPI UINT WINAPI GetDpiForWindow(HWND hwnd);
 typedef enum MONITOR_DPI_TYPE {
@@ -321,19 +332,16 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
 }
 
 bool IsTargetCoreWindow(HWND hWnd) {
-    DWORD processId = 0;
-    if (!hWnd || !GetWindowThreadProcessId(hWnd, &processId)) {
-        return false;
-    }
-
-    if (_wcsicmp(GetProcessFileName(processId).c_str(),
-                 L"ShellExperienceHost.exe") != 0) {
-        return false;
-    }
-
     WCHAR szClassName[32];
-    if (GetClassName(hWnd, szClassName, ARRAYSIZE(szClassName)) == 0 ||
+    if (!hWnd || GetClassName(hWnd, szClassName, ARRAYSIZE(szClassName)) == 0 ||
         _wcsicmp(szClassName, L"Windows.UI.Core.CoreWindow") != 0) {
+        return false;
+    }
+
+    DWORD processId = 0;
+    if (!GetWindowThreadProcessId(hWnd, &processId) ||
+        _wcsicmp(GetProcessFileName(processId).c_str(),
+                 L"ShellExperienceHost.exe") != 0) {
         return false;
     }
 
@@ -458,7 +466,10 @@ std::vector<HWND> GetCoreWindows() {
         [](HWND hWnd, LPARAM lParam) -> BOOL {
             ENUM_WINDOWS_PARAM& param = *(ENUM_WINDOWS_PARAM*)lParam;
 
-            if (IsTargetCoreWindow(hWnd)) {
+            DWORD processId = 0;
+            if (GetWindowThreadProcessId(hWnd, &processId) &&
+                processId == GetCurrentProcessId() &&
+                IsTargetCoreWindow(hWnd)) {
                 param.hWnds->push_back(hWnd);
             }
 
@@ -644,138 +655,529 @@ HMONITOR WINAPI MonitorFromPoint_Hook(POINT pt, DWORD dwFlags) {
     return MonitorFromPoint_Original(pt, dwFlags);
 }
 
-void UpdateAnimationDirectionStyle() {
-    int angle = 0;
+// Returns the toast animation direction, or nullopt for the Windows default.
+std::optional<AnimationDirection> GetAnimationDirection() {
+    if (g_unloading) {
+        return std::nullopt;
+    }
 
-    switch (g_unloading ? AnimationDirection::fromRight
-                        : g_settings.animationDirection) {
-        case AnimationDirection::automatic:
-            if (g_settings.horizontalPlacement == HorizontalPlacement::center) {
-                if (g_settings.verticalPlacement == VerticalPlacement::bottom) {
-                    angle = 90;
-                } else {
-                    angle = -90;
-                }
-            } else if (g_settings.horizontalPlacement ==
-                       HorizontalPlacement::left) {
-                angle = 180;
-            }
-            break;
+    if (g_settings.animationDirection != AnimationDirection::automatic) {
+        return g_settings.animationDirection;
+    }
 
-        case AnimationDirection::fromLeft:
-            angle = 180;
-            break;
+    switch (g_settings.horizontalPlacement) {
+        case HorizontalPlacement::right:
+            return AnimationDirection::fromRight;
 
-        case AnimationDirection::fromRight:
-            break;
+        case HorizontalPlacement::left:
+            return AnimationDirection::fromLeft;
 
-        case AnimationDirection::fromTop:
-            angle = 90;
-            break;
-
-        case AnimationDirection::fromBottom:
-            angle = -90;
+        case HorizontalPlacement::center:
             break;
     }
 
-    if (!g_customAnimationDirectionApplied && !angle) {
-        return;
-    }
+    return g_settings.verticalPlacement == VerticalPlacement::bottom
+               ? AnimationDirection::fromBottom
+               : AnimationDirection::fromTop;
+}
 
+// The axis of the toast slide animations, and the sign of their values.
+void GetSlideAxis(bool* vertical, double* sign) {
+    std::optional<AnimationDirection> direction = GetAnimationDirection();
+    *vertical = direction == AnimationDirection::fromTop ||
+                direction == AnimationDirection::fromBottom;
+    *sign = direction == AnimationDirection::fromTop ? -1 : 1;
+}
+
+bool FindToastCenterElements(FrameworkElement* toastCenterView,
+                             FrameworkElement* toastCenterGrid) {
     auto window = Window::Current();
     if (!window) {
         Wh_Log(L"Failed to get current window");
-        return;
+        return false;
     }
 
-    FrameworkElement windowContent = window.Content().as<FrameworkElement>();
-    if (!windowContent) {
+    FrameworkElement child = window.Content().try_as<FrameworkElement>();
+    if (!child) {
         Wh_Log(L"Failed to get window content");
+        return false;
+    }
+
+    if (!(child = FindChildByClassName(
+              child, L"Windows.UI.Xaml.Controls.ContentPresenter")) ||
+        !(child =
+              FindChildByClassName(child, L"ActionCenter.ToastCenterPage")) ||
+        !(child = FindChildByName(child, L"ToastCenterMainGrid")) ||
+        !(child = FindChildByName(child, L"ToastCenterView"))) {
+        return false;
+    }
+
+    *toastCenterView = child;
+
+    if (!(child = FindChildByName(child, L"ToastCenterScrollViewer")) ||
+        !(child = FindChildByName(child, L"Root")) ||
+        !(child =
+              FindChildByClassName(child, L"Windows.UI.Xaml.Controls.Grid")) ||
+        !(child = FindChildByName(child, L"ScrollContentPresenter")) ||
+        !(child = FindChildByName(child, L"ToastCenterGrid"))) {
+        return false;
+    }
+
+    *toastCenterGrid = child;
+    return true;
+}
+
+bool IsToastViewName(std::wstring_view name) {
+    return name.starts_with(L"FlexibleNormalToastView") ||
+           name.starts_with(L"FlexiblePriorityToastView");
+}
+
+// The states whose transitions slide the toast in (Appearing) or out (timeout,
+// close button, click).
+bool IsSlideState(std::wstring_view state) {
+    return state == L"Appearing" || state == L"Dismissed" ||
+           state == L"Decayed" || state.starts_with(L"Activated");
+}
+
+// Native slide values are non-negative, so a value's magnitude is its native
+// value. This makes the change repeatable and lets the native axis restore it.
+void RetargetSlideAnimations(Media::Animation::Storyboard storyboard,
+                             bool vertical,
+                             double sign) {
+    constexpr WCHAR kTranslateX[] =
+        L"(UIElement.RenderTransform).(CompositeTransform.TranslateX)";
+    constexpr WCHAR kTranslateY[] =
+        L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)";
+
+    PCWSTR targetProperty = vertical ? kTranslateY : kTranslateX;
+
+    auto retargetValue = [sign](double value) { return std::abs(value) * sign; };
+
+    for (auto timeline : storyboard.Children()) {
+        auto property =
+            Media::Animation::Storyboard::GetTargetProperty(timeline);
+        if (property != kTranslateX && property != kTranslateY) {
+            continue;
+        }
+
+        auto animation = timeline.try_as<Media::Animation::DoubleAnimation>();
+        auto keyFrameAnimation =
+            timeline.try_as<Media::Animation::DoubleAnimationUsingKeyFrames>();
+        if (!animation && !keyFrameAnimation) {
+            continue;
+        }
+
+        if (property != targetProperty) {
+            Media::Animation::Storyboard::SetTargetProperty(timeline,
+                                                            targetProperty);
+        }
+
+        if (animation) {
+            if (auto from = animation.From();
+                from && from.Value() != retargetValue(from.Value())) {
+                animation.From(retargetValue(from.Value()));
+            }
+            if (auto to = animation.To();
+                to && to.Value() != retargetValue(to.Value())) {
+                animation.To(retargetValue(to.Value()));
+            }
+            if (auto by = animation.By();
+                by && by.Value() != retargetValue(by.Value())) {
+                animation.By(retargetValue(by.Value()));
+            }
+        } else {
+            for (auto keyFrame : keyFrameAnimation.KeyFrames()) {
+                if (keyFrame.Value() != retargetValue(keyFrame.Value())) {
+                    keyFrame.Value(retargetValue(keyFrame.Value()));
+                }
+            }
+        }
+    }
+}
+
+// The slide animations are the storyboards of the transitions of the
+// StateMachine visual state group, which animate MainGrid.
+void ApplySlideAxis(FrameworkElement mainGrid, bool vertical, double sign) {
+    for (auto group : VisualStateManager::GetVisualStateGroups(mainGrid)) {
+        if (group.Name() != L"StateMachine") {
+            continue;
+        }
+
+        for (auto transition : group.Transitions()) {
+            if (!transition.From().empty() || !IsSlideState(transition.To())) {
+                continue;
+            }
+
+            auto storyboard = transition.Storyboard();
+            if (!storyboard) {
+                continue;
+            }
+
+            // Fails while the storyboard runs, the next call retries.
+            try {
+                RetargetSlideAnimations(storyboard, vertical, sign);
+            } catch (winrt::hresult_error const& e) {
+                Wh_Log(L"Retargeting %s failed: %08X",
+                       transition.To().c_str(), e.code().value);
+            }
+        }
+    }
+}
+
+// Windows bottom-aligns the toasts in a window that's taller than them, with a
+// larger gap above them. Aligning them to the placement keeps the native
+// distance from the screen edge.
+void ApplyVerticalAlignment(FrameworkElement toastCenterView) {
+    if (!g_originalToastCenterViewAlignment) {
+        g_originalToastCenterViewAlignment = toastCenterView.VerticalAlignment();
+    }
+
+    VerticalAlignment alignment = *g_originalToastCenterViewAlignment;
+    if (!g_unloading) {
+        switch (g_settings.verticalPlacement) {
+            case VerticalPlacement::bottom:
+                break;
+
+            case VerticalPlacement::top:
+                alignment = VerticalAlignment::Top;
+                break;
+
+            case VerticalPlacement::center:
+                alignment = VerticalAlignment::Center;
+                break;
+        }
+    }
+
+    if (toastCenterView.VerticalAlignment() != alignment) {
+        toastCenterView.VerticalAlignment(alignment);
+    }
+}
+
+// Versions up to 1.2.4 rotated these elements to change the animation
+// direction and didn't undo it on unload.
+void RemoveLegacyRotation(FrameworkElement element) {
+    if (element.RenderTransform().try_as<Media::RotateTransform>()) {
+        element.RenderTransform(nullptr);
+    }
+}
+
+void SetFlowDirection(FrameworkElement element,
+                      std::optional<FlowDirection> flowDirection) {
+    if (flowDirection) {
+        element.FlowDirection(*flowDirection);
+    } else {
+        element.ClearValue(FrameworkElement::FlowDirectionProperty());
+    }
+}
+
+// A toast's drag track is about its width, and a drag past half of it
+// dismisses the toast. A vertical drag is scaled to fit the toast's height, and
+// its storyboard is scaled back, so that the toast follows the pointer.
+constexpr float kVerticalDragScale = 2;
+
+std::atomic<DWORD> g_toastThreadId;
+std::atomic<bool> g_toastDragHooked;
+
+bool IsVerticalDragOnToastThread(bool* fromTop) {
+    DWORD toastThreadId = g_toastThreadId;
+    if (!toastThreadId || toastThreadId != GetCurrentThreadId()) {
+        return false;
+    }
+
+    std::optional<AnimationDirection> direction = GetAnimationDirection();
+    *fromTop = direction == AnimationDirection::fromTop;
+    return direction == AnimationDirection::fromTop ||
+           direction == AnimationDirection::fromBottom;
+}
+
+using ManipulationDeltaRoutedEventArgs_get_Cumulative_t =
+    int32_t(WINAPI*)(void* pThis,
+                     winrt::Windows::UI::Input::ManipulationDelta* value);
+ManipulationDeltaRoutedEventArgs_get_Cumulative_t
+    ManipulationDeltaRoutedEventArgs_get_Cumulative_Original;
+int32_t WINAPI ManipulationDeltaRoutedEventArgs_get_Cumulative_Hook(
+    void* pThis,
+    winrt::Windows::UI::Input::ManipulationDelta* value) {
+    int32_t ret =
+        ManipulationDeltaRoutedEventArgs_get_Cumulative_Original(pThis, value);
+
+    // The toast only handles a rightward drag, so a drag toward the slide edge
+    // is reported as one.
+    bool fromTop;
+    if (ret >= 0 && value && IsVerticalDragOnToastThread(&fromTop)) {
+        auto translation = value->Translation;
+        float towardEdge = fromTop ? -translation.Y : translation.Y;
+        value->Translation = {towardEdge * kVerticalDragScale, translation.X};
+    }
+
+    return ret;
+}
+
+using Storyboard_Begin_t = int32_t(WINAPI*)(void* pThis);
+Storyboard_Begin_t Storyboard_Begin_Original;
+int32_t WINAPI Storyboard_Begin_Hook(void* pThis) {
+    // The toast builds its drag storyboard in code, with this property path.
+    constexpr std::wstring_view kDragTranslateX = L"CompositeTransform.TranslateX";
+    constexpr WCHAR kDragTranslateY[] = L"CompositeTransform.TranslateY";
+
+    bool fromTop;
+    if (IsVerticalDragOnToastThread(&fromTop)) {
+        try {
+            Media::Animation::Storyboard storyboard{nullptr};
+            winrt::copy_from_abi(storyboard, pThis);
+
+            double factor = (fromTop ? -1 : 1) / kVerticalDragScale;
+
+            for (auto timeline : storyboard.Children()) {
+                if (Media::Animation::Storyboard::GetTargetProperty(
+                        timeline) != kDragTranslateX) {
+                    continue;
+                }
+
+                Media::Animation::Storyboard::SetTargetProperty(
+                    timeline, kDragTranslateY);
+
+                if (auto animation =
+                        timeline.try_as<Media::Animation::DoubleAnimation>()) {
+                    if (auto from = animation.From()) {
+                        animation.From(from.Value() * factor);
+                    }
+                    if (auto to = animation.To()) {
+                        animation.To(to.Value() * factor);
+                    }
+                } else if (auto keyFrameAnimation = timeline.try_as<
+                               Media::Animation::
+                                   DoubleAnimationUsingKeyFrames>()) {
+                    for (auto keyFrame : keyFrameAnimation.KeyFrames()) {
+                        keyFrame.Value(keyFrame.Value() * factor);
+                    }
+                }
+            }
+        } catch (...) {
+            HRESULT hr = winrt::to_hresult();
+            Wh_Log(L"Error %08X", hr);
+        }
+    }
+
+    return Storyboard_Begin_Original(pThis);
+}
+
+// The methods are found in the vtables of objects that can only be created on
+// a XAML thread. The slots follow the 6 slots of IInspectable, see
+// winrt/impl/Windows.UI.Xaml.Media.Animation.0.h and
+// winrt/impl/Windows.UI.Xaml.Input.0.h.
+void HookToastDrag() {
+    constexpr int kStoryboardBeginSlot = 9;
+    constexpr int kManipulationDeltaArgsCumulativeSlot = 10;
+
+    if (g_unloading || g_toastDragHooked.exchange(true)) {
         return;
     }
 
-    FrameworkElement launcherFrame = nullptr;
+    Media::Animation::Storyboard storyboard;
+    Input::ManipulationDeltaRoutedEventArgs deltaArgs;
 
-    FrameworkElement child = windowContent;
-    if ((child = FindChildByClassName(
-             child, L"Windows.UI.Xaml.Controls.ContentPresenter")) &&
-        (child =
-             FindChildByClassName(child, L"ActionCenter.ToastCenterPage")) &&
-        (child = FindChildByName(child, L"ToastCenterMainGrid")) &&
-        (child = FindChildByName(child, L"ToastCenterView")) &&
-        (child = FindChildByName(child, L"ToastCenterScrollViewer")) &&
-        (child = FindChildByName(child, L"Root")) &&
-        (child =
-             FindChildByClassName(child, L"Windows.UI.Xaml.Controls.Grid")) &&
-        (child = FindChildByName(child, L"ScrollContentPresenter")) &&
-        (child = FindChildByName(child, L"ToastCenterGrid"))) {
-        launcherFrame = child;
-    }
+    void** storyboardVtable =
+        *reinterpret_cast<void***>(winrt::get_abi(storyboard));
+    void** deltaArgsVtable =
+        *reinterpret_cast<void***>(winrt::get_abi(deltaArgs));
 
-    if (!launcherFrame) {
-        Wh_Log(L"Failed to find launcher frame");
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<Storyboard_Begin_t>(
+            storyboardVtable[kStoryboardBeginSlot]),
+        Storyboard_Begin_Hook, &Storyboard_Begin_Original);
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<ManipulationDeltaRoutedEventArgs_get_Cumulative_t>(
+            deltaArgsVtable[kManipulationDeltaArgsCumulativeSlot]),
+        ManipulationDeltaRoutedEventArgs_get_Cumulative_Hook,
+        &ManipulationDeltaRoutedEventArgs_get_Cumulative_Original);
+
+    Wh_ApplyHookOperations();
+}
+
+// Toasts slide in and are dragged out along the X axis of their toast view,
+// which is mirrored when the view is right-to-left. To slide in from the left,
+// the toast view is made right-to-left, and its content keeps the system flow
+// direction. To slide in from the top or bottom, the slide animations are moved
+// to the Y axis.
+void ApplyToastViewStyle(FrameworkElement toastView,
+                         FlowDirection systemFlowDirection) {
+    FrameworkElement mainGrid = FindChildByName(toastView, L"MainGrid");
+    if (!mainGrid) {
         return;
     }
 
-    auto origin = winrt::Windows::Foundation::Point{0.5, 0.5};
+    bool verticalSlide;
+    double slideSign;
+    GetSlideAxis(&verticalSlide, &slideSign);
+    ApplySlideAxis(mainGrid, verticalSlide, slideSign);
 
-    bool foundAnyRootGridContent = false;
-    EnumChildElements(launcherFrame, [&](FrameworkElement toastView) {
-        auto name = toastView.Name();
-        if (name.empty()) {
-            return false;  // continue enumeration
+    // Older Windows 11 versions have both RevealGrid and RevealGrid2
+    // (before ~Jul 2026). Newer builds only have RevealGrid.
+    std::vector<FrameworkElement> contentGrids;
+    for (PCWSTR contentGridName : {L"RevealGrid", L"RevealGrid2"}) {
+        if (FrameworkElement contentGrid =
+                FindChildByName(mainGrid, contentGridName)) {
+            RemoveLegacyRotation(contentGrid);
+            contentGrids.push_back(contentGrid);
+        }
+    }
+
+    if (contentGrids.empty()) {
+        Wh_Log(L"Failed to find content of toast view %s",
+               toastView.Name().c_str());
+        return;
+    }
+
+    std::optional<AnimationDirection> direction = GetAnimationDirection();
+
+    std::optional<FlowDirection> toastViewFlowDirection;
+    if (direction == AnimationDirection::fromLeft) {
+        toastViewFlowDirection = FlowDirection::RightToLeft;
+    } else if (direction == AnimationDirection::fromRight) {
+        toastViewFlowDirection = FlowDirection::LeftToRight;
+    }
+
+    if (toastViewFlowDirection == systemFlowDirection) {
+        toastViewFlowDirection.reset();
+    }
+
+    std::optional<FlowDirection> contentFlowDirection;
+    if (toastViewFlowDirection) {
+        contentFlowDirection = systemFlowDirection;
+    }
+
+    SetFlowDirection(toastView, toastViewFlowDirection);
+    for (auto& contentGrid : contentGrids) {
+        SetFlowDirection(contentGrid, contentFlowDirection);
+    }
+}
+
+void UpdateToastStyle() {
+    FrameworkElement toastCenterView = nullptr;
+    FrameworkElement toastCenterGrid = nullptr;
+    if (!FindToastCenterElements(&toastCenterView, &toastCenterGrid)) {
+        Wh_Log(L"Failed to find toast center elements");
+        return;
+    }
+
+    g_toastThreadId = GetCurrentThreadId();
+
+    ApplyVerticalAlignment(toastCenterView);
+    RemoveLegacyRotation(toastCenterGrid);
+
+    bool verticalSlide;
+    double slideSign;
+    GetSlideAxis(&verticalSlide, &slideSign);
+
+    if (verticalSlide) {
+        HookToastDrag();
+    }
+
+    FlowDirection systemFlowDirection = toastCenterGrid.FlowDirection();
+
+    EnumChildElements(toastCenterGrid, [&](FrameworkElement toastView) {
+        if (IsToastViewName(toastView.Name())) {
+            ApplyToastViewStyle(toastView, systemFlowDirection);
         }
 
-        if (!name.starts_with(L"FlexibleNormalToastView") &&
-            !name.starts_with(L"FlexiblePriorityToastView")) {
-            return false;  // continue enumeration
-        }
-
-        FrameworkElement mainGrid = FindChildByName(toastView, L"MainGrid");
-        if (!mainGrid) {
-            return false;  // continue enumeration
-        }
-
-        if (FrameworkElement revealGrid =
-                FindChildByName(mainGrid, L"RevealGrid")) {
-            Wh_Log(L"Applying transform to toast view %s", name.c_str());
-
-            Media::RotateTransform transform;
-            transform.Angle(-angle);
-            revealGrid.RenderTransform(transform);
-            revealGrid.RenderTransformOrigin(origin);
-
-            foundAnyRootGridContent = true;
-        }
-
-        // Older Windows 11 versions have both RevealGrid and RevealGrid2
-        // (before ~Jul 2026). Newer builds only have RevealGrid.
-        if (FrameworkElement revealGrid2 =
-                FindChildByName(mainGrid, L"RevealGrid2")) {
-            Wh_Log(L"Applying transform to toast view %s", name.c_str());
-
-            Media::RotateTransform transform;
-            transform.Angle(-angle);
-            revealGrid2.RenderTransform(transform);
-            revealGrid2.RenderTransformOrigin(origin);
-
-            foundAnyRootGridContent = true;
-        }
-
-        return false;  // continue enumeration to find all matching children
+        return false;  // continue enumeration to find all toast views
     });
+}
 
-    if (!foundAnyRootGridContent) {
-        Wh_Log(L"Failed to find root grid content");
-        return;
+void UpdateToastStyleSafe() {
+    try {
+        UpdateToastStyle();
+    } catch (...) {
+        HRESULT hr = winrt::to_hresult();
+        Wh_Log(L"Error %08X", hr);
+    }
+}
+
+using VisualStateManager_GoToState_t = int32_t(WINAPI*)(void* pThis,
+                                                        void* control,
+                                                        void* stateName,
+                                                        bool useTransitions,
+                                                        bool* succeeded);
+VisualStateManager_GoToState_t VisualStateManager_GoToState_Original;
+int32_t WINAPI VisualStateManager_GoToState_Hook(void* pThis,
+                                                 void* control,
+                                                 void* stateName,
+                                                 bool useTransitions,
+                                                 bool* succeeded) {
+    // A toast's transitions are created when it's first shown, right before
+    // they start, so the toast's style is also applied here.
+    const auto& state = *reinterpret_cast<const winrt::hstring*>(&stateName);
+    if (useTransitions && control && IsSlideState(state)) {
+        try {
+            winrt::Windows::Foundation::IInspectable object{nullptr};
+            winrt::copy_from_abi(object, control);
+            auto toastView = object.try_as<FrameworkElement>();
+            if (toastView && IsToastViewName(toastView.Name())) {
+                auto toastCenterGrid =
+                    Media::VisualTreeHelper::GetParent(toastView)
+                        .try_as<FrameworkElement>();
+                if (toastCenterGrid &&
+                    toastCenterGrid.Name() == L"ToastCenterGrid") {
+                    ApplyToastViewStyle(toastView,
+                                        toastCenterGrid.FlowDirection());
+                }
+            }
+        } catch (...) {
+            HRESULT hr = winrt::to_hresult();
+            Wh_Log(L"Error %08X", hr);
+        }
     }
 
-    Media::RotateTransform transform;
-    transform.Angle(angle);
-    launcherFrame.RenderTransform(transform);
-    launcherFrame.RenderTransformOrigin(origin);
+    return VisualStateManager_GoToState_Original(pThis, control, stateName,
+                                                 useTransitions, succeeded);
+}
 
-    g_customAnimationDirectionApplied = (angle != 0);
+// GoToState is a static method, hooked through the VisualStateManager
+// activation factory. Its slot follows the 6 slots of IInspectable, see
+// winrt/impl/Windows.UI.Xaml.0.h.
+bool HookVisualStateManagerGoToState() {
+    constexpr int kGoToStateSlot = 10;
+
+    HMODULE module = LoadLibraryEx(L"Windows.UI.Xaml.dll", nullptr,
+                                   LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"Loading Windows.UI.Xaml.dll failed");
+        return false;
+    }
+
+    using DllGetActivationFactory_t =
+        HRESULT(WINAPI*)(void* activatableClassId, void** factory);
+    auto pDllGetActivationFactory = (DllGetActivationFactory_t)GetProcAddress(
+        module, "DllGetActivationFactory");
+    if (!pDllGetActivationFactory) {
+        Wh_Log(L"DllGetActivationFactory not found");
+        return false;
+    }
+
+    winrt::hstring className{winrt::name_of<VisualStateManager>()};
+    winrt::Windows::Foundation::IActivationFactory factory{nullptr};
+    HRESULT hr = pDllGetActivationFactory(winrt::get_abi(className),
+                                          winrt::put_abi(factory));
+    if (FAILED(hr) || !factory) {
+        Wh_Log(L"DllGetActivationFactory failed: %08X", hr);
+        return false;
+    }
+
+    auto statics = factory.try_as<IVisualStateManagerStatics>();
+    if (!statics) {
+        Wh_Log(L"IVisualStateManagerStatics not supported");
+        return false;
+    }
+
+    void** vtable = *reinterpret_cast<void***>(winrt::get_abi(statics));
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<VisualStateManager_GoToState_t>(
+            vtable[kGoToStateSlot]),
+        VisualStateManager_GoToState_Hook,
+        &VisualStateManager_GoToState_Original);
+
+    return true;
 }
 
 using SetWindowPos_t = decltype(&SetWindowPos);
@@ -787,7 +1189,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    auto original = [&]() {
+    auto original = [=]() {
         return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
                                      uFlags);
     };
@@ -801,23 +1203,17 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
     RECT rc{};
     GetWindowRect(hWnd, &rc);
 
-    // Skip if no size or empty size.
-    if ((uFlags & SWP_NOSIZE) || cx == 0 || cy == 0) {
+    // Skip if no size.
+    if (uFlags & SWP_NOSIZE) {
         Wh_Log(L"Skipping");
-        uFlags |= SWP_NOMOVE | SWP_NOSIZE;
-        return original();
+        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
+                                     uFlags | SWP_NOMOVE);
     }
 
     if (uFlags & SWP_NOMOVE) {
         uFlags &= ~SWP_NOMOVE;
         X = rc.left;
         Y = rc.top;
-    }
-
-    if (uFlags & SWP_NOSIZE) {
-        uFlags &= ~SWP_NOSIZE;
-        cx = rc.right - rc.left;
-        cy = rc.bottom - rc.top;
     }
 
     AdjustCoreWindowPos(&X, &Y, &cx, &cy);
@@ -827,10 +1223,62 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 
     if (g_target == Target::ShellExperienceHost &&
         GetWindowThreadProcessId(hWnd, nullptr) == GetCurrentThreadId()) {
-        UpdateAnimationDirectionStyle();
+        UpdateToastStyleSafe();
     }
 
     return ret;
+}
+
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         PVOID procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        PVOID procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookEx(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    RUN_FROM_WINDOW_THREAD_PARAM* param =
+                        (RUN_FROM_WINDOW_THREAD_PARAM*)cwp->lParam;
+                    param->proc(param->procParam);
+                }
+            }
+
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param;
+    param.proc = proc;
+    param.procParam = procParam;
+    SendMessage(hWnd, runFromWindowThreadRegisteredMsg, 0, (LPARAM)&param);
+
+    UnhookWindowsHookEx(hook);
+
+    return true;
 }
 
 namespace ShellExperienceHost {
@@ -853,6 +1301,9 @@ void ApplySettings() {
 
         SetWindowPos_Original(hCoreWnd, nullptr, x, y, cx, cy,
                               SWP_NOZORDER | SWP_NOACTIVATE);
+
+        RunFromWindowThread(
+            hCoreWnd, [](PVOID) { UpdateToastStyleSafe(); }, nullptr);
     }
 }
 
@@ -956,6 +1407,10 @@ BOOL Wh_ModInit() {
 
     WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
                                    &SetWindowPos_Original);
+
+    if (g_target == Target::ShellExperienceHost) {
+        HookVisualStateManagerGoToState();
+    }
 
     if (g_target == Target::Explorer) {
         if (!HookTwinuiPcshellSymbols()) {

@@ -2,12 +2,13 @@
 // @id           windows-11-native-four-column-snap-layout
 // @name         Windows 11 Native Four Column Snap Layout
 // @description  Adds an extra native Windows 11 Snap Layout with four equal vertical columns
-// @version      1.1
+// @version      1.2
 // @author       Hoffelhas
 // @github       https://github.com/Hoffelhas
 // @license      MIT
 // @include      explorer.exe
 // @architecture x86-64
+// @compilerOptions -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -27,7 +28,9 @@ zones make better use of the available horizontal screen space.
 - Appears in **Win+Z**, **maximize-button hover**, and the **Snap Bar** shown
   when dragging a window to the top of the screen.
 - Integrates with Windows' native Snap Layout model, so Snap Assist and Snap
-  Groups continue to work normally.
+  Groups use the native Windows snapping mechanism.
+- Supports keyboard selection through Win+Z, including using `0` to select
+  the tenth picker item.
 
 ## Compatibility
 
@@ -38,12 +41,15 @@ The mod searches the layouts provided by Windows for a compatible native
 four-zone quadrant layout before creating the additional layout. If a compatible
 source layout isn't found, that layout set is left unchanged.
 
-Developed and tested on Windows 11 build **26200.9445** on x86-64.
+Tested on x86-64:
 
-ARM64 is currently unsupported. The mod hooks a private C++ function that
-returns a `std::vector` by value, and the hidden return-value ABI differs
-between x64 and ARM64. The mod therefore refuses to initialize when built
-natively for ARM64.
+- Windows 11 build **26200.9445**, SnapLayout.dll **2607.27000.0.0** (v1.1).
+- Windows 11 build **26300.10248**, SnapLayout.dll **2610.28001.0.0**
+  (v1.2 keyboard fix).
+
+Only x86-64 is supported. A defensive architecture check additionally
+prevents initialization in native ARM64 builds, because the private C++
+return-value ABI for `std::vector` differs between x64 and ARM64.
 
 If a Windows update changes the relevant private symbols or internal structure,
 Windhawk may be unable to load the mod until it is updated.
@@ -53,9 +59,12 @@ Windhawk may be unable to load the mod until it is updated.
 #include <windhawk_utils.h>
 
 #include <windows.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/base.h>
 
 #include <atomic>
 #include <cstring>
+#include <climits>
 
 namespace {
 
@@ -77,9 +86,8 @@ struct RawVector {
 };
 
 thread_local bool g_inSnapBarLoad = false;
-thread_local bool g_snapBarCustomAdded = false;
+thread_local bool g_snapBarLayoutAppended = false;
 
-thread_local bool g_flyoutCustomAdded = false;
 thread_local SIZE_T g_flyoutLayoutsBefore = 0;
 thread_local SIZE_T g_flyoutLayoutsAfter = 0;
 
@@ -87,6 +95,8 @@ thread_local SIZE_T g_flyoutLayoutsAfter = 0;
 // IVector<IInspectable>. Since the IVector<IInspectable>::get_Size symbol is
 // generic, remember the exact vector pointer returned by this picker and only
 // accept size queries for that object.
+// Non-owning identities only; these pointers are never dereferenced.
+thread_local void* g_pickerViewModel = nullptr;
 thread_local void* g_layoutsAndSuggestionsVector = nullptr;
 thread_local int g_layoutsAndSuggestionsCount = -1;
 
@@ -119,6 +129,11 @@ using SnapBarLoadLayouts_t =
     void(__cdecl*)(void* thisPtr, double scale, int options, bool flag);
 SnapBarLoadLayouts_t SnapBarLoadLayouts_Original = nullptr;
 
+using UIElementAccessKey_t =
+    void(__cdecl*)(void* thisPtr,
+                   const winrt::param::hstring& value);
+UIElementAccessKey_t UIElementAccessKey_Original = nullptr;
+
 // -----------------------------------------------------------------------------
 // kernelbase!LoadLibraryExW
 // -----------------------------------------------------------------------------
@@ -138,14 +153,14 @@ class ScopedSnapBarState {
   public:
     ScopedSnapBarState()
         : previousInSnapBarLoad_(g_inSnapBarLoad),
-          previousCustomAdded_(g_snapBarCustomAdded) {
+          previousLayoutAppended_(g_snapBarLayoutAppended) {
         g_inSnapBarLoad = true;
-        g_snapBarCustomAdded = false;
+        g_snapBarLayoutAppended = false;
     }
 
     ~ScopedSnapBarState() {
         g_inSnapBarLoad = previousInSnapBarLoad_;
-        g_snapBarCustomAdded = previousCustomAdded_;
+        g_snapBarLayoutAppended = previousLayoutAppended_;
     }
 
     ScopedSnapBarState(const ScopedSnapBarState&) = delete;
@@ -153,7 +168,7 @@ class ScopedSnapBarState {
 
   private:
     bool previousInSnapBarLoad_;
-    bool previousCustomAdded_;
+    bool previousLayoutAppended_;
 };
 
 // -----------------------------------------------------------------------------
@@ -472,14 +487,22 @@ RawVector* __cdecl Layouts_Hook(
             returnBuffer);
 
     if (!result) {
+        if (!g_inSnapBarLoad) {
+            g_flyoutLayoutsBefore = 0;
+            g_flyoutLayoutsAfter = 0;
+            g_layoutsAndSuggestionsCount = -1;
+        }
         return result;
     }
 
     if (g_inSnapBarLoad) {
-        if (!g_snapBarCustomAdded) {
-            g_snapBarCustomAdded =
-                CloneAndAppendFourColumn(
-                    result);
+        if (!g_snapBarLayoutAppended) {
+            const SIZE_T before = GetVectorCount(result, kSnapLayoutSize);
+            const bool patched = CloneAndAppendFourColumn(result);
+            const SIZE_T after = GetVectorCount(result, kSnapLayoutSize);
+            // A successful append must not be repeated during this load,
+            // even if the subsequent geometry patch failed.
+            g_snapBarLayoutAppended = patched || after != before;
         }
 
         return result;
@@ -498,16 +521,10 @@ RawVector* __cdecl Layouts_Hook(
             result,
             kSnapLayoutSize);
 
-    g_flyoutCustomAdded =
-        CloneAndAppendFourColumn(
-            result);
+    CloneAndAppendFourColumn(result);
 
-    g_flyoutLayoutsAfter =
-        g_flyoutCustomAdded
-            ? GetVectorCount(
-                  result,
-                  kSnapLayoutSize)
-            : g_flyoutLayoutsBefore;
+    // Record the actual count even if the post-insertion patch failed.
+    g_flyoutLayoutsAfter = GetVectorCount(result, kSnapLayoutSize);
 
     return result;
 }
@@ -524,12 +541,14 @@ HRESULT __cdecl LayoutsAndSuggestions_Hook(
             thisPtr,
             value);
 
-    if (SUCCEEDED(hr) &&
-        value &&
-        *value &&
-        !g_inSnapBarLoad) {
-        g_layoutsAndSuggestionsVector =
-            *value;
+    if (!g_inSnapBarLoad) {
+        void* vector = SUCCEEDED(hr) && value ? *value : nullptr;
+        if (thisPtr != g_pickerViewModel ||
+            vector != g_layoutsAndSuggestionsVector || !vector) {
+            g_layoutsAndSuggestionsCount = -1;
+        }
+        g_pickerViewModel = thisPtr;
+        g_layoutsAndSuggestionsVector = vector;
     }
 
     return hr;
@@ -552,11 +571,38 @@ HRESULT __cdecl InspectableVectorSize_Hook(
         !g_inSnapBarLoad &&
         thisPtr ==
             g_layoutsAndSuggestionsVector) {
+        // Reject partial collections and counts outside the signed storage range.
         g_layoutsAndSuggestionsCount =
-            static_cast<int>(*value);
+            *value >= g_flyoutLayoutsAfter && *value <= static_cast<unsigned int>(INT_MAX)
+                ? static_cast<int>(*value) : -1;
     }
 
     return hr;
+}
+
+// -----------------------------------------------------------------------------
+// Keyboard access-key registration
+// -----------------------------------------------------------------------------
+
+void __cdecl UIElementAccessKey_Hook(
+    void* thisPtr,
+    const winrt::param::hstring& value) {
+
+    const winrt::hstring& key = value;
+
+    // This is the UIElement specialization inside SnapLayout.dll, not the
+    // system-wide XAML API. Zone buttons use a separate specialization.
+    // Any exact "10" passed through this function is remapped.
+    // The tenth picker item receives the access key "10", which
+    // conflicts with the single-digit access key "1".
+    // Remap it to "0" while preserving the native layout index
+    // and letting XAML handle keyboard invocation.
+    if (key == L"10") {
+        UIElementAccessKey_Original(thisPtr, L"0");
+        return;
+    }
+
+    UIElementAccessKey_Original(thisPtr, value);
 }
 
 // -----------------------------------------------------------------------------
@@ -573,7 +619,8 @@ HRESULT __cdecl PickerHeight_Hook(
 
     if (FAILED(hr) ||
         !value ||
-        !g_flyoutCustomAdded ||
+        g_inSnapBarLoad ||
+        thisPtr != g_pickerViewModel ||
         g_flyoutLayoutsBefore == 0 ||
         g_flyoutLayoutsAfter !=
             g_flyoutLayoutsBefore + 1 ||
@@ -606,8 +653,12 @@ HRESULT __cdecl PickerHeight_Hook(
         static_cast<SIZE_T>(
             g_layoutsAndSuggestionsCount);
 
-    // The custom Snap Layout contributes exactly one item to the combined
-    // LayoutsAndSuggestions collection.
+    if (combinedAfter < g_flyoutLayoutsAfter) {
+        return hr;
+    }
+
+    // The appended layout contributes exactly one item to the combined
+    // collection, even if its geometry patch failed.
     const SIZE_T combinedBefore =
         combinedAfter - 1;
 
@@ -670,6 +721,14 @@ bool HookSnapLayoutDll(
     WindhawkUtils::SYMBOL_HOOK snapLayoutDllHooks[] = {
         {
             {
+                LR"(public: __cdecl winrt::impl::consume_Windows_UI_Xaml_IUIElement4<struct winrt::Windows::UI::Xaml::UIElement>::AccessKey(struct winrt::param::hstring const &)const )",
+            },
+            &UIElementAccessKey_Original,
+            UIElementAccessKey_Hook,
+            true,
+        },
+        {
+            {
                 LR"(public: class std::vector<struct SnapLayout,class std::allocator<struct SnapLayout> > __cdecl SnapModel::Layouts(void)const )",
             },
             &Layouts_Original,
@@ -726,8 +785,21 @@ bool HookSnapLayoutDll(
         return false;
     }
 
+    if (!PickerHeight_Original) {
+        Wh_Log(L"Optional symbol missing: PickerHeight");
+    }
+    if (!LayoutsAndSuggestions_Original) {
+        Wh_Log(L"Optional symbol missing: LayoutsAndSuggestions");
+    }
+    if (!InspectableVectorSize_Original) {
+        Wh_Log(L"Optional symbol missing: IVector<IInspectable>::get_Size");
+    }
+    if (!UIElementAccessKey_Original) {
+        Wh_Log(L"Optional symbol missing: UIElement::AccessKey; keyboard remapping unavailable");
+    }
+
     Wh_Log(
-        L"SnapLayout.dll symbols resolved successfully");
+        L"Required SnapLayout.dll symbols resolved successfully");
 
     if (applyHookOperations &&
         !Wh_ApplyHookOperations()) {
@@ -754,10 +826,8 @@ void HandleSnapLayoutDllIfLoaded(
         GetModuleHandleW(
             L"SnapLayout.dll");
 
-    if (module) {
-        HookSnapLayoutDll(
-            module,
-            applyHookOperations);
+    if (module && !HookSnapLayoutDll(module, applyHookOperations)) {
+        Wh_Log(L"Late SnapLayout.dll hook initialization failed; restart Explorer to retry");
     }
 }
 

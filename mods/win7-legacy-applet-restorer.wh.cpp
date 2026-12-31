@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              win7-legacy-applet-restorer
-// @name            Windows Vista/7 Legacy Applet Restorer
-// @description     This mod restores a series of classic Control Panel applets on Windows 10 and Windows 11 including optional additions
-// @version         3.2.0
+// @name            Windows Vista/7/8.1 Legacy Applet Restorer
+// @description     This mod restores a series of classic Control Panel applets from Windows Vista/7/8.1 on Windows 10 and Windows 11 including optional additions
+// @version         3.3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @include         explorer.exe
 // @include         control.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lshlwapi -lole32 -lpsapi
+// @compilerOptions -lcomctl32 -lshlwapi -lole32 -loleaut32 -luuid -lpsapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -27,6 +27,7 @@ This mod restores a selection of classic Control Panel applets and task links in
 * iSCSI Initiator
 * Game Controllers (joy.cpl)
 * Offline Files (cscui.dll)
+* Bluetooth Devices
 
 This mod aims to restore a series of Control Panel applets in a secure way, using reversible in-memory patches rather than permanently modifying system files, to reproduce a result nearly identical to the original Windows 7 (or Windows Vista/8/8.1) counterpart.
 
@@ -36,7 +37,9 @@ The mod also provides the ability to suppress obsolete or non-functional Control
 
 The optional "Restore Classic Task Links" setting restores the localized, classic task links for these sections in Category View.
 
-The optional "In-place Personalization navigation" setting keeps "Desktop Background" and "Window Color" inside the classic Control Panel window instead of opening the modern Settings app without modifying system files.
+The "In-place Personalization navigation" setting is enabled by default and keeps "Desktop Background" and "Window Color" inside the same classic Control Panel window instead of opening the modern Settings app, without modifying system files.
+
+**Compatibility note:** According to testing reported by the author and testers, in-place navigation works across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far; this does not guarantee compatibility with every Windows build or combination of mods. If you encounter compatibility or navigation issues, disable "In-place Personalization navigation" and close and reopen the applet. Existing saved preferences are retained: the new default does not override a previously saved disabled setting.
 
 ## Appearance Links on the Control Panel Home Page
 
@@ -54,7 +57,7 @@ The check is an ordinary registry read, so there is no coupling between the two 
 
 ## Screenshot of the Restored Applets
 
-![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/restoredvoices.png)
+![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/pannello_controllo_evidenziato.png)
 
 ## Screenshot of HomeGroup and Network Connections with Task Links
 
@@ -97,6 +100,28 @@ The mod does not commit to restore task links that would open the Settings app r
 - **[Windows 11 HomeGroup Restorer](https://windhawk.net/mods/win11-home-group-restorer)** – it restores the classic HomeGroup applet on Windows 11.
 - **[Windows Update Control Panel Restorer](https://windhawk.net/mods/windows-update-control-panel-restorer)** – it restores the classic Windows Update Control Panel page on Windows 10/11.
 - **[Performance Information and Tools Restorer](https://windhawk.net/mods/performance-info-tools-restorer)** – it restores the classic "Performance Information and Tools" applet.
+- **[Windows 7 Window Animations Restorer](https://windhawk.net/mods/win7-window-animations-restorer)** – it restores the Windows 7 Aero minimize, restore and close animations on Windows 10 and 11.
+- **[Windows 7/8.1 "Please Wait" Restorer](https://windhawk.net/mods/win7-please-wait-restorer)** – it replaces the theme-switch overlay with the classic "Please wait" box from Windows 7/8.1.
+- **[Windows Vista/7 Logoff Screen Restorer](https://windhawk.net/mods/win7-logoff-screen-restorer)** – it shows a Windows Vista/7-style full-screen confirmation listing your open programs before log off, shut down or restart.
+- **[Windows Vista/7/8.1/10 "Open with" Dialog Restorer](https://windhawk.net/mods/win7-open-with-dialog)** – it restores the classic "Open with" dialog on Windows 10 and 11.
+- **[Windows 7/8.1 Language Switcher Restorer](https://windhawk.net/mods/win7-language-switcher-restorer)** – it restores the classic Windows 7 and Windows 8.1 language switcher on Windows 10 and 11.
+- **[Windows Vista/7/8.1 Balloon Notifications Restorer](https://windhawk.net/mods/win7-balloon-notifications-restorer)** – it converts supported Windows 10 and 11 toast notifications into classic notification-area balloons inspired by Windows Vista, 7 and 8.1.
+- **[Windows 7 Classic AutoPlay Dialog Restorer](https://windhawk.net/mods/win7-classic-autoplay-restorer)** – it restores the classic Windows 7 AutoPlay dialog for removable drives and optical media.
+- **[Windows 7 On Screen Keyboard Restorer](https://windhawk.net/mods/win7-on-screen-keyboard-restorer)** – it redirects the Windows 10/11 On-Screen Keyboard (osk.exe) to the original Windows 7 one.
+- **[Windows 7 User Account Page Restorer](https://windhawk.net/mods/win7-user-account-page-restorer)** – it restores the Windows 7 User Accounts Control Panel page on Windows 10 and 11.
+- **[Windows 7 Region and Language Restorer](https://windhawk.net/mods/win7-intl-control-panel-restorer)** – it restores the classic Windows 7 Region and Language Control Panel pages on Windows 10 and 11.
+- **[Windows 7 Default Programs Restorer](https://windhawk.net/mods/win7-default-programs-applet-restorer)** – it restores the classic Default Programs Control Panel pages on Windows 10 and 11.
+- **[Windows 7/8.1 Location Settings Applet Restorer](https://windhawk.net/mods/win81-location-settings-restorer)** – it restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Action Center Restorer on Windows 11 24H2+](https://windhawk.net/mods/windows-10-action-center-restorer)** – it restores the Windows 10 Action Center on Windows 11 with the fixed slide animation.
+- **[Windows 10 Alt+Tab Restorer on Windows 11](https://windhawk.net/mods/windows-10-alt-tab-restorer)** – it restores the native Windows 10 Alt+Tab switcher on Windows 11.
+- **[Windows 7/8/8.1 Parental Controls / Family Safety Applet Restorer](https://windhawk.net/mods/win8-family-safety-applet-restorer)** – it restores the legacy Family Safety Control Panel applet on Windows 10 and 11, with an optional Windows 7 skin (Parental Controls).
+- **[Windows 10 Win+X Restorer on Win11 24H2](https://windhawk.net/mods/windows-10-winx-restorer)** – it restores a Windows 10-style Win+X menu on Windows 11, with immersive or native Win32 styling and support for legacy and modern taskbars.
+- **[Windows 7 Biometric Devices Applet Restorer](https://windhawk.net/mods/win7-biometric-devices-restorer)** – it restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Legacy Flyouts on Win11 24H2 Restorer](https://windhawk.net/mods/windows-10-legacy-flyouts-restorer)** – it restores the Windows 10 network and battery flyouts in the private Windows 10 shell running on Windows 11 24H2+.
+- **[Windows 8 Network Flyout Restorer](https://windhawk.net/mods/win8-network-flyout-restorer)** – it restores the Windows 8 Network Flyout on Windows 10 and 11 (24H2+ included).
+- **[Windows 7 Task Manager Restorer](https://windhawk.net/mods/win7-style-task-manager-restorer)** – it restores the Windows 7 Task Manager on Windows 10 and 11.
+- **[Language Applet Restorer](https://windhawk.net/mods/language-applet-restorer)** (by AdmXP8) – it brings back the Control Panel "Language" applet on later versions of Windows, downloading the original files from Microsoft's symbol server.
+- **[Windows 7/8/8.1/10 Taskbar Recreation](https://windhawk.net/mods/win81-taskbar-recreation)** – it recreates Windows 7/8/8.1/10-inspired taskbars on Windows 10 and 11, with twelve skins, task buttons, previews, Jump Lists and an integrated notification area.
 
 ## Related mods and overlaps
 
@@ -142,6 +167,10 @@ Credits to AdministratoX for the improvements and for restoring Text to Speech i
 - enableOfflineFiles: true
   $name: Offline Files
   $description: This setting adds the classic "Offline Files" icon to Control Panel (under Network and Internet). Windows 10/11 still ships cscui.dll (the Offline Files dialog) but no longer lists it in Control Panel, so this is a self-built virtual entry whose name and description are hardcoded in the mod (English and a set of other languages, so nothing depends on the MUI files), whose classic folder icon is embedded in the mod, and which opens the dialog through rundll32 (the most backward-compatible launcher). Best-effort, so on Windows 11 the dialog may show fewer tabs than on Windows Vista/7, and the feature is not usable on Home editions. Only added if cscui.dll is actually present.
+
+- enableBluetooth: true
+  $name: Bluetooth Devices
+  $description: This setting adds the "Bluetooth Devices" icon to Control Panel (under Hardware and Sound), which opens the classic Bluetooth Devices shell folder. Only added if Windows still registers that folder.
 
 - enableHomeGroup: false
   $name: HomeGroup
@@ -207,9 +236,9 @@ Credits to AdministratoX for the improvements and for restoring Text to Speech i
   $name: Restore Windows 7 Category Task Links
   $description: This setting restores classic task links under all Control Panel categories (System and Security, Programs, User Accounts, Clock/Language/Region, Ease of Access) as they appeared in Windows 7
 
-- inlinePersonalizationNavigation: false
+- inlinePersonalizationNavigation: true
   $name: In-place Personalization navigation
-  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Off by default, since it has not been confirmed to work on every tested build; it is recommended to close and reopen the applet after changing this setting.
+  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Enabled by default because in-place navigation has been reported working in tests by the author and testers across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far, but compatibility with every build and mod combination is not guaranteed. Disable this setting if you encounter compatibility or navigation issues. Close and reopen the applet after changing this setting.
 */
 // ==/WindhawkModSettings==
 
@@ -256,6 +285,7 @@ runs with stock applet ordering.
 #include <optional>
 #include <thread>
 #include <shellapi.h>
+#include <exdisp.h>   // IShellWindows, IWebBrowser2
 #include <psapi.h>
 #include <shobjidl.h>   // IOpenControlPanel, CLSID_OpenControlPanel
 #include <shlwapi.h>
@@ -270,6 +300,7 @@ struct Settings {
     std::atomic<bool> enableIscsiInitiator;
     std::atomic<bool> enableGameControllers;
     std::atomic<bool> enableOfflineFiles;
+    std::atomic<bool> enableBluetooth;
     std::atomic<bool> enableHomeGroup;
     // Tri-state (AppletMode): the user can override the automatic detection in
     // both directions, because "does Control Panel already show this applet?"
@@ -900,6 +931,19 @@ static const std::wstring kGameControllersVirtualGuid = L"{b1e6c4a9-3d27-4f58-a9
 // also passed as the "real" GUID to AddVirtualApplet: it is never registered
 // in HKCR, so the registry lookup simply fails and the hardcoded name is used.
 static const std::wstring kOfflineFilesVirtualGuid = L"{91a8a4be-b5b5-4f7d-91cf-9a5608f6b665}";
+// Bluetooth Devices uses a virtual Control Panel entry intentionally.
+// The author reports that listing the real Bluetooth CLSID directly does not
+// make the entry appear in Control Panel on the affected Windows builds;
+// therefore the virtual CLSID is not interchangeable with a direct namespace
+// entry for the real CLSID. The real CLSID remains the navigation target.
+// Preserve navigation within the existing Control Panel window: replacing it
+// with a separate window would be a functional regression. Any future change
+// must verify both entry visibility and in-place navigation on affected builds.
+// This explains the virtual entry, not the safety of the process-launch hook.
+// Microsoft's "Canonical Names of Control Panel Items" page does not list
+// this folder, so no canonical name is used.
+static const std::wstring kBluetoothDevicesGuid    = L"{28803f59-3a75-4058-995f-4ee5503b023c}";
+static const std::wstring kBluetoothVirtualGuid    = L"{5e2b7c14-9a6d-4f03-b8e1-2c7a4d9f6b35}";
 static const std::wstring kHomeGroupGuid           = L"{67ca7650-96e6-4fdd-bb43-a8e774f73a57}";
 static const std::wstring kDisplayGuid             = L"{c55584f4-7c7f-44f2-9a6d-913076f34c6a}"; // Also used as RealDisplayGuid
 static const std::wstring kRealPersonalizationGuid = L"{ed834ed6-4b5a-4bfe-8f11-a626dcb6a921}";
@@ -1592,7 +1636,12 @@ bool AddVirtualApplet(const std::wstring& virtualGuid, const std::wstring& realG
 // std::wstring until a path is actually relevant to this mod. Both needles
 // are checked in a single pass over the string instead of one full scan per
 // needle, halving the towlower/compare work in the common not-found case.
-bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+// Bounded memoization of a PURE text predicate, not of registry state.
+// Microsoft documents thread_local storage here:
+// https://learn.microsoft.com/en-us/cpp/cpp/storage-classes-cpp#thread_local-c11
+// This custom cache is not a Microsoft-provided/approved registry cache.
+// No HKEYs, registry results, settings, translations or visibility are cached.
+bool ContainsRelevantKeywordInsensitiveUncached(const std::wstring& path) {
     static const wchar_t kClsid[] = L"clsid";
     static const wchar_t kControlPanel[] = L"controlpanel";
     static const size_t kClsidLen = wcslen(kClsid);
@@ -1610,6 +1659,45 @@ bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
         if (matchesAt(i, kControlPanel, kControlPanelLen)) return true;
     }
     return false;
+}
+
+bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+    // Fixed-size POD TLS: no heap allocation, shared locks, destructors or I/O.
+    // Uppercase/non-ASCII inputs take the original path so C-locale changes
+    // cannot invalidate a cached towlower result (e.g. Turkish capital I).
+    constexpr size_t kCapacity = 8;
+    constexpr size_t kMaxChars = 256;
+    struct Entry {
+        wchar_t text[kMaxChars];
+        size_t length;
+        bool result;
+        bool valid;
+    };
+    struct Cache {
+        Entry entries[kCapacity];
+        size_t next;
+    };
+    static thread_local Cache cache{};
+    if (path.size() > kMaxChars)
+        return ContainsRelevantKeywordInsensitiveUncached(path);
+    for (wchar_t ch : path) {
+        if (static_cast<unsigned int>(ch) > 127 || (ch >= L'A' && ch <= L'Z'))
+            return ContainsRelevantKeywordInsensitiveUncached(path);
+    }
+    for (const auto& entry : cache.entries) {
+        if (entry.valid && entry.length == path.size() &&
+            std::char_traits<wchar_t>::compare(entry.text, path.data(), path.size()) == 0)
+            return entry.result;
+    }
+    const bool result = ContainsRelevantKeywordInsensitiveUncached(path);
+    auto& entry = cache.entries[cache.next];
+    entry.valid = false;
+    std::char_traits<wchar_t>::copy(entry.text, path.data(), path.size());
+    entry.length = path.size();
+    entry.result = result;
+    entry.valid = true;
+    cache.next = (cache.next + 1) % kCapacity;
+    return result;
 }
 
 // Guards g_classicTaskLinksFilePath. EnsureClassicTaskLinksFile() is called
@@ -2196,69 +2284,120 @@ struct OfflineFilesTexts {
     const wchar_t* linkDisk;      // task link: "Manage disk space used by your offline files"
 };
 static const OfflineFilesTexts kOfflineFilesTexts[] = {
-    { L"en", L"Offline Files", L"Sync files between your computer and network folders.",
+    { L"en", L"Offline Files", L"Allows you to keep copies of network files on this computer, so you can use them when you are not connected, and to sync them with the network folders.",
       L"Encrypt your offline files", L"Manage disk space used by your offline files" },
-    { L"it", L"File offline", L"Sincronizza i file tra il computer in uso e le cartelle di rete.",
+    { L"it", L"File offline", L"Consente di conservare sul computer copie dei file di rete, per usarli anche quando non si è connessi, e di sincronizzarli con le cartelle di rete.",
       L"Crittografa i file offline", L"Gestisci lo spazio su disco utilizzato dai file offline" },
-    { L"es", L"Archivos sin conexión", L"Sincroniza archivos entre el equipo y las carpetas de red.",
+    { L"es", L"Archivos sin conexión", L"Permite conservar en el equipo copias de los archivos de red para usarlos cuando no haya conexión y sincronizarlos con las carpetas de red.",
       L"Cifrar los archivos sin conexión", L"Administrar el espacio en disco que usan los archivos sin conexión" },
-    { L"fr", L"Fichiers hors connexion", L"Synchronisez les fichiers entre votre ordinateur et les dossiers réseau.",
+    { L"fr", L"Fichiers hors connexion", L"Permet de conserver sur l’ordinateur des copies des fichiers réseau, pour les utiliser hors connexion, et de les synchroniser avec les dossiers réseau.",
       L"Chiffrer vos fichiers hors connexion", L"Gérer l’espace disque utilisé par vos fichiers hors connexion" },
-    { L"de", L"Offlinedateien", L"Synchronisiert Dateien zwischen dem Computer und Netzwerkordnern.",
+    { L"de", L"Offlinedateien", L"Ermöglicht es, Kopien von Netzwerkdateien auf diesem Computer zu speichern, sie ohne Verbindung zu verwenden und mit den Netzwerkordnern zu synchronisieren.",
       L"Offlinedateien verschlüsseln", L"Speicherplatz für Offlinedateien verwalten" },
-    { L"pt-PT", L"Ficheiros Offline", L"Sincronize ficheiros entre o computador e as pastas de rede.",
+    { L"pt-PT", L"Ficheiros Offline", L"Permite manter no computador cópias dos ficheiros de rede, para os utilizar sem ligação, e sincronizá-los com as pastas de rede.",
       L"Encriptar os ficheiros offline", L"Gerir o espaço em disco utilizado pelos ficheiros offline" },
-    { L"pt", L"Arquivos Offline", L"Sincronize arquivos entre o computador e as pastas de rede.",
+    { L"pt", L"Arquivos Offline", L"Permite manter no computador cópias dos arquivos de rede, para usá-los sem conexão, e sincronizá-los com as pastas de rede.",
       L"Criptografar os arquivos offline", L"Gerenciar o espaço em disco usado pelos arquivos offline" },
-    { L"nl", L"Offlinebestanden", L"Synchroniseer bestanden tussen de computer en netwerkmappen.",
+    { L"nl", L"Offlinebestanden", L"Hiermee kunt u kopieën van netwerkbestanden op deze computer bewaren, ze zonder verbinding gebruiken en synchroniseren met de netwerkmappen.",
       L"Offlinebestanden versleutelen", L"Schijfruimte beheren die door offlinebestanden wordt gebruikt" },
-    { L"pl", L"Pliki offline", L"Synchronizuj pliki między komputerem a folderami sieciowymi.",
+    { L"pl", L"Pliki offline", L"Umożliwia przechowywanie na komputerze kopii plików sieciowych, korzystanie z nich bez połączenia i synchronizowanie ich z folderami sieciowymi.",
       L"Szyfruj pliki offline", L"Zarządzaj miejscem na dysku używanym przez pliki offline" },
-    { L"ru", L"Автономные файлы", L"Синхронизация файлов между компьютером и сетевыми папками.",
+    { L"ru", L"Автономные файлы", L"Позволяет хранить на компьютере копии сетевых файлов, работать с ними без подключения и синхронизировать их с сетевыми папками.",
       L"Шифрование автономных файлов", L"Управление дисковым пространством, используемым автономными файлами" },
-    { L"uk", L"Автономні файли", L"Синхронізація файлів між комп’ютером і мережевими папками.",
+    { L"uk", L"Автономні файли", L"Дає змогу зберігати на комп’ютері копії мережевих файлів, працювати з ними без підключення та синхронізувати їх із мережевими папками.",
       L"Шифрування автономних файлів", L"Керування дисковим простором, що використовується автономними файлами" },
-    { L"tr", L"Çevrimdışı Dosyalar", L"Dosyaları bilgisayar ile ağ klasörleri arasında eşitleyin.",
+    { L"tr", L"Çevrimdışı Dosyalar", L"Ağ dosyalarının kopyalarını bu bilgisayarda tutmanızı, bağlantı yokken kullanmanızı ve ağ klasörleriyle eşitlemenizi sağlar.",
       L"Çevrimdışı dosyalarınızı şifreleyin", L"Çevrimdışı dosyaların kullandığı disk alanını yönetin" },
-    { L"ar", L"الملفات دون اتصال", L"مزامنة الملفات بين الكمبيوتر ومجلدات الشبكة.",
+    { L"ar", L"الملفات دون اتصال", L"يتيح لك الاحتفاظ بنسخ من ملفات الشبكة على هذا الكمبيوتر لاستخدامها دون اتصال، ومزامنتها مع مجلدات الشبكة.",
       L"تشفير الملفات دون اتصال", L"إدارة مساحة القرص التي تستخدمها الملفات دون اتصال" },
-    { L"he", L"קבצים לא מקוונים", L"סנכרון קבצים בין המחשב לתיקיות רשת.",
+    { L"he", L"קבצים לא מקוונים", L"מאפשר לשמור במחשב זה עותקים של קבצי רשת, להשתמש בהם ללא חיבור ולסנכרן אותם עם תיקיות הרשת.",
       L"הצפן את הקבצים הלא מקוונים", L"נהל את שטח הדיסק שבו משתמשים הקבצים הלא מקוונים" },
-    { L"ja", L"オフライン ファイル", L"コンピューターとネットワーク フォルダーの間でファイルを同期します。",
+    { L"ja", L"オフライン ファイル", L"ネットワーク ファイルのコピーをこのコンピューターに保存して、接続していないときにも使用し、ネットワーク フォルダーと同期できます。",
       L"オフライン ファイルを暗号化する", L"オフライン ファイルが使用するディスク領域を管理する" },
-    { L"ko", L"오프라인 파일", L"컴퓨터와 네트워크 폴더 간에 파일을 동기화합니다.",
+    { L"ko", L"오프라인 파일", L"네트워크 파일의 복사본을 이 컴퓨터에 보관하여 연결되지 않은 상태에서도 사용하고 네트워크 폴더와 동기화할 수 있습니다.",
       L"오프라인 파일 암호화", L"오프라인 파일이 사용하는 디스크 공간 관리" },
-    { L"zh-CN", L"脱机文件", L"在计算机和网络文件夹之间同步文件。",
+    { L"zh-CN", L"脱机文件", L"允许你在此计算机上保存网络文件的副本，以便在未连接时使用，并与网络文件夹同步。",
       L"加密脱机文件", L"管理脱机文件使用的磁盘空间" },
-    { L"zh-TW", L"離線檔案", L"在電腦與網路資料夾之間同步檔案。",
+    { L"zh-TW", L"離線檔案", L"可讓您在此電腦上保留網路檔案的複本，以便在未連線時使用，並與網路資料夾同步。",
       L"加密離線檔案", L"管理離線檔案使用的磁碟空間" },
-    { L"zh-HK", L"離線檔案", L"在電腦與網路資料夾之間同步檔案。",
+    { L"zh-HK", L"離線檔案", L"可讓您在此電腦上保留網路檔案的複本，以便在未連線時使用，並與網路資料夾同步。",
       L"加密離線檔案", L"管理離線檔案使用的磁碟空間" },
-    { L"cs", L"Soubory offline", L"Synchronizace souborů mezi počítačem a síťovými složkami.",
+    { L"cs", L"Soubory offline", L"Umožňuje uchovávat v počítači kopie síťových souborů, používat je bez připojení a synchronizovat je se síťovými složkami.",
       L"Šifrovat soubory offline", L"Spravovat místo na disku používané soubory offline" },
-    { L"da", L"Offlinefiler", L"Synkroniser filer mellem computeren og netværksmapper.",
+    { L"da", L"Offlinefiler", L"Gør det muligt at gemme kopier af netværksfiler på computeren, bruge dem uden forbindelse og synkronisere dem med netværksmapperne.",
       L"Krypter dine offlinefiler", L"Administrer diskplads brugt af offlinefiler" },
-    { L"fi", L"Offline-tiedostot", L"Synkronoi tiedostot tietokoneen ja verkkokansioiden välillä.",
+    { L"fi", L"Offline-tiedostot", L"Voit säilyttää verkkotiedostojen kopioita tässä tietokoneessa, käyttää niitä ilman yhteyttä ja synkronoida ne verkkokansioiden kanssa.",
       L"Salaa offline-tiedostot", L"Hallitse offline-tiedostojen käyttämää levytilaa" },
-    { L"el", L"Αρχεία χωρίς σύνδεση", L"Συγχρονισμός αρχείων μεταξύ του υπολογιστή και των φακέλων δικτύου.",
+    { L"el", L"Αρχεία χωρίς σύνδεση", L"Σας επιτρέπει να διατηρείτε αντίγραφα αρχείων δικτύου σε αυτόν τον υπολογιστή, να τα χρησιμοποιείτε χωρίς σύνδεση και να τα συγχρονίζετε με τους φακέλους δικτύου.",
       L"Κρυπτογράφηση των αρχείων χωρίς σύνδεση", L"Διαχείριση του χώρου στο δίσκο που χρησιμοποιείται από τα αρχεία χωρίς σύνδεση" },
-    { L"hu", L"Offline fájlok", L"Fájlok szinkronizálása a számítógép és a hálózati mappák között.",
+    { L"hu", L"Offline fájlok", L"Lehetővé teszi a hálózati fájlok másolatainak tárolását a számítógépen, használatukat kapcsolat nélkül, valamint szinkronizálásukat a hálózati mappákkal.",
       L"Offline fájlok titkosítása", L"Az offline fájlok által használt lemezterület kezelése" },
-    { L"nb", L"Frakoblede filer", L"Synkroniser filer mellom datamaskinen og nettverksmapper.",
+    { L"nb", L"Frakoblede filer", L"Lar deg lagre kopier av nettverksfiler på datamaskinen, bruke dem uten tilkobling og synkronisere dem med nettverksmappene.",
       L"Krypter de frakoblede filene", L"Administrer diskplassen som brukes av frakoblede filer" },
-    { L"ro", L"Fișiere offline", L"Sincronizați fișierele între computer și folderele de rețea.",
+    { L"ro", L"Fișiere offline", L"Vă permite să păstrați pe computer copii ale fișierelor din rețea, să le utilizați fără conexiune și să le sincronizați cu folderele de rețea.",
       L"Criptați fișierele offline", L"Gestionați spațiul pe disc utilizat de fișierele offline" },
-    { L"sv", L"Offlinefiler", L"Synkronisera filer mellan datorn och nätverksmappar.",
+    { L"sv", L"Offlinefiler", L"Gör att du kan spara kopior av nätverksfiler på datorn, använda dem utan anslutning och synkronisera dem med nätverksmapparna.",
       L"Kryptera offlinefiler", L"Hantera diskutrymme som används av offlinefiler" },
-    { L"vi", L"Tệp ngoại tuyến", L"Đồng bộ hóa tệp giữa máy tính và các thư mục mạng.",
+    { L"vi", L"Tệp ngoại tuyến", L"Cho phép bạn lưu bản sao các tệp mạng trên máy tính này, sử dụng chúng khi không có kết nối và đồng bộ hóa với các thư mục mạng.",
       L"Mã hóa tệp ngoại tuyến", L"Quản lý dung lượng đĩa được tệp ngoại tuyến sử dụng" },
-    { L"id", L"File Offline", L"Sinkronkan file antara komputer dan folder jaringan.",
+    { L"id", L"File Offline", L"Memungkinkan Anda menyimpan salinan file jaringan di komputer ini, menggunakannya saat tidak tersambung, dan menyinkronkannya dengan folder jaringan.",
       L"Enkripsi file offline", L"Kelola ruang disk yang digunakan oleh file offline" },
-    { L"th", L"ไฟล์ออฟไลน์", L"ซิงค์ไฟล์ระหว่างคอมพิวเตอร์และโฟลเดอร์เครือข่าย",
+    { L"th", L"ไฟล์ออฟไลน์", L"ช่วยให้คุณเก็บสำเนาของไฟล์เครือข่ายไว้ในคอมพิวเตอร์นี้ ใช้งานเมื่อไม่ได้เชื่อมต่อ และซิงค์กับโฟลเดอร์เครือข่าย",
       L"เข้ารหัสไฟล์ออฟไลน์", L"จัดการพื้นที่ดิสก์ที่ไฟล์ออฟไลน์ใช้" },
-    { L"hi", L"ऑफ़लाइन फ़ाइलें", L"कंप्यूटर और नेटवर्क फ़ोल्डरों के बीच फ़ाइलें सिंक करें।",
+    { L"hi", L"ऑफ़लाइन फ़ाइलें", L"आपको इस कंप्यूटर पर नेटवर्क फ़ाइलों की प्रतियाँ रखने, कनेक्शन न होने पर उनका उपयोग करने और उन्हें नेटवर्क फ़ोल्डरों के साथ सिंक करने देता है।",
       L"ऑफ़लाइन फ़ाइलें एन्क्रिप्ट करें", L"ऑफ़लाइन फ़ाइलों द्वारा उपयोग किए जाने वाले डिस्क स्थान को प्रबंधित करें" },
 };
+
+// Bluetooth Devices descriptions, one per language, matched like the Offline
+// Files texts above (pt-PT must stay before pt). English is the first row.
+static const struct { const wchar_t* locale; const wchar_t* infoTip; } kBluetoothTips[] = {
+    { L"en", L"Allows you to add Bluetooth devices, such as keyboards, mice, phones, headsets and speakers, and to manage their connection settings." },
+    { L"it", L"Consente di aggiungere dispositivi Bluetooth, come tastiere, mouse, telefoni, cuffie e altoparlanti, e di gestirne le impostazioni di connessione." },
+    { L"es", L"Permite agregar dispositivos Bluetooth, como teclados, mouse, teléfonos, auriculares y altavoces, y administrar su configuración de conexión." },
+    { L"fr", L"Permet d’ajouter des appareils Bluetooth, tels que des claviers, souris, téléphones, casques et haut-parleurs, et de gérer leurs paramètres de connexion." },
+    { L"de", L"Ermöglicht das Hinzufügen von Bluetooth-Geräten wie Tastaturen, Mäusen, Telefonen, Headsets und Lautsprechern und das Verwalten ihrer Verbindungseinstellungen." },
+    { L"pt-PT", L"Permite adicionar dispositivos Bluetooth, como teclados, ratos, telefones, auscultadores e altifalantes, e gerir as respetivas definições de ligação." },
+    { L"pt", L"Permite adicionar dispositivos Bluetooth, como teclados, mouses, telefones, fones de ouvido e alto-falantes, e gerenciar suas configurações de conexão." },
+    { L"nl", L"Hiermee kunt u Bluetooth-apparaten toevoegen, zoals toetsenborden, muizen, telefoons, headsets en luidsprekers, en hun verbindingsinstellingen beheren." },
+    { L"pl", L"Umożliwia dodawanie urządzeń Bluetooth, takich jak klawiatury, myszy, telefony, słuchawki i głośniki, oraz zarządzanie ustawieniami ich połączeń." },
+    { L"ru", L"Позволяет добавлять устройства Bluetooth, например клавиатуры, мыши, телефоны, гарнитуры и динамики, и управлять параметрами их подключения." },
+    { L"uk", L"Дає змогу додавати пристрої Bluetooth, як-от клавіатури, миші, телефони, гарнітури та динаміки, і керувати параметрами їх підключення." },
+    { L"tr", L"Klavye, fare, telefon, kulaklık ve hoparlör gibi Bluetooth aygıtlarını eklemenizi ve bağlantı ayarlarını yönetmenizi sağlar." },
+    { L"ar", L"يتيح لك إضافة أجهزة Bluetooth، مثل لوحات المفاتيح والماوس والهواتف وسماعات الرأس ومكبرات الصوت، وإدارة إعدادات اتصالها." },
+    { L"he", L"מאפשר להוסיף התקני Bluetooth, כגון מקלדות, עכברים, טלפונים, אוזניות ורמקולים, ולנהל את הגדרות החיבור שלהם." },
+    { L"ja", L"キーボード、マウス、電話、ヘッドセット、スピーカーなどの Bluetooth デバイスを追加し、接続の設定を管理できます。" },
+    { L"ko", L"키보드, 마우스, 전화, 헤드셋, 스피커와 같은 Bluetooth 장치를 추가하고 연결 설정을 관리할 수 있습니다." },
+    { L"zh-CN", L"允许你添加键盘、鼠标、电话、耳机和扬声器等蓝牙设备，并管理它们的连接设置。" },
+    { L"zh-TW", L"可讓您新增鍵盤、滑鼠、電話、耳機和喇叭等藍牙裝置，並管理其連線設定。" },
+    { L"zh-HK", L"可讓您新增鍵盤、滑鼠、電話、耳機和喇叭等藍牙裝置，並管理其連線設定。" },
+    { L"cs", L"Umožňuje přidávat zařízení Bluetooth, například klávesnice, myši, telefony, sluchátka a reproduktory, a spravovat nastavení jejich připojení." },
+    { L"da", L"Gør det muligt at tilføje Bluetooth-enheder, f.eks. tastaturer, mus, telefoner, headset og højttalere, og administrere deres forbindelsesindstillinger." },
+    { L"fi", L"Voit lisätä Bluetooth-laitteita, kuten näppäimistöjä, hiiriä, puhelimia, kuulokkeita ja kaiuttimia, ja hallita niiden yhteysasetuksia." },
+    { L"el", L"Σας επιτρέπει να προσθέτετε συσκευές Bluetooth, όπως πληκτρολόγια, ποντίκια, τηλέφωνα, ακουστικά και ηχεία, και να διαχειρίζεστε τις ρυθμίσεις σύνδεσής τους." },
+    { L"hu", L"Lehetővé teszi Bluetooth-eszközök, például billentyűzetek, egerek, telefonok, fejhallgatók és hangszórók hozzáadását és kapcsolatbeállításaik kezelését." },
+    { L"nb", L"Lar deg legge til Bluetooth-enheter, for eksempel tastaturer, mus, telefoner, hodesett og høyttalere, og administrere tilkoblingsinnstillingene deres." },
+    { L"ro", L"Vă permite să adăugați dispozitive Bluetooth, cum ar fi tastaturi, mouse-uri, telefoane, căști și difuzoare, și să gestionați setările de conectare." },
+    { L"sv", L"Gör att du kan lägga till Bluetooth-enheter, till exempel tangentbord, möss, telefoner, headset och högtalare, och hantera deras anslutningsinställningar." },
+    { L"vi", L"Cho phép bạn thêm các thiết bị Bluetooth, như bàn phím, chuột, điện thoại, tai nghe và loa, cũng như quản lý cài đặt kết nối của chúng." },
+    { L"id", L"Memungkinkan Anda menambahkan perangkat Bluetooth, seperti keyboard, mouse, telepon, headset, dan speaker, serta mengelola pengaturan koneksinya." },
+    { L"th", L"ช่วยให้คุณเพิ่มอุปกรณ์ Bluetooth เช่น แป้นพิมพ์ เมาส์ โทรศัพท์ ชุดหูฟัง และลำโพง รวมถึงจัดการการตั้งค่าการเชื่อมต่อของอุปกรณ์" },
+    { L"hi", L"आपको कीबोर्ड, माउस, फ़ोन, हेडसेट और स्पीकर जैसे Bluetooth डिवाइस जोड़ने और उनकी कनेक्शन सेटिंग्स प्रबंधित करने देता है।" },
+};
+
+static const wchar_t* GetBluetoothInfoTip() {
+    wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = {};
+    if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                         localeName, LOCALE_NAME_MAX_LENGTH, 0)) {
+        for (const auto& candidate : kBluetoothTips) {
+            const size_t length = wcslen(candidate.locale);
+            if (_wcsnicmp(localeName, candidate.locale, length) == 0 &&
+                (localeName[length] == L'\0' || localeName[length] == L'-')) {
+                return candidate.infoTip;
+            }
+        }
+    }
+    return kBluetoothTips[0].infoTip;
+}
 
 // String ids of the applet name and description in cscui.dll's string table.
 static const int kOfflineFilesNameStringId = 45;
@@ -3048,6 +3187,7 @@ void LoadSettings() {
     g_settings.enableIscsiInitiator.store(Wh_GetIntSetting(L"enableIscsiInitiator"));
     g_settings.enableGameControllers.store(Wh_GetIntSetting(L"enableGameControllers"));
     g_settings.enableOfflineFiles.store(Wh_GetIntSetting(L"enableOfflineFiles"));
+    g_settings.enableBluetooth.store(Wh_GetIntSetting(L"enableBluetooth"));
     g_settings.enableHomeGroup.store(Wh_GetIntSetting(L"enableHomeGroup"));
     g_settings.bitLockerMode.store((int)ReadAppletMode(L"bitLockerMode"));
     g_settings.tabletPcMode.store((int)ReadAppletMode(L"tabletPcMode"));
@@ -3239,6 +3379,27 @@ void InitDisplayNames() {
                               nullptr, kLegacyUnhideMonikerCount,
                               L"control.exe joy.cpl"))
             Wh_Log(L"Could not read Game Controllers' name/icon; virtual entry not created");
+    }
+    // Keep the virtual entry: direct enumeration of the real Bluetooth CLSID
+    // was reported not to expose the item on the author's affected builds.
+    // Registration of the real folder alone does not establish that Control
+    // Panel will display it as an applet. Do not replace this with a direct
+    // GetNamespaceClsids entry without verifying visibility and in-place use.
+    if (IsRegisteredClsid(kBluetoothDevicesGuid) &&
+        !IsListedInControlPanelNameSpace(kBluetoothDevicesGuid)) {
+        // Name and icon are copied from the real folder's registration. The
+        // plain English name and bthprops.cpl's first icon are only fallbacks.
+        // The description is the mod's own, longer than Windows' stock one.
+        if (!AddVirtualApplet(kBluetoothVirtualGuid, kBluetoothDevicesGuid, kCategoryHardware,
+                              &g_settings.enableBluetooth,
+                              L"Bluetooth Devices",
+                              L"%SystemRoot%\\System32\\bthprops.cpl,0",
+                              GetBluetoothInfoTip(), nullptr, kLegacyUnhideMonikerCount,
+                              // Open the folder through the Control Panel
+                              // path, so it is shown inside Control Panel.
+                              L"explorer.exe shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::" +
+                                  kBluetoothDevicesGuid))
+            Wh_Log(L"Could not create the Bluetooth Devices virtual entry");
     }
     if (g_offlineFilesDllExists.load()) {
         // Offline Files: no real CLSID exists for the applet, so the entry is
@@ -3730,6 +3891,8 @@ std::vector<std::wstring> GetNamespaceClsids() {
         result.push_back(kGameControllersVirtualGuid);
     if (VirtualAppletPresent(kOfflineFilesVirtualGuid))
         result.push_back(kOfflineFilesVirtualGuid);
+    if (VirtualAppletPresent(kBluetoothVirtualGuid))
+        result.push_back(kBluetoothVirtualGuid);
     return result;
 }
 
@@ -4081,6 +4244,136 @@ LSTATUS WINAPI RegEnumKeyWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cc
         Wh_Log(L"Exception caught, falling back to real API");
         return RegEnumKeyWOriginal(hKey, dwIndex, lpName, cchName);
     }
+}
+
+// Retain the existing in-place navigation, but cancel the intercepted
+// process launch after Navigate2 accepts the request. No placeholder process
+// or thread handles are returned. RAII/catches do not impose a COM timeout.
+namespace BluetoothNavigation {
+template <typename T> class ComOwner {
+    T* value_ = nullptr;
+public:
+    ComOwner() = default;
+    ComOwner(const ComOwner&) = delete;
+    ComOwner& operator=(const ComOwner&) = delete;
+    ~ComOwner() { if (value_) value_->Release(); }
+    T** put() { return &value_; }
+    T* get() const { return value_; }
+    T* operator->() const { return value_; }
+};
+class Apartment {
+    HRESULT result_ = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+public:
+    ~Apartment() { if (SUCCEEDED(result_)) CoUninitialize(); }
+    bool usable() const { return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE; }
+};
+class BstrOwner {
+    BSTR value_;
+public:
+    explicit BstrOwner(const wchar_t* text) : value_(SysAllocString(text)) {}
+    BstrOwner(const BstrOwner&) = delete;
+    BstrOwner& operator=(const BstrOwner&) = delete;
+    ~BstrOwner() { SysFreeString(value_); }
+    BSTR get() const { return value_; }
+};
+static constexpr wchar_t kTarget[] =
+    L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803F59-3A75-4058-995F-4EE5503B023C}";
+// Keep the original substring criterion: Explorer's internal launch may
+// carry extra flags, attributes, or command-line arguments. Do not reject
+// those here merely because they differ from a synthetic test invocation.
+static bool MatchesOriginalCommand(LPCWSTR commandLine) {
+    return commandLine && StrStrIW(commandLine, kTarget + 8); // omit "shell:::"
+}
+static thread_local bool navigating = false;
+struct ReentryGuard {
+    ReentryGuard() { navigating = true; }
+    ~ReentryGuard() { navigating = false; }
+};
+} // namespace BluetoothNavigation
+
+static bool NavigateForegroundExplorer(const wchar_t* target) {
+    using namespace BluetoothNavigation;
+    const HWND foreground = GetForegroundWindow();
+    if (!foreground) { Wh_Log(L"Bluetooth navigation: no foreground window"); return false; }
+    Apartment apartment;
+    ComOwner<IShellWindows> windows;
+    HRESULT hr = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+        IID_IShellWindows, reinterpret_cast<void**>(windows.put()));
+    if (FAILED(hr) || !windows.get()) { Wh_Log(L"Bluetooth navigation: ShellWindows failed hr=0x%08lX", hr); return false; }
+    long count = 0;
+    if (FAILED(windows->get_Count(&count)) || count < 0) return false;
+    for (long i = 0; i < count; ++i) {
+        VARIANT index{};
+        index.vt = VT_I4;
+        index.lVal = i;
+        ComOwner<IDispatch> dispatch;
+        if (windows->Item(index, dispatch.put()) != S_OK || !dispatch.get()) continue;
+        ComOwner<IWebBrowser2> browser;
+        if (FAILED(dispatch->QueryInterface(IID_IWebBrowser2,
+            reinterpret_cast<void**>(browser.put()))) || !browser.get()) continue;
+        SHANDLE_PTR hwnd = 0;
+        if (FAILED(browser->get_HWND(&hwnd)) || reinterpret_cast<HWND>(hwnd) != foreground) continue;
+        BstrOwner text(target);
+        if (!text.get()) return false;
+        VARIANT url{};
+        url.vt = VT_BSTR;
+        url.bstrVal = text.get();
+        VARIANT empty{};
+        hr = browser->Navigate2(&url, &empty, &empty, &empty, &empty);
+        // S_OK means the request was accepted, not that the folder has loaded.
+        Wh_Log(L"Bluetooth navigation: Navigate2 hwnd=%p hr=0x%08lX (accepted is not loaded)", foreground, hr);
+        return SUCCEEDED(hr);
+    }
+    Wh_Log(L"Bluetooth navigation: no matching ShellWindows browser for hwnd=%p count=%ld", foreground, count);
+    return false;
+}
+
+using CreateProcessInternalW_t = BOOL(WINAPI*)(
+    HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL,
+    DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
+CreateProcessInternalW_t CreateProcessInternalWOriginal = nullptr;
+
+BOOL WINAPI CreateProcessInternalWHook(
+    HANDLE token, LPCWSTR application, LPWSTR commandLine,
+    LPSECURITY_ATTRIBUTES processAttributes, LPSECURITY_ATTRIBUTES threadAttributes,
+    BOOL inheritHandles, DWORD flags, LPVOID environment, LPCWSTR directory,
+    LPSTARTUPINFOW startupInfo, LPPROCESS_INFORMATION processInfo, PHANDLE newToken) {
+    using namespace BluetoothNavigation;
+    const DWORD entryError = GetLastError();
+    // Compatibility restoration: use the original command match and accept
+    // the same launch parameters as the author's working implementation.
+    // Only the completion result changes: accepted navigation cancels launch.
+    if (g_settings.enableBluetooth.load() && !navigating && processInfo &&
+        MatchesOriginalCommand(commandLine)) {
+        Wh_Log(L"Bluetooth navigation cancel-r3: intercepted flags=0x%08lX inherit=%d token=%d newToken=%d processAttrs=%d threadAttrs=%d startupCb=%lu",
+            flags, inheritHandles, token != nullptr, newToken != nullptr,
+            processAttributes != nullptr, threadAttributes != nullptr,
+            startupInfo ? startupInfo->cb : 0);
+        try {
+            bool navigated = false;
+            {
+                ReentryGuard guard;
+                navigated = NavigateForegroundExplorer(kTarget);
+            }
+            if (navigated) {
+                // Navigation was accepted; no process was created. Do not
+                // fall through to a native launch or fabricate process data.
+                // Whether Explorer suppresses cancellation UI needs a native test.
+                Wh_Log(L"Bluetooth navigation cancel-r3: accepted in place; cancelling process launch with ERROR_CANCELLED");
+                SetLastError(ERROR_CANCELLED);
+                return FALSE;
+            }
+        } catch (...) {
+            // C++ exceptions only; not an AV/deadlock/COM timeout handler.
+            Wh_Log(L"Bluetooth navigation: C++ exception; preserving native fallback");
+        }
+    }
+    if (MatchesOriginalCommand(commandLine))
+        Wh_Log(L"Bluetooth navigation cancel-r3: native fallback enabled=%d reentry=%d processInfo=%d; separate window possible", g_settings.enableBluetooth.load(), navigating, processInfo != nullptr);
+    SetLastError(entryError);
+    return CreateProcessInternalWOriginal(
+        token, application, commandLine, processAttributes, threadAttributes,
+        inheritHandles, flags, environment, directory, startupInfo, processInfo, newToken);
 }
 
 // This hook only rewrites the two specific shell::: sub-page commands this
@@ -5656,6 +5949,17 @@ BOOL Wh_ModInit() {
             if (!WindhawkUtils::SetFunctionHook((ShellExecuteExW_t)pShellExecuteExW, ShellExecuteExWHook, &ShellExecuteExWOriginal)) {
                 Wh_Log(L"Failed to hook ShellExecuteExW");
             }
+        }
+
+        HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+        void* pCreateProcess = hKernelBase
+            ? (void*)GetProcAddress(hKernelBase, "CreateProcessInternalW")
+            : nullptr;
+        if (!pCreateProcess ||
+            !WindhawkUtils::SetFunctionHook((CreateProcessInternalW_t)pCreateProcess,
+                                            CreateProcessInternalWHook,
+                                            &CreateProcessInternalWOriginal)) {
+            Wh_Log(L"Failed to hook CreateProcessInternalW");
         }
 
         // The ranking function is optional because whether it exists at all is

@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.8
+// @version         1.9.4
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -215,7 +215,6 @@ slowed down, and only while a thumbnail is actually visible.
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Core.h>
-#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
@@ -447,29 +446,108 @@ HWND GetWindowFromThumbnail(IUnknown* thumbnail) {
 // Taskbar.View.dll: thumbnail view -> view model -> WindowsUdk thumbnail
 // ===========================================================================
 
-using TryGetItemFromContainer_TaskItemThumbnailViewModel_t =
-    void*(WINAPI*)(void** output, UIElement* container);
-TryGetItemFromContainer_TaskItemThumbnailViewModel_t
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original;
-
 using TaskItemThumbnailViewModel_get_TaskItemThumbnail_t =
     int(WINAPI*)(void* pThis, void** taskItemThumbnail);
 TaskItemThumbnailViewModel_get_TaskItemThumbnail_t
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original;
 
-HWND GetWindowFromThumbnailView(UIElement element) {
-    if (!TryGetItemFromContainer_TaskItemThumbnailViewModel_Original ||
-        !TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
+// The view model of a thumbnail view is never looked up through the list of
+// thumbnails (TryGetItemFromContainer): while windows close, the list can be
+// out of sync with its views, and querying it throws an MSVC exception inside
+// Taskbar.View.dll that the mod can't catch. Instead, the view model is read
+// from the view itself, with ABI calls only (errors are HRESULTs):
+//
+//   view --ITaskItemThumbnailView::get_ThumbnailSource--> view model
+//        --ITaskItemThumbnailViewModel::get_TaskItemThumbnail--> thumbnail
+//
+// The IIDs and the vtables of the implementations come from the symbols of
+// Taskbar.View.dll. An interface is used only if its vtable is exactly the
+// implementation's one, so each getter is always called with the right
+// "this".
+
+using TaskItemThumbnailView_get_ThumbnailSource_t =
+    int(WINAPI*)(void* pThis, void** thumbnailSource);
+TaskItemThumbnailView_get_ThumbnailSource_t
+    TaskItemThumbnailView_get_ThumbnailSource_Original;
+
+GUID* g_viewIid;
+void* g_viewVftable;
+GUID* g_viewModelIid;
+void* g_viewModelVftable;
+
+// Fallback when the guid_v symbol isn't in the symbols (the constant can be
+// inlined): the same IID, as used by "Taskbar Active Window Highlight". It's
+// safe to use because of the exact vtable check.
+constexpr GUID kViewModelIidFallback = {
+    0xA5D30F97, 0x5BC4, 0x58AE, {0xB4, 0x48, 0xB1, 0x54, 0x8A, 0x1A, 0x92, 0x9D}};
+
+// The interface of the object, only if it's backed by the expected vtable.
+winrt::com_ptr<IUnknown> QueryExactInterface(IUnknown* object,
+                                             const GUID& iid,
+                                             void* vftable) {
+    winrt::com_ptr<IUnknown> result;
+    if (!object || !vftable) {
+        return result;
+    }
+    object->QueryInterface(iid, result.put_void());
+    if (result && *(void**)result.get() != vftable) {
+        result = nullptr;
+    }
+    return result;
+}
+
+// The view model of a thumbnail view (as IUnknown), or nullptr.
+winrt::com_ptr<IUnknown> GetThumbnailViewModel(FrameworkElement const& element) {
+    // Preferred: the view's ThumbnailSource property.
+    if (TaskItemThumbnailView_get_ThumbnailSource_Original && g_viewIid &&
+        g_viewVftable) {
+        auto view = QueryExactInterface((IUnknown*)winrt::get_abi(element),
+                                        *g_viewIid, g_viewVftable);
+        if (!view) {
+            return nullptr;
+        }
+        winrt::com_ptr<IUnknown> source;
+        TaskItemThumbnailView_get_ThumbnailSource_Original(view.get(),
+                                                           source.put_void());
+        return source;
+    }
+
+    // Fallback (builds without that property): the DataContext.
+    auto dataContext = element.DataContext();
+    winrt::com_ptr<IUnknown> result;
+    if (dataContext) {
+        result.copy_from((IUnknown*)winrt::get_abi(dataContext));
+    }
+    return result;
+}
+
+HWND GetWindowFromThumbnailView(FrameworkElement const& element) {
+    if (!TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original ||
+        !g_viewModelVftable) {
         return nullptr;
     }
 
-    winrt::com_ptr<IUnknown> viewModel;
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original(
-        viewModel.put_void(), &element);
+    auto source = GetThumbnailViewModel(element);
+    auto viewModel = QueryExactInterface(
+        source.get(), g_viewModelIid ? *g_viewModelIid : kViewModelIidFallback,
+        g_viewModelVftable);
+
+    // Diagnostics, once.
+    static std::atomic<bool> logged;
+    if (!logged.exchange(true)) {
+        Wh_Log(L"Thumbnail view model: source=%d, interface=%d (via %s)",
+               !!source, !!viewModel,
+               TaskItemThumbnailView_get_ThumbnailSource_Original &&
+                       g_viewIid && g_viewVftable
+                   ? L"ThumbnailSource"
+                   : L"DataContext");
+    }
+
     if (!viewModel) {
         return nullptr;
     }
 
+    // An ABI call: errors come back as an HRESULT, never as an exception.
     winrt::com_ptr<IUnknown> thumbnail;
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original(
         viewModel.get(), thumbnail.put_void());
@@ -1209,9 +1287,12 @@ void OpenProcessManager(HWND hWnd, const Settings& settings) {
     LaunchProgram(L"taskmgr.exe", L"");
 }
 
+void RefreshAccentColor();
+
 void StatsThreadProc() {
 
     ULONGLONG lastDiagnosticsTick = 0;
+    ULONGLONG lastAccentTick = GetTickCount64();
 
     std::unique_lock<std::mutex> lock(g_statsMutex);
     while (!g_statsStop) {
@@ -1258,6 +1339,11 @@ void StatsThreadProc() {
             } catch (...) {
                 results.push_back({hWnd, std::wstring()});
             }
+        }
+
+        if (now - lastAccentTick >= 2000) {
+            RefreshAccentColor();
+            lastAccentTick = now;
         }
 
         if (now - lastDiagnosticsTick >= 60000) {
@@ -1322,44 +1408,58 @@ void StopStatsThread() {
 }
 
 // ===========================================================================
-// Windows accent color (with change notifications)
+// Windows accent color
 // ===========================================================================
 
-std::mutex g_uiSettingsMutex;
-[[clang::no_destroy]] winrt::Windows::UI::ViewManagement::UISettings
-    g_uiSettings{nullptr};
-winrt::event_token g_colorValuesChangedToken{};
+// Read from the registry on the stats thread, never on a taskbar UI thread:
+// UISettings can block for seconds (e.g. while the system resumes from
+// sleep), and a blocked taskbar thread freezes File Explorer and the desktop.
+// Packed as 0xAARRGGBB; 0 means not read yet.
+std::atomic<uint32_t> g_accentColor{0};
 
-std::optional<Color> GetAccentColor() {
-    try {
-        std::lock_guard<std::mutex> lock(g_uiSettingsMutex);
-        if (!g_uiSettings) {
-            g_uiSettings = winrt::Windows::UI::ViewManagement::UISettings();
-            g_colorValuesChangedToken =
-                g_uiSettings.ColorValuesChanged([](auto&&, auto&&) {
-                    // Any thread: the views re-apply their style on the next
-                    // tick.
-                    g_styleGeneration++;
-                });
-        }
-        return g_uiSettings.GetColorValue(
-            winrt::Windows::UI::ViewManagement::UIColorType::Accent);
-    } catch (...) {
-        HRESULT hr = winrt::to_hresult();
-        Wh_Log(L"Couldn't get the accent color: %08X", hr);
+uint32_t ReadAccentColorFromRegistry() {
+    // AccentPalette: 8 RGBA entries, the 4th is the accent color itself.
+    BYTE palette[32];
+    DWORD size = sizeof(palette);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                     L"Explorer\\Accent",
+                     L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette,
+                     &size) == ERROR_SUCCESS &&
+        size >= 16) {
+        return 0xFF000000 | (palette[12] << 16) | (palette[13] << 8) |
+               palette[14];
     }
-    return std::nullopt;
+
+    // Fallback: DWM's accent color, 0xAABBGGRR.
+    DWORD value = 0;
+    size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM",
+                     L"AccentColor", RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) == ERROR_SUCCESS) {
+        return 0xFF000000 | ((value & 0xFF) << 16) | (value & 0xFF00) |
+               ((value >> 16) & 0xFF);
+    }
+
+    return 0xFF0078D4;  // Windows' default blue.
 }
 
-void ReleaseAccentColorWatcher() {
-    std::lock_guard<std::mutex> lock(g_uiSettingsMutex);
-    if (g_uiSettings) {
-        try {
-            g_uiSettings.ColorValuesChanged(g_colorValuesChangedToken);
-        } catch (...) {
-        }
-        g_uiSettings = nullptr;
+// Stats thread (and Wh_ModInit). Restyles the views only if it changed.
+void RefreshAccentColor() {
+    uint32_t color = ReadAccentColorFromRegistry();
+    if (g_accentColor.exchange(color) != color) {
+        g_styleGeneration++;
     }
+}
+
+// UI threads: only the cached value, no system call.
+std::optional<Color> GetAccentColor() {
+    uint32_t color = g_accentColor;
+    if (!color) {
+        return std::nullopt;
+    }
+    return Color{0xFF, (uint8_t)(color >> 16), (uint8_t)(color >> 8),
+                 (uint8_t)color};
 }
 
 // ===========================================================================
@@ -1406,10 +1506,17 @@ struct ViewState {
     int timerInterval = 0;
     int styleGeneration = 0;
     bool fastPolling = false;  // Waiting for the first result.
+    // The view can be reused for another window (e.g. with the thumbnail
+    // animations of newer Windows builds): watch for a while after a change.
+    HWND lastWindow = nullptr;
+    ULONGLONG watchUntilTick = 0;
+    bool wasShown = false;
     double widenedMinWidth = 0;  // MinWidth set on the thumbnail, if any.
 
     winrt::event_token loadedToken{};
     winrt::event_token unloadedToken{};
+    winrt::event_token dataContextChangedToken{};
+    winrt::event_token layoutUpdatedToken{};
     winrt::event_token tickToken{};
     winrt::event_token tappedToken{};
     winrt::event_token pointerPressedToken{};
@@ -1454,24 +1561,30 @@ Controls::Grid FindRootGrid(FrameworkElement element) {
 
 // True if the element is actually on screen (not collapsed, not in a hidden
 // flyout).
+// Never throws: the view may be in the middle of being torn down (e.g. when
+// windows close), and some XAML calls then fail.
 bool IsElementShown(FrameworkElement const& element) {
-    if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
-        element.ActualHeight() <= 0) {
+    try {
+        if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
+            element.ActualHeight() <= 0) {
+            return false;
+        }
+
+        DependencyObject current = element;
+        for (int i = 0; i < 64 && current; i++) {
+            if (auto uiElement = current.try_as<UIElement>()) {
+                if (uiElement.Visibility() == Visibility::Collapsed ||
+                    uiElement.Opacity() <= 0) {
+                    return false;
+                }
+            }
+            current = Media::VisualTreeHelper::GetParent(current);
+        }
+
+        return true;
+    } catch (...) {
         return false;
     }
-
-    DependencyObject current = element;
-    for (int i = 0; i < 64 && current; i++) {
-        if (auto uiElement = current.try_as<UIElement>()) {
-            if (uiElement.Visibility() == Visibility::Collapsed ||
-                uiElement.Opacity() <= 0) {
-                return false;
-            }
-        }
-        current = Media::VisualTreeHelper::GetParent(current);
-    }
-
-    return true;
 }
 
 void ApplyStyle(ViewState& state, const Settings& settings) {
@@ -2080,11 +2193,11 @@ bool InjectStats(ViewState& state) {
         });
     state.tappedToken = border.Tapped(
         [weakElement](auto&&, Input::TappedRoutedEventArgs const& args) {
-            args.Handled(true);
-            if (g_unloading) {
-                return;
-            }
             try {
+                args.Handled(true);
+                if (g_unloading) {
+                    return;
+                }
                 if (auto element = weakElement.get()) {
                     if (HWND hWnd = GetWindowFromThumbnailView(element)) {
                         RequestLaunch(hWnd);
@@ -2188,8 +2301,12 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
 
     // Until the first result arrives, poll quickly so that the line shows up
-    // together with the thumbnail.
+    // together with the thumbnail. Right after the thumbnail changed (shown,
+    // or reused for another window), check often too.
+    ULONGLONG nowTick = GetTickCount64();
+    bool watching = nowTick < state->watchUntilTick;
     int interval = state->fastPolling ? 30
+                   : watching         ? 50
                                       : std::max(settings->updateInterval, 250);
     if (state->timer && state->timerInterval != interval) {
         state->timer.Interval(std::chrono::milliseconds(interval));
@@ -2198,10 +2315,28 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
 
     // Hidden thumbnail: nothing to compute.
     if (!IsElementShown(element)) {
+        // Shown again later (possibly for another window): react at once.
+        state->lastWindow = nullptr;
+        state->wasShown = false;
+        // Waiting for a result only matters while shown: the LayoutUpdated
+        // handler reacts when the view becomes visible again.
+        state->fastPolling = false;
         return;
     }
+    state->wasShown = true;
 
     HWND hWnd = GetWindowFromThumbnailView(element);
+    if (hWnd != state->lastWindow) {
+        // New window for this view: don't keep showing the previous app's
+        // values, and watch closely until the new ones arrive.
+        state->lastWindow = hWnd;
+        state->watchUntilTick = nowTick + 2000;
+        if (state->timer && state->timerInterval != 30) {
+            state->timer.Interval(std::chrono::milliseconds(30));
+            state->timerInterval = 30;
+        }
+    }
+
     std::optional<std::wstring> text;
     if (hWnd) {
         text = RequestStats(hWnd);
@@ -2221,7 +2356,11 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
 
     if (!text) {
-        return;  // Not computed yet: keep what is shown.
+        // Not computed yet. Hide the line if it still shows another window.
+        if (nowTick < state->watchUntilTick) {
+            state->border.Visibility(Visibility::Collapsed);
+        }
+        return;
     }
 
     state->textBlock.Text(*text);
@@ -2229,6 +2368,15 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
                                            : Visibility::Visible);
 
     UpdateThumbnailWidth(*state, element, *settings);
+}
+
+// Makes the next tick come almost at once (it's the timer that updates the
+// view, outside of any XAML event in progress).
+void ScheduleQuickUpdate(ViewState& state) {
+    if (state.timer && state.timerInterval != 30) {
+        state.timer.Interval(std::chrono::milliseconds(30));
+        state.timerInterval = 30;
+    }
 }
 
 void StartTimer(const std::shared_ptr<ViewState>& state) {
@@ -2241,30 +2389,34 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
         std::weak_ptr<ViewState> weakState = state;
         state->tickToken =
             timer.Tick([weakState](auto const& sender, auto&&) {
-                auto s = weakState.lock();
-                if (!s || !s->element.get() || g_unloading) {
-                    // The view is gone: a running timer would keep calling
-                    // into this mod forever, stop it.
-                    if (s) {
-                        ReleaseTimer(*s);
-                    } else if (auto timer =
-                                   sender.template try_as<DispatcherTimer>()) {
-                        timer.Stop();
-                    }
-                    return;
-                }
-
+                // Errors of the mod's own XAML calls are logged, not propagated.
                 try {
+                    auto s = weakState.lock();
+                    if (!s || !s->element.get() || g_unloading) {
+                        // The view is gone: a running timer would keep
+                        // calling into this mod forever, stop it.
+                        if (s) {
+                            ReleaseTimer(*s);
+                        } else if (auto timer = sender.template try_as<
+                                                DispatcherTimer>()) {
+                            timer.Stop();
+                        }
+                        return;
+                    }
+
                     UpdateView(s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
-                    Wh_Log(L"UpdateView error %08X", hr);
+                    Wh_Log(L"Tick error %08X", hr);
                 }
             });
         state->timer = timer;
     }
 
-    UpdateView(state);
+    // The first update is done by the timer, right after the XAML event in
+    // progress (Loaded, template applied): Taskbar.View.dll is only queried
+    // from the timer, never in the middle of a XAML change.
+    ScheduleQuickUpdate(*state);
 
     if (!state->timerRunning) {
         state->timer.Start();
@@ -2434,12 +2586,60 @@ void SetupThumbnailView(FrameworkElement element) {
                 Wh_Log(L"Loaded error %08X", hr);
             }
         });
+        // The view gets another window to show: update right away instead of
+        // at the next tick.
+        state->dataContextChangedToken =
+            element.DataContextChanged([weakState](auto&&, auto&&) {
+                try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading) {
+                        return;
+                    }
+                    s->lastWindow = nullptr;
+                    s->watchUntilTick = GetTickCount64() + 2000;
+                    // Update at the next tick, after XAML has finished the
+                    // change: Taskbar.View.dll can throw (an MSVC exception
+                    // the mod can't catch) if queried in the middle of it.
+                    ScheduleQuickUpdate(*s);
+                } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"DataContextChanged error %08X", hr);
+                }
+            });
+        // A hidden view becoming visible (e.g. at the end of a thumbnail
+        // animation) causes a layout pass: update right away instead of at
+        // the next tick. Cheap while shown: only checked while hidden.
+        state->layoutUpdatedToken =
+            element.LayoutUpdated([weakState](auto&&, auto&&) {
+                // Errors of the mod's own XAML calls are logged, not propagated.
+                try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading || s->wasShown || !s->timerRunning) {
+                        return;
+                    }
+                    auto element = s->element.get();
+                    if (!element || !IsElementShown(element)) {
+                        return;
+                    }
+                    // Not synchronously, for the same reason as in
+                    // DataContextChanged: let the layout pass finish first.
+                    ScheduleQuickUpdate(*s);
+                } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"LayoutUpdated error %08X", hr);
+                }
+            });
         state->unloadedToken = element.Unloaded([weakState](auto&&, auto&&) {
             // Release (not just stop) the timer: a stopped timer never ticks,
             // so it could never notice that the view was destroyed. It's
             // created again on the next Loaded event.
-            if (auto s = weakState.lock()) {
-                ReleaseTimer(*s);
+            try {
+                if (auto s = weakState.lock()) {
+                    ReleaseTimer(*s);
+                }
+            } catch (...) {
+                HRESULT hr = winrt::to_hresult();
+                Wh_Log(L"Unloaded error %08X", hr);
             }
         });
     }
@@ -2463,9 +2663,17 @@ void CleanupViewState(const std::shared_ptr<ViewState>& state) {
         if (state->unloadedToken) {
             element.Unloaded(state->unloadedToken);
         }
+        if (state->dataContextChangedToken) {
+            element.DataContextChanged(state->dataContextChangedToken);
+        }
+        if (state->layoutUpdatedToken) {
+            element.LayoutUpdated(state->layoutUpdatedToken);
+        }
     }
     state->loadedToken = {};
     state->unloadedToken = {};
+    state->dataContextChangedToken = {};
+    state->layoutUpdatedToken = {};
 
     RemoveInjected(*state);
 }
@@ -2569,12 +2777,38 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskItemThumbnailView_OnApplyTemplate_Hook,
         },
         {
-            {LR"(struct winrt::Taskbar::TaskItemThumbnailViewModel __cdecl TryGetItemFromContainer<struct winrt::Taskbar::TaskItemThumbnailViewModel>(struct winrt::Windows::UI::Xaml::UIElement const &))"},
-            &TryGetItemFromContainer_TaskItemThumbnailViewModel_Original,
-        },
-        {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::get_TaskItemThumbnail(void * *))"},
             &TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailView,struct winrt::Taskbar::ITaskItemThumbnailView>::get_ThumbnailSource(void * *))"},
+            &TaskItemThumbnailView_get_ThumbnailSource_Original,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::Taskbar::ITaskItemThumbnailView>)"},
+            &g_viewIid,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailView,struct winrt::Taskbar::ITaskItemThumbnailView>::`vftable')"},
+            &g_viewVftable,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::Taskbar::ITaskItemThumbnailViewModel>)"},
+            &g_viewModelIid,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::`vftable')"},
+            &g_viewModelVftable,
+            nullptr,
+            true,
         },
     };
 
@@ -2582,6 +2816,20 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
                                     ARRAYSIZE(symbolHooks))) {
         Wh_Log(L"HookSymbols (Taskbar.View.dll) failed");
         return false;
+    }
+
+    if (!g_viewModelIid || !g_viewModelVftable) {
+        // Without the vtable the window of a thumbnail can't be found safely:
+        // the line is not shown. A missing IID uses the fallback.
+        Wh_Log(L"Thumbnail view model symbols: IID=%d, vtable=%d",
+               !!g_viewModelIid, !!g_viewModelVftable);
+    }
+    if (!TaskItemThumbnailView_get_ThumbnailSource_Original || !g_viewIid ||
+        !g_viewVftable) {
+        Wh_Log(L"Thumbnail view symbols: get_ThumbnailSource=%d, IID=%d, "
+               L"vtable=%d (using the DataContext instead)",
+               !!TaskItemThumbnailView_get_ThumbnailSource_Original,
+               !!g_viewIid, !!g_viewVftable);
     }
 
     return true;
@@ -2753,6 +3001,7 @@ BOOL Wh_ModInit() {
     Wh_Log(L">");
 
     LoadSettings();
+    RefreshAccentColor();
 
     if (!HookTaskbarDllSymbols()) {
         return FALSE;
@@ -2804,7 +3053,6 @@ void Wh_ModUninit() {
     g_unloading = true;
 
     StopStatsThread();
-    ReleaseAccentColorWatcher();
 
     {
         std::lock_guard<std::mutex> lock(g_mappingMutex);

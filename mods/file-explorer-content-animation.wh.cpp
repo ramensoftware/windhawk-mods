@@ -6,9 +6,9 @@
 // @description     Smooth WinUI-like page transition animations for the File Explorer content area.
 // @description:pt  Animações suaves de transição de página inspiradas no WinUI para a área de conteúdo do Explorador de Arquivos.
 // @description:es  Animaciones suaves de transición de página inspiradas en WinUI para el área de contenido del Explorador de Archivos.
-// @version         1.0.3
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.5
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -lcomctl32 -ld3d11 -ldxgi
@@ -18,7 +18,7 @@
 // ==WindhawkModReadme==
 /*
 
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
 
 ---
 
@@ -26,19 +26,14 @@
 
 A smooth, WinUI-inspired page transition system for the File Explorer content area on Windows 11.
 
-### What's new in 1.0.3
-
-- **Text stays visible during animations** - In light mode, text could vanish or turn into faint white artifacts until the animation ended; a mod that replaces the text renderer could hide this. Text now stays visible in light and dark mode, with neutral smoothing close in weight to ClearType until the animation ends.
-- **The column header stays in place** - Only the scrollable area moves now, so the header no longer turns opaque or changes color during the animation with translucent backgrounds.
-- **Scrolling during an animation** - The content is handed back under a copy that follows the scroll, so it no longer flashes empty, also with smooth scrolling mods.
-- **New Styler text compatibility option** - Optional even with the Windows 11 File Explorer Styler active: only turn it on if you notice a difference in the text after the animation ends.
-
 ### Features
 
 - Smooth slide animation with refined easing
 - Context-aware page transitions (back, forward, entrance)
 - Optional fade: GPU-accelerated DirectComposition overlay, compatible with Mica and Acrylic
 - Optional staggered item reveal with the WinUI AddDelete curves
+- Expanding and collapsing groups uses the Windows theme duration and easing instead of Explorer's linear motion (x64 only)
+- Refreshing, sorting or grouping the folder and changing the icon size or the view mode use the Windows theme's content transition
 - Per-window first open delay (optional)
 - Navigation delay to hide the "Working on it..." message
 - Zero flicker / no black flashes
@@ -46,7 +41,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Waits for the first files in slow folders before moving
 - Clicking or pressing a key during an animation finishes it quickly
 - Compatible with the Translucent Windows mod
-- Requires symbol resolution on explorerframe.dll, dui70.dll and duser.dll, plus windows.storage.dll for deletions (handled automatically by Windhawk)
+- Requires symbol resolution on explorerframe.dll, dui70.dll and duser.dll, plus windows.storage.dll for added and deleted files (handled automatically by Windhawk)
 
 ### Settings
 
@@ -54,9 +49,9 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - **Slide Distance** - Controls how far the content moves before settling.
 - **Fade** - GPU-accelerated fade overlay showing the previous folder content. Compatible with Mica/Acrylic backdrop mods.
 - **Motion animations** - Moves DirectUI folder content and items through native composition. Enabled by default. If symbol errors appear after a Windows update, turn it off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when enabled.
-- **Staggered item reveal** - Uses native composition for WinUI AddDelete scale and opacity keyframes, with automatic DirectUI fallback when unavailable. Supported Shell builds also animate actual item removals with a short composition exit. Other items remain visually still until Explorer's final layout is revealed, without a reflow animation. Does not change native layout or XAML views. Requires Motion animations. Disabled by default.
+- **Staggered item reveal** - Uses native composition for WinUI AddDelete scale and opacity keyframes, with automatic DirectUI fallback when unavailable. Supported Shell builds also animate files added to the open folder, with the wait, scale and opacity of the Windows theme, and actual item removals with a short composition exit. The other items and the group headers then slide to their new places. Does not change native layout or XAML views. Requires Motion animations. Disabled by default.
 - **Reverse Direction** - Slide down instead of up. Does not apply to property pages or horizontal transitions.
-- **Page Transitions** - Smart detection of back/forward navigation with distinct animations.
+- **Page Transitions** - Smart detection of back/forward navigation with distinct animations. The previous folder slides out before the new one slides in; the slide needs Motion animations.
 - **Animate Nav Pane** - Slide the navigation tree in from the left.
 - **Styler text compatibility** - During the animation, draws the text with the same curve as the entire-window translucent effect of the Windows 11 File Explorer Styler mod (curve from Styler 1.7.2). Optional even with the Styler active: only turn it on if you notice a difference in the text after the animation ends.
 - **Animate Property Pages** - Animates tab switching in Properties and Folder Options windows.
@@ -77,19 +72,14 @@ observed on stable Windows 11 builds; it appears to be resolved in recent Inside
 
 Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador de Arquivos no Windows 11.
 
-### Novidades na 1.0.3
-
-- **O texto continua visivel durante as animacoes** - No modo claro, o texto podia sumir ou virar artefatos brancos fracos ate o fim da animacao; um mod que troca o renderizador de texto podia esconder isso. Agora o texto continua visivel nos modos claro e escuro, com suavizacao neutra de peso proximo ao ClearType ate o fim da animacao.
-- **O cabecalho de colunas fica parado** - Agora so a area rolavel se move, entao o cabecalho nao fica mais opaco nem muda de cor durante a animacao com fundos translucidos.
-- **Rolagem durante a animacao** - O conteudo e devolvido sob uma copia que acompanha a rolagem, e nao pisca mais vazio, inclusive com mods de rolagem suave.
-- **Nova opcao de compatibilidade com o texto do Styler** - Opcional mesmo com o Windows 11 File Explorer Styler ativo: so precisa ser ativada se voce notar diferenca no texto apos o fim da animacao.
-
 ### Recursos
 
 - Animacao suave com easing refinado
 - Transicoes de pagina contextuais (voltar, avancar, entrada)
 - Fade opcional: overlay DirectComposition acelerado por GPU, compativel com Mica e Acrilico
 - Revelacao escalonada opcional dos itens com as curvas AddDelete do WinUI
+- Abrir e fechar grupos usa a duracao e a curva do tema do Windows no lugar do movimento linear do Explorer (somente x64)
+- Atualizar, classificar ou agrupar a pasta e trocar o tamanho dos icones ou o modo de exibicao usam a transicao de conteudo do tema do Windows
 - Delay opcional na primeira abertura
 - Delay de navegacao para esconder o "Trabalhando nisso..."
 - Sem flicker / sem flashes pretos
@@ -97,7 +87,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Espera os primeiros arquivos em pastas lentas antes de se mover
 - Clicar ou pressionar uma tecla durante a animacao a conclui rapido
 - Compativel com o mod Translucent Windows
-- Requer resolucao de simbolos no explorerframe.dll, dui70.dll e duser.dll, e tambem windows.storage.dll para as exclusoes (feito automaticamente pelo Windhawk)
+- Requer resolucao de simbolos no explorerframe.dll, dui70.dll e duser.dll, e tambem windows.storage.dll para arquivos adicionados e excluidos (feito automaticamente pelo Windhawk)
 
 ### Configuracoes
 
@@ -105,9 +95,9 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - **Distancia do Slide** - Define o deslocamento inicial.
 - **Fade** - Overlay de fade GPU mostrando o conteudo da pasta anterior. Compativel com mods de backdrop Mica/Acrilico.
 - **Animacoes de movimento** - Move o conteudo e os itens das pastas DirectUI pela composicao nativa. Ativado por padrao. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado.
-- **Revelacao escalonada dos itens** - Usa composicao nativa para os keyframes de escala e opacidade AddDelete do WinUI, com fallback DirectUI automatico quando indisponivel. Builds Shell suportadas tambem animam a remocao real dos itens com uma saida curta em composicao. Os demais ficam visualmente parados ate revelar o layout final do Explorer, sem animacao de reorganizacao. Nao altera o layout nativo nem views XAML. Requer Animacoes de movimento. Desativado por padrao.
+- **Revelacao escalonada dos itens** - Usa composicao nativa para os keyframes de escala e opacidade AddDelete do WinUI, com fallback DirectUI automatico quando indisponivel. Builds Shell suportadas tambem animam os arquivos adicionados a pasta aberta, com a espera, a escala e a opacidade do tema do Windows, e a remocao real dos itens com uma saida curta em composicao. Os demais itens e os cabecalhos de grupo deslizam entao ate os novos lugares. Nao altera o layout nativo nem views XAML. Requer Animacoes de movimento. Desativado por padrao.
 - **Direcao Reversa** - Faz o conteudo descer ao inves de subir. Nao se aplica a paginas de Propriedades nem a transicoes horizontais.
-- **Transicoes de Pagina** - Deteccao inteligente de navegacao voltar/avancar com animacoes distintas.
+- **Transicoes de Pagina** - Deteccao inteligente de navegacao voltar/avancar com animacoes distintas. A pasta anterior sai deslizando antes de a nova entrar; o deslize precisa das Animacoes de movimento.
 - **Animar Painel de Navegacao** - Desliza a arvore de navegacao da esquerda.
 - **Compatibilidade com o texto do Styler** - Durante a animacao, desenha o texto com a mesma curva do efeito translucido de janela inteira do mod Windows 11 File Explorer Styler (curva do Styler 1.7.2). Opcional mesmo com o Styler ativo: so precisa ser ativada se voce notar diferenca no texto apos o fim da animacao.
 - **Animar Paginas de Propriedades** - Anima a troca de abas em Propriedades e Opcoes de Pasta.
@@ -129,19 +119,14 @@ builds recentes do canal Insider/Beta.
 
 Una animacion suave de transicion de pagina inspirada en WinUI para el Explorador de Archivos en Windows 11.
 
-### Novedades en 1.0.3
-
-- **El texto sigue visible durante las animaciones** - En modo claro, el texto podia desaparecer o convertirse en artefactos blancos tenues hasta el final de la animacion; un mod que cambia el renderizador de texto podia ocultarlo. Ahora el texto sigue visible en modo claro y oscuro, con suavizado neutro de peso cercano a ClearType hasta el final de la animacion.
-- **El encabezado de columnas se queda quieto** - Ahora solo se mueve el area desplazable, asi que el encabezado ya no se vuelve opaco ni cambia de color durante la animacion con fondos translucidos.
-- **Desplazamiento durante la animacion** - El contenido se devuelve bajo una copia que sigue el desplazamiento, y ya no parpadea vacio, tambien con mods de desplazamiento suave.
-- **Nueva opcion de compatibilidad con el texto del Styler** - Opcional incluso con el Windows 11 File Explorer Styler activo: solo hace falta activarla si notas una diferencia en el texto despues de que termine la animacion.
-
 ### Caracteristicas
 
 - Animacion suave con easing refinado
 - Transiciones de pagina contextuales (atras, adelante, entrada)
 - Fundido opcional: overlay DirectComposition acelerado por GPU, compatible con Mica y Acrilico
 - Aparicion escalonada opcional de elementos con las curvas AddDelete de WinUI
+- Expandir y contraer grupos usa la duracion y la curva del tema de Windows en lugar del movimiento lineal del Explorador (solo x64)
+- Actualizar, ordenar o agrupar la carpeta y cambiar el tamano de los iconos o el modo de vista usan la transicion de contenido del tema de Windows
 - Retraso opcional en la primera apertura
 - Retraso de navegacion para ocultar el texto de carga
 - Sin parpadeo / sin destellos negros
@@ -149,7 +134,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Espera a los primeros archivos en carpetas lentas antes de moverse
 - Hacer clic o pulsar una tecla durante la animacion la termina rapido
 - Compatible con el mod Translucent Windows
-- Requiere resolucion de simbolos en explorerframe.dll, dui70.dll y duser.dll, y tambien windows.storage.dll para las eliminaciones (manejado automaticamente por Windhawk)
+- Requiere resolucion de simbolos en explorerframe.dll, dui70.dll y duser.dll, y tambien windows.storage.dll para archivos agregados y eliminados (manejado automaticamente por Windhawk)
 
 ### Configuracion
 
@@ -157,9 +142,9 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - **Distancia del Deslizamiento** - Define el desplazamiento inicial.
 - **Fundido** - Overlay de fundido GPU mostrando el contenido de la carpeta anterior. Compatible con mods de backdrop Mica/Acrilico.
 - **Animaciones de movimiento** - Mueve el contenido y los elementos de las carpetas DirectUI mediante composicion nativa. Activado por defecto. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado.
-- **Aparicion escalonada de elementos** - Usa composicion nativa para los keyframes de escala y opacidad AddDelete de WinUI, con alternativa DirectUI automatica cuando no esta disponible. Las versiones Shell compatibles tambien animan las eliminaciones reales con una salida corta en composicion. Los demas permanecen visualmente quietos hasta revelar la distribucion final del Explorador, sin animacion de reorganizacion. No cambia la distribucion nativa ni las vistas XAML. Requiere Animaciones de movimiento. Desactivado por defecto.
+- **Aparicion escalonada de elementos** - Usa composicion nativa para los keyframes de escala y opacidad AddDelete de WinUI, con alternativa DirectUI automatica cuando no esta disponible. Las versiones Shell compatibles tambien animan los archivos agregados a la carpeta abierta, con la espera, la escala y la opacidad del tema de Windows, y las eliminaciones reales con una salida corta en composicion. Los demas elementos y los encabezados de grupo se deslizan entonces hasta sus nuevos lugares. No cambia la distribucion nativa ni las vistas XAML. Requiere Animaciones de movimiento. Desactivado por defecto.
 - **Direccion Inversa** - Desliza hacia abajo en lugar de hacia arriba. No se aplica a paginas de Propiedades ni a transiciones horizontales.
-- **Transiciones de Pagina** - Deteccion inteligente de navegacion atras/adelante con animaciones distintas.
+- **Transiciones de Pagina** - Deteccion inteligente de navegacion atras/adelante con animaciones distintas. La carpeta anterior sale deslizandose antes de que entre la nueva; el deslizamiento necesita Animaciones de movimiento.
 - **Animar Panel de Navegacion** - Desliza el arbol desde la izquierda.
 - **Compatibilidad con el texto del Styler** - Durante la animacion, dibuja el texto con la misma curva del efecto translucido de ventana completa del mod Windows 11 File Explorer Styler (curva del Styler 1.7.2). Opcional incluso con el Styler activo: solo hace falta activarla si notas una diferencia en el texto despues de que termine la animacion.
 - **Animar Paginas de Propiedades** - Anima el cambio de pestanas en Propiedades.
@@ -205,17 +190,17 @@ resuelto en builds recientes del canal Insider/Beta.
   $name: Motion animations
   $name:pt: Animacoes de movimento
   $name:es: Animaciones de movimiento
-  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Required by the staggered item reveal."
-  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Necessario para a revelacao escalonada dos itens."
-  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Necesario para la aparicion escalonada de elementos."
+  $description: "Moves the DirectUI folder content and its items through DirectUI's native composition, using symbols from dui70.dll, duser.dll and explorerframe.dll. If symbol errors appear after a Windows update, turn this off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when it is enabled. Home, Gallery and other WinUI pages are not affected. Also gives expanding and collapsing groups the Windows theme duration and easing, and animates refresh, sort, group by, icon size and view mode changes with the theme's content transition. Required by the staggered item reveal."
+  $description:pt: "Move o conteudo das pastas DirectUI e seus itens pela composicao nativa da DirectUI, usando simbolos do dui70.dll, duser.dll e explorerframe.dll. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado. Inicio, Galeria e outras paginas WinUI nao sao afetadas. Tambem da a abertura e ao fechamento de grupos a duracao e a curva do tema do Windows, e anima o Atualizar, o classificar, o agrupar e a troca de tamanho dos icones e de modo de exibicao com a transicao de conteudo do tema. Necessario para a revelacao escalonada dos itens."
+  $description:es: "Mueve el contenido de las carpetas DirectUI y sus elementos mediante la composicion nativa de DirectUI, usando simbolos de dui70.dll, duser.dll y explorerframe.dll. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado. Inicio, Galeria y otras paginas WinUI no se ven afectadas. Tambien da a la expansion y contraccion de grupos la duracion y la curva del tema de Windows, y anima el actualizar, el ordenar, el agrupar y el cambio de tamano de los iconos y de modo de vista con la transicion de contenido del tema. Necesario para la aparicion escalonada de elementos."
 
 - stagger: false
   $name: Staggered item reveal
   $name:pt: Revelacao escalonada dos itens
   $name:es: Aparicion escalonada de elementos
-  $description: "Animates scale and opacity through native composition, with automatic DirectUI fallback. Uses WinUI AddDelete curves: 90% to 100% over 333 ms and an extra 80 ms entrance hold at the default duration. Supported Shell builds animate removals over 100 ms. Does not change layout. DirectUI views only; disabled by default."
-  $description:pt: "Anima escala e opacidade por composicao nativa, com fallback DirectUI automatico. Usa curvas AddDelete do WinUI: 90% a 100% durante 333 ms e espera adicional de 80 ms na entrada com a duracao padrao. Builds Shell suportadas animam remocoes em 100 ms. Nao altera layout. Apenas views DirectUI; desativado por padrao."
-  $description:es: "Anima escala y opacidad mediante composicion nativa, con alternativa DirectUI automatica. Usa curvas AddDelete de WinUI: del 90% al 100% durante 333 ms y espera adicional de 80 ms con la duracion predeterminada. Las versiones Shell compatibles animan eliminaciones en 100 ms. No cambia la distribucion. Solo vistas DirectUI; desactivado por defecto."
+  $description: "Animates scale and opacity through native composition, with automatic DirectUI fallback. Uses WinUI AddDelete curves: 90% to 100% over 333 ms and an extra 80 ms entrance hold at the default duration. Supported Shell builds also animate files added to the open folder and removals over 100 ms. Does not change layout. DirectUI views only; disabled by default."
+  $description:pt: "Anima escala e opacidade por composicao nativa, com fallback DirectUI automatico. Usa curvas AddDelete do WinUI: 90% a 100% durante 333 ms e espera adicional de 80 ms na entrada com a duracao padrao. Builds Shell suportadas tambem animam arquivos adicionados a pasta aberta e remocoes em 100 ms. Nao altera layout. Apenas views DirectUI; desativado por padrao."
+  $description:es: "Anima escala y opacidad mediante composicion nativa, con alternativa DirectUI automatica. Usa curvas AddDelete de WinUI: del 90% al 100% durante 333 ms y espera adicional de 80 ms con la duracion predeterminada. Las versiones Shell compatibles tambien animan archivos agregados a la carpeta abierta y eliminaciones en 100 ms. No cambia la distribucion. Solo vistas DirectUI; desactivado por defecto."
 
 - reverseDirection: false
   $name: Reverse direction
@@ -289,12 +274,16 @@ resuelto en builds recientes del canal Insider/Beta.
 #include <windhawk_utils.h>
 #include <windows.h>
 #include <dcomp.h>
+#include <dwmapi.h>
 #include <dxgi.h>
+#include <dxgi1_5.h>
 #include <d3d11.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 #include <commctrl.h>
+#include <uxtheme.h>
+#include <vsanimation.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -371,21 +360,174 @@ static void LoadSettings() {
 // Easing
 // -----------------------------------------------
 
+struct Spline { double x1, y1, x2, y2; };
 // WinUI ThemeTransitions.cpp: spline de entrada (0.1, 0.9), (0.2, 1).
+constexpr Spline kEntranceSpline{.1, .9, .2, 1.};
+// SlideNavigationTransitionInfo: a pagina que sai acelera em (0.7, 0), (1, 0.5).
+constexpr Spline kSlideExitSpline{.7, 0., 1., .5};
+// Distancias do WinUI em DIPs, na escala da opcao de distancia (padrao 140).
+constexpr int kEntranceDips = 140, kSlideForwardDips = 200, kSlideBackDips = 150;
+static double SlideDistance(int setting, int dips, UINT dpi) {
+    return double(setting) * dips / kEntranceDips * (dpi ? dpi : USER_DEFAULT_SCREEN_DPI) / USER_DEFAULT_SCREEN_DPI;
+}
 // A coordenada X representa tempo; inverter a Bezier evita tratar u como t.
-static double WinUIEntranceEase(double t) {
+static double SplineEase(const Spline& s, double t) {
     if (t <= 0.0) return 0.0;
     if (t >= 1.0) return 1.0;
     double lo = 0.0, hi = 1.0;
     for (int i = 0; i < 24; ++i) {
         double u = (lo + hi) * 0.5;
         double v = 1.0 - u;
-        double x = 0.3 * v * v * u + 0.6 * v * u * u + u * u * u;
+        double x = 3.0 * s.x1 * v * v * u + 3.0 * s.x2 * v * u * u + u * u * u;
         if (x < t) lo = u; else hi = u;
     }
     double u = (lo + hi) * 0.5;
     double v = 1.0 - u;
-    return 2.7 * v * v * u + 3.0 * v * u * u + u * u * u;
+    return 3.0 * s.y1 * v * v * u + 3.0 * s.y2 * v * u * u + u * u * u;
+}
+static double WinUIEntranceEase(double t) { return SplineEase(kEntranceSpline, t); }
+
+// -----------------------------------------------
+// Animacoes do tema do Windows
+//
+// A classe "Animations" do tema e a fonte que o WinUI consulta para
+// AddDelete. Os valores abaixo valem ate a leitura e quando ela falha.
+// -----------------------------------------------
+
+struct ThemeMotion { int durationMs; float scale; Spline spline; int startMs = 0, fadeStartMs = 0, fadeMs = 0; };
+struct ThemeMotions {
+    ThemeMotion add, remove, expand;
+    ThemeMotion pushed, closed; // itens deslocados
+    ThemeMotion incoming, outgoing; // troca de conteudo (tamanho ou modo de exibicao)
+};
+constexpr ThemeMotions kThemeFallback{
+    {333, .9f, {.1, .9, .2, 1.}, 166},
+    {100, .9f, {.11, .5, .24, .96}},
+    {367, 1.f, {.1, .9, .2, 1.}},
+    {400, 1.f, {.1, .9, .2, 1.}},
+    {333, 1.f, {.1, .9, .2, 1.}},
+    {500, 1.f, {.1, .9, .2, 1.}, 0, 50, 170},
+    {50, 1.f, {}, 0, 0, 50},
+};
+// Escrito so pelo worker de preparo, antes de ser publicado no ponteiro.
+static ThemeMotions g_loadedMotions;
+static std::atomic<const ThemeMotions*> g_themeMotions{&kThemeFallback};
+static const ThemeMotions& CurrentThemeMotions() {
+    return *g_themeMotions.load(std::memory_order_acquire);
+}
+
+struct ThemeAnimationApi {
+    decltype(&OpenThemeData) open = nullptr;
+    decltype(&CloseThemeData) close = nullptr;
+    decltype(&GetThemeAnimationProperty) property = nullptr;
+    decltype(&GetThemeAnimationTransform) transform = nullptr;
+    decltype(&GetThemeTimingFunction) timing = nullptr;
+};
+
+static bool ReadThemeMotion(const ThemeAnimationApi& api, HTHEME animations, HTHEME timings,
+                            int story, int target, TA_TRANSFORM_TYPE type, ThemeMotion& out) {
+    DWORD count = 0, size = 0;
+    if (FAILED(api.property(animations, story, target, TAP_TRANSFORMCOUNT, &count, sizeof(count), &size)))
+        return false;
+    ThemeMotion motion{0, 1.f, {}};
+    DWORD startMs = 0, opacityStart = 0, opacityMs = 0;
+    bool found = false, opacity = false;
+    for (DWORD i = 0; i < count; ++i) {
+        alignas(8) BYTE data[128]{};
+        if (FAILED(api.transform(animations, story, target, i, nullptr, 0, &size)) && !size) return false;
+        if (size < sizeof(TA_TRANSFORM) || size > sizeof(data)) return false;
+        auto* transform = reinterpret_cast<TA_TRANSFORM*>(data);
+        if (FAILED(api.transform(animations, story, target, i, transform, size, &size))) return false;
+        if (transform->eTransformType == TATT_OPACITY) {
+            opacity = true;
+            opacityStart = transform->dwStartTime;
+            opacityMs = transform->dwDurationTime;
+            if (type != TATT_OPACITY) continue;
+            found = true;
+            startMs = opacityStart;
+            motion.durationMs = int(std::min<DWORD>(opacityMs, 10000));
+            continue;
+        }
+        if (transform->eTransformType != type || size < sizeof(TA_TRANSFORM_2D)) continue;
+        found = true;
+        startMs = transform->dwStartTime;
+        motion.durationMs = int(std::min<DWORD>(transform->dwDurationTime, 10000));
+        if (type == TATT_SCALE_2D) {
+            // A entrada parte de rInitial; a saida termina em r.
+            auto* scale = reinterpret_cast<TA_TRANSFORM_2D*>(data);
+            bool initial = transform->eFlags & TATF_HASINITIALVALUES;
+            motion.scale = initial ? scale->rInitialX : scale->rX;
+            if (motion.scale != (initial ? scale->rInitialY : scale->rY)) return false;
+        }
+        alignas(8) BYTE curve[64]{};
+        DWORD id = transform->dwTimingFunctionId;
+        if (FAILED(api.timing(timings, id, nullptr, 0, &size)) && !size) return false;
+        if (size < sizeof(TA_CUBIC_BEZIER) || size > sizeof(curve)) return false;
+        auto* bezier = reinterpret_cast<TA_CUBIC_BEZIER*>(curve);
+        if (FAILED(api.timing(timings, id, reinterpret_cast<TA_TIMINGFUNCTION*>(curve), size, &size)) ||
+            bezier->header.eTimingFunctionType != TTFT_CUBIC_BEZIER) return false;
+        motion.spline = {bezier->rX0, bezier->rY0, bezier->rX1, bezier->rY1};
+    }
+    auto unit = [](double value) { return value >= 0. && value <= 1.; };
+    motion.startMs = int(std::min<DWORD>(startMs, 10000));
+    if (!found || motion.durationMs < 1 || motion.durationMs > 2000 || motion.startMs > 1000 ||
+        !(motion.scale >= .5f && motion.scale <= 1.f) ||
+        !unit(motion.spline.x1) || !unit(motion.spline.x2) ||
+        !unit(motion.spline.y1) || !unit(motion.spline.y2)) return false;
+    // O mod usa um so relogio para escala e opacidade do item.
+    if (type == TATT_SCALE_2D && (!opacity || opacityStart != startMs ||
+        opacityMs != DWORD(motion.durationMs))) return false;
+    motion.fadeStartMs = int(std::min<DWORD>(opacityStart, 1000));
+    motion.fadeMs = int(std::min<DWORD>(opacityMs, 2000));
+    out = motion;
+    return true;
+}
+
+// Uma vez por processo, no worker de preparo.
+static void LoadThemeMotions() {
+    HMODULE module = GetModuleHandleW(L"uxtheme.dll");
+    if (!module) return;
+    ThemeAnimationApi api;
+    auto resolve = [module](auto& function, const char* name) {
+        function = reinterpret_cast<std::remove_reference_t<decltype(function)>>(GetProcAddress(module, name));
+        return function != nullptr;
+    };
+    if (!resolve(api.open, "OpenThemeData") || !resolve(api.close, "CloseThemeData") ||
+        !resolve(api.property, "GetThemeAnimationProperty") ||
+        !resolve(api.transform, "GetThemeAnimationTransform") ||
+        !resolve(api.timing, "GetThemeTimingFunction")) return;
+    HTHEME animations = api.open(nullptr, L"Animations");
+    HTHEME timings = api.open(nullptr, L"TimingFunction");
+    ThemeMotions motions = kThemeFallback;
+    bool add = false, remove = false, expand = false, pushed = false, closed = false;
+    bool incoming = false, outgoing = false;
+    if (animations && timings) {
+        add = ReadThemeMotion(api, animations, timings, TAS_ADDTOGRID, TA_ADDTOGRID_ADDED,
+            TATT_SCALE_2D, motions.add);
+        remove = ReadThemeMotion(api, animations, timings, TAS_DELETEFROMGRID, TA_DELETEFROMGRID_DELETED,
+            TATT_SCALE_2D, motions.remove);
+        expand = ReadThemeMotion(api, animations, timings, TAS_EXPAND, TA_EXPAND_AFFECTED,
+            TATT_TRANSLATE_2D, motions.expand);
+        pushed = ReadThemeMotion(api, animations, timings, TAS_ADDTOGRID, TA_ADDTOGRID_AFFECTED,
+            TATT_TRANSLATE_2D, motions.pushed);
+        closed = ReadThemeMotion(api, animations, timings, TAS_DELETEFROMGRID, TA_DELETEFROMGRID_REMAINING,
+            TATT_TRANSLATE_2D, motions.closed);
+        ThemeMotion entering{};
+        incoming = ReadThemeMotion(api, animations, timings, TAS_TRANSITIONCONTENT, TA_TRANSITIONCONTENT_INCOMING,
+            TATT_TRANSLATE_2D, entering) && entering.fadeMs > 0;
+        if (incoming) motions.incoming = entering;
+        outgoing = ReadThemeMotion(api, animations, timings, TAS_TRANSITIONCONTENT, TA_TRANSITIONCONTENT_OUTGOING,
+            TATT_OPACITY, motions.outgoing);
+    }
+    if (timings) api.close(timings);
+    if (animations) api.close(animations);
+    g_loadedMotions = motions;
+    g_themeMotions.store(&g_loadedMotions, std::memory_order_release);
+    Wh_Log(L"[THEME] add=%d (%d ms) remove=%d (%d ms) expand=%d (%d ms) pushed=%d (%d ms) closed=%d (%d ms) incoming=%d (%d ms, opacity %d+%d) outgoing=%d (%d ms)",
+        add, motions.add.durationMs, remove, motions.remove.durationMs, expand, motions.expand.durationMs,
+        pushed, motions.pushed.durationMs, closed, motions.closed.durationMs,
+        incoming, motions.incoming.durationMs, motions.incoming.fadeStartMs, motions.incoming.fadeMs,
+        outgoing, motions.outgoing.durationMs);
 }
 
 // -----------------------------------------------
@@ -396,6 +538,10 @@ static double WinUIEntranceEase(double t) {
 // -----------------------------------------------
 
 static std::unordered_set<HWND>       g_animating;
+#ifdef _WIN64
+static bool EntranceVisible(HWND view);
+static void FinishEntrance(HWND view);
+#endif
 struct SlideAnimation;
 static std::unordered_map<HWND, std::shared_ptr<SlideAnimation>> g_slides;
 static unsigned                       g_animationWorkers = 0;
@@ -605,13 +751,14 @@ static void TrySubclassExplorerWindow(HWND hwnd) {
 
 static constexpr ULONGLONG BATCH_WINDOW_MS = 500;
 
-struct BatchInfo { ULONGLONG startAt, createdAt; };
+struct BatchInfo { ULONGLONG startAt, createdAt; bool first; };
 
 static std::unordered_set<HWND>            g_rootSeen;
 static std::unordered_map<HWND, BatchInfo> g_rootBatch;
 static std::mutex                          g_rootMtx;
 
-static ULONGLONG GetBatchStartAt(HWND root) {
+// first: a leva e a primeira da janela, aberta agora.
+static ULONGLONG GetBatchStartAt(HWND root, bool* first = nullptr) {
     // Snapshot dos delays sob lock antes de adquirir g_rootMtx para
     // evitar inversao de ordem de lock (g_sLock -> g_rootMtx).
     int navDelay, firstDelay;
@@ -635,13 +782,16 @@ static ULONGLONG GetBatchStartAt(HWND root) {
     }
     ULONGLONG now = GetTickCount64();
     auto it = g_rootBatch.find(root);
-    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS)
+    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS) {
+        if (first) *first = it->second.first;
         return it->second.startAt;
+    }
     bool      seen    = g_rootSeen.count(root) > 0;
     int       delay   = seen ? navDelay : firstDelay;
     g_rootSeen.insert(root);
     ULONGLONG startAt = now + (ULONGLONG)delay;
-    g_rootBatch[root] = {startAt, now};
+    g_rootBatch[root] = {startAt, now, !seen};
+    if (first) *first = !seen;
     return startAt;
 }
 
@@ -789,9 +939,9 @@ static void HideViaRgn(HWND hwnd) {
 // por um overlay DComp de opacidade 1->0, correndo inteiramente na GPU.
 //
 // Fluxo:
-//   1. Antes de ShowWindow: captura o ecra na posicao da janela (inclui
-//      Mica/Acrylic via DC do ecra composto pelo DWM)
-//   2. Cria target DComp topmost sobre o HWND com o bitmap capturado
+//   1. Antes de a navegacao trocar o conteudo: copia a area da janela, com o
+//      material (Mica/Acrylic), numa miniatura congelada do DWM
+//   2. Cria target DComp sobre o HWND com a copia
 //   3. Anima opacidade via DComp
 //   4. ShowWindow + ApplySlideFrame correm normalmente (sem BeginFade/SetAlpha/EndFade)
 //   5. Worker leve destroi os recursos DComp apos a animacao
@@ -823,10 +973,23 @@ static HMODULE g_dcompModule = nullptr;
 using CompositorClockWaitFn = DWORD(WINAPI*)(UINT, const HANDLE*, DWORD);
 static std::atomic<CompositorClockWaitFn> g_compositorClockWait{nullptr};
 
+// Geometria da area de conteudo ainda composta pelo DWM, capturada antes
+// da navegacao substituir o conteudo.
+struct CapturedFrame {
+    POINT ptScreen  = {};   // origem no ecra
+    POINT ptInRoot  = {};   // offset do conteudo dentro do root (CabinetWClass)
+    int   w         = 0;
+    int   h         = 0;
+};
+
 struct DCompFadeAnim {
     IDCompositionTarget*      pTarget  = nullptr;
     IDCompositionVisual2*     pVisual  = nullptr;
     IDCompositionSurface*     pSurface = nullptr;
+    // Miniaturas congeladas do DWM; pSurface so existe na copia reserva.
+    IDCompositionVisual2*     pThumbs[5] = {};
+    HTHUMBNAIL                thumbs[5] = {};
+    int                       thumbCount = 0;
     IDCompositionEffectGroup* pEffect  = nullptr;
     // Cortina que acompanha a rolagem: faixas fixas em volta da area rolavel e,
     // dentro dela, a copia que se move (pMove), recortada nas duas camadas.
@@ -837,12 +1000,89 @@ struct DCompFadeAnim {
     ULONGLONG                 curtainReadyAt = 0;
 };
 
+// Copia sem captura: uma miniatura do DWM da propria janela, congelada no quadro atual.
+// O destino nao pode ser a janela de origem; uma auxiliar 1x1 oculta registra a
+// miniatura, e o visual entra na arvore da janela do Explorer.
+// A exportacao 147 da dwmapi nao e documentada: sem ela, vale a copia reserva.
+using CreateSharedThumbnailFn = HRESULT(WINAPI*)(HWND, HWND, DWORD, DWM_THUMBNAIL_PROPERTIES*,
+                                                 void*, void**, HTHUMBNAIL*);
+using UnregisterThumbnailFn = HRESULT(WINAPI*)(HTHUMBNAIL);
+static CreateSharedThumbnailFn g_createSharedThumbnail = nullptr; // publicados por g_thumbHost
+static UnregisterThumbnailFn   g_unregisterThumbnail   = nullptr;
+static std::atomic<HWND>       g_thumbHost{nullptr};
+static std::thread*            g_thumbThread = nullptr;
+
+static void ThumbHostProc() {
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    if (!dwm) return;
+    g_createSharedThumbnail = reinterpret_cast<CreateSharedThumbnailFn>(
+        GetProcAddress(dwm, MAKEINTRESOURCEA(147)));
+    g_unregisterThumbnail = reinterpret_cast<UnregisterThumbnailFn>(
+        GetProcAddress(dwm, "DwmUnregisterThumbnail"));
+    using SetAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    auto setAttribute = reinterpret_cast<SetAttributeFn>(GetProcAddress(dwm, "DwmSetWindowAttribute"));
+    if (!g_createSharedThumbnail || !g_unregisterThumbnail || !setAttribute) return;
+    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+                                L"Static", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, nullptr, nullptr);
+    if (!host) return;
+    const BOOL cloak = TRUE;
+    setAttribute(host, DWMWA_CLOAK, &cloak, sizeof(cloak));
+    ShowWindow(host, SW_SHOWNOACTIVATE);
+    g_thumbHost.store(host, std::memory_order_release);
+    MSG msg;
+    while (!g_unloading.load(std::memory_order_acquire) && GetMessageW(&msg, nullptr, 0, 0) > 0)
+        DispatchMessageW(&msg);
+    g_thumbHost.store(nullptr, std::memory_order_release);
+    DestroyWindow(host);
+}
+
+static bool AddFrozenThumbnail(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND window,
+                               const CapturedFrame& frame, IDCompositionVisual2* parent) {
+    HWND host = g_thumbHost.load(std::memory_order_acquire);
+    HWND root = GetAncestor(window, GA_ROOT);
+    RECT rect{};
+    if (!host || !root || anim.thumbCount >= 5 || !GetWindowRect(root, &rect)) return false;
+    constexpr DWORD kThumbnailEnableComposition = 0x04000000, kThumbnailFreeze = 0x00100000;
+    DWM_THUMBNAIL_PROPERTIES props{};
+    props.dwFlags = DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE |
+                    kThumbnailEnableComposition | kThumbnailFreeze;
+    props.fVisible = TRUE;
+    props.rcDestination = {0, 0, frame.w, frame.h};
+    const int x = frame.ptScreen.x - rect.left, y = frame.ptScreen.y - rect.top;
+    props.rcSource = {x, y, x + frame.w, y + frame.h};
+    const int i = anim.thumbCount;
+    HRESULT hr = g_createSharedThumbnail(host, root, 0, &props, dev,
+        reinterpret_cast<void**>(&anim.pThumbs[i]), &anim.thumbs[i]);
+    if (FAILED(hr) || !anim.pThumbs[i]) {
+        Wh_Log(L"[DComp] miniatura falhou: %08X", (unsigned)hr);
+        return false;
+    }
+    ++anim.thumbCount;
+    return SUCCEEDED(parent->AddVisual(anim.pThumbs[i], TRUE, nullptr));
+}
+
+// Com o Blur (accent) do Styler e do Translucent Windows, a miniatura sai com outra cor de
+// fundo. A politica de accent nao pode ser lida; os dois mods deixam o tipo de fundo em AUTO.
+static bool ThumbnailKeepsBackdrop(HWND window) {
+    constexpr DWORD kSystemBackdropType = 38; // DWMWA_SYSTEMBACKDROP_TYPE
+    int type = 0;
+    using GetAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    auto getAttribute = dwm ? reinterpret_cast<GetAttributeFn>(GetProcAddress(dwm, "DwmGetWindowAttribute")) : nullptr;
+    HRESULT hr = getAttribute ? getAttribute(GetAncestor(window, GA_ROOT), kSystemBackdropType, &type, sizeof(type)) : E_FAIL;
+    return FAILED(hr) || type != 0; // DWMSBT_AUTO
+}
+
 static void ReleaseFadeObjects(DCompFadeAnim& a) {
     if (a.pTarget) { a.pTarget->SetRoot(nullptr); a.pTarget->Release(); }
     if (a.pEffect)  a.pEffect->Release();
     for (IDCompositionVisual2* part : a.pParts) if (part) part->Release();
     if (a.pVisual)  a.pVisual->Release();
     if (a.pSurface) a.pSurface->Release();
+    for (int i = 0; i < a.thumbCount; ++i) {
+        a.pThumbs[i]->Release();
+        g_unregisterThumbnail(a.thumbs[i]);
+    }
     a = {};
 }
 
@@ -868,16 +1108,6 @@ static std::mutex                  g_cleanupMtx;
 static std::condition_variable     g_cleanupCv;
 static std::thread*                g_cleanupThread = nullptr;
 static std::thread*                g_initThread    = nullptr; // D3D/DComp init em background
-
-// Geometria da area de conteudo ainda composta pelo DWM, capturada antes
-// da navegacao substituir o conteudo. StartDCompFade le direto do ecra
-// (ptScreen) para dentro da superficie DComp -- sem HBITMAP intermediario.
-struct CapturedFrame {
-    POINT ptScreen  = {};   // origem no ecra, fonte do BitBlt em StartDCompFade
-    POINT ptInRoot  = {};   // offset do conteudo dentro do root (CabinetWClass)
-    int   w         = 0;
-    int   h         = 0;
-};
 
 static bool CaptureContentFrame(HWND hwndContent, HWND root,
                                 CapturedFrame& frame) {
@@ -990,20 +1220,16 @@ static void CleanupWorkerProc() {
     }
 }
 
-// Prepara o overlay DComp sobre a janela-alvo de conteudo ou navegacao.
-// Chamado em BrowseObject (conteudo antigo ainda visivel) para garantir
-// que o overlay esta commitado antes de qualquer nova janela aparecer.
-// hwndRoot: CabinetWClass para a pasta, ou HWND da arvore para o painel.
-// frame: conteudo capturado do ecra (inclui Mica/Acrylic).
-// aboveChildWindows=TRUE e usado apenas nas entradas criadas em ApplySlideFrame:
-// o bitmap precisa ficar acima da nova ItemsView para o crossfade ser visivel.
-// BrowseObject mantem FALSE para preservar o empilhamento das navegacoes.
-// Le os pixels direto do ecra (frame.ptScreen) para dentro da superficie
-// DComp num unico BitBlt -- sem HBITMAP intermediario.
+static bool SetCopyContent(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND owner,
+                           const CapturedFrame& frame, IDCompositionVisual2* visual) {
+    return anim.pSurface ? SUCCEEDED(visual->SetContent(anim.pSurface))
+                         : AddFrozenThumbnail(dev, anim, owner, frame, visual);
+}
+
 // Faixas fixas (cabecalho, barra de rolagem) em volta da area rolavel e, dentro
 // dela, uma janela recortada com a copia movel, recortada tambem nas proprias
 // coordenadas para a parte de fora da area nunca entrar com o deslocamento.
-static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim,
+static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND owner,
                                const CapturedFrame& frame, RECT area) {
     RECT full{0, 0, frame.w, frame.h};
     if (!IntersectRect(&area, &area, &full)) return false;
@@ -1016,7 +1242,8 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
         if (FAILED(dev->CreateVisual(&visual))) return nullptr;
         anim.pParts[count++] = visual;
         D2D_RECT_F rect{(float)clip.left, (float)clip.top, (float)clip.right, (float)clip.bottom};
-        if ((content && FAILED(visual->SetContent(anim.pSurface))) || FAILED(visual->SetClip(rect)) ||
+        if ((content && !SetCopyContent(dev, anim, owner, frame, visual)) ||
+            FAILED(visual->SetClip(rect)) ||
             FAILED(parent->AddVisual(visual, TRUE, nullptr))) return nullptr;
         return visual;
     };
@@ -1027,9 +1254,118 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
     return anim.pMove != nullptr;
 }
 
+// Copia reserva: a duplicacao da saida entrega a composicao no formato dela (FP16 com
+// HDR ou gerenciamento automatico de cores), copiada na GPU. Uma leitura GDI do ecra
+// traria a versao SDR, que semitransparente muda de matiz. A janela que atravessa
+// monitores leva so a parte do monitor que contem a maior parte dela (shown, em
+// coordenadas do frame).
+// A duplicacao espera o proximo quadro do DWM: a 60 Hz ou com a GPU ocupada, 50 ms era pouco.
+static constexpr UINT kScreenDuplicationWaitMs = 100;
+static bool DuplicateScreen(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
+                            IDCompositionSurface** out, RECT& shown) {
+    using Microsoft::WRL::ComPtr;
+    RECT want{frame.ptScreen.x, frame.ptScreen.y, frame.ptScreen.x + frame.w, frame.ptScreen.y + frame.h};
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    auto unavailable = [](HRESULT hr) {
+        Wh_Log(L"[DComp] duplicacao da saida falhou: %08X", (unsigned)hr);
+        return false;
+    };
+    if (!GetMonitorInfoW(MonitorFromRect(&want, MONITOR_DEFAULTTONEAREST), &monitor)) return unavailable(E_FAIL);
+    RECT part{};
+    if (!IntersectRect(&part, &want, &monitor.rcMonitor)) return unavailable(E_INVALIDARG);
+    ComPtr<IDXGIAdapter> adapter;
+    if (!g_d3dDevice || !g_dxgiDevice || FAILED(g_dxgiDevice->GetAdapter(&adapter))) return unavailable(E_POINTER);
+    ComPtr<IDXGIOutput5> output;
+    DXGI_OUTPUT_DESC desc{};
+    for (UINT i = 0; !output; ++i) {
+        ComPtr<IDXGIOutput> candidate;
+        // A saida em outro adaptador nao copia para a superficie deste dispositivo.
+        if (FAILED(adapter->EnumOutputs(i, &candidate))) return unavailable(DXGI_ERROR_NOT_FOUND);
+        if (SUCCEEDED(candidate->GetDesc(&desc)) && !wcscmp(desc.DeviceName, monitor.szDevice) &&
+            FAILED(candidate.As(&output))) return unavailable(E_NOINTERFACE);
+    }
+    if (desc.Rotation != DXGI_MODE_ROTATION_IDENTITY && desc.Rotation != DXGI_MODE_ROTATION_UNSPECIFIED)
+        return unavailable(DXGI_ERROR_UNSUPPORTED);
+    const DXGI_FORMAT formats[] = {DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM};
+    ComPtr<IDXGIOutputDuplication> duplication;
+    HRESULT hr = output->DuplicateOutput1(g_d3dDevice, 0, ARRAYSIZE(formats), formats, &duplication);
+    DXGI_OUTDUPL_FRAME_INFO info{};
+    ComPtr<IDXGIResource> resource;
+    // Quadro sem LastPresentTime nao traz imagem: numa duplicacao nova a textura dele e
+    // preta. Descarta e espera um com imagem, dentro do mesmo limite.
+    const ULONGLONG deadline = GetTickCount64() + kScreenDuplicationWaitMs;
+    while (SUCCEEDED(hr)) {
+        const ULONGLONG now = GetTickCount64();
+        hr = now < deadline ? duplication->AcquireNextFrame(UINT(deadline - now), &info, &resource)
+                            : DXGI_ERROR_WAIT_TIMEOUT;
+        if (FAILED(hr) || info.LastPresentTime.QuadPart) break;
+        resource.Reset();
+        duplication->ReleaseFrame();
+    }
+    if (FAILED(hr)) return unavailable(hr);
+    bool copied = false;
+    ComPtr<ID3D11Texture2D> desktop;
+    D3D11_TEXTURE2D_DESC texture{};
+    if (SUCCEEDED(resource.As(&desktop))) desktop->GetDesc(&texture);
+    const RECT& origin = desc.DesktopCoordinates;
+    D3D11_BOX box{UINT(part.left - origin.left), UINT(part.top - origin.top), 0,
+                  UINT(part.right - origin.left), UINT(part.bottom - origin.top), 1};
+    ComPtr<IDCompositionSurface> surface;
+    ComPtr<ID3D11Texture2D> target;
+    POINT offset{};
+    if (desktop && box.right <= texture.Width && box.bottom <= texture.Height &&
+        (texture.Format == DXGI_FORMAT_R16G16B16A16_FLOAT || texture.Format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+        SUCCEEDED(dev->CreateSurface((UINT)frame.w, (UINT)frame.h, texture.Format, DXGI_ALPHA_MODE_IGNORE, &surface)) &&
+        SUCCEEDED(surface->BeginDraw(nullptr, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(target.GetAddressOf()), &offset))) {
+        ComPtr<ID3D11DeviceContext> context;
+        g_d3dDevice->GetImmediateContext(&context);
+        context->CopySubresourceRegion(target.Get(), 0, offset.x + UINT(part.left - want.left), offset.y + UINT(part.top - want.top), 0,
+                                       desktop.Get(), 0, &box);
+        copied = SUCCEEDED(surface->EndDraw());
+    }
+    duplication->ReleaseFrame();
+    if (!copied) return unavailable(E_FAIL);
+    *out = surface.Detach();
+    shown = {part.left - want.left, part.top - want.top, part.right - want.left, part.bottom - want.top};
+    return true;
+}
+
+// Saida do slide: a copia da pasta antiga anda dentro da area dela, que fica recortada.
+struct PageExit {
+    float offset; // em pixels, com sinal
+    bool fade;    // apaga na segunda metade; sem ele, some no fim do movimento
+};
+static HRESULT AnimateExit(IDCompositionDesktopDevice* dev, IDCompositionVisual2* visual,
+                           double delay, double seconds, float offset) {
+    constexpr int kSteps = 16;
+    Microsoft::WRL::ComPtr<IDCompositionAnimation> move;
+    HRESULT hr = dev->CreateAnimation(&move);
+    if (SUCCEEDED(hr) && delay > 0.) hr = move->AddCubic(0., 0.f, 0.f, 0.f, 0.f);
+    const double step = seconds / kSteps;
+    for (int i = 0; SUCCEEDED(hr) && i < kSteps; ++i) {
+        double from = SplineEase(kSlideExitSpline, double(i) / kSteps);
+        double to = SplineEase(kSlideExitSpline, double(i + 1) / kSteps);
+        hr = move->AddCubic(delay + i * step, float(offset * from), float(offset * (to - from) / step), 0.f, 0.f);
+    }
+    if (SUCCEEDED(hr)) hr = move->End(delay + seconds, offset);
+    return SUCCEEDED(hr) ? visual->SetOffsetX(move.Get()) : hr;
+}
+
+// Prepara o overlay DComp sobre a janela-alvo de conteudo ou navegacao.
+// Chamado em BrowseObject (conteudo antigo ainda visivel) para garantir
+// que o overlay esta commitado antes de qualquer nova janela aparecer.
+// hwndRoot: CabinetWClass para a pasta, ou HWND da arvore para o painel.
+// frame: area copiada, com o material da janela (Mica/Acrylic).
+// aboveChildWindows=TRUE e usado apenas nas entradas criadas em ApplySlideFrame:
+// o bitmap precisa ficar acima da nova ItemsView para o crossfade ser visivel.
+// BrowseObject mantem FALSE para preservar o empilhamento das navegacoes.
+// waitFrozen: o conteudo pode mudar logo apos o retorno; ate o DWM receber o commit, a
+// miniatura ainda acompanharia a troca.
 static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                            int fadeMs, int startDelayMs,
-                           bool aboveChildWindows, const RECT* scrollArea = nullptr) {
+                           bool aboveChildWindows, const RECT* scrollArea = nullptr,
+                           bool waitFrozen = true, const PageExit* exit = nullptr) {
     // Serializar TODAS as chamadas DComp no device e nos seus objectos.
     // DirectComposition nao e internamente thread-safe; sem este lock, o
     // cleanup worker pode chamar SetRoot/Release/Commit concorrentemente
@@ -1061,62 +1397,35 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         }
     }
 
+    // Miniatura primeiro; a duplicacao so entra se ela nao existir ou falhar.
     DCompFadeAnim anim;
-    HRESULT hr;
-
-    hr = dcDev->CreateTargetForHwnd(
-        hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget);
-    if (FAILED(hr)) {
-        return false;
-    }
-
-    hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
-                                   DXGI_FORMAT_B8G8R8A8_UNORM,
-                                   DXGI_ALPHA_MODE_IGNORE,
-                                   &anim.pSurface);
-    if (FAILED(hr)) {
-        anim.pTarget->Release(); return false;
-    }
-
-    // BitBlt unico direto do ecra para a superficie DComp -- elimina o
-    // HBITMAP intermediario que CaptureContentFrame usava antes.
-    bool drawn = false;
-    {
-        POINT offset{};
-        IDXGISurface1* pGdi = nullptr;
-        if (SUCCEEDED(anim.pSurface->BeginDraw(nullptr,
-                          __uuidof(IDXGISurface1), (void**)&pGdi, &offset)) && pGdi) {
-            HDC hdcSurf = nullptr;
-            if (SUCCEEDED(pGdi->GetDC(FALSE, &hdcSurf))) {
-                HDC hdcScreen = GetDC(nullptr);
-                if (hdcScreen) {
-                    drawn = !!BitBlt(hdcSurf, offset.x, offset.y, frame.w, frame.h,
-                                     hdcScreen, frame.ptScreen.x, frame.ptScreen.y, SRCCOPY);
-                    ReleaseDC(nullptr, hdcScreen);
-                }
-                pGdi->ReleaseDC(nullptr);
-            }
-            pGdi->Release();
-            anim.pSurface->EndDraw();
-        }
-    }
-    // Superficie IGNORE sem copia teria conteudo indefinido (em geral preto).
-    if (!drawn) {
-        anim.pSurface->Release(); anim.pTarget->Release(); return false;
-    }
-
-    hr = dcDev->CreateVisual(&anim.pVisual);
-    if (FAILED(hr)) {
-        anim.pSurface->Release(); anim.pTarget->Release(); return false;
-    }
-    if (!scrollArea) {
-        anim.pVisual->SetContent(anim.pSurface);
-    } else if (!BuildScrollCurtain(dcDev, anim, frame, *scrollArea)) {
+    HRESULT hr = S_OK;
+    RECT shown{0, 0, frame.w, frame.h};
+    bool ready = false;
+    for (bool thumbnail : {true, false}) {
+        if (thumbnail ? !g_thumbHost.load(std::memory_order_acquire) || !ThumbnailKeepsBackdrop(hwndRoot)
+                      : !DuplicateScreen(dcDev, frame, &anim.pSurface, shown)) continue;
+        ready = SUCCEEDED(dcDev->CreateTargetForHwnd(hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget)) &&
+                SUCCEEDED(dcDev->CreateVisual(&anim.pVisual)) &&
+                (!exit || (SUCCEEDED(dcDev->CreateVisual(&anim.pParts[0])) &&
+                           SUCCEEDED(anim.pVisual->AddVisual(anim.pParts[0], TRUE, nullptr)) &&
+                           SUCCEEDED(AnimateExit(dcDev, anim.pParts[0], startDelayMs / 1000., fadeMs / 1000., exit->offset)))) &&
+                (scrollArea ? BuildScrollCurtain(dcDev, anim, hwndRoot, frame, *scrollArea)
+                            : SetCopyContent(dcDev, anim, hwndRoot, frame, exit ? anim.pParts[0] : anim.pVisual));
+        if (ready) break;
         ReleaseFadeObjects(anim);
-        return false;
     }
+    if (!ready) return false;
     anim.pVisual->SetOffsetX((float)frame.ptInRoot.x);
     anim.pVisual->SetOffsetY((float)frame.ptInRoot.y);
+    // So a parte copiada: fora dela a superficie nao tem conteudo definido.
+    if (exit || shown.left > 0 || shown.top > 0 || shown.right < frame.w || shown.bottom < frame.h) {
+        D2D_RECT_F clip{(float)shown.left, (float)shown.top, (float)shown.right, (float)shown.bottom};
+        if (FAILED(anim.pVisual->SetClip(clip)) || (exit && FAILED(anim.pParts[0]->SetClip(clip)))) {
+            ReleaseFadeObjects(anim);
+            return false;
+        }
+    }
 
     IDCompositionEffectGroup* pEffect = nullptr;
     hr = dcDev->CreateEffectGroup(&pEffect);
@@ -1133,15 +1442,16 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         return false;
     }
 
-    const double durSec   = fadeMs / 1000.0;
-    const double delaySec = startDelayMs / 1000.0;
+    const double totalSec = (startDelayMs + fadeMs) / 1000.0;
+    const double durSec   = exit ? fadeMs / 2000.0 : fadeMs / 1000.0;
+    const double delaySec = totalSec - durSec;
     if (delaySec > 0.0)
         hr = pOpacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
     // O hold sincroniza o crossfade com o inicio da nova view.
-    if (SUCCEEDED(hr))
+    if (SUCCEEDED(hr) && (!exit || exit->fade))
         hr = pOpacity->AddCubic(delaySec, 1.0f,
                                (float)(-1.0 / durSec), 0.0f, 0.0f);
-    if (SUCCEEDED(hr)) hr = pOpacity->End(delaySec + durSec, 0.0f);
+    if (SUCCEEDED(hr)) hr = pOpacity->End(totalSec, 0.0f);
     if (SUCCEEDED(hr)) hr = pEffect->SetOpacity(pOpacity);
     pOpacity->Release();
     if (FAILED(hr)) {
@@ -1169,6 +1479,8 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         ReleaseFadeObjects(anim);
         return false;
     }
+
+    if (anim.thumbCount && waitFrozen) dcDev->WaitForCommitCompletion();
 
     // Atribuir geracao unica a esta instancia do fade.
     uint64_t gen = g_dcFadeGen.fetch_add(1, std::memory_order_relaxed);
@@ -1277,9 +1589,9 @@ static ULONGLONG CurtainSafetyAt(const DCompFadeAnim& a) {
 // generation identifica a instancia que cada dono deve liberar.
 // scrollArea (coordenadas da view): a cortina nova pode acompanhar a rolagem.
 static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
-                         const RECT* scrollArea = nullptr) {
+                         const RECT* scrollArea = nullptr, bool leavesNow = false) {
     if (g_unloading.load(std::memory_order_acquire) || !IsWindowVisible(view)) return false;
-    // A copia vem da tela: outra janela sobre o Explorer entraria nela.
+    // A copia reserva vem da tela: outra janela sobre o Explorer entraria nela.
     HWND root = GetAncestor(view, GA_ROOT);
     if (!root || GetForegroundWindow() != root) return false;
     {
@@ -1299,7 +1611,8 @@ static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
     if (PopupOverView(view, root)) return false;
     CapturedFrame frame;
     if (!CaptureContentFrame(view, view, frame) ||
-        !StartDCompFade(view, frame, CURTAIN_FADE_MS, CURTAIN_SAFETY_MS, true, scrollArea))
+        !StartDCompFade(view, frame, CURTAIN_FADE_MS, CURTAIN_SAFETY_MS, true, scrollArea,
+                        leavesNow))
         return false;
     std::lock_guard<std::mutex> lk(g_dcFadeMtx);
     auto it = g_dcFades.find(view);
@@ -1311,7 +1624,8 @@ static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
 }
 
 // Seguro em qualquer thread: so toca o device do mod.
-static void LowerCurtain(HWND view, uint64_t generation) {
+static void LowerCurtain(HWND view, uint64_t generation, int holdMs = CURTAIN_HOLD_MS,
+                         int fadeMs = CURTAIN_FADE_MS) {
     std::lock_guard<std::mutex> lk(g_dcFadeMtx);
     auto it = g_dcFades.find(view);
     if (it == g_dcFades.end() || it->second.generation != generation ||
@@ -1323,10 +1637,10 @@ static void LowerCurtain(HWND view, uint64_t generation) {
     // Ja na retirada de seguranca: reanimar traria a copia antiga de volta.
     if (GetTickCount64() >= CurtainSafetyAt(it->second)) return;
     DCompFadeAnim& a = it->second;
-    const double hold = CURTAIN_HOLD_MS / 1000.0, fade = CURTAIN_FADE_MS / 1000.0;
+    const double hold = holdMs / 1000.0, fade = fadeMs / 1000.0;
     IDCompositionAnimation* opacity = nullptr;
     HRESULT hr = dcDev->CreateAnimation(&opacity);
-    if (SUCCEEDED(hr)) hr = opacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
+    if (SUCCEEDED(hr) && holdMs > 0) hr = opacity->AddCubic(0.0, 1.0f, 0.0f, 0.0f, 0.0f);
     if (SUCCEEDED(hr)) hr = opacity->AddCubic(hold, 1.0f, (float)(-1.0 / fade), 0.0f, 0.0f);
     if (SUCCEEDED(hr)) hr = opacity->End(hold + fade, 0.0f);
     if (SUCCEEDED(hr)) hr = a.pEffect->SetOpacity(opacity);
@@ -1342,7 +1656,7 @@ static void LowerCurtain(HWND view, uint64_t generation) {
     dcDev->AddRef();
     std::lock_guard<std::mutex> lkq(g_cleanupMtx);
     g_cleanupQueue.push_back({view, dcDev,
-        GetTickCount64() + (ULONGLONG)(CURTAIN_HOLD_MS + CURTAIN_FADE_MS + 50), a.generation});
+        GetTickCount64() + (ULONGLONG)(holdMs + fadeMs + 50), a.generation});
     g_cleanupCv.notify_one();
 }
 
@@ -1476,7 +1790,7 @@ static void ContextGone();
 static void Reclaim();
 static bool Active();
 static int Views(HWND* out, int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view = nullptr);
 static bool Stage();
 static void Enable(bool ready);
 static void Uninit();
@@ -1512,6 +1826,7 @@ static std::mutex compositionMutex;
 struct CompositionState {
     Microsoft::WRL::ComPtr<IDCompositionDevice> device;
     Microsoft::WRL::ComPtr<IDCompositionVisual> parent, content, bridge;
+    Microsoft::WRL::ComPtr<IDCompositionVisual> clip; // parado em volta da ponte, so em itens deslocados
     Microsoft::WRL::ComPtr<IDCompositionScaleTransform> transform;
     Microsoft::WRL::ComPtr<IDCompositionAnimation> curve;
     Microsoft::WRL::ComPtr<IDCompositionAnimation> opacityCurve;
@@ -1526,6 +1841,7 @@ static void DeleteComposition(CompositionState* state) {
 }
 static HMODULE duiModule, duserModule, itemModule;
 static void* nativeItemVtable;
+static void* nativeHeaderVtable; // cabecalho de grupo
 static std::mutex setupMutex;
 static std::atomic<bool> live{false}, stopping{false};
 static std::atomic<bool> setupAttempted{false};
@@ -1549,15 +1865,14 @@ constexpr int kPreparationWaitMs = 250;
 // for list contexts (WinUI LayoutTransition_partial.cpp). ThemeGenerator
 // obtains these transforms from the Windows "Animations" theme. The extra
 // 300/600 ms collection-reflow choreography is not a folder page transition.
-constexpr float kAddScale = .90f;
 static int ThemeTime(int nativeMs, int totalMs) {
     return std::max(1, int((int64_t(nativeMs) * std::max(1, totalMs) + 225) / 450));
 }
 // Folder entrance already has a preparation hold. Keep the native curve,
 // shortening only AddToGrid's additional 166 ms delay to 80 ms.
 static int AddHoldDuration(int totalMs) { return ThemeTime(80, totalMs); }
-static int GrowDuration(int totalMs) { return ThemeTime(333, totalMs); }
-static int DeleteDuration(int totalMs) { return ThemeTime(100, totalMs); }
+static int GrowDuration(int totalMs) { return ThemeTime(CurrentThemeMotions().add.durationMs, totalMs); }
+static int DeleteDuration(int totalMs) { return ThemeTime(CurrentThemeMotions().remove.durationMs, totalMs); }
 struct Member {
     void* element = nullptr;
     HANDLE node = nullptr;
@@ -1573,6 +1888,9 @@ struct Member {
     // contexto DUI ja destruido. Lifecycle e OnDestroy descartam no owner.
     CompositionState* composition = nullptr;
     bool compositionTried = false;
+    bool nameFrame = false; // moldura da caixa de renomear: so opacidade, a janela dentro nao escala
+    POINT shift{}; // itens deslocados: distancia da posicao antiga, em pixels
+    bool painted = false; // a camada ja recebeu o conteudo
     bool settled = false; // curva composta terminada, aguardando a devolucao do grupo
 };
 struct Group {
@@ -1582,16 +1900,25 @@ struct Group {
     // Apenas o owner acessa estes campos; o scanner le so state/ownerHandle.
     HANDLE action = nullptr;
     HWND view = nullptr;
+    HWND list = nullptr; // DirectUIHWND da lista, onde a marca de pintura das camadas vai
     ULONGLONG reveal = 0, acceptUntil = 0;
     ULONGLONG firstBatch = 0, waitUntil = 0;
     ULONGLONG sequenceEnd = 0;
     ULONGLONG deadlineAt = 0;
     int growMs = 1, holdMs = 0, maxDelay = 0, stepMs = 20, count = 0, collectMs = 0;
     int scheduled = 0;
-    float fromScale = kAddScale;
+    float fromScale = kThemeFallback.add.scale;
+    Spline spline = kEntranceSpline;
     bool frameDriven = false;
     bool useComposition = false, compositionFailureLogged = false;
     bool pageMotion = false;
+    bool content = false; // pagina de uma troca de tamanho, modo ou Atualizar (namespace Content)
+    int fadeMs = 1, coverMs = 1; // entrada do novo e saida do antigo; holdMs atrasa a entrada
+    uint64_t cover = 0; // copia do conteudo antigo, ate a entrada comecar
+    bool moves = false; // itens deslocados por um arquivo novo ou excluido (namespace Shift)
+    bool additions = false; // arquivos novos numa pasta ja aberta (namespace Added)
+    HWND nameBox = nullptr; // caixa de renomear que acompanha a entrada de um deles
+    HWND nativeNameBox = nullptr; // caixa que ja apareceu e nao volta a se esconder
     POINT pageOffset{};
     AnimationTimeline timeline;
     bool canceling = false;
@@ -1627,6 +1954,22 @@ static void ForgetThread();
 static void ClearTracked();
 static bool Any();
 }
+namespace Added {
+static bool OnPaint(void* element);
+static void FrameNameBox(Group& group, double now);
+static void ShowNameBox(Group& group);
+}
+namespace Content {
+static thread_local bool applying; // layout da troca em andamento nesta thread
+static bool Settling();
+}
+namespace Shift {
+static void Frame(Group& group);
+static void Forget(Group& group);
+static void Signal(void* collection, bool removal);
+static void Cover();
+static bool Holding(HWND view);
+}
 static thread_local bool inPaint;
 // Movimento DirectUI por composicao nativa; desligado, as paginas so usam o fade.
 static bool MotionEnabled() {
@@ -1634,6 +1977,9 @@ static bool MotionEnabled() {
     bool enabled = g_s.motion;
     ReleaseSRWLockShared(&g_sLock);
     return enabled;
+}
+static float FromScale(const Group& group, const Member& member) {
+    return member.nameFrame ? 1.f : group.fromScale;
 }
 static bool Enabled() {
     AcquireSRWLockShared(&g_sLock);
@@ -1692,6 +2038,10 @@ static void ReleaseLocked(Group& group) {
         group.members[i].composition = nullptr;
     }
     group.count = 0;
+    Shift::Forget(group);
+    if (group.cover) LowerCurtain(group.view, group.cover);
+    group.cover = 0;
+    group.content = false;
     // O reparo dos pais ja foi pedido: a cortina segura o hold e entao some.
     if (group.curtain) LowerCurtain(group.view, group.curtainGeneration);
     group.curtain = false;
@@ -1700,6 +2050,7 @@ static void ReleaseLocked(Group& group) {
     group.handoffAt = 0;
     group.pageFallback = nullptr;
     group.view = nullptr;
+    group.list = nullptr;
     group.action = nullptr;
     group.owner.store(0, std::memory_order_relaxed);
     group.state.store(Free, std::memory_order_seq_cst);
@@ -1707,6 +2058,7 @@ static void ReleaseLocked(Group& group) {
     if (busy.fetch_sub(1, std::memory_order_acq_rel) == 1) Follow::ClearTracked();
 }
 static void Release(Group& group) {
+    Added::ShowNameBox(group);
     AcquireSRWLockExclusive(&ownerLock);
     ReleaseLocked(group);
     ReleaseSRWLockExclusive(&ownerLock);
@@ -1990,10 +2342,30 @@ static HRESULT WINAPI DrawTextWithGlowHook(HDC hdc, LPCWSTR text, UINT count, RE
     layerTextPass = previous;
     return result;
 }
+// Marca a janela enquanto uma camada com alfa forcado pinta, na thread dela. O Win32 UI
+// Modernizer nao escreve ali o painel translucido do Mica: a camada fica sobre o painel
+// da janela, e o alfa dobraria. Em pinturas aninhadas, so a de fora marca e desmarca.
+static constexpr wchar_t kLayerPaintProp[] = L"FileExplorerContentAnimation.LayerPaint";
+// Registrado no init: cada pintura de camada evita tres buscas pelo nome na tabela de atoms.
+static ATOM g_layerPaintAtom = 0;
+static LPCWSTR LayerPaintKey() { return g_layerPaintAtom ? MAKEINTATOM(g_layerPaintAtom) : kLayerPaintProp; }
+struct LayerPaintMark {
+    HWND hwnd = nullptr;
+    explicit LayerPaintMark(HWND view) {
+        if (view && !GetPropW(view, LayerPaintKey()) &&
+            SetPropW(view, LayerPaintKey(), reinterpret_cast<HANDLE>(ULONG_PTR(GetCurrentThreadId()))))
+            hwnd = view;
+    }
+    ~LayerPaintMark() { if (hwnd) RemovePropW(hwnd, LayerPaintKey()); }
+    LayerPaintMark(const LayerPaintMark&) = delete;
+    LayerPaintMark& operator=(const LayerPaintMark&) = delete;
+};
 static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
     if (!originalDrawFull) return;
+    HWND removalView = nullptr;
     if (info && !info->drawingLayer && alphaPaintLive.load(std::memory_order_acquire) &&
-        Removal::NeedsAlpha(node)) {
+        Removal::NeedsAlpha(node, &removalView)) {
+        LayerPaintMark mark(removalView);
         NativePaintInfo local = *info;
         local.useAlpha = TRUE;
         bool previous = inPaint;
@@ -2013,12 +2385,15 @@ static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
                     !member.composition->contentInBridge) continue;
                 // Contexto local preserva o caller e propaga alfa ao paint dos
                 // filhos. Nao alterar superficie/estilo nem invalidar no paint.
+                LayerPaintMark mark(group.list);
                 NativePaintInfo local = *info;
                 local.useAlpha = TRUE;
                 bool previous = inPaint;
                 inPaint = true;
                 ++alphaPaintDepth;
+                unsigned serial = group.serial;
                 originalDrawFull(node, &local);
+                if (Owned(group) && group.serial == serial && member.node == node) member.painted = true;
                 --alphaPaintDepth;
                 inPaint = previous;
                 return;
@@ -2053,12 +2428,12 @@ static bool DetachComposition(Member& member, bool destroying = false) {
         }
         if (state->contentRemoved && !state->contentInBridge) {
             HRESULT hr = state->parent->AddVisual(state->content.Get(), TRUE,
-                state->bridgeAttached ? state->bridge.Get() : nullptr);
+                !state->bridgeAttached ? nullptr : state->clip ? state->clip.Get() : state->bridge.Get());
             check(hr);
             if (SUCCEEDED(hr)) state->contentRemoved = false;
         }
         if (state->bridgeAttached) {
-            HRESULT hr = state->parent->RemoveVisual(state->bridge.Get());
+            HRESULT hr = state->parent->RemoveVisual(state->clip ? state->clip.Get() : state->bridge.Get());
             check(hr);
             if (SUCCEEDED(hr)) state->bridgeAttached = false;
         }
@@ -2073,27 +2448,29 @@ static bool DetachComposition(Member& member, bool destroying = false) {
     if (!okay) Wh_Log(L"[STAGGER] restauracao da composicao falhou; verifique device/contexto nativo");
     return okay;
 }
-static double EntranceSlope(double t) {
+static double SplineSlope(const Spline& spline, double t) {
     constexpr double delta = .0001;
     double lo = std::max(0., t - delta), hi = std::min(1., t + delta);
-    return (WinUIEntranceEase(hi) - WinUIEntranceEase(lo)) / (hi - lo);
+    return (SplineEase(spline, hi) - SplineEase(spline, lo)) / (hi - lo);
 }
 constexpr int kCompositionSegments = 32;
 struct CompositionCubic { float p, v, c2, c3; };
-static CompositionCubic CompositionSegment(int index, double seconds, float from) {
+static CompositionCubic CompositionSegment(int index, double seconds, float from,
+                                           const Spline& spline = kEntranceSpline) {
     double h = seconds / kCompositionSegments;
     double t0 = double(index) / kCompositionSegments, t1 = double(index + 1) / kCompositionSegments;
-    double p0 = from + (1. - from) * WinUIEntranceEase(t0);
-    double p1 = from + (1. - from) * WinUIEntranceEase(t1);
-    double v0 = (1. - from) * EntranceSlope(t0) / seconds;
-    double v1 = (1. - from) * EntranceSlope(t1) / seconds;
+    double p0 = from + (1. - from) * SplineEase(spline, t0);
+    double p1 = from + (1. - from) * SplineEase(spline, t1);
+    double v0 = (1. - from) * SplineSlope(spline, t0) / seconds;
+    double v1 = (1. - from) * SplineSlope(spline, t1) / seconds;
     return {(float)p0, (float)v0,
         (float)((3. * (p1 - p0) / h - 2. * v0 - v1) / h),
         (float)((2. * (p0 - p1) / h + v0 + v1) / (h * h))};
 }
-// Hermite por trechos aproxima a spline temporal WinUI, sem trocar a curva
+// Hermite por trechos aproxima a spline temporal do tema, sem trocar a curva
 // por uma ease-out diferente. Os coeficientes sao calculados so ao armar.
-static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay, int growMs, float from) {
+static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay, int growMs, float from,
+                                     const Spline& spline) {
     HRESULT hr = curve->Reset();
     if (FAILED(hr)) return hr;
     if (delay > 0.) {
@@ -2102,14 +2479,14 @@ static HRESULT BuildCompositionCurve(IDCompositionAnimation* curve, double delay
     }
     double seconds = growMs / 1000., h = seconds / kCompositionSegments;
     for (int i = 0; i < kCompositionSegments; ++i) {
-        auto c = CompositionSegment(i, seconds, from);
+        auto c = CompositionSegment(i, seconds, from, spline);
         hr = curve->AddCubic(delay + i * h, c.p, c.v, c.c2, c.c3);
         if (FAILED(hr)) return hr;
     }
     return curve->End(delay + seconds, 1.f);
 }
 static bool PrepareComposition(Member& member, float from, float fromOpacity = 1.f,
-                               const POINT* pageOffset = nullptr) {
+                               const POINT* pageOffset = nullptr, const D2D_RECT_F* clip = nullptr) {
     if (!alphaPaintLive.load(std::memory_order_acquire) || !NativeCompositionAvailable()) return false;
     // Um gadget que exige pintura opaca nao deve perder esse estado nativo.
     if (getGadgetFlags(member.node) & 0x200) return false;
@@ -2156,7 +2533,10 @@ static bool PrepareComposition(Member& member, float from, float fromOpacity = 1
             if (SUCCEEDED(hr) && pageOffset) hr = state->bridge->SetOffsetY(float(pageOffset->y));
             // A ponte ocupa exatamente o lugar do conteudo na lista do pai.
             // Nenhuma transformacao, clip ou conteudo da Shell e substituido.
-            if (SUCCEEDED(hr)) hr = state->parent->AddVisual(state->bridge.Get(), TRUE, state->content.Get());
+            if (SUCCEEDED(hr) && clip) hr = state->device->CreateVisual(&state->clip);
+            if (SUCCEEDED(hr) && clip) hr = state->clip->SetClip(*clip);
+            if (SUCCEEDED(hr) && clip) hr = state->clip->AddVisual(state->bridge.Get(), TRUE, nullptr);
+            if (SUCCEEDED(hr)) hr = state->parent->AddVisual(state->clip ? state->clip.Get() : state->bridge.Get(), TRUE, state->content.Get());
             if (SUCCEEDED(hr)) state->bridgeAttached = true;
             if (SUCCEEDED(hr)) hr = state->parent->RemoveVisual(state->content.Get());
             if (SUCCEEDED(hr)) state->contentRemoved = true;
@@ -2181,7 +2561,7 @@ static bool ApplyComposition(Member& member, Group& group, double now) {
             return true;
         }
         member.compositionTried = true;
-        if (!PrepareComposition(member, group.fromScale, 0.f)) {
+        if (!PrepareComposition(member, FromScale(group, member), 0.f)) {
             if (!group.compositionFailureLogged) {
                 group.compositionFailureLogged = true;
                 Wh_Log(L"[STAGGER] composicao indisponivel para um item; usando fallback DirectUI");
@@ -2220,8 +2600,8 @@ static bool ApplyComposition(Member& member, Group& group, double now) {
     HRESULT hr;
     {
         std::lock_guard<std::mutex> lock(compositionMutex);
-        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, group.fromScale);
-        // Native linear opacity shares the scale's adapted hold and 333 ms
+        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, FromScale(group, member), group.spline);
+        // Native linear opacity shares the scale's adapted hold and
         // active interval, independently of Entrance's background crossfade.
         if (SUCCEEDED(hr)) hr = state->opacityCurve->Reset();
         if (SUCCEEDED(hr) && delay > 0.) hr = state->opacityCurve->AddCubic(0., 0.f, 0.f, 0.f, 0.f);
@@ -2289,7 +2669,7 @@ static void Restore(Member& member) {
     member.repaintPending = false;
     member.node = nullptr;
 }
-static bool Apply(Member& member, double now, int growMs, float fromScale) {
+static bool Apply(Member& member, double now, int growMs, float fromScale, const Spline& spline) {
     void* element = member.element;
     if (!element || member.done) return false;
     if (inPaint) { member.repaintPending = true; return false; }
@@ -2354,7 +2734,7 @@ static bool Apply(Member& member, double now, int growMs, float fromScale) {
     }
     float scale;
     {
-        scale = fromScale + (1.f - fromScale) * (float)WinUIEntranceEase(t);
+        scale = fromScale + (1.f - fromScale) * (float)SplineEase(spline, t);
     }
     if (Near(scale, member.last)) return false;
     float previous = member.last;
@@ -2415,6 +2795,7 @@ static bool QueueParentRepaint(Group& group) {
 static void Cancel(Group& group) {
     if (!Owned(group) || group.canceling || group.repairing) return;
     group.canceling = true;
+    Added::ShowNameBox(group);
     HANDLE action = group.action;
     group.action = nullptr;
     // DeleteHandle pode chamar ActionProc sincronamente; canceling o bloqueia.
@@ -2440,6 +2821,12 @@ static void CancelView(HWND view) {
 }
 static void Schedule(Group& group, ULONGLONG now) {
     if (group.scheduled == group.count) return;
+    if (group.additions) {
+        for (int i = group.scheduled; i < group.count; ++i)
+            if (!group.members[i].start) group.members[i].start = now + 16 + group.holdMs;
+        group.scheduled = group.count;
+        return;
+    }
     int first = 0;
     // Nunca atrasar um crescimento que ja comecou; so redistribuir a cauda.
     while (first < group.scheduled && group.members[first].start <= now) ++first;
@@ -2482,12 +2869,13 @@ static bool HandoffDue(Group& group) {
     group.handoffReady = true;
     return true;
 }
-static HRESULT BuildPageCurve(IDCompositionAnimation* curve, double delay, int duration, float offset) {
+static HRESULT BuildPageCurve(IDCompositionAnimation* curve, double delay, int duration, float offset,
+                              const Spline& spline = kEntranceSpline) {
     HRESULT hr = curve->Reset();
     if (SUCCEEDED(hr) && delay > 0.) hr = curve->AddCubic(0., offset, 0.f, 0.f, 0.f);
     double seconds = duration / 1000., h = seconds / kCompositionSegments;
     for (int i = 0; SUCCEEDED(hr) && i < kCompositionSegments; ++i) {
-        auto c = CompositionSegment(i, seconds, 0.f);
+        auto c = CompositionSegment(i, seconds, 0.f, spline);
         hr = curve->AddCubic(delay + i * h, offset * (1.f - c.p),
             -offset * c.v, -offset * c.c2, -offset * c.c3);
     }
@@ -2505,6 +2893,7 @@ static bool Accelerate(HWND view) {
     for (Group& group : groups) {
         if (!Owned(group) || group.view != view || !group.frameDriven || group.canceling ||
             group.repairing) continue;
+        if (group.moves) { accelerated = accelerated || group.count; continue; }
         // Ja entregando sob a cortina: deixar terminar em vez de cancelar no meio.
         if (group.awaitingHandoff) { accelerated = true; continue; }
         double now = group.timeline.Now();
@@ -2567,12 +2956,13 @@ static bool Accelerate(HWND view) {
             // A curva atual ja termina antes da curta: mante-la.
             if (start + group.growMs >= state->curveStart + previous) continue;
             double t = std::clamp((now - double(state->curveStart)) / previous, 0., 1.);
-            float scale = group.fromScale + (1.f - group.fromScale) * float(WinUIEntranceEase(t));
+            float from = FromScale(group, member);
+            float scale = from + (1.f - from) * float(SplineEase(group.spline, t));
             float opacity = float(t);
             HRESULT hr;
             {
                 std::lock_guard<std::mutex> lock(compositionMutex);
-                hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, scale);
+                hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, scale, group.spline);
                 if (SUCCEEDED(hr)) hr = state->opacityCurve->Reset();
                 if (SUCCEEDED(hr) && delay > 0.) hr = state->opacityCurve->AddCubic(0., opacity, 0.f, 0.f, 0.f);
                 if (SUCCEEDED(hr)) hr = state->opacityCurve->AddCubic(delay, opacity, float((1. - opacity) / seconds), 0.f, 0.f);
@@ -2607,7 +2997,7 @@ static void UpdatePage(Group& group, bool restore, double now) {
         member.compositionTried = true;
         // A ponte nasce na posicao inicial: o conteudo que chegar pinta deslocado
         // e parado ate a curva comecar.
-        if (!PrepareComposition(member, 1.f, 1.f, &group.pageOffset)) {
+        if (!PrepareComposition(member, 1.f, group.content ? 0.f : 1.f, &group.pageOffset)) {
             // LineScroller nao promovivel: o container inteiro, como antes, no proximo frame.
             if (void* fallback = group.pageFallback) {
                 group.pageFallback = nullptr;
@@ -2647,8 +3037,11 @@ static void UpdatePage(Group& group, bool restore, double now) {
         std::lock_guard<std::mutex> lock(compositionMutex);
         hr = state->device->CreateAnimation(&state->pageX);
         if (SUCCEEDED(hr)) hr = state->device->CreateAnimation(&state->pageY);
-        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageX.Get(), delay, group.growMs, float(group.pageOffset.x));
-        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageY.Get(), delay, group.growMs, float(group.pageOffset.y));
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageX.Get(), delay, group.growMs, float(group.pageOffset.x), group.spline);
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageY.Get(), delay, group.growMs, float(group.pageOffset.y), group.spline);
+        if (SUCCEEDED(hr) && group.content) hr = BuildCompositionCurve(state->opacityCurve.Get(),
+            delay + group.holdMs / 1000., group.fadeMs, 0.f, group.spline);
+        if (SUCCEEDED(hr) && group.content) hr = state->opacity->SetOpacity(state->opacityCurve.Get());
         if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetX(state->pageX.Get());
         if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetY(state->pageY.Get());
         if (SUCCEEDED(hr)) hr = state->device->Commit();
@@ -2659,7 +3052,11 @@ static void UpdatePage(Group& group, bool restore, double now) {
         return;
     }
     state->curveStart = member.start;
-    state->finishAt = member.start + group.growMs + 32;
+    state->finishAt = member.start + std::max(group.growMs, group.content ? group.holdMs + group.fadeMs : 0) + 32;
+    if (group.cover) {
+        LowerCurtain(group.view, group.cover, int(delay * 1000.), group.coverMs);
+        group.cover = 0;
+    }
 }
 static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
     bool restore = finished || stopping.load(std::memory_order_acquire) ||
@@ -2672,7 +3069,7 @@ static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
         if (restore) Restore(group->members[i]);
         else if (!group->useComposition || inPaint ||
                  !ApplyComposition(group->members[i], *group, now))
-            Apply(group->members[i], now, group->growMs, group->fromScale);
+            Apply(group->members[i], now, group->growMs, FromScale(*group, group->members[i]), group->spline);
         Member& member = group->members[i];
         if (!restore && member.element && member.node && member.repaintPending) {
             member.repaintPending = false;
@@ -2680,47 +3077,51 @@ static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
         }
     }
 }
-static void FrameView(HWND view, double frameTime = -1.) {
-    if (inPaint || !busy.load(std::memory_order_acquire)) return;
+static void FrameGroup(Group& group, double frameTime = -1.) {
+    if (inPaint || !Owned(group) || !group.frameDriven || group.canceling || group.repairing) return;
     bool cancel = stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire);
+    if (cancel || (!group.pageMotion && !Enabled())) { Cancel(group); return; }
+    if (group.moves) { Shift::Frame(group); return; }
+    double now = frameTime >= 0. ? frameTime : group.timeline.Now();
+    if (group.pageMotion) {
+        UpdateGroup(&group, false, frameTime);
+        if (now >= group.deadlineAt || (!group.count && now > group.waitUntil) ||
+            (group.count && (!group.members[0].element || group.members[0].done))) Cancel(group);
+        return;
+    }
+    ULONGLONG hardEnd = group.deadlineAt;
+    double firstEnd = std::max(double(group.reveal), now + 16.) + group.holdMs + group.maxDelay + group.growMs;
+    if (now >= hardEnd || (!group.scheduled && group.count && firstEnd > hardEnd)) {
+        Cancel(group);
+        return;
+    }
+    UpdateGroup(&group, false, frameTime);
+    if (group.additions) Added::FrameNameBox(group, now);
+    bool settled = group.firstBatch && now > group.acceptUntil, composed = false;
+    for (int i = 0; settled && i < group.count; ++i) {
+        const Member& member = group.members[i];
+        settled = !member.element || member.done || member.settled;
+        composed = composed || (member.element && !member.done && member.settled);
+    }
+    if (settled && composed && HandoffDue(group)) UpdateGroup(&group, false, frameTime);
+    bool done = group.firstBatch && now > group.acceptUntil;
+    for (int i = 0; done && i < group.count; ++i)
+        done = !group.members[i].element || group.members[i].done;
+    // O cancelamento ocorre no owner, fora do callback da acao nativa.
+    if (done) Cancel(group);
+    else if (!group.firstBatch && now > group.waitUntil) Cancel(group);
+}
+static void FrameView(HWND view, double frameTime = -1.) {
+    if (inPaint || !busy.load(std::memory_order_acquire)) return;
     for (Group& group : groups)
-        if (Owned(group) && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
-            if (cancel || (!group.pageMotion && !Enabled())) { Cancel(group); continue; }
-            double now = frameTime >= 0. ? frameTime : group.timeline.Now();
-            if (group.pageMotion) {
-                UpdateGroup(&group, false, frameTime);
-                if (now >= group.deadlineAt || (!group.count && now > group.waitUntil) ||
-                    (group.count && (!group.members[0].element || group.members[0].done))) Cancel(group);
-                continue;
-            }
-            ULONGLONG hardEnd = group.deadlineAt;
-            double firstEnd = std::max(double(group.reveal), now + 16.) + group.holdMs + group.maxDelay + group.growMs;
-            if (now >= hardEnd || (!group.scheduled && group.count && firstEnd > hardEnd)) {
-                Cancel(group);
-                continue;
-            }
-            UpdateGroup(&group, false, frameTime);
-            bool settled = group.firstBatch && now > group.acceptUntil, composed = false;
-            for (int i = 0; settled && i < group.count; ++i) {
-                const Member& member = group.members[i];
-                settled = !member.element || member.done || member.settled;
-                composed = composed || (member.element && !member.done && member.settled);
-            }
-            if (settled && composed && HandoffDue(group)) UpdateGroup(&group, false, frameTime);
-            bool done = group.firstBatch && now > group.acceptUntil;
-            for (int i = 0; done && i < group.count; ++i)
-                done = !group.members[i].element || group.members[i].done;
-            // O cancelamento ocorre no owner, fora do callback da acao nativa.
-            if (done) Cancel(group);
-            else if (!group.firstBatch && now > group.waitUntil) Cancel(group);
-        }
+        if (Owned(group) && group.view == view) FrameGroup(group, frameTime);
 }
 static bool WaitingForItems(HWND view, double now) {
     if (!busy.load(std::memory_order_acquire) || stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire) || !Enabled()) return false;
     for (Group& group : groups)
-        if (Owned(group) && !group.pageMotion && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
+        if (Owned(group) && !group.pageMotion && !group.additions && !group.moves && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
             if (!group.firstBatch) return now <= group.waitUntil;
             for (int i = 0; i < group.count; ++i) {
                 const Member& member = group.members[i];
@@ -2740,7 +3141,7 @@ static void RebasePending(HWND view, ULONGLONG reveal) {
     if (!busy.load(std::memory_order_acquire)) return;
     for (Group& group : groups)
         if (Owned(group) && group.frameDriven && !group.canceling && !group.repairing &&
-            group.view == view && !group.pageMotion && !group.scheduled) {
+            group.view == view && !group.pageMotion && !group.additions && !group.moves && !group.scheduled) {
             if (reveal > group.waitUntil) { Cancel(group); continue; }
             group.reveal = reveal;
             if (group.firstBatch) {
@@ -2767,6 +3168,11 @@ static void WINAPI ActionProc(void* info) {
             group->state.store(Reserved, std::memory_order_seq_cst);
             Release(*group);
         }
+        return;
+    }
+    // Sem navegacao nao ha worker: a propria acao dirige os arquivos novos.
+    if ((group->additions || group->moves || group->content) && !finished) {
+        FrameGroup(*group);
         return;
     }
     // O worker da view dirige os frames no owner. A acao DUI conserva o
@@ -2895,7 +3301,7 @@ static bool OnPaint(void* element) {
         stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire) || !Enabled()) return true;
     bool owned = false;
-    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.canceling && !group.repairing) {
+    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.additions && !group.moves && !group.canceling && !group.repairing) {
         owned = true;
     }
     if (!owned) return true;
@@ -2910,7 +3316,7 @@ static bool OnPaint(void* element) {
         ancestor = getParent(ancestor);
     }
     Group* target = nullptr;
-    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.canceling && !group.repairing &&
+    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.additions && !group.moves && !group.canceling && !group.repairing &&
         (hwnd == group.view || IsChild(group.view, hwnd))) {
         target = &group;
         break;
@@ -2999,7 +3405,7 @@ static HRESULT WINAPI DisplayHook(HANDLE node, void* element, void* event) {
     Removal::ObservePaint(element);
     Group* waiting = PageAwaitingContent(element);
     unsigned serial = waiting ? waiting->serial : 0;
-    bool ready = OnPagePaint(element) && OnPaint(element);
+    bool ready = OnPagePaint(element) && OnPaint(element) && Added::OnPaint(element);
     HRESULT result = ready ? originalDisplay(node, element, event) : HRESULT(0x40001);
     // Paint bloqueado pelo staggering ou com falha nao libera o movimento.
     if (waiting && ready && SUCCEEDED(result) && Owned(*waiting) && waiting->serial == serial)
@@ -3062,31 +3468,31 @@ struct Surface {
     DWORD ticket = ~0u;
     bool attached = false;
 };
+// Chave e colecao do item que o elemento mostra agora; o Explorer reaproveita elementos.
+static bool ItemKey(void* element, Key& key, void*& collection) {
+    Microsoft::WRL::ComPtr<IUnknown> native, source, identity;
+    Microsoft::WRL::ComPtr<DefItem> def;
+    if (FAILED(getItem(element, native.GetAddressOf())) || !native ||
+        FAILED(native->QueryInterface(defItemIid, reinterpret_cast<void**>(def.GetAddressOf()))) ||
+        FAILED(def->GetItemData(&key, source.GetAddressOf())) || !source || FAILED(source.As(&identity)))
+        return false;
+    collection = identity.Get();
+    return true;
+}
 namespace Scene {
 static bool Active();
 static int Views(HWND* out,int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view);
 static void CancelView(HWND view);
 static void Destroy(void* element);
 static void ContextGone();
 static void Reclaim();
 }
-static bool NeedsAlpha(HANDLE node) {return Scene::NeedsAlpha(node);}
-static double DeleteEase(double t) {
-    if (t <= 0.) return 0.;
-    if (t >= 1.) return 1.;
-    double lo = 0., hi = 1.;
-    for (int i = 0; i < 24; ++i) {
-        double u = (lo + hi) * .5, v = 1. - u;
-        if (.33*v*v*u + .72*v*u*u + u*u*u < t) lo = u; else hi = u;
-    }
-    double u = (lo + hi) * .5, v = 1. - u;
-    return 1.5*v*v*u + 2.88*v*u*u + u*u*u;
-}
-static HRESULT BuildScale(IDCompositionAnimation* curve, int ms) {
+static bool NeedsAlpha(HANDLE node, HWND* view) {return Scene::NeedsAlpha(node, view);}
+static HRESULT BuildScale(IDCompositionAnimation* curve, int ms, const ThemeMotion& motion) {
     HRESULT hr = curve->Reset();
     double seconds = ms / 1000., h = seconds / kCompositionSegments;
-    auto value = [](double t) { return 1. - .1 * DeleteEase(t); };
+    auto value = [&](double t) { return 1. - (1. - motion.scale) * SplineEase(motion.spline, t); };
     auto slope = [&](double t) {
         double a = std::max(0., t-.0001), b = std::min(1., t+.0001);
         return (value(b)-value(a))/(b-a)/seconds;
@@ -3097,7 +3503,7 @@ static HRESULT BuildScale(IDCompositionAnimation* curve, int ms) {
         hr = curve->AddCubic(i*h, (float)p, (float)v,
             (float)((3*(q-p)/h-2*v-w)/h), (float)((2*(p-q)/h+v+w)/(h*h)));
     }
-    return FAILED(hr) ? hr : curve->End(seconds, kAddScale);
+    return FAILED(hr) ? hr : curve->End(seconds, motion.scale);
 }
 namespace Scene {
 struct Item {
@@ -3118,12 +3524,12 @@ struct Data {
     Item items[kMembers];
     int count=0, durationMs=100;
     bool preparing=true, detached=false, canceled=false, canceling=false, contextDead=false;
-    bool rootRef=false, retiring=false, backingReleased=false;
+    bool rootRef=false, retiring=false, backingReleased=false, held=false;
     bool curtain=false, curtainTried=false, coverCancel=false;
     uint64_t curtainGeneration=0;
     unsigned repairPass=0;
     unsigned nativeDepth=0;
-    ULONGLONG created=0, swapAt=0, hiddenAt=0;
+    ULONGLONG created=0, swapAt=0, exitAt=0, hiddenAt=0; // exitAt: fim da saida do item
 };
 struct Slot {
     std::atomic<int> state{Free};
@@ -3140,14 +3546,15 @@ static bool Active() {
     for(auto& s:slots)if(s.state.load(std::memory_order_seq_cst)!=Free)return true;
     return false;
 }
-static bool NeedsAlpha(HANDLE node) {
+static bool NeedsAlpha(HANDLE node, HWND* view) {
     if(!active.load(std::memory_order_acquire)||!node)return false;
     for(auto& s:slots)if(Owned(s)&&s.data){
         auto& d=*s.data;
-        if(d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200))return true;
-        if(!d.detached)for(int i=0;i<d.count;++i){auto& m=d.items[i].member;
-            if(m.element&&m.node==node&&m.composition&&m.composition->layerRef)return true;
+        bool layer=d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200);
+        if(!layer&&!d.detached)for(int i=0;i<d.count&&!layer;++i){auto& m=d.items[i].member;
+            layer=m.element&&m.node==node&&m.composition&&m.composition->layerRef;
         }
+        if(layer){if(view)*view=d.hwnd;return true;}
     }
     return false;
 }
@@ -3199,6 +3606,15 @@ static HRESULT SwapAt(Data& d,int delayMs) {
     if(SUCCEEDED(hr))d.swapAt=GetTickCount64()+delayMs;
     return hr;
 }
+// Segura a troca pela lista viva enquanto os itens deslocados viram camadas; exact marca o
+// instante definitivo, junto do inicio do deslize.
+static void Hold(Data& d,int delayMs,bool exact=false) {
+    if(d.preparing||d.retiring||d.canceled||GetTickCount64()>=d.swapAt)return; // ja trocada: nao trazer a lista antiga de volta
+    d.held=!exact;
+    std::lock_guard<std::mutex> lock(compositionMutex);
+    HRESULT hr=SwapAt(d,delayMs);
+    if(FAILED(hr)){Wh_Log(L"[STAGGER] troca da cena falhou: %08X",(unsigned)hr);d.canceled=true;}
+}
 static void Retire(Data& d) {
     if(d.retiring)return;
     d.retiring=true;
@@ -3224,6 +3640,9 @@ static LRESULT CALLBACK InputSubclass(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp,UIN
         bool input=msg==WM_LBUTTONDOWN||msg==WM_LBUTTONDBLCLK||msg==WM_RBUTTONDOWN||
             msg==WM_MBUTTONDOWN||msg==WM_XBUTTONDOWN||msg==WM_MOUSEWHEEL||msg==WM_MOUSEHWHEEL||
             msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN||msg==WM_HSCROLL||msg==WM_VSCROLL;
+        // Clique e tecla nao interrompem o deslize dos itens, que ja mostra o layout final.
+        if(input&&msg!=WM_MOUSEWHEEL&&msg!=WM_MOUSEHWHEEL&&msg!=WM_HSCROLL&&msg!=WM_VSCROLL&&
+            GetTickCount64()>=d.swapAt&&Shift::Holding(d.view))input=false;
         if(input||resize||msg==WM_NCDESTROY||(msg==WM_SHOWWINDOW&&!wp)){
             // Clique e tecla nao movem o conteudo: a devolucao ao GDI fica sob a cortina.
             d.coverCancel=input&&msg!=WM_MOUSEWHEEL&&msg!=WM_MOUSEHWHEEL&&msg!=WM_HSCROLL&&msg!=WM_VSCROLL;
@@ -3254,16 +3673,10 @@ static void Repair(Data& d) {
 // de destrui-lo (ate segundos depois). Outra chave na mesma colecao confirma a
 // exclusao; falha na consulta nao confirma nada.
 static bool Rebound(const Item& item) {
-    void* element=item.member.element;
-    if(!element||!item.collection)return false;
-    Microsoft::WRL::ComPtr<IUnknown> native,collection,identity;
-    Microsoft::WRL::ComPtr<DefItem> def;
     Key current{};
-    if(FAILED(getItem(element,native.GetAddressOf()))||!native||
-        FAILED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))||
-        FAILED(def->GetItemData(&current,collection.GetAddressOf()))||!collection||FAILED(collection.As(&identity)))
-        return false;
-    return identity.Get()==item.collection&&(current.slot!=item.key.slot||current.generation!=item.key.generation);
+    void* collection=nullptr;
+    return item.member.element&&item.collection&&ItemKey(item.member.element,current,collection)&&
+        collection==item.collection&&(current.slot!=item.key.slot||current.generation!=item.key.generation);
 }
 static bool Start(Data& d,Item& item);
 static void WINAPI Tick(void* info) {
@@ -3279,7 +3692,9 @@ static void WINAPI Tick(void* info) {
         for(int i=0;i<d.count;++i){auto& item=d.items[i];
             if(item.selected&&!item.started&&Rebound(item))Start(d,item);
         }
-    if(d.canceled||stopping.load()||g_unloading.load()||!Enabled()||GetTickCount64()>=d.swapAt+32||final)Retire(d);
+    // Os itens que fecham o espaco deslizam dentro desta cena: devolver tudo junto no fim deles.
+    if(d.canceled||stopping.load()||g_unloading.load()||!Enabled()||
+        (GetTickCount64()>=d.swapAt+32&&!Shift::Holding(d.view))||final)Retire(d);
     // Fim natural ou interrupcao por clique/tecla: cobrir a devolucao do container ao GDI.
     if(d.retiring&&!d.backingReleased&&!d.curtainTried&&!stopping.load()&&!g_unloading.load()&&Enabled()&&
         (d.coverCancel||(!d.canceled&&GetTickCount64()>=d.swapAt))){
@@ -3345,14 +3760,15 @@ static bool Start(Data& d,Item& item) {
         stopping.load()||g_unloading.load()||GetTickCount64()>=d.swapAt||GetTickCount64()>d.created+350)return false;
     HRESULT hr;
     {std::lock_guard<std::mutex> lock(compositionMutex);
-        hr=BuildScale(c->curve.Get(),d.durationMs);
+        hr=BuildScale(c->curve.Get(),d.durationMs,CurrentThemeMotions().remove);
         if(SUCCEEDED(hr))hr=c->opacityCurve->Reset();
         if(SUCCEEDED(hr))hr=c->opacityCurve->AddCubic(0.,1.f,-1000.f/d.durationMs,0.f,0.f);
         if(SUCCEEDED(hr))hr=c->opacityCurve->End(d.durationMs/1000.,0.f);
         if(SUCCEEDED(hr))hr=c->transform->SetScaleX(c->curve.Get());
         if(SUCCEEDED(hr))hr=c->transform->SetScaleY(c->curve.Get());
         if(SUCCEEDED(hr))hr=c->opacity->SetOpacity(c->opacityCurve.Get());
-        if(SUCCEEDED(hr))hr=SwapAt(d,d.durationMs);
+        if(SUCCEEDED(hr))hr=SwapAt(d,std::max(d.durationMs,d.held?int(d.swapAt-GetTickCount64()):0));
+        if(SUCCEEDED(hr))d.exitAt=GetTickCount64()+d.durationMs;
     }
     if(FAILED(hr)){Wh_Log(L"[STAGGER] curva da saida retida falhou: %08X",(unsigned)hr);d.canceled=true;return false;}
     item.started=true;return true;
@@ -3380,12 +3796,7 @@ static HRESULT Collect(void* element,void* context) {
     RECT bounds{},client{},intersection{};
     if(FAILED(getBounds(element,&bounds))||IsRectEmpty(&bounds)||!GetClientRect(d.hwnd,&client)||!IntersectRect(&intersection,&bounds,&client))return S_OK;
     auto& item=d.items[d.count++];item.member.element=element;item.member.node=getNode(element);
-    Microsoft::WRL::ComPtr<IUnknown> native,source;
-    Microsoft::WRL::ComPtr<DefItem> def;
-    if(SUCCEEDED(getItem(element,native.GetAddressOf()))&&native&&SUCCEEDED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))&&
-        SUCCEEDED(def->GetItemData(&item.key,source.GetAddressOf()))&&source){
-        Microsoft::WRL::ComPtr<IUnknown> identity;source.As(&identity);item.collection=identity.Get();
-    }
+    ItemKey(element,item.key,item.collection);
     return S_OK;
 }
 static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key* key=nullptr) {
@@ -3422,6 +3833,23 @@ static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key
     // common child containing all realized items/sections, not the HWND backing.
     void* container=okay?d.items[0].member.element:nullptr;
     for(int depth=0;container&&depth<64;++depth){void* p=getParent(container);if(!p||!getParent(p))break;container=p;}
+    // So a area rolavel, como na entrada da pagina: o cabecalho de colunas fica no
+    // caminho normal, fora da camada, onde o fundo dele nao se soma ao da janela.
+    // Sem LineScroller que contenha todos os itens, vale o filho da raiz.
+    {
+        auto under=[&](void* ancestor,void* element){
+            for(int depth=0;element&&element!=ancestor&&depth<64;++depth)element=getParent(element);
+            return element&&element==ancestor;
+        };
+        void* scroller=nullptr;
+        for(void* a=container?getParent(d.items[0].member.element):nullptr;a&&a!=container&&!scroller;a=getParent(a))
+            if(IsLineScrollerElement(a))scroller=a;
+        HANDLE node=scroller?getNode(scroller):nullptr;
+        bool usable=node&&getParent(scroller)&&getAlpha(scroller)==255&&NativeIdentity(node)&&
+            !(getGadgetStyle(node)&0x80000)&&!(getGadgetFlags(node)&0x200);
+        for(int i=0;usable&&i<d.count;++i)usable=under(scroller,d.items[i].member.element);
+        if(usable)container=scroller;
+    }
     d.root.element=container;d.root.node=container?getNode(container):nullptr;
     d.parent=container?getParent(container):nullptr;d.parentNode=d.parent?getNode(d.parent):nullptr;
     okay=okay&&d.parentNode&&d.root.node&&getAlpha(container)==255&&NativeIdentity(d.root.node)&&
@@ -3432,7 +3860,7 @@ static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key
         okay=ancestor==container;
     }
     if(!okay){FreeSlot(*slot);return nullptr;}
-    Action action{sizeof(Action),0.f,(d.durationMs+1000)/1000.f,0.f,0,8,Tick,slot};
+    Action action{sizeof(Action),0.f,(5*d.durationMs+1500)/1000.f,0.f,0,8,Tick,slot};
     if(!d.contextDead)d.action=createAction(&action);okay=okay&&d.action;
     if(okay){
         RECT client{};okay=!!GetClientRect(d.hwnd,&client);
@@ -3540,13 +3968,10 @@ static void Mark(Slot& slot,IUnknown* source,const Key& key) {
         if(item.collection!=source||item.key.slot!=key.slot||item.key.generation!=key.generation||!item.member.element)continue;
         // UIItem recycling can change its binding without destroying the
         // element. Recheck the current identity before selecting the old copy.
-        Microsoft::WRL::ComPtr<IUnknown> native,collection,identity;
-        Microsoft::WRL::ComPtr<DefItem> def;
         Key current{};
-        if(SUCCEEDED(getItem(item.member.element,native.GetAddressOf()))&&native&&
-            SUCCEEDED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))&&
-            SUCCEEDED(def->GetItemData(&current,collection.GetAddressOf()))&&collection&&
-            SUCCEEDED(collection.As(&identity))&&identity.Get()==source&&current.slot==key.slot&&current.generation==key.generation)
+        void* collection=nullptr;
+        if(ItemKey(item.member.element,current,collection)&&collection==source&&
+            current.slot==key.slot&&current.generation==key.generation)
             item.selected=true;
     }
 }
@@ -3618,8 +4043,12 @@ static void Destroy(void* element) {
     for(Witness& w:witnesses)if(w.owner==GetCurrentThreadId()&&w.itemsView==element)w.itemsView=nullptr;
     ReleaseSRWLockShared(&ownerLock);
 }
-static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags) {
-    if (ready.load(std::memory_order_acquire) && key && !inPaint && Enabled() &&
+// O mesmo aviso sai quando um item so e atualizado (renomear, sobrescrever, completar um
+// arquivo novo). O bit 4 diz que ele continua na pasta: _UpdateItem passa 5 ou 15, e
+// _MergeOperationChanges, 12. As remocoes passam 0 ou 1.
+constexpr ULONG kItemStays = 4;
+[[maybe_unused]] static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags) {
+    if (ready.load(std::memory_order_acquire) && key && !(flags & kItemStays) && !inPaint && Enabled() &&
         !stopping.load(std::memory_order_acquire) && !g_unloading.load(std::memory_order_acquire)) {
         // The notification is informational. Never wait for an owner thread
         // or slow a file operation to manufacture an exit animation.
@@ -3633,6 +4062,7 @@ static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags
             AcquireSRWLockShared(&ownerLock);
             for (Witness& w : witnesses) if (w.owner==GetCurrentThreadId() && w.itemsView) local[count++]=w;
             ReleaseSRWLockShared(&ownerLock);
+            Shift::Signal(identity.Get(), true);
             for (int i=0;i<count;++i) {
                 Witness& w=local[i];
                 // Re-read the owner binding after each potentially reentrant
@@ -3643,19 +4073,833 @@ static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags
                     current.itemsView==w.itemsView) valid=true;
                 ReleaseSRWLockShared(&ownerLock);
                 bool groupBusy=false;
-                for(Group& group:groups) if(ItemStagger::Owned(group)&&group.view==w.view) groupBusy=true;
+                for(Group& group:groups) if(ItemStagger::Owned(group)&&group.view==w.view&&!(group.moves&&!group.count)) groupBusy=true;
                 if (!valid || !IsWindow(w.view) || GetWindowThreadProcessId(w.view,nullptr)!=w.owner || groupBusy) continue;
                 if(auto* scene=Scene::Begin(w.view,w.itemsView,identity.Get(),key))Scene::Mark(*scene,identity.Get(),*key);
             }
+            Shift::Cover();
         }
     }
     originalDeleted(collection,key,flags);
 }
+} // namespace Removal
+// Arquivos que aparecem numa pasta ja aberta. A colecao informa a chave do item antes de
+// a view criar o elemento; a primeira pintura dele o reconhece e inicia a entrada. Poucos
+// arquivos chegam um a um (_OnAddViewItem); com muitos, o Shell so avisa que a pasta mudou
+// (_OnUpdateDir) e entrega a releitura como uma lista de mudancas. A abertura da pasta usa
+// a mesma lista sem esse aviso, e por isso nao anima.
+namespace Added {
+constexpr int kPendingMs = 1500, kCollectMs = 1000, kReadAgainMs = 10000, kNameBoxWaitMs = 200;
+using AddedFn = void(STAGGER_MEMBER*)(void*, Removal::Key, int, int);
+using UpdateDirFn = void(STAGGER_MEMBER*)(void*);
+struct ChangeRecord {
+    int type;
+    Removal::Key key, source;
+};
+constexpr int kChangeAdded = 0;
+struct ItemChangeArray : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetCount(int*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAt(int, ChangeRecord*) = 0;
+};
+using MergeFn = int(STAGGER_MEMBER*)(void*, ItemChangeArray*);
+static AddedFn originalAdded;
+static UpdateDirFn originalUpdateDir;
+static MergeFn originalMerge;
+struct Entry {
+    void* collection; // so identidade, nunca acessado
+    Removal::Key key;
+    ULONGLONG expireAt;
+};
+static Entry entries[kMembers];
+static int nextEntry;
+static std::mutex mutex;
+struct Reading { void* collection; ULONGLONG expireAt; };
+static Reading readings[16];
+static int nextReading;
+static std::atomic<ULONGLONG> pendingUntil{0};
+static bool Pending() { return GetTickCount64() < pendingUntil.load(std::memory_order_acquire); }
+static void Add(void* collection, const Removal::Key& key) {
+    ULONGLONG expireAt = GetTickCount64() + kPendingMs;
+    std::lock_guard<std::mutex> lock(mutex);
+    entries[nextEntry] = {collection, key, expireAt};
+    nextEntry = (nextEntry + 1) % kMembers;
+    pendingUntil.store(expireAt, std::memory_order_release);
+}
+static bool Take(void* collection, const Removal::Key& key) {
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(mutex);
+    for (Entry& entry : entries) {
+        if (entry.collection != collection || entry.key.slot != key.slot ||
+            entry.key.generation != key.generation) continue;
+        bool fresh = now < entry.expireAt;
+        entry = {};
+        return fresh;
+    }
+    return false;
+}
+static bool Awaits(void* collection, const Removal::Key& key) {
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const Entry& entry : entries)
+        if (entry.collection == collection && entry.key.slot == key.slot && entry.key.generation == key.generation)
+            return true;
+    return false;
+}
+static void Clear() {
+    std::lock_guard<std::mutex> lock(mutex);
+    for (Entry& entry : entries) entry = {};
+    for (Reading& reading : readings) reading = {};
+    pendingUntil.store(0, std::memory_order_release);
+}
+static bool Available() {
+    return Removal::ready.load(std::memory_order_acquire) && live.load(std::memory_order_acquire) && Enabled() &&
+        !stopping.load(std::memory_order_acquire) && !g_unloading.load(std::memory_order_acquire);
+}
+// Identidade da colecao, ou nulo se nada deve animar agora.
+static void* Collection(void* collection) {
+    BOOL animations = TRUE;
+    if (!collection || !Available()) return nullptr;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    Microsoft::WRL::ComPtr<IUnknown> identity;
+    if (!animations || FAILED(static_cast<IUnknown*>(collection)->QueryInterface(Removal::unknownIid,
+            reinterpret_cast<void**>(identity.GetAddressOf())))) return nullptr;
+    return identity.Get();
+}
+[[maybe_unused]] static void STAGGER_MEMBER Reported(void* collection, Removal::Key key, int single, int reserved) {
+    if (void* identity = Collection(collection)) {
+        Add(identity, key);
+        Shift::Signal(identity, false);
+        Shift::Cover();
+    }
+    originalAdded(collection, key, single, reserved);
+}
+[[maybe_unused]] static void STAGGER_MEMBER UpdateDir(void* collection) {
+    if (void* identity = Collection(collection)) {
+        std::lock_guard<std::mutex> lock(mutex);
+        Reading* slot = nullptr;
+        for (Reading& reading : readings) if (reading.collection == identity) slot = &reading;
+        if (!slot) {
+            slot = &readings[nextReading];
+            nextReading = (nextReading + 1) % (int)ARRAYSIZE(readings);
+        }
+        *slot = {identity, GetTickCount64() + kReadAgainMs};
+    }
+    originalUpdateDir(collection);
+}
+static bool ReadingAgain(void* collection) {
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const Reading& reading : readings)
+        if (reading.collection == collection && now < reading.expireAt) return true;
+    return false;
+}
+[[maybe_unused]] static int STAGGER_MEMBER Merge(void* collection, ItemChangeArray* changes) {
+    void* identity = changes ? Collection(collection) : nullptr;
+    int count = 0;
+    if (identity && ReadingAgain(identity) && SUCCEEDED(changes->GetCount(&count))) {
+        Removal::Key added[kMembers];
+        int found = 0;
+        for (int i = 0; i < count && found <= kMembers; ++i) {
+            ChangeRecord record{};
+            if (FAILED(changes->GetAt(i, &record)) || record.type != kChangeAdded) continue;
+            if (found < kMembers) added[found] = record.key;
+            ++found;
+        }
+        // Mais do que cabe num grupo: metade animada e metade nao ficaria pior.
+        if (found <= kMembers) for (int i = 0; i < found; ++i) Add(identity, added[i]);
+        if (count) {
+            Shift::Signal(identity, !found);
+            Shift::Cover();
+        }
+    }
+    return originalMerge(collection, changes);
+}
+// A caixa de renomear e uma janela Edit sobre a lista, fora da camada do item: sem isto
+// ela aparece pronta antes do arquivo. Acompanha so a opacidade; o foco e o texto ficam
+// nativos. Devolve o host da caixa, filho direto da lista.
+static HWND NameBoxHost(HWND edit, HWND list) {
+    wchar_t name[32]{};
+    HWND host = GetParent(edit);
+    return host && GetParent(host) == list && GetClassNameW(host, name, ARRAYSIZE(name)) &&
+        !wcscmp(name, L"CtrlNotifySink") ? host : nullptr;
+}
+static HWND FindNameBox(HWND list) {
+    for (HWND host = nullptr; (host = FindWindowExW(list, host, L"CtrlNotifySink", nullptr));)
+        if (IsWindowVisible(host) && FindWindowExW(host, nullptr, L"Edit", nullptr)) return host;
+    return nullptr;
+}
+static void HideNameBox(Group& group, HWND host) {
+    LONG_PTR style = GetWindowLongPtrW(host, GWL_EXSTYLE);
+    if (style & WS_EX_LAYERED) return;
+    SetWindowLongPtrW(host, GWL_EXSTYLE, style | WS_EX_LAYERED);
+    if (SetLayeredWindowAttributes(host, 0, 0, LWA_ALPHA)) group.nameBox = host;
+    else SetWindowLongPtrW(host, GWL_EXSTYLE, style);
+}
+static void ShowNameBox(Group& group) {
+    HWND host = group.nameBox;
+    group.nameBox = nullptr;
+    if (host) group.nativeNameBox = host;
+    if (!host || !IsWindow(host) || GetParent(host) != group.list) return;
+    SetLayeredWindowAttributes(host, 0, 255, LWA_ALPHA);
+    SetWindowLongPtrW(host, GWL_EXSTYLE, GetWindowLongPtrW(host, GWL_EXSTYLE) & ~WS_EX_LAYERED);
+    RedrawWindow(host, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+}
+// Arquivo sob a caixa que ainda nao terminou de entrar.
+static const Member* NameBoxMember(const Group& group, HWND host) {
+    RECT box{};
+    if (!Removal::getBounds || !GetWindowRect(host, &box)) return nullptr;
+    MapWindowPoints(nullptr, group.list, reinterpret_cast<POINT*>(&box), 2);
+    POINT center{(box.left + box.right) / 2, (box.top + box.bottom) / 2};
+    for (int i = 0; i < group.count; ++i) {
+        const Member& member = group.members[i];
+        RECT bounds{};
+        if (member.element && !member.nameFrame && !member.done && !member.settled &&
+            SUCCEEDED(Removal::getBounds(member.element, &bounds)) && PtInRect(&bounds, center)) return &member;
+    }
+    return nullptr;
+}
+static void FrameNameBox(Group& group, double now) {
+    HWND host = group.nameBox ? group.nameBox : FindNameBox(group.list);
+    if (!host || host == group.nativeNameBox) return;
+    HWND edit = FindWindowExW(host, nullptr, L"Edit", nullptr);
+    // Quem ja comecou a digitar precisa ver o texto.
+    if (!edit || SendMessageW(edit, EM_GETMODIFY, 0, 0)) { ShowNameBox(group); return; }
+    if (group.nameBox && !group.count) return; // o arquivo ainda nao pintou; o grupo tem prazo
+    const Member* member = NameBoxMember(group, host);
+    if (!member) { ShowNameBox(group); return; }
+    double progress = (now - member->start) / std::max(1, group.growMs);
+    if (progress >= 1.) { ShowNameBox(group); return; }
+    if (!group.nameBox) HideNameBox(group, host);
+    if (group.nameBox) SetLayeredWindowAttributes(host, 0, (BYTE)(255 * std::max(0., progress)), LWA_ALPHA);
+}
+static Group* Arm(HWND view);
+// Grupo de arquivos novos da view. false: outra animacao ocupa a view, ou o lote
+// anterior ja esta sendo devolvido.
+static bool FindGroup(HWND view, Group*& target) {
+    target = nullptr;
+    if (Removal::Scene::Find(view)) return false;
+    for (Group& group : groups) {
+        if (!Owned(group) || group.view != view || group.moves) continue;
+        if (!group.additions || group.canceling || group.repairing || group.awaitingHandoff) return false;
+        target = &group;
+    }
+    return true;
+}
+// A caixa nasce oculta e antes da primeira pintura do arquivo: o grupo comeca aqui, sem
+// itens, e a devolve se nenhum arquivo entrar em kNameBoxWaitMs.
+static void OnCreatedWindow(HWND hwnd, PCWSTR className) {
+    if (_wcsicmp(className, L"Edit")) return;
+    if (!Available() || (!Pending() && !busy.load(std::memory_order_acquire))) return;
+    HWND list = GetAncestor(GetParent(hwnd), GA_PARENT), view = nullptr;
+    HWND host = list ? NameBoxHost(hwnd, list) : nullptr;
+    if (!host) return;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        if (w.view && w.owner == GetCurrentThreadId() && (w.view == list || IsChild(w.view, list))) view = w.view;
+    ReleaseSRWLockShared(&ownerLock);
+    Group* group = nullptr;
+    if (!view || !FindGroup(view, group)) return;
+    if (!group) {
+        if (!Pending() || !(group = Arm(view))) return;
+        group->acceptUntil += kNameBoxWaitMs;
+    }
+    if (!group->nameBox && group->list == list) HideNameBox(*group, host);
+}
+// A moldura e o fundo da caixa sao um elemento da lista (UIRenameTextElement), irmao dos
+// itens e pouco maior que a janela. false: fica retida ate a camada dela existir.
+static bool OnFramePaint(Group& group, void* element) {
+    for (int i = 0; i < group.count; ++i)
+        if (group.members[i].nameFrame && group.members[i].element == element)
+            return group.members[i].modified || group.members[i].done;
+    if (!group.nameBox || !group.count || group.count >= kMembers) return true;
+    RECT frame{}, box{};
+    if (!Removal::getBounds || FAILED(Removal::getBounds(element, &frame)) || !GetWindowRect(group.nameBox, &box)) return true;
+    MapWindowPoints(nullptr, group.list, reinterpret_cast<POINT*>(&box), 2);
+    int border = MulDiv(4, GetDpiForWindow(group.list), USER_DEFAULT_SCREEN_DPI);
+    auto around = [border](LONG outer) { return outer >= 0 && outer <= border; };
+    void* parent = getParent(element);
+    if (IsRectEmpty(&box) || !around(box.left - frame.left) || !around(box.top - frame.top) ||
+        !around(frame.right - box.right) || !around(frame.bottom - box.bottom) ||
+        !parent || !IsLineScrollerElement(parent)) return true;
+    const Member* item = NameBoxMember(group, group.nameBox);
+    HANDLE node = getNode(element);
+    ULONGLONG now = (ULONGLONG)group.timeline.Now();
+    // Item ja aparecendo: a caixa chegou depois e fica nativa.
+    if (!item || (item->start && item->start <= now + 16) ||
+        !node || !NativeIdentity(node) || getAlpha(element) != 255) { ShowNameBox(group); return true; }
+    ULONGLONG start = item->start;
+    Member& member = group.members[group.count++];
+    member = {};
+    member.element = element;
+    member.node = node;
+    member.start = start;
+    member.nameFrame = true;
+    member.repaintPending = true;
+    return false;
+}
+// Dentro da pintura: so registra e segura o item. A camada nasce no quadro seguinte.
+static bool OnPaint(void* element) {
+    if (!nativeItemVtable || !Available()) return true;
+    bool pending = Pending(), animating = false;
+    if (busy.load(std::memory_order_acquire))
+        for (Group& group : groups) animating = animating || (Owned(group) && group.additions);
+    if (!pending && !animating) return true;
+    if (animating)
+        for (Group& group : groups)
+            if (Owned(group) && group.additions && !group.canceling && !group.repairing && !OnFramePaint(group, element)) return false;
+    void* item = nullptr;
+    for (int depth = 0; element && depth < 8 && !item; ++depth, element = getParent(element)) {
+        void* vtable = nullptr;
+        memcpy(&vtable, element, sizeof(vtable));
+        if (vtable == nativeItemVtable) item = element;
+    }
+    if (!item) return true;
+    if (animating)
+        for (Group& group : groups) if (Owned(group) && group.additions && !group.canceling && !group.repairing)
+            for (int i = 0; i < group.count; ++i)
+                if (group.members[i].element == item) return group.members[i].modified || group.members[i].done;
+    Removal::Key key{};
+    void* collection = nullptr;
+    if (!pending || !Removal::ItemKey(item, key, collection) || !Take(collection, key)) return true;
+    void* nativeView = Removal::getView(item);
+    HWND view = nullptr;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        if (nativeView && w.owner == GetCurrentThreadId() && w.itemsView == nativeView) view = w.view;
+    ReleaseSRWLockShared(&ownerLock);
+    HANDLE node = getNode(item);
+    if (!view || !node || !NativeIdentity(node) || getAlpha(item) != 255) return true;
+    Group* target = nullptr;
+    if (!FindGroup(view, target)) return true;
+    if (!target) target = Arm(view);
+    if (!target || target->count >= kMembers) return true;
+    ULONGLONG now = (ULONGLONG)target->timeline.Now();
+    if (now > target->waitUntil) return true;
+    target->acceptUntil = now;
+    Member& member = target->members[target->count++];
+    member = {};
+    member.element = item;
+    member.node = node;
+    member.repaintPending = true;
+    return false;
+}
+} // namespace Added
+// Itens empurrados por um arquivo novo ou que fecham o espaco de um excluido. O aviso da
+// colecao chega antes do layout: ali as posicoes sao anotadas pela chave do item, pois o
+// Explorer reaproveita elementos. Quando o layout muda, cada item vira uma camada parada
+// na posicao antiga e desliza ate a nova. Ate as camadas estarem prontas, a cortina (ou a
+// cena de exclusao) segura a imagem anterior.
+static Group* ReserveGroup(HWND view, const AnimationTimeline* timeline);
+static bool StartGroup(Group& group, ULONGLONG now, ULONGLONG end, DWORD pause);
+namespace Shift {
+constexpr int kItems = 512, kHeaders = 48;
+constexpr int kLayoutWaitMs = 400, kQuietMs = 160, kExitWaitMs = 250, kPaintWaitMs = 200, kHoldMs = 600, kLifetimeMs = 7500;
+enum Phase { Waiting, Prepared, Running };
+struct Place {
+    void* element;
+    void* section; // grupo que contem o item ou o cabecalho
+    Removal::Key key;
+    void* collection;
+    RECT rect;
+    POINT shift; // deslocamento visual quando a foto foi tirada no meio de um deslize
+};
+struct Layout {
+    int items, headers;
+    void *grid, *section; // ultimo par lido por CollectItem
+    bool full;
+    RECT viewport;
+    Place places[kItems], heads[kHeaders];
+};
+struct Snapshot {
+    std::atomic<Group*> group{nullptr};
+    void* itemsView;
+    Phase phase;
+    bool removal;
+    ULONGLONG takenAt, changedAt, preparedAt, paintedAt;
+    Layout before;
+};
+static Snapshot snapshots[4]; // so o dono do grupo acessa o conteudo
+static Snapshot* Find(const Group& group) {
+    for (Snapshot& snapshot : snapshots) if (snapshot.group.load(std::memory_order_acquire) == &group) return &snapshot;
+    return nullptr;
+}
+static void Forget(Group& group) {
+    if (Snapshot* snapshot = Find(group)) snapshot->group.store(nullptr, std::memory_order_release);
+}
+static bool Holding(HWND view) {
+    for (const Group& group : groups)
+        if (Owned(group) && group.moves && group.view == view && !group.canceling && !group.repairing &&
+            !group.awaitingHandoff) return true;
+    return false;
+}
+using GadgetFn = HANDLE(WINAPI*)(HANDLE, UINT);
+using NodeElementFn = void*(WINAPI*)(HANDLE);
+static GadgetFn getGadget;
+static NodeElementFn nodeElement;
+constexpr UINT kNext = 1, kTopChild = 3; // GG_NEXT e GG_TOPCHILD
+template <typename F> static void EachChild(void* element, F&& visit) {
+    HANDLE node = getNode(element);
+    int guard = 0;
+    for (HANDLE child = node ? getGadget(node, kTopChild) : nullptr; child && guard < 4096; child = getGadget(child, kNext), ++guard) {
+        void* item = nodeElement(child);
+        if (item && getParent(item) == element) visit(item);
+    }
+}
+static bool IsHeader(void* element) {
+    void* vtable = nullptr;
+    memcpy(&vtable, element, sizeof(vtable));
+    return nativeHeaderVtable && vtable == nativeHeaderVtable;
+}
+// Grupo da pasta: o ancestral que tem o cabecalho como filho direto.
+static void* SectionOf(void* grid) {
+    if (!nativeHeaderVtable || !getGadget || !nodeElement) return nullptr;
+    for (int depth = 0; grid && depth < 8 && !IsLineScrollerElement(grid); ++depth, grid = getParent(grid)) {
+        bool found = false;
+        if (depth) EachChild(grid, [&found](void* child) { found = found || IsHeader(child); });
+        if (found) return grid;
+    }
+    return nullptr;
+}
+static HRESULT CollectItem(void* element, void* context) {
+    auto& layout = *static_cast<Layout*>(context);
+    if (!element) return S_OK;
+    if (layout.items >= kItems) { layout.full = true; return S_OK; }
+    Place& place = layout.places[layout.items];
+    place = {};
+    if (FAILED(Removal::getBounds(element, &place.rect)) || IsRectEmpty(&place.rect) ||
+        !Removal::ItemKey(element, place.key, place.collection)) return S_OK;
+    place.element = element;
+    void* grid = getParent(element);
+    if (!layout.items || layout.grid != grid) {
+        layout.grid = grid;
+        layout.section = SectionOf(grid);
+    }
+    place.section = layout.section;
+    ++layout.items;
+    return S_OK;
+}
+static bool Read(void* itemsView, Layout& layout) {
+    layout.items = layout.headers = 0;
+    layout.full = false;
+    layout.viewport = {};
+    if (FAILED(Removal::enumItems(itemsView, CollectItem, &layout)) || !layout.items || layout.full) return false;
+    void* scroller = layout.places[0].element;
+    for (int depth = 0; scroller && depth < 16 && !IsLineScrollerElement(scroller); ++depth) scroller = getParent(scroller);
+    if (!scroller || FAILED(Removal::getBounds(scroller, &layout.viewport)) || IsRectEmpty(&layout.viewport)) return false;
+    if (!layout.places[0].section) return true;
+    // Cabecalhos, inclusive de grupos fechados: lista de grupos > grupo > cabecalho.
+    if (void* list = getParent(layout.places[0].section)) EachChild(list, [&layout](void* section) {
+        EachChild(section, [&layout, section](void* element) {
+            if (!IsHeader(element) || layout.headers >= kHeaders) return;
+            Place& place = layout.heads[layout.headers];
+            place = {};
+            if (FAILED(Removal::getBounds(element, &place.rect)) || IsRectEmpty(&place.rect)) return;
+            place.element = element;
+            place.section = section;
+            ++layout.headers;
+        });
+    });
+    return true;
+}
+static bool Visible(const RECT& rect, POINT shift, const RECT& viewport) {
+    RECT moved = rect, overlap;
+    OffsetRect(&moved, shift.x, shift.y);
+    return IntersectRect(&overlap, &rect, &viewport) || IntersectRect(&overlap, &moved, &viewport);
+}
+static const Place* Same(const Layout& before, const Place& place) {
+    for (int i = 0; i < before.items; ++i) {
+        const Place& old = before.places[i];
+        if (old.key.slot == place.key.slot && old.key.generation == place.key.generation &&
+            old.collection == place.collection) return &old;
+    }
+    return nullptr;
+}
+// O elemento do cabecalho tambem e reaproveitado: vale se o grupo ainda tem um item dele.
+static const Place* SameHeader(const Layout& before, const Layout& after, const Place& head) {
+    const Place* old = nullptr;
+    for (int i = 0; i < before.headers; ++i)
+        if (before.heads[i].element == head.element && before.heads[i].section == head.section) old = &before.heads[i];
+    if (!old) return nullptr;
+    bool hasItems = false;
+    for (int i = 0; i < after.items; ++i) {
+        if (after.places[i].section != head.section) continue;
+        hasItems = true;
+        const Place* item = Same(before, after.places[i]);
+        if (item && item->section == head.section) return old;
+    }
+    return hasItems ? nullptr : old;
+}
+static POINT Delta(const Place& old, const Place& now) {
+    return {old.rect.left + old.shift.x - now.rect.left, old.rect.top + old.shift.y - now.rect.top};
+}
+struct Step { bool animate; POINT shift; };
+// Como os itens de um grupo se distribuem: em linhas (icones) ou em colunas (Lista).
+struct Flow {
+    bool rows = false, columns = false;
+    LONG span = 0;  // comprimento de uma linha ou coluna cheia
+    LONG pitch = 0; // distancia ate a proxima
+};
+static Flow FlowOf(const Layout& before, const Layout& after, const void* section) {
+    Flow flow;
+    for (const Layout* layout : {&after, &before}) {
+        RECT area{};
+        LONG cellX = 0, cellY = 0, nextX = 0, nextY = 0;
+        const Place* last = nullptr;
+        for (int i = 0; i < layout->items; ++i) {
+            const Place& place = layout->places[i];
+            if (place.section != section) continue;
+            if (last) {
+                LONG dx = place.rect.left - last->rect.left, dy = place.rect.top - last->rect.top;
+                if (!dy && dx > 0) cellX = dx;
+                else if (!dx && dy > 0) cellY = dy;
+                else if (dy > 0) nextY = dy;
+                else if (dx > 0) nextX = dx;
+                area = {std::min(area.left, place.rect.left), std::min(area.top, place.rect.top),
+                    std::max(area.right, place.rect.left), std::max(area.bottom, place.rect.top)};
+            } else {
+                area = {place.rect.left, place.rect.top, place.rect.left, place.rect.top};
+            }
+            last = &place;
+        }
+        if (cellX && !flow.columns) {
+            flow.rows = true;
+            flow.span = std::max(flow.span, area.right - area.left + cellX);
+            if (!flow.pitch) flow.pitch = nextY;
+        } else if (cellY && nextX && !flow.rows) {
+            flow.columns = true;
+            flow.span = std::max(flow.span, area.bottom - area.top + cellY);
+            if (!flow.pitch) flow.pitch = nextX;
+        }
+    }
+    return flow;
+}
+// Quantas linhas ou colunas o item mudou.
+static LONG Turns(LONG distance, LONG pitch) {
+    if (!distance) return 0;
+    LONG turns = pitch ? std::lround(double(distance) / pitch) : 0;
+    return turns ? turns : distance > 0 ? 1 : -1;
+}
+// Distancia de cada item ate a posicao antiga. Quem troca de linha entra pela borda da
+// linha nova, como ROWIN do tema, em vez de cruzar a pasta; numa lista em colunas, pela
+// borda de cima ou de baixo.
+static void Plan(const Layout& before, const Layout& after, bool removal, Step* items, Step* heads) {
+    auto headShift = [&](const void* section) -> LONG {
+        for (int i = 0; i < after.headers; ++i) if (after.heads[i].section == section)
+            if (const Place* old = SameHeader(before, after, after.heads[i])) return Delta(*old, after.heads[i]).y;
+        return 0;
+    };
+    const void* current = nullptr;
+    Flow flow;
+    LONG lift = 0;
+    POINT previous{};
+    bool started = false;
+    for (int i = 0; i < after.items; ++i) {
+        const Place& place = after.places[i];
+        if (!started || place.section != current) {
+            current = place.section;
+            started = true;
+            lift = headShift(current);
+            flow = FlowOf(before, after, current);
+            previous = {0, lift};
+        }
+        const Place* old = Same(before, place);
+        POINT shift = previous;
+        if (old) {
+            shift = Delta(*old, place);
+            LONG w = place.rect.right - place.rect.left, h = place.rect.bottom - place.rect.top;
+            bool across = std::abs(shift.x) > w / 2, down = std::abs(shift.y - lift) > h / 2;
+            if (!old->shift.x && !old->shift.y) {
+                if (flow.rows && down)
+                    shift = {std::clamp(shift.x + Turns(shift.y - lift, flow.pitch) * flow.span, -flow.span, flow.span), lift};
+                else if (flow.columns && across)
+                    shift = {0, lift + std::clamp(shift.y - lift + Turns(shift.x, flow.pitch) * flow.span, -flow.span, flow.span)};
+            }
+            previous = shift;
+        } else if (Added::Awaits(place.collection, place.key)) {
+            shift = {};
+        } else if (removal && !shift.x && shift.y == lift && i && after.places[i - 1].section == current) {
+            // Veio de fora da area visivel e ninguem antes dele se moveu: chega um passo depois.
+            const RECT& last = after.places[i - 1].rect;
+            if (last.top == place.rect.top) shift.x = place.rect.left - last.left;
+            else shift.y += place.rect.bottom - place.rect.top;
+        }
+        items[i] = {shift.x || shift.y, shift};
+    }
+    for (int i = 0; i < after.headers; ++i) {
+        const Place* old = SameHeader(before, after, after.heads[i]);
+        POINT shift = old ? Delta(*old, after.heads[i]) : POINT{};
+        heads[i] = {shift.x || shift.y, shift};
+    }
+}
+static POINT ShiftNow(const Group& group, const Member& member) {
+    const CompositionState* state = member.composition;
+    if (!state || member.done) return {};
+    if (!state->curveStart) return member.shift;
+    double t = std::clamp((group.timeline.Now() - double(state->curveStart)) / std::max(1, group.growMs), 0., 1.);
+    double left = 1. - WinUIEntranceEase(t);
+    return {std::lround(member.shift.x * left), std::lround(member.shift.y * left)};
+}
+static void DropCover(Group& group) {
+    if (!group.curtain) return;
+    group.curtain = false;
+    DropCurtain(group.view);
+}
+static void Abandon(Group& group) {
+    DropCover(group);
+    // Soltar a cena segurada sem cortar a saida do item excluido.
+    if (Removal::Scene::Slot* scene = Removal::Scene::Find(group.view)) {
+        ULONGLONG now = GetTickCount64(), end = scene->data->exitAt ? scene->data->exitAt : scene->data->created + kExitWaitMs;
+        Removal::Scene::Hold(*scene->data, end > now ? int(end - now) : 1, true);
+    }
+    Cancel(group);
+}
+static void Signal(HWND view, void* itemsView, void* collection, bool removal) {
+    if (!IsWindowVisible(view)) return;
+    Group* group = nullptr;
+    for (Group& other : groups) {
+        if (!Owned(other) || other.view != view) continue;
+        // Outra animacao ocupa a view, ou as camadas ja estao sendo devolvidas.
+        if ((!other.moves && !other.additions) || other.canceling || other.repairing || other.awaitingHandoff) return;
+        if (other.moves) group = &other;
+    }
+    Removal::Scene::Slot* scene = Removal::Scene::Find(view);
+    if (scene && scene->data->retiring) return;
+    Snapshot* snapshot = group ? Find(*group) : nullptr;
+    if (group && !snapshot) return;
+    if (snapshot && snapshot->phase == Waiting) {
+        // Sem renovar o prazo: avisos seguidos de arquivos fora da tela prenderiam a cortina.
+        snapshot->removal = snapshot->removal && removal;
+        return;
+    }
+    if (!group) {
+        if (!(group = ReserveGroup(view, nullptr))) return;
+        for (Snapshot& free : snapshots) {
+            Group* expected = nullptr;
+            if (free.group.compare_exchange_strong(expected, group)) { snapshot = &free; break; }
+        }
+        if (!snapshot) { Release(*group); return; }
+    }
+    Layout& before = snapshot->before;
+    bool ours = Read(itemsView, before);
+    if (ours) {
+        ours = false;
+        for (int i = 0; i < before.items && !ours; ++i) ours = before.places[i].collection == collection;
+    }
+    if (!ours) {
+        if (group->state.load(std::memory_order_acquire) == Reserved) Release(*group);
+        return;
+    }
+    auto visual = [group](Place& place) {
+        for (int i = 0; i < group->count; ++i)
+            if (group->members[i].element == place.element) place.shift = ShiftNow(*group, group->members[i]);
+    };
+    for (int i = 0; i < before.items; ++i) visual(before.places[i]);
+    for (int i = 0; i < before.headers; ++i) visual(before.heads[i]);
+    snapshot->itemsView = itemsView;
+    snapshot->phase = Waiting;
+    snapshot->removal = removal;
+    snapshot->takenAt = GetTickCount64();
+    snapshot->changedAt = 0;
+    if (group->state.load(std::memory_order_acquire) == Busy) return;
+    group->moves = group->frameDriven = group->useComposition = true;
+    ULONGLONG now = (ULONGLONG)group->timeline.Now();
+    StartGroup(*group, now, now + kLifetimeMs, 8u);
+}
+static void Signal(void* collection, bool removal) {
+    if (inPaint || !Added::Available()) return;
+    Removal::Witness local[ARRAYSIZE(Removal::witnesses)]{};
+    int count = 0;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        if (w.owner == GetCurrentThreadId() && w.itemsView) local[count++] = w;
+    ReleaseSRWLockShared(&ownerLock);
+    for (int i = 0; i < count; ++i) Signal(local[i].view, local[i].itemsView, collection, removal);
+}
+// Depois do aviso e antes do layout. A cena de exclusao recem-criada ja cobre a lista.
+static void Cover() {
+    for (Group& group : groups) {
+        if (!Owned(group) || !group.moves || group.canceling || group.repairing || group.curtain) continue;
+        Snapshot* snapshot = Find(group);
+        if (!snapshot || snapshot->phase != Waiting) continue;
+        Removal::Scene::Slot* scene = Removal::Scene::Find(group.view);
+        if (scene && !scene->data->retiring && !scene->data->canceled && GetTickCount64() + kQuietMs < scene->data->swapAt) continue;
+        ULONGLONG readyAt = 0;
+        group.curtain = RaiseCurtain(group.view, readyAt, group.curtainGeneration);
+        // Sem cobertura o pulo apareceria antes do deslize: ficar nativo.
+        if (!group.curtain && !group.count) Cancel(group);
+    }
+}
+static bool Attach(Group& group, const Place& place, POINT shift, const RECT& viewport) {
+    // Recorte no espaco do item: a camada nao respeita a area da lista sozinha.
+    D2D_RECT_F clip{float(viewport.left - place.rect.left), float(viewport.top - place.rect.top),
+        float(viewport.right - place.rect.left), float(viewport.bottom - place.rect.top)};
+    for (int i = 0; i < group.count; ++i) {
+        Member& member = group.members[i];
+        if (member.element != place.element || member.done || !member.composition) continue;
+        CompositionState* state = member.composition;
+        member.shift = shift;
+        state->curveStart = 0;
+        std::lock_guard<std::mutex> lock(compositionMutex);
+        HRESULT hr = state->bridge->SetOffsetX(float(shift.x));
+        if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetY(float(shift.y));
+        if (SUCCEEDED(hr) && state->clip) hr = state->clip->SetClip(clip);
+        if (SUCCEEDED(hr)) hr = state->device->Commit();
+        return SUCCEEDED(hr);
+    }
+    if ((!shift.x && !shift.y) || !Visible(place.rect, shift, viewport)) return true;
+    for (const Group& other : groups)
+        if (&other != &group && Owned(other) && other.view == group.view)
+            for (int i = 0; i < other.count; ++i) if (other.members[i].element == place.element) return true;
+    HANDLE node = getNode(place.element);
+    if (!node || !NativeIdentity(node) || getAlpha(place.element) != 255) return true;
+    if (group.count >= kMembers) return false;
+    Member& member = group.members[group.count++];
+    member = {};
+    member.element = place.element;
+    member.node = node;
+    member.shift = shift;
+    member.compositionTried = true;
+    if (!PrepareComposition(member, 1.f, 1.f, &shift, &clip)) { member.done = true; return true; }
+    member.modified = true;
+    if (member.node) invalidate(member.node);
+    if (member.element) if (void* parent = getParent(member.element))
+        if (HANDLE parentNode = getNode(parent)) invalidate(parentNode);
+    return true;
+}
+static bool Begin(Group& group, Snapshot& snapshot, double now) {
+    CompositionState* last = nullptr;
+    HRESULT hr = S_OK;
+    ULONGLONG start = (ULONGLONG)std::ceil(now) + 16;
+    // O item excluido termina de sumir antes de o espaco fechar.
+    if (Removal::Scene::Slot* scene = Removal::Scene::Find(group.view)) {
+        start = std::max(start, scene->data->exitAt);
+        Removal::Scene::Hold(*scene->data, int(start - (ULONGLONG)now), true);
+    }
+    const ThemeMotions& motions = CurrentThemeMotions();
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    group.growMs = ThemeTime(snapshot.removal ? motions.closed.durationMs : motions.pushed.durationMs, totalMs);
+    std::lock_guard<std::mutex> lock(compositionMutex);
+    double delay = std::max(0., (double(start) - group.timeline.Now()) / 1000.);
+    for (int i = 0; i < group.count && SUCCEEDED(hr); ++i) {
+        Member& member = group.members[i];
+        CompositionState* state = member.composition;
+        if (!member.element || member.done || !state) continue;
+        if (!state->pageX) hr = state->device->CreateAnimation(&state->pageX);
+        if (SUCCEEDED(hr) && !state->pageY) hr = state->device->CreateAnimation(&state->pageY);
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageX.Get(), delay, group.growMs, float(member.shift.x));
+        if (SUCCEEDED(hr)) hr = BuildPageCurve(state->pageY.Get(), delay, group.growMs, float(member.shift.y));
+        if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetX(state->pageX.Get());
+        if (SUCCEEDED(hr)) hr = state->bridge->SetOffsetY(state->pageY.Get());
+        member.start = state->curveStart = start;
+        state->finishAt = start + group.growMs + 32;
+        last = state;
+    }
+    if (last && SUCCEEDED(hr)) hr = last->device->Commit();
+    if (FAILED(hr)) Wh_Log(L"[SHIFT] curva falhou: %08X", (unsigned)hr);
+    return last && SUCCEEDED(hr);
+}
+// A lista pode ter sido trocada enquanto o layout nao vinha.
+static bool Alive(HWND view, void* itemsView) {
+    bool alive = false;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        alive = alive || (w.owner == GetCurrentThreadId() && w.view == view && w.itemsView == itemsView);
+    ReleaseSRWLockShared(&ownerLock);
+    return alive;
+}
+// Nada se moveu: voltar ao deslize em curso ou devolver o grupo vazio.
+static void Dismiss(Group& group, Snapshot& snapshot) {
+    DropCover(group);
+    if (group.count) snapshot.phase = Running;
+    else Cancel(group);
+}
+static void Frame(Group& group) {
+    Snapshot* snapshot = Find(group);
+    ULONGLONG tick = GetTickCount64();
+    double now = group.timeline.Now();
+    if (!snapshot || now + 64 >= group.deadlineAt) { Abandon(group); return; }
+    if (snapshot->phase == Waiting) {
+        // Grande demais para a pilha: um dono por vez; os outros tentam no proximo quadro.
+        static Layout after;
+        static Step items[kItems], heads[kHeaders];
+        static std::atomic<bool> taken{false};
+        if (taken.exchange(true, std::memory_order_acquire)) return;
+        struct Return { ~Return() { taken.store(false, std::memory_order_release); } } giveBack;
+        if (!Alive(group.view, snapshot->itemsView)) { Abandon(group); return; }
+        bool readable = Read(snapshot->itemsView, after);
+        const Layout& before = snapshot->before;
+        bool moved = false, changed = !readable || after.items != before.items;
+        for (int i = 0; readable && i < after.items && !moved; ++i) {
+            const Place* old = Same(before, after.places[i]);
+            changed = changed || !old;
+            if (!old) moved = snapshot->removal && Visible(after.places[i].rect, {}, after.viewport);
+            else moved = (old->rect.left != after.places[i].rect.left || old->rect.top != after.places[i].rect.top);
+        }
+        for (int i = 0; readable && i < after.headers && !moved; ++i) {
+            const Place* old = SameHeader(before, after, after.heads[i]);
+            moved = old && old->rect.top != after.heads[i].rect.top;
+        }
+        if (!moved) {
+            if (changed && !snapshot->changedAt) snapshot->changedAt = tick;
+            if (tick >= snapshot->takenAt + kLayoutWaitMs ||
+                (snapshot->changedAt && tick >= snapshot->changedAt + kQuietMs)) Dismiss(group, *snapshot);
+            return;
+        }
+        // A cena segue mostrando a lista antiga ate Begin marcar a troca junto do deslize.
+        if (Removal::Scene::Slot* scene = Removal::Scene::Find(group.view)) Removal::Scene::Hold(*scene->data, kHoldMs);
+        Plan(before, after, snapshot->removal, items, heads);
+        unsigned serial = group.serial;
+        bool fits = true;
+        for (int i = 0; i < after.headers && fits; ++i)
+            fits = Attach(group, after.heads[i], heads[i].shift, after.viewport) && Owned(group) && group.serial == serial;
+        for (int i = 0; i < after.items && fits; ++i)
+            fits = Attach(group, after.places[i], items[i].shift, after.viewport) && Owned(group) && group.serial == serial;
+        if (!Owned(group) || group.serial != serial) return;
+        bool any = false;
+        for (int i = 0; i < group.count; ++i) any = any || (group.members[i].element && !group.members[i].done);
+        if (!fits || !any) { Abandon(group); return; }
+        snapshot->phase = Prepared;
+        snapshot->preparedAt = tick;
+        snapshot->paintedAt = 0;
+        return;
+    }
+    if (snapshot->phase == Prepared) {
+        bool painted = true;
+        for (int i = 0; i < group.count; ++i) {
+            const Member& member = group.members[i];
+            painted = painted && (!member.element || member.done || member.painted);
+        }
+        if (!painted && tick < snapshot->preparedAt + kPaintWaitMs) return;
+        if (!snapshot->paintedAt) { snapshot->paintedAt = tick; return; }
+        if (tick < snapshot->paintedAt + 16) return;
+        // A cena so sabe quando o item excluido some ao iniciar a saida dele.
+        if (Removal::Scene::Slot* scene = Removal::Scene::Find(group.view))
+            if (!scene->data->retiring && (scene->data->exitAt ? tick + 32 < scene->data->exitAt
+                                                               : tick < scene->data->created + kExitWaitMs)) return;
+        if (!Begin(group, *snapshot, now)) { Abandon(group); return; }
+        DropCover(group);
+        snapshot->phase = Running;
+        return;
+    }
+    bool finished = true;
+    for (int i = 0; i < group.count; ++i) {
+        Member& member = group.members[i];
+        if (!member.element || member.done || !member.composition) continue;
+        if (now < member.composition->finishAt) finished = false;
+        else member.settled = true;
+    }
+    if (finished && HandoffDue(group)) Cancel(group);
+}
+} // namespace Shift
+namespace Removal {
 // Os simbolos do explorerframe ja vem de ResolveExplorerFrame.
 static bool Stage() {
     getBounds=reinterpret_cast<BoundsFn>(Export(duiModule,
         "?GetRootRelativeBounds@Element@DirectUI@@QEAAJPEAUtagRECT@@@Z",
         "?GetRootRelativeBounds@Element@DirectUI@@QAEJPAUtagRECT@@@Z"));
+    Shift::getGadget=reinterpret_cast<Shift::GadgetFn>(GetProcAddress(duserModule,"GetGadget"));
+    Shift::nodeElement=reinterpret_cast<Shift::NodeElementFn>(GetProcAddress(duiModule,"ElementFromGadget"));
     detachVisuals=reinterpret_cast<DetachFn>(GetProcAddress(duserModule,"DetachGadgetVisuals"));
     releaseDetached=reinterpret_cast<ReleaseDetachedFn>(GetProcAddress(duserModule,"ReleaseDetachedObjects"));
 #ifdef _WIN64
@@ -3673,10 +4917,16 @@ static bool Stage() {
     // windows.storage.dll
     WindhawkUtils::SYMBOL_HOOK hooks[]={
         {{L"private: void __cdecl CDefCollection::_OnDeleteViewItem(struct tagITEMKEY const *,unsigned long)"},&originalDeleted,Deleted,true},
+        {{L"private: void __cdecl CDefCollection::_OnAddViewItem(struct tagITEMKEY,int,int)"},&Added::originalAdded,Added::Reported,true},
+        {{L"private: void __cdecl CDefCollection::_OnUpdateDir(void)"},&Added::originalUpdateDir,Added::UpdateDir,true},
+        {{L"private: enum MERGE_RESULT_FLAGS __cdecl CDefCollection::_MergeOperationChanges(struct IItemChangeArray *)"},&Added::originalMerge,Added::Merge,true},
     };
     bool hooked=WindhawkUtils::HookSymbols(storageModule,hooks,ARRAYSIZE(hooks)) && originalDeleted;
     if (!hooked)
         Wh_Log(L"[DELETE] CDefCollection::_OnDeleteViewItem indisponivel ou hook recusado; mantendo remocao nativa");
+    if (!Added::originalAdded || !Added::originalUpdateDir || !Added::originalMerge)
+        Wh_Log(L"[ADD] simbolos indisponiveis: item=%d pasta=%d lista=%d; esses arquivos novos aparecem sem animacao",
+            Added::originalAdded != nullptr, Added::originalUpdateDir != nullptr, Added::originalMerge != nullptr);
     return hooked && NativeDeletionAvailable();
 #else
     return false;
@@ -3685,6 +4935,7 @@ static bool Stage() {
 static void Enable(bool value) {ready.store(value && NativeDeletionAvailable(),std::memory_order_release);}
 static void Uninit() {
     ready.store(false,std::memory_order_release);
+    Added::Clear();
     AcquireSRWLockExclusive(&ownerLock);
     for (Witness& w : witnesses) {if(w.ownerHandle)CloseHandle(w.ownerHandle);w={};}
     ReleaseSRWLockExclusive(&ownerLock);
@@ -3959,7 +5210,7 @@ static void Uninit() {
 // Antes da copia da cortina: camadas no estado final (escala e opacidade 100%,
 // pagina sem deslocamento), para a copia nao mostrar itens a meio caminho que o
 // fade parece terminar enquanto os itens novos da rolagem ja estao parados. O
-// BitBlt da tela espera um quadro novo do DWM, que ja inclui este commit.
+// DWM so congela a miniatura no quadro seguinte, que ja inclui este commit.
 static void SnapToFinal(HWND view) {
     IDCompositionDevice* devices[4]{};
     int deviceCount = 0;
@@ -3970,9 +5221,10 @@ static void SnapToFinal(HWND view) {
             CompositionState* state = group.members[i].composition;
             if (!state || !state->device) continue;
             HRESULT hr = S_OK;
-            if (group.pageMotion) {
+            if (group.pageMotion || group.moves) {
                 if (state->bridge) hr = state->bridge->SetOffsetX(0.f);
                 if (SUCCEEDED(hr) && state->bridge) hr = state->bridge->SetOffsetY(0.f);
+                if (SUCCEEDED(hr) && group.content && state->opacity) hr = state->opacity->SetOpacity(1.f);
             } else {
                 if (state->transform) hr = state->transform->SetScaleX(1.f);
                 if (SUCCEEDED(hr) && state->transform) hr = state->transform->SetScaleY(1.f);
@@ -4016,7 +5268,7 @@ static void ScrollHandoff(HWND view) {
             Follow::Setup setup;
             bool prepared = Follow::Prepare(view, setup);
             if (prepared) SnapToFinal(view);
-            if (prepared && RaiseCurtain(view, readyAt, generation, &setup.area)) {
+            if (prepared && RaiseCurtain(view, readyAt, generation, &setup.area, true)) {
                 // Sem registro, ninguem a moveria: uma copia parada sobre o conteudo.
                 covered = CurtainFollowable(view, generation) && Follow::Register(view, generation, setup);
                 if (!covered) LowerCurtain(view, generation);
@@ -4053,7 +5305,7 @@ static int ScrollViews(HWND* out, int max) {
 using PositionChangedFn = void(STAGGER_MEMBER*)(void*, void*);
 static PositionChangedFn originalPositionChanged;
 static void STAGGER_MEMBER PositionChangedHook(void* bar, void* value) {
-    if (!inPaint) HandleContentScroll();
+    if (!inPaint && !Content::Settling()) HandleContentScroll();
     originalPositionChanged(bar, value);
     // Rolagem suave: a posicao ja vem aplicada; a roda nativa as vezes a aplica aqui.
     if (!inPaint) Follow::Update();
@@ -4164,6 +5416,97 @@ static bool EnsureHooks() {
     if (!ok) Wh_Log(L"[STAGGER] hooks indisponiveis; mantendo entrance normal");
     return ok;
 }
+// Abrir e fechar grupos: o Explorer anima com CAnimationManager, em linha reta.
+// So o tempo e a curva mudam; ele continua dono dos quadros e do desenho.
+// So em x64: no codigo ARM64 nativo o compilador embutiu estas duas funcoes nos
+// chamadores, e nao ha o que interceptar.
+#ifdef _M_X64
+namespace GroupMotion {
+struct AnimatingRect;
+using AddLinearFn = UINT(AnimatingRect*, int, UINT, UINT, double, double, int, int);
+using InterpolateFn = int(int, int, int, DWORD, DWORD);
+static AddLinearFn* originalAddLinear;
+static InterpolateFn* originalInterpolate;
+constexpr UINT kNativeMs = 167;
+constexpr int kMaxCurves = 5;
+// Lista de curvas dentro do AnimatingRect nativo, lida de _AddLinearAnimation e _Transform.
+struct NativeCurve { int value, from, to; DWORD start, end; int done, bezier, control; };
+struct NativeCurves { int count; NativeCurve items[kMaxCurves]; };
+static_assert(sizeof(NativeCurve) == 0x20 && offsetof(NativeCurves, items) == 4);
+static NativeCurves* Curves(AnimatingRect* rect) {
+    return reinterpret_cast<NativeCurves*>(reinterpret_cast<BYTE*>(rect) + 0x30);
+}
+
+// So as animacoes de grupo passam por esta funcao. nativeMs ja vem dez vezes
+// maior quando o Explorer pede camera lenta.
+extern "C" __attribute__((used)) UINT GroupMotionAddLinear(AnimatingRect* rect, int value, UINT start, UINT nativeMs,
+                      double minSpeed, double maxSpeed, int from, int to) {
+    if (!rect || !originalInterpolate || !nativeMs || from == to || !MotionEnabled())
+        return originalAddLinear(rect, value, start, nativeMs, minSpeed, maxSpeed, from, to);
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    UINT duration = UINT(ThemeTime(CurrentThemeMotions().expand.durationMs, totalMs)) * nativeMs / kNativeMs;
+    duration = std::max(1u, duration);
+    NativeCurves* curves = Curves(rect);
+    int index = curves->count;
+    // Sem limite de velocidade, a duracao pedida vale para qualquer distancia.
+    UINT added = originalAddLinear(rect, value, start, duration, 0., 1e9, from, to);
+    if (index < 0 || index >= kMaxCurves || curves->count != index + 1) return added;
+    NativeCurve& curve = curves->items[index];
+    if (curve.value != value || curve.from != from || curve.to != to || curve.done || curve.bezier ||
+        curve.control || curve.end < curve.start || curve.end - curve.start > duration ||
+        curve.end - curve.start + 1 < duration) return added; // outro layout: fica linear
+    curve.end = curve.start + duration;
+    // Controle igual ao destino marca a curva para Interpolate e, se o mod sair no
+    // meio, ainda e uma desaceleracao valida para o Explorer.
+    curve.control = to;
+    curve.bezier = 1;
+    return duration;
+}
+extern "C" __attribute__((used)) int GroupMotionInterpolate(int from, int control, int to, DWORD duration, DWORD elapsed) {
+    if (control != to || from == to || !duration)
+        return originalInterpolate(from, control, to, duration, elapsed);
+    double eased = SplineEase(CurrentThemeMotions().expand.spline, double(elapsed) / duration);
+    return from + int(std::lround((double(to) - from) * eased));
+}
+// O compilador do explorerframe sabe quais registradores volateis cada funcao
+// interna usa e deixa valores vivos nos outros: _Transform conta com r9, r10 e r11
+// depois de _BezierInterpolation. A entrada do hook preserva todos, menos rax.
+extern "C" UINT GroupMotionAddLinearEntry(AnimatingRect*, int, UINT, UINT, double, double, int, int);
+extern "C" int GroupMotionInterpolateEntry(int, int, int, DWORD, DWORD);
+#define GROUP_MOTION_ENTRY(name, target) \
+    asm(".text\n.p2align 4\n.globl " name "\n" \
+        ".def " name "; .scl 2; .type 32; .endef\n" \
+        ".seh_proc " name "\n" name ":\n" \
+        "subq $216, %rsp\n.seh_stackalloc 216\n.seh_endprologue\n" \
+        "movq %rcx, 64(%rsp)\nmovq %rdx, 72(%rsp)\nmovq %r8, 80(%rsp)\n" \
+        "movq %r9, 88(%rsp)\nmovq %r10, 96(%rsp)\nmovq %r11, 104(%rsp)\n" \
+        "movaps %xmm0, 112(%rsp)\nmovaps %xmm1, 128(%rsp)\nmovaps %xmm2, 144(%rsp)\n" \
+        "movaps %xmm3, 160(%rsp)\nmovaps %xmm4, 176(%rsp)\nmovaps %xmm5, 192(%rsp)\n" \
+        "movq 256(%rsp), %rax\nmovq %rax, 32(%rsp)\nmovq 264(%rsp), %rax\nmovq %rax, 40(%rsp)\n" \
+        "movq 272(%rsp), %rax\nmovq %rax, 48(%rsp)\nmovq 280(%rsp), %rax\nmovq %rax, 56(%rsp)\n" \
+        "call " target "\n" \
+        "movq 64(%rsp), %rcx\nmovq 72(%rsp), %rdx\nmovq 80(%rsp), %r8\n" \
+        "movq 88(%rsp), %r9\nmovq 96(%rsp), %r10\nmovq 104(%rsp), %r11\n" \
+        "movaps 112(%rsp), %xmm0\nmovaps 128(%rsp), %xmm1\nmovaps 144(%rsp), %xmm2\n" \
+        "movaps 160(%rsp), %xmm3\nmovaps 176(%rsp), %xmm4\nmovaps 192(%rsp), %xmm5\n" \
+        "addq $216, %rsp\nretq\n.seh_endproc\n")
+GROUP_MOTION_ENTRY("GroupMotionAddLinearEntry", "GroupMotionAddLinear");
+GROUP_MOTION_ENTRY("GroupMotionInterpolateEntry", "GroupMotionInterpolate");
+#undef GROUP_MOTION_ENTRY
+}
+#endif
+namespace Content {
+#ifdef _WIN64
+using ViewSettingsFn = void(STAGGER_MEMBER*)(void*, DWORD);
+static ViewSettingsFn originalViewSettings;
+static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags);
+using ResetRootFn = HRESULT(STAGGER_MEMBER*)(void*, void*, void*);
+static ResetRootFn originalResetRoot;
+static HRESULT STAGGER_MEMBER ResetRootHook(void* itemsView, void* root, void* collection);
+#endif
+}
 // Todos os simbolos do explorerframe numa chamada, fora da UI: navegacao,
 // tipo UIItem e as consultas usadas pela exclusao. Ate o hook de navegacao
 // entrar, voltar/avancar sao reconhecidos pelo WM_APPCOMMAND.
@@ -4178,10 +5521,21 @@ static void ResolveExplorerFrame() {
         }, &g_origBrowseObject, HookBrowseObject, true},
         // Opcional: builds/modos antigos ainda usam as classes do UIFILE.
         {{L"const UIItem::`vftable'"}, &nativeItemVtable, nullptr, true},
+        {{L"const UIGroupHeader::`vftable'"}, &nativeHeaderVtable, nullptr, true},
 #ifdef _WIN64
         {{L"public: virtual long __cdecl UIItem::GetItem(struct IItem * *)"}, &Removal::getItem, nullptr, true},
         {{L"public: long __cdecl UIItemsView::EnumUIItems(long (__cdecl*)(class UIItem *,void *),void *)"}, &Removal::enumItems, nullptr, true},
         {{L"class UIItemsView * __cdecl GetUIItemsView(class DirectUI::Element *)"}, &Removal::getView, nullptr, true},
+#ifdef _M_X64
+        {{L"unsigned int __cdecl _AddSpeedBoundedLinearAnimation(struct AnimatingRect *,enum VALUETYPE,unsigned int,unsigned int,double,double,int,int)"},
+            &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
+        {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
+            &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
+#endif
+        {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
+            &Content::originalViewSettings, Content::ViewSettingsHook, true},
+        {{L"private: long __cdecl UIItemsView::_ResetRoot(struct IItem *,struct IItemCollection *)"},
+            &Content::originalResetRoot, Content::ResetRootHook, true},
 #endif
     };
     WindhawkUtils::HookSymbols(itemModule, explorerframeDllHooks, ARRAYSIZE(explorerframeDllHooks));
@@ -4189,8 +5543,13 @@ static void ResolveExplorerFrame() {
         Wh_Log(L"[STAGGER] tipo UIItem indisponivel; usando apenas classes visuais");
     if (!g_origBrowseObject)
         Wh_Log(L"[INIT] BrowseObject indisponivel; usando entrance e APPCOMMAND");
-    else if (!g_unloading.load(std::memory_order_acquire) && !Wh_ApplyHookOperations())
-        Wh_Log(L"[INIT] falha ao aplicar hook de navegacao");
+#ifdef _M_X64
+    if (!GroupMotion::originalAddLinear || !GroupMotion::originalInterpolate)
+        Wh_Log(L"[GROUP] simbolos indisponiveis: linear=%d interpolacao=%d; grupos ficam nativos",
+            GroupMotion::originalAddLinear != nullptr, GroupMotion::originalInterpolate != nullptr);
+#endif
+    if (!g_unloading.load(std::memory_order_acquire) && !Wh_ApplyHookOperations())
+        Wh_Log(L"[INIT] falha ao aplicar os hooks do explorerframe");
 }
 // Uma view so e vinculada a exclusao durante uma navegacao; as que ja estavam
 // na tela quando a exclusao ficou disponivel sao vinculadas pelo proprio owner.
@@ -4242,6 +5601,7 @@ static void StartPreparation(bool (*prepare)() = EnsureHooks) {
     preparationDone = false;
     try {
         preparationThread = new std::thread([prepare] {
+            LoadThemeMotions();
             std::unique_lock<std::mutex> lock(preparationMutex);
             for (;;) {
                 preparationCv.wait(lock, [] { return preparationStop || preparationRequested; });
@@ -4325,6 +5685,89 @@ static BOOL CALLBACK BindVisibleView(HWND child, LPARAM) {
 static void BindVisibleViews(HWND root) {
     EnumChildWindows(root, BindVisibleView, 0);
 }
+// Slot livre com todos os campos no estado inicial, ainda reservado.
+static Group* ReserveGroup(HWND view, const AnimationTimeline* timeline) {
+    ReclaimExitedOwners();
+    for (Group& group : groups) {
+        int expected = Free;
+        if (!group.state.compare_exchange_strong(expected, Reserved,
+                std::memory_order_seq_cst)) continue;
+        busy.fetch_add(1, std::memory_order_acq_rel);
+        group.count = 0;
+        group.ownerHandle = stopping.load(std::memory_order_seq_cst)
+            ? nullptr : OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
+        if (!group.ownerHandle) { Release(group); return nullptr; }
+        group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
+        group.action = nullptr;
+        group.view = view;
+        {
+            wchar_t name[32]{};
+            group.list = GetClassNameW(view, name, ARRAYSIZE(name)) && !wcscmp(name, L"DirectUIHWND")
+                ? view : FindFolderChild(view, L"DirectUIHWND");
+        }
+        if (timeline) group.timeline = *timeline;
+        else group.timeline.Init();
+        group.additions = false;
+        group.moves = false;
+        group.content = false;
+        group.cover = 0;
+        group.pageMotion = false;
+        group.pageOffset = {};
+        group.nameBox = group.nativeNameBox = nullptr;
+        group.compositionFailureLogged = false;
+        group.sequenceEnd = 0;
+        group.scheduled = 0;
+        group.canceling = false;
+        group.repairing = false;
+        group.repairPass = 0;
+        group.curtain = false;
+        group.handoffReady = false;
+        group.awaitingHandoff = false;
+        group.handoffAt = 0;
+        group.pageFallback = nullptr;
+        group.contentPainted = false;
+        ++group.serial;
+        return &group;
+    }
+    Wh_Log(L"[STAGGER] limite de views simultaneas; mantendo entrance normal");
+    return nullptr;
+}
+// Publica o grupo e cria a acao nativa que o mantem vivo ate o fim previsto.
+static bool StartGroup(Group& group, ULONGLONG now, ULONGLONG end, DWORD pause) {
+    group.deadlineAt = end;
+    int remaining = (int)std::clamp<ULONGLONG>(end > now ? end - now : 1, 1, 8000);
+    group.state.store(Busy, std::memory_order_release);
+    Action action{sizeof(Action), 0.f, remaining / 1000.f, 0.f, 0, pause, ActionProc, &group};
+    group.action = createAction(&action);
+    if (group.action) return true;
+    DWORD error = GetLastError();
+    group.state.store(Reserved, std::memory_order_seq_cst);
+    Release(group);
+    Wh_Log(L"[STAGGER] CreateAction falhou: %08X", error);
+    return false;
+}
+static Group* Added::Arm(HWND view) {
+    Group* group = ReserveGroup(view, nullptr);
+    if (!group) return nullptr;
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    const ThemeMotion& add = CurrentThemeMotions().add;
+    ULONGLONG now = (ULONGLONG)group->timeline.Now();
+    group->additions = true;
+    group->frameDriven = true;
+    group->useComposition = true;
+    group->reveal = group->firstBatch = group->acceptUntil = now;
+    group->waitUntil = now + kCollectMs;
+    group->growMs = GrowDuration(totalMs);
+    // A espera do tema cobre a troca do icone generico pela miniatura.
+    group->holdMs = add.startMs ? ThemeTime(add.startMs, totalMs) : 0;
+    group->fromScale = add.scale;
+    group->spline = add.spline;
+    group->collectMs = group->maxDelay = 0;
+    ULONGLONG end = group->waitUntil + group->holdMs + group->growMs + 160 + CURTAIN_READY_MS;
+    return StartGroup(*group, now, end, 8u) ? group : nullptr;
+}
 static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven = false,
                      const AnimationTimeline* timeline = nullptr,
                      bool composition = false, const POINT* pageOffset = nullptr, int pageMoveMs = 1,
@@ -4347,71 +5790,151 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
     }
     // O grupo da pagina coexiste com o staggering ja armado nesta mesma view.
     if (!pageOffset) { CancelView(view); Removal::Bind(view); }
-    ReclaimExitedOwners();
-    for (Group& group : groups) {
-        int expected = Free;
-        if (!group.state.compare_exchange_strong(expected, Reserved,
-                std::memory_order_seq_cst)) continue;
-        busy.fetch_add(1, std::memory_order_acq_rel);
-        group.count = 0;
-        group.ownerHandle = stopping.load(std::memory_order_seq_cst)
-            ? nullptr : OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
-        if (!group.ownerHandle) { Release(group); return 0; }
-        group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
-        group.action = nullptr;
-        group.view = view;
-        if (timeline) group.timeline = *timeline;
-        else group.timeline.Init();
-        ULONGLONG now = (ULONGLONG)group.timeline.Now();
-        group.reveal = reveal;
-        group.collectMs = std::min(100, totalMs / 3);
-        group.firstBatch = 0;
-        group.waitUntil = std::max(reveal, now) + kFirstBatchWaitMs;
-        group.acceptUntil = frameDriven ? 0 : reveal + group.collectMs;
-        group.growMs = GrowDuration(totalMs);
-        group.holdMs = AddHoldDuration(totalMs);
-        group.fromScale = kAddScale;
-        group.frameDriven = frameDriven;
-        group.useComposition = composition;
-        group.pageMotion = pageOffset != nullptr;
-        group.pageOffset = pageOffset ? *pageOffset : POINT{};
-        if (pageOffset) { group.growMs = std::max(1, pageMoveMs); group.holdMs = 0; }
-        group.compositionFailureLogged = false;
-        group.stepMs = 20;
-        group.maxDelay = std::min(160, totalMs / 3);
-        group.sequenceEnd = 0;
-        group.scheduled = 0;
-        group.canceling = false;
-        group.repairing = false;
-        group.repairPass = 0;
-        group.curtain = false;
-        group.handoffReady = false;
-        group.awaitingHandoff = false;
-        group.handoffAt = 0;
-        group.pageFallback = nullptr;
-        group.contentPainted = false;
-        ++group.serial;
-        ULONGLONG end = frameDriven ? group.waitUntil + group.collectMs + 16 + group.holdMs + group.maxDelay + group.growMs
-            : std::max(group.reveal, group.acceptUntil + 16) + group.holdMs + group.maxDelay + group.growMs;
-        if (composition) end += 64 + CURTAIN_READY_MS; // curva, cortina e cleanup
-        // A pagina aguarda o staggering da mesma view para devolver sob a mesma cortina.
-        if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
-        group.deadlineAt = end;
-        int remaining = (int)std::clamp<ULONGLONG>(end > now ? end - now : 1, 1, 8000);
-        group.state.store(Busy, std::memory_order_release);
-        Action action{sizeof(Action), 0.f, remaining / 1000.f, 0.f, 0, frameDriven ? 50u : 8u, ActionProc, &group};
-        group.action = createAction(&action);
-        if (!group.action) {
-            group.state.store(Reserved, std::memory_order_seq_cst);
-            Release(group);
-            Wh_Log(L"[STAGGER] CreateAction falhou: %08X", GetLastError());
-            return 0;
-        }
-        return end;
-    }
-    Wh_Log(L"[STAGGER] limite de views simultaneas; mantendo entrance normal");
-    return 0;
+    Group* reserved = ReserveGroup(view, timeline);
+    if (!reserved) return 0;
+    Group& group = *reserved;
+    ULONGLONG now = (ULONGLONG)group.timeline.Now();
+    group.reveal = reveal;
+    group.collectMs = std::min(100, totalMs / 3);
+    group.firstBatch = 0;
+    group.waitUntil = std::max(reveal, now) + kFirstBatchWaitMs;
+    group.acceptUntil = frameDriven ? 0 : reveal + group.collectMs;
+    group.growMs = GrowDuration(totalMs);
+    group.holdMs = AddHoldDuration(totalMs);
+    const ThemeMotion& add = CurrentThemeMotions().add;
+    group.fromScale = add.scale;
+    group.spline = pageOffset ? kEntranceSpline : add.spline;
+    group.frameDriven = frameDriven;
+    group.useComposition = composition;
+    group.pageMotion = pageOffset != nullptr;
+    group.pageOffset = pageOffset ? *pageOffset : POINT{};
+    if (pageOffset) { group.growMs = std::max(1, pageMoveMs); group.holdMs = 0; }
+    group.stepMs = 20;
+    group.maxDelay = std::min(160, totalMs / 3);
+    ULONGLONG end = frameDriven ? group.waitUntil + group.collectMs + 16 + group.holdMs + group.maxDelay + group.growMs
+        : std::max(group.reveal, group.acceptUntil + 16) + group.holdMs + group.maxDelay + group.growMs;
+    if (composition) end += 64 + CURTAIN_READY_MS; // curva, cortina e cleanup
+    // A pagina aguarda o staggering da mesma view para devolver sob a mesma cortina.
+    if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
+    return StartGroup(group, now, end, frameDriven ? 50u : 8u) ? end : 0;
 }
+// Troca de tamanho dos icones, de modo de exibicao, Atualizar, ordenar ou agrupar, com a ContentThemeTransition
+// do WinUI: a lista inteira sai e entra como uma pagina so.
+namespace Content {
+// O layout da troca reposiciona a barra: isso nao e uma rolagem do usuario.
+static bool Settling() {
+    if (applying) return true;
+    if (!busy.load(std::memory_order_acquire)) return false;
+    for (Group& group : groups)
+        if (Owned(group) && group.content && !group.canceling && !group.repairing &&
+            !(group.count && group.members[0].composition && group.members[0].composition->curveStart)) return true;
+    return false;
+}
+#ifdef _WIN64
+constexpr DWORD kModeOrSize = 3; // os outros bits (ordem, colunas, grupos) nao sao animados
+constexpr ULONGLONG kBurstMs = 400; // trocas em sequencia: so a primeira anima
+constexpr int kPaintWaitMs = 400;
+constexpr int kOffsetDip = 28; // ContentThemeTransition::VerticalOffset
+static thread_local HWND lastView;
+static thread_local ULONGLONG lastAt;
+static HWND ViewOf(void* itemsView) {
+    HWND view = getHwnd ? getHwnd(itemsView) : nullptr;
+    while (view && !IsExplorerContent(view)) {
+        view = GetAncestor(view, GA_PARENT);
+        if (view == GetDesktopWindow()) return nullptr;
+    }
+    return view;
+}
+// Ctrl+roda da varios passos seguidos: cada um cortaria a saida do anterior, piscando.
+// Os atalhos de modo usam Ctrl+Shift.
+static bool WheelZoom() {
+    return GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) >= 0;
+}
+static bool CanAnimate(HWND view, bool replacesEntrance) {
+    if (!IsWindowVisible(view) || GetForegroundWindow() != GetAncestor(view, GA_ROOT) ||
+        !MotionEnabled() || !HasDirectUiPayload(view)) return false;
+    BOOL animations = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    if (!animations) return false;
+    if (replacesEntrance && EntranceVisible(view)) return true;
+    std::lock_guard<std::mutex> lock(g_animMtx);
+    return !g_animating.count(view); // a entrada da pasta ja cobre a troca
+}
+static void Arm(HWND view, uint64_t cover) {
+    Group* group = ReserveGroup(view, nullptr);
+    if (!group) { if (cover) LowerCurtain(view, cover); return; }
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    const ThemeMotions& theme = CurrentThemeMotions();
+    UINT dpi = GetDpiForWindow(view);
+    ULONGLONG now = (ULONGLONG)group->timeline.Now();
+    group->content = group->pageMotion = group->frameDriven = group->useComposition = true;
+    group->cover = cover;
+    group->pageOffset = {0, MulDiv(kOffsetDip, dpi ? dpi : USER_DEFAULT_SCREEN_DPI, USER_DEFAULT_SCREEN_DPI)};
+    group->spline = theme.incoming.spline;
+    group->growMs = ThemeTime(theme.incoming.durationMs, totalMs);
+    group->holdMs = theme.incoming.fadeStartMs ? ThemeTime(theme.incoming.fadeStartMs, totalMs) : 0;
+    group->fadeMs = ThemeTime(theme.incoming.fadeMs, totalMs);
+    group->coverMs = ThemeTime(theme.outgoing.durationMs, totalMs);
+    group->reveal = group->firstBatch = group->acceptUntil = now;
+    group->waitUntil = now + kPaintWaitMs;
+    int moveMs = std::max(group->growMs, group->holdMs + group->fadeMs);
+    StartGroup(*group, now, group->waitUntil + moveMs + 160 + CURTAIN_READY_MS, 8u);
+}
+static HWND EligibleView(void* itemsView) {
+    if (inPaint || applying || !live.load(std::memory_order_acquire) ||
+        stopping.load(std::memory_order_acquire) || g_unloading.load(std::memory_order_acquire)) return nullptr;
+    return ViewOf(itemsView);
+}
+static bool Running(HWND view) {
+    for (Group& group : groups)
+        if (Owned(group) && group.view == view && group.content && !group.canceling && !group.repairing) return true;
+    return false;
+}
+// change refaz o layout da lista; so a primeira troca de uma sequencia anima.
+// sameItems: Atualizar repetido traz a mesma lista, entao a transicao em andamento segue.
+// Ele esvazia a lista: no meio da entrada da pasta, toma o lugar dela.
+template <typename Change>
+static void Replace(HWND view, bool allowed, bool sameItems, PCWSTR reason, Change&& change) {
+    ULONGLONG now = GetTickCount64();
+    // Clicar de novo na pasta aberta e uma navegacao, que ja encerrou a transicao anterior.
+    bool burst = lastView == view && now - lastAt < kBurstMs && (!sameItems || Running(view));
+    bool animate = allowed && !burst && CanAnimate(view, sameItems);
+    lastView = view;
+    ULONGLONG readyAt = 0;
+    uint64_t cover = 0;
+    // Menu ainda aberto sobre a view: sem copia do antigo, so a entrada.
+    if (animate) RaiseCurtain(view, readyAt, cover, nullptr, true);
+    if (animate && sameItems) {
+        FinishEntrance(view);
+        DropOverlay(GetAncestor(view, GA_ROOT)); // copia da navegacao: a pasta e a mesma
+    }
+    if (animate || (burst && !sameItems)) CancelView(view);
+    if (burst && !sameItems) DropCurtain(view);
+    applying = true;
+    change();
+    applying = false;
+    lastAt = GetTickCount64();
+    if (animate) Arm(view, cover);
+    Wh_Log(L"[CONTENT] %s animado=%d copia=%d layout=%llu ms", reason, animate, cover != 0, lastAt - now);
+}
+static void STAGGER_MEMBER ViewSettingsHook(void* itemsView, DWORD flags) {
+    HWND view = (flags & kModeOrSize) && !(flags & ~kModeOrSize) ? EligibleView(itemsView) : nullptr;
+    if (!view) { originalViewSettings(itemsView, flags); return; }
+    Replace(view, !WheelZoom(), false, L"exibicao", [&] { originalViewSettings(itemsView, flags); });
+}
+// Atualizar (F5, menu ou barra de enderecos), ordenar e agrupar trocam a colecao da view
+// ja aberta; ao navegar, a view nova ainda esta oculta ou com a propria entrada em andamento.
+static HRESULT STAGGER_MEMBER ResetRootHook(void* itemsView, void* root, void* collection) {
+    HWND view = EligibleView(itemsView);
+    if (!view || !IsWindowVisible(view)) return originalResetRoot(itemsView, root, collection);
+    HRESULT hr = S_OK;
+    Replace(view, true, true, L"atualizar", [&] { hr = originalResetRoot(itemsView, root, collection); });
+    return hr;
+}
+#endif
+} // namespace Content
 static void BeforeUninit() {
     StopPreparation();
     stopping.store(true, std::memory_order_seq_cst);
@@ -4437,7 +5960,7 @@ static void Uninit() {
     if (duiModule && FreeLibrary(duiModule)) duiModule = nullptr;
     if (duserModule && FreeLibrary(duserModule)) duserModule = nullptr;
     if (itemModule && FreeLibrary(itemModule)) itemModule = nullptr;
-    nativeItemVtable = nullptr;
+    nativeItemVtable = nativeHeaderVtable = nullptr;
 }
 #undef STAGGER_MEMBER
 } // namespace ItemStagger
@@ -4555,6 +6078,7 @@ struct SlideAnimation {
     bool started = false;
     bool moveStarted = false;
     bool staggerPending = false;
+    bool windowOpening = false;
     bool positioned = false;
     bool applying = false;
     bool finishing = false;
@@ -4658,6 +6182,17 @@ static void FinishSlide(const std::shared_ptr<SlideAnimation>& s,
     g_animDoneCv.notify_all();
 }
 
+#ifdef _WIN64
+// Entrada DirectUI que ja mostra a pasta nova; antes do inicio a view esta oculta.
+static bool EntranceVisible(HWND view) {
+    auto s = FindSlide(view);
+    return s && s->started && s->info.nativePage && !s->finishing;
+}
+static void FinishEntrance(HWND view) {
+    if (auto s = FindSlide(view)) FinishSlide(s);
+}
+#endif
+
 // Roda ou barra sobre a pagina: a rolagem devolve as camadas sob a cortina que
 // acompanha o conteudo. Antes do inicio ainda nao ha camadas e a pagina aparece.
 static void ScrollSlide(const std::shared_ptr<SlideAnimation>& s) {
@@ -4736,7 +6271,9 @@ static void ApplySlideFrame(const std::shared_ptr<SlideAnimation>& s) {
             // O painel tem um target proprio; o target da pasta continua no
             // CabinetWClass. Nenhum deles substitui o overlay do outro.
             HWND root = navEntrance ? s->hwnd : GetAncestor(s->hwnd, GA_ROOT);
-            if (!HasDCompFade(root)) {
+            // Janela recem-aberta nao tem conteudo antigo: a copia pegaria o que esta
+            // atras dela ou a janela ainda sem pintura (preto).
+            if (!s->windowOpening && !HasDCompFade(root)) {
                 CapturedFrame frame;
                 if (CaptureContentFrame(s->hwnd, root, frame)) {
                     int hold = std::min(s->totalMs - 1,
@@ -4898,12 +6435,9 @@ static bool PrepareSlide(HWND hwnd, AnimInfo info) {
             mode.dmDisplayFrequency >= 24)
             s->frameUs = 1000000LL / mode.dmDisplayFrequency;
     }
-    double distance = s->settings.distance * (dpi ? dpi : 96) / 96.0;
-    if (info.transition == TransitionType::SlideForward)
-        distance *= 200.0 / 140.0;
-    else if (info.transition == TransitionType::SlideBack)
-        distance *= 150.0 / 140.0;
-    int offset = (int)std::lround(distance);
+    int offset = (int)std::lround(SlideDistance(s->settings.distance,
+        info.transition == TransitionType::SlideForward ? kSlideForwardDips :
+        info.transition == TransitionType::SlideBack ? kSlideBackDips : kEntranceDips, dpi));
     if (info.axis == AnimAxis::Horizontal)
         s->initialOffset.x = info.transition == TransitionType::SlideForward
             ? offset : -offset;
@@ -4915,7 +6449,7 @@ static bool PrepareSlide(HWND hwnd, AnimInfo info) {
     s->holdMs = s->totalMs / 3;
     s->moveMs = std::max(1, s->totalMs - s->holdMs);
     s->startAt = info.isPropPage ? (ULONGLONG)s->timeline.Now() : GetBatchStartAt(
-        GetAncestor(hwnd, GA_ROOT));
+        GetAncestor(hwnd, GA_ROOT), &s->windowOpening);
     if (info.axis == AnimAxis::Horizontal &&
         info.transition == TransitionType::Entrance)
         s->startAt += 16;
@@ -5148,6 +6682,8 @@ HWND WINAPI HookCreateWindowExW(DWORD exStyle, LPCWSTR className,
         !IS_INTRESOURCE(className) &&
         !wcscmp(className, L"CabinetWClass"))
         TrySubclassExplorerWindow(hwnd);
+    if (hwnd && className && !IS_INTRESOURCE(className))
+        ItemStagger::Added::OnCreatedWindow(hwnd, className);
     if (hwnd) AnimateCreatedPayload(hwnd);
     return hwnd;
 }
@@ -5201,8 +6737,17 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
         return g_origBrowseObject(pThis, pidl, wFlags);
     // Uma nova navegacao cancela a cauda do staggering antes de reutilizar
     // os itens/host da pagina anterior.
-    if (auto active = FindSlide(content)) FinishSlide(active);
-    ItemStagger::CancelView(content);
+    auto retire = [content] {
+        if (auto active = FindSlide(content)) FinishSlide(active);
+        ItemStagger::CancelView(content);
+    };
+    HWND views[16];
+    int layered = ItemStagger::ScrollViews(views, ARRAYSIZE(views));
+    bool layers = std::find(views, views + layered, content) != views + layered;
+    // As camadas so voltam ao GDI numa pintura futura: sem elas os itens faltariam na
+    // copia abaixo, que e tirada com todos na posicao final.
+    if (layers) ItemStagger::SnapToFinal(content);
+    else retire();
     DropCurtain(content);
 
     bool prepared = false;
@@ -5223,18 +6768,24 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
         }
     }
 
+    // A pasta antiga sai para o lado oposto ao da entrada, com a distancia da outra direcao.
+    bool slides = type != TransitionType::Entrance && snap.pageTransitions && snap.motion && snap.distance > 0;
+    bool forward = type == TransitionType::SlideForward;
+    double exitOffset = SlideDistance(snap.distance, forward ? kSlideBackDips : kSlideForwardDips, GetDpiForWindow(root));
+    PageExit exit{float(std::lround(forward ? -exitOffset : exitOffset)), snap.alphaFade};
+
     // Nenhum lock de navegacao atravessa COM, captura, DComp ou o original.
-    if (snap.alphaFade && !prepared &&
+    if ((snap.alphaFade || slides) && !prepared &&
         g_dcDevice.load(std::memory_order_acquire)) {
         CapturedFrame frame;
         if (CaptureContentFrame(content, root, frame)) {
             ULONGLONG start = GetBatchStartAt(root);
             ULONGLONG now = GetTickCount64();
-            int delay = (int)std::min<ULONGLONG>(
-                start > now ? start - now : 0, 5000) + snap.duration / 3 +
-                DCOMP_FADE_SYNC_MARGIN_MS;
-            bool started = StartDCompFade(
-                root, frame, CalcFadeDuration(snap.duration), delay, false);
+            // O slide sai enquanto a pasta nova espera oculta; o fade, enquanto ela entra.
+            int delay = (int)std::min<ULONGLONG>(start > now ? start - now : 0, 5000) +
+                DCOMP_FADE_SYNC_MARGIN_MS + (slides ? 0 : snap.duration / 3);
+            bool started = StartDCompFade(root, frame, CalcFadeDuration(snap.duration), delay, false,
+                                          nullptr, true, slides ? &exit : nullptr);
             if (started) {
                 std::lock_guard<std::mutex> lk(g_pendingMtx);
                 auto it = g_pendingNav.find(root);
@@ -5245,6 +6796,7 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
             }
         }
     }
+    if (layers) retire();
 
     return g_origBrowseObject(pThis, pidl, wFlags);
 }
@@ -5459,6 +7011,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    // Depois da ultima saida com FALSE: sem Wh_ModUninit, o atom ficaria registrado.
+    ItemStagger::g_layerPaintAtom = GlobalAddAtomW(ItemStagger::kLayerPaintProp);
     return TRUE;
 }
 
@@ -5485,6 +7039,8 @@ void Wh_ModAfterInit() {
     // Heap-allocated (como g_initThread) para evitar std::terminate() em
     // DLL_PROCESS_DETACH quando Explorer termina sem mod unload.
     g_cleanupThread = new std::thread(CleanupWorkerProc);
+    // Janela de destino das miniaturas do DWM.
+    g_thumbThread = new std::thread(ThumbHostProc);
 
     // Iniciar D3D11/DComp em background para maximizar a probabilidade de
     // estar pronto antes da primeira navegacao do utilizador.
@@ -5700,11 +7256,26 @@ void Wh_ModBeforeUninit() {
         g_cleanupThread->join();
     delete g_cleanupThread;
     g_cleanupThread = nullptr;
+    if (g_thumbThread) {
+        if (g_thumbThread->joinable()) {
+            // Repetido: a janela pode ser publicada depois da primeira leitura.
+            while (WaitForSingleObject(g_thumbThread->native_handle(), 10) == WAIT_TIMEOUT)
+                if (HWND host = g_thumbHost.load(std::memory_order_acquire)) PostMessageW(host, WM_NULL, 0, 0);
+            g_thumbThread->join();
+        }
+        delete g_thumbThread;
+        g_thumbThread = nullptr;
+    }
     ItemStagger::BeforeUninit();
 }
 
 void Wh_ModUninit() {
     ItemStagger::Uninit();
+    // Os hooks ja sairam: nenhuma pintura de camada usa mais o atom.
+    if (ItemStagger::g_layerPaintAtom) {
+        GlobalDeleteAtom(ItemStagger::g_layerPaintAtom);
+        ItemStagger::g_layerPaintAtom = 0;
+    }
     // Limpar estado global. Neste ponto todas as threads ja terminaram
     // (garantido pelo Wh_ModBeforeUninit acima).
 

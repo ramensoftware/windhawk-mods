@@ -10,7 +10,7 @@
 // @description:ru-RU Каждая панель задач показывает только окна своего монитора и имеет свои закреплённые приложения
 // @description:fr-FR Chaque barre des tâches affiche uniquement les fenêtres de son écran et a ses propres applications épinglées
 // @description:es-ES Cada barra de tareas muestra solo las ventanas de su monitor y tiene sus propias aplicaciones ancladas
-// @version         1.7.0
+// @version         1.7.3
 // @author          2ndSky95
 // @github          https://github.com/2ndSky95
 // @license         MIT
@@ -18,23 +18,31 @@
 // @include         sihost.exe
 // @include         RuntimeBroker.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore
+// @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Independent taskbar per monitor
 
+![Without the mod](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/68d3b6ff905236f0b14d28841304371f5c39ec9a/images/without-mod.gif) \
+![GB](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/gb.png) *Without the mod*&emsp;&emsp;·&emsp;&emsp;![DE](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/de.png) *Ohne Mod*&emsp;&emsp;·&emsp;&emsp;![RU](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/ru.png) *Без мода*&emsp;&emsp;·&emsp;&emsp;![FR](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/fr.png) *Sans le mod*&emsp;&emsp;·&emsp;&emsp;![ES](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/es.png) *Sin el mod*
+
+&nbsp;
+
+![With the mod](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/68d3b6ff905236f0b14d28841304371f5c39ec9a/images/with-mod.gif) \
+![GB](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/gb.png) *With the mod*&emsp;&emsp;·&emsp;&emsp;![DE](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/de.png) *Mit Mod*&emsp;&emsp;·&emsp;&emsp;![RU](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/ru.png) *С модом*&emsp;&emsp;·&emsp;&emsp;![FR](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/fr.png) *Avec le mod*&emsp;&emsp;·&emsp;&emsp;![ES](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/es.png) *Con el mod*
+
+---
+
+## ![GB](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/gb.png) English
+
 Each taskbar behaves like its own main taskbar.
 
-Settings are available in English, German, Russian, French and Spanish.
+The pictures show: pinned items only, windows grouped and ungrouped, with and
+without labels, dragging a window to another monitor and pinning an app.
 
-![Each taskbar shows only the windows of its own monitor](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ea374053f26cfbfe3865461bdd4adf86dce6b782/images/windows-per-monitor.png) \
-*Each taskbar shows only the windows of its own monitor*
-
-![Separate pinned items for each taskbar](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ea374053f26cfbfe3865461bdd4adf86dce6b782/images/pins-per-taskbar.png) \
-*Separate pinned items for each taskbar*
-
+* Each taskbar shows only the windows of its own monitor.
 * Pin/unpin from the jump list applies to that taskbar only.
 * Pin *Properties* can differ per taskbar.
 * Clicking the pin of a running app brings its window to the front (Shift+click
@@ -43,9 +51,123 @@ Settings are available in English, German, Russian, French and Spanish.
   are added at the end.
 * Drag a pin to another taskbar to move it there.
 
-Requires 64-bit Windows 10 or Windows 11 and *Show my taskbar on all displays*. Tested with
-*Combine taskbar buttons: Never*. Not compatible with *Disable grouping on the
-taskbar*.
+Requires Windows 10 (x64) or Windows 11 (x64 or ARM64) and *Show my taskbar on all displays*.
+Tested with *Combine taskbar buttons: Never*.
+
+Note: other mods that change the taskbar buttons may get in the way. Please check
+the combination yourself, there is no guarantee. With *Disable grouping on the taskbar*,
+use version 1.3.13 or later.
+
+---
+
+## ![DE](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/de.png) Deutsch
+
+Jede Taskleiste verhält sich wie eine eigene Haupt-Taskleiste.
+
+Die Bilder zeigen: nur Pins, Fenster gruppiert und einzeln, mit und ohne
+Beschriftung, ein Fenster auf einen anderen Monitor ziehen und eine App anheften.
+
+* Jede Taskleiste zeigt nur die Fenster ihres eigenen Monitors.
+* Anheften/Lösen über die Sprungliste gilt nur für diese Taskleiste.
+* Die *Eigenschaften* eines Pins können je Taskleiste verschieden sein.
+* Ein Klick auf den Pin einer laufenden App holt ihr Fenster nach vorn
+  (Umschalt+Klick oder Mittelklick startet eine neue Instanz).
+* Jede Taskleiste behält ihre eigene Reihenfolge, auch nach einem Neustart.
+  Neue Fenster kommen ans Ende.
+* Einen Pin auf eine andere Taskleiste ziehen, um ihn dorthin zu verschieben.
+
+Benötigt Windows 10 (x64) oder Windows 11 (x64 oder ARM64) und *Taskleiste auf allen Anzeigen
+anzeigen*. Getestet mit *Taskleistenschaltflächen zusammenfassen: Nie*.
+
+Hinweis: Andere Mods, die die Taskleisten-Schaltflächen ändern, können sich in
+die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie. Mit *Disable
+grouping on the taskbar* bitte Version 1.3.13 oder neuer verwenden.
+
+---
+
+## ![RU](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/ru.png) Русский
+
+Каждая панель задач работает как отдельная главная панель.
+
+На картинках: только закреплённые значки, окна сгруппированные и по отдельности,
+с подписями и без, перетаскивание окна на другой монитор и закрепление приложения.
+
+* Каждая панель задач показывает только окна своего монитора.
+* Закрепление/открепление через список переходов действует только для этой
+  панели.
+* *Свойства* закреплённого значка могут различаться для каждой панели.
+* Щелчок по значку запущенного приложения выводит его окно на передний план
+  (Shift+щелчок или щелчок средней кнопкой запускает новый экземпляр).
+* Каждая панель сохраняет свой порядок кнопок, в том числе после перезапуска.
+  Новые окна добавляются в конец.
+* Перетащите закреплённый значок на другую панель, чтобы переместить его туда.
+
+Требуется Windows 10 (x64) или Windows 11 (x64 или ARM64) и параметр *Показывать панель
+задач на всех дисплеях*. Проверено с *Группировать кнопки на панели задач:
+Никогда*.
+
+Примечание: другие моды, изменяющие кнопки панели задач, могут мешать работе.
+Проверьте сочетание сами, гарантии нет. С модом *Disable grouping on the taskbar*
+используйте версию 1.3.13 или новее.
+
+---
+
+## ![FR](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/fr.png) Français
+
+Chaque barre des tâches se comporte comme sa propre barre principale.
+
+Les images montrent : éléments épinglés seuls, fenêtres regroupées ou séparées,
+avec et sans étiquettes, déplacement d'une fenêtre vers un autre écran et
+épinglage d'une application.
+
+* Chaque barre des tâches n'affiche que les fenêtres de son propre écran.
+* Épingler/désépingler depuis la liste de raccourcis ne s'applique qu'à cette
+  barre.
+* Les *Propriétés* d'un élément épinglé peuvent différer selon la barre.
+* Un clic sur l'élément épinglé d'une application en cours ramène sa fenêtre au
+  premier plan (Maj+clic ou clic du milieu lance une nouvelle instance).
+* Chaque barre conserve son propre ordre de boutons, même après un redémarrage.
+  Les nouvelles fenêtres sont ajoutées à la fin.
+* Faites glisser un élément épinglé vers une autre barre pour l'y déplacer.
+
+Nécessite Windows 10 (x64) ou Windows 11 (x64 ou ARM64) et *Afficher ma barre des tâches sur
+tous les écrans*. Testé avec *Combiner les boutons de la barre des tâches :
+Jamais*.
+
+Remarque : d'autres mods qui modifient les boutons de la barre des tâches peuvent
+gêner. Vérifiez la combinaison vous-même, sans garantie. Avec *Disable grouping on
+the taskbar*, utilisez la version 1.3.13 ou plus récente.
+
+---
+
+## ![ES](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/es.png) Español
+
+Cada barra de tareas funciona como su propia barra principal.
+
+Las imágenes muestran: solo elementos anclados, ventanas agrupadas y separadas,
+con y sin etiquetas, arrastrar una ventana a otro monitor y anclar una aplicación.
+
+* Cada barra de tareas muestra solo las ventanas de su propio monitor.
+* Anclar/desanclar desde la lista de accesos directos solo se aplica a esa barra.
+* Las *Propiedades* de un elemento anclado pueden ser distintas en cada barra.
+* Al hacer clic en el elemento anclado de una aplicación en ejecución, su ventana
+  pasa al frente (Mayús+clic o clic central abre una nueva instancia).
+* Cada barra conserva su propio orden de botones, también tras reiniciar. Las
+  ventanas nuevas se añaden al final.
+* Arrastra un elemento anclado a otra barra para moverlo allí.
+
+Requiere Windows 10 (x64) o Windows 11 (x64 o ARM64) y *Mostrar mi barra de tareas en todas las
+pantallas*. Probado con *Combinar botones de la barra de tareas: Nunca*.
+
+Nota: otros mods que cambian los botones de la barra de tareas pueden interferir.
+Comprueba la combinación tú mismo, sin garantía. Con *Disable grouping on the taskbar*,
+usa la versión 1.3.13 o posterior.
+
+---
+
+![GB](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/gb.png) **Report a bug**&emsp;&emsp;·&emsp;&emsp;![DE](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/de.png) **Fehler melden**&emsp;&emsp;·&emsp;&emsp;![RU](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/ru.png) **Сообщить об ошибке**&emsp;&emsp;·&emsp;&emsp;![FR](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/fr.png) **Signaler un bug**&emsp;&emsp;·&emsp;&emsp;![ES](https://raw.githubusercontent.com/2ndSky95/taskbar-independent-per-monitor/ffbfed14f39f6c66687462cb35a0fd3d22e50295/images/flags/es.png) **Informar de un error**
+
+[github.com/ramensoftware/windhawk-mods/issues](https://github.com/ramensoftware/windhawk-mods/issues/new?template=bug_report.md&title=%5BIndependent%20taskbar%20per%20monitor%5D%20)
 */
 // ==/WindhawkModReadme==
 
@@ -212,6 +334,7 @@ taskbar*.
 #include <appmodel.h>
 #include <uiautomation.h>
 #include <shellscalingapi.h>
+#include <dwmapi.h>
 #include <cstdio>
 #include <cwchar>
 #include <cwctype>
@@ -223,6 +346,7 @@ taskbar*.
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <utility>
 
 #undef GetCurrentTime  // macro from windows.h collides with WinRT
 #include <winrt/Windows.UI.Xaml.h>
@@ -432,14 +556,27 @@ static bool InMask(unsigned mask, int mon) {
     return mon >= 1 && mon <= kMaxMon && (mask & (1u << (mon - 1)));
 }
 
+// "Disable grouping on the taskbar" (taskbar-grouping) gives window groups their own app ID:
+// the original app ID + "~Wh~" + type letter + 8 hex digits. Length of the app ID without it.
+static size_t BaseAppIdLen(PCWSTR id) {
+    size_t n = wcslen(id);
+    if (n <= 13) return n;
+    PCWSTR s = id + n - 13;
+    if (s[0] != L'~' || s[1] != L'W' || s[2] != L'h' || s[3] != L'~') return n;
+    for (int i = 5; i < 13; i++) {
+        wchar_t c = s[i];
+        if (!((c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'F'))) return n;
+    }
+    return n - 13;
+}
+
 // 0 = no rule (default Windows behavior), otherwise a monitor bit mask
 static unsigned AssignedMonitor(void* g) {
     if (!g || !pGroupGetFlags || !pGroupGetAppID) return 0;
     if (!(pGroupGetFlags(g) & 0x1)) return 0;  // not pinned
     PCWSTR id = pGroupGetAppID(g);
     if (!id) return 0;
-    std::wstring lid;
-    for (const wchar_t* p = id; *p; p++) lid += (wchar_t)towlower(*p);
+    std::wstring lid = Lower(std::wstring(id, BaseAppIdLen(id)));
     std::lock_guard<std::mutex> l(g_rulesMx);
     for (auto& r : g_s.rules) {
         if (r.app == lid) return r.mask;
@@ -463,20 +600,37 @@ static const PROPERTYKEY kAumid = {
     {0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}},
     5};
 
-static std::wstring WindowAppId(HWND h) {
+// App ID (System.AppUserModel.ID) from a property store
+static std::wstring StoreAppId(IPropertyStore* ps) {
     std::wstring r;
-    IPropertyStore* ps = nullptr;
-    if (SUCCEEDED(SHGetPropertyStoreForWindow(h, IID_PPV_ARGS(&ps))) && ps) {
-        PROPVARIANT pv;
-        PropVariantInit(&pv);
-        if (SUCCEEDED(ps->GetValue(kAumid, &pv)) && pv.vt == VT_LPWSTR &&
-            pv.pwszVal) {
-            r = pv.pwszVal;
-        }
-        PropVariantClear(&pv);
-        ps->Release();
-    }
+    PROPVARIANT pv;
+    PropVariantInit(&pv);
+    if (ps && SUCCEEDED(ps->GetValue(kAumid, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal) r = pv.pwszVal;
+    PropVariantClear(&pv);
     return r;
+}
+
+static std::wstring WindowAppId(HWND h) {
+    winrt::com_ptr<IPropertyStore> ps;
+    if (FAILED(SHGetPropertyStoreForWindow(h, IID_PPV_ARGS(ps.put())))) return L"";
+    return StoreAppId(ps.get());
+}
+
+static std::wstring PidlAppId(PCIDLIST_ABSOLUTE pidl) {
+    winrt::com_ptr<IPropertyStore> ps;
+    if (!pidl || FAILED(SHGetPropertyStoreFromIDList(pidl, GPS_DEFAULT, IID_PPV_ARGS(ps.put())))) return L"";
+    return StoreAppId(ps.get());
+}
+
+// Shortcut file, loaded read-only (nullptr if that fails)
+static winrt::com_ptr<IShellLinkW> LoadLink(const std::wstring& path) {
+    winrt::com_ptr<IShellLinkW> sl;
+    winrt::com_ptr<IPersistFile> pf;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(sl.put()))) ||
+        FAILED(sl->QueryInterface(IID_PPV_ARGS(pf.put()))) || FAILED(pf->Load(path.c_str(), STGM_READ))) {
+        return nullptr;
+    }
+    return sl;
 }
 
 // App ID of a packaged app (e.g. Windows Notepad) via its process
@@ -517,41 +671,29 @@ static void ResolveTarget(const std::wstring& path, Target& t) {
         t.exactPath = lp;
         return;
     }
-    IShellLinkW* sl = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(&sl))) ||
-        !sl) {
-        return;
-    }
-    IPersistFile* pf = nullptr;
-    if (SUCCEEDED(sl->QueryInterface(IID_PPV_ARGS(&pf))) && pf) {
-        if (SUCCEEDED(pf->Load(path.c_str(), STGM_READ))) {
-            wchar_t raw[MAX_PATH] = {}, exp[MAX_PATH * 2] = {},
-                    args[1024] = {};
-            sl->GetPath(raw, MAX_PATH, nullptr, SLGP_RAWPATH);
-            ExpandEnvironmentStringsW(raw, exp, ARRAYSIZE(exp));
-            sl->GetArguments(args, ARRAYSIZE(args));
-            std::wstring target = Lower(exp);
-            std::wstring a = args;
-            size_t k = a.find(L"--processStart ");
-            if (FileName(target) == L"update.exe" && k != std::wstring::npos) {
-                std::wstring rest = a.substr(k + 15);
-                if (!rest.empty() && rest[0] == L'"') {
-                    rest = rest.substr(1);
-                    rest = rest.substr(0, rest.find(L'"'));
-                } else {
-                    rest = rest.substr(0, rest.find(L' '));
-                }
-                t.name = Lower(rest);
-                t.dirPrefix = DirOf(target);
-            } else {
-                t.exactPath = target;
-                t.hasArgs = args[0] != 0;
-            }
+    auto sl = LoadLink(path);
+    if (!sl) return;
+    wchar_t raw[MAX_PATH] = {}, exp[MAX_PATH * 2] = {}, args[1024] = {};
+    sl->GetPath(raw, MAX_PATH, nullptr, SLGP_RAWPATH);
+    ExpandEnvironmentStringsW(raw, exp, ARRAYSIZE(exp));
+    sl->GetArguments(args, ARRAYSIZE(args));
+    std::wstring target = Lower(exp);
+    std::wstring a = args;
+    size_t k = a.find(L"--processStart ");
+    if (FileName(target) == L"update.exe" && k != std::wstring::npos) {
+        std::wstring rest = a.substr(k + 15);
+        if (!rest.empty() && rest[0] == L'"') {
+            rest = rest.substr(1);
+            rest = rest.substr(0, rest.find(L'"'));
+        } else {
+            rest = rest.substr(0, rest.find(L' '));
         }
-        pf->Release();
+        t.name = Lower(rest);
+        t.dirPrefix = DirOf(target);
+    } else {
+        t.exactPath = target;
+        t.hasArgs = args[0] != 0;
     }
-    sl->Release();
 }
 
 struct FindCtx {
@@ -793,8 +935,28 @@ static void SetJumpGroup(void* g);
 static LRESULT HandleUnpinOne(const wchar_t* app);
 static bool HandleExtraPin(const wchar_t* app, const wchar_t* path);
 static DWORD g_jumpTick = 0;
+// How long after opening a jump list "pin / unpin on this taskbar" is still recognized. The pin
+// request and both unpin requests of Windows' own pin must use the same limit: with different
+// limits a slow click was only half handled (pin added, then removed again).
+static const DWORD kJumpListMs = 60000;
+// The jump list window (CoreWindow of ShellExperienceHost, in the foreground while open) is watched by a
+// timer: once it has closed, a request counts as a jump-list action only for a few more seconds (clicking
+// an entry closes it right before Windows sends the request). Without this, unpinning the same app from
+// the Start menu shortly after closing its jump list pinned it on one more taskbar instead.
+// If the window is never seen, only kJumpListMs applies.
+static const UINT_PTR kJumpTimerId = 10;
+static const DWORD kJumpClosedMs = 5000;
+static HWND g_jumpWnd = nullptr;
+static DWORD g_jumpClosedTick = 0;  // 0 = still open or not known
+static bool JumpRecent() {
+    DWORD now = GetTickCount();
+    if (now - g_jumpTick >= kJumpListMs) return false;
+    return !g_jumpClosedTick || now - g_jumpClosedTick < kJumpClosedMs;
+}
 static void* g_fakeGroup = nullptr;  // jump list showed "Pin" although pinned globally (AddRef)
 static std::wstring g_swallowAddKey;
+static std::wstring KeyOf(void* g);
+static std::wstring BaseKeyOf(void* g);
 static DWORD g_swallowAddTick = 0;
 static std::wstring g_swallowRemoveKey;
 static DWORD g_swallowRemoveTick = 0;
@@ -850,6 +1012,8 @@ static void TrackWindow(HWND h, void* g) {
         g_frameTimer = SetTimer(g_msgWnd, kFrameTimerId, 500, nullptr) != 0;
 }
 
+static void ExemptForget(HWND h);
+
 static void UntrackWindow(HWND h) {
     void* old = nullptr;
     {
@@ -863,11 +1027,13 @@ static void UntrackWindow(HWND h) {
         if (!IsWindow(h)) LastMonForget(h);
     }
     if (old) ((IUnknown*)old)->Release();
+    if (!IsWindow(h)) ExemptForget(h);
 }
 
 // Drop windows that no longer exist (all = drop everything, on unload)
 static void ReleaseWindows(bool all) {
     std::vector<void*> groups;
+    std::vector<HWND> gone;
     {
         std::lock_guard<std::mutex> l(g_mx);
         for (auto it = g_wins.begin(); it != g_wins.end();) {
@@ -876,12 +1042,14 @@ static void ReleaseWindows(bool all) {
                 continue;
             }
             groups.push_back(it->second.g);
+            if (!IsWindow(it->first)) gone.push_back(it->first);
             LastMonForget(it->first);
             it = g_wins.erase(it);
         }
         if (all) LastMonClear();
     }
     for (void* g : groups) ((IUnknown*)g)->Release();
+    for (HWND h : gone) ExemptForget(h);
 }
 
 static bool IsNewPin(void* g);
@@ -890,6 +1058,11 @@ static bool Pinned(void* g);
 // Windows of the apps in the "always on all taskbars" list (cached per window)
 static std::mutex g_exemptMx;
 static std::map<HWND, bool> g_exemptCache;
+// A destroyed window's handle can be reused by a new window: forget its result
+static void ExemptForget(HWND h) {
+    std::lock_guard<std::mutex> l(g_exemptMx);
+    g_exemptCache.erase(h);
+}
 static bool IsExemptWindow(HWND h) {
     if (!h) return false;
     {
@@ -959,6 +1132,12 @@ static int g_moveDir = 0;        // -1 = came from the right, +1 = came from the
 static DWORD g_moveTick = 0;
 static DWORD g_swapTick = 0;      // a pin <-> window button swap on the same taskbar follows
 static DWORD g_swapHideTick = 0;  // plus: old button without exit animation
+static DWORD g_swapShownTick = 0; // the new button of that swap has already appeared
+// A pin <-> window button swap on the same taskbar follows: no slide, no exit animation
+static void NoteSwap() {
+    g_swapShownTick = 0;
+    g_swapTick = g_swapHideTick = GetTickCount();
+}
 
 static bool AddBar(void* tl);
 
@@ -1139,7 +1318,7 @@ static int PruneForeignItems(void* tl, void* g) {
         }
     }
     for (auto& [it, h] : foreign) {
-        if (Pinned(g) && ShouldShow(tl, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();  // pin stays here
+        if (Pinned(g) && ShouldShow(tl, g, nullptr)) NoteSwap();  // pin stays here
         TaskDestroyed_orig(tl, g, it, 0);
         std::lock_guard<std::mutex> l(g_mx);
         auto f = g_wins.find(h);
@@ -1241,7 +1420,7 @@ static HRESULT TaskCreatedInt_hook(void* self, void* g, void* item, int a) {
         auto it = g_wins.find(h);
         if (it != g_wins.end()) it->second.bars.insert(bar);
     }
-    if (item && PinOnlyOnBar(self, g)) g_swapTick = g_swapHideTick = GetTickCount();
+    if (item && PinOnlyOnBar(self, g)) NoteSwap();
     return CreateOnBar(self, g, item, a);
 }
 
@@ -1268,7 +1447,7 @@ static void QueueApply(void* g);
 static HRESULT TaskDestroyed_hook(void* self, void* g, void* item, int flags) {
     HWND h = ItemWindowRaw(item);  // the window may already be destroyed
     if (h) UntrackWindow(h);
-    if (item && g && Pinned(g) && ShouldShow(self, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();
+    if (item && g && Pinned(g) && ShouldShow(self, g, nullptr)) NoteSwap();
     HRESULT hr = TaskDestroyed_orig(self, g, item, flags);
     // Last window of a pinned app closed -> Windows turns it into a pin.
     // Remove it again on taskbars where the pin isn't allowed.
@@ -1372,7 +1551,7 @@ static void ReevalWindow(HWND h, void* g, const std::set<void*>& bars) {
             allowed.insert(bm);
             if (!has) { CreateOnBar((char*)tl - 0x28, g, item, 1); added++; }
         } else if (!known || has) {
-            if (pinned && ShouldShow(tl, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();
+            if (pinned && ShouldShow(tl, g, nullptr)) NoteSwap();
             // remove the item that's actually on this taskbar (GetItemFromWindow may return
             // another object); without the button group list, fall back to the group's item
             std::vector<void*> onBar = ItemsOfWindowOnBar(tl, g, h);
@@ -1427,14 +1606,30 @@ static void QueueReeval(HWND h) {
         g_reevalTimer = SetTimer(g_msgWnd, kReevalTimerId, 150, nullptr) != 0;
 }
 
+// UWP frame window whose "always on all taskbars" check couldn't be decided yet: its CoreWindow
+// was detached (app minimized or suspended), so IsExemptWindow didn't cache the result.
+// true = the CoreWindow is back now, the window must be checked again.
+static bool ExemptCheckDue(HWND h) {
+    {
+        std::lock_guard<std::mutex> l(g_rulesMx);
+        if (g_s.alwaysAll.empty()) return false;
+    }
+    {
+        std::lock_guard<std::mutex> l(g_exemptMx);
+        if (g_exemptCache.count(h)) return false;
+    }
+    return FindWindowExW(h, nullptr, L"Windows.UI.Core.CoreWindow", nullptr) != nullptr;
+}
+
 static void FrameTimerProc() {
-    std::vector<HWND> moved;
+    std::vector<HWND> moved, frames;
     bool any = false;
     {
         std::lock_guard<std::mutex> l(g_mx);
         for (auto& [h, w] : g_wins) {
             if (!w.frame) continue;
             any = true;
+            frames.push_back(h);
             HMONITOR now = WinMonitor(h, true);
             if (now == w.mon) continue;
             MONITORINFO a{.cbSize = sizeof(a)}, b{.cbSize = sizeof(b)};
@@ -1449,6 +1644,12 @@ static void FrameTimerProc() {
     if (!any) {
         KillTimer(g_msgWnd, kFrameTimerId);
         g_frameTimer = false;
+    }
+    for (HWND h : frames) {
+        if (std::find(moved.begin(), moved.end(), h) != moved.end() || !ExemptCheckDue(h)) continue;
+        if (!IsExemptWindow(h)) continue;  // caches the result now; only exempt windows need new buttons
+        Wh_Log(L"-> UWP window %p: app window is back, checking \"always on all taskbars\" again", (void*)h);
+        moved.push_back(h);
     }
     for (HWND h : moved) QueueReeval(h);
 }
@@ -1510,7 +1711,44 @@ static void MonChanged10_hook(void* self, void* g, void* item) {
 }
 
 static void* g_dragGroup = nullptr;  // pinned group being dragged to another taskbar (AddRef)
+// Shown = visible and not cloaked: Windows 10 keeps a closed jump list as the foreground window, only
+// cloaked, and reuses that window for the next jump list
+static bool IsShownWindow(HWND h) {
+    DWORD cloaked = 0;
+    return IsWindowVisible(h) &&
+           (FAILED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || !cloaked);
+}
+
+static bool IsJumpListWindow(HWND h) {
+    wchar_t cls[64];
+    if (!GetClassNameW(h, cls, ARRAYSIZE(cls)) || wcscmp(cls, L"Windows.UI.Core.CoreWindow")) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    return FileName(ProcPath(pid)) == L"shellexperiencehost.exe";  // ProcPath is lowercase
+}
+
+// Watches the jump list window of the last ShowJumpView (see kJumpClosedMs)
+static void JumpTimerProc(HWND h) {
+    if (GetTickCount() - g_jumpTick >= kJumpListMs) {  // the time limit alone applies from here on
+        KillTimer(h, kJumpTimerId);
+        return;
+    }
+    HWND fg = GetForegroundWindow();
+    if (!g_jumpWnd) {  // only once it is really shown (a slow jump list may still be cloaked)
+        if (fg && IsShownWindow(fg) && IsJumpListWindow(fg)) g_jumpWnd = fg;
+        return;
+    }
+    if (fg == g_jumpWnd && IsShownWindow(fg)) return;
+    g_jumpClosedTick = GetTickCount() | 1;
+    KillTimer(h, kJumpTimerId);
+    Wh_Log(L"-> Jump list closed after %lu ms", GetTickCount() - g_jumpTick);
+}
+
 static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_TIMER && wp == kJumpTimerId) {
+        JumpTimerProc(h);
+        return 0;
+    }
     if (msg == WM_TIMER && wp == kReevalTimerId) {
         ReevalTimerProc();
         return 0;
@@ -1557,11 +1795,11 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             size_t sep = app.find(L'|');
             std::wstring path = app.substr(0, sep);
             std::wstring aumid = sep == std::wstring::npos ? L"" : app.substr(sep + 1);
-            return (g_fakeGroup && GetTickCount() - g_jumpTick < 10000 &&
+            return (g_fakeGroup && JumpRecent() &&
                     HandleExtraPin(aumid.c_str(), path.c_str())) ? 1 : 0;
         }
         if (cd->dwData == 0x534B4131) {  // "SKA1": re-append after HandleExtraPin?
-            if (g_fakeGroup && _wcsicmp(app.c_str(), AppOf(g_fakeGroup)) != 0) SetFakeGroup(nullptr);  // another app was pinned
+            if (g_fakeGroup && Lower(app) != BaseKeyOf(g_fakeGroup)) SetFakeGroup(nullptr);  // another app was pinned
             return !g_swallowAddKey.empty() && GetTickCount() - g_swallowAddTick < 3000 && Lower(app) == g_swallowAddKey
                        ? (g_swallowAddKey.clear(), 1) : 0;
         }
@@ -1583,6 +1821,7 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         KillTimer(h, kPruneTimerId);
         KillTimer(h, kFrameTimerId);
         KillTimer(h, kOrderTimerId);
+        KillTimer(h, kJumpTimerId);
         if (KillTimer(h, kOrderSaveTimerId)) SaveOrderOnUnload();  // changes that were still waiting
         DestroyDragImage();
         if (g_dragGroup) {
@@ -1713,8 +1952,11 @@ static void LoadRules();
 
 static void SetRule(const std::wstring& key, unsigned m) {
     auto rules = LoadPinRules();
-    if (m) rules[key] = m; else rules.erase(key);
-    SavePinRules(rules);
+    auto it = rules.find(key);
+    if (m ? (it == rules.end() || it->second != m) : it != rules.end()) {  // only write a change
+        if (m) rules[key] = m; else rules.erase(key);
+        SavePinRules(rules);
+    }
     LoadRules();
 }
 
@@ -1895,7 +2137,6 @@ static void GroupsOfBar(void* tl, std::set<void*>& groups) {
 // at its old place. The mod remembers the order of each taskbar (pins and window buttons) and sorts the
 // taskbar by it. New buttons go to the end.
 
-static std::wstring KeyOf(void* g);
 static std::mutex g_orderMx;
 static std::map<int, std::vector<std::wstring>> g_pinOrder;
 static bool g_orderLoaded = false;
@@ -2309,19 +2550,16 @@ static const wchar_t kDragImgClass[] = L"TaskbarIndependentPerMonitorDragImage";
 
 // Icon of a pinned app: from its shortcut, or from the Apps folder by app ID (packaged apps)
 static HBITMAP GroupIcon(void* g, int size) {
-    IShellItemImageFactory* f = nullptr;
+    winrt::com_ptr<IShellItemImageFactory> f;
     std::wstring lnk = GroupLinkPath(g);
-    if (!lnk.empty()) SHCreateItemFromParsingName(lnk.c_str(), nullptr, IID_PPV_ARGS(&f));
+    if (!lnk.empty()) SHCreateItemFromParsingName(lnk.c_str(), nullptr, IID_PPV_ARGS(f.put()));
     PCWSTR id = pGroupGetAppID ? pGroupGetAppID(g) : nullptr;
     if (!f && id) {
         std::wstring p = std::wstring(L"shell:AppsFolder\\") + id;
-        SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&f));
+        SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(f.put()));
     }
     HBITMAP bmp = nullptr;
-    if (f) {
-        f->GetImage(SIZE{size, size}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bmp);
-        f->Release();
-    }
+    if (f) f->GetImage(SIZE{size, size}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bmp);
     return bmp;
 }
 
@@ -2403,7 +2641,7 @@ static bool MovePinTo(void* g, HMONITOR from, HMONITOR target, int index) {
     if (a < 1 || b < 1) return false;
     unsigned m = (MaskOf(g) & ~(1u << (a - 1))) | (1u << (b - 1));
     if (index >= 0) PlacePin(BarOnMonitor(target), KeyOf(g), index);
-    SetRule(KeyOf(g), m);
+    SetRule(BaseKeyOf(g), m);
     Wh_Log(L"-> Pin moved from monitor %d to %d (mask 0x%X): %ls", a, b, m, AppOf(g));
     QueueApply(g);
     return true;
@@ -2532,28 +2770,23 @@ static std::atomic<bool> g_btnStarted{false};
 
 // The centers of the task buttons of a taskbar window (false if they can't be read)
 static bool ReadButtons(IUIAutomation* uia, HWND tray, std::vector<int>& centers) {
-    IUIAutomationElement* bar = nullptr;
-    IUIAutomationCondition* cond = nullptr;
-    IUIAutomationElementArray* all = nullptr;
+    winrt::com_ptr<IUIAutomationElement> bar;
+    winrt::com_ptr<IUIAutomationCondition> cond;
+    winrt::com_ptr<IUIAutomationElementArray> all;
     VARIANT cls;
     VariantInit(&cls);
     cls.vt = VT_BSTR;
     cls.bstrVal = SysAllocString(L"Taskbar.TaskListButtonAutomationPeer");
     int n = 0;
-    bool ok = cls.bstrVal && SUCCEEDED(uia->ElementFromHandle(tray, &bar)) && bar &&
-              SUCCEEDED(uia->CreatePropertyCondition(UIA_ClassNamePropertyId, cls, &cond)) &&
-              SUCCEEDED(bar->FindAll(TreeScope_Descendants, cond, &all)) && all && SUCCEEDED(all->get_Length(&n));
+    bool ok = cls.bstrVal && SUCCEEDED(uia->ElementFromHandle(tray, bar.put())) && bar &&
+              SUCCEEDED(uia->CreatePropertyCondition(UIA_ClassNamePropertyId, cls, cond.put())) &&
+              SUCCEEDED(bar->FindAll(TreeScope_Descendants, cond.get(), all.put())) && all && SUCCEEDED(all->get_Length(&n));
     for (int i = 0; ok && i < n; i++) {
-        IUIAutomationElement* e = nullptr;
+        winrt::com_ptr<IUIAutomationElement> e;
         RECT r{};
-        if (SUCCEEDED(all->GetElement(i, &e)) && e) {
-            if (SUCCEEDED(e->get_CurrentBoundingRectangle(&r))) centers.push_back((r.left + r.right) / 2);
-            e->Release();
-        }
+        if (SUCCEEDED(all->GetElement(i, e.put())) && e && SUCCEEDED(e->get_CurrentBoundingRectangle(&r)))
+            centers.push_back((r.left + r.right) / 2);
     }
-    if (all) all->Release();
-    if (cond) cond->Release();
-    if (bar) bar->Release();
     VariantClear(&cls);
     return ok;
 }
@@ -2561,18 +2794,19 @@ static bool ReadButtons(IUIAutomation* uia, HWND tray, std::vector<int>& centers
 // One reader for the whole session, waiting for requests
 static DWORD WINAPI ReadButtonsThread(LPVOID) {
     bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-    IUIAutomation* uia = nullptr;
-    if (com) CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia));
-    while (WaitForSingleObject(g_btnEvent, INFINITE) == WAIT_OBJECT_0 && !g_unloading) {
-        HWND tray = g_btnRequest.exchange(nullptr);
-        std::vector<int> centers;
-        if (!tray || !uia || !ReadButtons(uia, tray, centers)) continue;
-        std::lock_guard<std::mutex> l(g_btnMx);
-        g_btnTray = tray;
-        g_btnCenters = centers;
-        g_btnTick = GetTickCount();
+    {
+        winrt::com_ptr<IUIAutomation> uia;  // released before CoUninitialize
+        if (com) CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia.put()));
+        while (WaitForSingleObject(g_btnEvent, INFINITE) == WAIT_OBJECT_0 && !g_unloading) {
+            HWND tray = g_btnRequest.exchange(nullptr);
+            std::vector<int> centers;
+            if (!tray || !uia || !ReadButtons(uia.get(), tray, centers)) continue;
+            std::lock_guard<std::mutex> l(g_btnMx);
+            g_btnTray = tray;
+            g_btnCenters = centers;
+            g_btnTick = GetTickCount();
+        }
     }
-    if (uia) uia->Release();
     if (com) CoUninitialize();
     return 0;
 }
@@ -3017,6 +3251,43 @@ static const wchar_t* AppOf(void* g) {
     return id ? id : L"?";
 }
 static std::wstring KeyOf(void* g) { return Lower(AppOf(g)); }
+// Key of the app without the suffix of "Disable grouping on the taskbar" (pin rules use it)
+static std::wstring BaseKeyOf(void* g) {
+    PCWSTR id = AppOf(g);
+    return Lower(std::wstring(id, BaseAppIdLen(id)));
+}
+
+// Pinned group of this app (key without suffix) on any taskbar, with a reference (or nullptr).
+// Compared without the suffix: pins made from a window button by "Disable grouping on the taskbar"
+// before 1.3.13 can carry that window's suffixed app ID.
+static void* FindPinnedGroup(const std::wstring& base, void* except) {
+    if (!pGroupGetAppID || !pGroupGetFlags) return nullptr;
+    std::set<void*> bars;
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        bars = g_bars;
+    }
+    std::set<void*> groups;
+    for (void* tl : bars) GroupsOfBar(tl, groups);
+    void* found = nullptr;
+    for (void* o : groups) {
+        if (!found && o != except && Pinned(o) && BaseKeyOf(o) == base) found = o;
+        else ((IUnknown*)o)->Release();
+    }
+    return found;
+}
+
+// Pinned group behind a window group of "Disable grouping on the taskbar" (pins stay in place):
+// the window has its own group with a suffixed app ID, the pin is a separate group. Returns the
+// pinned group with a reference (release with Release), or nullptr.
+// Not recognized by the suffix: while that mod builds a jump list (its ShowJumpView hook may run
+// around ours, depending on the load order) the group reports its app ID without it. Without that
+// mod an unpinned group next to a pinned one of the same app doesn't exist (Windows groups the
+// window with the pin), so this only finds the pin of a separate window group.
+static void* PinGroupFor(void* g) {
+    if (!g || Pinned(g)) return nullptr;
+    return FindPinnedGroup(BaseKeyOf(g), g);
+}
 
 // this of a CTaskListWnd call -> known tl pointer (or nullptr)
 static void* BarOf(void* self) {
@@ -3059,7 +3330,7 @@ static bool TakePinEvent(void* g, bool pin, std::wstring& key) {
     DWORD now = GetTickCount();
     LASTINPUTINFO li{.cbSize = sizeof(li)};
     if (now - g_initTick < 10000 || !GetLastInputInfo(&li) || now - li.dwTime > 8000) return false;
-    key = KeyOf(g);
+    key = BaseKeyOf(g);
     std::wstring tag = (pin ? L"+" : L"-") + key;
     if (tag == g_lastEvt && now - g_lastEvtTick < 3000) return false;
     g_lastEvt = tag;
@@ -3069,10 +3340,17 @@ static bool TakePinEvent(void* g, bool pin, std::wstring& key) {
 
 // Most recently opened jump list (taskbar + group)
 static HMONITOR g_jumpMon = nullptr;
+// Its group was not pinned and its app has no pin anywhere: key of the app. "Pin" there may make
+// Windows create a new pinned group without HandleTaskGroupPinned (window group of "Disable
+// grouping on the taskbar"); EnumPinned_hook then gives it the taskbar of the jump list.
+static std::wstring g_jumpWinKey;
 
-// Monitor of the action: jump list of the last 20 s, otherwise the mouse cursor (e.g. Start menu)
+// Monitor of the action: the jump list while it is open (or just closed, see JumpRecent), at most 20 s
+// after opening it, otherwise the mouse cursor (e.g. Start menu). A pin from the Start menu after
+// closing a jump list goes to the cursor's taskbar. The 20 s are shorter than kJumpListMs on purpose:
+// after a slow click in the jump list the cursor is on its monitor anyway.
 static int ActionMonitor() {
-    if (g_jumpMon && GetTickCount() - g_jumpTick < 20000) return MonNumber(g_jumpMon);
+    if (g_jumpMon && JumpRecent() && GetTickCount() - g_jumpTick < 20000) return MonNumber(g_jumpMon);
     POINT pt;
     GetCursorPos(&pt);
     return MonNumber(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST));
@@ -3088,7 +3366,7 @@ static void SetFakeGroup(void* g) {
 // unpins it right away), the follow-up removes it there again
 static DWORD g_newPinTick = 0;
 static bool IsNewPin(void* g) {
-    return !g_newPinKey.empty() && GetTickCount() - g_newPinTick < 3000 && KeyOf(g) == g_newPinKey;
+    return !g_newPinKey.empty() && GetTickCount() - g_newPinTick < 3000 && Pinned(g) && BaseKeyOf(g) == g_newPinKey;
 }
 
 using GroupEvt_t = void (*)(void*, void*);
@@ -3162,18 +3440,21 @@ static bool SamePinTarget(const std::wstring& path, void* g) {
 
 static bool HandleExtraPin(const wchar_t* app, const wchar_t* path) {
     void* g = g_fakeGroup;
-    if (!g || GetTickCount() - g_jumpTick > 20000 || !Pinned(g)) return false;
-    if ((app && *app && _wcsicmp(app, AppOf(g)) != 0) ||
-        (path && *path && !SamePinTarget(path, g))) {  // another app was pinned
+    if (!g || !JumpRecent() || !Pinned(g)) return false;
+    // Same app? By app ID if there is one (without the window suffix of "Disable grouping on the
+    // taskbar": its window runs from the EXE, the pin from the launcher), otherwise by target
+    bool other = (app && *app) ? Lower(std::wstring(app, BaseAppIdLen(app))) != BaseKeyOf(g)
+                               : (path && *path && !SamePinTarget(path, g));
+    if (other) {  // another app was pinned
         SetFakeGroup(nullptr);
         return false;
     }
     int mon = MonNumber(g_jumpMon);
     if (mon < 1 || mon > kMaxMon) return false;
     unsigned m = MaskOf(g) | (1u << (mon - 1));
-    SetRule(KeyOf(g), m);
+    SetRule(BaseKeyOf(g), m);
     Wh_Log(L"-> Additionally pinned on monitor %d (mask 0x%X, order kept): %ls", mon, m, AppOf(g));
-    g_swallowAddKey = KeyOf(g);
+    g_swallowAddKey = BaseKeyOf(g);  // SKA1 sends the app ID without suffix
     g_swallowAddTick = GetTickCount();
     if (g_win10) {  // Windows 10 removes the old pin afterwards
         g_swallowRemoveKey = KeyOf(g);
@@ -3187,8 +3468,8 @@ static bool HandleExtraPin(const wchar_t* app, const wchar_t* path) {
 static LRESULT HandleUnpinOne(const wchar_t* app) {
     if (g_s.pinsEverywhere) return 0;  // pins are global: unpin normally
     // The second half of an intercepted "additionally pin" (Windows 10): keep the pin
-    if (app && *app && !g_swallowRemoveKey.empty() && GetTickCount() - g_swallowRemoveTick < 5000 &&
-        Lower(app) == g_swallowRemoveKey) {
+    if (!g_swallowRemoveKey.empty() && GetTickCount() - g_swallowRemoveTick < 5000 &&
+        (!app || !*app || Lower(app) == g_swallowRemoveKey)) {
         g_swallowRemoveKey.clear();
         return 1;
     }
@@ -3196,13 +3477,16 @@ static LRESULT HandleUnpinOne(const wchar_t* app) {
     void* g = g_jumpGroup;
     Wh_Log(L"-> Unpin request app=%ls jump=%.40ls age=%lu ms pinned=%d mask=0x%X mon=%d", app ? app : L"?",
          g ? AppOf(g) : L"-", GetTickCount() - g_jumpTick, g ? Pinned(g) : 0, g ? MaskOf(g) : 0, MonNumber(g_jumpMon));
-    if (!g || GetTickCount() - g_jumpTick > 20000 || !Pinned(g)) return 0;
+    if (!g || !JumpRecent() || !Pinned(g)) return 0;
+    // Another app is being unpinned (e.g. from the Start menu while a jump list was opened recently):
+    // not ours, unpin normally. The jump list itself often sends no app ID - then it can only be its app.
+    if (app && *app && Lower(std::wstring(app, BaseAppIdLen(app))) != BaseKeyOf(g)) return 0;
     int mon = MonNumber(g_jumpMon);
     unsigned mask = MaskOf(g);
     if (mon < 1 || mon > kMaxMon || !InMask(mask, mon)) return 0;
     unsigned rest = mask & ~(1u << (mon - 1));
     if (!rest) return 0;  // last taskbar: let it unpin normally
-    SetRule(KeyOf(g), rest);
+    SetRule(BaseKeyOf(g), rest);
     Wh_Log(L"-> Unpinned only from monitor %d, stays on mask 0x%X: %ls", mon, rest, AppOf(g));
     QueueApply(g);
     return 1;
@@ -3218,8 +3502,12 @@ static bool SetGroupShortcut(void* g, PIDLIST_ABSOLUTE pidl) {
 // Jump list: show as "not pinned" on taskbars where the pin isn't allowed
 using ShowJump_t = HRESULT (*)(void*, void*, void*, bool);
 static ShowJump_t ShowJump_orig;
-static HRESULT ShowJump_hook(void* self, void* g, void* item, bool b) {
+static HRESULT ShowJump_hook(void* self, void* wg, void* item, bool b) {
     void* tl = BarOf(self);
+    // Window button of "Disable grouping on the taskbar": its jump list shows the pin state of the
+    // separate pinned group (that mod switches to it) - so work on that group
+    void* pg = tl ? PinGroupFor(wg) : nullptr;
+    void* g = pg ? pg : wg;
     bool fake = false;
     if (tl && g && Pinned(g) && !ShouldShow(tl, g, nullptr) && pGroupUpdateFlags) {
         g_selfFlag = true;
@@ -3241,7 +3529,7 @@ static HRESULT ShowJump_hook(void* self, void* g, void* item, bool b) {
             ILFree(sw);
         }
     }
-    HRESULT hr = ShowJump_orig(self, g, item, b);
+    HRESULT hr = ShowJump_orig(self, wg, item, b);
     if (swapped) SetGroupShortcut(g, saved);
     else if (saved) ILFree(saved);
     if (fake) pGroupUpdateFlags(g, 0x1, 0x1);
@@ -3249,11 +3537,16 @@ static HRESULT ShowJump_hook(void* self, void* g, void* item, bool b) {
     if (tl) {
         g_jumpMon = GetMonitor_orig(tl);
         g_jumpTick = GetTickCount();
+        g_jumpWnd = nullptr;
+        g_jumpClosedTick = 0;
+        if (g_msgWnd && !g_unloading) SetTimer(g_msgWnd, kJumpTimerId, 200, nullptr);
         SetFakeGroup(fake ? g : nullptr);
         SetJumpGroup(g);
+        g_jumpWinKey = (!pg && !Pinned(wg)) ? BaseKeyOf(wg) : L"";
     }
-    Wh_Log(L"-> Jump list on monitor %d%ls: %.40ls", tl ? MonNumber(GetMonitor_orig(tl)) : 0,
-         fake ? L" (as not pinned)" : L"", AppOf(g));
+    Wh_Log(L"-> Jump list on monitor %d%ls%ls: %.40ls", tl ? MonNumber(GetMonitor_orig(tl)) : 0,
+         fake ? L" (as not pinned)" : L"", pg ? L" (pin of a window group)" : L"", AppOf(g));
+    if (pg) ((IUnknown*)pg)->Release();
     return hr;
 }
 
@@ -3261,15 +3554,40 @@ static HRESULT ShowJump_hook(void* self, void* g, void* item, bool b) {
 using EnumPinned_t = HRESULT (*)(void*, bool, bool, bool);
 static EnumPinned_t EnumPinned_orig;
 static HRESULT EnumPinned_hook(void* self, bool a, bool b, bool c) {
-    HRESULT hr = EnumPinned_orig(self, a, b, c);
-    void* g = g_fakeGroup;
     LASTINPUTINFO li{.cbSize = sizeof(li)};
     DWORD now = GetTickCount();
-    if (g && now - g_jumpTick < 20000 && GetLastInputInfo(&li) && now - li.dwTime < 8000 && Pinned(g)) {
+    // "Pin" in the jump list of a window group of "Disable grouping on the taskbar": Windows creates
+    // a new pinned group while rereading. Rule = taskbar of the jump list, set beforehand so that the
+    // filter already applies; the primary taskbar plays along briefly (otherwise Windows unpins it).
+    std::wstring winKey;
+    bool ruleSet = false;
+    if (!g_jumpWinKey.empty() && JumpRecent() && GetLastInputInfo(&li) && now - li.dwTime < 8000) {
+        winKey = g_jumpWinKey;
+        g_jumpWinKey.clear();
+        int mon = MonNumber(g_jumpMon);
+        if (mon >= 1 && mon <= kMaxMon && !LoadPinRules().count(winKey)) {
+            SetRule(winKey, 1u << (mon - 1));
+            ruleSet = true;
+        }
+        g_newPinKey = winKey;
+        g_newPinTick = now;
+    }
+    HRESULT hr = EnumPinned_orig(self, a, b, c);
+    if (!winKey.empty()) {
+        if (void* pg = FindPinnedGroup(winKey, nullptr)) {
+            Wh_Log(L"-> Pinned from a window group on monitor %d: %ls", MonNumber(g_jumpMon), winKey.c_str());
+            QueueApply(pg);
+            ((IUnknown*)pg)->Release();
+        } else if (ruleSet) {
+            SetRule(winKey, 0);  // nothing was pinned
+        }
+    }
+    void* g = g_fakeGroup;
+    if (g && JumpRecent() && GetLastInputInfo(&li) && now - li.dwTime < 8000 && Pinned(g)) {
         int mon = MonNumber(g_jumpMon);
         if (mon >= 1 && mon <= kMaxMon) {
             unsigned m = MaskOf(g) | (1u << (mon - 1));
-            SetRule(KeyOf(g), m);
+            SetRule(BaseKeyOf(g), m);
             Wh_Log(L"-> Additionally pinned on monitor %d (mask 0x%X): %ls", mon, m, AppOf(g));
             QueueApply(g);
         }
@@ -3405,17 +3723,8 @@ static bool AskExtraPin(PCIDLIST_ABSOLUTE pidl) {
     if (pidl) {
         SHGetPathFromIDListW(pidl, path);
         data = path;
-        IPropertyStore* ps = nullptr;
-        if (SUCCEEDED(SHGetPropertyStoreFromIDList(pidl, GPS_DEFAULT, IID_PPV_ARGS(&ps))) && ps) {
-            PROPVARIANT pv;
-            PropVariantInit(&pv);
-            if (SUCCEEDED(ps->GetValue(kAumid, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal) {
-                data += L'|';
-                data += pv.pwszVal;
-            }
-            PropVariantClear(&pv);
-            ps->Release();
-        }
+        std::wstring id = PidlAppId(pidl);
+        if (!id.empty()) data += L'|' + id;
     }
     DWORD_PTR r = 0;
     COPYDATASTRUCT cd{0x534B5032, (DWORD)((data.size() + 1) * sizeof(wchar_t)), (void*)data.c_str()};  // "SKP2"
@@ -3447,15 +3756,17 @@ static HRESULT PinModify_hook(void* self, PCIDLIST_ABSOLUTE from, PCIDLIST_ABSOL
         }
         PWSTR app = nullptr;
         if (pGetAppIDForPinned) pGetAppIDForPinned(self, to, &app);
+        std::wstring id = app ? app : L"";
+        if (app) CoTaskMemFree(app);
+        std::wstring base = id.substr(0, BaseAppIdLen(id.c_str()));
         HWND w = FindWindowExW(HWND_MESSAGE, nullptr, kMsgClass, nullptr);
         DWORD_PTR r = 0;
         bool swallow = false;
-        if (w && app) {
-            COPYDATASTRUCT cd{0x534B4131, (DWORD)((wcslen(app) + 1) * sizeof(wchar_t)), (PVOID)app};
+        if (w && !base.empty()) {
+            COPYDATASTRUCT cd{0x534B4131, (DWORD)((base.size() + 1) * sizeof(wchar_t)), (PVOID)base.c_str()};
             swallow = SendMessageTimeoutW(w, WM_COPYDATA, 0, (LPARAM)&cd, SMTO_ABORTIFHUNG, 1500, &r) && r == 1;
         }
-        Wh_Log(L"-> Pin list: append %ls (caller %d)%ls", app ? app : L"?", caller, swallow ? L" - intercepted" : L"");
-        if (app) CoTaskMemFree(app);
+        Wh_Log(L"-> Pin list: append %ls (caller %d)%ls", id.empty() ? L"?" : id.c_str(), caller, swallow ? L" - intercepted" : L"");
         if (swallow) return S_OK;
     }
     return PinModify_orig(self, from, to, caller, flags);
@@ -3489,6 +3800,7 @@ static void Entrance_hook(void* self, int kind, double d, Float3 off, long long 
         // still instead of appearing from below (otherwise two icons overlap briefly)
         d = 0.0;
         g_swapTick = 0;
+        g_swapShownTick = GetTickCount();
         Wh_Log(L"-> Pin/window swap without entrance animation");
     }
     Entrance_orig(self, kind, d, off, dur, b);
@@ -3497,12 +3809,18 @@ static void Entrance_hook(void* self, int kind, double d, Float3 off, long long 
 using ExitAnim_t = void (*)(void*);
 static ExitAnim_t ExitAnim_orig;
 static void ExitAnim_hook(void* self) {
-    // Window gone, the app's pin stays on this taskbar: don't slide down
-    // (otherwise two icons overlap briefly)
+    // Pin turned into a window button (or back) on this taskbar: don't slide down
+    // (otherwise two icons overlap briefly). Only when the new button has already
+    // appeared: when a window closes, the taskbar shows the pin only after the exit
+    // animation has finished - skipping it would leave the pin hidden (issue #3).
     if (g_s.slideAnimation && g_swapHideTick && GetTickCount() - g_swapHideTick < 400) {
         g_swapHideTick = 0;
-        Wh_Log(L"-> Window/pin swap: without exit animation");
-        return;
+        if (g_swapShownTick && GetTickCount() - g_swapShownTick < 400) {
+            g_swapShownTick = 0;
+            Wh_Log(L"-> Window/pin swap: without exit animation");
+            return;
+        }
+        Wh_Log(L"-> Window/pin swap: new button not shown yet, keep exit animation");
     }
     ExitAnim_orig(self);
 }
