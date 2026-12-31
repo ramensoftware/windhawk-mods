@@ -2,7 +2,7 @@
 // @id              absolute-color-theme
 // @name            Absolute Color Theme (UWP Icons + Selection & Accent)
 // @description     Pick any HEX color to unify Windows 11 selection/accent colors (locked against resets) and redirect UWP/Store/Settings PNG icons to a themed cache without modifying system files.
-// @version         1.1.2
+// @version         1.2.0
 // @author          Seniireeshk0
 // @github          https://github.com/Seniireeshk0
 // @include         StartMenuExperienceHost.exe
@@ -10,6 +10,7 @@
 // @include         SearchHost.exe
 // @include         SearchApp.exe
 // @include         SystemSettings.exe
+// @include         ApplicationFrameHost.exe
 // @include         explorer.exe
 // @compilerOptions -ladvapi32 -luser32 -lgdi32 -lwtsapi32
 // ==/WindhawkMod==
@@ -521,7 +522,7 @@ BOOL Wh_ModInit() {
     void* pCreateFile2 = (void*)GetProcAddress(hKernelBase, "CreateFile2");
     if (pCreateFileW) Wh_SetFunctionHook(pCreateFileW, (void*)CreateFileW_Hook, (void**)&CreateFileW_Original);
     if (pCreateFile2) Wh_SetFunctionHook(pCreateFile2, (void*)CreateFile2_Hook, (void**)&CreateFile2_Original);
-    Wh_Log(L"absolute-color-theme 1.1.2 initialized (color=%ls)", g_settings.accentColor.c_str());
+    Wh_Log(L"absolute-color-theme 1.2.0 initialized (color=%ls)", g_settings.accentColor.c_str());
     return TRUE;
 }
 
@@ -543,5 +544,5 @@ void Wh_ModUninit() {
     if (g_brHighlight) { DeleteObject(g_brHighlight); g_brHighlight = nullptr; }
     if (g_brHotlight) { DeleteObject(g_brHotlight); g_brHotlight = nullptr; }
     if (g_brMenuHilight) { DeleteObject(g_brMenuHilight); g_brMenuHilight = nullptr; }
-    Wh_Log(L"absolute-color-theme 1.1.2 uninitialized");
+    Wh_Log(L"absolute-color-theme 1.2.0 uninitialized");
 }
