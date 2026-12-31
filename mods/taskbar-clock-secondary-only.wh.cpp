@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              taskbar-clock-secondary-only
 // @name            Taskbar clock: choose which monitors show it
-// @description     Hide the time and date on the primary taskbar (or on secondary ones) so the clock only shows on the monitors you want, freeing taskbar space (Windows 11)
-// @version         1.0.0
+// @description     Choose which taskbars show the time and date: all, primary only or secondary only. On a single monitor the clock always stays visible (Windows 11)
+// @version         1.1.0
 // @author          Ajaykumar R
 // @github          https://github.com/Ajaykumar-0303
 // @include         explorer.exe
@@ -27,9 +27,12 @@ one. The notification bell stays where it is.
 
 Settings:
 
-* **Hide the clock on the primary taskbar** (on by default).
-* **Hide the clock on secondary taskbars** (off by default), for the opposite
-  setup.
+* **Show the clock on**: all taskbars, the primary taskbar only, or the
+  secondary taskbars only (the default).
+* **Always show the clock when only one monitor is connected** (on by
+  default). With a single screen there is no secondary taskbar, so the clock
+  stays on the primary one. When you plug a second monitor in, the mod applies
+  your choice above automatically, and when you unplug it the clock comes back.
 
 ## How this differs from other mods
 
@@ -46,7 +49,7 @@ Settings:
   choice.
 
 Only Windows 11 (with the XAML taskbar) is supported. Turning the mod off, or
-unchecking both options, brings the clock back right away.
+choosing "All taskbars", brings the clock back right away.
 
 Note: Windows must be set to show the taskbar on all displays (Settings >
 Personalization > Taskbar > Taskbar behaviors > "Show my taskbar on all
@@ -57,10 +60,14 @@ taskbar.
 
 // ==WindhawkModSettings==
 /*
-- hideOnPrimary: true
-  $name: Hide the clock on the primary taskbar
-- hideOnSecondary: false
-  $name: Hide the clock on secondary taskbars
+- showClockOn: secondaryOnly
+  $name: Show the clock on
+  $options:
+  - everywhere: All taskbars
+  - primaryOnly: Primary taskbar only
+  - secondaryOnly: Secondary taskbars only
+- keepOnSingleMonitor: true
+  $name: Always show the clock when only one monitor is connected
 */
 // ==/WindhawkModSettings==
 
@@ -90,7 +97,12 @@ using namespace winrt::Windows::UI::Xaml;
 struct {
     bool hideOnPrimary;
     bool hideOnSecondary;
+    bool keepOnSingleMonitor;
 } g_settings;
+
+std::atomic<int> g_monitorCount;
+HANDLE g_stopEvent;
+HANDLE g_watchThread;
 
 std::atomic<bool> g_systemTrayModuleHooked;
 std::atomic<bool> g_unloading;
@@ -414,8 +426,17 @@ bool RunFromWindowThread(HWND hWnd,
 }
 
 void LoadSettings() {
-    g_settings.hideOnPrimary = Wh_GetIntSetting(L"hideOnPrimary");
-    g_settings.hideOnSecondary = Wh_GetIntSetting(L"hideOnSecondary");
+    PCWSTR showOn = Wh_GetStringSetting(L"showClockOn");
+    g_settings.hideOnPrimary = true;  // "secondaryOnly" (default)
+    g_settings.hideOnSecondary = false;
+    if (wcscmp(showOn, L"everywhere") == 0) {
+        g_settings.hideOnPrimary = false;
+    } else if (wcscmp(showOn, L"primaryOnly") == 0) {
+        g_settings.hideOnPrimary = false;
+        g_settings.hideOnSecondary = true;
+    }
+    Wh_FreeStringSetting(showOn);
+    g_settings.keepOnSingleMonitor = Wh_GetIntSetting(L"keepOnSingleMonitor");
 }
 
 // Finds a descendant (any depth up to a limit) by its XAML class name.
@@ -473,7 +494,9 @@ std::optional<bool> IsPrimaryTaskbarXamlRoot(XamlRoot xamlRoot) {
 void ApplyClockVisibility(FrameworkElement systemTrayIconElement,
                           FrameworkElement dateTimeIconContent,
                           bool isPrimary) {
+    bool singleMonitor = GetSystemMetrics(SM_CMONITORS) <= 1;
     bool hide = !g_unloading &&
+                !(g_settings.keepOnSingleMonitor && singleMonitor) &&
                 (isPrimary ? g_settings.hideOnPrimary
                            : g_settings.hideOnSecondary);
 
@@ -814,6 +837,19 @@ bool HookTaskbarDllSymbols() {
     return HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
 }
 
+// Re-applies the clock setting when a monitor is plugged in or removed, so the
+// "single monitor" rule takes effect without restarting anything.
+DWORD WINAPI MonitorWatchThread(LPVOID) {
+    while (WaitForSingleObject(g_stopEvent, 1500) == WAIT_TIMEOUT) {
+        int count = GetSystemMetrics(SM_CMONITORS);
+        if (count != g_monitorCount.exchange(count) && !g_unloading) {
+            Wh_Log(L"Monitor count changed to %d", count);
+            ApplySettings();
+        }
+    }
+    return 0;
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L">");
 
@@ -858,6 +894,12 @@ void Wh_ModAfterInit() {
         }
     }
 
+    g_monitorCount = GetSystemMetrics(SM_CMONITORS);
+    g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (g_stopEvent) {
+        g_watchThread = CreateThread(nullptr, 0, MonitorWatchThread, nullptr, 0, nullptr);
+    }
+
     ApplySettings();
 }
 
@@ -865,6 +907,19 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L">");
 
     g_unloading = true;
+
+    if (g_stopEvent) {
+        SetEvent(g_stopEvent);
+    }
+    if (g_watchThread) {
+        WaitForSingleObject(g_watchThread, 5000);
+        CloseHandle(g_watchThread);
+        g_watchThread = nullptr;
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
 
     ApplySettings();
 }
