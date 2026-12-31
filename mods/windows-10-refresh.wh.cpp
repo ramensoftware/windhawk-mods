@@ -5,7 +5,7 @@
 // @version         1.1
 // @author          BluuePaanda
 // @github          https://github.com/bluujunk222-debug
-// @include         *\Windows\*
+// @include         %SystemRoot%\*
 // @include         windhawk.exe
 // @include         7zFM.exe
 // @include         7zG.exe
@@ -21,38 +21,27 @@
 // @include         procexp*.exe
 // @include         Procmon*.exe
 // @include         tcpview*.exe
-// @exclude         *\Windows\SystemApps\*
-// @exclude         *\Windows\ImmersiveControlPanel\*
-// @exclude         *\Windows\Microsoft.NET\*
-// @exclude         *\Windows\servicing\*
-// @exclude         *\Windows\WinSxS\*
+// @exclude         %SystemRoot%\SystemApps\*
+// @exclude         %SystemRoot%\ImmersiveControlPanel\*
+// @exclude         %SystemRoot%\Microsoft.NET\*
+// @exclude         %SystemRoot%\servicing\*
+// @exclude         %SystemRoot%\WinSxS\*
 // @exclude         conhost.exe
 // @exclude         cmd.exe
 // @exclude         powershell.exe
 // @exclude         svchost.exe
-// @exclude         csrss.exe
-// @exclude         dwm.exe
-// @exclude         lsass.exe
 // @exclude         winlogon.exe
-// @exclude         LogonUI.exe
-// @exclude         consent.exe
-// @exclude         fontdrvhost.exe
 // @exclude         audiodg.exe
 // @exclude         sihost.exe
 // @exclude         ctfmon.exe
-// @exclude         taskhostw.exe
 // @exclude         RuntimeBroker.exe
 // @exclude         backgroundTaskHost.exe
 // @exclude         ApplicationFrameHost.exe
-// @exclude         SearchIndexer.exe
-// @exclude         SearchProtocolHost.exe
 // @exclude         SearchFilterHost.exe
-// @exclude         WmiPrvSE.exe
-// @exclude         spoolsv.exe
 // @exclude         mspaint.exe
 // @exclude         wordpad.exe
 // @exclude         SnippingTool.exe
-// @compilerOptions -ladvapi32 -lcomctl32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luxtheme -lversion
+// @compilerOptions -ladvapi32 -ldwmapi -lgdi32 -lole32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luxtheme -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -62,6 +51,7 @@
 Dark mode for legacy windows, correct drive sizes, smoother controls and a
 volume panel for Windows 10. Each part can be turned off in the settings.
 
+![Dark Computer Management, Control Panel and drive properties, and the volume panel](https://raw.githubusercontent.com/bluujunk222-debug/windhawk-mods/windows-10-refresh-images/windows-10-refresh.png)
 ## Dark mode
 
 Covers Task Manager, Control Panel, Device Manager, Disk Management, Event
@@ -95,7 +85,8 @@ Opens from the regular volume icon or with Win+Alt+V.
 * Keyboard: arrows, M to mute, Esc to close.
 
 There are also optional hotkeys for muting the microphone, keeping a window on
-top, making a window see-through and switching between light and dark.
+top, making a window see-through and switching between light and dark. The last
+one changes the Windows setting itself, so it stays when the mod is turned off.
 
 ## Adding programs
 
@@ -103,15 +94,25 @@ The mod only loads into Windows' own programs and a few classic tools. To add
 another one, use the custom process inclusion list in the **Advanced** tab. To
 skip a program, add it to **Leave these programs alone** in the settings.
 
-## Notes
+## Similar mods
 
+* **Win32 Modernizer** restyles programs, including File Explorer, to look like
+  WinUI 3. This mod keeps the Windows 10 look, leaves folder windows alone and
+  only loads into Windows' own programs and a few classic tools.
+* **MMC Dark Mode** covers the management consoles only.
+* **Better Volume Mixer** has more options, and its own tray icon. The panel here
+  opens from the built-in one.
+* **Better file sizes in Explorer details** can show folder sizes. This mod
+  changes sizes to decimal units, also outside of Explorer.
+
+## Notes
 * Works with **Classic Menus**, but check marks and disabled items keep their
   fixed colors. The desktop and taskbar menus stay light in that case.
 * If the volume icon is turned off in Windows, the mod adds its own.
 * Embedded web pages, such as HTML Help, stay light.
 * Paint, WordPad and Snipping Tool are excluded, since the colors would end up
   in your documents.
-* Tested on Windows 10 21H2.
+* Only for Windows 10, it does nothing on Windows 11. Tested on 21H2.
 */
 // ==/WindhawkModReadme==
 
@@ -206,14 +207,15 @@ skip a program, add it to **Leave these programs alone** in the settings.
     $name: Scroll on the taskbar to change the volume
   $name: Taskbar
 - hotkeys:
-  - micMute: Win+Alt+M
+  - micMute: ""
     $name: Mute or unmute the microphone
-  - pin: Win+Alt+T
+  - pin: ""
     $name: Keep the active window on top
   - fade: ""
     $name: "Make the active window see-through (100, 85, 70 percent)"
   - theme: ""
     $name: Switch between light and dark
+    $description: Changes the Windows setting, which stays that way when the mod is turned off.
   $name: Hotkeys
 */
 // ==/WindhawkModSettings==
@@ -352,6 +354,7 @@ COLORREF g_sys[31];
 HBRUSH g_sysBrush[31];
 HBRUSH g_realBrush[31];
 std::atomic<bool> g_dark;
+std::atomic<bool> g_unloading;
 bool g_isExplorer;
 bool g_isMmc;
 
@@ -950,9 +953,28 @@ double SnapCapacity(double bytes) {
     return best ? best * 1e9 : bytes;
 }
 
+HMODULE g_propsys;
+
+// "%s MB" and so on, in the language of Windows. unit: 0 bytes, 1 KB, ...
+PCWSTR UnitFormat(int unit) {
+    static const auto formats = [] {
+        static const PCWSTR kEnglish[] = {L"%s bytes", L"%s KB", L"%s MB",
+                                          L"%s GB",    L"%s TB", L"%s PB",
+                                          L"%s EB"};
+        std::vector<std::wstring> r;
+        for (int i = 0; i < 7; i++) {
+            WCHAR s[32] = L"";
+            LoadStringW(g_propsys, 210 + i, s, ARRAYSIZE(s));
+            PWSTR arg = wcschr(s, L'%');
+            bool ok = arg && arg[1] == L's' && !wcschr(arg + 1, L'%');
+            r.push_back(ok ? s : kEnglish[i]);
+        }
+        return r;
+    }();
+    return formats[unit].c_str();
+}
+
 void FormatDecimal(double bytes, PWSTR out, size_t cch) {
-    static const PCWSTR kUnits[] = {L"bytes", L"KB", L"MB", L"GB",
-                                    L"TB",    L"PB", L"EB"};
     int u = 0;
     while (bytes >= 999.5 && u < 6) {
         bytes /= 1000;
@@ -974,7 +996,7 @@ void FormatDecimal(double bytes, PWSTR out, size_t cch) {
             *dot = sep[0];
         }
     }
-    _snwprintf_s(out, cch, _TRUNCATE, L"%s %s", num, kUnits[u]);
+    _snwprintf_s(out, cch, _TRUNCATE, UnitFormat(u), num);
 }
 
 bool IsMemorySize(ULONGLONG bytes) {
@@ -1014,7 +1036,7 @@ void FormatKB(ULONGLONG bytes, PWSTR out, size_t cch) {
                            ARRAYSIZE(num))) {
         wcscpy_s(num, raw);
     }
-    _snwprintf_s(out, cch, _TRUNCATE, L"%s KB", num);
+    _snwprintf_s(out, cch, _TRUNCATE, UnitFormat(1), num);
 }
 
 using StrFormatByteSizeW_t = PWSTR(WINAPI*)(LONGLONG, PWSTR, UINT);
@@ -2028,8 +2050,12 @@ HRESULT WINAPI DrawThemeText_Hook(HTHEME h, HDC dc, int part, int state,
                                   rc);
     }
     RECT r = *rc;
-    return DrawThemeTextEx_Hook(h, dc, part, state, text, len, flags, &r,
-                                nullptr);
+    DTTOPTS o{sizeof(o)};
+    if (flags2 & DTT_GRAYED) {
+        o.dwFlags = DTT_TEXTCOLOR;
+        o.crText = g_pal.dim;
+    }
+    return DrawThemeTextEx_Hook(h, dc, part, state, text, len, flags, &r, &o);
 }
 
 decltype(&DrawThemeEdge) DrawThemeEdge_Orig = DrawThemeEdge;
@@ -2487,6 +2513,9 @@ HFONT MenuFont(HWND wnd) {
         NONCLIENTMETRICSW ncm{sizeof(ncm)};
         SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm,
                                    0, dpi);
+        if (font) {
+            DeleteObject_Orig(font);
+        }
         font = CreateFontIndirectW(&ncm.lfMenuFont);
         fontDpi = dpi;
     }
@@ -2538,9 +2567,13 @@ bool PaintMenuBarItem(HWND wnd, UahDrawMenuItem* d) {
 // With the Classic Menus mod, menus are only dark if they have a background brush.
 bool ClassicMenus() {
     static std::atomic<bool> found;
-    if (found) {
-        return true;
+    static std::atomic<ULONGLONG> checked;
+    ULONGLONG now = GetTickCount64();
+    if (found || (checked && now - checked < 5000)) {
+        return found;
     }
+    checked = now;
+    // Relies on Windhawk naming the DLL after the mod id.
     HMODULE mods[512];
     DWORD cb = 0;
     if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &cb)) {
@@ -2585,7 +2618,8 @@ BOOL WINAPI NtUserTrackPopupMenuEx_Hook(HMENU menu, UINT flags, int x, int y,
     if (Active() && ClassicMenus()) {
         SetMenuBackground(menu, true);
     }
-    return NtUserTrackPopupMenuEx_Orig(menu, flags, x, y, wnd, prm);
+    [[clang::musttail]] return NtUserTrackPopupMenuEx_Orig(menu, flags, x, y,
+                                                           wnd, prm);
 }
 
 void PaintNonClient(HWND wnd) {
@@ -2628,7 +2662,7 @@ HBRUSH ControlColor(UINT msg, HDC dc) {
     return g_sysBrush[i];
 }
 
-void RefreshTheme(bool force);
+void RefreshTheme();
 
 bool BeforeDefault(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* res) {
     switch (msg) {
@@ -2671,9 +2705,8 @@ bool BeforeDefault(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT* res) {
             }
             return false;
         case WM_SETTINGCHANGE:
-            if (lp && !IsBadStringPtrW((LPCWSTR)lp, 64) &&
-                !wcscmp((LPCWSTR)lp, L"ImmersiveColorSet")) {
-                RefreshTheme(false);
+            if (lp && !wcscmp((LPCWSTR)lp, L"ImmersiveColorSet")) {
+                RefreshTheme();
             }
             return false;
     }
@@ -2707,14 +2740,21 @@ struct DefProc {
         if (BeforeDefault(wnd, msg, wp, lp, &res)) {
             return res;
         }
-        res = Orig(wnd, msg, wp, lp);
-        AfterDefault(wnd, msg);
-        return res;
+        if (msg == WM_NCPAINT || msg == WM_NCACTIVATE) {
+            res = Orig(wnd, msg, wp, lp);
+            AfterDefault(wnd, msg);
+            return res;
+        }
+        [[clang::musttail]] return Orig(wnd, msg, wp, lp);
     }
 };
 
 // About Windows has its logo on a light strip.
 void RecolorBanner(HWND wnd) {
+    if ((HMODULE)GetWindowLongPtrW(wnd, GWLP_HINSTANCE) !=
+        GetModuleHandleW(L"shell32.dll")) {
+        return;
+    }
     HDC dc = GetDC(wnd);
     if (!dc) {
         return;
@@ -2783,8 +2823,14 @@ struct DlgProc {
                 return res;
             }
         }
+        bool color = msg >= WM_CTLCOLORMSGBOX && msg <= WM_CTLCOLORSTATIC;
+        if (!color && msg != WM_NCPAINT && msg != WM_NCACTIVATE &&
+            msg != WM_PAINT) {
+            // Commands can open another dialog in here
+            [[clang::musttail]] return Orig(wnd, msg, wp, lp);
+        }
         res = Orig(wnd, msg, wp, lp);
-        if (msg >= WM_CTLCOLORMSGBOX && msg <= WM_CTLCOLORSTATIC && Active()) {
+        if (color && Active()) {
             HDC dc = (HDC)wp;
             auto b = (HBRUSH)res;
             HBRUSH m = b ? MapBrush(b) : ControlColor(msg, dc);
@@ -2811,6 +2857,11 @@ AllowDarkModeForWindow_t g_allowDarkWindow;
 SetPreferredAppMode_t g_setAppMode;
 FlushMenuThemes_t g_flushMenus;
 int g_oldAppMode = -1;
+
+// Existing windows are set up from another thread, and may not respond.
+void Send(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
+    SendMessageTimeoutW(wnd, msg, wp, lp, SMTO_ABORTIFHUNG, 1000, nullptr);
+}
 
 void SetupWindow(HWND wnd, bool dark) {
     WCHAR cls[64];
@@ -2850,23 +2901,23 @@ void SetupWindow(HWND wnd, bool dark) {
     COLORREF back = dark ? g_pal.surface : GetSysColor_Orig(COLOR_WINDOW);
     COLORREF text = dark ? g_pal.text : GetSysColor_Orig(COLOR_WINDOWTEXT);
     if (!wcscmp(cls, WC_LISTVIEWW)) {
-        SendMessageW(wnd, LVM_SETBKCOLOR, 0, back);
-        SendMessageW(wnd, LVM_SETTEXTBKCOLOR, 0, back);
-        SendMessageW(wnd, LVM_SETTEXTCOLOR, 0, text);
+        Send(wnd, LVM_SETBKCOLOR, 0, back);
+        Send(wnd, LVM_SETTEXTBKCOLOR, 0, back);
+        Send(wnd, LVM_SETTEXTCOLOR, 0, text);
     } else if (!wcscmp(cls, WC_TREEVIEWW)) {
-        SendMessageW(wnd, TVM_SETBKCOLOR, 0, back);
-        SendMessageW(wnd, TVM_SETTEXTCOLOR, 0, text);
-        SendMessageW(wnd, TVM_SETLINECOLOR, 0,
+        Send(wnd, TVM_SETBKCOLOR, 0, back);
+        Send(wnd, TVM_SETTEXTCOLOR, 0, text);
+        Send(wnd, TVM_SETLINECOLOR, 0,
                      dark ? g_pal.border : CLR_DEFAULT);
     } else if (!wcscmp(cls, MONTHCAL_CLASSW)) {
         COLORREF title = dark ? g_pal.ctrl : GetSysColor_Orig(COLOR_WINDOW);
-        SendMessageW(wnd, MCM_SETCOLOR, MCSC_BACKGROUND, back);
-        SendMessageW(wnd, MCM_SETCOLOR, MCSC_MONTHBK, back);
-        SendMessageW(wnd, MCM_SETCOLOR, MCSC_TEXT, text);
-        SendMessageW(wnd, MCM_SETCOLOR, MCSC_TITLEBK, title);
-        SendMessageW(wnd, MCM_SETCOLOR, MCSC_TITLETEXT, text);
+        Send(wnd, MCM_SETCOLOR, MCSC_BACKGROUND, back);
+        Send(wnd, MCM_SETCOLOR, MCSC_MONTHBK, back);
+        Send(wnd, MCM_SETCOLOR, MCSC_TEXT, text);
+        Send(wnd, MCM_SETCOLOR, MCSC_TITLEBK, title);
+        Send(wnd, MCM_SETCOLOR, MCSC_TITLETEXT, text);
     } else if (!_wcsnicmp(cls, L"RichEdit", 8)) {
-        SendMessageW(wnd, EM_SETBKGNDCOLOR, !dark, back);
+        Send(wnd, EM_SETBKGNDCOLOR, !dark, back);
     }
 }
 
@@ -2974,26 +3025,47 @@ void SetAppMode(bool dark) {
     }
 }
 
+struct {
+    SRWLOCK lock = SRWLOCK_INIT;
+    HANDLE thread;
+    bool busy, again;
+} g_apply;
+
 DWORD WINAPI ApplyThread(void*) {
-    ApplyToExisting();
-    return 0;
+    for (;;) {
+        ApplyToExisting();
+        AcquireSRWLockExclusive(&g_apply.lock);
+        bool again = std::exchange(g_apply.again, false) && !g_unloading;
+        g_apply.busy = again;
+        ReleaseSRWLockExclusive(&g_apply.lock);
+        if (!again) {
+            return 0;
+        }
+    }
 }
 
-HANDLE g_applyThread;
-
-void RefreshTheme(bool force) {
+void RefreshTheme() {
     bool dark = WantDark();
-    if (!force && dark == g_dark) {
+    if (g_unloading || g_dark.exchange(dark) == dark) {
         return;
     }
-    g_dark = dark;
     SetAppMode(dark);
-    // Can be called from a window procedure
-    if (HANDLE old = g_applyThread) {
-        g_applyThread = nullptr;
-        CloseHandle(old);
+    // This can run in several window procedures at once, so the windows are
+    // updated by a single worker thread.
+    AcquireSRWLockExclusive(&g_apply.lock);
+    if (g_apply.busy) {
+        g_apply.again = true;
+    } else {
+        if (g_apply.thread) {
+            // Already past its last use of the lock
+            WaitForSingleObject(g_apply.thread, INFINITE);
+            CloseHandle(g_apply.thread);
+        }
+        g_apply.thread =
+            CreateThread(nullptr, 0, ApplyThread, nullptr, 0, nullptr);
+        g_apply.busy = g_apply.thread != nullptr;
     }
-    g_applyThread = CreateThread(nullptr, 0, ApplyThread, nullptr, 0, nullptr);
+    ReleaseSRWLockExclusive(&g_apply.lock);
 }
 
 // Motion
@@ -3034,7 +3106,6 @@ struct WheelState {
 };
 thread_local WheelState t_wheel;
 std::atomic<int> g_wheelTimers;
-std::atomic<bool> g_unloading;
 
 // Scroll classic lists line by line instead of three lines at once.
 bool ScrollsByLine(HWND wnd) {
@@ -3053,7 +3124,7 @@ bool ScrollsByLine(HWND wnd) {
            !SendMessageW(wnd, LVM_ISGROUPVIEWENABLED, 0, 0);
 }
 
-void CALLBACK WheelTick(HWND, UINT, UINT_PTR, DWORD) {
+void WheelTick() {
     WheelState& s = t_wheel;
     ULONGLONG now = GetTickCount64();
     double dt = (double)std::min<ULONGLONG>(now - s.last, 60);
@@ -3190,25 +3261,43 @@ bool TakeWheel(const MSG* m) {
     s.left += (double)delta / WHEEL_DELTA * lines;
     if (!s.timer) {
         s.last = GetTickCount64() - 10;
-        s.timer = SetTimer(nullptr, 0, USER_TIMER_MINIMUM, WheelTick);
+        // No callback, a pending tick must not point into an unloaded mod.
+        s.timer = SetTimer(nullptr, 0, USER_TIMER_MINIMUM, nullptr);
         if (!s.timer) {
             s.left = 0;
             return false;
         }
         g_wheelTimers++;
-        WheelTick(nullptr, 0, 0, 0);
+        WheelTick();
     }
     return true;
 }
 
+bool TakeMessage(const MSG* m) {
+    if (m->message == WM_TIMER && !m->hwnd && t_wheel.timer &&
+        m->wParam == t_wheel.timer) {
+        WheelTick();
+        return true;
+    }
+    return TakeWheel(m);
+}
+
+// Tail calls: a nested message loop must not leave a frame of the mod on the
+// stack, which would be gone if it's unloaded in the meantime.
 decltype(&DispatchMessageW) DispatchMessageW_Orig = DispatchMessageW;
 LRESULT WINAPI DispatchMessageW_Hook(const MSG* m) {
-    return m && TakeWheel(m) ? 0 : DispatchMessageW_Orig(m);
+    if (m && TakeMessage(m)) {
+        return 0;
+    }
+    [[clang::musttail]] return DispatchMessageW_Orig(m);
 }
 
 decltype(&DispatchMessageA) DispatchMessageA_Orig = DispatchMessageA;
 LRESULT WINAPI DispatchMessageA_Hook(const MSG* m) {
-    return m && TakeWheel(m) ? 0 : DispatchMessageA_Orig(m);
+    if (m && TakeMessage(m)) {
+        return 0;
+    }
+    [[clang::musttail]] return DispatchMessageA_Orig(m);
 }
 
 // Taskbar background
@@ -4886,8 +4975,9 @@ void ToggleTheme() {
         RegSetKeyValueW(HKEY_CURRENT_USER, kPersonalize, v, REG_DWORD, &light,
                         sizeof(light));
     }
-    SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
-                       (LPARAM)L"ImmersiveColorSet");
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                        (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 1000,
+                        nullptr);
 }
 
 void ApplyMenuDelay(bool on) {
@@ -4897,8 +4987,12 @@ void ApplyMenuDelay(bool on) {
         SystemParametersInfoW(SPI_SETMENUSHOWDELAY, p.oldMenuDelay, nullptr, 0);
         p.menuDelaySet = false;
     }
-    if (on && p.cfg.menuDelay >= 0 &&
-        SystemParametersInfoW(SPI_GETMENUSHOWDELAY, 0, &p.oldMenuDelay, 0)) {
+    if (on && p.cfg.menuDelay >= 0) {
+        WCHAR saved[16] = L"400";
+        DWORD cb = sizeof(saved);
+        RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Desktop",
+                     L"MenuShowDelay", RRF_RT_REG_SZ, nullptr, saved, &cb);
+        p.oldMenuDelay = wcstoul(saved, nullptr, 10);
         p.menuDelaySet = SystemParametersInfoW(
             SPI_SETMENUSHOWDELAY, p.cfg.menuDelay, nullptr, 0);
     }
@@ -5040,8 +5134,7 @@ LRESULT CALLBACK PanelProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_SETTINGCHANGE:
-            if (lp && !IsBadStringPtrW((LPCWSTR)lp, 64) &&
-                !wcscmp((LPCWSTR)lp, L"ImmersiveColorSet")) {
+            if (lp && !wcscmp((LPCWSTR)lp, L"ImmersiveColorSet")) {
                 RefreshPanelColors();
                 UpdateTray(true);
                 InvalidateRect(wnd, nullptr, FALSE);
@@ -5240,20 +5333,6 @@ DWORD WINAPI ToolThread(void*) {
 
 HANDLE g_toolMutex;
 
-bool HasToolWork() {
-    if (Wh_GetIntSetting(L"volume.enabled") ||
-        Wh_GetIntSetting(L"motion.menuDelay") >= 0) {
-        return true;
-    }
-    for (PCWSTR s : {L"hotkeys.micMute", L"hotkeys.pin", L"hotkeys.fade",
-                     L"hotkeys.theme"}) {
-        if (!GetStr(s).empty()) {
-            return true;
-        }
-    }
-    return false;
-}
-
 Role ToolRole() {
     int argc;
     PWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -5319,9 +5398,6 @@ BOOL StartTool() {
 }
 
 void LaunchTool() {
-    if (!HasToolWork()) {
-        return;
-    }
     WCHAR path[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
     if (!n || n == ARRAYSIZE(path)) {
@@ -5460,10 +5536,9 @@ void HookPainting() {
 }
 
 void HookSizes() {
-    HMODULE shlwapi = LoadLibraryExW(L"shlwapi.dll", nullptr,
-                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
-    HMODULE propsys = LoadLibraryExW(L"propsys.dll", nullptr,
-                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE shlwapi = GetModuleHandleW(L"shlwapi.dll");
+    g_propsys = LoadLibraryExW(L"propsys.dll", nullptr,
+                               LOAD_LIBRARY_SEARCH_SYSTEM32);
     // Resolve delay-loaded thunks first
     WCHAR warm[32];
     StrFormatByteSizeW(1, warm, ARRAYSIZE(warm));
@@ -5476,9 +5551,9 @@ void HookSizes() {
          &StrFormatKBSizeW_Orig, true);
     Hook(shlwapi, "StrFormatByteSizeEx", StrFormatByteSizeEx_Hook,
          &StrFormatByteSizeEx_Orig, true);
-    Hook(propsys, MAKEINTRESOURCEA(421), PSStrFormatByteSizeW_Hook,
+    Hook(g_propsys, MAKEINTRESOURCEA(421), PSStrFormatByteSizeW_Hook,
          &PSStrFormatByteSizeW_Orig);
-    Hook(propsys, MAKEINTRESOURCEA(422), PSStrFormatKBSizeW_Hook,
+    Hook(g_propsys, MAKEINTRESOURCEA(422), PSStrFormatKBSizeW_Hook,
          &PSStrFormatKBSizeW_Orig);
 }
 
@@ -5552,9 +5627,23 @@ BOOL InitPaint(PCWSTR exe) {
     return TRUE;
 }
 
+bool IsWindows11() {
+    using RtlGetNtVersionNumbers_t = void(WINAPI*)(DWORD*, DWORD*, DWORD*);
+    auto get = (RtlGetNtVersionNumbers_t)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "RtlGetNtVersionNumbers");
+    DWORD major = 0, minor = 0, build = 0;
+    if (get) {
+        get(&major, &minor, &build);
+    }
+    return (build & 0xFFFF) >= 22000;
+}
+
 BOOL Wh_ModInit() {
     DWORD session;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &session) && !session) {
+        return FALSE;
+    }
+    if (IsWindows11()) {
         return FALSE;
     }
     WCHAR path[MAX_PATH];
@@ -5612,12 +5701,6 @@ void Wh_ModBeforeUninit() {
     for (int i = 0; i < 100 && g_wheelTimers; i++) {
         Sleep(5);
     }
-    if (g_wheelTimers) {
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           (PCWSTR)&WheelTick, &self);
-    }
 }
 
 void Wh_ModUninit() {
@@ -5628,9 +5711,9 @@ void Wh_ModUninit() {
     if (g_role != Role::Paint) {
         return;
     }
-    if (g_applyThread) {
-        WaitForSingleObject(g_applyThread, 3000);
-        CloseHandle(g_applyThread);
+    if (g_apply.thread) {
+        WaitForSingleObject(g_apply.thread, INFINITE);
+        CloseHandle(g_apply.thread);
     }
     if (g_dark) {
         g_dark = false;
@@ -5644,5 +5727,8 @@ void Wh_ModUninit() {
         MarkTaskbar(false);
     }
     FreePainter();
+    if (g_propsys) {
+        FreeLibrary(g_propsys);
+    }
     // Brushes aren't freed, windows may still use them.
 }
