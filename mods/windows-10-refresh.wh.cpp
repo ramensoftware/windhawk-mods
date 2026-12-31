@@ -88,6 +88,8 @@ There are also optional hotkeys for muting the microphone, keeping a window on
 top, making a window see-through and switching between light and dark. The last
 one changes the Windows setting itself, so it stays when the mod is turned off.
 
+Device choices are Windows settings, so they stay when the mod is turned off too.
+
 ## Adding programs
 
 The mod only loads into Windows' own programs and a few classic tools. To add
@@ -104,7 +106,9 @@ skip a program, add it to **Leave these programs alone** in the settings.
   opens from the built-in one.
 * **Better file sizes in Explorer details** can show folder sizes. This mod
   changes sizes to decimal units, also outside of Explorer.
-
+* **Taskbar Volume Control**, **Smooth Scroll for Win32**, **Always On Top
+  Windows** and **Global Hotkey Mute Microphone** do more in their areas. Those
+  parts are small extras here, turn them off if you use one of these mods.
 ## Notes
 * Works with **Classic Menus**, but check marks and disabled items keep their
   fixed colors. The desktop and taskbar menus stay light in that case.
@@ -955,20 +959,38 @@ double SnapCapacity(double bytes) {
 
 HMODULE g_propsys;
 
-// "%s MB" and so on, in the language of Windows. unit: 0 bytes, 1 KB, ...
+using StrFormatByteSizeEx_t = HRESULT(WINAPI*)(ULONGLONG, int, PWSTR, UINT);
+StrFormatByteSizeEx_t StrFormatByteSizeEx_Orig;
+
+// Set while the units are read, in case the original calls a hooked function.
+thread_local bool t_readingUnits;
+
+// "%s MB" and so on, taken from what Windows itself writes, so that it's in the
+// right language. unit: 0 bytes, 1 KB, ...
 PCWSTR UnitFormat(int unit) {
     static const auto formats = [] {
-        static const PCWSTR kEnglish[] = {L"%s bytes", L"%s KB", L"%s MB",
-                                          L"%s GB",    L"%s TB", L"%s PB",
-                                          L"%s EB"};
+        static const PCWSTR kEnglish[] = {L"bytes", L"KB", L"MB", L"GB",
+                                          L"TB",    L"PB", L"EB"};
         std::vector<std::wstring> r;
+        t_readingUnits = true;
         for (int i = 0; i < 7; i++) {
-            WCHAR s[32] = L"";
-            LoadStringW(g_propsys, 210 + i, s, ARRAYSIZE(s));
-            PWSTR arg = wcschr(s, L'%');
-            bool ok = arg && arg[1] == L's' && !wcschr(arg + 1, L'%');
-            r.push_back(ok ? s : kEnglish[i]);
+            std::wstring format = std::wstring(L"%s ") + kEnglish[i];
+            WCHAR s[64];
+            if (StrFormatByteSizeEx_Orig &&
+                SUCCEEDED(StrFormatByteSizeEx_Orig(
+                    5ull << (10 * i),
+                    SFBS_FLAGS_TRUNCATE_UNDISPLAYED_DECIMAL_DIGITS, s,
+                    ARRAYSIZE(s)))) {
+                std::wstring text = s;
+                size_t a = text.find_first_of(L"0123456789");
+                size_t b = text.find_last_of(L"0123456789");
+                if (a != text.npos && text.find(L'%') == text.npos) {
+                    format = text.replace(a, b - a + 1, L"%s");
+                }
+            }
+            r.push_back(format);
         }
+        t_readingUnits = false;
         return r;
     }();
     return formats[unit].c_str();
@@ -1014,7 +1036,8 @@ bool IsMemorySize(ULONGLONG bytes) {
 }
 
 bool FormatSize(ULONGLONG bytes, PWSTR out, size_t cch) {
-    if (!out || !cch || (LONGLONG)bytes < 0 || IsMemorySize(bytes)) {
+    if (!out || !cch || t_readingUnits || (LONGLONG)bytes < 0 ||
+        IsMemorySize(bytes)) {
         return false;
     }
     double v = (double)bytes;
@@ -1054,8 +1077,6 @@ PWSTR WINAPI StrFormatKBSizeW_Hook(LONGLONG v, PWSTR buf, UINT cch) {
     return buf;
 }
 
-using StrFormatByteSizeEx_t = HRESULT(WINAPI*)(ULONGLONG, int, PWSTR, UINT);
-StrFormatByteSizeEx_t StrFormatByteSizeEx_Orig;
 HRESULT WINAPI StrFormatByteSizeEx_Hook(ULONGLONG v, int flags, PWSTR buf,
                                         UINT cch) {
     return FormatSize(v, buf, cch) ? S_OK
