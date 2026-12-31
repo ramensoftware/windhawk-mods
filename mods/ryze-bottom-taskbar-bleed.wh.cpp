@@ -2,10 +2,11 @@
 // @id              ryze-bottom-taskbar-bleed
 // @name            RyZe Bottom Taskbar Bleed
 // @description     Matches each taskbar's background to the bottom edge of the maximized window on that monitor.
-// @version         1.3.0.7
+// @version         1.3.0.8
 // @author          RyZe
 // @github          https://github.com/FrZRyZe
 // @homepage        https://github.com/FrZRyZe/ryze-bottom-taskbar-bleed
+// @license         GPL-3.0-only
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ldwmapi -lole32 -loleaut32 -lruntimeobject
@@ -18,97 +19,67 @@
 // sampling, cached colors for app switches and less frequent idle updates.
 // Original work: Taskbar Background Helper by m417z
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-background-helper.wh.cpp
-// Upstream SHA-256 67C0C27DF717F7333D47DF8B3A6662C6B2D983A351933A1DD5A07E085626F285.
 
 // ==WindhawkModReadme==
 /*
 # RyZe Bottom Taskbar Bleed
 
-On each monitor, the taskbar picks up the dominant color along the bottom
-of the maximized window above it. Bright colors are darkened for contrast.
-When no window is maximized, the normal taskbar background returns.
+The taskbar picks up the color **directly above it** on each monitor.
+For example, a dark editor with a blue status bar gives you a blue taskbar.
+The background resets when no eligible window is maximized.
+
+![Blue status bar continuing behind Start and Search](https://raw.githubusercontent.com/FrZRyZe/ryze-bottom-taskbar-bleed/0b3e63ca600bd1f24f12aea349538da1a92f5acc/demo/ocean.png)
+![Purple status bar continuing behind Start and Search](https://raw.githubusercontent.com/FrZRyZe/ryze-bottom-taskbar-bleed/0b3e63ca600bd1f24f12aea349538da1a92f5acc/demo/violet.png)
 
 ## Setup
 
-Disable **Taskbar Background Helper** if you use it, then install this mod.
-Keep **Only when maximized** enabled for adaptive colors. Use a taskbar with
-transparent areas so the background shows through.
-[Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler)
-can provide that styling separately.
+Use a bottom taskbar with auto-hide off. The effect shows through transparent
+areas, including those created with [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler).
+An opaque taskbar fill can cover it. Windows still hides the taskbar in fullscreen apps.
 
-The mod samples a narrow strip of visible screen pixels in memory. It keeps
-recent colors to speed up app switches. It saves no screen images and sends
-no data over the network.
+Disable [Taskbar Background Helper](https://windhawk.net/mods/taskbar-background-helper)
+before enabling this mod. Both control the same Windows accent policy.
+Use the helper for a fixed style or blur. [Top Taskbar Bleed](https://windhawk.net/mods/top-taskbar-bleed)
+by Deen-0x paints a XAML panel from the title bar, even in its experimental
+any-position mode. Disable that panel here so it doesn't cover this background.
 
-Adapted from [Taskbar Background Helper](https://windhawk.net/mods/taskbar-background-helper)
-by [m417z](https://github.com/m417z) under GPLv3.
-[Report issues with this adaptation](https://github.com/FrZRyZe/ryze-bottom-taskbar-bleed/issues).
+## Color and privacy
+
+The mod checks four rows of visible pixels just above the taskbar. It reacts
+to window changes and checks for content changes about every 750 ms, or up
+to 1.5 seconds apart when idle. It keeps recent colors in memory for quick
+switches. No screenshots are saved and no data is sent over the network.
+
+The mod applies a transparent background while waiting for the first result. If the edge can't be
+sampled, for example when capture is blocked, the fallback color is used.
+Opacity applies to both. Sampled colors are adjusted for icon contrast using
+the Windows system theme. The fallback uses your exact RGB values in both
+themes. A fullscreen window is not an eligible color source.
+
+Adapted from m417z's Taskbar Background Helper under GPLv3.
+[Source and issues](https://github.com/FrZRyZe/ryze-bottom-taskbar-bleed).
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- backgroundStyle: blur
-  $name: Background style
-  $options:
-  - blur: Blur
-  - acrylicBlur: Acrylic blur
-  - color: Color
 - color:
-  - red: 255
-    $name: Red
-  - green: 127
-    $name: Green
-  - blue: 39
-    $name: Blue
-  - accentColor: false
-    $name: Current theme accent color
-    $description: If enabled, the color values above are ignored
-  - transparency: 128
-    $name: Transparency
-  $name: Custom color
-  $description: Values are between 0 and 255
-- onlyWhenMaximized: true
-  $name: Only when maximized
-  $description: >-
-    Only apply the style when there's a maximized window on the monitor
+  - transparency: 255
+    $name: Opacity
+    $description: Applies to sampled and fallback colors. 0 is transparent and 255 is opaque.
+  - red: 30
+    $name: Fallback red
+  - green: 30
+    $name: Fallback green
+  - blue: 30
+    $name: Fallback blue
+  $name: Taskbar color
+  $description: Fallback RGB values (0 to 255) are used only when a maximized window's edge can't be sampled.
 - excludedPrograms: [""]
   $name: Excluded programs
   $description: >-
-    If the "Only when maximized" option is enabled, these programs will be
-    ignored when maximized.
-
-    Entries can be process names, paths or application IDs, for example:
-
-    mspaint.exe
-
-    C:\Windows\System32\notepad.exe
-
-    Microsoft.WindowsCalculator_8wekyb3d8bbwe!App
-- styleForDarkMode:
-  - use: false
-    $name: Use a separate background for dark mode
-  - backgroundStyle: blur
-    $name: Background style
-    $options:
-    - blur: Blur
-    - acrylicBlur: Acrylic blur
-    - color: Color
-  - color:
-    - red: 255
-      $name: Red
-    - green: 127
-      $name: Green
-    - blue: 39
-      $name: Blue
-    - accentColor: false
-      $name: Current theme accent color
-      $description: If enabled, the color values above are ignored
-    - transparency: 128
-      $name: Transparency
-    $name: Custom color
-    $description: Values are between 0 and 255
-  $name: Dark mode
+    Ignore these windows when detecting maximized apps and choosing a color.
+    Enter one process name, full path or application ID per entry.
 */
 // ==/WindhawkModSettings==
 
@@ -116,7 +87,7 @@ by [m417z](https://github.com/m417z) under GPLv3.
 
 #include <dwmapi.h>
 
-#include <winrt/Windows.UI.ViewManagement.h>
+#include <winrt/base.h>
 
 #include <algorithm>
 #include <atomic>
@@ -127,23 +98,10 @@ by [m417z](https://github.com/m417z) under GPLv3.
 #include <unordered_set>
 #include <vector>
 
-enum class BackgroundStyle {
-    blur,
-    acrylicBlur,
-    color,
-};
-
-struct TaskbarStyle {
-    BackgroundStyle backgroundStyle;
-    COLORREF color;
-    bool accentColor;
-};
-
 struct {
-    TaskbarStyle style;
-    bool onlyWhenMaximized;
+    COLORREF fallback;
+    DWORD alpha;
     std::unordered_set<std::wstring> excludedPrograms;
-    std::optional<TaskbarStyle> darkModeStyle;
 } g_settings;
 
 std::mutex g_winEventHookThreadMutex;
@@ -254,23 +212,6 @@ SetWindowCompositionAttribute_t SetWindowCompositionAttribute_Original;
 using GetWindowBand_t = BOOL(WINAPI*)(HWND hWnd, PDWORD pdwBand);
 GetWindowBand_t pGetWindowBand;
 
-// https://stackoverflow.com/a/51336913
-bool IsWindowsDarkModeEnabled() {
-    constexpr WCHAR kSubKeyPath[] =
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
-
-    DWORD value = 0;
-    DWORD valueSize = sizeof(value);
-    LONG result =
-        RegGetValue(HKEY_CURRENT_USER, kSubKeyPath, L"AppsUseLightTheme",
-                    RRF_RT_REG_DWORD, nullptr, &value, &valueSize);
-    if (result != ERROR_SUCCESS) {
-        return false;
-    }
-
-    return value == 0;
-}
-
 // https://devblogs.microsoft.com/oldnewthing/20200302-00/?p=103507
 bool IsWindowCloaked(HWND hwnd) {
     BOOL isCloaked = FALSE;
@@ -304,6 +245,12 @@ class MonitorState {
         std::lock_guard<std::mutex> lock(m_mutex);
         auto it = m_maximizedWindowsPerMonitor.find(monitor);
         return it != m_maximizedWindowsPerMonitor.end() && !it->second.empty();
+    }
+
+    bool Tracks(HWND window, HMONITOR monitor) const {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        auto it = m_windowMonitor.find(window);
+        return it != m_windowMonitor.end() && it->second == monitor;
     }
 
     bool AnyMaximized() const {
@@ -357,8 +304,10 @@ class MonitorState {
         bool wasTracked = (oldMonitor != nullptr);
         bool sameMonitor = (oldMonitor == monitor);
 
-        if (wasTracked && (!isActive || !sameMonitor)) RequestSample(oldMonitor);
-        if (isActive && !sameMonitor) RequestSample(monitor);
+        if (wasTracked && (!isActive || !sameMonitor))
+            RequestSample(oldMonitor);
+        if (isActive && !sameMonitor)
+            RequestSample(monitor);
 
         if (isActive) {
             // Window should be tracked
@@ -423,7 +372,8 @@ std::unordered_map<HWND, COLORREF> g_adaptiveColors;
 std::optional<COLORREF> CachedAdaptiveColor(HWND taskbar) {
     std::lock_guard<std::mutex> guard(g_adaptiveMutex);
     auto it = g_adaptiveColors.find(taskbar);
-    return it == g_adaptiveColors.end() ? std::nullopt : std::optional<COLORREF>{it->second};
+    return it == g_adaptiveColors.end() ? std::nullopt
+                                        : std::optional<COLORREF>{it->second};
 }
 void ClearAdaptiveColor(HWND taskbar) {
     std::lock_guard<std::mutex> guard(g_adaptiveMutex);
@@ -463,50 +413,11 @@ SpecialViewModeState g_specialViewMode;
 BOOL SetTaskbarStyle(HWND hWnd) {
     Wh_Log(L">");
 
-    TaskbarStyle& style =
-        (g_settings.darkModeStyle && IsWindowsDarkModeEnabled())
-            ? *g_settings.darkModeStyle
-            : g_settings.style;
-
-    ACCENT_STATE accentState;
-    UINT accentFlags = 0;
-    switch (style.backgroundStyle) {
-        case BackgroundStyle::blur:
-            accentState = ACCENT_ENABLE_BLURBEHIND;
-            break;
-
-        case BackgroundStyle::acrylicBlur:
-            accentState = ACCENT_ENABLE_ACRYLICBLURBEHIND;
-            break;
-
-        case BackgroundStyle::color:
-            accentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
-            accentFlags = 0x13;
-            break;
-    }
-
-    COLORREF color = style.color;
-    auto adaptive = CachedAdaptiveColor(hWnd);
-    if (adaptive) {
-        accentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
-        accentFlags = 0x13;
-        color = *adaptive | 0xFF000000;
-    } else if (style.accentColor) {
-        try {
-            const winrt::Windows::UI::ViewManagement::UISettings uiSettings;
-            const auto accentColor{uiSettings.GetColorValue(
-                winrt::Windows::UI::ViewManagement::UIColorType::Accent)};
-
-            color = (COLORREF)((BYTE)accentColor.R |
-                               ((WORD)((BYTE)accentColor.G) << 8) |
-                               (((DWORD)(BYTE)accentColor.B) << 16) |
-                               (color & 0xFF000000));
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        }
-    }
-
-    ACCENTPOLICY policy = {accentState, accentFlags, color, 0};
+    // A missing entry means a first sample is pending. Avoid flashing
+    // the fallback color between the maximize event and the first result.
+    auto color = CachedAdaptiveColor(hWnd);
+    ACCENTPOLICY policy = {ACCENT_ENABLE_TRANSPARENTGRADIENT, 0x13,
+                           color ? (*color | g_settings.alpha) : 0, 0};
 
     WINDOWCOMPOSITIONATTRIBDATA data = {WCA_ACCENT_POLICY, &policy,
                                         sizeof(policy)};
@@ -526,24 +437,15 @@ BOOL ResetTaskbarStyle(HWND hWnd) {
 }
 
 HWND FindCurrentProcessTaskbarWnd() {
-    HWND hTaskbarWnd = nullptr;
-
-    EnumWindows(
-        [](HWND hWnd, LPARAM lParam) -> BOOL {
-            DWORD dwProcessId;
-            WCHAR className[32];
-            if (GetWindowThreadProcessId(hWnd, &dwProcessId) &&
-                dwProcessId == GetCurrentProcessId() &&
-                GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-                _wcsicmp(className, L"Shell_TrayWnd") == 0) {
-                *reinterpret_cast<HWND*>(lParam) = hWnd;
-                return FALSE;
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&hTaskbarWnd));
-
-    return hTaskbarWnd;
+    HWND bar = nullptr;
+    while ((bar = FindWindowExW(nullptr, bar, L"Shell_TrayWnd", nullptr))) {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(bar, &pid) &&
+            pid == GetCurrentProcessId()) {
+            return bar;
+        }
+    }
+    return nullptr;
 }
 
 bool IsTaskbarWindow(HWND hWnd) {
@@ -655,10 +557,6 @@ void UpdateTaskbarStyleForMonitor(HMONITOR monitor, bool hasMaximized) {
 }
 
 BOOL ApplyTaskbarStyleForWindow(HWND hWnd) {
-    if (!g_settings.onlyWhenMaximized) {
-        return SetTaskbarStyle(hWnd);
-    }
-
     HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
     if (g_specialViewMode.IsActive() ||
         !g_monitorState.HasMaximizedWindow(monitor)) {
@@ -912,7 +810,8 @@ bool IsWindowActiveCandidate(HWND hWnd,
     }
 
     if (!IsWindowVisible(hWnd) || IsIconic(hWnd) ||
-        (GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) || IsWindowCloaked(hWnd)) {
+        (GetWindowLong(hWnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) ||
+        IsWindowCloaked(hWnd)) {
         return false;
     }
 
@@ -964,7 +863,6 @@ bool IsWindowMaximizedOrFullscreen(HWND hWnd, HMONITOR monitor) {
     return false;
 }
 
-
 constexpr int kRows = 4;
 constexpr int kColumns = 31;
 
@@ -978,15 +876,24 @@ struct Strip {
     HWND roots[kColumns];
 };
 
-bool PrepareStrip(HWND bar, HMONITOR monitor, Strip& strip, HWND checkOnly = nullptr) {
+bool PrepareStrip(HWND bar,
+                  HMONITOR monitor,
+                  Strip& strip,
+                  HWND checkOnly = nullptr) {
     MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(monitor, &mi)) return false;
+    strip = {};
+    strip.bar = bar;
+    strip.monitor = monitor;
+    if (!GetMonitorInfoW(monitor, &mi))
+        return false;
     const RECT& w = mi.rcWork;
     const int width = w.right - w.left;
     if (width < 32 || width > 32768 || w.bottom - w.top < 12 ||
-        mi.rcMonitor.bottom - w.bottom < 4) return false;
+        mi.rcMonitor.bottom - w.bottom < 4)
+        return false;
 
-    strip = {bar, monitor, w, w.bottom - 6};
+    strip.work = w;
+    strip.top = w.bottom - 6;
     // Validate each distinct root once per pass, including rejected overlays.
     struct Root {
         HWND hwnd;
@@ -999,31 +906,40 @@ bool PrepareStrip(HWND bar, HMONITOR monitor, Strip& strip, HWND checkOnly = nul
     for (int i = 0; i < kColumns; ++i) {
         LONG x = strip.x[i] = w.left + (i + 1) * width / (kColumns + 1);
         HWND h = GetAncestor(WindowFromPoint({x, strip.top + 1}), GA_ROOT);
-        if (!h) continue;
+        if (!h)
+            continue;
         int j = 0;
-        while (j < used && roots[j].hwnd != h) ++j;
+        while (j < used && roots[j].hwnd != h)
+            ++j;
         Root& root = roots[j];
         if (j == used) {
             ++used;
             root.hwnd = h;
             DWORD affinity = 0;
-            root.valid = IsWindowVisible(h) && IsZoomed(h) && !IsIconic(h) &&
+            root.valid =
+                IsWindowVisible(h) && IsZoomed(h) && !IsIconic(h) &&
                 MonitorFromWindow(h, MONITOR_DEFAULTTONULL) == monitor &&
                 !IsWindowCloaked(h) &&
+                (g_settings.excludedPrograms.empty() ||
+                 g_monitorState.Tracks(h, monitor)) &&
                 !(GetWindowDisplayAffinity(h, &affinity) && affinity) &&
                 SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS,
-                                                &root.frame, sizeof(root.frame))) &&
+                                                &root.frame,
+                                                sizeof(root.frame))) &&
                 root.frame.bottom < mi.rcMonitor.bottom &&
-                root.frame.bottom >= strip.top + kRows && root.frame.top <= strip.top;
+                root.frame.bottom >= strip.top + kRows &&
+                root.frame.top <= strip.top;
         }
-        if (!root.valid || x < root.frame.left || x >= root.frame.right) continue;
+        if (!root.valid || x < root.frame.left || x >= root.frame.right)
+            continue;
         strip.roots[i] = h;
         if (++root.votes > best) {
             best = root.votes;
             strip.target = h;
             // A strict majority guarantees the winner. Only the cache check
             // can stop here. A real sample always needs all 31 columns.
-            if (checkOnly && best > kColumns / 2) return h == checkOnly;
+            if (checkOnly && best > kColumns / 2)
+                return h == checkOnly;
         }
     }
     return best >= 10;
@@ -1031,12 +947,13 @@ bool PrepareStrip(HWND bar, HMONITOR monitor, Strip& strip, HWND checkOnly = nul
 
 COLORREF AdjustContrast(int r, int g, int b, bool light) {
     const int luma = (r * 54 + g * 183 + b * 19) / 256;
+    constexpr int kLightMinimum = 140;
     if (!light && luma > 115) {
         r = r * 115 / luma;
         g = g * 115 / luma;
         b = b * 115 / luma;
-    } else if (light && luma < 145) {
-        const int a = 140 - luma;
+    } else if (light && luma < kLightMinimum) {
+        const int a = kLightMinimum - luma;
         r = std::min(255, r + a);
         g = std::min(255, g + a);
         b = std::min(255, b + a);
@@ -1044,52 +961,67 @@ COLORREF AdjustContrast(int r, int g, int b, bool light) {
     return RGB(r, g, b);
 }
 
-std::optional<COLORREF> StripColor(const Strip& s, const unsigned* pixels,
-                                   LONG left, int width, bool light) {
+std::optional<COLORREF> StripColor(const Strip& s,
+                                   const unsigned* pixels,
+                                   LONG left,
+                                   int width,
+                                   bool light) {
     // At most 124 distinct bins. Preserve traversal order and tie breaking.
-    struct Bin { unsigned key; int n, r, g, b; };
+    struct Bin {
+        unsigned key;
+        int n, r, g, b;
+    };
     Bin bins[kColumns * kRows]{};
     int used = 0, best = 0;
     for (int i = 0; i < kColumns; ++i) {
         if (s.roots[i] != s.target ||
-            GetAncestor(WindowFromPoint({s.x[i], s.top + 1}), GA_ROOT) != s.target)
+            GetAncestor(WindowFromPoint({s.x[i], s.top + 1}), GA_ROOT) !=
+                s.target)
             continue;
         for (int y = 0; y < kRows; ++y) {
             unsigned v = pixels[y * width + (s.x[i] - left)];
             int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
             unsigned key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
             int j = 0;
-            while (j < used && bins[j].key != key) ++j;
-            if (j == used) bins[used++].key = key;
+            while (j < used && bins[j].key != key)
+                ++j;
+            if (j == used)
+                bins[used++].key = key;
             Bin& bin = bins[j];
             bin.r += r;
             bin.g += g;
             bin.b += b;
-            if (++bin.n > bins[best].n) best = j;
+            if (++bin.n > bins[best].n)
+                best = j;
         }
     }
     const Bin& bin = bins[best];
-    if (bin.n < 12) return std::nullopt;
+    if (bin.n < 12)
+        return std::nullopt;
     return AdjustContrast(bin.r / bin.n, bin.g / bin.n, bin.b / bin.n, light);
 }
 
 // Used only by the event worker to decide whether an idle read can be skipped.
 bool g_passUnchanged;
+bool g_hasSampleTarget;
 
 void ApplySample(const Strip& s, std::optional<COLORREF> color) {
-    if (!color) g_passUnchanged = false;
-    if (!color || g_specialViewMode.IsActive() ||
+    const COLORREF resolved = color.value_or(g_settings.fallback);
+    if (g_specialViewMode.IsActive() ||
         !g_monitorState.HasMaximizedWindow(s.monitor) ||
         MonitorFromWindow(s.bar, MONITOR_DEFAULTTONULL) != s.monitor ||
-        !IsTaskbarWindow(s.bar)) return;
+        !IsTaskbarWindow(s.bar))
+        return;
     {
         std::lock_guard<std::mutex> lock(g_adaptiveMutex);
         auto it = g_adaptiveColors.find(s.bar);
-        if (it != g_adaptiveColors.end() && it->second == *color) return;
+        if (it != g_adaptiveColors.end() && it->second == resolved)
+            return;
         g_passUnchanged = false;
-        g_adaptiveColors[s.bar] = *color;
+        g_adaptiveColors[s.bar] = resolved;
     }
-    if (!SetTaskbarStyle(s.bar)) ClearAdaptiveColor(s.bar);
+    if (!SetTaskbarStyle(s.bar))
+        ClearAdaptiveColor(s.bar);
 }
 
 // Worker-only. Keep one resolved color per recent window, never image data.
@@ -1102,14 +1034,16 @@ struct RecentColor {
 RecentColor g_recent[8]{};
 
 void RememberSample(const Strip& s, std::optional<COLORREF> color) {
-    if (!color) return;
+    if (!color)
+        return;
     auto* slot = &g_recent[0];
     for (auto& entry : g_recent) {
         if (entry.window == s.target) {
             slot = &entry;
             break;
         }
-        if (entry.sampled < slot->sampled) slot = &entry;
+        if (entry.sampled < slot->sampled)
+            slot = &entry;
     }
     *slot = {s.target, s.bar, s.monitor, *color, GetTickCount64()};
 }
@@ -1117,18 +1051,23 @@ void RememberSample(const Strip& s, std::optional<COLORREF> color) {
 bool RestoreRecentColor(HWND window, HMONITOR monitor) {
     for (const auto& entry : g_recent) {
         if (entry.window != window || entry.monitor != monitor ||
-            GetTickCount64() - entry.sampled > 120000) continue;
-        // Recheck visible ownership, fullscreen and capture restrictions before reuse.
+            GetTickCount64() - entry.sampled > 120000)
+            continue;
+        // Recheck visible ownership, fullscreen and capture restrictions before
+        // reuse.
         Strip s;
-        if (!PrepareStrip(entry.bar, monitor, s, window) || s.target != window ||
-            GetForegroundWindow() != window) return false;
+        if (!PrepareStrip(entry.bar, monitor, s, window) ||
+            s.target != window || GetForegroundWindow() != window)
+            return false;
         ApplySample(s, entry.color);
         return true;
     }
     return false;
 }
 
-// A single transient DIB for contiguous strips. Never cross a gap or retain pixels.
+// A single transient DIB for contiguous strips. Never cross a gap or retain
+// pixels. Return false only when a combined read must be split. A failed read
+// is handled as fallback for both bars without a second attempt.
 bool CaptureStrips(const Strip& a, const Strip* b = nullptr) {
     LONG left = a.x[0], right = a.x[kColumns - 1];
     if (b) {
@@ -1136,9 +1075,15 @@ bool CaptureStrips(const Strip& a, const Strip* b = nullptr) {
         right = std::max(right, b->x[kColumns - 1]);
     }
     int width = right - left + 1;
-    if (width > 32768) return false;
+    if (width > 32768)
+        return false;
     HDC screen = GetDC(nullptr);
-    if (!screen) return false;
+    if (!screen) {
+        ApplySample(a, std::nullopt);
+        if (b)
+            ApplySample(*b, std::nullopt);
+        return true;
+    }
     HDC mem = CreateCompatibleDC(screen);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -1147,52 +1092,69 @@ bool CaptureStrips(const Strip& a, const Strip* b = nullptr) {
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr;
-    HBITMAP bmp = mem ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    HBITMAP bmp =
+        mem ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0)
+            : nullptr;
     HGDIOBJ prev = bmp ? SelectObject(mem, bmp) : nullptr;
     bool selected = prev && prev != HGDI_ERROR;
     bool ok = selected && bits &&
-        BitBlt(mem, 0, 0, width, kRows, screen, left, a.top, SRCCOPY) && GdiFlush();
+              BitBlt(mem, 0, 0, width, kRows, screen, left, a.top, SRCCOPY) &&
+              GdiFlush();
     std::optional<COLORREF> first, second;
     if (ok) {
         DWORD light = 0, size = sizeof(light);
         RegGetValueW(HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Pe"
+                     L"rsonalize",
+                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light,
+                     &size);
         auto px = static_cast<const unsigned*>(bits);
         first = StripColor(a, px, left, width, light);
-        if (b) second = StripColor(*b, px, left, width, light);
+        if (b)
+            second = StripColor(*b, px, left, width, light);
     }
-    if (selected) SelectObject(mem, prev);
-    if (bmp) DeleteObject(bmp);
-    if (mem) DeleteDC(mem);
+    if (selected)
+        SelectObject(mem, prev);
+    if (bmp)
+        DeleteObject(bmp);
+    if (mem)
+        DeleteDC(mem);
     ReleaseDC(nullptr, screen);
     RememberSample(a, first);
-    if (b) RememberSample(*b, second);
+    if (b)
+        RememberSample(*b, second);
     ApplySample(a, first);
-    if (b) ApplySample(*b, second);
-    return ok;
+    if (b)
+        ApplySample(*b, second);
+    return true;
 }
 
 void RefreshAdaptiveColors(HMONITOR only = nullptr) {
-    if (g_specialViewMode.IsActive() || !g_monitorState.AnyMaximized()) return;
+    if (g_specialViewMode.IsActive() || !g_monitorState.AnyMaximized())
+        return;
     std::optional<Strip> pending;
     auto visit = [&](HWND bar) {
         DWORD pid = 0;
-        if (!GetWindowThreadProcessId(bar, &pid) || pid != GetCurrentProcessId()) return;
+        if (!GetWindowThreadProcessId(bar, &pid) ||
+            pid != GetCurrentProcessId())
+            return;
         HMONITOR mon = MonitorFromWindow(bar, MONITOR_DEFAULTTONULL);
-        if (only && mon != only) return;
+        if (only && mon != only)
+            return;
         if (!mon || !g_monitorState.HasMaximizedWindow(mon)) {
             ClearAdaptiveColor(bar);
             return;
         }
         Strip s;
         if (!PrepareStrip(bar, mon, s)) {
-            g_passUnchanged = false;
+            ApplySample(s, std::nullopt);
             return;
         }
+        g_hasSampleTarget = true;
         if (pending) {
             if (pending->top == s.top &&
-                (pending->work.right == s.work.left || s.work.right == pending->work.left) &&
+                (pending->work.right == s.work.left ||
+                 s.work.right == pending->work.left) &&
                 CaptureStrips(*pending, &s)) {
                 pending.reset();
                 return;
@@ -1201,7 +1163,7 @@ void RefreshAdaptiveColors(HMONITOR only = nullptr) {
         }
         pending = s;
     };
-    if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+    if (HWND primary = FindCurrentProcessTaskbarWnd()) {
         visit(primary);
         if (only && pending) {
             CaptureStrips(*pending);
@@ -1209,8 +1171,11 @@ void RefreshAdaptiveColors(HMONITOR only = nullptr) {
         }
     }
     HWND bar = nullptr;
-    while ((bar = FindWindowExW(nullptr, bar, L"Shell_SecondaryTrayWnd", nullptr))) visit(bar);
-    if (pending) CaptureStrips(*pending);
+    while (
+        (bar = FindWindowExW(nullptr, bar, L"Shell_SecondaryTrayWnd", nullptr)))
+        visit(bar);
+    if (pending)
+        CaptureStrips(*pending);
 }
 
 // Only the out-of-context WinEvent thread touches these deadlines. A move
@@ -1221,7 +1186,8 @@ struct PendingCheck {
     bool all = false;
 
     void Add(HMONITOR next) {
-        if (!next || (monitor && monitor != next)) all = true;
+        if (!next || (monitor && monitor != next))
+            all = true;
         monitor = next;
     }
 };
@@ -1230,38 +1196,50 @@ PendingCheck g_pending;
 void RequestSample(HMONITOR monitor) {
     g_pending.Add(monitor);
     ULONGLONG deadline = std::max(GetTickCount64() + 65, g_earliest);
-    if (!g_due || deadline < g_due) g_due = deadline;
+    if (!g_due || deadline < g_due)
+        g_due = deadline;
 }
 
 struct PollState {
     ULONGLONG lastFull = 0;
     int stable = 0;
 
+    static bool IsIdle() {
+        LASTINPUTINFO input{sizeof(input)};
+        return GetLastInputInfo(&input) &&
+               GetTickCount() - input.dwTime >= 5000;
+    }
+
     void Run(ULONGLONG now, PendingCheck request) {
         const auto elapsed = now - lastFull;
         // Fold a due background check into the same capture. A run of rapid
         // switches must never starve another display of content updates.
-        HMONITOR only = request.all || elapsed >= 750 ? nullptr : request.monitor;
+        HMONITOR only =
+            request.all || elapsed >= 750 ? nullptr : request.monitor;
         g_due = now + 750;
         if (!request.all && !request.monitor && stable >= 3 && elapsed < 1500) {
-            LASTINPUTINFO input{sizeof(input)};
-            if (GetLastInputInfo(&input) && GetTickCount() - input.dwTime >= 5000) {
+            if (IsIdle()) {
                 g_due = lastFull + 1500;
                 return;
             }
         }
         g_passUnchanged = true;
+        g_hasSampleTarget = false;
         g_earliest = now + 150;
         RefreshAdaptiveColors(only);
         if (!only) {
             lastFull = now;
             stable = g_passUnchanged ? std::min(stable + 1, 3) : 0;
+            // With no eligible strip, skip the intermediate timer wake too.
+            // A foreground or geometry event still brings the deadline forward.
+            if (!g_hasSampleTarget && stable >= 3 && IsIdle()) {
+                g_due = now + 1500;
+            }
         } else if (!g_passUnchanged) {
             stable = 0;
         }
     }
 };
-
 
 void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
                            DWORD event,
@@ -1282,10 +1260,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
 
     if (event == EVENT_OBJECT_DESTROY) {
         for (auto& entry : g_recent) {
-            if (entry.window == hWnd || entry.bar == hWnd) entry = {};
+            if (entry.window == hWnd || entry.bar == hWnd)
+                entry = {};
         }
     }
-    if (IsTaskbarWindow(hWnd)) return;
+    if (IsTaskbarWindow(hWnd))
+        return;
 
     auto logEvent = [event, hWnd] {
         Wh_Log(
@@ -1316,8 +1296,8 @@ void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
     };
 
     // Check for Multitasking View (Win+Tab) window state changes.
-    if (event != EVENT_OBJECT_LOCATIONCHANGE && event != EVENT_SYSTEM_FOREGROUND &&
-        IsMultitaskingViewWindow(hWnd)) {
+    if (event != EVENT_OBJECT_LOCATIONCHANGE &&
+        event != EVENT_SYSTEM_FOREGROUND && IsMultitaskingViewWindow(hWnd)) {
         bool entering = event == EVENT_OBJECT_SHOW ||
                         event == EVENT_OBJECT_UNCLOAKED ||
                         event == EVENT_OBJECT_CREATE;
@@ -1382,7 +1362,8 @@ void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook,
                 g_pending.Add(monitor);
                 bool known = RestoreRecentColor(hWnd, monitor);
                 // Yield one tick for a known window. On first appearance allow
-                // the app to paint over its initial blank surface. Coalesce bursts.
+                // the app to paint over its initial blank surface. Coalesce
+                // bursts.
                 ULONGLONG now = GetTickCount64();
                 g_due = std::max(now + (known ? 1 : 24), g_nextSwitch);
                 g_nextSwitch = now + 60;
@@ -1454,9 +1435,9 @@ DWORD WINAPI WinEventHookThread(LPVOID lpThreadParameter) {
         Wh_Log(L"Error: SetWinEventHook for PEEK");
     }
 
-    HWINEVENTHOOK foreground = SetWinEventHook(
-        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
-        WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    HWINEVENTHOOK foreground =
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                        nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
 
     g_due = GetTickCount64();
     g_earliest = 0;
@@ -1464,11 +1445,14 @@ DWORD WINAPI WinEventHookThread(LPVOID lpThreadParameter) {
     g_pending = {};
     PollState poll;
     for (;;) {
-        if (WaitForSingleObject(g_stopEvent, 0) != WAIT_TIMEOUT) break;
-        // PeekMessage delivers out-of-context WinEvents even when it returns FALSE.
+        if (WaitForSingleObject(g_stopEvent, 0) != WAIT_TIMEOUT)
+            break;
+        // PeekMessage delivers out-of-context WinEvents even when it returns
+        // FALSE.
         MSG msg;
         if (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_QUIT) break;
+            if (msg.message == WM_QUIT)
+                break;
             TranslateMessage(&msg);
             DispatchMessage(&msg);
         }
@@ -1490,12 +1474,18 @@ DWORD WINAPI WinEventHookThread(LPVOID lpThreadParameter) {
         }
         DWORD result = MsgWaitForMultipleObjectsEx(
             1, &g_stopEvent, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) break;
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
+            break;
     }
 
-    if (foreground) UnhookWinEvent(foreground);
-    for (auto& entry : g_recent) entry = {};
-    {std::lock_guard<std::mutex> lock(g_adaptiveMutex);g_adaptiveColors.clear();}
+    if (foreground)
+        UnhookWinEvent(foreground);
+    for (auto& entry : g_recent)
+        entry = {};
+    {
+        std::lock_guard<std::mutex> lock(g_adaptiveMutex);
+        g_adaptiveColors.clear();
+    }
     if (winObjectEventHook1) {
         UnhookWinEvent(winObjectEventHook1);
     }
@@ -1552,14 +1542,15 @@ void PopulateMonitorState() {
 }
 
 void EnsureMonitoringThreadStarted() {
-    if (!g_settings.onlyWhenMaximized || g_winEventHookThread) {
+    if (g_winEventHookThread) {
         return;
     }
 
     std::lock_guard<std::mutex> guard(g_winEventHookThreadMutex);
     if (!g_winEventHookThread) {
         g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (!g_stopEvent) return;
+        if (!g_stopEvent)
+            return;
         PopulateMonitorState();
         g_winEventHookThread =
             CreateThread(nullptr, 0, WinEventHookThread, nullptr, 0, nullptr);
@@ -1596,78 +1587,23 @@ BOOL WINAPI SetWindowCompositionAttribute_Hook(
 }
 
 void LoadSettings() {
-    PCWSTR backgroundStyle = Wh_GetStringSetting(L"backgroundStyle");
-    g_settings.style.backgroundStyle = BackgroundStyle::blur;
-    if (wcscmp(backgroundStyle, L"acrylicBlur") == 0) {
-        g_settings.style.backgroundStyle = BackgroundStyle::acrylicBlur;
-    } else if (wcscmp(backgroundStyle, L"color") == 0) {
-        g_settings.style.backgroundStyle = BackgroundStyle::color;
-    }
-    Wh_FreeStringSetting(backgroundStyle);
-
-    int red = Wh_GetIntSetting(L"color.red");
-    int green = Wh_GetIntSetting(L"color.green");
-    int blue = Wh_GetIntSetting(L"color.blue");
-    bool accentColor = Wh_GetIntSetting(L"color.accentColor");
-    int transparency = Wh_GetIntSetting(L"color.transparency");
-
-    g_settings.style.color = (COLORREF)((BYTE)red | ((WORD)((BYTE)green) << 8) |
-                                        (((DWORD)(BYTE)blue) << 16) |
-                                        (((DWORD)(BYTE)transparency) << 24));
-    g_settings.style.accentColor = accentColor;
-
-    g_settings.onlyWhenMaximized = Wh_GetIntSetting(L"onlyWhenMaximized");
-
+    auto channel = [](PCWSTR key) {
+        return std::clamp(Wh_GetIntSetting(key), 0, 255);
+    };
+    g_settings.fallback = RGB(channel(L"color.red"), channel(L"color.green"),
+                              channel(L"color.blue"));
+    g_settings.alpha = static_cast<DWORD>(channel(L"color.transparency")) << 24;
     g_settings.excludedPrograms.clear();
-
     for (int i = 0;; i++) {
-        PCWSTR program = Wh_GetStringSetting(L"excludedPrograms[%d]", i);
-
-        bool hasProgram = *program;
-        if (hasProgram) {
-            std::wstring programUpper = program;
-            LCMapStringEx(
-                LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, &programUpper[0],
-                static_cast<int>(programUpper.length()), &programUpper[0],
-                static_cast<int>(programUpper.length()), nullptr, nullptr, 0);
-
-            g_settings.excludedPrograms.insert(std::move(programUpper));
-        }
-
-        Wh_FreeStringSetting(program);
-
-        if (!hasProgram) {
+        auto program =
+            WindhawkUtils::StringSetting::make(L"excludedPrograms[%d]", i);
+        if (!program.get() || !*program.get())
             break;
-        }
-    }
-
-    if (Wh_GetIntSetting(L"styleForDarkMode.use")) {
-        TaskbarStyle style{};
-
-        PCWSTR backgroundStyle =
-            Wh_GetStringSetting(L"styleForDarkMode.backgroundStyle");
-        style.backgroundStyle = BackgroundStyle::blur;
-        if (wcscmp(backgroundStyle, L"acrylicBlur") == 0) {
-            style.backgroundStyle = BackgroundStyle::acrylicBlur;
-        } else if (wcscmp(backgroundStyle, L"color") == 0) {
-            style.backgroundStyle = BackgroundStyle::color;
-        }
-        Wh_FreeStringSetting(backgroundStyle);
-
-        int red = Wh_GetIntSetting(L"styleForDarkMode.color.red");
-        int green = Wh_GetIntSetting(L"styleForDarkMode.color.green");
-        int blue = Wh_GetIntSetting(L"styleForDarkMode.color.blue");
-        int transparency =
-            Wh_GetIntSetting(L"styleForDarkMode.color.transparency");
-        style.accentColor = Wh_GetIntSetting(L"styleForDarkMode.color.accentColor");
-
-        style.color = (COLORREF)((BYTE)red | ((WORD)((BYTE)green) << 8) |
-                                 (((DWORD)(BYTE)blue) << 16) |
-                                 (((DWORD)(BYTE)transparency) << 24));
-
-        g_settings.darkModeStyle = std::move(style);
-    } else {
-        g_settings.darkModeStyle.reset();
+        std::wstring name = program.get();
+        LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, name.data(),
+                      static_cast<int>(name.size()), name.data(),
+                      static_cast<int>(name.size()), nullptr, nullptr, 0);
+        g_settings.excludedPrograms.insert(std::move(name));
     }
 }
 
@@ -1676,8 +1612,7 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
-    HMODULE hUser32 =
-        GetModuleHandleW(L"user32.dll");
+    HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
     if (!hUser32) {
         Wh_Log(L"Error loading user32.dll");
         return FALSE;
@@ -1691,9 +1626,9 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    if (!WindhawkUtils::SetFunctionHook(pSetWindowCompositionAttribute,
-                                        SetWindowCompositionAttribute_Hook,
-                                        &SetWindowCompositionAttribute_Original)) {
+    if (!WindhawkUtils::SetFunctionHook(
+            pSetWindowCompositionAttribute, SetWindowCompositionAttribute_Hook,
+            &SetWindowCompositionAttribute_Original)) {
         return FALSE;
     }
 
