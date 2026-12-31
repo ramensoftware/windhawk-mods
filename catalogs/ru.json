@@ -23340,7 +23340,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": -0.7478994824163423,
-        "updated": 1774439497000,
+        "updated": 1798722039000,
         "users": 285
       },
       "metadata": {
@@ -23355,7 +23355,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Numberer for Windows 11",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "taskbar-on-top": {

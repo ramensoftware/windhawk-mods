@@ -2477,6 +2477,31 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c6aa0077cb1fa8bc811da745008ea78030a165a3/mods/folder-unfolder.wh.cpp"
       }
     },
+    "force-window-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798722356526,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798722356526,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ferrys",
+        "description": "Forces selected applications to use their executable's main icon for all their windows.",
+        "github": "https://github.com/atferrys",
+        "license": "GPL-3.0",
+        "name": "Force Window Icons",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9529",
+      "source": {
+        "sha256": "4b1f9fcc6d7cb88a3f12c2e31700a72abae6cf04554602c5ecc5320d6c3287a1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/efa4ceab6663bce229d92a6cd6af9638b6c79502/mods/force-window-icons.wh.cpp"
+      }
+    },
     "free-resize": {
       "details": {
         "defaultSorting": 80,
@@ -4955,6 +4980,38 @@
       "source": {
         "sha256": "fefb16e962bb8adab4725a8e317abf9cd0fc3b157369017413a09b486605a933",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/970bf3716cfc4d65fe9fc71c66781a17b8662b4a/mods/start-shutdown-timers.wh.cpp"
+      }
+    },
+    "start11-startallback-fixes": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798722356526,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798722356526,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "NDruce",
+        "description": "Keeps the taskbar search button hidden, and opens the Start11 menu centered above the StartAllBack Start button",
+        "donateUrl": "https://ko-fi.com/and_b/tip",
+        "github": "https://github.com/NDruce",
+        "include": [
+          "explorer.exe",
+          "Start11_64.exe"
+        ],
+        "name": "Start11 + StartAllBack compatibility fixes",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9537",
+      "source": {
+        "sha256": "9b72eea7855ad7f85bce59aae7a7772921a4cfbec760494a9f40e93d3605b789",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ee7f64919326533df6fe9e46feb41238987fd2b2/mods/start11-startallback-fixes.wh.cpp"
       }
     },
     "startup-process-manager-taskbar-badge": {

@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T12:03:57.000Z</updated>
+    <updated>2026-12-31T13:00:39.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Numberer for Windows 11 1.0.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-numberer#d07ec89a96ef9ab8840d9d1539b89b9fd3337b29</id>
+        <link href="https://windhawk.net/mods/taskbar-numberer"/>
+        <updated>2026-12-31T13:00:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add support for vertical taskbars</li>
+<li>Fix issue with numbering after reordering taskbar icons</li>
+<li>Fix secondary taskbar detection so setting &quot;Show numbers on all taskbars&quot; works as expected again</li>
+<li>Improve button ordering logic to be more reliable.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Rik Smeets</name>
+            <uri>https://github.com/rik-smeets</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Mini Folders 1.6.0]]></title>
         <id>https://windhawk.net/mods/taskbar-mini-folders#42c7b35a97a378869edf5e6bc1c078bbc7c22230</id>
@@ -481,24 +498,6 @@
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Indicators 0.9.1]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-indicators#9a1b8255a1152a21be90a82c948d8c61874577c8</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
-        <updated>2026-12-29T16:00:52.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Fixed</strong></p>
-<ul>
-<li>The badge number is easier to read in light mode. By default, the badge now
-uses the same darker accent shade as in dark mode. Before, the lighter shade
-could end up with black text on a mid-tone blue.
-An accent border on it also uses the same lighter shade as in dark mode.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
         </author>
     </entry>
 </feed>
