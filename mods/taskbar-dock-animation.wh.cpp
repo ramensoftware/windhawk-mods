@@ -13,7 +13,7 @@
 // @description:ko-KR macOS처럼 마우스를 올리면 작업 표시줄 아이콘이 애니메이션됩니다
 // @description:pt-BR Anima os ícones da barra de tarefas ao passar o mouse, como no macOS
 // @description:it-IT Anima le icone della barra delle applicazioni al passaggio del mouse, come su macOS
-// @version           1.9.2
+// @version           1.9.3
 // @author            Ph0en1x-dev
 // @github            https://github.com/Ph0en1x-dev
 // @include           explorer.exe
@@ -121,13 +121,13 @@ You can experiment with the **radius** value to achieve the best result for your
   $name:ko-KR: 바운스 시작 지연(ms)
   $name:pt-BR: Atraso para iniciar o bounce (ms)
   $name:it-IT: Ritardo di inizio bounce (ms)
-  $description: How long to wait after the cursor stops before starting the idle "breathing" animation (default 100ms)
-  $description:uk-UA: Скільки чекати після зупинки курсора перед початком анімації "дихання" (за замовчуванням 100мс)
-  $description:zh-CN: 光标停止后等待多久开始“呼吸”动画（默认 100ms）
-  $description:ja-JP: カーソル停止後、待機時の「呼吸」アニメを開始するまでの遅延（既定 100ms）
-  $description:ko-KR: 커서가 멈춘 뒤 ‘호흡’ 애니메이션을 시작하기까지 대기 시간(기본 100ms)
-  $description:pt-BR: Quanto esperar após o cursor parar antes de iniciar a animação “respirar” (padrão 100ms)
-  $description:it-IT: Quanto attendere dopo che il cursore si ferma prima di avviare l’animazione “respiro” (predef. 100ms)
+  $description: How long to wait after the cursor stops before starting the idle "breathing" animation (default 500ms)
+  $description:uk-UA: Скільки чекати після зупинки курсора перед початком анімації "дихання" (за замовчуванням 500мс)
+  $description:zh-CN: 光标停止后等待多久开始“呼吸”动画（默认 500ms）
+  $description:ja-JP: カーソル停止後、待機時の「呼吸」アニメを開始するまでの遅延（既定 500ms）
+  $description:ko-KR: 커서가 멈춘 뒤 ‘호흡’ 애니메이션을 시작하기까지 대기 시간(기본 500ms)
+  $description:pt-BR: Quanto esperar após o cursor parar antes de iniciar a animação “respirar” (padrão 500ms)
+  $description:it-IT: Quanto attendere dopo che il cursore si ferma prima di avviare l’animazione “respiro” (predef. 500ms)
 - FocusDuration: 150
   $name: Focus animation duration (ms)
   $name:uk-UA: Тривалість анімації фокусу (мс)
@@ -166,13 +166,13 @@ You can experiment with the **radius** value to achieve the best result for your
   $name:ko-KR: 수직 바운스 애니메이션 비활성화
   $name:pt-BR: Desativar bounce vertical
   $name:it-IT: Disattiva bounce verticale
-  $description: Disables the up/down "breathing" animation. Useful for vertical taskbars.
-  $description:uk-UA: Вимикає анімацію "дихання" вгору/вниз. Корисно для вертикальних панелей.
-  $description:zh-CN: 禁用上下“呼吸”动画。对垂直任务栏有用。
-  $description:ja-JP: 上下の「呼吸」アニメを無効化します。縦型タスクバーに便利です。
-  $description:ko-KR: 위/아래 ‘호흡’ 애니메이션을 비활성화합니다. 세로 작업 표시줄에 유용합니다.
-  $description:pt-BR: Desativa a animação de “respirar” para cima/baixo. Útil para barras verticais.
-  $description:it-IT: Disattiva l’animazione “respiro” su/giù. Utile per barre verticali.
+  $description: Disables the "breathing" movement away from the screen edge. Icons grow from their center instead of from the edge.
+  $description:uk-UA: Вимикає рух "дихання" від краю екрана. Іконки збільшуються від центру, а не від краю.
+  $description:zh-CN: 禁用“呼吸”动画远离屏幕边缘的移动。图标从中心放大，而不是从边缘放大。
+  $description:ja-JP: 「呼吸」アニメで画面端から離れる動きを無効化します。アイコンは端ではなく中心から拡大します。
+  $description:ko-KR: ‘호흡’ 애니메이션이 화면 가장자리에서 멀어지는 움직임을 비활성화합니다. 아이콘이 가장자리가 아닌 중심에서 확대됩니다.
+  $description:pt-BR: Desativa o movimento de “respirar” para longe da borda da tela. Os ícones crescem a partir do centro, não da borda.
+  $description:it-IT: Disattiva il movimento “respiro” che allontana le icone dal bordo dello schermo. Le icone si ingrandiscono dal centro invece che dal bordo.
 - TaskbarLabelsMode: false
   $name: Taskbar Labels Compatibility
   $name:uk-UA: Сумісність із підписами (Labels)
@@ -240,12 +240,15 @@ You can experiment with the **radius** value to achieve the best result for your
 #include <windhawk_utils.h>
 #undef GetCurrentTime
 #include <windows.h>
+#include <windowsx.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Input.h>
 #include <vector>
 #include <atomic>
@@ -257,6 +260,7 @@ You can experiment with the **radius** value to achieve the best result for your
 #include <unordered_map>
 #include <unordered_set>
 #include <cstdint>
+#include <optional>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 
 using namespace winrt::Windows::UI::Xaml;
@@ -284,6 +288,10 @@ struct {
 std::atomic<bool> g_taskbarViewDllLoaded = false;
 std::atomic<bool> g_hooksApplied = false;
 
+// Windhawk removes the hooks only after Wh_ModBeforeUninit, so they ignore
+// pointer events from the start of the cleanup on.
+std::atomic<bool> g_unloading = false;
+
 // Animation Loop Globals
 winrt::event_token g_renderingToken;
 std::atomic<bool> g_isRenderingHooked = false;
@@ -292,8 +300,9 @@ std::chrono::steady_clock::time_point g_lastSignificantMoveTime;
 const double MOUSE_STOP_THRESHOLD = 0.5;
 
 // Bounce Animation Globals
-std::atomic<double> g_lastMouseX = -1.0;
 std::atomic<bool> g_isBouncing = false;
+std::atomic<double> g_bounceAmount = 0.0;
+winrt::weak_ref<FrameworkElement> g_bounceElement;
 std::chrono::steady_clock::time_point g_bounceStartTime;
 const double BOUNCE_PERIOD_MS = 1200.0;
 const double BOUNCE_SCALE_AMOUNT = 0.05;
@@ -301,19 +310,23 @@ const double BOUNCE_TRANSLATE_Y = -4.0;
 
 // Focus/Fade Animation Globals
 std::atomic<bool> g_isMouseInside = false;
-std::atomic<double> g_animationIntensity = 0.0;
 std::chrono::steady_clock::time_point g_lastRenderTime;
 
 struct IconAnimState {
     double waveScale = 1.0;
-    double waveTranslateX = 0.0;
+    double waveOffset = 0.0; // Along the taskbar.
 };
 
 // Per-monitor context
 struct TaskbarIconInfo {
     winrt::weak_ref<FrameworkElement> element;
-    double originalCenterX = 0.0;
-    double elementWidth = 0.0;
+    // Along the taskbar: the button's center, or its start in labels mode,
+    // its start and length, and the origin of its scale as a fraction of its
+    // length.
+    double originalPos = 0.0;
+    double elementStart = 0.0;
+    double elementLength = 0.0;
+    double scaleOrigin = 0.5;
     IconAnimState state;
 };
 
@@ -327,10 +340,22 @@ struct DockAnimationContext {
     bool isInitialized = false;
     winrt::weak_ref<FrameworkElement> taskbarFrame;
     winrt::weak_ref<FrameworkElement> iconHost;
+    // The tray, on builds where it's part of the taskbar frame.
+    winrt::weak_ref<FrameworkElement> trayHost;
     std::vector<TaskbarIconInfo> icons;
 
     HostSignature lastSig;
     std::chrono::steady_clock::time_point lastDirtyCheck{};
+
+    // Effect level, from 0 to 1, and the pointer's last position along this
+    // taskbar.
+    double intensity = 0.0;
+    double mousePos = 0.0;
+
+    // A vertical taskbar is at the left or right screen edge, with its
+    // buttons stacked from top to bottom.
+    bool vertical = false;
+    bool rightEdge = false;
 };
 
 // One context per monitor (keyed by XAML instance pointer)
@@ -338,7 +363,7 @@ std::map<void*, DockAnimationContext> g_contexts;
 
 // Prototypes
 void LoadSettings();
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec);
+void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce);
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame);
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args);
 void OnTaskbarPointerExited(void* pThis_key);
@@ -395,9 +420,104 @@ double CalculateScale(double distance, double radius, double maxScale) {
     return (maxScale - 1.0) * factor + 1.0;
 }
 
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec) {
+// The first panel inside a button that has a background, which makes the
+// button clickable.
+static Controls::Panel FindButtonRootPanel(FrameworkElement const& element) {
+    DependencyObject node = element;
+    while (VisualTreeHelper::GetChildrenCount(node) == 1) {
+        node = VisualTreeHelper::GetChild(node, 0);
+        auto panel = node.try_as<Controls::Panel>();
+        if (panel && panel.Background()) return panel;
+    }
+    return nullptr;
+}
+
+// The bounce moves what's inside the button's root panel rather than the
+// button, so that the panel stays in place and the button stays clickable
+// where it is at rest, including at the screen edge. It uses the composition
+// translation, which adds to the transforms the taskbar sets on these
+// elements.
+static void SetBounceTranslation(FrameworkElement const& element, double x, double y) {
+    auto panel = FindButtonRootPanel(element);
+    if (!panel) return;
+    for (auto const& child : panel.Children()) {
+        Hosting::ElementCompositionPreview::SetIsTranslationEnabled(child, true);
+        Hosting::ElementCompositionPreview::GetElementVisual(child).Properties().InsertVector3(
+            L"Translation", {(float)x, (float)y, 0.0f});
+    }
+}
+
+static void ClearBounceElement() {
+    if (auto element = g_bounceElement.get()) {
+        SetBounceTranslation(element, 0.0, 0.0);
+    }
+    g_bounceElement = nullptr;
+}
+
+// Whether the taskbar's screen edge is below its buttons or, for a vertical
+// taskbar, to their right.
+static bool IsEdgeAtEnd(DockAnimationContext const& ctx) {
+    return ctx.vertical ? ctx.rightEdge : !g_settings.mirrorAnimation;
+}
+
+// The element's position in the frame from layout, without its own
+// transforms, such as the ones the animation sets on the buttons.
+static std::optional<winrt::Windows::Foundation::Point> GetLayoutPosition(
+    FrameworkElement const& element, FrameworkElement const& frame) {
+    auto parent = VisualTreeHelper::GetParent(element).try_as<UIElement>();
+    if (!parent) return std::nullopt;
+    auto offset = element.ActualOffset();
+    return parent.TransformToVisual(frame).TransformPoint({offset.x, offset.y});
+}
+
+// Moves the buttons that would pass the start of the taskbar frame or the end
+// of the buttons' space back, to no further than where they are at rest, such
+// as the Widgets button at the frame's start, which the spread would push off
+// the screen. The buttons next to a moved one move along, unless a gap between
+// them takes up the movement.
+static void KeepIconsInFrame(DockAnimationContext const& ctx, double spaceEnd,
+                             std::vector<double> const& scales, std::vector<double>& offsets) {
+    size_t count = ctx.icons.size();
+    std::vector<double> corrections(count, 0.0);
+
+    double push = 0.0;
+    for (size_t i = 0; i < count; i++) {
+        auto const& info = ctx.icons[i];
+        if (i > 0) {
+            auto const& prev = ctx.icons[i - 1];
+            double gap = info.elementStart - (prev.elementStart + prev.elementLength);
+            push = std::max(0.0, push - std::max(0.0, gap));
+        }
+        double grown = (scales[i] - 1.0) * info.elementLength * info.scaleOrigin;
+        double start = info.elementStart + offsets[i] - grown;
+        push = std::max(push, std::min(0.0, info.elementStart) - start);
+        corrections[i] += push;
+    }
+
+    push = 0.0;
+    for (size_t i = count; i-- > 0;) {
+        auto const& info = ctx.icons[i];
+        double restEnd = info.elementStart + info.elementLength;
+        if (i + 1 < count) {
+            double gap = ctx.icons[i + 1].elementStart - restEnd;
+            push = std::max(0.0, push - std::max(0.0, gap));
+        }
+        double grown = (scales[i] - 1.0) * info.elementLength * (1.0 - info.scaleOrigin);
+        double end = restEnd + offsets[i] + grown;
+        push = std::max(push, end - std::max(spaceEnd, restEnd));
+        corrections[i] -= push;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        offsets[i] += corrections[i];
+    }
+}
+
+void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce) {
+    const double mousePos = ctx.mousePos;
+    const double intensity = ctx.intensity;
     const double spacingFactor = g_settings.spacingFactor;
-    std::vector<double> scales(ctx.icons.size());
+    std::vector<double> scales(ctx.icons.size(), 1.0);
     std::vector<double> extraWidths(ctx.icons.size());
     double totalExpansion = 0.0;
     size_t closestIconIndex = (size_t)-1;
@@ -408,21 +528,22 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
         auto element = ctx.icons[i].element.get();
         if (!element) continue;
         double distance = 0.0;
-        if (g_settings.taskbarLabelsMode) {
-            double iconStart = ctx.icons[i].originalCenterX; 
-            double iconEnd = iconStart + ctx.icons[i].elementWidth; 
-            if (mouseX < iconStart) {
-                distance = iconStart - mouseX; 
-            } else if (mouseX > iconEnd) {
-                distance = mouseX - iconEnd; 
+        if (g_settings.taskbarLabelsMode && !ctx.vertical) {
+            double iconStart = ctx.icons[i].originalPos;
+            double iconEnd = iconStart + ctx.icons[i].elementLength;
+            if (mousePos < iconStart) {
+                distance = iconStart - mousePos;
+            } else if (mousePos > iconEnd) {
+                distance = mousePos - iconEnd;
             } else {
                 distance = 0.0; 
             }
         } else {
-            distance = std::abs(mouseX - ctx.icons[i].originalCenterX);
+            distance = std::abs(mousePos - ctx.icons[i].originalPos);
         }
         scales[i] = CalculateScale(distance, (double)g_settings.effectRadius, g_settings.maxScale);
-        extraWidths[i] = (scales[i] - 1.0) * element.ActualWidth() * spacingFactor;
+        double length = ctx.vertical ? element.ActualHeight() : element.ActualWidth();
+        extraWidths[i] = (scales[i] - 1.0) * length * spacingFactor;
         totalExpansion += extraWidths[i];
 
         if (distance < minDistance) {
@@ -432,19 +553,39 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
     }
 
     double bounceScaleFactor = 1.0;
-    double bounceTranslateY = 0.0;
+    double bounceTranslate = 0.0;
 
-    if (g_isBouncing && closestIconIndex != (size_t)-1 &&
-        minDistance < (g_settings.effectRadius / 2.0)) {       
+    // A bounce starts on the button closest to the pointer and stays on it
+    // until it fades out. When another button gets closest to the resting
+    // pointer, such as after the bouncing button's window closed, the bounce
+    // fades out and the next one starts on that button.
+    bool hasBounceTarget = closestIconIndex != (size_t)-1 &&
+                           minDistance < (g_settings.effectRadius / 2.0);
+    if (canStartBounce && g_isBouncing) {
+        if (!g_bounceElement) {
+            if (hasBounceTarget) {
+                g_bounceElement = ctx.icons[closestIconIndex].element;
+                g_bounceStartTime = std::chrono::steady_clock::now();
+            }
+        } else if (!hasBounceTarget ||
+                   ctx.icons[closestIconIndex].element.get() != g_bounceElement.get()) {
+            g_isBouncing = false;
+        }
+    }
+
+    double bounceAmount = g_bounceAmount.load();
+    auto bounceElement = g_bounceElement.get();
+    if (bounceElement && bounceAmount > 0.0) {
         auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - g_bounceStartTime)
                             .count();
         double t = std::fmod(elapsed_ms, BOUNCE_PERIOD_MS) / BOUNCE_PERIOD_MS;
-        double normalizedWave = std::sin(t * 3.14159);
+        double normalizedWave = std::sin(t * 3.14159) * bounceAmount;
         bounceScaleFactor = 1.0 + (normalizedWave * BOUNCE_SCALE_AMOUNT);
-        bounceTranslateY = normalizedWave * BOUNCE_TRANSLATE_Y;       
-        if (g_settings.mirrorAnimation) {
-            bounceTranslateY *= -1.0;
+        // Away from the screen edge.
+        bounceTranslate = normalizedWave * BOUNCE_TRANSLATE_Y;
+        if (!IsEdgeAtEnd(ctx)) {
+            bounceTranslate *= -1.0;
         }
     }
 
@@ -455,51 +596,65 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
     alpha = std::clamp(alpha, 0.0, 1.0);
 
 
+    std::vector<double> targetScales(ctx.icons.size());
+    std::vector<double> targetOffsets(ctx.icons.size());
     double cumulativeShift = 0.0;
+    for (size_t i = 0; i < ctx.icons.size(); i++) {
+        double selfShift = extraWidths[i] / 2.0;
+        double centerOffset = totalExpansion / 2.0;
+        double finalShift = cumulativeShift + selfShift - centerOffset;
+        cumulativeShift += extraWidths[i];
+        targetScales[i] = 1.0 + (scales[i] - 1.0) * intensity;
+        targetOffsets[i] = finalShift * intensity;
+    }
+
+    // The buttons' space ends at the frame's end, or at the tray where it's
+    // part of the frame.
+    double spaceEnd = ctx.vertical ? taskbarFrame.ActualHeight() : taskbarFrame.ActualWidth();
+    if (auto tray = ctx.trayHost.get()) {
+        if (auto position = GetLayoutPosition(tray, taskbarFrame)) {
+            spaceEnd = std::min(spaceEnd, (double)(ctx.vertical ? position->Y : position->X));
+        }
+    }
+    KeepIconsInFrame(ctx, spaceEnd, targetScales, targetOffsets);
 
     for (size_t i = 0; i < ctx.icons.size(); i++) {
         auto element = ctx.icons[i].element.get();
         if (!element) continue;
         auto tg = element.RenderTransform().try_as<TransformGroup>();
-        if (!tg || tg.Children().Size() < 4) continue;
+        if (!tg || tg.Children().Size() < 3) continue;
         auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
         auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
         auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-        auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
-        if (!waveScale || !waveTranslate || !bounceScale || !bounceTranslate) continue;
-        double selfShift = extraWidths[i] / 2.0;
-        double centerOffset = totalExpansion / 2.0;
-        double finalShift = cumulativeShift + selfShift - centerOffset;
-        cumulativeShift += extraWidths[i];
-        double targetScale = 1.0 + (scales[i] - 1.0) * intensity;
-        double targetTranslateX = finalShift * intensity;
+        if (!waveScale || !waveTranslate || !bounceScale) continue;
+        double targetScale = targetScales[i];
+        double targetOffset = targetOffsets[i];
 
         if (g_settings.lerpSpeed > 0.0) {
             ctx.icons[i].state.waveScale += (targetScale - ctx.icons[i].state.waveScale) * alpha;
-            ctx.icons[i].state.waveTranslateX += (targetTranslateX - ctx.icons[i].state.waveTranslateX) * alpha;
+            ctx.icons[i].state.waveOffset += (targetOffset - ctx.icons[i].state.waveOffset) * alpha;
         } else {
             ctx.icons[i].state.waveScale = targetScale;
-            ctx.icons[i].state.waveTranslateX = targetTranslateX;
+            ctx.icons[i].state.waveOffset = targetOffset;
         }
 
         waveScale.ScaleX(ctx.icons[i].state.waveScale);
         waveScale.ScaleY(ctx.icons[i].state.waveScale);
-        waveTranslate.X(ctx.icons[i].state.waveTranslateX);
+        waveTranslate.X(ctx.vertical ? 0.0 : ctx.icons[i].state.waveOffset);
+        waveTranslate.Y(ctx.vertical ? ctx.icons[i].state.waveOffset : 0.0);
 
-        if (i == closestIconIndex && g_isBouncing) {
+        if (element == bounceElement) {
             bounceScale.ScaleX(bounceScaleFactor);
             bounceScale.ScaleY(bounceScaleFactor);
-
-            if (!g_settings.disableVerticalBounce) {
-                bounceTranslate.Y(bounceTranslateY);
-            } else {
-                bounceTranslate.Y(0.0);
-            }
+            // The translation is inside the button's scale, so it's divided by
+            // the scale to keep the bounce height.
+            double buttonScale = ctx.icons[i].state.waveScale * bounceScaleFactor;
+            double translate = g_settings.disableVerticalBounce ? 0.0 : bounceTranslate / buttonScale;
+            SetBounceTranslation(element, ctx.vertical ? translate : 0.0, ctx.vertical ? 0.0 : translate);
         } else {
             bounceScale.ScaleX(1.0);
             bounceScale.ScaleY(1.0);
-            bounceTranslate.Y(0.0);
         }
     }
 }
@@ -507,15 +662,16 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
     if (icons.empty()) return;
     try {
+        auto bounceElement = g_bounceElement.get();
         for (auto& iconInfo : icons) {
             auto element = iconInfo.element.get();
             if (!element) continue;
+            if (element == bounceElement) ClearBounceElement();
             auto tg = element.RenderTransform().try_as<TransformGroup>();
-            if (!tg || tg.Children().Size() < 4) continue;
+            if (!tg || tg.Children().Size() < 3) continue;
             auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
             auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
             auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-            auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
             if (waveScale) {
                 waveScale.ScaleX(1.0);
@@ -523,13 +679,11 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
             }
             if (waveTranslate) {
                 waveTranslate.X(0.0);
+                waveTranslate.Y(0.0);
             }
             if (bounceScale) {
                 bounceScale.ScaleX(1.0);
                 bounceScale.ScaleY(1.0);
-            }
-            if (bounceTranslate) {
-                bounceTranslate.Y(0.0);
             }
         }
     } catch (winrt::hresult_error const& e) {
@@ -537,21 +691,58 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
     }
 }
 
+// The item of the taskbar frame's repeater that hosts the system tray, on
+// builds where the tray is part of the taskbar frame.
+static bool IsSystemTrayHost(FrameworkElement const& element) {
+    if (winrt::get_class_name(element) != L"Taskbar.TaskbarExtensionElement") return false;
+    auto presenter = FindChildByClassName(element, L"Windows.UI.Xaml.Controls.ContentPresenter");
+    return FindChildByClassName(presenter, L"SystemTray.SystemTrayFrame") != nullptr;
+}
+
+static bool IsPointerOverSystemTray(Input::PointerRoutedEventArgs const& args) {
+    auto element = args.OriginalSource().try_as<DependencyObject>();
+    while (element) {
+        auto className = winrt::get_class_name(element);
+        if (className == L"SystemTray.SystemTrayFrame") return true;
+        if (className == L"Taskbar.TaskbarFrame") return false;
+        element = VisualTreeHelper::GetParent(element);
+    }
+    return false;
+}
+
 // Event handlers
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args) {
     try {
+        // Moving onto a tray that's part of the taskbar frame ends the effect,
+        // like leaving the frame does.
+        if (IsPointerOverSystemTray(args)) {
+            OnTaskbarPointerExited(pThis_key);
+            return;
+        }
+
         auto it = g_contexts.find(pThis_key);
         if (it == g_contexts.end()) return;
         auto& ctx = it->second;
         auto frame = ctx.taskbarFrame.get();
-        if (!frame) return;       
+        if (!frame) return;
         g_isMouseInside = true;
         g_activeContextKey = pThis_key;
-        double mouseX = args.GetCurrentPoint(frame).Position().X;
-        if (std::abs(mouseX - g_lastMouseX.load()) > MOUSE_STOP_THRESHOLD) {
+        ctx.vertical = frame.ActualHeight() > frame.ActualWidth();
+        if (ctx.vertical) {
+            // The taskbar is at the monitor edge closest to the pointer.
+            DWORD messagePos = GetMessagePos();
+            POINT pt{GET_X_LPARAM(messagePos), GET_Y_LPARAM(messagePos)};
+            MONITORINFO mi{sizeof(mi)};
+            if (GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+                ctx.rightEdge = pt.x - mi.rcMonitor.left > mi.rcMonitor.right - pt.x;
+            }
+        }
+        auto position = args.GetCurrentPoint(frame).Position();
+        double mousePos = ctx.vertical ? position.Y : position.X;
+        if (std::abs(mousePos - ctx.mousePos) > MOUSE_STOP_THRESHOLD) {
             g_lastSignificantMoveTime = std::chrono::steady_clock::now();
         }
-        g_lastMouseX = mouseX;
+        ctx.mousePos = mousePos;
         if (!g_isRenderingHooked.exchange(true)) {
             g_lastRenderTime = std::chrono::steady_clock::now();
             g_renderingToken = Media::CompositionTarget::Rendering(OnCompositionTargetRendering);
@@ -645,6 +836,13 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     std::wstring aid    = W(AutomationProperties::GetAutomationId(e));
     std::wstring nm     = W(AutomationProperties::GetName(e));
 
+    // An app button's name and ID include the app's name and its window
+    // titles, which can contain any of the words below.
+    std::wstring cnL = ToLower(cn);
+    if (ToLower(aid).starts_with(L"appid:") || cnL.ends_with(L".tasklistbutton")) {
+        return ButtonKind::App;
+    }
+
     std::wstring hay = ToLower(cn + L"|" + feName + L"|" + aid + L"|" + nm);
 
     auto has = [&](std::wstring_view s) {
@@ -657,16 +855,6 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     if (has(L"widgetsbutton") || has(L"widgets")) return ButtonKind::Widgets;
     if (has(L"weather")) return ButtonKind::Weather;
 
-    if (has(L"appid:")) return ButtonKind::App;
-
-    {
-        std::wstring cnL = ToLower(cn);
-        if (cnL == L"taskbar.tasklistbutton" ||
-            (cnL.size() >= 13 && cnL.rfind(L".tasklistbutton") == cnL.size() - 13)) {
-            return ButtonKind::App;
-        }
-    }
-
     return ButtonKind::SystemOther;
 }
 
@@ -678,25 +866,68 @@ static bool ShouldAnimateElement(FrameworkElement const& e) {
     ButtonKind k = ClassifyButton(e);
 
     if (mode == 3) return k == ButtonKind::App;
-    if (mode == 2) return k == ButtonKind::App;
+    if (mode == 2) {
+        return k != ButtonKind::Start && k != ButtonKind::Search &&
+               k != ButtonKind::TaskView && k != ButtonKind::Widgets &&
+               k != ButtonKind::Weather;
+    }
     if (mode == 1) return k != ButtonKind::Start;
 
     return true;
 }
 
 static void ResetElementTransforms(FrameworkElement const& element) {
+    if (element == g_bounceElement.get()) ClearBounceElement();
+
     auto tg = element.RenderTransform().try_as<TransformGroup>();
-    if (!tg || tg.Children().Size() < 4) return;
+    if (!tg || tg.Children().Size() < 3) return;
 
     auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
     auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
     auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-    auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
     if (waveScale) { waveScale.ScaleX(1.0); waveScale.ScaleY(1.0); }
-    if (waveTranslate) { waveTranslate.X(0.0); }
+    if (waveTranslate) { waveTranslate.X(0.0); waveTranslate.Y(0.0); }
     if (bounceScale) { bounceScale.ScaleX(1.0); bounceScale.ScaleY(1.0); }
-    if (bounceTranslate) { bounceTranslate.Y(0.0); }
+}
+
+// Measures the button along the taskbar and sets the origin of its scale: the
+// middle of the button, or of its icon in labels mode, along the taskbar, and
+// the screen edge across it, so that the button grows away from the edge.
+static void UpdateIconGeometry(DockAnimationContext const& ctx, TaskbarIconInfo& info,
+                               FrameworkElement const& element, FrameworkElement const& frame) {
+    auto position = GetLayoutPosition(element, frame);
+    if (!position) return;
+    auto pt = *position;
+
+    float edgeOrigin = g_settings.disableVerticalBounce
+        ? 0.5f
+        : (IsEdgeAtEnd(ctx) ? 1.0f : 0.0f);
+
+    if (ctx.vertical) {
+        info.elementStart = pt.Y;
+        info.elementLength = element.ActualHeight();
+        info.originalPos = pt.Y + (info.elementLength / 2.0);
+        info.scaleOrigin = 0.5;
+        element.RenderTransformOrigin({ edgeOrigin, 0.5f });
+    } else if (g_settings.taskbarLabelsMode) {
+        info.elementStart = pt.X;
+        info.elementLength = element.ActualWidth();
+        info.originalPos = pt.X;
+
+        float iconCenterPx = 24.0f;
+        float iconCenterProportion = (info.elementLength > 0.0)
+            ? (iconCenterPx / (float)info.elementLength)
+            : 0.5f;
+        info.scaleOrigin = iconCenterProportion;
+        element.RenderTransformOrigin({ iconCenterProportion, edgeOrigin });
+    } else {
+        info.elementStart = pt.X;
+        info.elementLength = element.ActualWidth();
+        info.originalPos = pt.X + (info.elementLength / 2.0);
+        info.scaleOrigin = 0.5;
+        element.RenderTransformOrigin({ 0.5f, edgeOrigin });
+    }
 }
 
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
@@ -719,37 +950,13 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
         if (!e) continue;
 
         try {
-            double oldX = info.originalCenterX;
-            double oldW = info.elementWidth;
+            double oldPos = info.originalPos;
+            double oldLength = info.elementLength;
 
-            auto t = e.TransformToVisual(frame);
-            auto pt = t.TransformPoint({0, 0});
-            double w = e.ActualWidth();
-            info.elementWidth = w;
+            UpdateIconGeometry(ctx, info, e, frame);
 
-            float yOrigin = g_settings.disableVerticalBounce
-                ? 0.5f
-                : (g_settings.mirrorAnimation ? 0.0f : 1.0f);
-
-            if (g_settings.taskbarLabelsMode) {
-                double newStartX = pt.X;
-                info.originalCenterX = newStartX;
-
-                float iconCenterPx = 24.0f;
-                float iconCenterProportion = (w > 0.0) ? (iconCenterPx / (float)w) : 0.5f;
-                e.RenderTransformOrigin({ iconCenterProportion, yOrigin });
-
-                if (std::abs(newStartX - oldX) > 0.5) changed = true;
-            } else {
-                double newCenterX = pt.X + (w / 2.0);
-                info.originalCenterX = newCenterX;
-
-                e.RenderTransformOrigin({ 0.5f, yOrigin });
-
-                if (std::abs(newCenterX - oldX) > 0.5) changed = true;
-            }
-
-            if (std::abs(w - oldW) > 0.5) changed = true;
+            if (std::abs(info.originalPos - oldPos) > 0.5) changed = true;
+            if (std::abs(info.elementLength - oldLength) > 0.5) changed = true;
         } catch (...) {
         }
     }
@@ -757,7 +964,7 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
     if (changed && ctx.icons.size() > 1) {
         std::sort(ctx.icons.begin(), ctx.icons.end(),
             [](TaskbarIconInfo const& a, TaskbarIconInfo const& b) {
-                return a.originalCenterX < b.originalCenterX;
+                return a.originalPos < b.originalPos;
             });
     }
 
@@ -850,37 +1057,17 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             if (!element) return;
 
             auto tg = element.RenderTransform().try_as<TransformGroup>();
-            if (!tg || tg.Children().Size() < 4) {
+            if (!tg || tg.Children().Size() < 3) {
                 tg = TransformGroup();
                 tg.Children().Append(ScaleTransform());       // 0 waveScale
                 tg.Children().Append(TranslateTransform());   // 1 waveTranslate
                 tg.Children().Append(ScaleTransform());       // 2 bounceScale
-                tg.Children().Append(TranslateTransform());   // 3 bounceTranslate
                 element.RenderTransform(tg);
             }
 
-            float yOrigin = g_settings.disableVerticalBounce
-                ? 0.5f
-                : (g_settings.mirrorAnimation ? 0.0f : 1.0f);
-
-            auto transform = element.TransformToVisual(taskbarFrame);
-            auto point = transform.TransformPoint({0, 0});
-
             TaskbarIconInfo info;
             info.element = element;
-            info.elementWidth = element.ActualWidth();
-
-            if (g_settings.taskbarLabelsMode) {
-                float iconCenterPx = 24.0f;
-                float iconCenterProportion =
-                    (info.elementWidth > 0) ? (iconCenterPx / (float)info.elementWidth) : 0.5f;
-
-                element.RenderTransformOrigin({ iconCenterProportion, yOrigin });
-                info.originalCenterX = point.X;
-            } else {
-                element.RenderTransformOrigin({ 0.5f, yOrigin });
-                info.originalCenterX = point.X + (info.elementWidth / 2.0);
-            }
+            UpdateIconGeometry(ctx, info, element, taskbarFrame);
 
             void* key = winrt::get_abi(element);
 
@@ -895,7 +1082,8 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                     waveScale.ScaleY(info.state.waveScale);
                 }
                 if (waveTranslate) {
-                    waveTranslate.X(info.state.waveTranslateX);
+                    waveTranslate.X(ctx.vertical ? 0.0 : info.state.waveOffset);
+                    waveTranslate.Y(ctx.vertical ? info.state.waveOffset : 0.0);
                 }
             }
 
@@ -977,6 +1165,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
         if (host) ctx.iconHost = host;
     }
 
+    ctx.trayHost = nullptr;
     try {
         if (host) {
             // MAIN: enumerate host children
@@ -984,6 +1173,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             for (int i = 0; i < count; i++) {
                 auto child = VisualTreeHelper::GetChild(host, i).try_as<FrameworkElement>();
                 if (!child) continue;
+                if (IsSystemTrayHost(child)) {
+                    ctx.trayHost = child;
+                    continue;
+                }
 
                 FrameworkElement classifier = FindClassifierNode(child);
                 FrameworkElement base = classifier ? classifier : child;
@@ -1013,6 +1206,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             // FALLBACK: recurse and include TaskListButtonPanel too
             std::function<void(FrameworkElement)> recurse = [&](FrameworkElement element) {
                 if (!element) return;
+                if (IsSystemTrayHost(element)) {
+                    ctx.trayHost = element;
+                    return;
+                }
 
                 if (IsFallbackCandidate(element)) {
                     FrameworkElement classifier = FindClassifierNode(element);
@@ -1045,7 +1242,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
         std::sort(newIcons.begin(), newIcons.end(),
             [](TaskbarIconInfo const& a, TaskbarIconInfo const& b) {
-                return a.originalCenterX < b.originalCenterX;
+                return a.originalPos < b.originalPos;
             });
 
         ctx.icons = std::move(newIcons);
@@ -1057,6 +1254,11 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame) {
     try {
+        // Drop the contexts of destroyed taskbars.
+        std::erase_if(g_contexts, [](auto const& item) {
+            return !item.second.taskbarFrame.get();
+        });
+
         DockAnimationContext ctx;
         ctx.taskbarFrame = taskbarFrame;
         ctx.isInitialized = false;
@@ -1067,6 +1269,55 @@ void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame)
         Wh_Log(L"DockAnimation: Failed to initialize context for %p: %s",
                pThis, e.message().c_str());
     }
+}
+
+// Updates the buttons of one taskbar for its effect level and pointer position.
+static void AnimateContext(DockAnimationContext& ctx, bool focused,
+                           std::chrono::steady_clock::time_point now, double dtSec) {
+    if (!ctx.isInitialized) {
+        RefreshIconPositions(ctx);
+        ctx.isInitialized = true;
+    }
+
+    // Dirty-check
+    if (focused) {
+        auto sinceCheck = std::chrono::duration_cast<std::chrono::milliseconds>(
+            now - ctx.lastDirtyCheck).count();
+
+        if (sinceCheck > 120) {
+            ctx.lastDirtyCheck = now;
+
+            auto frame = ctx.taskbarFrame.get();
+            if (frame) {
+                auto host = ctx.iconHost.get();
+                if (!host) {
+                    host = FindIconHost(frame);
+                    if (host) ctx.iconHost = host;
+                }
+
+                if (host) {
+                    HostSignature sig = ComputeHostSignature(host);
+
+                    if (SigDifferent(sig, ctx.lastSig)) {
+                        RefreshIconPositions(ctx);
+                    } else {
+                        RebaseIconGeometryFast(ctx);
+                    }
+
+                    ctx.lastSig = sig;
+                }
+            }
+        }
+    }
+
+    if (ctx.icons.empty()) {
+        if (ctx.isInitialized) {
+            RefreshIconPositions(ctx);
+        }
+        if (ctx.icons.empty()) return;
+    }
+
+    ApplyAnimation(ctx, dtSec, focused);
 }
 
 // Main animation loop (pulse)
@@ -1083,117 +1334,54 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         double dtSec = std::max(0.0, deltaTime) / 1000.0;
 
         double intensityChange = deltaTime / g_settings.focusDuration;
-        double currentIntensity = g_animationIntensity.load();
 
-        if (g_isMouseInside) {
-            // FocusIn
-            currentIntensity = std::min(1.0, currentIntensity + intensityChange);
-        } else {
-            // FocusOut
-            currentIntensity = std::max(0.0, currentIntensity - intensityChange);
+        // The idle bounce fades in and out like the effect, and a new bounce
+        // starts only after the previous one faded out.
+        auto elapsedSinceMove = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    now - g_lastSignificantMoveTime)
+                                    .count();
+        if (g_settings.disableBounce || !g_isMouseInside ||
+            elapsedSinceMove <= g_settings.bounceDelay) {
+            g_isBouncing = false;
+        } else if (!g_isBouncing && g_bounceAmount.load() <= 0.0) {
+            g_isBouncing = true;
+            ClearBounceElement();
         }
 
-        g_animationIntensity = currentIntensity;
+        double bounceAmount = g_bounceAmount.load();
+        g_bounceAmount = g_isBouncing ? std::min(1.0, bounceAmount + intensityChange)
+                                      : std::max(0.0, bounceAmount - intensityChange);
 
-        void* pThis_key = g_activeContextKey.load();
-        if (pThis_key == nullptr) {
-            if (currentIntensity <= 0.0) {
-                Media::CompositionTarget::Rendering(g_renderingToken);
-                g_isRenderingHooked = false;
-                Wh_Log(L"DockAnimation: Stopped render loop (Key=null, Intensity=0).");
+        // Each taskbar's effect fades in while the pointer is over it and out
+        // after the pointer leaves, also when it leaves directly for another
+        // taskbar, such as one on another monitor.
+        void* activeKey = g_activeContextKey.load();
+        bool animating = false;
+        for (auto& [key, ctx] : g_contexts) {
+            bool focused = key == activeKey && g_isMouseInside;
+            if (focused) {
+                ctx.intensity = std::min(1.0, ctx.intensity + intensityChange);
+            } else {
+                if (ctx.intensity <= 0.0) continue;
+
+                ctx.intensity = std::max(0.0, ctx.intensity - intensityChange);
+                if (ctx.intensity <= 0.0) {
+                    ResetAllIconScales(ctx.icons);
+                    ctx.isInitialized = false;
+                    ctx.icons.clear();
+                    continue;
+                }
             }
-            return;
+
+            animating = true;
+            AnimateContext(ctx, focused, now, dtSec);
         }
 
-        auto it = g_contexts.find(pThis_key);
-        if (it == g_contexts.end()) return;
-
-        auto& ctx = it->second;
-
-        if (!g_isMouseInside && currentIntensity <= 0.0) {
+        if (!animating) {
             Media::CompositionTarget::Rendering(g_renderingToken);
             g_isRenderingHooked = false;
-
-            ResetAllIconScales(ctx.icons);
-            ctx.isInitialized = false;
-            ctx.icons.clear();
-
-            g_activeContextKey = nullptr;
-            g_lastMouseX = -1.0;
-            g_isBouncing = false;
-
             Wh_Log(L"DockAnimation: Stopped render loop (FocusOut complete).");
-            return;
         }
-
-        if (!ctx.isInitialized) {
-            RefreshIconPositions(ctx);
-            ctx.isInitialized = true;
-        }
-
-        // Dirty-check
-        if (g_isMouseInside) {
-            auto sinceCheck = std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - ctx.lastDirtyCheck).count();
-
-            if (sinceCheck > 120) {
-                ctx.lastDirtyCheck = now;
-
-                auto frame = ctx.taskbarFrame.get();
-                if (frame) {
-                    auto host = ctx.iconHost.get();
-                    if (!host) {
-                        host = FindIconHost(frame);
-                        if (host) ctx.iconHost = host;
-                    }
-
-                    if (host) {
-                        HostSignature sig = ComputeHostSignature(host);
-
-                        if (SigDifferent(sig, ctx.lastSig)) {
-                            RefreshIconPositions(ctx);
-                        } else {
-                            RebaseIconGeometryFast(ctx);
-                        }
-
-                        ctx.lastSig = sig;
-
-                        double mx = g_lastMouseX.load();
-                        if (mx == -1.0) mx = 0.0;
-                        ApplyAnimation(mx, ctx, currentIntensity, dtSec);
-                    }
-                }
-            }
-        }
-
-        if (ctx.icons.empty()) {
-            if (ctx.isInitialized) {
-                RefreshIconPositions(ctx);
-            }
-            if (ctx.icons.empty()) return;
-        }
-
-        if (g_settings.disableBounce) {
-            g_isBouncing = false;
-        } else {
-            auto elapsedSinceMove =
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - g_lastSignificantMoveTime)
-                    .count();
-
-            if (g_isMouseInside && elapsedSinceMove > g_settings.bounceDelay) {
-                if (!g_isBouncing.exchange(true)) {
-                    g_bounceStartTime = now;
-                }
-            } else {
-                g_isBouncing = false;
-            }
-        }
-
-        double mouseX = g_lastMouseX.load();
-        if (mouseX == -1.0) mouseX = 0.0;
-
-        ApplyAnimation(mouseX, ctx, currentIntensity, dtSec);
     } catch (...) {
         if (g_isRenderingHooked.exchange(false)) {
             Media::CompositionTarget::Rendering(g_renderingToken);
@@ -1210,6 +1398,8 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
     auto original = [=]() {
         return TaskbarFrame_OnPointerMoved_Original(pThis, pArgs);
     };
+    if (g_unloading)
+        return original();
     FrameworkElement element = nullptr;
     ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
     if (!element)
@@ -1221,8 +1411,10 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
     ((IUnknown*)pArgs)->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(), winrt::put_abi(args));
     if (!args)
         return original();
-    // Initialize animation hooks only once
-    if (g_contexts.find(pThis) == g_contexts.end()) {
+    // A new taskbar can get the address of a destroyed one, whose context is
+    // then replaced.
+    auto it = g_contexts.find(pThis);
+    if (it == g_contexts.end() || it->second.taskbarFrame.get() != element) {
         InitializeAnimationHooks(pThis, element);
         Wh_Log(L"DockAnimation: Initialized via OnPointerMoved (%s)", className.c_str());
     }
@@ -1238,6 +1430,8 @@ int WINAPI TaskbarFrame_OnPointerExited_Hook(void* pThis, void* pArgs) {
     auto original = [=]() {
         return TaskbarFrame_OnPointerExited_Original(pThis, pArgs);
     };
+    if (g_unloading)
+        return original();
     FrameworkElement element = nullptr;
     ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
     if (!element)
@@ -1268,7 +1462,7 @@ void LoadSettings() {
     if (g_settings.spacingFactor < 0.0) g_settings.spacingFactor = 0.5;
 
     g_settings.bounceDelay = Wh_GetIntSetting(L"BounceDelay");
-    if (g_settings.bounceDelay < 0) g_settings.bounceDelay = 100;
+    if (g_settings.bounceDelay < 0) g_settings.bounceDelay = 500;
 
     g_settings.focusDuration = (double)Wh_GetIntSetting(L"FocusDuration");
     if (g_settings.focusDuration <= 0) g_settings.focusDuration = 150.0;
@@ -1422,21 +1616,10 @@ bool RunFromWindowThread(HWND hWnd,
 void Wh_ModBeforeUninit() {
     Wh_Log(L"DockAnimation: Wh_ModBeforeUninit (safe cleanup)");
 
+    g_unloading = true;
     g_activeContextKey = nullptr;
     g_isBouncing = false;
     g_isMouseInside = false;
-    g_animationIntensity = 0.0;
-
-    try {
-        if (g_isRenderingHooked.exchange(false)) {
-            Media::CompositionTarget::Rendering(g_renderingToken);
-            Wh_Log(L"DockAnimation: Unhooked CompositionTarget::Rendering.");
-        }
-    }
-    catch (winrt::hresult_error const& e) {
-        Wh_Log(L"DockAnimation: HRESULT error unhooking rendering: %s",
-               e.message().c_str());
-    }
 
     HWND hTaskbar = FindWindow(L"Shell_TrayWnd", NULL);
     if (hTaskbar) {
@@ -1444,10 +1627,18 @@ void Wh_ModBeforeUninit() {
             hTaskbar,
             [](PVOID) {
                 try {
+                    // The handler can only be removed on the thread that
+                    // added it.
+                    if (g_isRenderingHooked.exchange(false)) {
+                        Media::CompositionTarget::Rendering(g_renderingToken);
+                        Wh_Log(L"DockAnimation: Unhooked CompositionTarget::Rendering.");
+                    }
+
                     for (auto& pair : g_contexts) {
                         auto& ctx = pair.second;
                         ResetAllIconScales(ctx.icons);
                     }
+                    ClearBounceElement();
                     g_contexts.clear();
                     Wh_Log(L"DockAnimation: UI contexts cleaned up.");
                 }
@@ -1464,13 +1655,17 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L"DockAnimation: Settings changed.");
-    LoadSettings();
 
+    // The settings are loaded on the taskbar thread, where the render loop
+    // reads them.
+    bool loaded = false;
     HWND hTaskbar = FindWindow(L"Shell_TrayWnd", NULL);
     if (hTaskbar) {
         RunFromWindowThread(
             hTaskbar,
-            [](PVOID) {
+            [](PVOID param) {
+                LoadSettings();
+                *(bool*)param = true;
                 try {
                     for (auto& pair : g_contexts) {
                         auto& ctx = pair.second;
@@ -1478,10 +1673,15 @@ void Wh_ModSettingsChanged() {
                         ctx.isInitialized = false;
                         ctx.icons.clear();
                     }
+                    ClearBounceElement();
                     g_isBouncing = false;
+                    g_bounceAmount = 0.0;
                 } catch (...) {}
             },
-            nullptr);
+            &loaded);
+    }
+    if (!loaded) {
+        LoadSettings();
     }
 }
 

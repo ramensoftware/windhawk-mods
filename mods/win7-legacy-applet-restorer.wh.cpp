@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              win7-legacy-applet-restorer
-// @name            Windows 7 Legacy Applet Restorer
-// @description     This mod restores a series of classic Control Panel applets on Windows 10 and Windows 11 including optional additions
-// @version         3.1.0
+// @name            Windows Vista/7/8.1 Legacy Applet Restorer
+// @description     This mod restores a series of classic Control Panel applets from Windows Vista/7/8.1 on Windows 10 and Windows 11 including optional additions
+// @version         3.3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @include         explorer.exe
 // @include         control.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lshlwapi -lole32 -lpsapi
+// @compilerOptions -lcomctl32 -lshlwapi -lole32 -loleaut32 -luuid -lpsapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -26,14 +26,20 @@ This mod restores a selection of classic Control Panel applets and task links in
 * Text to Speech
 * iSCSI Initiator
 * Game Controllers (joy.cpl)
+* Offline Files (cscui.dll)
+* Bluetooth Devices
 
 This mod aims to restore a series of Control Panel applets in a secure way, using reversible in-memory patches rather than permanently modifying system files, to reproduce a result nearly identical to the original Windows 7 (or Windows Vista/8/8.1) counterpart.
+
+The Offline Files entry is a best-effort restoration: it opens the classic Offline Files dialog (cscui.dll) as on Windows Vista/7, but on Windows 11 the dialog may show fewer tabs than the original, and the feature is not usable on Home editions.
 
 The mod also provides the ability to suppress obsolete or non-functional Control Panel items on Windows 10/11, such as "Company Settings Sync", Windows To Go, Infrared, and Work Folders, when the corresponding settings are enabled.
 
 The optional "Restore Classic Task Links" setting restores the localized, classic task links for these sections in Category View.
 
-The optional "In-place Personalization navigation" setting keeps "Desktop Background" and "Window Color" inside the classic Control Panel window instead of opening the modern Settings app without modifying system files.
+The "In-place Personalization navigation" setting is enabled by default and keeps "Desktop Background" and "Window Color" inside the same classic Control Panel window instead of opening the modern Settings app, without modifying system files.
+
+**Compatibility note:** According to testing reported by the author and testers, in-place navigation works across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far; this does not guarantee compatibility with every Windows build or combination of mods. If you encounter compatibility or navigation issues, disable "In-place Personalization navigation" and close and reopen the applet. Existing saved preferences are retained: the new default does not override a previously saved disabled setting.
 
 ## Appearance Links on the Control Panel Home Page
 
@@ -51,7 +57,7 @@ The check is an ordinary registry read, so there is no coupling between the two 
 
 ## Screenshot of the Restored Applets
 
-![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/restoredvoices.png)
+![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/pannello_controllo_evidenziato.png)
 
 ## Screenshot of HomeGroup and Network Connections with Task Links
 
@@ -94,6 +100,28 @@ The mod does not commit to restore task links that would open the Settings app r
 - **[Windows 11 HomeGroup Restorer](https://windhawk.net/mods/win11-home-group-restorer)** – it restores the classic HomeGroup applet on Windows 11.
 - **[Windows Update Control Panel Restorer](https://windhawk.net/mods/windows-update-control-panel-restorer)** – it restores the classic Windows Update Control Panel page on Windows 10/11.
 - **[Performance Information and Tools Restorer](https://windhawk.net/mods/performance-info-tools-restorer)** – it restores the classic "Performance Information and Tools" applet.
+- **[Windows 7 Window Animations Restorer](https://windhawk.net/mods/win7-window-animations-restorer)** – it restores the Windows 7 Aero minimize, restore and close animations on Windows 10 and 11.
+- **[Windows 7/8.1 "Please Wait" Restorer](https://windhawk.net/mods/win7-please-wait-restorer)** – it replaces the theme-switch overlay with the classic "Please wait" box from Windows 7/8.1.
+- **[Windows Vista/7 Logoff Screen Restorer](https://windhawk.net/mods/win7-logoff-screen-restorer)** – it shows a Windows Vista/7-style full-screen confirmation listing your open programs before log off, shut down or restart.
+- **[Windows Vista/7/8.1/10 "Open with" Dialog Restorer](https://windhawk.net/mods/win7-open-with-dialog)** – it restores the classic "Open with" dialog on Windows 10 and 11.
+- **[Windows 7/8.1 Language Switcher Restorer](https://windhawk.net/mods/win7-language-switcher-restorer)** – it restores the classic Windows 7 and Windows 8.1 language switcher on Windows 10 and 11.
+- **[Windows Vista/7/8.1 Balloon Notifications Restorer](https://windhawk.net/mods/win7-balloon-notifications-restorer)** – it converts supported Windows 10 and 11 toast notifications into classic notification-area balloons inspired by Windows Vista, 7 and 8.1.
+- **[Windows 7 Classic AutoPlay Dialog Restorer](https://windhawk.net/mods/win7-classic-autoplay-restorer)** – it restores the classic Windows 7 AutoPlay dialog for removable drives and optical media.
+- **[Windows 7 On Screen Keyboard Restorer](https://windhawk.net/mods/win7-on-screen-keyboard-restorer)** – it redirects the Windows 10/11 On-Screen Keyboard (osk.exe) to the original Windows 7 one.
+- **[Windows 7 User Account Page Restorer](https://windhawk.net/mods/win7-user-account-page-restorer)** – it restores the Windows 7 User Accounts Control Panel page on Windows 10 and 11.
+- **[Windows 7 Region and Language Restorer](https://windhawk.net/mods/win7-intl-control-panel-restorer)** – it restores the classic Windows 7 Region and Language Control Panel pages on Windows 10 and 11.
+- **[Windows 7 Default Programs Restorer](https://windhawk.net/mods/win7-default-programs-applet-restorer)** – it restores the classic Default Programs Control Panel pages on Windows 10 and 11.
+- **[Windows 7/8.1 Location Settings Applet Restorer](https://windhawk.net/mods/win81-location-settings-restorer)** – it restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Action Center Restorer on Windows 11 24H2+](https://windhawk.net/mods/windows-10-action-center-restorer)** – it restores the Windows 10 Action Center on Windows 11 with the fixed slide animation.
+- **[Windows 10 Alt+Tab Restorer on Windows 11](https://windhawk.net/mods/windows-10-alt-tab-restorer)** – it restores the native Windows 10 Alt+Tab switcher on Windows 11.
+- **[Windows 7/8/8.1 Parental Controls / Family Safety Applet Restorer](https://windhawk.net/mods/win8-family-safety-applet-restorer)** – it restores the legacy Family Safety Control Panel applet on Windows 10 and 11, with an optional Windows 7 skin (Parental Controls).
+- **[Windows 10 Win+X Restorer on Win11 24H2](https://windhawk.net/mods/windows-10-winx-restorer)** – it restores a Windows 10-style Win+X menu on Windows 11, with immersive or native Win32 styling and support for legacy and modern taskbars.
+- **[Windows 7 Biometric Devices Applet Restorer](https://windhawk.net/mods/win7-biometric-devices-restorer)** – it restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Legacy Flyouts on Win11 24H2 Restorer](https://windhawk.net/mods/windows-10-legacy-flyouts-restorer)** – it restores the Windows 10 network and battery flyouts in the private Windows 10 shell running on Windows 11 24H2+.
+- **[Windows 8 Network Flyout Restorer](https://windhawk.net/mods/win8-network-flyout-restorer)** – it restores the Windows 8 Network Flyout on Windows 10 and 11 (24H2+ included).
+- **[Windows 7 Task Manager Restorer](https://windhawk.net/mods/win7-style-task-manager-restorer)** – it restores the Windows 7 Task Manager on Windows 10 and 11.
+- **[Language Applet Restorer](https://windhawk.net/mods/language-applet-restorer)** (by AdmXP8) – it brings back the Control Panel "Language" applet on later versions of Windows, downloading the original files from Microsoft's symbol server.
+- **[Windows 7/8/8.1/10 Taskbar Recreation](https://windhawk.net/mods/win81-taskbar-recreation)** – it recreates Windows 7/8/8.1/10-inspired taskbars on Windows 10 and 11, with twelve skins, task buttons, previews, Jump Lists and an integrated notification area.
 
 ## Related mods and overlaps
 
@@ -135,6 +163,14 @@ Credits to AdministratoX for the improvements and for restoring Text to Speech i
 - enableGameControllers: true
   $name: Game Controllers
   $description: This setting adds the "Game Controllers" icon to Control Panel (under Hardware and Sound). Windows still ships the classic joy.cpl applet (joystick/gamepad test and calibration) but no longer lists it in Control Panel, so this is a self-built virtual entry whose name and description come from joy.cpl, whose classic gamepad icon is embedded in the mod (joy.cpl no longer exposes a usable icon resource on Windows 10/11), and which launches joy.cpl. Only added if joy.cpl is actually present.
+
+- enableOfflineFiles: true
+  $name: Offline Files
+  $description: This setting adds the classic "Offline Files" icon to Control Panel (under Network and Internet). Windows 10/11 still ships cscui.dll (the Offline Files dialog) but no longer lists it in Control Panel, so this is a self-built virtual entry whose name and description are hardcoded in the mod (English and a set of other languages, so nothing depends on the MUI files), whose classic folder icon is embedded in the mod, and which opens the dialog through rundll32 (the most backward-compatible launcher). Best-effort, so on Windows 11 the dialog may show fewer tabs than on Windows Vista/7, and the feature is not usable on Home editions. Only added if cscui.dll is actually present.
+
+- enableBluetooth: true
+  $name: Bluetooth Devices
+  $description: This setting adds the "Bluetooth Devices" icon to Control Panel (under Hardware and Sound), which opens the classic Bluetooth Devices shell folder. Only added if Windows still registers that folder.
 
 - enableHomeGroup: false
   $name: HomeGroup
@@ -200,9 +236,9 @@ Credits to AdministratoX for the improvements and for restoring Text to Speech i
   $name: Restore Windows 7 Category Task Links
   $description: This setting restores classic task links under all Control Panel categories (System and Security, Programs, User Accounts, Clock/Language/Region, Ease of Access) as they appeared in Windows 7
 
-- inlinePersonalizationNavigation: false
+- inlinePersonalizationNavigation: true
   $name: In-place Personalization navigation
-  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Off by default, since it has not been confirmed to work on every tested build; it is recommended to close and reopen the applet after changing this setting.
+  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Enabled by default because in-place navigation has been reported working in tests by the author and testers across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far, but compatibility with every build and mod combination is not guaranteed. Disable this setting if you encounter compatibility or navigation issues. Close and reopen the applet after changing this setting.
 */
 // ==/WindhawkModSettings==
 
@@ -249,6 +285,7 @@ runs with stock applet ordering.
 #include <optional>
 #include <thread>
 #include <shellapi.h>
+#include <exdisp.h>   // IShellWindows, IWebBrowser2
 #include <psapi.h>
 #include <shobjidl.h>   // IOpenControlPanel, CLSID_OpenControlPanel
 #include <shlwapi.h>
@@ -262,6 +299,8 @@ struct Settings {
     std::atomic<bool> enablePrintersAndFaxes;
     std::atomic<bool> enableIscsiInitiator;
     std::atomic<bool> enableGameControllers;
+    std::atomic<bool> enableOfflineFiles;
+    std::atomic<bool> enableBluetooth;
     std::atomic<bool> enableHomeGroup;
     // Tri-state (AppletMode): the user can override the automatic detection in
     // both directions, because "does Control Panel already show this applet?"
@@ -399,6 +438,10 @@ static std::atomic<bool> g_iscsiInitiatorExeExists{ false };
 // shell:::{259EF4B1-...} does nothing), but joy.cpl itself still ships and
 // opens normally, so the virtual entry launches joy.cpl directly.
 static std::atomic<bool> g_joyCplExists{ false };
+// True when cscui.dll (the Offline Files dialog) was found at init, in System32
+// or, as a second path, in SysWOW64. The virtual Offline Files entry launches
+// it through rundll32.
+static std::atomic<bool> g_offlineFilesDllExists{ false };
 // Path to the decoded embedded gamepad .ico lives next to its decoder
 // (EnsureJoyControllerIconFile, defined before InitDisplayNames) as
 // g_joyIconFilePath; it is filled in Wh_ModInit before InitDisplayNames runs.
@@ -882,6 +925,25 @@ static const std::wstring kGameControllersGuid  = L"{259ef4b1-e6c9-4176-b574-481
 // joy.cpl's own resources (localized by Windows for every UI language) and the
 // open command launches joy.cpl directly.
 static const std::wstring kGameControllersVirtualGuid = L"{b1e6c4a9-3d27-4f58-a9c6-2d71f4a8e063}";
+// Own, made-up CLSID for the *virtual* Offline Files entry. There is no real
+// registered CLSID for the applet (the dialog lives in cscui.dll and is opened
+// through rundll32 shell32.dll,Control_RunDLL cscui.dll,N), so this GUID is
+// also passed as the "real" GUID to AddVirtualApplet: it is never registered
+// in HKCR, so the registry lookup simply fails and the hardcoded name is used.
+static const std::wstring kOfflineFilesVirtualGuid = L"{91a8a4be-b5b5-4f7d-91cf-9a5608f6b665}";
+// Bluetooth Devices uses a virtual Control Panel entry intentionally.
+// The author reports that listing the real Bluetooth CLSID directly does not
+// make the entry appear in Control Panel on the affected Windows builds;
+// therefore the virtual CLSID is not interchangeable with a direct namespace
+// entry for the real CLSID. The real CLSID remains the navigation target.
+// Preserve navigation within the existing Control Panel window: replacing it
+// with a separate window would be a functional regression. Any future change
+// must verify both entry visibility and in-place navigation on affected builds.
+// This explains the virtual entry, not the safety of the process-launch hook.
+// Microsoft's "Canonical Names of Control Panel Items" page does not list
+// this folder, so no canonical name is used.
+static const std::wstring kBluetoothDevicesGuid    = L"{28803f59-3a75-4058-995f-4ee5503b023c}";
+static const std::wstring kBluetoothVirtualGuid    = L"{5e2b7c14-9a6d-4f03-b8e1-2c7a4d9f6b35}";
 static const std::wstring kHomeGroupGuid           = L"{67ca7650-96e6-4fdd-bb43-a8e774f73a57}";
 static const std::wstring kDisplayGuid             = L"{c55584f4-7c7f-44f2-9a6d-913076f34c6a}"; // Also used as RealDisplayGuid
 static const std::wstring kRealPersonalizationGuid = L"{ed834ed6-4b5a-4bfe-8f11-a626dcb6a921}";
@@ -1574,7 +1636,12 @@ bool AddVirtualApplet(const std::wstring& virtualGuid, const std::wstring& realG
 // std::wstring until a path is actually relevant to this mod. Both needles
 // are checked in a single pass over the string instead of one full scan per
 // needle, halving the towlower/compare work in the common not-found case.
-bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+// Bounded memoization of a PURE text predicate, not of registry state.
+// Microsoft documents thread_local storage here:
+// https://learn.microsoft.com/en-us/cpp/cpp/storage-classes-cpp#thread_local-c11
+// This custom cache is not a Microsoft-provided/approved registry cache.
+// No HKEYs, registry results, settings, translations or visibility are cached.
+bool ContainsRelevantKeywordInsensitiveUncached(const std::wstring& path) {
     static const wchar_t kClsid[] = L"clsid";
     static const wchar_t kControlPanel[] = L"controlpanel";
     static const size_t kClsidLen = wcslen(kClsid);
@@ -1592,6 +1659,45 @@ bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
         if (matchesAt(i, kControlPanel, kControlPanelLen)) return true;
     }
     return false;
+}
+
+bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+    // Fixed-size POD TLS: no heap allocation, shared locks, destructors or I/O.
+    // Uppercase/non-ASCII inputs take the original path so C-locale changes
+    // cannot invalidate a cached towlower result (e.g. Turkish capital I).
+    constexpr size_t kCapacity = 8;
+    constexpr size_t kMaxChars = 256;
+    struct Entry {
+        wchar_t text[kMaxChars];
+        size_t length;
+        bool result;
+        bool valid;
+    };
+    struct Cache {
+        Entry entries[kCapacity];
+        size_t next;
+    };
+    static thread_local Cache cache{};
+    if (path.size() > kMaxChars)
+        return ContainsRelevantKeywordInsensitiveUncached(path);
+    for (wchar_t ch : path) {
+        if (static_cast<unsigned int>(ch) > 127 || (ch >= L'A' && ch <= L'Z'))
+            return ContainsRelevantKeywordInsensitiveUncached(path);
+    }
+    for (const auto& entry : cache.entries) {
+        if (entry.valid && entry.length == path.size() &&
+            std::char_traits<wchar_t>::compare(entry.text, path.data(), path.size()) == 0)
+            return entry.result;
+    }
+    const bool result = ContainsRelevantKeywordInsensitiveUncached(path);
+    auto& entry = cache.entries[cache.next];
+    entry.valid = false;
+    std::char_traits<wchar_t>::copy(entry.text, path.data(), path.size());
+    entry.length = path.size();
+    entry.result = result;
+    entry.valid = true;
+    cache.next = (cache.next + 1) % kCapacity;
+    return result;
 }
 
 // Guards g_classicTaskLinksFilePath. EnsureClassicTaskLinksFile() is called
@@ -1778,9 +1884,24 @@ static std::vector<unsigned char> Base64Decode(const std::string& input) {
     return out;
 }
 
-// Decodes the embedded icon to a stable temp .ico file (created once) and
-// returns its path, or an empty string on failure. Reuses the task-links
-// mutex; re-creates the file if a previous temp cleanup removed it.
+// Returns the mod's dedicated storage directory (created if needed), with a
+// trailing backslash, or an empty string on failure. Files written here are
+// not subject to Storage Sense / Disk Cleanup and are removed by Windhawk
+// when the mod itself is removed, unlike files dropped in %TEMP%.
+static std::wstring ModStorageDir() {
+    wchar_t path[MAX_PATH * 2] = {};
+    const size_t len = Wh_GetModStoragePath(path, ARRAYSIZE(path));
+    if (!len || len >= ARRAYSIZE(path)) return L"";
+    CreateDirectoryW(path, nullptr);  // no-op if it already exists
+    return std::wstring(path) + L"\\";
+}
+
+// Decodes the embedded icon to a stable .ico file in the mod's storage
+// folder (created once) and returns its path, or an empty string on
+// failure. Reuses the task-links mutex; re-creates the file if a previous
+// cleanup removed it. Skips the decode/write entirely if the file is
+// already present, since a fresh process only has an empty in-memory cache,
+// not a missing file.
 std::wstring EnsureJoyControllerIconFile() {
     std::lock_guard<std::mutex> lock(g_taskLinksMutex);
     if (!g_joyIconFilePath.empty() &&
@@ -1788,6 +1909,17 @@ std::wstring EnsureJoyControllerIconFile() {
         return g_joyIconFilePath;
     }
     g_joyIconFilePath.clear();
+
+    const std::wstring dir = ModStorageDir();
+    if (dir.empty()) return L"";
+    const std::wstring path = dir + L"WindhawkGameControllers.ico";
+
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        // Already written by this or another process; no need to
+        // re-decode and rewrite it.
+        g_joyIconFilePath = path;
+        return g_joyIconFilePath;
+    }
 
     std::string b64;
     for (const char* part : kJoyControllerIconBase64) b64 += part;
@@ -1797,10 +1929,7 @@ std::wstring EnsureJoyControllerIconFile() {
         return L"";
     }
 
-    wchar_t tempPath[MAX_PATH] = {};
-    if (!GetTempPathW(MAX_PATH, tempPath)) return L"";
-    const std::wstring path = std::wstring(tempPath) + L"WindhawkGameControllers.ico";
-    const std::wstring tmp  = path + L".tmp." + std::to_wstring(GetCurrentProcessId());
+    const std::wstring tmp = path + L".tmp." + std::to_wstring(GetCurrentProcessId());
     {
         std::ofstream f(tmp.c_str(), std::ios::binary | std::ios::trunc);
         if (!f) return L"";
@@ -1809,12 +1938,544 @@ std::wstring EnsureJoyControllerIconFile() {
     }
     if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileW(tmp.c_str());
-        Wh_Log(L"Game Controllers icon: failed to write the temp .ico file");
+        Wh_Log(L"Game Controllers icon: failed to write the .ico file");
         return L"";
     }
     g_joyIconFilePath = path;
     Wh_Log(L"Game Controllers icon written (bytes: %llu)", (unsigned long long)bytes.size());
     return g_joyIconFilePath;
+}
+
+// ===========================================================================
+// Offline Files: embedded icon + hardcoded texts
+// ===========================================================================
+// Same approach as the Game Controllers icon above: a base64-encoded,
+// multi-size .ico (16/24/32/48, PNG entries) decoded once to a temp file that
+// the virtual entry's DefaultIcon points at.
+static const char* kOfflineFilesIconBase64[] = {
+    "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"
+};
+
+static std::wstring g_offlineFilesIconFilePath;
+
+// Location of the cscui.dll found at init and the command that opens its
+// dialog. Written once by ResolveOfflineFilesTarget() in Wh_ModInit (before
+// any hook can run) and only read afterwards.
+static std::wstring g_offlineFilesDllPath;
+// Launch command WITHOUT the tab index (it ends with the comma before it);
+// BuildOfflineFilesCommand() appends the index: 0 General, 1 Disk Usage,
+// 2 Encryption, 3 Network, as in Windows Vista/7.
+static std::wstring g_offlineFilesLaunchBase;
+
+// RAII guard for a temp file: the file is deleted when the guard goes out of
+// scope (early return, failed rename, thrown exception) unless Release() was
+// called after the file reached its final destination.
+class ScopedTempFile {
+public:
+    explicit ScopedTempFile(std::wstring path) : path_(std::move(path)) {}
+    ScopedTempFile(const ScopedTempFile&) = delete;
+    ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+    ~ScopedTempFile() { if (!path_.empty()) DeleteFileW(path_.c_str()); }
+    void Release() { path_.clear(); }
+private:
+    std::wstring path_;
+};
+
+// try/catch guarded: this is also reached from the registry hooks, so no C++
+// exception (e.g. std::bad_alloc) may unwind into Explorer.
+std::wstring EnsureOfflineFilesIconFile() {
+    try {
+        std::lock_guard<std::mutex> lock(g_taskLinksMutex);
+        if (!g_offlineFilesIconFilePath.empty() &&
+            GetFileAttributesW(g_offlineFilesIconFilePath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return g_offlineFilesIconFilePath;
+        }
+        g_offlineFilesIconFilePath.clear();
+
+        const std::wstring dir = ModStorageDir();
+        if (dir.empty()) return L"";
+        const std::wstring path = dir + L"WindhawkOfflineFiles.ico";
+
+        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            // Already written by this or another process; no need to
+            // re-decode and rewrite it.
+            g_offlineFilesIconFilePath = path;
+            return g_offlineFilesIconFilePath;
+        }
+
+        std::string b64;
+        for (const char* part : kOfflineFilesIconBase64) b64 += part;
+        std::vector<unsigned char> bytes = Base64Decode(b64);
+        if (bytes.empty()) {
+            Wh_Log(L"Offline Files icon: base64 decode produced no bytes");
+            return L"";
+        }
+
+        const std::wstring tmp = path + L".tmp." + std::to_wstring(GetCurrentProcessId());
+
+        ScopedTempFile tmpGuard(tmp);
+        bool written = false;
+        {
+            std::ofstream f(tmp.c_str(), std::ios::binary | std::ios::trunc);
+            if (f) {
+                f.write(reinterpret_cast<const char*>(bytes.data()),
+                        static_cast<std::streamsize>(bytes.size()));
+                f.close();
+                written = !f.fail();
+            }
+        }
+        if (!written) {
+            Wh_Log(L"Offline Files icon: failed to write the .ico file");
+            return L"";
+        }
+        if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            Wh_Log(L"Offline Files icon: failed to move the .ico file into place");
+            return L"";
+        }
+        tmpGuard.Release();
+        g_offlineFilesIconFilePath = path;
+        Wh_Log(L"Offline Files icon written (bytes: %llu)", (unsigned long long)bytes.size());
+        return g_offlineFilesIconFilePath;
+    } catch (...) {
+        Wh_Log(L"Offline Files icon: exception while writing the icon file");
+        return L"";
+    }
+}
+
+static bool IsRegularFile(const std::wstring& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// Locates cscui.dll and builds the command that opens its dialog. Two
+// candidate locations, tried in order:
+//  1. System32: the normal case. The dialog is opened with the bare module
+//     name, the form that works unchanged from Windows Vista to Windows 11.
+//  2. SysWOW64: the 32-bit copy shipped on 64-bit Windows, opened with the
+//     32-bit rundll32.exe from the same folder so the bitness matches. Only a
+//     safety net in case the System32 copy is missing.
+// Returns false (and leaves both globals empty) when neither is usable.
+static bool ResolveOfflineFilesTarget() {
+    g_offlineFilesDllPath.clear();
+    g_offlineFilesLaunchBase.clear();
+    try {
+        wchar_t dir[MAX_PATH] = {};
+        UINT length = GetSystemDirectoryW(dir, MAX_PATH);
+        if (length > 0 && length < MAX_PATH) {
+            const std::wstring dll = std::wstring(dir) + L"\\cscui.dll";
+            if (IsRegularFile(dll)) {
+                g_offlineFilesDllPath = dll;
+                g_offlineFilesLaunchBase =
+                    L"rundll32.exe shell32.dll,Control_RunDLL cscui.dll,";
+                return true;
+            }
+        }
+        wchar_t wowDir[MAX_PATH] = {};
+        length = GetSystemWow64DirectoryW(wowDir, MAX_PATH);
+        if (length > 0 && length < MAX_PATH) {
+            const std::wstring base(wowDir);
+            const std::wstring dll = base + L"\\cscui.dll";
+            const std::wstring exe = base + L"\\rundll32.exe";
+            if (IsRegularFile(dll) && IsRegularFile(exe)) {
+                g_offlineFilesDllPath = dll;
+                g_offlineFilesLaunchBase =
+                    L"\"" + exe + L"\" shell32.dll,Control_RunDLL " + dll + L",";
+                return true;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Offline Files: exception while locating cscui.dll");
+        g_offlineFilesDllPath.clear();
+        g_offlineFilesLaunchBase.clear();
+    }
+    return false;
+}
+
+// Command that opens the Offline Files dialog on a given tab (see above).
+static std::wstring BuildOfflineFilesCommand(int tabIndex) {
+    return g_offlineFilesLaunchBase + std::to_wstring(tabIndex);
+}
+
+// Minimal XML escaping for text placed inside the task-links file.
+static std::string XmlEscapeUtf8(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    for (char c : text) {
+        switch (c) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            default:  out += c; break;
+        }
+    }
+    return out;
+}
+
+// Name/description of the Offline Files applet, hardcoded so the entry does
+// not depend on cscui.dll.mui.
+//  - The Italian texts are strings 45 and 7019 of cscui.dll.mui.
+//  - Every other row is a plain translation written for this mod (not
+//    extracted from Windows), covering the same languages as the rest of the
+//    mod. English is the fallback and must stay first.
+//  - A UI language without a row is resolved from cscui.dll's own string
+//    resources through SHLoadIndirectString, like the joy.cpl entry does, and
+//    falls back to English if that fails.
+// Locale matching is a prefix match, so more specific rows come first.
+struct OfflineFilesTexts {
+    const wchar_t* locale;
+    const wchar_t* name;
+    const wchar_t* infoTip;
+    const wchar_t* linkEncrypt;   // task link: "Encrypt your offline files"
+    const wchar_t* linkDisk;      // task link: "Manage disk space used by your offline files"
+};
+static const OfflineFilesTexts kOfflineFilesTexts[] = {
+    { L"en", L"Offline Files", L"Allows you to keep copies of network files on this computer, so you can use them when you are not connected, and to sync them with the network folders.",
+      L"Encrypt your offline files", L"Manage disk space used by your offline files" },
+    { L"it", L"File offline", L"Consente di conservare sul computer copie dei file di rete, per usarli anche quando non si è connessi, e di sincronizzarli con le cartelle di rete.",
+      L"Crittografa i file offline", L"Gestisci lo spazio su disco utilizzato dai file offline" },
+    { L"es", L"Archivos sin conexión", L"Permite conservar en el equipo copias de los archivos de red para usarlos cuando no haya conexión y sincronizarlos con las carpetas de red.",
+      L"Cifrar los archivos sin conexión", L"Administrar el espacio en disco que usan los archivos sin conexión" },
+    { L"fr", L"Fichiers hors connexion", L"Permet de conserver sur l’ordinateur des copies des fichiers réseau, pour les utiliser hors connexion, et de les synchroniser avec les dossiers réseau.",
+      L"Chiffrer vos fichiers hors connexion", L"Gérer l’espace disque utilisé par vos fichiers hors connexion" },
+    { L"de", L"Offlinedateien", L"Ermöglicht es, Kopien von Netzwerkdateien auf diesem Computer zu speichern, sie ohne Verbindung zu verwenden und mit den Netzwerkordnern zu synchronisieren.",
+      L"Offlinedateien verschlüsseln", L"Speicherplatz für Offlinedateien verwalten" },
+    { L"pt-PT", L"Ficheiros Offline", L"Permite manter no computador cópias dos ficheiros de rede, para os utilizar sem ligação, e sincronizá-los com as pastas de rede.",
+      L"Encriptar os ficheiros offline", L"Gerir o espaço em disco utilizado pelos ficheiros offline" },
+    { L"pt", L"Arquivos Offline", L"Permite manter no computador cópias dos arquivos de rede, para usá-los sem conexão, e sincronizá-los com as pastas de rede.",
+      L"Criptografar os arquivos offline", L"Gerenciar o espaço em disco usado pelos arquivos offline" },
+    { L"nl", L"Offlinebestanden", L"Hiermee kunt u kopieën van netwerkbestanden op deze computer bewaren, ze zonder verbinding gebruiken en synchroniseren met de netwerkmappen.",
+      L"Offlinebestanden versleutelen", L"Schijfruimte beheren die door offlinebestanden wordt gebruikt" },
+    { L"pl", L"Pliki offline", L"Umożliwia przechowywanie na komputerze kopii plików sieciowych, korzystanie z nich bez połączenia i synchronizowanie ich z folderami sieciowymi.",
+      L"Szyfruj pliki offline", L"Zarządzaj miejscem na dysku używanym przez pliki offline" },
+    { L"ru", L"Автономные файлы", L"Позволяет хранить на компьютере копии сетевых файлов, работать с ними без подключения и синхронизировать их с сетевыми папками.",
+      L"Шифрование автономных файлов", L"Управление дисковым пространством, используемым автономными файлами" },
+    { L"uk", L"Автономні файли", L"Дає змогу зберігати на комп’ютері копії мережевих файлів, працювати з ними без підключення та синхронізувати їх із мережевими папками.",
+      L"Шифрування автономних файлів", L"Керування дисковим простором, що використовується автономними файлами" },
+    { L"tr", L"Çevrimdışı Dosyalar", L"Ağ dosyalarının kopyalarını bu bilgisayarda tutmanızı, bağlantı yokken kullanmanızı ve ağ klasörleriyle eşitlemenizi sağlar.",
+      L"Çevrimdışı dosyalarınızı şifreleyin", L"Çevrimdışı dosyaların kullandığı disk alanını yönetin" },
+    { L"ar", L"الملفات دون اتصال", L"يتيح لك الاحتفاظ بنسخ من ملفات الشبكة على هذا الكمبيوتر لاستخدامها دون اتصال، ومزامنتها مع مجلدات الشبكة.",
+      L"تشفير الملفات دون اتصال", L"إدارة مساحة القرص التي تستخدمها الملفات دون اتصال" },
+    { L"he", L"קבצים לא מקוונים", L"מאפשר לשמור במחשב זה עותקים של קבצי רשת, להשתמש בהם ללא חיבור ולסנכרן אותם עם תיקיות הרשת.",
+      L"הצפן את הקבצים הלא מקוונים", L"נהל את שטח הדיסק שבו משתמשים הקבצים הלא מקוונים" },
+    { L"ja", L"オフライン ファイル", L"ネットワーク ファイルのコピーをこのコンピューターに保存して、接続していないときにも使用し、ネットワーク フォルダーと同期できます。",
+      L"オフライン ファイルを暗号化する", L"オフライン ファイルが使用するディスク領域を管理する" },
+    { L"ko", L"오프라인 파일", L"네트워크 파일의 복사본을 이 컴퓨터에 보관하여 연결되지 않은 상태에서도 사용하고 네트워크 폴더와 동기화할 수 있습니다.",
+      L"오프라인 파일 암호화", L"오프라인 파일이 사용하는 디스크 공간 관리" },
+    { L"zh-CN", L"脱机文件", L"允许你在此计算机上保存网络文件的副本，以便在未连接时使用，并与网络文件夹同步。",
+      L"加密脱机文件", L"管理脱机文件使用的磁盘空间" },
+    { L"zh-TW", L"離線檔案", L"可讓您在此電腦上保留網路檔案的複本，以便在未連線時使用，並與網路資料夾同步。",
+      L"加密離線檔案", L"管理離線檔案使用的磁碟空間" },
+    { L"zh-HK", L"離線檔案", L"可讓您在此電腦上保留網路檔案的複本，以便在未連線時使用，並與網路資料夾同步。",
+      L"加密離線檔案", L"管理離線檔案使用的磁碟空間" },
+    { L"cs", L"Soubory offline", L"Umožňuje uchovávat v počítači kopie síťových souborů, používat je bez připojení a synchronizovat je se síťovými složkami.",
+      L"Šifrovat soubory offline", L"Spravovat místo na disku používané soubory offline" },
+    { L"da", L"Offlinefiler", L"Gør det muligt at gemme kopier af netværksfiler på computeren, bruge dem uden forbindelse og synkronisere dem med netværksmapperne.",
+      L"Krypter dine offlinefiler", L"Administrer diskplads brugt af offlinefiler" },
+    { L"fi", L"Offline-tiedostot", L"Voit säilyttää verkkotiedostojen kopioita tässä tietokoneessa, käyttää niitä ilman yhteyttä ja synkronoida ne verkkokansioiden kanssa.",
+      L"Salaa offline-tiedostot", L"Hallitse offline-tiedostojen käyttämää levytilaa" },
+    { L"el", L"Αρχεία χωρίς σύνδεση", L"Σας επιτρέπει να διατηρείτε αντίγραφα αρχείων δικτύου σε αυτόν τον υπολογιστή, να τα χρησιμοποιείτε χωρίς σύνδεση και να τα συγχρονίζετε με τους φακέλους δικτύου.",
+      L"Κρυπτογράφηση των αρχείων χωρίς σύνδεση", L"Διαχείριση του χώρου στο δίσκο που χρησιμοποιείται από τα αρχεία χωρίς σύνδεση" },
+    { L"hu", L"Offline fájlok", L"Lehetővé teszi a hálózati fájlok másolatainak tárolását a számítógépen, használatukat kapcsolat nélkül, valamint szinkronizálásukat a hálózati mappákkal.",
+      L"Offline fájlok titkosítása", L"Az offline fájlok által használt lemezterület kezelése" },
+    { L"nb", L"Frakoblede filer", L"Lar deg lagre kopier av nettverksfiler på datamaskinen, bruke dem uten tilkobling og synkronisere dem med nettverksmappene.",
+      L"Krypter de frakoblede filene", L"Administrer diskplassen som brukes av frakoblede filer" },
+    { L"ro", L"Fișiere offline", L"Vă permite să păstrați pe computer copii ale fișierelor din rețea, să le utilizați fără conexiune și să le sincronizați cu folderele de rețea.",
+      L"Criptați fișierele offline", L"Gestionați spațiul pe disc utilizat de fișierele offline" },
+    { L"sv", L"Offlinefiler", L"Gör att du kan spara kopior av nätverksfiler på datorn, använda dem utan anslutning och synkronisera dem med nätverksmapparna.",
+      L"Kryptera offlinefiler", L"Hantera diskutrymme som används av offlinefiler" },
+    { L"vi", L"Tệp ngoại tuyến", L"Cho phép bạn lưu bản sao các tệp mạng trên máy tính này, sử dụng chúng khi không có kết nối và đồng bộ hóa với các thư mục mạng.",
+      L"Mã hóa tệp ngoại tuyến", L"Quản lý dung lượng đĩa được tệp ngoại tuyến sử dụng" },
+    { L"id", L"File Offline", L"Memungkinkan Anda menyimpan salinan file jaringan di komputer ini, menggunakannya saat tidak tersambung, dan menyinkronkannya dengan folder jaringan.",
+      L"Enkripsi file offline", L"Kelola ruang disk yang digunakan oleh file offline" },
+    { L"th", L"ไฟล์ออฟไลน์", L"ช่วยให้คุณเก็บสำเนาของไฟล์เครือข่ายไว้ในคอมพิวเตอร์นี้ ใช้งานเมื่อไม่ได้เชื่อมต่อ และซิงค์กับโฟลเดอร์เครือข่าย",
+      L"เข้ารหัสไฟล์ออฟไลน์", L"จัดการพื้นที่ดิสก์ที่ไฟล์ออฟไลน์ใช้" },
+    { L"hi", L"ऑफ़लाइन फ़ाइलें", L"आपको इस कंप्यूटर पर नेटवर्क फ़ाइलों की प्रतियाँ रखने, कनेक्शन न होने पर उनका उपयोग करने और उन्हें नेटवर्क फ़ोल्डरों के साथ सिंक करने देता है।",
+      L"ऑफ़लाइन फ़ाइलें एन्क्रिप्ट करें", L"ऑफ़लाइन फ़ाइलों द्वारा उपयोग किए जाने वाले डिस्क स्थान को प्रबंधित करें" },
+};
+
+// Bluetooth Devices descriptions, one per language, matched like the Offline
+// Files texts above (pt-PT must stay before pt). English is the first row.
+static const struct { const wchar_t* locale; const wchar_t* infoTip; } kBluetoothTips[] = {
+    { L"en", L"Allows you to add Bluetooth devices, such as keyboards, mice, phones, headsets and speakers, and to manage their connection settings." },
+    { L"it", L"Consente di aggiungere dispositivi Bluetooth, come tastiere, mouse, telefoni, cuffie e altoparlanti, e di gestirne le impostazioni di connessione." },
+    { L"es", L"Permite agregar dispositivos Bluetooth, como teclados, mouse, teléfonos, auriculares y altavoces, y administrar su configuración de conexión." },
+    { L"fr", L"Permet d’ajouter des appareils Bluetooth, tels que des claviers, souris, téléphones, casques et haut-parleurs, et de gérer leurs paramètres de connexion." },
+    { L"de", L"Ermöglicht das Hinzufügen von Bluetooth-Geräten wie Tastaturen, Mäusen, Telefonen, Headsets und Lautsprechern und das Verwalten ihrer Verbindungseinstellungen." },
+    { L"pt-PT", L"Permite adicionar dispositivos Bluetooth, como teclados, ratos, telefones, auscultadores e altifalantes, e gerir as respetivas definições de ligação." },
+    { L"pt", L"Permite adicionar dispositivos Bluetooth, como teclados, mouses, telefones, fones de ouvido e alto-falantes, e gerenciar suas configurações de conexão." },
+    { L"nl", L"Hiermee kunt u Bluetooth-apparaten toevoegen, zoals toetsenborden, muizen, telefoons, headsets en luidsprekers, en hun verbindingsinstellingen beheren." },
+    { L"pl", L"Umożliwia dodawanie urządzeń Bluetooth, takich jak klawiatury, myszy, telefony, słuchawki i głośniki, oraz zarządzanie ustawieniami ich połączeń." },
+    { L"ru", L"Позволяет добавлять устройства Bluetooth, например клавиатуры, мыши, телефоны, гарнитуры и динамики, и управлять параметрами их подключения." },
+    { L"uk", L"Дає змогу додавати пристрої Bluetooth, як-от клавіатури, миші, телефони, гарнітури та динаміки, і керувати параметрами їх підключення." },
+    { L"tr", L"Klavye, fare, telefon, kulaklık ve hoparlör gibi Bluetooth aygıtlarını eklemenizi ve bağlantı ayarlarını yönetmenizi sağlar." },
+    { L"ar", L"يتيح لك إضافة أجهزة Bluetooth، مثل لوحات المفاتيح والماوس والهواتف وسماعات الرأس ومكبرات الصوت، وإدارة إعدادات اتصالها." },
+    { L"he", L"מאפשר להוסיף התקני Bluetooth, כגון מקלדות, עכברים, טלפונים, אוזניות ורמקולים, ולנהל את הגדרות החיבור שלהם." },
+    { L"ja", L"キーボード、マウス、電話、ヘッドセット、スピーカーなどの Bluetooth デバイスを追加し、接続の設定を管理できます。" },
+    { L"ko", L"키보드, 마우스, 전화, 헤드셋, 스피커와 같은 Bluetooth 장치를 추가하고 연결 설정을 관리할 수 있습니다." },
+    { L"zh-CN", L"允许你添加键盘、鼠标、电话、耳机和扬声器等蓝牙设备，并管理它们的连接设置。" },
+    { L"zh-TW", L"可讓您新增鍵盤、滑鼠、電話、耳機和喇叭等藍牙裝置，並管理其連線設定。" },
+    { L"zh-HK", L"可讓您新增鍵盤、滑鼠、電話、耳機和喇叭等藍牙裝置，並管理其連線設定。" },
+    { L"cs", L"Umožňuje přidávat zařízení Bluetooth, například klávesnice, myši, telefony, sluchátka a reproduktory, a spravovat nastavení jejich připojení." },
+    { L"da", L"Gør det muligt at tilføje Bluetooth-enheder, f.eks. tastaturer, mus, telefoner, headset og højttalere, og administrere deres forbindelsesindstillinger." },
+    { L"fi", L"Voit lisätä Bluetooth-laitteita, kuten näppäimistöjä, hiiriä, puhelimia, kuulokkeita ja kaiuttimia, ja hallita niiden yhteysasetuksia." },
+    { L"el", L"Σας επιτρέπει να προσθέτετε συσκευές Bluetooth, όπως πληκτρολόγια, ποντίκια, τηλέφωνα, ακουστικά και ηχεία, και να διαχειρίζεστε τις ρυθμίσεις σύνδεσής τους." },
+    { L"hu", L"Lehetővé teszi Bluetooth-eszközök, például billentyűzetek, egerek, telefonok, fejhallgatók és hangszórók hozzáadását és kapcsolatbeállításaik kezelését." },
+    { L"nb", L"Lar deg legge til Bluetooth-enheter, for eksempel tastaturer, mus, telefoner, hodesett og høyttalere, og administrere tilkoblingsinnstillingene deres." },
+    { L"ro", L"Vă permite să adăugați dispozitive Bluetooth, cum ar fi tastaturi, mouse-uri, telefoane, căști și difuzoare, și să gestionați setările de conectare." },
+    { L"sv", L"Gör att du kan lägga till Bluetooth-enheter, till exempel tangentbord, möss, telefoner, headset och högtalare, och hantera deras anslutningsinställningar." },
+    { L"vi", L"Cho phép bạn thêm các thiết bị Bluetooth, như bàn phím, chuột, điện thoại, tai nghe và loa, cũng như quản lý cài đặt kết nối của chúng." },
+    { L"id", L"Memungkinkan Anda menambahkan perangkat Bluetooth, seperti keyboard, mouse, telepon, headset, dan speaker, serta mengelola pengaturan koneksinya." },
+    { L"th", L"ช่วยให้คุณเพิ่มอุปกรณ์ Bluetooth เช่น แป้นพิมพ์ เมาส์ โทรศัพท์ ชุดหูฟัง และลำโพง รวมถึงจัดการการตั้งค่าการเชื่อมต่อของอุปกรณ์" },
+    { L"hi", L"आपको कीबोर्ड, माउस, फ़ोन, हेडसेट और स्पीकर जैसे Bluetooth डिवाइस जोड़ने और उनकी कनेक्शन सेटिंग्स प्रबंधित करने देता है।" },
+};
+
+static const wchar_t* GetBluetoothInfoTip() {
+    wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = {};
+    if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                         localeName, LOCALE_NAME_MAX_LENGTH, 0)) {
+        for (const auto& candidate : kBluetoothTips) {
+            const size_t length = wcslen(candidate.locale);
+            if (_wcsnicmp(localeName, candidate.locale, length) == 0 &&
+                (localeName[length] == L'\0' || localeName[length] == L'-')) {
+                return candidate.infoTip;
+            }
+        }
+    }
+    return kBluetoothTips[0].infoTip;
+}
+
+// String ids of the applet name and description in cscui.dll's string table.
+static const int kOfflineFilesNameStringId = 45;
+static const int kOfflineFilesTipStringId  = 7019;
+
+struct OfflineFilesStrings {
+    std::wstring name;
+    std::wstring infoTip;
+};
+
+// Sanity check for a string resolved from the MUI: a wrong id must not put a
+// format string or a multi-line message on the Control Panel.
+static bool IsPlausibleOfflineFilesString(const std::wstring& text, size_t maxLength) {
+    return !text.empty() && text.size() <= maxLength &&
+           text.find_first_of(L"%\n<") == std::wstring::npos;
+}
+
+// Row of kOfflineFilesTexts for the current UI language, or nullptr when the
+// language has no row (or the lookup failed).
+static const OfflineFilesTexts* FindOfflineFilesTexts() {
+    try {
+        wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = {};
+        if (!LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                              localeName, LOCALE_NAME_MAX_LENGTH, 0)) {
+            wcscpy_s(localeName, L"en-US");
+        }
+        for (const auto& candidate : kOfflineFilesTexts) {
+            const size_t prefixLength = wcslen(candidate.locale);
+            if (_wcsnicmp(localeName, candidate.locale, prefixLength) == 0 &&
+                (localeName[prefixLength] == L'\0' || localeName[prefixLength] == L'-')) {
+                return &candidate;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Offline Files: exception while matching the UI language");
+    }
+    return nullptr;
+}
+
+// The two classic Windows Vista task links shown under the Offline Files
+// entry. Always hardcoded; a language without a row gets English.
+static void GetOfflineFilesLinkLabels(std::wstring& encryptLabel, std::wstring& diskLabel) {
+    const OfflineFilesTexts* row = FindOfflineFilesTexts();
+    if (!row) row = &kOfflineFilesTexts[0];
+    encryptLabel = row->linkEncrypt;
+    diskLabel = row->linkDisk;
+}
+
+static OfflineFilesStrings GetOfflineFilesStrings() {
+    OfflineFilesStrings result{ kOfflineFilesTexts[0].name, kOfflineFilesTexts[0].infoTip };
+    try {
+        const OfflineFilesTexts* chosen = FindOfflineFilesTexts();
+        if (chosen && chosen->infoTip[0] != L'\0') {
+            result.name = chosen->name;
+            result.infoTip = chosen->infoTip;
+            return result;
+        }
+
+        const std::wstring module = g_offlineFilesDllPath.empty()
+            ? std::wstring(L"%SystemRoot%\\System32\\cscui.dll")
+            : g_offlineFilesDllPath;
+        const std::wstring prefix = L"@" + module + L",-";
+        const std::wstring name = ResolveIndirectString(prefix + std::to_wstring(kOfflineFilesNameStringId));
+        if (IsPlausibleOfflineFilesString(name, 64)) {
+            const std::wstring tip = ResolveIndirectString(prefix + std::to_wstring(kOfflineFilesTipStringId));
+            result.name = name;
+            result.infoTip = IsPlausibleOfflineFilesString(tip, 300) ? tip : std::wstring();
+            return result;
+        }
+        if (chosen) {
+            result.name = chosen->name;
+            result.infoTip.clear();
+        }
+    } catch (...) {
+        Wh_Log(L"Offline Files: exception while resolving the texts; using English");
+        result = { kOfflineFilesTexts[0].name, kOfflineFilesTexts[0].infoTip };
+    }
+    return result;
 }
 
 // Thread-safe accessor for readers (TryProvideValue and friends) that just
@@ -1907,12 +2568,10 @@ bool EnsureClassicTaskLinksFile() {
         g_classicTaskLinksFilePath.clear();
     }
 
-    wchar_t tempPath[MAX_PATH] = {};
-    DWORD length = GetTempPathW(MAX_PATH, tempPath);
-    if (!length || length >= MAX_PATH) return false;
+    const std::wstring dir = ModStorageDir();
+    if (dir.empty()) return false;
 
-    g_classicTaskLinksFilePath = std::wstring(tempPath) +
-                                L"WindhawkClassicPersonalizationTasks.xml";
+    g_classicTaskLinksFilePath = dir + L"WindhawkClassicPersonalizationTasks.xml";
 
     struct TaskLinkTexts {
         const wchar_t* locale;
@@ -2291,6 +2950,38 @@ bool EnsureClassicTaskLinksFile() {
                 "    <category id=\"2\"><sh:task idref=\"{D4F4A041-0D35-4CB6-A21F-BC1661200041}\"/></category>\n"
                 "  </application>\n";
         }
+        // Offline Files (self-built virtual entry): the two classic Windows
+        // Vista links shown under the icon ("Encrypt your offline files" and
+        // "Manage disk space used by your offline files"). Labels are hardcoded
+        // in every supported language; each link opens the same dialog as the
+        // icon, on the matching tab (2 Encryption, 1 Disk Usage), through the
+        // same rundll32 command.
+        if (VirtualAppletPresent(kOfflineFilesVirtualGuid)) {
+            try {
+                std::wstring encryptLabel, diskLabel;
+                GetOfflineFilesLinkLabels(encryptLabel, diskLabel);
+                const std::string appId = NarrowAscii(ToLower(kOfflineFilesVirtualGuid));
+                std::string block;
+                block += "  <!-- Offline Files (Network and Internet, Category 3) -->\n";
+                block += "  <application id=\"" + appId + "\">\n";
+                block += "    <sh:task id=\"{D4F4A042-0D35-4CB6-A21F-BC1661200042}\">"
+                         "<sh:name>" + XmlEscapeUtf8(WideToUtf8(encryptLabel)) + "</sh:name>"
+                         "<sh:keywords>offline;files;encrypt;encryption</sh:keywords>"
+                         "<sh:command>" + XmlEscapeUtf8(WideToUtf8(BuildOfflineFilesCommand(2))) +
+                         "</sh:command></sh:task>\n";
+                block += "    <sh:task id=\"{D4F4A043-0D35-4CB6-A21F-BC1661200043}\">"
+                         "<sh:name>" + XmlEscapeUtf8(WideToUtf8(diskLabel)) + "</sh:name>"
+                         "<sh:keywords>offline;files;disk space;cache</sh:keywords>"
+                         "<sh:command>" + XmlEscapeUtf8(WideToUtf8(BuildOfflineFilesCommand(1))) +
+                         "</sh:command></sh:task>\n";
+                block += "    <category id=\"3\"><sh:task idref=\"{D4F4A042-0D35-4CB6-A21F-BC1661200042}\"/>"
+                         "<sh:task idref=\"{D4F4A043-0D35-4CB6-A21F-BC1661200043}\"/></category>\n";
+                block += "  </application>\n";
+                virtualTaskBlock += block;
+            } catch (...) {
+                Wh_Log(L"Offline Files: exception while building the task links; skipped");
+            }
+        }
     }
     replaceAll("{VIRTUAL_APPLET_TASKS_BLOCK}", virtualTaskBlock.c_str());
 
@@ -2495,6 +3186,8 @@ void LoadSettings() {
     g_settings.enablePrintersAndFaxes.store(Wh_GetIntSetting(L"enablePrintersAndFaxes"));
     g_settings.enableIscsiInitiator.store(Wh_GetIntSetting(L"enableIscsiInitiator"));
     g_settings.enableGameControllers.store(Wh_GetIntSetting(L"enableGameControllers"));
+    g_settings.enableOfflineFiles.store(Wh_GetIntSetting(L"enableOfflineFiles"));
+    g_settings.enableBluetooth.store(Wh_GetIntSetting(L"enableBluetooth"));
     g_settings.enableHomeGroup.store(Wh_GetIntSetting(L"enableHomeGroup"));
     g_settings.bitLockerMode.store((int)ReadAppletMode(L"bitLockerMode"));
     g_settings.tabletPcMode.store((int)ReadAppletMode(L"tabletPcMode"));
@@ -2686,6 +3379,52 @@ void InitDisplayNames() {
                               nullptr, kLegacyUnhideMonikerCount,
                               L"control.exe joy.cpl"))
             Wh_Log(L"Could not read Game Controllers' name/icon; virtual entry not created");
+    }
+    // Keep the virtual entry: direct enumeration of the real Bluetooth CLSID
+    // was reported not to expose the item on the author's affected builds.
+    // Registration of the real folder alone does not establish that Control
+    // Panel will display it as an applet. Do not replace this with a direct
+    // GetNamespaceClsids entry without verifying visibility and in-place use.
+    if (IsRegisteredClsid(kBluetoothDevicesGuid) &&
+        !IsListedInControlPanelNameSpace(kBluetoothDevicesGuid)) {
+        // Name and icon are copied from the real folder's registration. The
+        // plain English name and bthprops.cpl's first icon are only fallbacks.
+        // The description is the mod's own, longer than Windows' stock one.
+        if (!AddVirtualApplet(kBluetoothVirtualGuid, kBluetoothDevicesGuid, kCategoryHardware,
+                              &g_settings.enableBluetooth,
+                              L"Bluetooth Devices",
+                              L"%SystemRoot%\\System32\\bthprops.cpl,0",
+                              GetBluetoothInfoTip(), nullptr, kLegacyUnhideMonikerCount,
+                              // Open the folder through the Control Panel
+                              // path, so it is shown inside Control Panel.
+                              L"explorer.exe shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::" +
+                                  kBluetoothDevicesGuid))
+            Wh_Log(L"Could not create the Bluetooth Devices virtual entry");
+    }
+    if (g_offlineFilesDllExists.load()) {
+        // Offline Files: no real CLSID exists for the applet, so the entry is
+        // fully self-built. English/Italian texts are hardcoded, the other
+        // languages come from cscui.dll's own resources (see
+        // GetOfflineFilesStrings), the icon is embedded, and the dialog is
+        // opened through rundll32 (works unchanged from Windows Vista to
+        // Windows 11; control.exe cannot be used because cscui.dll is not a
+        // .cpl). Category: Network and Internet, as in Windows Vista.
+        try {
+            const OfflineFilesStrings ofTexts = GetOfflineFilesStrings();
+            const std::wstring ofIcon = g_offlineFilesIconFilePath.empty()
+                ? g_offlineFilesDllPath + L",0"
+                : g_offlineFilesIconFilePath;
+            if (!AddVirtualApplet(kOfflineFilesVirtualGuid, kOfflineFilesVirtualGuid, kCategoryNetwork,
+                                  &g_settings.enableOfflineFiles,
+                                  ofTexts.name,
+                                  ofIcon,
+                                  ofTexts.infoTip,
+                                  nullptr, kLegacyUnhideMonikerCount,
+                                  BuildOfflineFilesCommand(0)))
+                Wh_Log(L"Could not create the Offline Files virtual entry");
+        } catch (...) {
+            Wh_Log(L"Offline Files: exception while creating the virtual entry; skipped");
+        }
     }
     Wh_Log(L"Virtual applets registered: %zu", g_virtualApplets.size());
 }
@@ -3091,6 +3830,9 @@ bool TryProvideValue(const std::wstring& path, const std::wstring& valueName,
                 if (a.guidLower == kGameControllersVirtualGuid) {
                     std::wstring ensured = EnsureJoyControllerIconFile();
                     if (!ensured.empty()) iconPath = ensured;
+                } else if (a.guidLower == kOfflineFilesVirtualGuid) {
+                    std::wstring ensured = EnsureOfflineFilesIconFile();
+                    if (!ensured.empty()) iconPath = ensured;
                 }
                 if (!iconPath.empty()) {
                     if (lpType) *lpType = REG_SZ;
@@ -3147,6 +3889,10 @@ std::vector<std::wstring> GetNamespaceClsids() {
         result.push_back(kIscsiInitiatorVirtualGuid);
     if (VirtualAppletPresent(kGameControllersVirtualGuid))
         result.push_back(kGameControllersVirtualGuid);
+    if (VirtualAppletPresent(kOfflineFilesVirtualGuid))
+        result.push_back(kOfflineFilesVirtualGuid);
+    if (VirtualAppletPresent(kBluetoothVirtualGuid))
+        result.push_back(kBluetoothVirtualGuid);
     return result;
 }
 
@@ -3498,6 +4244,136 @@ LSTATUS WINAPI RegEnumKeyWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cc
         Wh_Log(L"Exception caught, falling back to real API");
         return RegEnumKeyWOriginal(hKey, dwIndex, lpName, cchName);
     }
+}
+
+// Retain the existing in-place navigation, but cancel the intercepted
+// process launch after Navigate2 accepts the request. No placeholder process
+// or thread handles are returned. RAII/catches do not impose a COM timeout.
+namespace BluetoothNavigation {
+template <typename T> class ComOwner {
+    T* value_ = nullptr;
+public:
+    ComOwner() = default;
+    ComOwner(const ComOwner&) = delete;
+    ComOwner& operator=(const ComOwner&) = delete;
+    ~ComOwner() { if (value_) value_->Release(); }
+    T** put() { return &value_; }
+    T* get() const { return value_; }
+    T* operator->() const { return value_; }
+};
+class Apartment {
+    HRESULT result_ = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+public:
+    ~Apartment() { if (SUCCEEDED(result_)) CoUninitialize(); }
+    bool usable() const { return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE; }
+};
+class BstrOwner {
+    BSTR value_;
+public:
+    explicit BstrOwner(const wchar_t* text) : value_(SysAllocString(text)) {}
+    BstrOwner(const BstrOwner&) = delete;
+    BstrOwner& operator=(const BstrOwner&) = delete;
+    ~BstrOwner() { SysFreeString(value_); }
+    BSTR get() const { return value_; }
+};
+static constexpr wchar_t kTarget[] =
+    L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803F59-3A75-4058-995F-4EE5503B023C}";
+// Keep the original substring criterion: Explorer's internal launch may
+// carry extra flags, attributes, or command-line arguments. Do not reject
+// those here merely because they differ from a synthetic test invocation.
+static bool MatchesOriginalCommand(LPCWSTR commandLine) {
+    return commandLine && StrStrIW(commandLine, kTarget + 8); // omit "shell:::"
+}
+static thread_local bool navigating = false;
+struct ReentryGuard {
+    ReentryGuard() { navigating = true; }
+    ~ReentryGuard() { navigating = false; }
+};
+} // namespace BluetoothNavigation
+
+static bool NavigateForegroundExplorer(const wchar_t* target) {
+    using namespace BluetoothNavigation;
+    const HWND foreground = GetForegroundWindow();
+    if (!foreground) { Wh_Log(L"Bluetooth navigation: no foreground window"); return false; }
+    Apartment apartment;
+    ComOwner<IShellWindows> windows;
+    HRESULT hr = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+        IID_IShellWindows, reinterpret_cast<void**>(windows.put()));
+    if (FAILED(hr) || !windows.get()) { Wh_Log(L"Bluetooth navigation: ShellWindows failed hr=0x%08lX", hr); return false; }
+    long count = 0;
+    if (FAILED(windows->get_Count(&count)) || count < 0) return false;
+    for (long i = 0; i < count; ++i) {
+        VARIANT index{};
+        index.vt = VT_I4;
+        index.lVal = i;
+        ComOwner<IDispatch> dispatch;
+        if (windows->Item(index, dispatch.put()) != S_OK || !dispatch.get()) continue;
+        ComOwner<IWebBrowser2> browser;
+        if (FAILED(dispatch->QueryInterface(IID_IWebBrowser2,
+            reinterpret_cast<void**>(browser.put()))) || !browser.get()) continue;
+        SHANDLE_PTR hwnd = 0;
+        if (FAILED(browser->get_HWND(&hwnd)) || reinterpret_cast<HWND>(hwnd) != foreground) continue;
+        BstrOwner text(target);
+        if (!text.get()) return false;
+        VARIANT url{};
+        url.vt = VT_BSTR;
+        url.bstrVal = text.get();
+        VARIANT empty{};
+        hr = browser->Navigate2(&url, &empty, &empty, &empty, &empty);
+        // S_OK means the request was accepted, not that the folder has loaded.
+        Wh_Log(L"Bluetooth navigation: Navigate2 hwnd=%p hr=0x%08lX (accepted is not loaded)", foreground, hr);
+        return SUCCEEDED(hr);
+    }
+    Wh_Log(L"Bluetooth navigation: no matching ShellWindows browser for hwnd=%p count=%ld", foreground, count);
+    return false;
+}
+
+using CreateProcessInternalW_t = BOOL(WINAPI*)(
+    HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL,
+    DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
+CreateProcessInternalW_t CreateProcessInternalWOriginal = nullptr;
+
+BOOL WINAPI CreateProcessInternalWHook(
+    HANDLE token, LPCWSTR application, LPWSTR commandLine,
+    LPSECURITY_ATTRIBUTES processAttributes, LPSECURITY_ATTRIBUTES threadAttributes,
+    BOOL inheritHandles, DWORD flags, LPVOID environment, LPCWSTR directory,
+    LPSTARTUPINFOW startupInfo, LPPROCESS_INFORMATION processInfo, PHANDLE newToken) {
+    using namespace BluetoothNavigation;
+    const DWORD entryError = GetLastError();
+    // Compatibility restoration: use the original command match and accept
+    // the same launch parameters as the author's working implementation.
+    // Only the completion result changes: accepted navigation cancels launch.
+    if (g_settings.enableBluetooth.load() && !navigating && processInfo &&
+        MatchesOriginalCommand(commandLine)) {
+        Wh_Log(L"Bluetooth navigation cancel-r3: intercepted flags=0x%08lX inherit=%d token=%d newToken=%d processAttrs=%d threadAttrs=%d startupCb=%lu",
+            flags, inheritHandles, token != nullptr, newToken != nullptr,
+            processAttributes != nullptr, threadAttributes != nullptr,
+            startupInfo ? startupInfo->cb : 0);
+        try {
+            bool navigated = false;
+            {
+                ReentryGuard guard;
+                navigated = NavigateForegroundExplorer(kTarget);
+            }
+            if (navigated) {
+                // Navigation was accepted; no process was created. Do not
+                // fall through to a native launch or fabricate process data.
+                // Whether Explorer suppresses cancellation UI needs a native test.
+                Wh_Log(L"Bluetooth navigation cancel-r3: accepted in place; cancelling process launch with ERROR_CANCELLED");
+                SetLastError(ERROR_CANCELLED);
+                return FALSE;
+            }
+        } catch (...) {
+            // C++ exceptions only; not an AV/deadlock/COM timeout handler.
+            Wh_Log(L"Bluetooth navigation: C++ exception; preserving native fallback");
+        }
+    }
+    if (MatchesOriginalCommand(commandLine))
+        Wh_Log(L"Bluetooth navigation cancel-r3: native fallback enabled=%d reentry=%d processInfo=%d; separate window possible", g_settings.enableBluetooth.load(), navigating, processInfo != nullptr);
+    SetLastError(entryError);
+    return CreateProcessInternalWOriginal(
+        token, application, commandLine, processAttributes, threadAttributes,
+        inheritHandles, flags, environment, directory, startupInfo, processInfo, newToken);
 }
 
 // This hook only rewrites the two specific shell::: sub-page commands this
@@ -4939,6 +5815,7 @@ BOOL Wh_ModInit() {
         wchar_t system32[MAX_PATH] = {};
         bool iscsiExeExists = false;
         bool joyCplExists = false;
+        bool offlineDllExists = false;
         if (GetSystemDirectoryW(system32, MAX_PATH)) {
             const std::wstring iscsicplPath = std::wstring(system32) + L"\\iscsicpl.exe";
             DWORD attributes = GetFileAttributesW(iscsicplPath.c_str());
@@ -4953,15 +5830,27 @@ BOOL Wh_ModInit() {
                             !(joyAttributes & FILE_ATTRIBUTE_DIRECTORY));
             Wh_Log(L"Game Controllers (joy.cpl): %s %s", joyCplPath.c_str(),
                    joyCplExists ? L"exists" : L"does not exist");
+
+            offlineDllExists = ResolveOfflineFilesTarget();
+            Wh_Log(L"Offline Files (cscui.dll): %s (%s)",
+                   offlineDllExists ? g_offlineFilesDllPath.c_str() : L"not found",
+                   offlineDllExists ? g_offlineFilesLaunchBase.c_str() : L"-");
         }
         g_iscsiInitiatorExeExists.store(iscsiExeExists);
         g_joyCplExists.store(joyCplExists);
+        g_offlineFilesDllExists.store(offlineDllExists);
     }
-    // Decode the embedded gamepad icon to a temp .ico up front (before
-    // InitDisplayNames builds the virtual entry that references it).
-    if (g_joyCplExists.load()) {
+    // Decode the embedded gamepad icon to a mod-storage .ico up front
+    // (before InitDisplayNames builds the virtual entry that references
+    // it). Only needed when the feature is actually enabled; a later live
+    // toggle is covered by the lazy re-ensure in TryProvideValue.
+    if (g_joyCplExists.load() && g_settings.enableGameControllers.load()) {
         if (EnsureJoyControllerIconFile().empty())
             Wh_Log(L"Game Controllers: embedded icon unavailable; entry will fall back to the default icon");
+    }
+    if (g_offlineFilesDllExists.load() && g_settings.enableOfflineFiles.load()) {
+        if (EnsureOfflineFilesIconFile().empty())
+            Wh_Log(L"Offline Files: embedded icon unavailable; entry will fall back to the cscui.dll icon");
     }
     g_realPersonalizationRegistered.store(IsRegisteredClsid(kRealPersonalizationGuid));
     g_realSystemRegistered.store(IsRegisteredClsid(kSystemGuid));
@@ -5060,6 +5949,17 @@ BOOL Wh_ModInit() {
             if (!WindhawkUtils::SetFunctionHook((ShellExecuteExW_t)pShellExecuteExW, ShellExecuteExWHook, &ShellExecuteExWOriginal)) {
                 Wh_Log(L"Failed to hook ShellExecuteExW");
             }
+        }
+
+        HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+        void* pCreateProcess = hKernelBase
+            ? (void*)GetProcAddress(hKernelBase, "CreateProcessInternalW")
+            : nullptr;
+        if (!pCreateProcess ||
+            !WindhawkUtils::SetFunctionHook((CreateProcessInternalW_t)pCreateProcess,
+                                            CreateProcessInternalWHook,
+                                            &CreateProcessInternalWOriginal)) {
+            Wh_Log(L"Failed to hook CreateProcessInternalW");
         }
 
         // The ranking function is optional because whether it exists at all is
@@ -5216,6 +6116,11 @@ static void CleanupTempFiles() {
         DeleteFileW(g_joyIconFilePath.c_str());
         Wh_Log(L"Deleted Game Controllers icon file: %s", g_joyIconFilePath.c_str());
         g_joyIconFilePath.clear();
+    }
+    if (!g_offlineFilesIconFilePath.empty()) {
+        DeleteFileW(g_offlineFilesIconFilePath.c_str());
+        Wh_Log(L"Deleted Offline Files icon file: %s", g_offlineFilesIconFilePath.c_str());
+        g_offlineFilesIconFilePath.clear();
     }
 }
 

@@ -3,9 +3,10 @@ import * as fs from 'fs';
 import * as https from 'https';
 import * as path from 'path';
 import ModSourceUtils from './modSourceUtils.js';
+import { ExternalModListing, getExternalModListings } from './externalCatalog.js';
 import { Feed } from 'feed';
 import { OutgoingHttpHeaders } from 'http';
-import showdown from 'showdown';
+import MarkdownIt from 'markdown-it';
 
 // Author name variations of the same github account. The first item of each
 // pair is the canonical name.
@@ -15,15 +16,22 @@ const allowedAuthorNamePairs = [
     ['Isabella Lulamoon (kawapure)', 'kawapure'],
 ];
 
-// Github accounts of the same author, e.g. after a rename, where old mod
-// versions still refer to the old account. The first item of each pair is the
-// current account.
-const allowedAuthorGithubPairs = [
-    ['https://github.com/meteoni', 'https://github.com/meteony'],
+// Renamed github accounts, where old mod versions still refer to the old
+// account. Only needed for renames that can't be detected by the account id,
+// e.g. if no id is on record for the old account. The first item of each pair
+// is the current account.
+const allowedAuthorGithubPairs: string[][] = [
 ];
 
 type ModAuthorData = {
     github: string;
+    // The numeric id of the github account, which, unlike the login, is never
+    // reused. Null if the account at the login isn't the author's. Kept from the
+    // last deploy once recorded.
+    githubId?: number | null;
+    // The author key of the account's newer login, if the account was renamed.
+    // Kept from the last deploy once recorded.
+    renamedTo?: string;
     author: string;
     homepages: string[],
     twitter?: string;
@@ -40,7 +48,8 @@ type FileChange = {
 };
 
 // A row of the update server's reviews/get_all.php: approved reviews only,
-// in ascending id. A reply is a review whose parentId names another.
+// in ascending id. A reply is a review whose parentId names another. Reviews
+// marked as issues are left out, and .github/review_issues.cjs posts them.
 type PublicReview = {
     id: number;
     modId: string;
@@ -106,6 +115,12 @@ class GitCache {
     }
 }
 
+class HttpError extends Error {
+    constructor(public statusCode: number | undefined, body: string) {
+        super('Request failed. status: ' + statusCode + ', body: ' + body);
+    }
+}
+
 // Inspired by https://gist.github.com/ktheory/df3440b01d4b9d3197180d5254d7fb65
 async function fetchJson(url: string, headers?: OutgoingHttpHeaders) {
     return new Promise<any>((resolve, reject) => {
@@ -119,7 +134,7 @@ async function fetchJson(url: string, headers?: OutgoingHttpHeaders) {
                     if (res.statusCode && res.statusCode >= 200 && res.statusCode <= 299) {
                         resolve(JSON.parse(body));
                     } else {
-                        reject('Request failed. status: ' + res.statusCode + ', body: ' + body);
+                        reject(new HttpError(res.statusCode, body));
                     }
                 });
             });
@@ -138,8 +153,22 @@ function JSONstringifyOrder(obj: any, space: number) {
     return JSON.stringify(obj, Array.from(allKeys).sort(), space);
 }
 
+// Puts arrays of plain numbers in formatted JSON on a single line. Can't match
+// inside strings, since JSON strings can't contain raw newlines.
+function JSONcompactNumberArrays(json: string) {
+    return json.replace(/\[\s*(-?[\d.eE+-]+(?:,\s*-?[\d.eE+-]+)*)\s*\]/g,
+        (_match, items: string) => '[' + items.split(/,\s*/).join(', ') + ']');
+}
+
 function gitExec(args: string[]) {
-    const result = child_process.spawnSync('git', args, { encoding: 'utf8' });
+    const result = child_process.spawnSync('git', args, {
+        encoding: 'utf8',
+        maxBuffer: 512 * 1024 * 1024,
+    });
+    if (result.error) {
+        throw new Error('git ' + args.join(' ') + ' failed: ' + result.error.message);
+    }
+
     if (result.status !== 0) {
         throw new Error('git ' + args.join(' ') + ' failed with status ' + result.status + ' and stderr ' + result.stderr);
     }
@@ -151,15 +180,14 @@ function gitExec(args: string[]) {
     return result.stdout;
 }
 
-function batchReadBlobs(refs: string[]): Map<string, string> {
-    if (refs.length === 0) {
-        return new Map();
-    }
-
+function batchReadBlobsChunk(refs: string[], map: Map<string, string>) {
     const result = child_process.spawnSync('git', ['cat-file', '--batch'], {
         input: refs.join('\n') + '\n',
         maxBuffer: 512 * 1024 * 1024,
     });
+    if (result.error) {
+        throw new Error('git cat-file --batch failed: ' + result.error.message);
+    }
 
     if (result.status !== 0) {
         throw new Error('git cat-file --batch failed with status ' + result.status +
@@ -167,7 +195,6 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
     }
 
     const output = result.stdout;
-    const map = new Map<string, string>();
     let offset = 0;
 
     for (let i = 0; i < refs.length; i++) {
@@ -186,6 +213,15 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
         const content = output.subarray(contentStart, contentStart + size).toString('utf8');
         map.set(refs[i], content);
         offset = contentStart + size + 1;
+    }
+}
+
+function batchReadBlobs(refs: string[]): Map<string, string> {
+    // Read in chunks, since the output for all refs can exceed maxBuffer.
+    const chunkSize = 200;
+    const map = new Map<string, string>();
+    for (let i = 0; i < refs.length; i += chunkSize) {
+        batchReadBlobsChunk(refs.slice(i, i + chunkSize), map);
     }
 
     return map;
@@ -348,6 +384,11 @@ function validateAndUpdateAuthorData(
     },
     modAuthorData: Record<string, ModAuthorData>
 ) {
+    if (!/^https:\/\/github\.com\/[A-Za-z0-9-]+$/.test(metadata.github)) {
+        throw new Error(`Mod ${modId} has an unexpected github URL '${metadata.github}' in commit ${commit}`);
+    }
+
+    // Github logins are ASCII and case-insensitive.
     const authorKey = metadata.github.toLowerCase();
     if (!modAuthorData[authorKey]) {
         modAuthorData[authorKey] = {
@@ -370,10 +411,6 @@ function validateAndUpdateAuthorData(
     }
 
     const inconsistencies: string[] = [];
-
-    if (metadata.github !== entry.github) {
-        inconsistencies.push(`github: expected '${entry.github}', got '${metadata.github}'`);
-    }
 
     if (metadata.author !== entry.author) {
         const matchedPair = allowedAuthorNamePairs.find(pair =>
@@ -461,7 +498,14 @@ function generateChangelogEntry(modId: string, commit: string, lastCommit: strin
     return { changelogEntry, commitTime };
 }
 
-function generateModData(modId: string, changelogPath: string, modDir: string, modAuthorData: Record<string, ModAuthorData>, cache: GitCache) {
+function generateModData(
+    modId: string,
+    changelogPath: string,
+    modDir: string,
+    modAuthorData: Record<string, ModAuthorData>,
+    authorFirstSubmission: Map<string, number>,
+    cache: GitCache
+) {
     if (!fs.existsSync(modDir)) {
         fs.mkdirSync(modDir);
     }
@@ -494,6 +538,13 @@ function generateModData(modId: string, changelogPath: string, modDir: string, m
             homepage: metadata.homepage,
             twitter: metadata.twitter,
         }, modAuthorData);
+
+        const authorKey = metadata.github.toLowerCase();
+        const submissionTime = cache.getCommitMeta(commit).timestamp * 1000;
+        const firstSubmission = authorFirstSubmission.get(authorKey);
+        if (firstSubmission === undefined || submissionTime < firstSubmission) {
+            authorFirstSubmission.set(authorKey, submissionTime);
+        }
 
         const prerelease = metadata.version.includes('-');
         if (prerelease && sawReleaseVersion) {
@@ -536,8 +587,128 @@ function generateModData(modId: string, changelogPath: string, modDir: string, m
     fs.writeFileSync(versionsPath, JSON.stringify(versions));
 }
 
+async function fetchGithubUser(login: string): Promise<{ id: number; createdAt: number } | null> {
+    try {
+        const user = await fetchJson(`https://api.github.com/users/${encodeURIComponent(login)}`, {
+            Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+        });
+        return { id: user.id, createdAt: Date.parse(user.created_at) };
+    } catch (e) {
+        if (e instanceof HttpError && e.statusCode === 404) {
+            return null;
+        }
+        throw e;
+    }
+}
+
+// Ids are looked up only for accounts with no id recorded in the last deploy,
+// so that a deleted account whose login was registered again by someone else
+// keeps the id of its original owner. A login with no account, or with an
+// account created after the first submission under it, is recorded as null.
+// A login of an account whose id is on record for another login is a rename,
+// and the other login, which no longer belongs to the author, is recorded as
+// renamed with a null id.
+async function assignGithubIds(
+    modAuthorData: Record<string, ModAuthorData>,
+    authorFirstSubmission: Map<string, number>
+) {
+    const lastDeployPath = process.env.WINDHAWK_MODS_LAST_DEPLOY_PATH;
+    if (!lastDeployPath) {
+        throw new Error('WINDHAWK_MODS_LAST_DEPLOY_PATH is not set');
+    }
+
+    const lastModAuthorDataPath = path.join(lastDeployPath, 'mod_author_data.json');
+    const lastModAuthorData: Record<string, ModAuthorData> = fs.existsSync(lastModAuthorDataPath)
+        ? JSON.parse(fs.readFileSync(lastModAuthorDataPath, 'utf8'))
+        : {};
+
+    for (const [authorKey, data] of Object.entries(modAuthorData)) {
+        const lastData = lastModAuthorData[authorKey];
+        if (lastData?.githubId !== undefined) {
+            data.githubId = lastData.githubId;
+        }
+        if (lastData?.renamedTo !== undefined) {
+            data.renamedTo = lastData.renamedTo;
+        }
+    }
+
+    for (const [currentKey, ...renamedKeys] of allowedAuthorGithubPairs) {
+        for (const renamedKey of renamedKeys) {
+            const data = modAuthorData[renamedKey];
+            if (data) {
+                data.githubId = null;
+                data.renamedTo = currentKey;
+            }
+        }
+    }
+
+    const authorKeyByGithubId = new Map<number, string>();
+    for (const [authorKey, data] of Object.entries(modAuthorData)) {
+        if (data.githubId !== undefined && data.githubId !== null) {
+            authorKeyByGithubId.set(data.githubId, authorKey);
+        }
+    }
+
+    for (const [authorKey, data] of Object.entries(modAuthorData)) {
+        if (data.githubId !== undefined) {
+            continue;
+        }
+
+        const match = data.github.match(/^https:\/\/github\.com\/([A-Za-z0-9-]+)$/);
+        if (!match) {
+            throw new Error(`Unexpected github URL '${data.github}'`);
+        }
+
+        const user = await fetchGithubUser(match[1]);
+        if (user === null) {
+            console.warn(`Github account ${data.github} doesn't exist, recording a null id`);
+            data.githubId = null;
+            continue;
+        }
+
+        const firstSubmission = authorFirstSubmission.get(authorKey);
+        if (firstSubmission === undefined) {
+            throw new Error(`No submissions found for ${data.github}`);
+        }
+
+        if (!(user.createdAt < firstSubmission)) {
+            console.warn(
+                `Github account ${data.github} (id ${user.id}) was created at` +
+                ` ${new Date(user.createdAt).toISOString()}, after its first submission at` +
+                ` ${new Date(firstSubmission).toISOString()}, recording a null id`);
+            data.githubId = null;
+            continue;
+        }
+
+        const renamedKey = authorKeyByGithubId.get(user.id);
+        if (renamedKey !== undefined) {
+            console.log(`Github account ${modAuthorData[renamedKey].github} (id ${user.id}) was renamed to ${data.github}`);
+            modAuthorData[renamedKey].githubId = null;
+            modAuthorData[renamedKey].renamedTo = authorKey;
+        }
+
+        console.log(`Recording github id ${user.id} for ${data.github}`);
+        data.githubId = user.id;
+    }
+}
+
+// The author key of the latest login of the account, following its renames.
+function latestAuthorKey(modAuthorData: Record<string, ModAuthorData>, authorKey: string) {
+    const visited = new Set<string>();
+    while (!visited.has(authorKey)) {
+        visited.add(authorKey);
+        const renamedTo = modAuthorData[authorKey]?.renamedTo;
+        if (renamedTo === undefined) {
+            break;
+        }
+        authorKey = renamedTo;
+    }
+    return authorKey;
+}
+
 function validateModAuthorData(modAuthorData: Record<string, ModAuthorData>) {
     const seenGithub = new Map<string, string>();
+    const seenGithubId = new Map<number, string>();
     const seenAuthor = new Map<string, string>();
     const seenHomepage = new Map<string, string>();
     const seenTwitter = new Map<string, string>();
@@ -549,16 +720,19 @@ function validateModAuthorData(modAuthorData: Record<string, ModAuthorData>) {
         }
         seenGithub.set(githubLower, authorKey);
 
+        if (data.githubId !== undefined && data.githubId !== null) {
+            const seenGithubIdKey = seenGithubId.get(data.githubId);
+            if (seenGithubIdKey !== undefined) {
+                throw new Error(`Duplicate github id ${data.githubId} found for authors '${authorKey}' and '${seenGithubIdKey}'`);
+            }
+            seenGithubId.set(data.githubId, authorKey);
+        }
+
         const authorLower = data.author.toLowerCase();
         const seenAuthorKey = seenAuthor.get(authorLower);
-        if (seenAuthorKey !== undefined && seenAuthorKey !== authorKey) {
-            const allowed = allowedAuthorGithubPairs.some(pair =>
-                pair.includes(authorKey) && pair.includes(seenAuthorKey)
-            );
-
-            if (!allowed) {
-                throw new Error(`Duplicate author name '${data.author}' found for authors '${authorKey}' and '${seenAuthorKey}'`);
-            }
+        if (seenAuthorKey !== undefined && seenAuthorKey !== authorKey &&
+            latestAuthorKey(modAuthorData, authorKey) !== latestAuthorKey(modAuthorData, seenAuthorKey)) {
+            throw new Error(`Duplicate author name '${data.author}' found for authors '${authorKey}' and '${seenAuthorKey}'`);
         }
         seenAuthor.set(authorLower, authorKey);
 
@@ -580,13 +754,14 @@ function validateModAuthorData(modAuthorData: Record<string, ModAuthorData>) {
     }
 }
 
-function generateModsData(cache: GitCache) {
+async function generateModsData(cache: GitCache) {
     const changelogDir = 'changelogs';
     if (!fs.existsSync(changelogDir)) {
         fs.mkdirSync(changelogDir);
     }
 
     const modAuthorData: Record<string, ModAuthorData> = {};
+    const authorFirstSubmission = new Map<string, number>();
 
     const modsSourceDir = fs.opendirSync('mods');
     try {
@@ -596,12 +771,14 @@ function generateModsData(cache: GitCache) {
                 const modId = modsSourceDirEntry.name.slice(0, -'.wh.cpp'.length);
                 const changelogPath = path.join(changelogDir, `${modId}.md`);
                 const modDir = path.join('mods', modId);
-                generateModData(modId, changelogPath, modDir, modAuthorData, cache);
+                generateModData(modId, changelogPath, modDir, modAuthorData, authorFirstSubmission, cache);
             }
         }
     } finally {
         modsSourceDir.closeSync();
     }
+
+    await assignGithubIds(modAuthorData, authorFirstSubmission);
 
     validateModAuthorData(modAuthorData);
 
@@ -682,6 +859,7 @@ function enrichCatalog(
                 published: modTimes[id].published,
                 updated: modTimes[id].updated,
                 defaultSorting: 0,
+                trendingSorting: 0,
                 rating: 0,
                 users: 0,
                 ratingUsers: 0,
@@ -702,6 +880,89 @@ function enrichCatalog(
         app,
         mods,
     };
+}
+
+// The app's and each mod's latest version, in the update server's
+// versions.json format. A bare version string can't carry a nuked flag, so a
+// flagged mod's entry takes the catalog's shape.
+function buildVersions(catalog: ReturnType<typeof enrichCatalog>) {
+    const mods: Record<string, any> = {};
+    for (const [id, mod] of Object.entries(catalog.mods)) {
+        const version = mod.metadata.version;
+        const nuked = mod.details.nuked;
+        mods[id] = nuked == null ? version : {
+            metadata: { version },
+            details: { nuked },
+        };
+    }
+
+    return {
+        app: catalog.app,
+        mods,
+    };
+}
+
+function buildExternalCatalog(
+    listings: ExternalModListing[],
+    language: string,
+    enrichment: any,
+    modSourceUtils: ModSourceUtils,
+) {
+    const mods: Record<string, any> = {};
+    for (const listing of listings) {
+        const { id: idFromMetadata, ...rest } = modSourceUtils.extractMetadata(listing.source, language);
+        if (listing.id !== idFromMetadata) {
+            throw new Error(`Expected ${listing.id} === ${idFromMetadata}`);
+        }
+
+        mods[listing.id] = {
+            metadata: rest,
+            details: {
+                published: listing.published,
+                updated: listing.updated,
+                defaultSorting: 0,
+                trendingSorting: 0,
+                rating: 0,
+                users: 0,
+                ratingUsers: 0,
+                ratingBreakdown: [0, 0, 0, 0, 0],
+                // Keyed by the id the app installs it under.
+                ...enrichment.mods[`external@${listing.id}`]?.details,
+            },
+            source: {
+                url: listing.sourceUrl,
+                sha256: listing.sha256,
+            },
+            pullRequest: listing.pullRequestUrl,
+        };
+    }
+
+    return {
+        mods,
+    };
+}
+
+// Keeps the original (English) name and description for searching, copying
+// each field only if the translation changed it.
+function addMetadataEnglish(mods: Record<string, any>, englishMods: Record<string, any>) {
+    for (const [modId, mod] of Object.entries(mods)) {
+        const englishMod = englishMods[modId];
+        if (!englishMod) {
+            continue;
+        }
+        const metadata = mod.metadata;
+        const englishMetadata = englishMod.metadata;
+        const englishPartial: { name?: string; description?: string } = {};
+        if (metadata.name !== englishMetadata.name) {
+            englishPartial.name = englishMetadata.name;
+        }
+        if (metadata.description !== englishMetadata.description) {
+            englishPartial.description = englishMetadata.description;
+        }
+        if (Object.keys(englishPartial).length > 0) {
+            mod.metadataEnglish = englishPartial;
+        }
+    }
 }
 
 async function generateModCatalogs(cache: GitCache) {
@@ -731,11 +992,29 @@ async function generateModCatalogs(cache: GitCache) {
     writeModReviews(reviewsByMod);
 
     const englishCatalogEnriched = enrichCatalog(englishCatalog, enrichment, reviewsByMod, modTimes, cache);
-    fs.writeFileSync('catalog.json', JSONstringifyOrder(englishCatalogEnriched, 2));
+    fs.writeFileSync('catalog.json', JSONcompactNumberArrays(JSONstringifyOrder(englishCatalogEnriched, 2)));
+    fs.writeFileSync('versions.json', JSONstringifyOrder(buildVersions(englishCatalogEnriched), 2));
+
+    // The external catalog is written even when it lists nothing, since the
+    // app reads a missing document as a failure.
+    const { listings: externalListings, notices: externalNotices } =
+        await getExternalModListings(new Set(Object.keys(englishCatalog)));
+    const englishExternalCatalog = buildExternalCatalog(externalListings, 'en-US', enrichment, modSourceUtils);
+    fs.writeFileSync('catalog_external.json', JSONcompactNumberArrays(JSONstringifyOrder(englishExternalCatalog, 2)));
+
+    // Posted by the deploy workflow once the catalog is deployed.
+    if (externalNotices.length > 0 && process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `external-catalog-notices=${JSON.stringify(externalNotices)}\n`);
+    }
 
     const catalogsDir = 'catalogs';
     if (!fs.existsSync(catalogsDir)) {
         fs.mkdirSync(catalogsDir);
+    }
+
+    const externalCatalogsDir = 'catalog_external';
+    if (!fs.existsSync(externalCatalogsDir)) {
+        fs.mkdirSync(externalCatalogsDir);
     }
 
     for (const translateFile of translateFiles) {
@@ -747,29 +1026,12 @@ async function generateModCatalogs(cache: GitCache) {
         const language = translateFileName.slice(0, -'.yml'.length);
         const catalog = modSourceUtils.getMetadataOfMods(language);
         const catalogEnriched = enrichCatalog(catalog, enrichment, reviewsByMod, modTimes, cache);
+        addMetadataEnglish(catalogEnriched.mods, englishCatalogEnriched.mods);
+        fs.writeFileSync(path.join(catalogsDir, `${language}.json`), JSONcompactNumberArrays(JSONstringifyOrder(catalogEnriched, 2)));
 
-        // Keep the original (English) name and description for searching,
-        // copying each field only if the translation changed it.
-        for (const [modId, mod] of Object.entries(catalogEnriched.mods)) {
-            const englishMod = englishCatalogEnriched.mods[modId];
-            if (!englishMod) {
-                continue;
-            }
-            const metadata = mod.metadata;
-            const englishMetadata = englishMod.metadata;
-            const englishPartial: { name?: string; description?: string } = {};
-            if (metadata.name !== englishMetadata.name) {
-                englishPartial.name = englishMetadata.name;
-            }
-            if (metadata.description !== englishMetadata.description) {
-                englishPartial.description = englishMetadata.description;
-            }
-            if (Object.keys(englishPartial).length > 0) {
-                mod.metadataEnglish = englishPartial;
-            }
-        }
-
-        fs.writeFileSync(path.join(catalogsDir, `${language}.json`), JSONstringifyOrder(catalogEnriched, 2));
+        const externalCatalog = buildExternalCatalog(externalListings, language, enrichment, modSourceUtils);
+        addMetadataEnglish(externalCatalog.mods, englishExternalCatalog.mods);
+        fs.writeFileSync(path.join(externalCatalogsDir, `${language}.json`), JSONcompactNumberArrays(JSONstringifyOrder(externalCatalog, 2)));
     }
 }
 
@@ -875,22 +1137,16 @@ function generateRssFeed(feedType: 'updates' | 'releases', cache: GitCache) {
         updated: feedItems[0].date,
     });
 
-    const showdownConverter = new showdown.Converter();
-
-    const markdownToHtml = (markdown: string) => {
-        // Showdown doesn't support trailing backslashes as newlines. Use double
-        // spaces instead. https://github.com/showdownjs/showdown/issues/394
-        markdown = markdown.replace(/\\\n/g, '  \n');
-
-        return showdownConverter.makeHtml(markdown);
-    }
+    // Feed content is written by mod authors, so raw HTML is escaped rather than
+    // passed on to feed readers.
+    const markdown = new MarkdownIt({ html: false });
 
     for (const feedItem of feedItems) {
         feed.addItem({
             title: feedItem.title,
             id: feedItem.url + '#' + feedItem.commit,
             link: feedItem.url,
-            content: markdownToHtml(feedItem.content),
+            content: markdown.render(feedItem.content),
             date: feedItem.date,
             author: [feedItem.author],
         });
@@ -902,7 +1158,7 @@ function generateRssFeed(feedType: 'updates' | 'releases', cache: GitCache) {
 async function main() {
     const cache = buildGitCache();
 
-    generateModsData(cache);
+    await generateModsData(cache);
 
     await generateModCatalogs(cache);
 

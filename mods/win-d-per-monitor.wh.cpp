@@ -3,7 +3,7 @@
 // @name            Win+D per monitor(show desktop)
 // @description     Press Win+D to only manage the windows on the monitor where the mouse is located.
 // @description:zh-CN   按下Win+D时 只最小化/还原鼠标所在显示器的窗口
-// @version         1.5.260416
+// @version         1.6.261223
 // @author          easyatm
 // @github          https://github.com/easyatm
 // @include         explorer.exe
@@ -46,6 +46,10 @@ where the mouse cursor is located.
 按下win+d时,只最小化/还原鼠标所在监视器上的窗口
 
 ## Changelog
+
+### 2026-12-23 (v1.6.261223)
+- Preserve each window's always-on-top state when restoring windows so ordinary windows no longer get pinned above the auto-hidden taskbar
+- 还原窗口时保留原有置顶状态，避免普通窗口意外置顶后遮挡自动隐藏的任务栏
 
 ### 2026-04-16 (v1.5.260416)
 - Fixed repeated invocation of touchpad gesture by adding debounce logic to ignore redundant calls
@@ -162,12 +166,15 @@ class WindShowDesktop
 
         auto hForeWnd = GetForegroundWindow();
         auto dwCurId = GetCurrentThreadId();
-        auto dwForeId = GetWindowThreadProcessId(hForeWnd, nullptr);
-        AttachThreadInput(dwCurId, dwForeId, TRUE);
-        SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
-        SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+        auto dwForeId = hForeWnd ? GetWindowThreadProcessId(hForeWnd, nullptr) : 0;
+        const bool attached = dwForeId != 0 && dwForeId != dwCurId &&
+                              AttachThreadInput(dwCurId, dwForeId, TRUE);
+
+        BringWindowToTop(hWnd);
         SetForegroundWindow(hWnd);
-        AttachThreadInput(dwCurId, dwForeId, FALSE);
+
+        if (attached)
+            AttachThreadInput(dwCurId, dwForeId, FALSE);
     }
 
     // 获取桌面窗口句柄
@@ -465,8 +472,7 @@ public:
                     hLastWnd = rc.wnd;
                 }
 
-                SetWindowPos(rc.wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
-                SetWindowPos(rc.wnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+                SetWindowPos(rc.wnd, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
             }
 
             listWnd.clear();

@@ -2,7 +2,7 @@
 // @id              premiere-pro-theme
 // @name            Premiere Pro Theme
 // @description     Recolors the Adobe Premiere Pro interface — panels, timeline, monitors, window frame and menu bar — with a choice of very dark palettes.
-// @version         1.0.0
+// @version         1.2.0
 // @author          Threshold Editor
 // @license         MIT
 // @include         Adobe Premiere Pro.exe
@@ -165,7 +165,8 @@ one field each:
 | **Highlight**          | optional | the hue Premiere's blue takes; the blue stays when left empty |
 | **Monitor background** | optional | the band around the picture; the panel tone when left empty   |
 
-Colors are `#RRGGBB`. The group starts as Onyx, with **Highlight** and
+Colors are `#RRGGBB`, or `#RRGGBBAA` from a picker that writes an alpha,
+which is ignored. The group starts as Onyx, with **Highlight** and
 **Monitor background** empty. A required field left empty or misspelled falls
 back to Onyx's color, named in the log, so the interface never ends up half
 themed.
@@ -242,8 +243,9 @@ Each layer has its own switch in the settings:
   own modules.
 - **UXP panels** — the Text panel, Import, Export, Quick Export, Progress,
   Preset Manager and the Home screen, which Premiere draws from stylesheets and
-  design tokens of their own. Off by default, because those panels only follow
-  it across a restart.
+  design tokens of their own, including the newer copy of the Home screen
+  that Creative Cloud installs under Common Files. Off by default, because
+  those panels only follow it across a restart.
 - **Palette highlight** — Premiere's blue, on the palettes that carry a
   highlight.
 
@@ -301,6 +303,14 @@ by `DisplaySurface.dll`. The mod recognizes those draws by the module they
 come from and by the color they carry, and gives them the theme's **Monitor
 background**, or its panel tone when that is left empty.
 
+From Premiere 26.3 on there is no `DisplaySurface.dll`: that renderer is linked
+into `Adobe Premiere Pro.exe`, and the mod finds it there by name instead. What
+it cannot do on such a build is tell those draws from Premiere's other GPU work
+by where they come from, so the band is recognized by its shape and its color
+alone — and the layer only comes on once the interface is up, never while
+Premiere is starting, which is not survivable. If anything but the surround
+changes color, **Monitor band** is the switch to turn off.
+
 What shows behind the picture is black, and stays black in every palette: it
 is what a clip with an alpha channel is composited onto and what the monitor
 shows over a gap in the timeline, which is why a transparent PNG still sits on
@@ -325,14 +335,25 @@ until Premiere is restarted or the mod is disabled. That only matters if you
 are chasing a conflict with a GPU overlay or a capture tool — for that, turn
 the switch off and restart Premiere, or disable the mod.
 
-Two things about it are worth knowing. It answers to **Strength** but not to
-the **brightness ceiling**: the band is recognized by its own shape, and takes
-the **Monitor background** color directly rather than a stop on the ramp. And
-it leaves a monitor smaller than 400x300 alone, so a Source or Program panel
-squeezed very narrow keeps Premiere's own gray while the other one is themed.
+It answers to **Strength** but not to the **brightness ceiling**: the band is
+recognized by its own shape, and takes the **Monitor background** color
+directly rather than a stop on the ramp.
 
 The black *inside* the sequence frame is the rendered picture, not chrome, and
 stays black in every palette.
+
+**The dropdown menus are dark, not palette-colored.** The menu bar itself is
+painted here, item by item; the menus that drop out of it, and the right-click
+menus, are drawn by Windows with the dark menu theme this mod switches on.
+Measured on Windows 11 build 26200: the theme those menus draw with never
+passes through any of the four entry points the mod watches, and their items
+arrive as a theme part it does not paint. So on that build the switch buys
+them dark rather than the palette.
+
+**A menu taller than the screen** grows a small scroll button at each end.
+Windows paints those outside the theme system altogether — no draw the mod can
+see covers that rectangle — so they keep the light system color while the menu
+around them is dark.
 
 ## Compatibility
 
@@ -348,11 +369,67 @@ builds:
 
 The four missing on 2023 do not exist there under any name, and their surfaces
 fall back to the Spectrum family, which both have. The window frame, the menu
-bar, the native dialogs and the band around the picture do not depend on the
-Premiere version: the band is recognized by the module that draws it and the
-shape of the work, not by an address inside it. Native dark
+bar and the native dialogs do not depend on the Premiere version at all, and
+neither does the band around the picture depend on an address inside anyone's
+code: it is recognized by where the draw comes from and the shape of the work. Native dark
 mode needs Windows 10 build 17763 or newer; below that the mod still themes the
 interface and paints the menus itself.
+
+**What the interface layer needs.** Those functions live in the module Premiere
+has shipped as `dvaui.dll`, and the mod hooks them there — or, if a build
+renames that module or folds it into another, in whichever module still
+exports most of them.
+
+**Premiere 2026.3 and later ship no such module.** The whole toolkit is linked
+into `Adobe Premiere Pro.exe`, which exports none of it, so there is no name
+left to look up. The mod then takes every entry point the executable's own RTTI
+still names — the ones that are virtual: the theme's `GetColor`, the Direct2D
+brush factory that most solid fills pass through, and the swatch draws that
+keep a color swatch out of it.
+
+That is less than a build with the module gives, and more than it sounds.
+Three of the twenty-six color functions are virtual, and the Spectrum gray
+ramp that paints most of the interface passes through one of them on its way
+out, so what the other twenty-three return is converted anyway. What keeps
+Premiere's own gray is whatever only a free function ever touches.
+
+Turn on **Mod logs** in Windhawk's Advanced tab to see which of the two a
+session got. On a build with the module it logs `dvaui: 31 hooks active`; on
+one without, that the toolkit is linked into the executable, and how many entry
+points it found in it. A build that offers neither cannot be themed that way,
+and the mod says the interface layer is not installed rather than looking like
+it worked — the window frame, the menu bar and the native dialogs still follow
+the palette there, and the panels keep Premiere's own colors.
+
+**Premiere 26.5 grew two of the tables that path reads.** Each entry point is
+pinned to the length of the vtable it was measured in, so a table that grows is
+refused rather than guessed at — and losing the rectangle fill that way is what
+left the panels at the stock `#1D1D1D`, because they fill from color constants
+that never pass through the theme. The Direct2D surface went from 46 slots to
+48, and `UI_Swatch` from 139 to 142 with its draw moving from slot 29 to 30.
+Both layouts of each are accepted now. A length on neither list never has its
+slot guessed: the entry point is searched for by its body, as described below,
+or left alone, and the log says which.
+
+**Premiere 27.0 (2027) grew them again**, the Direct2D supplier among them (29
+to 34 slots). That one gates the whole interface layer, so on 27.0 the earlier
+layouts hooked nothing at all. The pen and brush stay at slots 9 and 10 and the
+rectangle fill at 7 of 50; `UI_Swatch`, `V7SwatchSkin` and both popup skins
+each moved their draw one slot. Every 27.0 slot has been checked by name
+against the `dvaui.dll` After Effects 2027 ships, which is the same release
+with its exports; `Theme` and `ThemeClient` did not change.
+
+**A length nobody measured is no longer the end of it.** When a table has a
+length that is on no list, the mod looks for each entry point by its body
+instead — its size, the registers it saves, which slots of other objects it
+calls through — and hooks it only when one slot is a clear match, the next best
+is well behind, and the slot is no further from its last measured place than
+the table grew or shrank. The pen and the brush are found by the size of what they
+allocate. Across the 26.3 → 27.0 gap this finds the color getters, the
+rectangle fill and both popup swatches in their new slots; `UI_Swatch` and
+`V7SwatchSkin` look too much like their neighbors and stay tied to measured
+lengths, so on an unmeasured build their color swatches may follow the palette.
+Every search says in the log what it found and how well it matched.
 
 ## Questions, bugs and palettes
 
@@ -430,9 +507,9 @@ This mod is MIT as well.
       empty, the panel tone is used, which is what Premiere itself does.
   $name: Custom theme
   $description: >-
-    Used when the palette is Custom. It starts as Onyx. Colors are #RRGGBB; the
-    six required fields fall back to Onyx's one at a time when left empty or
-    unreadable, which the log names. Themes are shared through this tab's text
+    Used when the palette is Custom. It starts as Onyx. Colors are #RRGGBB, or
+    #RRGGBBAA with the alpha ignored; the six required fields fall back to
+    Onyx's one at a time when left empty or unreadable, which the log names. Themes are shared through this tab's text
     mode: the log writes the one in force as a line to paste into it.
 - strength: 100
   $name: Strength
@@ -470,7 +547,10 @@ This mod is MIT as well.
   $description: Immersive dark mode, title bar, border and native dialogs.
 - menuHook: true
   $name: Menu bar and menus
-  $description: Paints the File/Edit/Clip bar and the dropdown menus in the palette, instead of white or the Windows default gray.
+  $description: >-
+    Paints the File/Edit/Clip bar in the palette, and turns the menus that drop
+    out of it dark instead of white. On Windows 11 those menus take Windows'
+    own dark menu style rather than the palette; the readme says why.
 - gdiHook: true
   $name: GDI surfaces
   $description: Darkens GDI brushes, pens and text backgrounds created by Premiere's own modules.
@@ -696,6 +776,27 @@ static size_t FibonacciIndex(uint64_t value) {
                                (64 - std::countr_zero(Slots)));
 }
 
+/*
+    Puts the thread's last error back when a hook is done.
+
+    A call that succeeded leaves the last error alone, and some callers clear
+    it first and read it after to tell whether anything went wrong. What a hook
+    looks up on its own account afterwards must not answer for them: asking for
+    a dvaui.dll that a 26.3 does not have left ERROR_MOD_NOT_FOUND behind every
+    successful LoadLibrary in the process.
+*/
+class KeepLastError {
+   public:
+    KeepLastError() : m_error(GetLastError()) {}
+    ~KeepLastError() { SetLastError(m_error); }
+
+    KeepLastError(const KeepLastError&) = delete;
+    KeepLastError& operator=(const KeepLastError&) = delete;
+
+   private:
+    DWORD m_error;
+};
+
 // True for the first caller only, whichever thread it is on.
 static bool Claim(volatile LONG* flag) {
     return InterlockedCompareExchange(flag, TRUE, FALSE) == FALSE;
@@ -844,6 +945,10 @@ static void DropModuleRange(uintptr_t begin) {
     hook on a D3D12 path ever has to take the loader lock, and the range is
     cleared the moment the module unloads rather than pointing at whatever is
     mapped there next.
+
+    From Premiere 26.3 on there is no such module, and this holds the
+    executable instead — but not before Premiere's interface is up; see
+    g_staticDisplaySurfaceEnd just below, which is where that waits.
 */
 std::atomic<uintptr_t> g_displaySurfaceBegin{0};
 std::atomic<uintptr_t> g_displaySurfaceEnd{0};
@@ -879,6 +984,60 @@ static bool IsDisplaySurfaceCall(void* returnAddress) {
     auto p = reinterpret_cast<uintptr_t>(returnAddress);
 
     return p >= g_displaySurfaceBegin.load(std::memory_order_relaxed) && p < end;
+}
+
+/*
+    Where that renderer is on a Premiere that ships no module for it: the
+    executable, which ProbeStaticDisplaySurface finds by name at init and
+    leaves here instead of publishing above.
+
+    It is held back because publishing it is what turns the band layer on, and
+    at init nothing about Premiere's graphics has happened yet. Two things go
+    wrong when the range is set there, and both were seen:
+    InstallMonitorBandFromProbe reads it as proof that Premiere has made its
+    device — true of a module that renders monitors, vacuous of the executable,
+    which is always mapped — and builds a device of its own before Premiere has
+    settled which runtime it uses; and the layer's hooks go live over
+    Premiere's own startup rendering, which they have no business in. Either
+    takes the process down: heap corruption inside ntdll, with no window ever
+    shown.
+
+    So it is published once Premiere's interface is up, which is the state the
+    module test really stood for and the only state this layer is known to work
+    in on such a build — switched on under a running Premiere, the band
+    recolors and nothing else does. A framed window is how the mod tells that
+    apart everywhere else; see HasFramedWindow.
+*/
+std::atomic<uintptr_t> g_staticDisplaySurfaceBegin{0};
+std::atomic<uintptr_t> g_staticDisplaySurfaceEnd{0};
+volatile LONG g_staticDisplaySurfacePublished = FALSE;
+
+/*
+    Premiere is up, so the executable may stand in for the module now.
+
+    Two callers decide that, one for each way the mod arrives.
+    NoteWindowForStaticDisplaySurface is the startup half, and carries the
+    conditions; Wh_ModAfterInit is the other, where a Premiere the mod was
+    switched on under is already up by definition.
+
+    On a build that has the module the candidate is never filled in, so this
+    is one atomic load and nothing else, forever.
+*/
+static void PublishStaticDisplaySurface() {
+    uintptr_t end = g_staticDisplaySurfaceEnd.load(std::memory_order_acquire);
+
+    if (!end || !Claim(&g_staticDisplaySurfacePublished)) {
+        return;
+    }
+
+    SetDisplaySurfaceRange(
+        g_staticDisplaySurfaceBegin.load(std::memory_order_relaxed), end);
+
+    Wh_Log(L"this Premiere has no DisplaySurface.dll: the renderer that draws "
+           L"the monitors is linked into the executable, whose image stands in "
+           L"for it now that the interface is up. The band is told apart by "
+           L"the shape of the draw alone there, so turn \"Monitor band\" off if "
+           L"anything but the surround changes color.");
 }
 
 /*
@@ -1076,6 +1235,66 @@ static void NoteDisplaySurface() {
     }
 }
 
+/*
+    The modules mapped right now. False when the process cannot be enumerated,
+    with `error` the reason: zero when the API itself is missing,
+    ERROR_OUTOFMEMORY when the list cannot be held, and otherwise whatever the
+    call set.
+
+    This is the one allocation on the mod's startup path, and the one place it
+    could throw back into Windhawk, so bad_alloc is answered here.
+*/
+static bool EnumerateProcessModules(std::vector<HMODULE>* modules, DWORD* error) {
+    *error = 0;
+    modules->clear();
+
+    HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
+
+    auto enumModules =
+        kernel32 ? reinterpret_cast<EnumProcessModules_t>(
+                       GetProcAddress(kernel32, "K32EnumProcessModules"))
+                 : nullptr;
+
+    if (!enumModules) {
+        return false;
+    }
+
+    HANDLE process = GetCurrentProcess();
+    DWORD needed = 0;
+    DWORD bytes = 0;
+
+    try {
+        modules->resize(1024);
+
+        // Modules can load between two calls, so a retry may still come up short.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            bytes = static_cast<DWORD>(modules->size() * sizeof(HMODULE));
+
+            if (!enumModules(process, modules->data(), bytes, &needed)) {
+                *error = GetLastError();
+                modules->clear();
+                return false;
+            }
+
+            if (needed <= bytes) {
+                break;
+            }
+
+            if (attempt < 2) {
+                modules->resize(needed / sizeof(HMODULE) + 64);
+            }
+        }
+
+        modules->resize(std::min(needed, bytes) / sizeof(HMODULE));
+    } catch (const std::bad_alloc&) {
+        *error = ERROR_OUTOFMEMORY;
+        modules->clear();
+        return false;
+    }
+
+    return true;
+}
+
 static void SnapshotAdobeModules() {
     /*
         These are recorded first, whatever the enumeration below manages. It
@@ -1088,70 +1307,30 @@ static void SnapshotAdobeModules() {
 
     HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
 
-    auto enumModules =
-        kernel32 ? reinterpret_cast<EnumProcessModules_t>(
-                       GetProcAddress(kernel32, "K32EnumProcessModules"))
-                 : nullptr;
-
     auto moduleInformation =
         kernel32 ? reinterpret_cast<GetModuleInformation_t>(
                        GetProcAddress(kernel32, "K32GetModuleInformation"))
                  : nullptr;
 
-    if (!enumModules || !moduleInformation) {
-        Wh_Log(L"cannot enumerate modules; besides the executable, dvaui, "
+    std::vector<HMODULE> modules;
+    DWORD error = 0;
+
+    /*
+        Short of memory, or with no way to ask, the modules noted above are all
+        the mod knows about — the same degradation either way.
+    */
+    if (!moduleInformation || !EnumerateProcessModules(&modules, &error)) {
+        Wh_Log(L"cannot enumerate modules (%u); besides the executable, dvaui, "
                L"dvacore and UIFramework, only dva modules loaded from now on "
-               L"will be recognized as Adobe UI");
+               L"will be recognized as Adobe UI",
+               error);
         return;
     }
 
     HANDLE process = GetCurrentProcess();
     HMODULE executable = GetModuleHandleW(nullptr);
 
-    std::vector<HMODULE> modules;
-    DWORD needed = 0;
-    DWORD bytes = 0;
-
-    /*
-        The one allocation on the mod's startup path, and the one place it
-        could throw back into Windhawk. Short of memory, the four modules
-        noted above are all the mod knows about — the same degradation as an
-        enumeration that fails outright.
-    */
-    try {
-        modules.resize(1024);
-
-        // Modules can load between two calls, so a retry may still come up short.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            bytes = static_cast<DWORD>(modules.size() * sizeof(HMODULE));
-
-            if (!enumModules(process, modules.data(), bytes, &needed)) {
-                Wh_Log(L"module enumeration failed (%u); besides the executable, "
-                       L"dvaui, dvacore and UIFramework, only dva modules loaded "
-                       L"from now on will be recognized as Adobe UI",
-                       GetLastError());
-                return;
-            }
-
-            if (needed <= bytes) {
-                break;
-            }
-
-            if (attempt < 2) {
-                modules.resize(needed / sizeof(HMODULE) + 64);
-            }
-        }
-    } catch (const std::bad_alloc&) {
-        Wh_Log(L"not enough memory to enumerate modules; besides the "
-               L"executable, dvaui, dvacore and UIFramework, only dva modules "
-               L"loaded from now on will be recognized as Adobe UI");
-        return;
-    }
-
-    size_t count = std::min(needed, bytes) / sizeof(HMODULE);
-
-    for (size_t i = 0; i < count; i++) {
-        HMODULE module = modules[i];
+    for (HMODULE module : modules) {
         bool adobe = module == executable;
 
         if (!adobe) {
@@ -1671,7 +1850,25 @@ static const DvaColorRGBA* ConvertColorRef(const DvaColorRGBA* original) {
     // Read before the settings are, so a change in between is caught as stale.
     LONG generation = g_generation;
 
-    if (!original || !CurrentSettings().dvauiHook || IsOurSlot(original)) {
+    /*
+        A slot found by RTTI need not be the method it was measured to be: the
+        length test catches a virtual added or removed, not one replaced at the
+        same count. What another method returns is a bool, an int or an
+        HRESULT, and reading sixteen bytes from it would fault inside Premiere
+        — the one failure this design is otherwise careful never to produce.
+
+        A color is a pointer into Premiere's own data, so anything in the first
+        page or misaligned for a float is not one and goes back untouched. That
+        covers null as well. Two instructions on the path that found its
+        function by name, where the value is always a color.
+    */
+    auto address = reinterpret_cast<uintptr_t>(original);
+
+    if (address < 0x10000 || (address & (alignof(DvaColorRGBA) - 1)) != 0) {
+        return original;
+    }
+
+    if (!CurrentSettings().dvauiHook || IsOurSlot(original)) {
         return original;
     }
 
@@ -1931,14 +2128,12 @@ struct HookCount {
     int missing = 0;
 };
 
-static void InstallHook(HMODULE module, const HookSpec& spec, HookCount* count) {
-    FARPROC proc = GetProcAddress(module, spec.mangled);
+static void InstallHookAt(void* proc, const HookSpec& spec, HookCount* count) {
     bool installed = false;
 
     if (!proc) {
         Wh_Log(L"absent in this version: %s", spec.label);
-    } else if (!Wh_SetFunctionHook(reinterpret_cast<void*>(proc), spec.hook,
-                                   spec.original)) {
+    } else if (!Wh_SetFunctionHook(proc, spec.hook, spec.original)) {
         Wh_Log(L"failed to hook %s", spec.label);
     } else {
         installed = true;
@@ -1949,6 +2144,11 @@ static void InstallHook(HMODULE module, const HookSpec& spec, HookCount* count) 
     }
 }
 
+static void InstallHook(HMODULE module, const HookSpec& spec, HookCount* count) {
+    InstallHookAt(reinterpret_cast<void*>(GetProcAddress(module, spec.mangled)),
+                  spec, count);
+}
+
 template <size_t N>
 static void InstallHooks(HMODULE module, const HookSpec (&specs)[N],
                          HookCount* count) {
@@ -1957,19 +2157,22 @@ static void InstallHooks(HMODULE module, const HookSpec (&specs)[N],
     }
 }
 
+// A version exports one of the two names, so a function is only counted and
+// logged as absent when it has neither.
+static const char* ExportedName(HMODULE module, const ColorSymbol& sym) {
+    if (sym.before2026 && !GetProcAddress(module, sym.mangled)) {
+        return sym.before2026;
+    }
+
+    return sym.mangled;
+}
+
 static void InstallOneColorHook(HMODULE dvaui, size_t index, void* hook,
                                 void** original, HookCount& count) {
     const ColorSymbol& sym = kColorSymbols[index];
 
-    // A version exports one of the two names, so a function is only counted
-    // and logged as absent when it has neither.
-    const char* mangled = sym.mangled;
-
-    if (sym.before2026 && !GetProcAddress(dvaui, mangled)) {
-        mangled = sym.before2026;
-    }
-
-    InstallHook(dvaui, {mangled, hook, original, sym.label}, &count);
+    InstallHook(dvaui, {ExportedName(dvaui, sym), hook, original, sym.label},
+                &count);
 }
 
 template <size_t... I>
@@ -2071,7 +2274,17 @@ static bool ContentScopesMatter() {
 static bool ConvertForPaint(const DvaColorRGBA* in, DvaColorRGBA* out) {
     const Settings& s = CurrentSettings();
 
-    if (!s.brushHook || !in || InContentScope()) {
+    /*
+        As in ConvertColorRef: a slot taken by position need not be the method
+        measured — PaintRect is found that way on a build with no module — and
+        what it was handed need not be a color. Anything in the first page or
+        misaligned for a float is not one, null included, and is left alone
+        rather than read.
+    */
+    auto address = reinterpret_cast<uintptr_t>(in);
+
+    if (!s.brushHook || address < 0x10000 ||
+        (address & (alignof(DvaColorRGBA) - 1)) != 0 || InContentScope()) {
         return false;
     }
 
@@ -2107,6 +2320,40 @@ void* NewBrush_Hook(void* self, const DvaColorRGBA* color) {
     }
 
     return NewBrush_Original(self, color);
+}
+
+/*
+    The rectangle fill, one level below `utils::DrawFillRect`.
+
+    That free function is three instructions — it hands its drawbot's surface
+    the color and the rect and jumps into the surface's seventh slot — so where
+    the free function cannot be found by name, the slot it jumps to can:
+
+        dvaui::drawbot::d2d::OSSurfaceInterface::PaintRect(const ColorRGBA&,
+                                                           const RectT<float>&)
+
+    The arguments arrive swapped against the free function's, color first,
+    which is what the jump does on its way in. Nothing keeps the reference —
+    the color is read into the D2D call on the spot — so a stack temporary is
+    safe here as it is for the brushes.
+
+    Only the static path installs this. Where dvaui is a module, DrawFillRect
+    itself is hooked, one level up, and hooking both would only convert what
+    has already been converted.
+*/
+using SurfaceFillRect_t = void (*)(void*, const DvaColorRGBA*, const void*);
+
+SurfaceFillRect_t SurfaceFillRect_Original = nullptr;
+
+void SurfaceFillRect_Hook(void* self, const DvaColorRGBA* color, const void* rect) {
+    DvaColorRGBA converted{};
+
+    if (ConvertForPaint(color, &converted)) {
+        SurfaceFillRect_Original(self, &converted, rect);
+        return;
+    }
+
+    SurfaceFillRect_Original(self, color, rect);
 }
 
 void* NewPen_Hook(void* self, const DvaColorRGBA* color, float width) {
@@ -2308,20 +2555,27 @@ static void InstallBrushHooks(HMODULE dvaui, HookCount& count) {
     something else, and popup menus draw label colors through their own
     function.
 
-    All take pointers only, five at most with the fifth on the stack, so one
-    thunk forwarding five integer arguments carries each through unchanged.
+    All take pointers only, six at most with the last two on the stack, so one
+    thunk forwarding six integer arguments carries each through unchanged. For
+    a function that takes fewer, the thunk reads the two stack slots out of its
+    caller's frame, which is committed stack, and hands them straight back to
+    an original that ignores them.
+
+    Every one of these returns nothing, and the thunk passes the register back
+    anyway: where a build has no names, a slot is taken by position, and if the
+    method in it is ever not the one measured, its answer still has to arrive.
 */
-using ContentDraw_t = void (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t,
-                               uintptr_t);
+using ContentDraw_t = uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t,
+                                    uintptr_t, uintptr_t);
 
 template <size_t I>
 struct ContentDrawHook {
     static inline ContentDraw_t original = nullptr;
 
-    static void Hook(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d,
-                     uintptr_t e) {
+    static uintptr_t Hook(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d,
+                          uintptr_t e, uintptr_t f) {
         ContentScope scope(__builtin_frame_address(0));
-        original(a, b, c, d, e);
+        return original(a, b, c, d, e, f);
     }
 };
 
@@ -2334,12 +2588,21 @@ static const ColorSymbol kContentDraws[] = {
     {"?DrawSwatch@BaseSwatchSkin@csnext@skins@dvaui@@MEBAXPEAVDrawbot@drawbot@"
      "4@AEBVDrawSwatchParameters@controls@4@@Z",
      L"BaseSwatchSkin::DrawSwatch"},
+
+    // The toolkit added a SkinSetProvider* to the popup swatches in 26.3, read
+    // from After Effects' exports; the earlier name is the one without it.
     {"?DrawColorSwatch@V7PopupSkin@v7@skins@dvaui@@UEBAXPEAVDrawbot@drawbot@4@"
-     "PEBVThemeProvider@ui@4@AEBV?$RectT@M@geom@dvacore@@AEBVColorRGBA@64@@Z",
-     L"V7PopupSkin::DrawColorSwatch"},
+     "PEBVThemeProvider@ui@4@PEBVSkinSetProvider@84@AEBV?$RectT@M@geom@dvacore@@"
+     "AEBVColorRGBA@64@@Z",
+     L"V7PopupSkin::DrawColorSwatch",
+     "?DrawColorSwatch@V7PopupSkin@v7@skins@dvaui@@UEBAXPEAVDrawbot@drawbot@4@"
+     "PEBVThemeProvider@ui@4@AEBV?$RectT@M@geom@dvacore@@AEBVColorRGBA@64@@Z"},
     {"?DrawColorSwatch@V6PopupSkin@v6@skins@dvaui@@UEBAXPEAVDrawbot@drawbot@4@"
-     "PEBVThemeProvider@ui@4@AEBV?$RectT@M@geom@dvacore@@AEBVColorRGBA@64@@Z",
-     L"V6PopupSkin::DrawColorSwatch"},
+     "PEBVThemeProvider@ui@4@PEBVSkinSetProvider@84@AEBV?$RectT@M@geom@dvacore@@"
+     "AEBVColorRGBA@64@@Z",
+     L"V6PopupSkin::DrawColorSwatch",
+     "?DrawColorSwatch@V6PopupSkin@v6@skins@dvaui@@UEBAXPEAVDrawbot@drawbot@4@"
+     "PEBVThemeProvider@ui@4@AEBV?$RectT@M@geom@dvacore@@AEBVColorRGBA@64@@Z"},
 };
 
 constexpr size_t kContentDrawCount = ARRAYSIZE(kContentDraws);
@@ -2348,7 +2611,8 @@ static void InstallOneContentHook(HMODULE dvaui, size_t index, void* hook,
                                   void** original) {
     const ColorSymbol& sym = kContentDraws[index];
 
-    InstallHook(dvaui, {sym.mangled, hook, original, sym.label}, nullptr);
+    InstallHook(dvaui, {ExportedName(dvaui, sym), hook, original, sym.label},
+                nullptr);
 }
 
 template <size_t... I>
@@ -2548,6 +2812,1292 @@ static void InstallNodeDrawHooks(HMODULE dvaui) {
 volatile LONG g_dvauiHooked = FALSE;
 volatile LONG g_uifHooked = FALSE;
 
+// ============================================================================
+// THE TOOLKIT LINKED INTO THE EXECUTABLE
+// ============================================================================
+
+/*
+    Premiere 2026.3 ships no dvaui.dll. The toolkit is linked into
+    `Adobe Premiere Pro.exe` instead — an 800 MB image whose 703 exports are a
+    plugin SDK and nothing else — so GetProcAddress has no answer for any name
+    in kColorSymbols, on a Premiere that is running its whole interface right
+    there in the process.
+
+    What a C++ class cannot hide is its RTTI, so each entry point that is
+    virtual is found from the decorated class name down, the way a debugger
+    finds it:
+
+        ".?AVOSSupplier@d2d@drawbot@dvaui@@"    the type descriptor's name
+          -> the type descriptor          two pointers before the name
+          -> the complete object locator  the word in .rdata holding its RVA
+          -> the vtable                   the slot after the locator's address
+
+    The layout was measured against 2025's dvaui.dll, where the same classes
+    are exported and the answer is therefore known: the slots below hold what
+    they are named after, and the two brush bodies disassemble the same in
+    both. Five of the six tables are even the same length there; UI_Swatch's
+    has one virtual more here, added after the slot this takes, which is why
+    each length is pinned to the build it was read off. A table that is not
+    that length is a layout this was never measured against, and no slot
+    number is trusted in it, because a slot that has moved holds another
+    method with another signature: the entry point is searched for by its body
+    (see BodyFingerprint) or the hook is dropped, and the log says which.
+
+    Only the virtual half is reachable: three of the color functions, the
+    brush factory, and the swatch draws that keep a swatch out of it.
+    DrawFillRect, UI_DispatchDrawFromRoot, the node draws and the other
+    twenty-three color functions are free or private, and leave no RTTI
+    behind.
+*/
+
+/*
+    The image's section table, once its headers check out. Only the executable
+    is walked here, and it is mapped for the life of the process — unlike an
+    arbitrary module out of an enumeration. `visit` returns whether to go on.
+*/
+template <typename Visit>
+static void ForEachImageSection(HMODULE module, Visit&& visit) {
+    auto base = reinterpret_cast<const unsigned char*>(module);
+
+    if (!base) {
+        return;
+    }
+
+    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) {
+        return;
+    }
+
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+
+    if (nt->Signature != IMAGE_NT_SIGNATURE) {
+        return;
+    }
+
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
+        if (!visit(*section)) {
+            return;
+        }
+    }
+}
+
+/*
+    How far a read can go from `at` without leaving committed image memory
+    that belongs to `image`, stopping at `limit`. Regions that follow each
+    other are taken together, so a needle lying across the seam between two of
+    them is still found whole.
+
+    A section is not one region for long. Premiere writes all over its .data,
+    and a written page of a mapped image parts company with the ones around
+    it: inside Premiere that section comes back in pieces, and asking for it
+    end to end would find nothing at all.
+*/
+static const unsigned char* ReadableEnd(const unsigned char* at, uintptr_t image,
+                                        const unsigned char* limit) {
+    const unsigned char* end = at;
+
+    while (end < limit) {
+        MEMORY_BASIC_INFORMATION info{};
+
+        if (!VirtualQuery(end, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+            info.Type != MEM_IMAGE ||
+            (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+            reinterpret_cast<uintptr_t>(info.AllocationBase) != image) {
+            break;
+        }
+
+        auto next =
+            static_cast<const unsigned char*>(info.BaseAddress) + info.RegionSize;
+
+        if (next <= end) {  // a region that does not move on ends the run
+            break;
+        }
+
+        end = next < limit ? next : limit;
+    }
+
+    return end;
+}
+
+// Every place `needle` appears in `size` readable bytes. False to stop early.
+template <typename Visit>
+static bool ScanForNeedle(const unsigned char* begin, size_t size,
+                          const void* needle, size_t length, Visit&& visit) {
+    if (size < length) {
+        return true;
+    }
+
+    auto first = *static_cast<const unsigned char*>(needle);
+    const unsigned char* at = begin;
+    size_t left = size - length + 1;
+
+    while (left) {
+        auto hit = static_cast<const unsigned char*>(memchr(at, first, left));
+
+        if (!hit) {
+            break;
+        }
+
+        if (memcmp(hit, needle, length) == 0 && !visit(hit)) {
+            return false;
+        }
+
+        left -= hit - at + 1;
+        at = hit + 1;
+    }
+
+    return true;
+}
+
+/*
+    Every place `needle` appears in the image's data: the writable sections,
+    where MSVC puts type descriptors, or the read-only ones, which hold the
+    locators and the vtables. `visit` returns whether to keep looking.
+
+    Each section is read through ReadableEnd rather than in one go, so what is
+    scanned is what is there to scan, and a page the process has made
+    unreadable is stepped over instead of faulted on.
+*/
+template <typename Visit>
+static void ForEachImageMatch(HMODULE module, bool writable, const void* needle,
+                              size_t length, Visit&& visit) {
+    auto base = reinterpret_cast<const unsigned char*>(module);
+    auto image = reinterpret_cast<uintptr_t>(base);
+
+    ForEachImageSection(module, [&](const IMAGE_SECTION_HEADER& section) {
+        constexpr DWORD kNotData =
+            IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_DISCARDABLE;
+
+        bool isWritable = (section.Characteristics & IMAGE_SCN_MEM_WRITE) != 0;
+
+        if ((section.Characteristics & kNotData) ||
+            !(section.Characteristics & IMAGE_SCN_MEM_READ) ||
+            isWritable != writable) {
+            return true;
+        }
+
+        size_t size = section.Misc.VirtualSize ? section.Misc.VirtualSize
+                                               : section.SizeOfRawData;
+        const unsigned char* at = base + section.VirtualAddress;
+        const unsigned char* limit = at + size;
+
+        while (at < limit) {
+            const unsigned char* end = ReadableEnd(at, image, limit);
+
+            if (end > at) {
+                if (!ScanForNeedle(at, end - at, needle, length, visit)) {
+                    return false;
+                }
+
+                at = end;
+                continue;
+            }
+
+            // Nothing to read here: step past this region and go on after it.
+            MEMORY_BASIC_INFORMATION info{};
+
+            if (!VirtualQuery(at, &info, sizeof(info))) {
+                break;
+            }
+
+            auto next = static_cast<const unsigned char*>(info.BaseAddress) +
+                        info.RegionSize;
+
+            if (next <= at) {
+                break;
+            }
+
+            at = next;
+        }
+
+        return true;
+    });
+}
+
+// Whether `address` is code in this image, which is what a vtable slot holds.
+static bool IsImageCode(HMODULE module, const void* address) {
+    auto base = reinterpret_cast<uintptr_t>(module);
+    auto value = reinterpret_cast<uintptr_t>(address);
+
+    if (value <= base) {
+        return false;
+    }
+
+    uintptr_t rva = value - base;
+    bool code = false;
+
+    ForEachImageSection(module, [&](const IMAGE_SECTION_HEADER& section) {
+        size_t size = section.Misc.VirtualSize ? section.Misc.VirtualSize
+                                               : section.SizeOfRawData;
+
+        if (rva < section.VirtualAddress ||
+            rva >= section.VirtualAddress + size) {
+            return true;
+        }
+
+        code = (section.Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
+        return false;
+    });
+
+    return code;
+}
+
+/*
+    How many slots the table at `vtable` has: the run of code pointers that
+    starts it. What sits after a vtable in .rdata is the next class's locator,
+    which points at data, so the run ends on its own. The cap is for a
+    candidate that is not a vtable at all.
+*/
+static size_t VtableLength(HMODULE module, void* const* vtable) {
+    constexpr size_t kMostSlots = 512;
+    size_t length = 0;
+
+    while (length < kMostSlots) {
+        if (!IsImageMemory(vtable + length, sizeof(void*), nullptr) ||
+            !IsImageCode(module, vtable[length])) {
+            break;
+        }
+
+        length++;
+    }
+
+    return length;
+}
+
+/*
+    Where a hook sits in one build's table: the table's length, which pins the
+    layout, and the slot. A class can carry several of these, one per layout
+    that was measured, and a list of them ends at a zero length.
+
+    Adobe adds virtuals between releases. 26.5 grew OSSurfaceInterface from 46
+    slots to 48 with the rectangle fill staying where it was, and UI_Swatch
+    from 139 to 142 with UI_Draw moving from 29 to 30. 27.0 grew them again,
+    and the supplier with them, which gates the whole layer. A length that is
+    not on the list is a layout nobody measured: its slots are never taken from
+    here, only searched by body, and it is logged with its length, which is
+    what it takes to measure the next one. Lists run from the oldest build to
+    the newest; WithinMeasuredReach counts on it.
+*/
+struct VtableLayout {
+    size_t slots;
+    size_t index;
+};
+
+constexpr size_t kMostLayouts = 4;
+
+// The entry of `layouts` for a table of `slots` entries, or null.
+static const VtableLayout* LayoutOfLength(const VtableLayout* layouts,
+                                          size_t slots) {
+    for (size_t i = 0; i < kMostLayouts && layouts[i].slots; i++) {
+        if (layouts[i].slots == slots) {
+            return &layouts[i];
+        }
+    }
+
+    return nullptr;
+}
+
+/*
+    The one vtable of `className` whose length is one of `layouts`, or null:
+    when the image holds no class of that name, or when more than one table
+    answers to it. Ambiguity counts as not found, because a hook has to go
+    somewhere known rather than somewhere likely. `length`, when it is not
+    null, receives the length of the table found — or, when nothing was found
+    because the class's one table has a length on none of `layouts`, that
+    length, so the caller can say which layout it met. Zero otherwise.
+    `unmeasuredTable`, when it is not null, receives that one table in the
+    same case, for a caller that can find its slot another way; null
+    otherwise.
+*/
+static void* const* FindVtableByName(HMODULE module, const char* className,
+                                     const VtableLayout* layouts,
+                                     size_t* length,
+                                     void* const** unmeasuredTable = nullptr) {
+    auto base = reinterpret_cast<uintptr_t>(module);
+    void* const* found = nullptr;
+    size_t foundLength = 0;
+    size_t matches = 0;
+    size_t unmeasuredLength = 0;
+    size_t unmeasured = 0;
+    void* const* unmeasuredVtable = nullptr;
+
+    if (unmeasuredTable) {
+        *unmeasuredTable = nullptr;
+    }
+
+    // With its terminator, so ".?AVV6PopupSkin@..." cannot match a longer name.
+    size_t nameLength = strlen(className) + 1;
+
+    ForEachImageMatch(module, true, className, nameLength,
+                      [&](const unsigned char* name) {
+        auto nameAddress = reinterpret_cast<uintptr_t>(name);
+
+        if (nameAddress < base + 2 * sizeof(void*)) {
+            return true;
+        }
+
+        // A type descriptor is a vtable pointer, a spare pointer, then the name.
+        DWORD descriptor =
+            static_cast<DWORD>(nameAddress - 2 * sizeof(void*) - base);
+
+        ForEachImageMatch(module, false, &descriptor, sizeof(descriptor),
+                          [&](const unsigned char* at) {
+            if (reinterpret_cast<uintptr_t>(at) % sizeof(DWORD)) {
+                return true;
+            }
+
+            auto locator = reinterpret_cast<const RttiLocator*>(
+                at - offsetof(RttiLocator, typeDescriptor));
+
+            /*
+                The locator of the class itself, not of a base flattened into
+                it: `offset` is where that vtable sits inside the object, and
+                the one this wants is the one at the front.
+            */
+            if (!IsImageMemory(locator, sizeof(RttiLocator), nullptr) ||
+                locator->signature != 1 || locator->offset != 0 ||
+                base + locator->self != reinterpret_cast<uintptr_t>(locator)) {
+                return true;
+            }
+
+            auto address = reinterpret_cast<uintptr_t>(locator);
+
+            ForEachImageMatch(module, false, &address, sizeof(address),
+                              [&](const unsigned char* slot) {
+                if (reinterpret_cast<uintptr_t>(slot) % sizeof(void*)) {
+                    return true;
+                }
+
+                auto vtable = reinterpret_cast<void* const*>(slot + sizeof(void*));
+
+                size_t slots = VtableLength(module, vtable);
+
+                if (LayoutOfLength(layouts, slots)) {
+                    matches++;
+                    found = vtable;
+                    foundLength = slots;
+                } else if (slots) {
+                    unmeasured++;
+                    unmeasuredLength = slots;
+                    unmeasuredVtable = vtable;
+                }
+
+                return matches < 2;
+            });
+
+            return matches < 2;
+        });
+
+        return matches < 2;
+    });
+
+    if (matches != 1) {
+        bool one = matches == 0 && unmeasured == 1;
+
+        if (length) {
+            *length = one ? unmeasuredLength : 0;
+        }
+
+        if (unmeasuredTable && one) {
+            *unmeasuredTable = unmeasuredVtable;
+        }
+
+        return nullptr;
+    }
+
+    if (length) {
+        *length = foundLength;
+    }
+
+    return found;
+}
+
+/*
+    Whether the image carries a class of that name at all — the type
+    descriptor's name, which is where FindVtableByName starts from and the
+    only part of it a build cannot rearrange.
+
+    Nothing is hooked from this. It answers, on a Premiere that has no module
+    for some piece of itself, the question that module's presence used to
+    answer: is this code in here?
+*/
+static bool ImageHasClass(HMODULE module, const char* className) {
+    bool found = false;
+
+    // With its terminator, as in FindVtableByName: a name is never a prefix.
+    ForEachImageMatch(module, true, className, strlen(className) + 1,
+                      [&](const unsigned char*) {
+        found = true;
+        return false;
+    });
+
+    return found;
+}
+
+/*
+    Whether the monitor renderer went the way of the toolkit, and where it
+    landed if it did. Only recorded — see PublishStaticDisplaySurface for why
+    the answer is not acted on until the interface is up.
+
+    Asked once, and only when DisplaySurface.dll is not mapped: the
+    executable's image is complete before any of Premiere's own code runs, so
+    "no such class" is final the first time. A build that has the module never
+    gets past the first line.
+
+    Nothing but the band layer reads what this records, and that layer ships
+    off, so it is asked only while the switch is on — a walk of the
+    executable's writable sections is not a cost to put on a default startup.
+    Both entry points ask: Wh_ModInit for a switch already on, and
+    Wh_ModSettingsChanged for one turned on later, where the latch is what
+    keeps a run of settings changes from scanning again.
+*/
+volatile LONG g_staticDisplaySurfaceProbed = FALSE;
+
+static void ProbeStaticDisplaySurface() {
+    if (g_displaySurfaceEnd.load(std::memory_order_acquire) ||
+        !CurrentSettings().monitorBand ||
+        !Claim(&g_staticDisplaySurfaceProbed)) {
+        return;
+    }
+
+    HMODULE executable = GetModuleHandleW(nullptr);
+    uintptr_t begin = 0;
+    uintptr_t end = 0;
+
+    if (!ImageHasClass(executable, ".?AVDirectXSurface@DS@@") ||
+        !ModuleImageRange(executable, &begin, &end)) {
+        return;
+    }
+
+    g_staticDisplaySurfaceBegin.store(begin, std::memory_order_relaxed);
+    g_staticDisplaySurfaceEnd.store(end, std::memory_order_release);
+}
+
+/*
+    A slot is only hooked when the body behind it is the one that was
+    measured. Both brush functions open by asking the allocator for the object
+    they are about to build — `mov ecx, <size>` — and no other slot in
+    OSSupplier's table asks for that size, so the immediate tells a shifted
+    layout apart from the one this was written against.
+*/
+static bool AllocatesObject(const void* function, DWORD size) {
+    // Wide enough for the pen's, which comes after four saved registers.
+    constexpr size_t kPrologue = 0x40;
+    unsigned char needle[1 + sizeof(DWORD)] = {0xB9};
+
+    memcpy(needle + 1, &size, sizeof(size));
+
+    if (!IsImageMemory(function, kPrologue, nullptr)) {
+        return false;
+    }
+
+    auto bytes = static_cast<const unsigned char*>(function);
+
+    for (size_t i = 0; i + sizeof(needle) <= kPrologue; i++) {
+        if (memcmp(bytes + i, needle, sizeof(needle)) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The one slot of `vtable` whose body allocates `size`, or -1 if none or two.
+static int UniqueSlotAllocating(HMODULE module, void* const* vtable, size_t slots,
+                                DWORD size) {
+    int found = -1;
+
+    for (size_t i = 0; i < slots; i++) {
+        if (!IsImageCode(module, vtable[i]) || !AllocatesObject(vtable[i], size)) {
+            continue;
+        }
+
+        if (found >= 0) {
+            return -1;
+        }
+
+        found = static_cast<int>(i);
+    }
+
+    return found;
+}
+
+/*
+    `allocates` is the object size to expect in the body, or zero where there
+    is nothing that cheap to check: the vtable's own length has already said
+    the layout is the measured one, and a content draw only opens a scope.
+*/
+static void InstallVtableHook(HMODULE module, void* const* vtable, size_t index,
+                              DWORD allocates, const HookSpec& spec,
+                              HookCount* count) {
+    void* proc = vtable[index];
+
+    if (!IsImageCode(module, proc) ||
+        (allocates && !AllocatesObject(proc, allocates))) {
+        Wh_Log(L"the slot holding %s is not the body it was measured against, "
+               L"so it is left alone",
+               spec.label);
+
+        if (count) {
+            count->missing++;
+        }
+
+        return;
+    }
+
+    InstallHookAt(proc, spec, count);
+}
+
+/*
+    Finding a slot by what is behind it, for a table whose length nobody
+    measured.
+
+    A release that adds virtuals moves the slots after them, and the length
+    check refuses the table, so until someone measures the new build the
+    hooks in it stay out. Most of these functions look enough like
+    themselves from one release to the next to be picked out of their own
+    table: the shape of their body, read off the x64 exception data — its
+    length, the registers its prologue saves, which slots of other objects it
+    calls through, the small constants it loads — compared against what it
+    was in a build that was measured.
+
+    Measured across a version gap, After Effects 2026's dvaui.dll (26.3)
+    against Premiere 27.0.1: the color getters, the rect fill and both popup
+    swatches score 0.89 to 1.00 in their own slot with the next slot at least
+    0.20 behind. UI_Swatch::UI_Draw has a near twin in its table (0.88 against
+    0.87) and V7SwatchSkin::DrawSwatch was rewritten in 27.0, so those two
+    carry no fingerprint and are still only taken at a measured length.
+
+    The acceptance is strict on purpose — a clear best, well clear of the
+    second — because a wrong slot is a hook on a function that does
+    something else. A slot that does not clear it is left alone, as an
+    unmeasured one always was.
+*/
+struct BodyFingerprint {
+    DWORD size;           // bytes, the function's primary .pdata entry
+    BYTE prolog;          // UNWIND_INFO::SizeOfProlog
+    BYTE frame;           // UNWIND_INFO::FrameRegister
+    BYTE opCount;
+    BYTE ops[12][2];      // unwind codes: operation, then its info
+    BYTE calls;           // direct calls to the start of a function
+    BYTE vcallCount;
+    WORD vcalls[8];       // slot indexes of `call [reg+disp]`
+    BYTE immCount;
+    DWORD imms[4];        // `mov ecx/edx, imm32`, below 0x10000
+};
+
+constexpr double kFingerprintAccept = 0.85;
+constexpr double kFingerprintMargin = 0.15;
+
+/*
+    An x64 image's exception directory entry. Written out because the SDK's
+    RUNTIME_FUNCTION is the one of the architecture being compiled for, and on
+    ARM64 that is another layout.
+*/
+struct X64RuntimeFunction {
+    DWORD BeginAddress;
+    DWORD EndAddress;
+    DWORD UnwindData;
+};
+
+// The exception directory's entry that starts exactly at `rva`, or null. Null
+// for an image that is not x64, whose bodies a fingerprint says nothing about.
+static const X64RuntimeFunction* ImageFunctionAt(HMODULE module, DWORD rva) {
+    auto base = reinterpret_cast<const unsigned char*>(module);
+    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+
+    if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE) {
+        return nullptr;
+    }
+
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+
+    if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_EXCEPTION) {
+        return nullptr;
+    }
+
+    const IMAGE_DATA_DIRECTORY& directory =
+        nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+    auto table = reinterpret_cast<const X64RuntimeFunction*>(
+        base + directory.VirtualAddress);
+    size_t count = directory.Size / sizeof(X64RuntimeFunction);
+
+    if (!directory.VirtualAddress || !count ||
+        !IsImageMemory(table, count * sizeof(X64RuntimeFunction), nullptr)) {
+        return nullptr;
+    }
+
+    // Sorted by BeginAddress, as the format requires.
+    size_t low = 0;
+    size_t high = count;
+
+    while (low < high) {
+        size_t middle = low + (high - low) / 2;
+
+        if (table[middle].BeginAddress < rva) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+
+    return low < count && table[low].BeginAddress == rva ? &table[low] : nullptr;
+}
+
+// Whether all of [address, address + size) is committed image memory.
+static bool IsImageRange(const void* address, size_t size) {
+    auto at = static_cast<const unsigned char*>(address);
+    auto end = at + size;
+
+    while (at < end) {
+        MEMORY_BASIC_INFORMATION info{};
+
+        if (!VirtualQuery(at, &info, sizeof(info)) || info.State != MEM_COMMIT ||
+            info.Type != MEM_IMAGE ||
+            (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+            return false;
+        }
+
+        at = static_cast<const unsigned char*>(info.BaseAddress) + info.RegionSize;
+    }
+
+    return true;
+}
+
+// A value counted once, up to `capacity`; false when there was no room.
+template <typename T>
+static bool AddDistinct(T* values, BYTE* count, size_t capacity, T value) {
+    for (BYTE i = 0; i < *count; i++) {
+        if (values[i] == value) {
+            return true;
+        }
+    }
+
+    if (*count >= capacity) {
+        return false;
+    }
+
+    values[(*count)++] = value;
+    return true;
+}
+
+/*
+    The fingerprint of the function at `proc`, or false when it is not the
+    start of one the exception data describes — a thunk, or a body folded
+    into another — or when it carries more of something than a fingerprint
+    holds, which none of the measured ones come near.
+*/
+static bool ReadBodyFingerprint(HMODULE module, const void* proc,
+                                BodyFingerprint* out) {
+    auto base = reinterpret_cast<uintptr_t>(module);
+    auto address = reinterpret_cast<uintptr_t>(proc);
+
+    if (address <= base || address - base > MAXDWORD) {
+        return false;
+    }
+
+    const X64RuntimeFunction* function =
+        ImageFunctionAt(module, static_cast<DWORD>(address - base));
+
+    if (!function || function->EndAddress <= function->BeginAddress) {
+        return false;
+    }
+
+    *out = {};
+    out->size = function->EndAddress - function->BeginAddress;
+
+    auto body = reinterpret_cast<const unsigned char*>(proc);
+    // The low bit marks a chained entry on some linkers; the info is aligned.
+    auto unwind = reinterpret_cast<const unsigned char*>(
+        base + (function->UnwindData & ~static_cast<DWORD>(1)));
+
+    if (!IsImageRange(body, out->size) || !IsImageRange(unwind, 4) ||
+        !IsImageRange(unwind + 4, 2 * size_t{unwind[2]})) {
+        return false;
+    }
+
+    out->prolog = unwind[1];
+    out->frame = unwind[3] & 0x0F;
+
+    for (size_t i = 0; i < unwind[2];) {
+        BYTE operation = unwind[4 + 2 * i + 1] & 0x0F;
+        BYTE info = unwind[4 + 2 * i + 1] >> 4;
+
+        if (out->opCount >= ARRAYSIZE(out->ops)) {
+            return false;
+        }
+
+        out->ops[out->opCount][0] = operation;
+        out->ops[out->opCount][1] = info;
+        out->opCount++;
+
+        // How many code slots each operation takes, UWOP_* order.
+        switch (operation) {
+            case 1:  i += info ? 3 : 2; break;  // ALLOC_LARGE
+            case 4:                             // SAVE_NONVOL
+            case 8:  i += 2; break;             // SAVE_XMM128
+            case 5:                             // SAVE_NONVOL_FAR
+            case 9:  i += 3; break;             // SAVE_XMM128_FAR
+            default: i += 1; break;
+        }
+    }
+
+    for (size_t i = 0; i < out->size; i++) {
+        BYTE at = body[i];
+
+        // FF /2 with a displacement: a call through a table.
+        if (at == 0xFF && i + 1 < out->size &&
+            ((body[i + 1] >= 0x50 && body[i + 1] <= 0x57) ||
+             (body[i + 1] >= 0x90 && body[i + 1] <= 0x97))) {
+            DWORD displacement = MAXDWORD;
+
+            if (body[i + 1] < 0x90) {
+                if (i + 2 < out->size) {
+                    displacement = body[i + 2];
+                }
+            } else if (i + 6 <= out->size) {
+                memcpy(&displacement, body + i + 2, sizeof(displacement));
+            }
+
+            if (displacement % sizeof(void*) == 0 && displacement < 0x800 &&
+                !AddDistinct(out->vcalls, &out->vcallCount, ARRAYSIZE(out->vcalls),
+                             static_cast<WORD>(displacement / sizeof(void*)))) {
+                return false;
+            }
+        }
+
+        // mov ecx, imm32 / mov edx, imm32: allocation sizes, flags, counts.
+        if ((at == 0xB9 || at == 0xBA) && i + 5 <= out->size) {
+            DWORD value;
+            memcpy(&value, body + i + 1, sizeof(value));
+
+            if (value < 0x10000 &&
+                !AddDistinct(out->imms, &out->immCount, ARRAYSIZE(out->imms), value)) {
+                return false;
+            }
+        }
+
+        // call rel32 that lands on the start of a function.
+        if (at == 0xE8 && i + 5 <= out->size) {
+            int32_t relative;
+            memcpy(&relative, body + i + 1, sizeof(relative));
+            intptr_t target =
+                static_cast<intptr_t>(address + i + 5) + relative -
+                static_cast<intptr_t>(base);
+
+            if (target > 0 && target <= static_cast<intptr_t>(MAXDWORD) &&
+                ImageFunctionAt(module, static_cast<DWORD>(target)) &&
+                out->calls < 0xFF) {
+                out->calls++;
+            }
+        }
+    }
+
+    return true;
+}
+
+template <typename T>
+static double SharedShare(const T* a, BYTE aCount, const T* b, BYTE bCount) {
+    if (!aCount && !bCount) {
+        return 1.0;
+    }
+
+    size_t shared = 0;
+
+    for (BYTE i = 0; i < aCount; i++) {
+        for (BYTE j = 0; j < bCount; j++) {
+            if (a[i] == b[j]) {
+                shared++;
+                break;
+            }
+        }
+    }
+
+    return static_cast<double>(shared) / (aCount + bCount - shared);
+}
+
+// How alike two bodies are, from 0 to 1. The weights were set on the measured
+// builds; see BodyFingerprint for how well they separate.
+static double FingerprintScore(const BodyFingerprint& a, const BodyFingerprint& b) {
+    double score = 0;
+
+    score += 2.0 * std::min(a.size, b.size) / std::max(a.size, b.size);
+    score += 1.5 * (a.opCount == b.opCount &&
+                    memcmp(a.ops, b.ops, a.opCount * sizeof(a.ops[0])) == 0);
+    score += 0.5 * (a.prolog == b.prolog);
+    score += 0.5 * (a.frame == b.frame);
+    score += 1.0 / (1 + std::abs(static_cast<int>(a.calls) - b.calls));
+    score += 1.5 * SharedShare(a.vcalls, a.vcallCount, b.vcalls, b.vcallCount);
+    score += 1.0 * SharedShare(a.imms, a.immCount, b.imms, b.immCount);
+
+    return score / 8.0;
+}
+
+/*
+    The slot of `vtable` whose body is `wanted`, or -1 when no slot is a
+    clear enough best. `best`, when not null, receives the winning score
+    either way, for the log.
+*/
+static int SlotByFingerprint(HMODULE module, void* const* vtable, size_t slots,
+                             const BodyFingerprint& wanted, double* best = nullptr) {
+    double first = 0;
+    double second = 0;
+    int found = -1;
+
+    for (size_t i = 0; i < slots; i++) {
+        BodyFingerprint candidate;
+
+        if (!IsImageCode(module, vtable[i]) ||
+            !ReadBodyFingerprint(module, vtable[i], &candidate)) {
+            continue;
+        }
+
+        double score = FingerprintScore(wanted, candidate);
+
+        if (score > first) {
+            second = first;
+            first = score;
+            found = static_cast<int>(i);
+        } else if (score > second) {
+            second = score;
+        }
+    }
+
+    if (best) {
+        *best = first;
+    }
+
+    return first >= kFingerprintAccept && first - second >= kFingerprintMargin
+               ? found
+               : -1;
+}
+
+/*
+    The bodies as Premiere 27.0.1 has them (Media Encoder 27.0 matches each
+    exactly), read with ReadBodyFingerprint.
+*/
+constexpr BodyFingerprint kPaintRectBody = {
+    258, 25, 0, 3, {{4, 3}, {2, 9}, {0, 7}}, 2, 5, {8, 1, 48, 17, 2}, 0, {}};
+constexpr BodyFingerprint kThemeGetColorBody = {
+    150, 15, 0, 4, {{4, 6}, {4, 3}, {2, 3}, {0, 7}}, 1, 0, {}, 0, {}};
+constexpr BodyFingerprint kThemeClientGetColorBody = {
+    423, 15, 0, 4, {{4, 6}, {4, 3}, {2, 3}, {0, 7}}, 4, 4, {9, 1, 17, 5}, 0, {}};
+constexpr BodyFingerprint kThemeClientGetThemeColorBody = {
+    193, 10, 0, 3, {{4, 3}, {2, 3}, {0, 7}}, 1, 3, {9, 5, 1}, 0, {}};
+constexpr BodyFingerprint kV7PopupSwatchBody = {
+    1581, 33, 0, 8,
+    {{8, 6}, {1, 0}, {0, 15}, {0, 14}, {0, 7}, {0, 6}, {0, 3}, {0, 5}},
+    17, 3, {1, 2, 4}, 2, {1, 48}};
+constexpr BodyFingerprint kV6PopupSwatchBody = {
+    209, 30, 0, 4, {{8, 6}, {4, 3}, {2, 13}, {0, 7}}, 2, 1, {1}, 0, {}};
+
+/*
+    The color functions that are virtual, and so can still be found where
+    there is no name to look up. Three of the twenty-six are; the rest are
+    free functions that leave nothing behind to find them by.
+
+    Losing twenty-three of them costs less than it reads, because of where the
+    other three sit. The Spectrum gray ramp, which is most of the interface,
+    arrives through `ui::GetGrayColor`, which tail-calls `Theme::GetGrayColor`,
+    which tail-calls `skins::utilities::GetSpectrumGrayColor` — and that one
+    ends in `call [rax+8]`, the second slot of whatever theme it was handed,
+    which is `ThemeClient::GetColor`. Converting there converts what the free
+    functions return, because it is what they return.
+*/
+struct ColorVtable {
+    size_t symbol;          // which of kColorSymbols this is
+    const char* className;  // the decorated name of the class declaring it
+    VtableLayout layouts[kMostLayouts];  // each measured length and its slot
+    const BodyFingerprint* body;         // for a length nobody measured
+};
+
+static constexpr ColorVtable kColorVtables[] = {
+    // Theme::GetColor
+    {0, ".?AVTheme@ui@dvaui@@", {{13, 5}}, &kThemeGetColorBody},
+    // ThemeClient::GetColor
+    {1, ".?AVThemeClient@ui@dvaui@@", {{18, 1}}, &kThemeClientGetColorBody},
+    // ThemeClient::GetThemeColor
+    {2, ".?AVThemeClient@ui@dvaui@@", {{18, 15}}, &kThemeClientGetThemeColorBody},
+};
+
+// Which entry of kColorVtables describes kColorSymbols[symbol], or -1.
+static constexpr int ColorVtableFor(size_t symbol) {
+    for (size_t i = 0; i < ARRAYSIZE(kColorVtables); i++) {
+        if (kColorVtables[i].symbol == symbol) {
+            return static_cast<int>(i);
+        }
+    }
+
+    return -1;
+}
+
+/*
+    What this probe has looked up so far. Two hooks can sit in one class's
+    vtable, and every search is a pass over the image's data, so an answer is
+    kept — including a miss, which costs the same to find again. Those two
+    hooks have a list each, so what makes it the same search is the class and
+    the lengths on the list, not the list.
+
+    It is written from InstallStaticToolkitHooks alone, which runs once.
+*/
+struct FoundVtable {
+    const char* className;
+    const VtableLayout* layouts;
+    void* const* vtable;
+    size_t slots;
+    void* const* unmeasured;  // the one table at a length nobody measured
+};
+
+constexpr size_t kMostLookups = 16;
+
+FoundVtable g_foundVtables[kMostLookups];
+size_t g_foundVtableCount = 0;
+
+static bool SameLengths(const VtableLayout* a, const VtableLayout* b) {
+    for (size_t i = 0; i < kMostLayouts; i++) {
+        if (a[i].slots != b[i].slots) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void* const* FindVtableOnce(HMODULE module, const char* className,
+                                   const VtableLayout* layouts, size_t* slots,
+                                   void* const** unmeasured) {
+    for (size_t i = 0; i < g_foundVtableCount; i++) {
+        if (SameLengths(g_foundVtables[i].layouts, layouts) &&
+            strcmp(g_foundVtables[i].className, className) == 0) {
+            *slots = g_foundVtables[i].slots;
+            *unmeasured = g_foundVtables[i].unmeasured;
+            return g_foundVtables[i].vtable;
+        }
+    }
+
+    *slots = 0;
+    void* const* vtable =
+        FindVtableByName(module, className, layouts, slots, unmeasured);
+
+    if (g_foundVtableCount < kMostLookups) {
+        g_foundVtables[g_foundVtableCount++] = {className, layouts, vtable, *slots,
+                                                *unmeasured};
+    }
+
+    return vtable;
+}
+
+/*
+    Where `body` sits in a table nobody measured, or -1, saying which in the
+    log: this is the line to read when a new build themes itself.
+*/
+static int SlotOfUnmeasuredBody(HMODULE module, void* const* table, size_t slots,
+                                const BodyFingerprint& body,
+                                const wchar_t* label) {
+    double score = 0;
+    int slot = SlotByFingerprint(module, table, slots, body, &score);
+
+    // As a percentage: the engine's formatter is not promised to take %f.
+    int percent = static_cast<int>(score * 100 + 0.5);
+
+    if (slot >= 0) {
+        Wh_Log(L"%s: found by its body at slot %d of %u (match %d%%)", label, slot,
+               static_cast<unsigned>(slots), percent);
+    } else {
+        Wh_Log(L"%s: no slot of %u is clearly its body (best match %d%%), so it "
+               L"is left alone",
+               label, static_cast<unsigned>(slots), percent);
+    }
+
+    return slot;
+}
+
+/*
+    Whether a method could sit at `slot` in a table of `slots` entries, going
+    by the newest measured layout: virtuals added ahead of it move it forward
+    by at most what the table grew, and removed ones back by at most what it
+    shrank. A body that matches further away is some other method that looks
+    alike, and hooking that one can crash Premiere on every start.
+
+    A release that both adds and removes virtuals can move a method further
+    than this allows. It is then left alone, which costs its colors only.
+*/
+static bool WithinMeasuredReach(const VtableLayout* layouts, size_t slots,
+                                size_t slot) {
+    const VtableLayout* newest = nullptr;
+
+    for (size_t i = 0; i < kMostLayouts && layouts[i].slots; i++) {
+        newest = &layouts[i];
+    }
+
+    if (!newest) {
+        return false;
+    }
+
+    size_t first = newest->index;
+    size_t last = newest->index;
+
+    if (slots > newest->slots) {
+        last += slots - newest->slots;
+    } else {
+        size_t shrink = newest->slots - slots;
+        first = first > shrink ? first - shrink : 0;
+    }
+
+    return slot >= first && slot <= last;
+}
+
+/*
+    One hook out of a table found by class name, with the label and the thunk
+    the symbol path would have used for it.
+*/
+static void InstallHookFromVtable(HMODULE module, const char* className,
+                                  const VtableLayout* layouts,
+                                  const BodyFingerprint* body,
+                                  const wchar_t* label, void* hook,
+                                  void** original, HookCount* count) {
+    size_t slots = 0;
+    void* const* unmeasured = nullptr;
+    void* const* vtable =
+        FindVtableOnce(module, className, layouts, &slots, &unmeasured);
+    const VtableLayout* layout = vtable ? LayoutOfLength(layouts, slots) : nullptr;
+
+    if (!layout) {
+        if (!vtable && slots) {
+            Wh_Log(L"%s: its table has %u slots, a layout this version was not "
+                   L"measured against",
+                   label, static_cast<unsigned>(slots));
+        }
+
+        int slot = body && unmeasured
+                       ? SlotOfUnmeasuredBody(module, unmeasured, slots, *body, label)
+                       : -1;
+
+        if (slot >= 0 &&
+            !WithinMeasuredReach(layouts, slots, static_cast<size_t>(slot))) {
+            Wh_Log(L"%s: slot %d is further than the table's change in length "
+                   L"could have moved it, so it is left alone",
+                   label, slot);
+            slot = -1;
+        }
+
+        if (slot >= 0) {
+            InstallVtableHook(module, unmeasured, static_cast<size_t>(slot), 0,
+                              {nullptr, hook, original, label}, count);
+            return;
+        }
+
+        Wh_Log(L"absent in this version: %s", label);
+
+        if (count) {
+            count->missing++;
+        }
+
+        return;
+    }
+
+    // No mangled name to carry: this one was found by where it sits.
+    InstallVtableHook(module, vtable, layout->index, 0,
+                      {nullptr, hook, original, label}, count);
+}
+
+template <size_t I>
+static void InstallOneStaticColorHook(HMODULE module, HookCount& count) {
+    constexpr int at = ColorVtableFor(I);
+
+    if constexpr (at >= 0) {
+        const ColorVtable& where = kColorVtables[at];
+
+        InstallHookFromVtable(module, where.className, where.layouts, where.body,
+                              kColorSymbols[I].label,
+                              reinterpret_cast<void*>(&ColorHook<I>::Hook),
+                              reinterpret_cast<void**>(&ColorHook<I>::original),
+                              &count);
+    }
+}
+
+template <size_t... I>
+static void InstallStaticColorHooks(HMODULE module, HookCount& count,
+                                    std::index_sequence<I...>) {
+    (InstallOneStaticColorHook<I>(module, count), ...);
+}
+
+/*
+    Where each of kContentDraws sits when there is no symbol to look it up by:
+    the class whose vtable carries it, and that vtable's measured lengths with
+    the slot at each. The array is as long as kContentDraws by declaration, so the two cannot drift
+    apart without the compiler saying so.
+*/
+struct ContentVtable {
+    const char* className;
+    VtableLayout layouts[kMostLayouts];
+    const BodyFingerprint* body;  // null: only ever taken at a measured length
+};
+
+static const ContentVtable kContentVtables[kContentDrawCount] = {
+    // 139 slots through 26.3, 142 from 26.5 and 149 from 27.0: each release
+    // added virtuals ahead of UI_Draw. No fingerprint: a twin sits at 73.
+    {".?AVUI_Swatch@controls@dvaui@@", {{139, 29}, {142, 30}, {149, 31}}, nullptr},
+    // 27.0 added one slot ahead of each of these draws, and rewrote this one,
+    // so it carries no fingerprint either.
+    {".?AVV7SwatchSkin@v7@skins@dvaui@@", {{7, 3}, {8, 4}}, nullptr},
+    // 13 slots in 27.0's dvaui.dll; Premiere 27.0 builds no table for it.
+    {".?AVBaseSwatchSkin@csnext@skins@dvaui@@", {{12, 3}, {13, 4}}, nullptr},
+    {".?AVV7PopupSkin@v7@skins@dvaui@@", {{30, 10}, {31, 11}}, &kV7PopupSwatchBody},
+    {".?AVV6PopupSkin@v6@skins@dvaui@@", {{31, 10}, {32, 11}}, &kV6PopupSwatchBody},
+};
+
+static void InstallOneStaticContentHook(HMODULE module, size_t index, void* hook,
+                                        void** original, HookCount* count) {
+    const ContentVtable& where = kContentVtables[index];
+
+    InstallHookFromVtable(module, where.className, where.layouts, where.body,
+                          kContentDraws[index].label, hook, original, count);
+}
+
+template <size_t... I>
+static void InstallStaticContentHooks(HMODULE module, HookCount& count,
+                                      std::index_sequence<I...>) {
+    (InstallOneStaticContentHook(
+         module, I, reinterpret_cast<void*>(&ContentDrawHook<I>::Hook),
+         reinterpret_cast<void**>(&ContentDrawHook<I>::original), &count),
+     ...);
+}
+
+// The two brush slots are named where they are hooked, each with its body
+// check, so only the length is read from this one. 27.0 added five slots after
+// the brush; the pen and the brush stay at 9 and 10.
+constexpr char kSupplierClass[] = ".?AVOSSupplier@d2d@drawbot@dvaui@@";
+constexpr VtableLayout kSupplierLayouts[kMostLayouts] = {{29, 0}, {34, 0}};
+
+// 26.5 and 27.0 each added two slots after the rectangle fill, the seventh.
+constexpr char kSurfaceClass[] = ".?AVOSSurfaceInterface@d2d@drawbot@dvaui@@";
+constexpr VtableLayout kSurfaceLayouts[kMostLayouts] = {{46, 7}, {48, 7}, {50, 7}};
+
+volatile LONG g_toolkitProbed = FALSE;
+
+/*
+    Asks the executable whether it carries the toolkit, and hooks what its
+    RTTI can reach. False on every Premiere that has a module for it, where
+    the question costs microseconds: a 3 MB launcher holds no class of that
+    name to find.
+
+    Asked once. The executable's image is complete before any of Premiere's
+    own code runs, so "no such class" is final the first time — unlike a
+    module, which may still be on its way when the mod starts.
+*/
+static bool InstallStaticToolkitHooks() {
+    if (!Claim(&g_toolkitProbed)) {
+        return false;
+    }
+
+    HMODULE executable = GetModuleHandleW(nullptr);
+    ULONGLONG started = GetTickCount64();
+
+    size_t supplierSlots = 0;
+    void* const* unmeasuredSupplier = nullptr;
+    void* const* supplier =
+        FindVtableByName(executable, kSupplierClass, kSupplierLayouts,
+                         &supplierSlots, &unmeasuredSupplier);
+
+    // Where they are in every measured build.
+    size_t penSlot = 9;
+    size_t brushSlot = 10;
+
+    if (!supplier && unmeasuredSupplier) {
+        /*
+            The toolkit is in here, in a build whose tables nobody has
+            measured. The pen and the brush are the two slots that allocate
+            their own size, so they can be found without knowing where they
+            are — in every build measured so far no other slot allocates either.
+        */
+        int pen = UniqueSlotAllocating(executable, unmeasuredSupplier,
+                                       supplierSlots, 0x98);
+        int brush = UniqueSlotAllocating(executable, unmeasuredSupplier,
+                                         supplierSlots, 0x30);
+
+        if (pen >= 0 && brush >= 0) {
+            supplier = unmeasuredSupplier;
+            penSlot = static_cast<size_t>(pen);
+            brushSlot = static_cast<size_t>(brush);
+
+            Wh_Log(L"the Direct2D supplier has %u slots, a layout this version "
+                   L"was not measured against; the pen and the brush were found "
+                   L"by what they allocate, at slots %d and %d",
+                   static_cast<unsigned>(supplierSlots), pen, brush);
+        }
+    }
+
+    if (!supplier && supplierSlots) {
+        // Said once: the line that turns "the panels did not change" into
+        // the next entry on the list.
+        Wh_Log(L"the toolkit is linked into the executable, but its Direct2D "
+               L"supplier has %u slots, a layout this version was not measured "
+               L"against, so the interface layer is left alone",
+               static_cast<unsigned>(supplierSlots));
+    }
+
+    if (!supplier || !Claim(&g_dvauiHooked)) {
+        return false;
+    }
+
+    HookCount count;
+
+    // A pen is 0x98 bytes and a brush 0x30; see AllocatesObject.
+    InstallVtableHook(executable, supplier, penSlot, 0x98,
+                      {nullptr, reinterpret_cast<void*>(NewPen_Hook),
+                       reinterpret_cast<void**>(&NewPen_Original), L"d2d::NewPen"},
+                      &count);
+
+    InstallVtableHook(executable, supplier, brushSlot, 0x30,
+                      {nullptr, reinterpret_cast<void*>(NewBrush_Hook),
+                       reinterpret_cast<void**>(&NewBrush_Original),
+                       L"d2d::NewBrush"},
+                      &count);
+
+    /*
+        The rect fill, OSSurfaceInterface::PaintRect, which is where
+        utils::DrawFillRect ends up; see SurfaceFillRect_Hook. Its table is the
+        surface's, not the supplier's. Most of the panel backgrounds are
+        painted through it, so a build where it is refused keeps the stock
+        gray behind every panel.
+    */
+    InstallHookFromVtable(executable, kSurfaceClass, kSurfaceLayouts,
+                          &kPaintRectBody, L"d2d::PaintRect",
+                          reinterpret_cast<void*>(SurfaceFillRect_Hook),
+                          reinterpret_cast<void**>(&SurfaceFillRect_Original),
+                          &count);
+
+    InstallStaticColorHooks(executable, count,
+                            std::make_index_sequence<kColorSymbolCount>{});
+    InstallStaticContentHooks(executable, count,
+                              std::make_index_sequence<kContentDrawCount>{});
+
+    if (count.installed == 0) {
+        /*
+            Nothing went in, so the latch goes back: a dvaui arriving later
+            must still be able to take it, and Wh_ModUninit reads it to decide
+            whether to say the interface layer was never installed.
+        */
+        InterlockedExchange(&g_dvauiHooked, FALSE);
+    }
+
+    Wh_Log(L"this Premiere has no module for its toolkit: it is linked into "
+           L"the executable, where %d of %d virtual entry points were found "
+           L"through RTTI in %u ms. The color functions that are not virtual "
+           L"are out of reach in a build like this; the ramp they share is "
+           L"converted where the theme hands it over.",
+           count.installed, count.installed + count.missing,
+           static_cast<unsigned>(GetTickCount64() - started));
+
+    return count.installed > 0;
+}
+
 /*
     Registers the hooks for whichever of the two modules is loaded now and not
     done yet, and returns whether it registered any. It does not apply them:
@@ -2566,7 +4116,198 @@ static bool WantsPremiereHooks() {
     return s.dvauiHook || s.brushHook || s.gdiHook;
 }
 
-static bool HookLoadedModules() {
+/*
+    Premiere has shipped its UI toolkit as dvaui.dll from 2023 through 2026,
+    and every hook below is looked up in it by name. A build that renames the
+    module, or folds the toolkit into another one, still carries Adobe's own
+    mangled names — they spell the dvaui namespaces out — so when the name is
+    gone the module is looked for by symbol instead.
+
+    Nothing here runs while GetModuleHandleW(L"dvaui.dll") answers: on every
+    build that ships the DLL no module is enumerated and no anchor is asked
+    for.
+*/
+static const char* const kColorAnchors[] = {
+    // The Spectrum ramp, which most of the interface is painted from.
+    "?GetGrayColor@ui@dvaui@@YAAEBVColorRGBA@drawbot@2@W4SpectrumGrayColor@12@@Z",
+
+    // The classic theme, which the older builds paint from.
+    "?GetColor@Theme@ui@dvaui@@UEBAAEBVColorRGBA@drawbot@3@_K@Z",
+
+    // The fill path, which is hooked even with the color layer off.
+    ("?NewBrush@OSSupplier@d2d@drawbot@dvaui@@UEBAPEAUBrushInterface@34@"
+     "AEBVColorRGBA@34@@Z"),
+};
+
+static bool ExportsColorAnchor(HMODULE module) {
+    for (const char* anchor : kColorAnchors) {
+        if (GetProcAddress(module, anchor)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// How much of the color surface one module carries; either spelling counts once.
+static int CountColorExports(HMODULE module) {
+    int found = 0;
+
+    for (const ColorSymbol& symbol : kColorSymbols) {
+        if (GetProcAddress(module, symbol.mangled) ||
+            (symbol.before2026 && GetProcAddress(module, symbol.before2026))) {
+            found++;
+        }
+    }
+
+    return found;
+}
+
+/*
+    How much of the color surface a module has to carry to stand in for
+    dvaui.dll. More than one module answers an anchor: measured on Premiere
+    2026, dvaui.dll exports all 26 of the functions, while dvaworkspace.dll
+    carries 11 of them and Frontend.dll 4. Those are copies of part of the
+    toolkit and paint none of the interface, so hooking one in place of the
+    real module would cost the session. Half the surface keeps them out and
+    still accepts a build that dropped a few functions.
+*/
+constexpr int kMinColorExports = static_cast<int>(kColorSymbolCount) / 2;
+
+static bool QualifiesAsColorModule(HMODULE module) {
+    return module && ExportsColorAnchor(module) &&
+           CountColorExports(module) >= kMinColorExports;
+}
+
+/*
+    The richest module in `modules` that qualifies, or null when none does.
+
+    Split from the enumeration so the harness can hand it a set of modules.
+*/
+static HMODULE FindColorModuleIn(const HMODULE* modules, size_t count) {
+    HMODULE best = nullptr;
+    int bestExports = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        if (!modules[i] || !ExportsColorAnchor(modules[i])) {
+            continue;
+        }
+
+        int exports = CountColorExports(modules[i]);
+
+        if (exports >= kMinColorExports && exports > bestExports) {
+            best = modules[i];
+            bestExports = exports;
+        }
+    }
+
+    return best;
+}
+
+volatile LONG g_colorSearchClosed = FALSE;
+volatile LONG g_noColorModuleLogged = FALSE;
+
+/*
+    Said once, from wherever first knows for certain. Not at startup: dvaui is
+    a static dependency of Frontend.dll and the mod can initialize before the
+    loader maps it, so "not there yet" and "not in this build" look alike
+    until Premiere's UI is up.
+*/
+static void ReportNoColorModule() {
+    if (!Claim(&g_noColorModuleLogged)) {
+        return;
+    }
+
+    Wh_Log(L"the interface layer is not installed: no module in this process "
+           L"exports Premiere's color functions, so this build cannot be "
+           L"themed that way. The window frame, the menu bar and the native "
+           L"dialogs still follow the palette; the panels keep Premiere's own "
+           L"colors.");
+}
+
+/*
+    The module named here is hooked for the rest of the process, the way
+    dvaui.dll is. A module carrying most of the color surface is part of
+    Premiere's UI and stays mapped while that UI is up; the hooks would point
+    into unmapped memory if one ever did not.
+
+    It says dvaui is not loaded, not that this Premiere has none. One of the
+    two callers reaches here from the loader hook, where a null
+    GetModuleHandleW may only mean dvaui has not been mapped yet — see
+    SearchForColorModule, which is careful about the same distinction.
+*/
+static void ReportColorModule(HMODULE module) {
+    wchar_t path[MAX_PATH]{};
+    const wchar_t* name = L"an unnamed module";
+
+    if (GetModuleFileNameW(module, path, ARRAYSIZE(path))) {
+        const wchar_t* slash = wcsrchr(path, L'\\');
+        name = slash ? slash + 1 : path;
+    }
+
+    Wh_Log(L"dvaui.dll is not loaded; the color functions were found in "
+           L"%s, and the interface layer goes in there",
+           name);
+}
+
+// Defined with the window layer, far below; see SearchForColorModule.
+static bool HasFramedWindow();
+
+// Defined with the monitor band layer, far below, which is what it is for.
+static void NoteWindowForStaticDisplaySurface(HWND hwnd);
+
+/*
+    Every module in the process, asked for the color functions. This is the
+    expensive half of the search, so it runs only from the two callers that
+    can afford it — after init, and after a settings change — and never from
+    the loader hook, which Premiere goes through hundreds of times while it
+    starts.
+
+    Failing does not close the search: until Premiere's UI is up, "nothing
+    carries them" only means the toolkit is not mapped yet. Once a framed
+    window is there, every module the UI needs is in, and a build that still
+    answers nothing is one this layer cannot reach — which is said once and
+    not asked again.
+*/
+static HMODULE SearchForColorModule() {
+    if (g_colorSearchClosed) {
+        return nullptr;
+    }
+
+    std::vector<HMODULE> modules;
+    DWORD error = 0;
+
+    if (!EnumerateProcessModules(&modules, &error)) {
+        Wh_Log(L"dvaui.dll is not loaded and the modules could not be "
+               L"enumerated (%u), so the interface layer has nothing to look "
+               L"through",
+               error);
+        return nullptr;
+    }
+
+    HMODULE found = FindColorModuleIn(modules.data(), modules.size());
+
+    if (found) {
+        ReportColorModule(found);
+        return found;
+    }
+
+    if (HasFramedWindow()) {
+        InterlockedExchange(&g_colorSearchClosed, TRUE);
+        ReportNoColorModule();
+    }
+
+    return nullptr;
+}
+
+/*
+    `justLoaded` is the module the loader hook has just mapped, which costs
+    three lookups to ask and covers a renamed toolkit that arrives late.
+    `maySearchProcess` is for the callers that can afford to walk every module
+    in the process; see SearchForColorModule.
+*/
+static bool HookLoadedModules(HMODULE justLoaded = nullptr,
+                              bool maySearchProcess = false) {
     if (!WantsPremiereHooks()) {
         return false;
     }
@@ -2574,6 +4315,24 @@ static bool HookLoadedModules() {
     bool registered = false;
 
     HMODULE dvaui = GetModuleHandleW(L"dvaui.dll");
+
+    if (!dvaui && !g_dvauiHooked && QualifiesAsColorModule(justLoaded)) {
+        dvaui = justLoaded;
+        ReportColorModule(dvaui);
+    }
+
+    /*
+        The executable before the modules: a build that carries the toolkit
+        inside it says so in its own RTTI, and says it from the first
+        instruction, while a module can still be on its way.
+    */
+    if (!dvaui && !g_dvauiHooked && maySearchProcess) {
+        if (InstallStaticToolkitHooks()) {
+            registered = true;
+        } else {
+            dvaui = SearchForColorModule();
+        }
+    }
 
     if (dvaui && Claim(&g_dvauiHooked)) {
         HookCount count;
@@ -2637,12 +4396,15 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR fileName, HANDLE file, DWORD flags) {
         return module;
     }
 
+    KeepLastError keep;
+
     /*
         Whether dvaui is loaded now, not whether it is the module just
         returned: it usually arrives as a dependency of something else. Once
         both are hooked, this is a couple of plain reads.
     */
-    bool registered = (!g_dvauiHooked || !g_uifHooked) && HookLoadedModules();
+    bool registered =
+        (!g_dvauiHooked || !g_uifHooked) && HookLoadedModules(module);
 
     // And d3d12, whose CreateDevice is how the monitor layer gets in.
     registered = HookD3D12CreateDevice() || registered;
@@ -2717,6 +4479,49 @@ static void SetUxpPluginsDirFrom(const wchar_t* executablePath) {
     g_uxpPluginsDirLength = folder + tail;
 }
 
+/*
+    The second place Adobe's own plugins come from. Creative Cloud installs a
+    plugin several hosts share under Common Files\Adobe\UXP\extensions\, one
+    folder per version, and the host runs the newest one it accepts. Premiere
+    27.0 arrived with the Home screen at 10.16.4 there while its own
+    UXP\plugins\ copy is 10.10.0, so the Home screen it shows is read from
+    here and never passed through the folder above.
+
+    Only folders named com.adobe.* count: the shared folder is Adobe's, but
+    its name is all that says a plugin in it is one of theirs.
+*/
+wchar_t g_uxpSharedDir[MAX_PATH + 32] = {};  // folded, see FoldPathChar
+size_t g_uxpSharedDirLength = 0;
+
+static void SetUxpSharedDirFrom(const wchar_t* commonFiles) {
+    g_uxpSharedDirLength = 0;
+
+    constexpr wchar_t kTail[] = L"\\Adobe\\UXP\\extensions\\com.adobe.";
+    size_t folder = wcslen(commonFiles);
+
+    while (folder && (commonFiles[folder - 1] == L'\\' ||
+                      commonFiles[folder - 1] == L'/')) {
+        folder--;
+    }
+
+    size_t tail = ARRAYSIZE(kTail) - 1;
+
+    if (!folder || folder + tail >= ARRAYSIZE(g_uxpSharedDir)) {
+        return;
+    }
+
+    for (size_t i = 0; i < folder; i++) {
+        g_uxpSharedDir[i] = FoldPathChar(commonFiles[i]);
+    }
+
+    for (size_t i = 0; i < tail; i++) {
+        g_uxpSharedDir[folder + i] = FoldPathChar(kTail[i]);
+    }
+
+    g_uxpSharedDir[folder + tail] = L'\0';
+    g_uxpSharedDirLength = folder + tail;
+}
+
 static void FindUxpPluginsDir() {
     wchar_t path[MAX_PATH]{};
     DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
@@ -2724,6 +4529,29 @@ static void FindUxpPluginsDir() {
     if (length && length < ARRAYSIZE(path)) {
         SetUxpPluginsDirFrom(path);
     }
+
+    wchar_t common[MAX_PATH]{};
+    length = GetEnvironmentVariableW(L"CommonProgramFiles", common, ARRAYSIZE(common));
+
+    if (length && length < ARRAYSIZE(common)) {
+        SetUxpSharedDirFrom(common);
+    }
+}
+
+// The length of `root` if `path` starts with it, folded, and 0 otherwise.
+static size_t MatchFoldedRoot(LPCWSTR path, size_t length, const wchar_t* root,
+                              size_t rootLength) {
+    if (!rootLength || length <= rootLength) {
+        return 0;
+    }
+
+    for (size_t i = 0; i < rootLength; i++) {
+        if (FoldPathChar(path[i]) != root[i]) {
+            return 0;
+        }
+    }
+
+    return rootLength;
 }
 
 /*
@@ -2746,7 +4574,7 @@ enum class BundledFile {
 // A .css or .js file under Premiere's own UXP\plugins folder. `relative`
 // receives the part after that folder, for the log.
 static BundledFile BundledFileKind(LPCWSTR path, LPCWSTR* relative) {
-    if (!path || !g_uxpPluginsDirLength) {
+    if (!path || (!g_uxpPluginsDirLength && !g_uxpSharedDirLength)) {
         return BundledFile::None;
     }
 
@@ -2766,23 +4594,31 @@ static BundledFile BundledFileKind(LPCWSTR path, LPCWSTR* relative) {
         length -= 4;
     }
 
-    if (length <= g_uxpPluginsDirLength) {
+    size_t root =
+        MatchFoldedRoot(path, length, g_uxpPluginsDir, g_uxpPluginsDirLength);
+
+    /*
+        The shared root ends in "com.adobe.", so what follows it is the rest of
+        a plugin's folder name; the log shows the whole of that name.
+    */
+    size_t logged = root;
+
+    if (!root) {
+        root = MatchFoldedRoot(path, length, g_uxpSharedDir, g_uxpSharedDirLength);
+        logged = root ? root - (ARRAYSIZE(L"com.adobe.") - 1) : 0;
+    }
+
+    if (!root) {
         return BundledFile::None;
     }
 
-    for (size_t i = 0; i < g_uxpPluginsDirLength; i++) {
-        if (FoldPathChar(path[i]) != g_uxpPluginsDir[i]) {
-            return BundledFile::None;
-        }
-    }
-
     // A path that climbs back out of the folder is not one of its files.
-    if (wcsstr(path + g_uxpPluginsDirLength, L"..")) {
+    if (wcsstr(path + root, L"..")) {
         return BundledFile::None;
     }
 
     if (relative) {
-        *relative = path + g_uxpPluginsDirLength;
+        *relative = path + logged;
     }
 
     return kind;
@@ -3084,6 +4920,22 @@ static bool CssPrecededBy(const char* text, size_t at, const char* word) {
     return at >= length && _strnicmp(text + at - length, word, length) == 0;
 }
 
+// rgb( or rgba( as a word of its own, not the end of a name like setRgb(.
+static bool CssColorFunctionAt(const char* text, size_t at) {
+    static const char* const kNames[] = {"rgb", "rgba"};
+
+    for (const char* name : kNames) {
+        size_t length = strlen(name);
+
+        if (CssPrecededBy(text, at, name) &&
+            !(at > length && IsCssWordChar(text[at - length - 1]))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
     Rewrites every color a stylesheet spells out, in place and at its own
     length, and returns how many changed. A value taken from a variable, like
@@ -3172,8 +5024,7 @@ static size_t RecolorStylesheet(char* text, size_t size) {
         } else if (text[i] == ':' && CssPrecededBy(text, i, "-rgb")) {
             recolored =
                 RecolorCssTriplet(text, size, i + 1, CssValueIsChrome(text, i));
-        } else if (text[i] == '(' &&
-                   (CssPrecededBy(text, i, "rgb") || CssPrecededBy(text, i, "rgba"))) {
+        } else if (text[i] == '(' && CssColorFunctionAt(text, i)) {
             recolored =
                 RecolorCssTriplet(text, size, i + 1, CssValueIsChrome(text, i));
         }
@@ -3926,8 +5777,17 @@ static void RedrawProcessWindows() {
     EnumWindows(RedrawTopLevel, 0);
 }
 
+/*
+    A child is not always this process's: an extension panel is drawn by
+    CEPHtmlEngine.exe into a window parented to Premiere's. The create hooks
+    never see those, and the revert skips a window that is not the process's
+    own, so anything set on one here would stay after the mod is gone.
+*/
 static BOOL CALLBACK ApplyToChild(HWND hwnd, LPARAM) {
-    ApplyDarkModeToWindow(hwnd);
+    if (IsOwnWindow(hwnd)) {
+        ApplyDarkModeToWindow(hwnd);
+    }
+
     return TRUE;
 }
 
@@ -3958,6 +5818,27 @@ static void ApplyThemeToExistingWindows() {
     EnumWindows(ApplyToTopLevel, 0);
 }
 
+static BOOL CALLBACK NoteFramedWindow(HWND hwnd, LPARAM found) {
+    if (!IsOwnWindow(hwnd) ||
+        !(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION)) {
+        return TRUE;
+    }
+
+    *reinterpret_cast<bool*>(found) = true;
+    return FALSE;  // one is the whole answer
+}
+
+/*
+    Whether this process already has a window with a frame, which Premiere's
+    main window and its dialogs have and its tooltips and menu popups do not.
+    It is how the mod tells "the UI is up" from "Premiere is still starting".
+*/
+static bool HasFramedWindow() {
+    bool found = false;
+    EnumWindows(NoteFramedWindow, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
 // ============================================================================
 // CreateWindowExW HOOK
 // ============================================================================
@@ -3977,6 +5858,8 @@ HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR className,
 
     // A message-only window never shows, so there is nothing to theme.
     if (hwnd && parent != HWND_MESSAGE) {
+        KeepLastError keep;
+        NoteWindowForStaticDisplaySurface(hwnd);
         ApplyDarkModeToWindow(hwnd);
     }
 
@@ -4003,6 +5886,8 @@ HWND WINAPI CreateWindowExA_Hook(DWORD exStyle, LPCSTR className,
 
     // A message-only window never shows, so there is nothing to theme.
     if (hwnd && parent != HWND_MESSAGE) {
+        KeepLastError keep;
+        NoteWindowForStaticDisplaySurface(hwnd);
         ApplyDarkModeToWindow(hwnd);
     }
 
@@ -4028,6 +5913,13 @@ HRESULT WINAPI SetWindowTheme_Hook(HWND hwnd, LPCWSTR subAppName,
     brush this mod hands out is never deleted. Keyed by color, so switching
     back to a palette already seen adds nothing; past the cap, the system brush
     is returned instead.
+
+    Never deleted by the mod, that is. Windows' own system brushes cannot be
+    destroyed and these can, and the process does it without meaning to:
+    UnregisterClass deletes a class's background brush, which a plugin window
+    commonly takes from GetSysColorBrush. The handle is then dead, or somebody
+    else's object. So a cached brush is checked before it is handed out again
+    and replaced in place when it is no longer the one that was made.
 */
 struct SysBrush {
     COLORREF color;
@@ -4108,10 +6000,18 @@ DWORD WINAPI GetSysColor_Hook(int index) {
     return GetSysColor_Original(index);
 }
 
-static HBRUSH FindSysBrush(COLORREF color) {
+// Whether `brush` is still a solid brush of this color; see SysBrush.
+static bool IsLiveBrush(HBRUSH brush, COLORREF color) {
+    LOGBRUSH info{};
+
+    return GetObjectW(brush, sizeof(info), &info) == sizeof(info) &&
+           info.lbStyle == BS_SOLID && info.lbColor == color;
+}
+
+static SysBrush* FindSysBrush(COLORREF color) {
     for (size_t i = 0; i < g_sysBrushCount; i++) {
         if (g_sysBrushes[i].color == color) {
-            return g_sysBrushes[i].brush;
+            return &g_sysBrushes[i];
         }
     }
 
@@ -4121,7 +6021,8 @@ static HBRUSH FindSysBrush(COLORREF color) {
 /*
     The shared lock covers the common case — a color already cached — so
     concurrent FillRect calls with a system color do not queue behind one
-    another. Only a color seen for the first time takes the exclusive lock.
+    another. Only a color seen for the first time, or one whose brush was
+    destroyed, takes the exclusive lock.
 */
 static HBRUSH ThemeSysBrush(int index) {
     COLORREF mapped;
@@ -4131,22 +6032,30 @@ static HBRUSH ThemeSysBrush(int index) {
     }
 
     AcquireSRWLockShared(&g_brushLock);
-    HBRUSH brush = FindSysBrush(mapped);
+    SysBrush* cached = FindSysBrush(mapped);
+    HBRUSH brush = cached ? cached->brush : nullptr;
     ReleaseSRWLockShared(&g_brushLock);
 
-    if (brush) {
+    if (brush && IsLiveBrush(brush, mapped)) {
         return brush;
     }
 
     AcquireSRWLockExclusive(&g_brushLock);
 
-    brush = FindSysBrush(mapped);
-    bool full = !brush && g_sysBrushCount >= kMaxSysBrushes;
+    cached = FindSysBrush(mapped);
+    bool full = !cached && g_sysBrushCount >= kMaxSysBrushes;
 
-    if (!brush && !full) {
+    if (cached && IsLiveBrush(cached->brush, mapped)) {
+        brush = cached->brush;  // another thread got here first
+    } else if (full) {
+        brush = nullptr;
+    } else {
         brush = CreateSolidBrush(mapped);
 
-        if (brush) {
+        // The dead handle is dropped, not deleted: it is not the mod's now.
+        if (brush && cached) {
+            cached->brush = brush;
+        } else if (brush) {
             g_sysBrushes[g_sysBrushCount] = {mapped, brush};
             g_sysBrushCount++;
         }
@@ -4222,36 +6131,55 @@ SRWLOCK g_themeLock = SRWLOCK_INIT;
 // How many slots have ever been used, which bounds every scan.
 size_t g_menuThemeHighWater = 0;
 
-volatile LONG g_menuThemesFullLogged = FALSE;
+// When each slot's theme was last opened or drawn with, on a clock that counts
+// those, so the one longest out of use can be told when there is no free slot;
+// see RememberMenuTheme. Written under the shared lock too, hence volatile.
+volatile LONG64 g_menuThemeUsed[kThemeSlots]{};
+volatile LONG64 g_menuThemeClock = 0;
 
+/*
+    uxtheme gives every theme it opens a new handle, and closes the ones it
+    opened for a window itself, without the CloseThemeData this mod hooks. So
+    entries are left behind as windows go, and a long session fills the list.
+    The one longest out of use then makes room: it is almost certainly one of
+    those, where refusing the new one would leave every menu after it unpainted.
+    Use counts and not just opening, because a window that lives as long as
+    Premiere opens its theme once and draws with it to the end.
+*/
 static void RememberMenuTheme(HTHEME theme) {
     AcquireSRWLockExclusive(&g_themeLock);
 
-    bool stored = false;
+    // Its own slot if it has one, else the first free one, else the one
+    // longest out of use.
+    size_t known = kThemeSlots;
+    size_t free = kThemeSlots;
+    size_t oldest = 0;
 
-    for (size_t i = 0; i < g_menuThemeHighWater; i++) {
+    for (size_t i = 0; i < kThemeSlots; i++) {
         if (g_menuThemes[i] == theme) {
-            stored = true;
+            known = i;
             break;
         }
-    }
 
-    for (size_t i = 0; i < kThemeSlots && !stored; i++) {
         if (!g_menuThemes[i]) {
-            g_menuThemes[i] = theme;
-            g_menuThemeHighWater = std::max(g_menuThemeHighWater, i + 1);
-            stored = true;
+            free = std::min(free, i);
+        } else if (g_menuThemeUsed[i] < g_menuThemeUsed[oldest]) {
+            oldest = i;
         }
     }
 
-    ReleaseSRWLockExclusive(&g_themeLock);
+    size_t slot = known < kThemeSlots ? known : free < kThemeSlots ? free : oldest;
 
-    if (!stored && Claim(&g_menuThemesFullLogged)) {
-        Wh_Log(L"menu theme list full; menus opened from now on are not "
-               L"repainted in the palette");
-    }
+    g_menuThemes[slot] = theme;
+    InterlockedExchange64(&g_menuThemeUsed[slot],
+                          InterlockedIncrement64(&g_menuThemeClock));
+    g_menuThemeHighWater = std::max(g_menuThemeHighWater, slot + 1);
+
+    ReleaseSRWLockExclusive(&g_themeLock);
 }
 
+// Whether `theme` is a menu's. Asked before every draw, so a yes is also what
+// marks the theme as in use.
 static bool IsMenuTheme(HTHEME theme) {
     if (!g_menuThemeHighWater) {
         return false;
@@ -4263,6 +6191,8 @@ static bool IsMenuTheme(HTHEME theme) {
 
     for (size_t i = 0; i < g_menuThemeHighWater; i++) {
         if (g_menuThemes[i] == theme) {
+            InterlockedExchange64(&g_menuThemeUsed[i],
+                                  InterlockedIncrement64(&g_menuThemeClock));
             found = true;
             break;
         }
@@ -5190,6 +7120,17 @@ COLORREF WINAPI SetBkColor_Hook(HDC hdc, COLORREF color) {
 // SETTINGS
 // ============================================================================
 
+/*
+    "#RRGGBB", and "#RRGGBBAA" for the color pickers that write one.
+
+    Eight digits are read as a color with an alpha channel and the alpha is
+    dropped. Every surface a palette describes is opaque, so there is nothing
+    for it to mean here — and refusing it is worse than ignoring it: the field
+    falls back to Onyx's color with only a line in the log to say why, which
+    is what a color picked rather than typed used to do.
+
+    The leading # and any spaces are skipped, and the case is free.
+*/
 static bool ParseHexColor(PCWSTR text, COLORREF* out) {
     while (*text == L'#' || *text == L' ') {
         text++;
@@ -5218,8 +7159,13 @@ static bool ParseHexColor(PCWSTR text, COLORREF* out) {
         digits++;
     }
 
-    if (digits != 6) {
+    if (digits != 6 && digits != 8) {
         return false;
+    }
+
+    // RRGGBBAA: the alpha is the low byte, and it is not this palette's to keep.
+    if (digits == 8) {
+        value >>= 8;
     }
 
     // The text is RRGGBB; COLORREF is 0x00BBGGRR.
@@ -5380,7 +7326,7 @@ static bool ReadThemeColor(PCWSTR setting, COLORREF* color, bool* present) {
     auto value = WindhawkUtils::StringSetting::make(setting);
     PCWSTR text = value;
 
-    *present = text && *text;
+    *present = *text != L'\0';
 
     return *present && ParseHexColor(text, color);
 }
@@ -5475,7 +7421,7 @@ static Palette LoadCustomTheme(const Palette& onyx) {
 
         if (!ReadThemeColor(field.setting, field.color, &present)) {
             Wh_Log(L"custom theme: %s is %s; Onyx's is used", field.name,
-                   present ? L"not a #RRGGBB color" : L"empty");
+                   present ? L"not a hex color" : L"empty");
         }
     }
 
@@ -5491,7 +7437,7 @@ static Palette LoadCustomTheme(const Palette& onyx) {
         }
 
         if (present) {
-            Wh_Log(L"custom theme: %s is not a #RRGGBB color; left out", name);
+            Wh_Log(L"custom theme: %s is not a hex color; left out", name);
         }
 
         return false;
@@ -5602,9 +7548,20 @@ static void LoadSettings() {
     not this layer's business. No offset into anyone's code appears here, so
     the layer does not depend on a Premiere build.
 
+    From 26.3 on that module is gone — the renderer is linked into the
+    executable, the way the toolkit is — and the executable stands in for it
+    there, found by name. That is no scope at all: every D3D12 caller in
+    Premiere becomes the band's, and the shape of the work below is the whole
+    of what is left between this mod and a command list it has no business in.
+    Two things follow, and both are load-bearing. The layer is only turned on
+    once Premiere is up and has made its own device, never during startup —
+    g_staticDisplaySurfaceEnd is where that waits, and where the crash that
+    taught it is written down. And "Monitor band" is the way out if anything
+    but the surround ever changes color on such a build.
+
     The rest of the test is the shape of the work: a viewport and a scissor
     that cover the whole render target, with no sub-rectangle taken out of
-    either. Anything smaller than 400x300 is not a monitor and is left alone,
+    either. Anything smaller than kBandMinWidth by kBandMinHeight is left alone,
     and "Monitor band", the layer's own switch, turns it off.
 */
 
@@ -5649,7 +7606,38 @@ constexpr size_t kMaxMonitorStates = 32;
 struct MonitorStateSlot {
     ID3D12GraphicsCommandList* commandList;
     MonitorCommandState state;
+    LONG recording;  // MonitorListEpoch as of this recording
+    LONG root;
 };
+
+/*
+    What happened to a list on any thread, for slots only one thread can see.
+
+    D3D12 asks that a command list is not used by two threads at once, not that
+    it stays on one: a list recorded here can be closed and reset by another
+    thread and then come back. This thread's slot would still hold the old
+    recording's surface and color, and replaying that color under a root
+    signature that never received it is what removes the device.
+
+    So the hooks that end a recording, or unbind its root constants, count it
+    here, and a slot whose count has moved on is stale. Lists share an entry
+    only by collision, which costs the band one repaint in Premiere's gray.
+    Whoever hands a list from one thread to another synchronizes the two, and
+    that orders these counts as well.
+*/
+struct MonitorListEpoch {
+    volatile LONG recording;
+    volatile LONG root;
+};
+
+constexpr size_t kMonitorEpochs = 4096;
+
+MonitorListEpoch g_monitorEpochs[kMonitorEpochs]{};
+
+static MonitorListEpoch& MonitorEpochOf(ID3D12GraphicsCommandList* commandList) {
+    return g_monitorEpochs[FibonacciIndex<kMonitorEpochs>(
+        reinterpret_cast<uintptr_t>(commandList) >> 4)];
+}
 
 thread_local MonitorStateSlot g_monitorStates[kMaxMonitorStates]{};
 thread_local size_t g_monitorStateNext = 0;
@@ -5689,12 +7677,35 @@ static MonitorCommandState* KnownMonitorState(
     }
 
     for (MonitorStateSlot& slot : g_monitorStates) {
-        if (slot.commandList == commandList) {
-            return &slot.state;
+        if (slot.commandList != commandList) {
+            continue;
         }
+
+        const MonitorListEpoch& epoch = MonitorEpochOf(commandList);
+
+        // That recording ended on another thread; see MonitorListEpoch.
+        if (slot.recording != epoch.recording) {
+            slot = MonitorStateSlot{};
+            g_monitorStatesLive--;
+            return nullptr;
+        }
+
+        if (slot.root != epoch.root) {
+            slot.root = epoch.root;
+            slot.state.hasRoot1Color = false;
+        }
+
+        return &slot.state;
     }
 
     return nullptr;
+}
+
+static void StartMonitorSlot(MonitorStateSlot* slot,
+                             ID3D12GraphicsCommandList* commandList) {
+    const MonitorListEpoch& epoch = MonitorEpochOf(commandList);
+
+    *slot = {commandList, MonitorCommandState{}, epoch.recording, epoch.root};
 }
 
 static MonitorCommandState* MonitorStateFor(ID3D12GraphicsCommandList* commandList) {
@@ -5708,8 +7719,7 @@ static MonitorCommandState* MonitorStateFor(ID3D12GraphicsCommandList* commandLi
 
     for (MonitorStateSlot& slot : g_monitorStates) {
         if (!slot.commandList) {
-            slot.commandList = commandList;
-            slot.state = MonitorCommandState{};
+            StartMonitorSlot(&slot, commandList);
             g_monitorStatesLive++;
             return &slot.state;
         }
@@ -5720,8 +7730,7 @@ static MonitorCommandState* MonitorStateFor(ID3D12GraphicsCommandList* commandLi
     MonitorStateSlot& slot = g_monitorStates[g_monitorStateNext];
     g_monitorStateNext = (g_monitorStateNext + 1) % kMaxMonitorStates;
 
-    slot.commandList = commandList;
-    slot.state = MonitorCommandState{};
+    StartMonitorSlot(&slot, commandList);
 
     if (Claim(&g_monitorStatesFullLogged)) {
         Wh_Log(L"monitor band: more than %u command lists recorded on one "
@@ -5734,14 +7743,16 @@ static MonitorCommandState* MonitorStateFor(ID3D12GraphicsCommandList* commandLi
 
 // The recording this list was doing is over; see MonitorReset_Hook.
 static void ForgetMonitorState(ID3D12GraphicsCommandList* commandList) {
+    // For whichever other thread recorded it, before this thread's own slots.
+    InterlockedIncrement(&MonitorEpochOf(commandList).recording);
+
     if (g_monitorStatesLive == 0) {
         return;
     }
 
     for (MonitorStateSlot& slot : g_monitorStates) {
         if (slot.commandList == commandList) {
-            slot.commandList = nullptr;
-            slot.state = MonitorCommandState{};
+            slot = MonitorStateSlot{};
             g_monitorStatesLive--;
             return;
         }
@@ -5868,9 +7879,16 @@ static bool IsMonitorBandColor(const Settings& s,
 
 /*
     A draw that covers the whole render target, which the band does and a
-    thumbnail or a scope does not. The floor keeps the layer off surfaces far
-    too small to be a monitor.
+    draw into part of a surface does not.
+
+    The floor only keeps the layer off icon-sized surfaces. It is in pixels of
+    a panel the user is free to shrink, so it cannot say what a monitor is: at
+    400x300 a Program panel 288 pixels tall, an ordinary height with a tall
+    timeline under it, went back to Premiere's gray.
 */
+constexpr float kBandMinWidth = 64.0f;
+constexpr float kBandMinHeight = 32.0f;
+
 static bool IsFullMonitorState(const MonitorCommandState& state) {
     if (!state.hasViewport || !state.hasScissor) {
         return false;
@@ -5885,8 +7903,8 @@ static bool IsFullMonitorState(const MonitorCommandState& state) {
            state.viewport.TopLeftY == 0.0f &&
            state.scissor.left == 0 &&
            state.scissor.top == 0 &&
-           state.viewport.Width >= 400.0f &&
-           state.viewport.Height >= 300.0f &&
+           state.viewport.Width >= kBandMinWidth &&
+           state.viewport.Height >= kBandMinHeight &&
            std::fabs(state.viewport.Width - scissorWidth) <= 1.0f &&
            std::fabs(state.viewport.Height - scissorHeight) <= 1.0f;
 }
@@ -5980,15 +7998,12 @@ static bool MonitorBandHooksReady() {
     outlive it.
 
     These two are the only hooks here that do not check the setting first.
-    With the layer off nothing is ever recorded, so forgetting costs a walk of
-    eight empty slots — and checking would mean state recorded before the
-    switch went off could still be there when it came back on.
+    With the layer off nothing is ever recorded, so forgetting costs one
+    counter — and checking would mean state recorded before the switch went off
+    could still be there when it came back on.
 
-    The slots are this thread's, and a command list is recorded, closed and
-    reset on one thread because D3D12 requires it. A list closed on another
-    thread would leave its slot behind until the ring came round to it, which
-    costs one stale entry and no wrong color: the slot is only ever reached
-    again through that same list's address.
+    The slots are this thread's and the recording may have been another's, which
+    is what MonitorListEpoch is for.
 */
 HRESULT STDMETHODCALLTYPE
 MonitorReset_Hook(ID3D12GraphicsCommandList* commandList,
@@ -6031,14 +8046,13 @@ MonitorSetGraphicsRootSignature_Hook(ID3D12GraphicsCommandList* commandList,
     MonitorSetGraphicsRootSignature_Original(commandList, rootSignature);
 
     /*
-        Only a list already being followed. A signature set on any other is
-        nothing to this layer, and a thread that records none of
-        DisplaySurface's work does not look at all — see g_monitorStatesLive.
-        No settings read and no map either way.
+        A slot following this list drops its color when it is next looked up,
+        on whichever thread that is. This thread's is looked up now, which is
+        nothing at all on one that records none of DisplaySurface's work — see
+        g_monitorStatesLive. No settings read either way.
     */
-    if (MonitorCommandState* state = KnownMonitorState(commandList)) {
-        state->hasRoot1Color = false;
-    }
+    InterlockedIncrement(&MonitorEpochOf(commandList).root);
+    KnownMonitorState(commandList);
 }
 
 /*
@@ -6075,9 +8089,8 @@ MonitorExecuteBundle_Hook(ID3D12GraphicsCommandList* commandList,
                           ID3D12GraphicsCommandList* bundle) {
     MonitorExecuteBundle_Original(commandList, bundle);
 
-    if (MonitorCommandState* state = KnownMonitorState(commandList)) {
-        state->hasRoot1Color = false;
-    }
+    InterlockedIncrement(&MonitorEpochOf(commandList).root);
+    KnownMonitorState(commandList);
 }
 
 /*
@@ -6384,6 +8397,36 @@ static MonitorBandInstall InstallMonitorBandHooks(ID3D12Device* device) {
 }
 
 /*
+    Every window this process creates, until the executable has taken over for
+    a missing DisplaySurface.dll — see PublishStaticDisplaySurface, which this
+    is the startup half of.
+
+    Two things have to be true, and one window is not enough on its own.
+    Premiere must have made its device, which is what installed the layer's
+    hooks from the branch above, so those hooks cannot come alive over
+    rendering that predates them. And a window with a frame must exist, which
+    is how the mod tells a Premiere that is up from one that is starting
+    everywhere else; the style is read back off the window rather than taken
+    from the creator, because Premiere's main window is themed on the same
+    test and a caption can arrive after the create call.
+
+    On a build that has the module there is no candidate to publish, so this
+    is one atomic load for every window Premiere opens and never more.
+*/
+static void NoteWindowForStaticDisplaySurface(HWND hwnd) {
+    if (!g_staticDisplaySurfaceEnd.load(std::memory_order_acquire) ||
+        !g_monitorBandInstalled) {
+        return;
+    }
+
+    LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+
+    if (!(style & WS_CHILD) && (style & WS_CAPTION)) {
+        PublishStaticDisplaySurface();
+    }
+}
+
+/*
     Premiere's own device, the moment it makes one.
 
     Taking the vtable from Premiere's device rather than from one of the mod's
@@ -6478,10 +8521,18 @@ static bool HookD3D12CreateDevice() {
     only if d3d12 is already in the process — never loaded here, so a Premiere
     that does not use it pays nothing.
 
-    DisplaySurface being mapped is what says so: it is the module that renders
-    the monitors, so by the time it is in the process Premiere has made its
-    device and there is no SDK version left to settle. Premiere starting up
-    reaches here with it absent, and the hook covers that case instead.
+    The renderer's range being set is what says so: on a build that has the
+    module, that is the module being mapped, and by then Premiere has made its
+    device with no SDK version left to settle; on one that does not, the range
+    is the executable's and is only published once the interface is up, which
+    says the same thing. Premiere starting up reaches here before either, and
+    the hook covers that case instead.
+
+    d3d12 alone would not do as that test. It is a static import of Premiere's
+    executable, so it is mapped before a line of Premiere runs — and a device
+    built from it that early takes the process down: heap corruption inside
+    ntdll, before a window ever appears. That is why what is asked for here is
+    the renderer, not the runtime.
 */
 static bool InstallMonitorBandFromProbe() {
     if (g_monitorBandTried || !CurrentSettings().monitorBand ||
@@ -6561,6 +8612,12 @@ BOOL Wh_ModInit() {
 
     WatchModuleLoads();
     SnapshotAdobeModules();
+
+    // And, where SnapshotAdobeModules found no DisplaySurface.dll, whether this
+    // Premiere carries that renderer in the executable instead. Recorded only;
+    // see PublishStaticDisplaySurface.
+    ProbeStaticDisplaySurface();
+
     InitNativeDarkMode();
 
     /*
@@ -6701,7 +8758,7 @@ void Wh_ModAfterInit() {
         times while it starts, so in practice the next one catches it, but the
         race closes here for nothing.
     */
-    bool registered = HookLoadedModules();
+    bool registered = HookLoadedModules(nullptr, true);
 
     registered = HookD3D12CreateDevice() || registered;
 
@@ -6710,6 +8767,15 @@ void Wh_ModAfterInit() {
     }
 
     ApplyThemeToExistingWindows();
+
+    /*
+        A Premiere the mod was switched on under is up already, and will
+        create no window of its own for NoteWindowForStaticDisplaySurface to
+        notice — nor did the mod see it make the device that test also wants.
+    */
+    if (HasFramedWindow()) {
+        PublishStaticDisplaySurface();
+    }
 
     /*
         Enable the mod while Premiere is already running and its D3D12 device
@@ -6743,6 +8809,16 @@ void Wh_ModUninit() {
            static_cast<unsigned>(used), static_cast<unsigned>(kSlotCount),
            std::popcount(static_cast<uint64_t>(g_bluesRecolored)),
            static_cast<unsigned>(kInterfaceBlueCount));
+
+    /*
+        A whole session with nothing hooked, and a UI that did come up: every
+        module loaded by then was asked in Wh_ModAfterInit, and every one that
+        arrived through the loader hook after it. Without a window of its own
+        the process never got far enough to tell, so nothing is claimed.
+    */
+    if (WantsPremiereHooks() && !g_dvauiHooked && HasFramedWindow()) {
+        ReportNoColorModule();
+    }
 
     /*
         The layer went in but never recognized a surround — a Premiere that
@@ -6822,9 +8898,35 @@ void Wh_ModSettingsChanged() {
         the export is not hooked when the switch is off, and nothing else
         would come back to it.
     */
-    bool registered = HookLoadedModules();
+    bool registered = HookLoadedModules(nullptr, true);
 
     registered = HookD3D12CreateDevice() || registered;
+
+    /*
+        And on a build with no DisplaySurface.dll, where the executable stands
+        in for it, the range has to be published here too. Its other two
+        publishers cannot do it: a window create wants the layer already
+        installed, which it is not while the switch is off, and Wh_ModAfterInit
+        ran before any window existed. Without this the two halves wait on each
+        other — nothing publishes, so nothing installs, so nothing publishes —
+        and the band keeps Premiere's gray for the session with nothing logged.
+
+        A settings change is the user in Windhawk's own window, so Premiere is
+        up and its device is made; the framed window is what says so.
+
+        The candidate is tested before the window is looked for. Publishing
+        without one does nothing, and that is every build that ships
+        DisplaySurface.dll and every 26.3 session where the band switch has
+        never been on — so the load this does anyway saves them all an
+        EnumWindows.
+    */
+    ProbeStaticDisplaySurface();
+
+    if (g_staticDisplaySurfaceEnd.load(std::memory_order_acquire) &&
+        HasFramedWindow()) {
+        PublishStaticDisplaySurface();
+    }
+
     registered = InstallMonitorBandFromProbe() || registered;
 
     if (registered && !Wh_ApplyHookOperations()) {

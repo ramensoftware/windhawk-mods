@@ -2,7 +2,7 @@
 // @id              uwp-assets-redirect
 // @name            UWP Assets Redirect
 // @description     Replace UWP app assets (such as icons) without worrying about updates or modifying system files permissions.
-// @version         1.1
+// @version         1.2
 // @author          ferrys
 // @github          https://github.com/atferrys
 // @license         GPL-3.0
@@ -13,7 +13,8 @@
 // @include         ShellHost.exe
 // @include         RuntimeBroker.exe
 // @include         Taskmgr.exe
-// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32
+// @include         RetroBar.exe
+// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lgdiplus -lgdi32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -26,71 +27,71 @@ or modifying system files permissions.
 ![Before and after comparison of some applications](https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/main/docs-assets/example-before-after.png)
 
 # Icon themes
-You can apply Icon themes directly from the **Settings** tab by selecting one from the list.
-The theme will be automatically downloaded and applied. You can see the full list of themes
+You can apply Icon themes directly from the **Settings** tab by selecting one from the list.  
+The theme will be automatically downloaded and applied. You can see the full list of themes  
 and their previews in the [theme repository](https://github.com/atferrys/uwp-assets-redirect/tree/main/themes).
 
 _To contribute a new theme to the theme repository, follow the instructions
 [here](https://github.com/atferrys/uwp-assets-redirect/blob/main/themes/README.md#contributing-new-themes)._
 
 # Applying redirections
-You can apply redirections to _Windows Apps_, _System Apps_ and _Custom_ paths directly from
+You can apply redirections to _Windows Apps_, _System Apps_ and _Custom_ paths directly from  
 the **Settings** tab.
 
-For each redirection you will need to specify the **Bundle name** and a **Redirection folder or .ico file**:
-You can find the application bundle by following [the guide below](#finding-the-application-bundle-and-assets), then you can specify a folder with the
+For each redirection you will need to specify the **Bundle name** and a **Redirection folder or .ico file**:  
+You can find the application bundle by following [the guide below](#finding-the-application-bundle-and-assets), then you can specify a folder with the  
 custom assets files or a single `.ico` file.
 
-If you provide a single `.ico` file, only the app icons shown throughout the generic parts of the system will be
+If you provide a single `.ico` file, only the app icons shown throughout the generic parts of the system will be  
 replaced _(e.g. File Explorer, Start Menu, etc...)_, and it may not always be able to generate the correct assets.
 
-**To fully replace assets**, it's recommended to use a Redirection folder with the correct assets.
+**To fully replace assets**, it's recommended to use a Redirection folder with the correct assets.  
 You can find out more about creating custom assets [down below](#creating-custom-assets).
 
 # Finding the Application bundle and assets
 You can quickly identify both the application bundle and its Assets folder using Task Manager.
 
-1. Open the application you want to redirect assets for. Then open Task Manager, right-click the
+1. Open the application you want to redirect assets for. Then open Task Manager, right-click the  
    application process, and select "**Open file location**":
-
+   
     ![Task Manager right-click context menu on "Microsoft Store" with "Open file location" hovered](https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/main/docs-assets/task-manager-open-location.png)
 
 2. A File Explorer window will open with the application's folder highlighted:
-
+   
     ![Application folder highlighted in File Explorer with the bundle identifier shown](https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/main/docs-assets/application-folder.png)
 
-3. The application bundle is the part of the folder name that comes before the first underscore,
+3. The application bundle is the part of the folder name that comes before the first underscore,  
    in this case "`Microsoft.WindowsStore`".
 
-If Assets Redirect can't automatically locate the Assets folder, you can browse the application directory to manually find it.
+If Assets Redirect can't automatically locate the Assets folder, you can browse the application directory to manually find it.  
 In this example, although it was detected automatically, the assets were located in "`Assets\AppTiles`":
 
 ![The path to the assets folder](https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/main/docs-assets/assets-folder.png)
 
-You can specify them in the application bundle using this format: "`<application bundle>`|`<assets folder>`",
+You can specify them in the application bundle using this format: "`<application bundle>`|`<assets folder>`",  
 and in this case "`Microsoft.WindowsStore|Assets\AppTiles`".
 
 # Creating custom assets
-You can manually create replacement assets by copying the original Assets folder, removing any files you don't
+You can manually create replacement assets by copying the original Assets folder, removing any files you don't  
 want to replace, and editing the remaining ones making sure to preserve the original file resolutions.
 
-A quicker and easier approach is to use something like [TileGen](https://tilegen.ferrys.it/assets-redirect), an open-source tool that generates the required assets
+A quicker and easier approach is to use something like [TileGen](https://tilegen.ferrys.it/assets-redirect), an open-source tool that generates the required assets  
 from a single image or an `.ico` file. _Using an .ico file is recommended, as it already contains multiple resolutions._
 
-_Keep in mind that even if File Explorer doesn't show the non-redirected assets after you've applied them, they're
+_Keep in mind that even if File Explorer doesn't show the non-redirected assets after you've applied them, they're  
 still present. This is only a visual issue caused by how File Explorer loads folder contents._
 
 # Theme paths
-Theme paths can be set in the settings. Each theme path can be a folder with custom assets files and a `theme.ini` file
+Theme paths can be set in the settings. Each theme path can be a folder with custom assets files and a `theme.ini` file  
 that contains redirection rules, or the `.ini` theme file itself.
 
 For example, the `theme.ini` file may contain the following redirection rules:
 
 ## WindowsApps and SystemApps redirections
-For apps found in "`C:\Program Files\WindowsApps`" and in "`C:\Windows\SystemApps`", you can use respectively
+For apps found in "`C:\Program Files\WindowsApps`" and in "`C:\Windows\SystemApps`", you can use respectively  
 the `[windows-apps]` and `[system-apps]` headers.
 
-Each rule should be provided in this format: "`<application bundle>`=`<redirection folder/.ico>`".
+Each rule should be provided in this format: "`<application bundle>`=`<redirection folder/.ico>`".  
 The application bundle can be easily found by following [the guide above](#finding-the-application-bundle-and-assets).
 
 ### Example config
@@ -101,10 +102,10 @@ Microsoft.WindowsCalculator=.\Calculator
 Microsoft.WindowsTerminal=Terminal.ico
 ```
 
-Most of the time, Assets Redirect can automatically locate the bundle's Assets folder. However, some applications use
-the same application bundle as other apps, which can prevent Assets Redirect from identifying the correct folder.
+Most of the time, Assets Redirect can automatically locate the bundle's Assets folder. However, some applications use  
+the same application bundle as other apps, which can prevent Assets Redirect from identifying the correct folder.  
 
-In these cases, you can manually specify the Assets folder within the application bundle using the following format:
+In these cases, you can manually specify the Assets folder within the application bundle using the following format:  
 "`<application bundle>`|`<assets folder>`" (an example is shown below in `[system-apps]`).
 
 ### Example config
@@ -115,7 +116,7 @@ Microsoft.PPIProjection=.\Wireless Display
 ```
 
 ## Custom redirections
-For apps that aren't found in common folders like `WindowsApps` or `SystemApps`, like _Settings_, you can use
+For apps that aren't found in common folders like `WindowsApps` or `SystemApps`, like _Settings_, you can use  
 the `[custom]` header.
 
 Each rule should be provided in this format: "`<assets folder>`=`<redirection folder>`".
@@ -127,7 +128,7 @@ Each rule should be provided in this format: "`<assets folder>`=`<redirection fo
 ```
 
 # Injecting into other processes
-By default, Assets Redirect only targets the processes that most commonly use these assets, such as File Explorer and Start Menu.
+By default, Assets Redirect only targets the processes that most commonly use these assets, such as File Explorer and Start Menu.  
 As a result, UWP applications are not affected by asset redirection out of the box.
 
 You can change this behavior using the "Custom process inclusion list" in the Advanced tab and doing one of the following:
@@ -135,7 +136,7 @@ You can change this behavior using the "Custom process inclusion list" in the Ad
 - Include the entire applications directories: "`C:\Program Files\WindowsApps\*`" and "`C:\Windows\SystemApps\*`".
 - Or, if you're willing to risk system stability, include all processes using "`*`".
 
-Doing this applies your asset changes not only to the Windows shell, but also to the applications themselves, changing
+Doing this applies your asset changes not only to the Windows shell, but also to the applications themselves, changing  
 their look as well (like the splash screen).
 
 # Contributions
@@ -244,9 +245,14 @@ You can contribute to the mod development by opening a pull request [here](https
 #include <Aclapi.h>
 #include <sddl.h>
 #include <winrt/base.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Management.Deployment.h>
+#include <winrt/Windows.Storage.h>
 #include <comutil.h>
 #include <shldisp.h>
 #include <gdiplus.h>
+#include <filesystem>
 #include <format>
 #include <string>
 #include <unordered_map>
@@ -441,9 +447,11 @@ NTSTATUS NTAPI NtCreateFile_Hook(
     );
 }
 
-// Check if mod is hooked to the explorer process that owns the taskbar.
-// Useful for running specific code once. Taken from:
-// https://github.com/ramensoftware/windhawk-mods/blob/43fe260f5738d61ba09018c7de03863defbf40a0/mods/icon-resource-redirect.wh.cpp#L2120-L2122
+// Elect a single explorer.exe instance per Windows session and user as a "coordinator",
+// this works better when dealing with multiple users rather than using the explorer.exe
+// process that owns the taskbar. Useful for running specific code once.
+
+HANDLE g_coordinator_mutex = nullptr;
 
 bool IsExplorerProcess() {
     WCHAR path[MAX_PATH];
@@ -457,29 +465,90 @@ bool IsExplorerProcess() {
     return GetModuleHandle(path) == GetModuleHandle(nullptr);
 }
 
-HWND FindCurrentProcessTaskbarWnd() {
-    HWND hTaskbarWnd = nullptr;
-
-    EnumWindows(
-        [](HWND hWnd, LPARAM lParam) WINAPI -> BOOL {
-            DWORD dwProcessId;
-            WCHAR className[32];
-            if (GetWindowThreadProcessId(hWnd, &dwProcessId) &&
-                dwProcessId == GetCurrentProcessId() &&
-                GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-                _wcsicmp(className, L"Shell_TrayWnd") == 0) {
-                *reinterpret_cast<HWND*>(lParam) = hWnd;
-                return FALSE;
-            }
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&hTaskbarWnd));
-
-    return hTaskbarWnd;
+DWORD GetCurrentSessionId() {
+    DWORD session_id = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session_id);
+    return session_id;
 }
 
-bool DoesCurrentProcessOwnTaskbar() {
-    return IsExplorerProcess() && FindCurrentProcessTaskbarWnd();
+std::wstring GetCurrentUserSid() {
+
+    static const std::wstring cached_sid = []() -> std::wstring {
+
+        HANDLE token = nullptr;
+
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            Wh_Log(L"OpenProcessToken failed: %u", GetLastError());
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        DWORD token_info_length = 0;
+
+        GetTokenInformation(token, TokenUser, nullptr, 0, &token_info_length);
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || token_info_length == 0) {
+            Wh_Log(L"GetTokenInformation size query failed: %u", GetLastError());
+            CloseHandle(token);
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        std::vector<BYTE> buffer(token_info_length);
+
+        if (!GetTokenInformation(token, TokenUser, buffer.data(), token_info_length, &token_info_length)) {
+            Wh_Log(L"GetTokenInformation failed: %u", GetLastError());
+            CloseHandle(token);
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        CloseHandle(token);
+
+        TOKEN_USER* token_user = reinterpret_cast<TOKEN_USER*>(buffer.data());
+        LPWSTR sid_string = nullptr;
+        
+        if (!ConvertSidToStringSidW(token_user->User.Sid, &sid_string) || !sid_string) {
+            Wh_Log(L"ConvertSidToStringSidW failed: %u", GetLastError());
+            return std::format(L"session_{}", GetCurrentSessionId());
+        }
+
+        std::wstring result(sid_string);
+        LocalFree(sid_string);
+
+        return result;
+
+    }();
+
+    return cached_sid;
+
+}
+
+bool IsSessionCoordinator() {
+  
+    if (!IsExplorerProcess()) {
+        return false;
+    }
+
+    if (g_coordinator_mutex) {
+        return true;
+    }
+
+    std::wstring mutex_name = std::format(
+        L"Local\\Windhawk_UWPAssetsRedirect_Coordinator_{}_{}",
+        GetCurrentSessionId(),
+        GetCurrentUserSid()
+    );
+    HANDLE mutex = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
+    
+    if (!mutex) {
+        return false;
+    }
+
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(mutex);
+        return false;
+    }
+
+    g_coordinator_mutex = mutex;
+    return true;
+    
 }
 
 HANDLE g_refresh_icons_prompt_thread;
@@ -510,18 +579,20 @@ constexpr WCHAR g_clear_cache_command[] =
     LR"(& echo Starting Explorer...)"
     LR"(& timeout /t 3 /nobreak >nul")";
 
-const std::wstring g_should_refresh_icons_key = L"should_refresh_icons";
+std::wstring GetShouldRefreshIconsKey() {
+    return std::format(L"should_refresh_icons_{}", GetCurrentUserSid());
+}
 
 void MarkShouldRefreshIcons() {
-    if(DoesCurrentProcessOwnTaskbar()) {
-        Wh_SetIntValue(g_should_refresh_icons_key.c_str(), TRUE);
+    if (IsSessionCoordinator()) {
+        Wh_SetIntValue(GetShouldRefreshIconsKey().c_str(), TRUE);
     }
 }
 
 void RefreshIcons(bool check_should_refresh = false) {
 
     // Only run this once
-    if (!DoesCurrentProcessOwnTaskbar()) {
+    if (!IsSessionCoordinator()) {
         return;
     }
 
@@ -532,13 +603,21 @@ void RefreshIcons(bool check_should_refresh = false) {
         CloseHandle(g_refresh_icons_prompt_thread);
     }
 
-    if (check_should_refresh && !Wh_GetIntValue(g_should_refresh_icons_key.c_str(), FALSE)) {
-        Wh_DeleteValue(g_should_refresh_icons_key.c_str());
-        return;
-    }
+    std::wstring should_refresh_key = GetShouldRefreshIconsKey();
 
-    if (check_should_refresh && g_redirections.empty()) {
-        return;
+    if (check_should_refresh) {
+
+        bool should_refresh = Wh_GetIntValue(should_refresh_key.c_str(), FALSE);
+        Wh_DeleteValue(should_refresh_key.c_str());
+
+        if (!should_refresh) {
+            return;
+        }
+
+        if (g_redirections.empty()) {
+            return;
+        }
+
     }
 
     g_refresh_icons_prompt_thread = CreateThread(
@@ -645,6 +724,15 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
             return false;
         }
 
+        for (DWORD i = 0; old_permissions && i < old_permissions->AceCount; i++) {
+            ACCESS_ALLOWED_ACE* ace;
+            if (GetAce(old_permissions, i, (LPVOID*) &ace) && ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && !(ace->Header.AceFlags & INHERITED_ACE) && EqualSid(&ace->SidStart, sid)) {
+                // Already inherited, skip the file
+                LocalFree(security_descriptor);
+                return true;
+            }
+        }
+
         EXPLICIT_ACCESSW rule = {
             .grfAccessPermissions = g_permission_access_mask,
             .grfAccessMode = GRANT_ACCESS,
@@ -696,6 +784,10 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
 
     const auto remove_permission = [](const std::wstring path, PSID sid) -> BOOL {
 
+        if (!sid) {
+            return false;
+        }
+
         PACL old_permissions = nullptr;
         PSECURITY_DESCRIPTOR security_descriptor = nullptr;
 
@@ -710,64 +802,42 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
             &security_descriptor
         );
 
-        if (result != ERROR_SUCCESS || !old_permissions) {
+        if (result != ERROR_SUCCESS) {
             return false;
         }
 
-        std::vector<EXPLICIT_ACCESSW> keep_rules;
-
-        for (DWORD i = 0; i < old_permissions->AceCount; i++) {
-
-            LPVOID ace = nullptr;
-
-            if (!GetAce(old_permissions, i, &ace)) {
-                continue;
+        if (!old_permissions) {
+            if (security_descriptor) {
+                LocalFree(security_descriptor);
             }
-
-            ACE_HEADER* header = (ACE_HEADER*) ace;
-
-            if (header->AceType != ACCESS_ALLOWED_ACE_TYPE) {
-                continue;
-            }
-
-            ACCESS_ALLOWED_ACE* allowed = (ACCESS_ALLOWED_ACE*) ace;
-            PSID ace_sid = &allowed->SidStart;
-
-            // Removes the previously added permission
-            if (EqualSid(ace_sid, sid)) {
-                continue;
-            }
-
-            EXPLICIT_ACCESSW rule = {
-                .grfAccessPermissions = allowed->Mask,
-                .grfAccessMode = GRANT_ACCESS,
-                .grfInheritance = header->AceFlags,
-                .Trustee = {
-                    .TrusteeForm = TRUSTEE_IS_SID,
-                    .TrusteeType = TRUSTEE_IS_UNKNOWN,
-                    .ptstrName = (LPWSTR) ace_sid
-                }
-            };
-
-            keep_rules.push_back(rule);
-
+            return true;
         }
+
+        EXPLICIT_ACCESSW rule = {
+            .grfAccessPermissions = 0,
+            .grfAccessMode = REVOKE_ACCESS,
+            .grfInheritance = NO_INHERITANCE,
+            .Trustee = {
+                .TrusteeForm = TRUSTEE_IS_SID,
+                .TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP,
+                .ptstrName = (LPWSTR) sid
+            }
+        };
 
         PACL new_permissions = nullptr;
 
-        if (!keep_rules.empty()) {
-            result = SetEntriesInAclW(
-                (ULONG )keep_rules.size(),
-                keep_rules.data(),
-                nullptr,
-                &new_permissions
-            );
-            if (result != ERROR_SUCCESS) {
-                if (security_descriptor) {
-                    LocalFree(security_descriptor);
-                }
-                return false;
+        result = SetEntriesInAclW(
+            1,
+            &rule,
+            old_permissions,
+            &new_permissions
+        );
+
+        if (result != ERROR_SUCCESS) {
+            if (security_descriptor) {
+                LocalFree(security_descriptor);
             }
+            return false;
         }
 
         result = SetNamedSecurityInfoW(
@@ -830,9 +900,22 @@ void TogglePermissions(std::unordered_map<std::wstring, std::wstring>& redirecti
 
 }
 
-const std::wstring g_redirections_cache_id_key = L"redirections_cache_id";
-const std::wstring g_redirections_cache_size_key = L"redirections_cache_size";
-const std::wstring g_redirections_cache_key = L"redirections_cache";
+std::wstring GetRedirectionsCacheIdKey() {
+    return std::format(L"redirections_cache_id_{}", GetCurrentUserSid());
+}
+
+std::filesystem::path GetRedirectionsCacheFilePath() {
+
+    WCHAR storage_path_buffer[MAX_PATH];
+
+    if (!Wh_GetModStoragePath(storage_path_buffer, ARRAYSIZE(storage_path_buffer))) {
+        Wh_Log(L"Unable to get mod's storage path.");
+        return {};
+    }
+
+    return std::filesystem::path{storage_path_buffer} / std::format(L"redirections_cache_{}.bin", GetCurrentUserSid());
+
+}
 
 int g_redirections_cache_id = 0;
 
@@ -863,73 +946,189 @@ void write_redirections_cache(std::unordered_map<std::wstring, std::wstring>& re
         write(value.data(), valueLen * sizeof(wchar_t));
     }
 
-    Wh_SetBinaryValue(g_redirections_cache_key.c_str(), buffer.data(), buffer.size());
-    Wh_SetIntValue(g_redirections_cache_size_key.c_str(), buffer.size());
+    std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
 
-    Wh_SetIntValue(g_redirections_cache_id_key.c_str(), ++g_redirections_cache_id);
+    if (cache_file_path.empty()) {
+        return;
+    }
+
+    std::error_code error_code;
+    std::filesystem::create_directories(cache_file_path.parent_path(), error_code);
+
+    std::filesystem::path temp_file_path = cache_file_path;
+    temp_file_path += std::format(L".{}.tmp", GetCurrentProcessId());
+
+    HANDLE file = CreateFileW(
+        temp_file_path.c_str(),
+        GENERIC_WRITE,
+        0,
+        nullptr,
+        CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr
+    );
+
+    if (file == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"Failed to create temporary redirections cache file \"%s\": %u", temp_file_path.c_str(), GetLastError());
+        return;
+    }
+
+    size_t total_written = 0;
+    bool write_ok = true;
+
+    while (total_written < buffer.size()) {
+
+        DWORD chunk = static_cast<DWORD>((std::min)(buffer.size() - total_written, static_cast<size_t>(MAXDWORD)));
+        DWORD bytes_written = 0;
+
+        if (!WriteFile(file, buffer.data() + total_written, chunk, &bytes_written, nullptr) || bytes_written != chunk) {
+            Wh_Log(L"Failed to write temporary redirections cache file \"%s\": %u", temp_file_path.c_str(), GetLastError());
+            write_ok = false;
+            break;
+        }
+
+        total_written += bytes_written;
+
+    }
+
+    CloseHandle(file);
+
+    if (!write_ok) {
+        DeleteFileW(temp_file_path.c_str());
+        return;
+    }
+
+    if (!MoveFileExW(temp_file_path.c_str(), cache_file_path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        Wh_Log(L"Failed to move redirections cache file \"%s\" to \"%s\": %u", temp_file_path.c_str(), cache_file_path.c_str(), GetLastError());
+        DeleteFileW(temp_file_path.c_str());
+        return;
+    }
+
+    std::wstring cache_id_key = GetRedirectionsCacheIdKey();
+
+    int stored_id = Wh_GetIntValue(cache_id_key.c_str(), 0);
+    int next_id = (std::max)(stored_id, g_redirections_cache_id) + 1;
+    g_redirections_cache_id = next_id;
+
+    Wh_SetIntValue(cache_id_key.c_str(), next_id);
 
 }
 
 bool read_redirections_cache(std::unordered_map<std::wstring, std::wstring>& redirections) {
 
-    int redirections_cache_id = Wh_GetIntValue(g_redirections_cache_id_key.c_str(), 0);
+    int redirections_cache_id = Wh_GetIntValue(GetRedirectionsCacheIdKey().c_str(), 0);
 
     if(redirections_cache_id <= g_redirections_cache_id) {
         return false;
     }
 
-    g_redirections_cache_id = redirections_cache_id;
+    std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
 
-    std::vector<uint8_t> buffer;
-
-    int buffer_size = Wh_GetIntValue(g_redirections_cache_size_key.c_str(), -1);
-
-    if(buffer_size == -1) {
+    if(cache_file_path.empty()) {
         return false;
     }
 
-    buffer.resize(buffer_size);
+    HANDLE file = CreateFileW(
+        cache_file_path.c_str(),
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL,
+        nullptr
+    );
 
-    if(Wh_GetBinaryValue(g_redirections_cache_key.c_str(), buffer.data(), buffer.size()) == 0) {
+    if(file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    LARGE_INTEGER file_size{};
+
+    if(!GetFileSizeEx(file, &file_size) || file_size.QuadPart <= 0 || file_size.QuadPart > MAXDWORD) {
+        CloseHandle(file);
+        return false;
+    }
+
+    std::vector<uint8_t> buffer(static_cast<size_t>(file_size.QuadPart));
+    DWORD bytes_read = 0;
+    BOOL read_ok = ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &bytes_read, nullptr);
+    CloseHandle(file);
+
+    if(!read_ok || bytes_read != buffer.size()) {
         return false;
     }
 
     const uint8_t* ptr = buffer.data();
+    const uint8_t* end = buffer.data() + buffer.size();
 
-    auto read = [&](void* out, size_t size) {
+    auto read = [&](void* out, size_t size) -> bool {
+      
+        if(static_cast<size_t>(end - ptr) < size) {
+            return false;
+        }
+        
         memcpy(out, ptr, size);
         ptr += size;
+        
+        return true;
+        
     };
 
-    uint32_t count;
-    read(&count, sizeof(count));
+    uint32_t count = 0;
+    if(!read(&count, sizeof(count))) {
+        return false;
+    }
 
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t keyLen;
-        read(&keyLen, sizeof(keyLen));
+    std::unordered_map<std::wstring, std::wstring> parsed;
+
+    for(uint32_t i = 0; i < count; i++) {
+      
+        uint32_t keyLen = 0;
+        if(!read(&keyLen, sizeof(keyLen))) {
+            return false;
+        }
 
         std::wstring key(keyLen, L'\0');
-        read(key.data(), keyLen * sizeof(wchar_t));
+        if(!read(key.data(), keyLen * sizeof(wchar_t))) {
+            return false;
+        }
 
-        uint32_t valueLen;
-        read(&valueLen, sizeof(valueLen));
+        uint32_t valueLen = 0;
+        if(!read(&valueLen, sizeof(valueLen))) {
+            return false;
+        }
 
         std::wstring value(valueLen, L'\0');
-        read(value.data(), valueLen * sizeof(wchar_t));
+        if(!read(value.data(), valueLen * sizeof(wchar_t))) {
+            return false;
+        }
 
-        redirections.emplace(std::move(key), std::move(value));
+        parsed.emplace(std::move(key), std::move(value));
+        
     }
+
+    g_redirections_cache_id = redirections_cache_id;
+    redirections = std::move(parsed);
 
     return true;
 
 }
 
 void ClearRedirectionsCache(bool check_main = true) {
-    if(!check_main || DoesCurrentProcessOwnTaskbar()) {
-        Wh_DeleteValue(g_redirections_cache_size_key.c_str());
-        Wh_DeleteValue(g_redirections_cache_key.c_str());
-        Wh_DeleteValue(g_redirections_cache_id_key.c_str());
+
+    if(!check_main || IsSessionCoordinator()) {
+
+        std::filesystem::path cache_file_path = GetRedirectionsCacheFilePath();
+
+        if(!cache_file_path.empty()) {
+            std::error_code error_code;
+            std::filesystem::remove(cache_file_path, error_code);
+        }
+
+        Wh_DeleteValue(GetRedirectionsCacheIdKey().c_str());
+
     }
+
 }
 
 inline constexpr auto g_custom_redirections_blacklist = std::to_array<std::wstring_view>({
@@ -977,6 +1176,83 @@ constexpr WCHAR g_failed_to_download_theme_prompt_header[] = L"Failed to downloa
 constexpr auto g_normalize_path_base_path = L"C:\\Windows\\System32\\";
 
 void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirections) {
+
+    bool windows_apps_package_paths_initialized = false;
+    std::unordered_map<std::wstring, std::wstring> windows_apps_package_paths;
+
+    const auto find_windows_apps_bundle_folder = [&](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+
+        if (!windows_apps_package_paths_initialized) {
+
+            windows_apps_package_paths_initialized = true;
+
+            HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            bool initialized = SUCCEEDED(result);
+
+            try {
+
+                winrt::Windows::Management::Deployment::PackageManager package_manager;
+                auto packages = package_manager.FindPackagesForUserWithPackageTypes(
+                    L"",
+                    winrt::Windows::Management::Deployment::PackageTypes::Main
+                );
+
+                std::error_code error_code;
+
+                for (const auto& package : packages) {
+
+                    try {
+
+                        winrt::hstring installed_path_hstr;
+
+                        try {
+                            installed_path_hstr = package.InstalledPath();
+                        } catch (const winrt::hresult_error&) {
+                            if (auto location = package.InstalledLocation()) {
+                                installed_path_hstr = location.Path();
+                            }
+                        }
+
+                        if (installed_path_hstr.empty()) {
+                            continue;
+                        }
+
+                        std::wstring installed_path(installed_path_hstr.c_str(), installed_path_hstr.size());
+
+                        if (!std::filesystem::exists(std::filesystem::path(installed_path) / L"AppxManifest.xml", error_code)) {
+                            continue;
+                        }
+
+                        winrt::hstring name_hstr = package.Id().Name();
+                        std::wstring key(name_hstr.c_str(), name_hstr.size());
+
+                        windows_apps_package_paths.try_emplace(std::move(key), std::move(installed_path));
+
+                    } catch (const winrt::hresult_error&) {
+                        continue;
+                    }
+
+                }
+
+            } catch (const winrt::hresult_error& ex) {
+                Wh_Log(L"Failed to enumerate user packages via PackageManager: 0x%08X", static_cast<uint32_t>(ex.code()));
+            }
+
+            if (initialized) {
+                CoUninitialize();
+            }
+
+        }
+
+        auto it = windows_apps_package_paths.find(app_bundle);
+
+        if (it != windows_apps_package_paths.end() && it->second.starts_with(bundles_root)) {
+            return it->second;
+        }
+
+        return L"";
+
+    };
 
     auto normalize_path = [](std::wstring path, std::wstring base_path = g_normalize_path_base_path) -> std::wstring {
 
@@ -1026,9 +1302,9 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
     };
 
-    auto add_bundle_redirection = [&redirections, normalize_path](std::wstring bundles_root, std::wstring bundle, std::wstring redirect, std::filesystem::path theme_folder = g_normalize_path_base_path) {
+    auto add_bundle_redirection = [&redirections, normalize_path, &find_windows_apps_bundle_folder](std::wstring bundles_root, std::wstring bundle, std::wstring redirect, std::filesystem::path theme_folder = g_normalize_path_base_path) {
 
-        const auto deduct_bundle = [](std::wstring bundles_root, std::wstring bundle, std::wstring& bundle_id, std::wstring& assets_folder, std::filesystem::path& assets_folder_path) {
+        const auto deduct_bundle = [&find_windows_apps_bundle_folder](std::wstring bundles_root, std::wstring bundle, std::wstring& bundle_id, std::wstring& assets_folder, std::filesystem::path& assets_folder_path) {
 
             const auto get_assets_folder = [](const std::wstring& appx_manifest) -> std::wstring {
 
@@ -1075,7 +1351,11 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
             };
 
-            const auto find_bundle_folder = [](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+            const auto find_bundle_folder = [&find_windows_apps_bundle_folder](const std::wstring& bundles_root, const std::wstring& app_bundle) -> std::wstring {
+
+                if (_wcsicmp(bundles_root.c_str(), L"C:\\Program Files\\WindowsApps") == 0) {
+                    return find_windows_apps_bundle_folder(bundles_root, app_bundle);
+                }
 
                 std::error_code error_code;
 
@@ -1192,18 +1472,29 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 return L"";
             }
 
+            WIN32_FILE_ATTRIBUTE_DATA ico_info;
+            if (!GetFileAttributesEx(ico_file.c_str(), GetFileExInfoStandard, &ico_info)) {
+                Wh_Log(L"Failed to setup ICO redirection: Unable to get ICO file attributes for \"%s\".", ico_file.c_str());
+                return L"";
+            }
+
+            FILETIME ico_last_modified_time = ico_info.ftLastWriteTime;
+
+            std::wstring ico_file_lower = ico_file;
+            
+            for(auto& ch : ico_file_lower) {
+                ch = ToLowerAscii(ch);
+            }
+
+            // Use filename hash so that multiple users trying to override the same bundle
+            // do not end up overwriting the generated assets folder every time
+            size_t ico_filename_hash = std::hash<std::wstring>{}(ico_file_lower);
+            std::wstring bundle_cache_dir = std::format(L"{}_{:x}", bundle_id, ico_filename_hash);
+
             std::error_code error_code;
-            auto generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / bundle_id / assets_folder;
+            auto generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / bundle_cache_dir / assets_folder;
 
             if(std::filesystem::is_directory(generated_assets_path, error_code)) {
-
-                WIN32_FILE_ATTRIBUTE_DATA ico_info;
-                if (!GetFileAttributesEx(ico_file.c_str(), GetFileExInfoStandard, &ico_info)) {
-                    Wh_Log(L"Failed to setup ICO redirection: Unable to get ICO file attributes for \"%s\".", ico_file.c_str());
-                    return L"";
-                }
-
-                FILETIME ico_last_modified_time = ico_info.ftLastWriteTime;
 
                 WIN32_FILE_ATTRIBUTE_DATA generated_assets_info;
                 if (!GetFileAttributesEx(generated_assets_path.c_str(), GetFileExInfoStandard, &generated_assets_info)) {
@@ -1221,7 +1512,7 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 for (int suffix = 0; suffix < 100; suffix++) {
 
                     if (suffix > 0) {
-                        generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / std::format(L"{}_{}", bundle_id, suffix + 1) / assets_folder;
+                        generated_assets_path = std::filesystem::path{storage_path_buffer} / "generated-assets" / std::format(L"{}_{}", bundle_cache_dir, suffix + 1) / assets_folder;
                     }
 
                     if (!std::filesystem::is_directory(generated_assets_path, error_code)) {
@@ -1245,23 +1536,6 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 if (std::filesystem::is_directory(generated_assets_path, error_code)) {
                     Wh_Log(L"Failed to setup ICO redirection: Unable to find a usable Generated assets folder name.");
                     return L"";
-                }
-
-                std::filesystem::create_directories(generated_assets_path, error_code);
-
-                HANDLE generated_assets_handle = CreateFile(
-                    generated_assets_path.c_str(),
-                    FILE_WRITE_ATTRIBUTES,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                    nullptr,
-                    OPEN_EXISTING,
-                    FILE_FLAG_BACKUP_SEMANTICS,
-                    nullptr
-                );
-
-                if (generated_assets_handle != INVALID_HANDLE_VALUE) {
-                    SetFileTime(generated_assets_handle, &ico_last_modified_time, nullptr, nullptr);
-                    CloseHandle(generated_assets_handle);
                 }
 
             }
@@ -1304,6 +1578,23 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
             if (get_clsid_encoder(L"image/png", &png_encoder_clsid) == -1) {
                 Wh_Log(L"Failed to setup ICO redirection: Unable to get PNG encoder.");
                 return L"";
+            }
+
+            std::filesystem::create_directories(generated_assets_path, error_code);
+
+            HANDLE generated_assets_handle = CreateFile(
+                generated_assets_path.c_str(),
+                FILE_WRITE_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                nullptr,
+                OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS,
+                nullptr
+            );
+
+            if (generated_assets_handle != INVALID_HANDLE_VALUE) {
+                SetFileTime(generated_assets_handle, &ico_last_modified_time, nullptr, nullptr);
+                CloseHandle(generated_assets_handle);
             }
 
             // Generate common tiles from an .ico file.
@@ -2137,7 +2428,7 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
                 };
 
                 const std::wstring theme_url = std::format(
-                    L"https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/refs/heads/main/themes/{}.zip",
+                    L"https://raw.githubusercontent.com/atferrys/uwp-assets-redirect/d6af1591e5c6ad9b522446b4ed5da8d5caaf91dc/themes/{}.zip",
                     icon_theme
                 );
 
@@ -2319,158 +2610,12 @@ void LoadRedirections(std::unordered_map<std::wstring, std::wstring>& redirectio
 
 }
 
-std::atomic<HWND> g_ownership_prompt;
-
-constexpr WCHAR g_ownership_prompt_title[] = L"UWP Assets Redirect - Windhawk";
-constexpr WCHAR g_ownership_prompt_header[] = L"Access required";
-constexpr WCHAR g_ownership_prompt_body[] =
-    L"To work properly, UWP Assets Redirect requires permission to access certain system-protected locations.\n"
-    L"\n"
-    L"To continue, click on \"Allow\" and respond to the UAC prompt.";
-
-constexpr WCHAR g_ownership_command[] =
-    LR"(powershell -NoProfile -WindowStyle minimized Start-Process -Wait -FilePath cmd -Verb RunAs -ArgumentList ')"
-
-    LR"(/c title "UWP Assets Redirect - Windhawk")"
-    LR"(& echo Updating permissions, please wait...)"
-    LR"(& takeown /F \"C:\Program Files\WindowsApps\" /A)"
-    LR"(& icacls \"C:\Program Files\WindowsApps\" /grant \"%COMPUTERNAME%\%USERNAME%:(R)\"')";
-
-void CheckWindowsAppsOwner() {
-
-    const auto is_owner_administrators = [](std::wstring folder_path) -> BOOL {
-
-        PSECURITY_DESCRIPTOR security_descriptor = nullptr;
-        PSID owner_sid = nullptr;
-
-        DWORD result = GetNamedSecurityInfoW(
-            folder_path.c_str(),
-            SE_FILE_OBJECT,
-            OWNER_SECURITY_INFORMATION,
-            &owner_sid,
-            nullptr,
-            nullptr,
-            nullptr,
-            &security_descriptor
-        );
-
-        if (result != ERROR_SUCCESS) {
-            if(security_descriptor) {
-                LocalFree(security_descriptor);
-            }
-            return false;
-        }
-
-        SID_IDENTIFIER_AUTHORITY nt_authority_sid = SECURITY_NT_AUTHORITY;
-        PSID administrators_sid = nullptr;
-
-        WINBOOL allocation_result = AllocateAndInitializeSid(
-            &nt_authority_sid,
-            2,
-            SECURITY_BUILTIN_DOMAIN_RID,
-            DOMAIN_ALIAS_RID_ADMINS,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            &administrators_sid
-        );
-
-        if (!allocation_result) {
-            LocalFree(security_descriptor);
-            return false;
-        }
-
-        BOOL is_owner_adminstators = EqualSid(owner_sid, administrators_sid);
-
-        FreeSid(administrators_sid);
-        LocalFree(security_descriptor);
-
-        return is_owner_adminstators;
-
-    };
-
-    if(is_owner_administrators(L"C:\\Program Files\\WindowsApps")) {
-        return;
-    }
-
-    Wh_Log(L"WindowsApps folder not owned by Administrators group. This will prevent reads, asking permissions...");
-
-    static decltype(&TaskDialogIndirect) pTaskDialogIndirect = []() {
-        HMODULE hComctl32 = LoadLibraryEx(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!hComctl32) {
-            Wh_Log(L"Failed to load comctl32.dll");
-            return (decltype(&TaskDialogIndirect)) nullptr;
-        }
-        return (decltype(&TaskDialogIndirect)) GetProcAddress(hComctl32, "TaskDialogIndirect");
-    }();
-
-    if(!pTaskDialogIndirect) {
-        return;
-    }
-
-    TASKDIALOG_BUTTON buttons[] = {
-        {IDYES, L"Allow"},
-        {IDCANCEL, L"Cancel"}
-    };
-
-    TASKDIALOGCONFIG promptDialogConfig {
-        .cbSize = sizeof(promptDialogConfig),
-        .dwFlags = TDF_ALLOW_DIALOG_CANCELLATION,
-        .dwCommonButtons = 0,
-
-        .pszWindowTitle = g_ownership_prompt_title,
-        .pszMainIcon = TD_WARNING_ICON,
-        .pszMainInstruction = g_ownership_prompt_header,
-        .pszContent = g_ownership_prompt_body,
-
-        .cButtons = ARRAYSIZE(buttons),
-        .pButtons = buttons,
-
-        .pfCallback = [](HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LONG_PTR lpRefData) WINAPI -> HRESULT {
-            switch (msg) {
-                case TDN_CREATED:
-                    g_ownership_prompt = hwnd;
-                    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-                    SendMessage(hwnd, TDM_SET_BUTTON_ELEVATION_REQUIRED_STATE, IDYES, TRUE);
-                    break;
-
-                case TDN_DESTROYED:
-                    g_ownership_prompt = nullptr;
-                    break;
-            }
-            return S_OK;
-        },
-    };
-
-    int button;
-    if (SUCCEEDED(pTaskDialogIndirect(&promptDialogConfig, &button, nullptr, nullptr)) && button == IDYES) {
-        WCHAR commandLine[ARRAYSIZE(g_ownership_command)];
-        memcpy(commandLine, g_ownership_command, sizeof(g_ownership_command));
-        STARTUPINFO si = {
-            .cb = sizeof(si),
-        };
-        PROCESS_INFORMATION pi{};
-        if (CreateProcess(nullptr, commandLine, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-            WaitForSingleObject(pi.hProcess, INFINITE);
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-        }
-    }
-
-}
-
 void LoadSettings() {
 
     std::unordered_map<std::wstring, std::wstring> redirections;
 
-    if(DoesCurrentProcessOwnTaskbar()) {
+    if(IsSessionCoordinator()) {
 
-        CheckWindowsAppsOwner();
-
-        ClearRedirectionsCache(false);
         LoadRedirections(redirections);
         write_redirections_cache(redirections);
 
@@ -2546,6 +2691,29 @@ void Wh_ModUninit() {
 
     if(g_grant_permissions) {
         TogglePermissions(g_redirections, false);
+    }
+
+    // Wait for the Refresh Icons prompt
+    if(g_refresh_icons_prompt_thread) {
+        WaitForSingleObject(g_refresh_icons_prompt_thread, INFINITE);
+        CloseHandle(g_refresh_icons_prompt_thread);
+        g_refresh_icons_prompt_thread = nullptr;
+    }
+
+    // Close and Wait for the Downloading Theme prompt
+    if(HWND hwnd = g_downloading_theme_prompt) {
+        PostMessage(hwnd, TDM_CLICK_BUTTON, IDCLOSE, 0);
+    }
+
+    if(g_downloading_theme_prompt_thread) {
+        WaitForSingleObject(g_downloading_theme_prompt_thread, INFINITE);
+        CloseHandle(g_downloading_theme_prompt_thread);
+        g_downloading_theme_prompt_thread = nullptr;
+    }
+
+    if(g_coordinator_mutex) {
+        CloseHandle(g_coordinator_mutex);
+        g_coordinator_mutex = nullptr;
     }
 
 }

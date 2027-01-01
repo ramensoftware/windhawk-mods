@@ -2,7 +2,7 @@
 // @id              taskbar-labels
 // @name            Taskbar Labels for Windows 11
 // @description     Customize text labels and combining for running programs on the taskbar (Windows 11 only)
-// @version         1.4.5
+// @version         1.6.1
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -87,6 +87,8 @@ Labels can also be shown or hidden per-program in the settings.
   $description: >-
     The width to use when labels are shown, set to 0 to use the Windows adaptive
     width
+
+    Not used on a vertical taskbar, where the items are as wide as the taskbar
 - runningIndicatorStyle: centerFixed
   $name: Running indicator style
   $options:
@@ -100,16 +102,14 @@ Labels can also be shown or hidden per-program in the settings.
   - sameAsRunningIndicatorStyle: Same as running indicator style
   - centerDynamic: Centered, dynamic size
   - fullWidth: Full width
-- excludedPrograms: [excluded1.exe]
+- excludedPrograms: [""]
   $name: Excluded programs
   $description: >-
-    If the "Show labels, don't combine taskbar buttons" mode is used, labels
-    won't be shown for these programs
+    If one of the "Show labels" modes is used, labels won't be shown for these
+    programs
 
-    If the "Hide labels, don't combine taskbar buttons" mode is used, labels
-    will be shown for these programs
-
-    If another mode is used, this list is ignored
+    If one of the "Hide labels" modes is used, labels will be shown for these
+    programs
 
     Entries can be process names, paths or application IDs, for example:
 
@@ -154,12 +154,19 @@ Labels can also be shown or hidden per-program in the settings.
     Set to zero for the default height, set to -1 to hide it
 - runningIndicatorVerticalOffset: 0
   $name: Running indicator vertical offset
+- alwaysShowProgramNameWhenCombined: false
+  $name: Always show the program name when combining
+  $description: >-
+    By default, when taskbar buttons are combined, a button with a single window
+    shows the window title instead of the program name
 - alwaysShowThumbnailLabels: false
   $name: Always show thumbnail labels
   $description: >-
     By default, thumbnail labels are shown on hover only if taskbar labels are
     hidden, but that might not be applied for all customizations that this mod
     offers
+
+    Ignored in newer Windows versions with the redesigned thumbnail previews
 - labelForSingleItem: "%name%"
   $name: Label for a single item
   $description: >-
@@ -177,10 +184,13 @@ Labels can also be shown or hidden per-program in the settings.
 
 #include <windhawk_utils.h>
 
+#include <inspectable.h>
+
 #undef GetCurrentTime
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
@@ -231,12 +241,15 @@ struct {
     int spaceBetweenIconAndLabel;
     int runningIndicatorHeight;
     int runningIndicatorVerticalOffset;
+    bool alwaysShowProgramNameWhenCombined;
     bool alwaysShowThumbnailLabels;
     WindhawkUtils::StringSetting labelForSingleItem;
     WindhawkUtils::StringSetting labelForMultipleItems;
 } g_settings;
 
 std::atomic<bool> g_taskbarViewDllLoaded;
+std::atomic<bool> g_searchUxUiDllLoaded;
+std::atomic<bool> g_systemTrayDllLoaded;
 std::atomic<bool> g_applyingSettings;
 std::atomic<bool> g_overrideGroupingMode;
 std::atomic<bool> g_unloading;
@@ -246,14 +259,7 @@ bool g_hasNativeLabelsImplementation;
 double g_initialTaskbarItemWidth;
 
 UINT_PTR g_invalidateTaskListButtonTimer;
-std::unordered_set<FrameworkElement> g_taskListButtonsWithLabelMissing;
-
-#if __cplusplus < 202302L
-// Missing in older MinGW headers.
-DECLARE_HANDLE(CO_MTA_USAGE_COOKIE);
-WINOLEAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE* pCookie);
-WINOLEAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE Cookie);
-#endif
+std::unordered_set<void*> g_taskListButtonsWithLabelMissing;
 
 WINUSERAPI UINT WINAPI GetDpiForWindow(HWND hwnd);
 
@@ -317,67 +323,56 @@ HWND FindCurrentProcessTaskbarWnd() {
     return hTaskbarWnd;
 }
 
-// https://gist.github.com/m417z/451dfc2dad88d7ba88ed1814779a26b4
-std::wstring GetWindowAppId(HWND hWnd) {
-    // {c8900b66-a973-584b-8cae-355b7f55341b}
-    constexpr winrt::guid CLSID_StartMenuCacheAndAppResolver{
-        0x660b90c8,
-        0x73a9,
-        0x4b58,
-        {0x8c, 0xae, 0x35, 0x5b, 0x7f, 0x55, 0x34, 0x1b}};
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 
-    // {de25675a-72de-44b4-9373-05170450c140}
-    constexpr winrt::guid IID_IAppResolver_8{
-        0xde25675a,
-        0x72de,
-        0x44b4,
-        {0x93, 0x73, 0x05, 0x17, 0x04, 0x50, 0xc1, 0x40}};
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         PVOID procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
-    struct IAppResolver_8 : public IUnknown {
-       public:
-        virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcut() = 0;
-        virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcutObject() = 0;
-        virtual HRESULT STDMETHODCALLTYPE
-        GetAppIDForWindow(HWND hWnd,
-                          WCHAR** pszAppId,
-                          void* pUnknown1,
-                          void* pUnknown2,
-                          void* pUnknown3) = 0;
-        virtual HRESULT STDMETHODCALLTYPE
-        GetAppIDForProcess(DWORD dwProcessId,
-                           WCHAR** pszAppId,
-                           void* pUnknown1,
-                           void* pUnknown2,
-                           void* pUnknown3) = 0;
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        PVOID procParam;
     };
 
-    HRESULT hr;
-    std::wstring result;
-
-    CO_MTA_USAGE_COOKIE cookie;
-    bool mtaUsageIncreased = SUCCEEDED(CoIncrementMTAUsage(&cookie));
-
-    winrt::com_ptr<IAppResolver_8> appResolver;
-    hr = CoCreateInstance(CLSID_StartMenuCacheAndAppResolver, nullptr,
-                          CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER,
-                          IID_IAppResolver_8, appResolver.put_void());
-    if (SUCCEEDED(hr)) {
-        WCHAR* pszAppId;
-        hr = appResolver->GetAppIDForWindow(hWnd, &pszAppId, nullptr, nullptr,
-                                            nullptr);
-        if (SUCCEEDED(hr)) {
-            result = pszAppId;
-            CoTaskMemFree(pszAppId);
-        }
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
     }
 
-    appResolver = nullptr;
-
-    if (mtaUsageIncreased) {
-        CoDecrementMTAUsage(cookie);
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
     }
 
-    return result;
+    HHOOK hook = SetWindowsHookEx(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    RUN_FROM_WINDOW_THREAD_PARAM* param =
+                        (RUN_FROM_WINDOW_THREAD_PARAM*)cwp->lParam;
+                    param->proc(param->procParam);
+                }
+            }
+
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param;
+    param.proc = proc;
+    param.procParam = procParam;
+    SendMessage(hWnd, runFromWindowThreadRegisteredMsg, 0, (LPARAM)&param);
+
+    UnhookWindowsHookEx(hook);
+
+    return true;
 }
 
 void RecalculateLabels() {
@@ -405,8 +400,6 @@ void RecalculateLabels() {
 
     g_applyingSettings = false;
 }
-
-void* TaskbarSettings_GroupingMode_Original;
 
 using TaskListButton_get_IsRunning_t = HRESULT(WINAPI*)(void* pThis,
                                                         bool* running);
@@ -705,7 +698,7 @@ LONG_PTR WINAPI CTaskListWnd_GroupChanged_Hook(void* pThis,
         (BYTE*)pThis - 0x28, taskGroup, nullptr);
     if (taskBtnGroup) {
         numItems = CTaskBtnGroup_GetNumItems_Original(taskBtnGroup);
-        if (numItems == 1) {
+        if (numItems == 1 && !g_settings.alwaysShowProgramNameWhenCombined) {
             taskItem = CTaskBtnGroup_GetTaskItem_Original(taskBtnGroup, 0);
         }
     }
@@ -923,6 +916,116 @@ void HideLabelSpacer(Controls::Grid iconPanelElement) {
     }
 }
 
+// The native vertical taskbar switches the buttons to a vertical layout with a
+// visual state. A taskbar which is rotated as a whole keeps the horizontal
+// layout.
+bool IsVerticalTaskListButton(FrameworkElement iconPanelElement) {
+    for (const auto& group :
+         VisualStateManager::GetVisualStateGroups(iconPanelElement)) {
+        if (group.Name() == L"OrientationStates") {
+            auto currentState = group.CurrentState();
+            return currentState &&
+                   currentState.Name() == L"VerticalOrientation";
+        }
+    }
+
+    return false;
+}
+
+void UpdateProgressIndicatorTrack(FrameworkElement progressIndicatorElement,
+                                  double minWidth,
+                                  double height) {
+    auto element = progressIndicatorElement;
+    if ((element = FindChildByName(element, L"LayoutRoot")) &&
+        (element = FindChildByName(element, L"ProgressBarRoot")) &&
+        (element = FindChildByClassName(element,
+                                        L"Windows.UI.Xaml.Controls.Border")) &&
+        (element =
+             FindChildByClassName(element, L"Windows.UI.Xaml.Controls.Grid"))) {
+        auto progressBarTrack = FindChildByName(element, L"ProgressBarTrack");
+        if (progressBarTrack) {
+            element.Height(height);
+            progressBarTrack.MinWidth(minWidth);
+        }
+    }
+}
+
+// On a vertical taskbar, the indicators are vertical bars on the left of the
+// button. The button height doesn't change with the label, so only the full
+// width style, which spans the height, differs from the native size. The
+// progress indicator is laid out horizontally at the bottom, and its visual is
+// rotated by 270 degrees around its top left corner, so its width is the
+// length, and its top is the bottom end.
+void UpdateVerticalIndicatorStyle(Controls::Grid iconPanelElement,
+                                  FrameworkElement indicatorElement,
+                                  bool isProgressIndicator,
+                                  IndicatorStyle indicatorStyle,
+                                  double firstColumnWidthPixels) {
+    // Undo the horizontal style. It replaces the left and right margins, which
+    // are natively the same as the top one.
+    indicatorElement.ClearValue(FrameworkElement::MaxWidthProperty());
+
+    auto indicatorMargin = indicatorElement.Margin();
+    indicatorMargin.Left = indicatorMargin.Top;
+    indicatorMargin.Right = indicatorMargin.Top;
+
+    double fullLength = 0;
+    if (!g_unloading && indicatorStyle == IndicatorStyle::fullWidth) {
+        auto iconPanelPadding = iconPanelElement.Padding();
+        fullLength =
+            std::fmax(iconPanelElement.ActualHeight() - iconPanelPadding.Top -
+                          iconPanelPadding.Bottom - indicatorMargin.Top -
+                          indicatorMargin.Bottom,
+                      0.0);
+    }
+
+    double thickness = g_unloading || !g_settings.runningIndicatorHeight
+                           ? 3
+                           : std::max(g_settings.runningIndicatorHeight, 0);
+
+    // Positive offsets move the indicator away from the icon, like they move
+    // the horizontal indicator down.
+    float offsetX =
+        g_unloading
+            ? 0.0f
+            : -static_cast<float>(g_settings.runningIndicatorVerticalOffset);
+    float offsetY = 0;
+
+    if (isProgressIndicator) {
+        indicatorElement.MinWidth(fullLength);
+        indicatorElement.Height(thickness);
+        UpdateProgressIndicatorTrack(indicatorElement, fullLength, thickness);
+
+        // A layout wider than the icon column gets clipped to it unless its
+        // arrange slot is widened with a negative margin.
+        double columnOverflow =
+            indicatorMargin.Left + fullLength - firstColumnWidthPixels;
+        if (columnOverflow > 0) {
+            indicatorMargin.Right = -columnOverflow;
+        }
+
+        // Move the bottom end of a full length indicator to the bottom of the
+        // layout.
+        if (fullLength > 0) {
+            offsetY = static_cast<float>(
+                std::fmax(thickness, indicatorElement.MinHeight()));
+        }
+    } else {
+        indicatorElement.ClearValue(FrameworkElement::MinWidthProperty());
+        indicatorElement.MinHeight(fullLength);
+        indicatorElement.Width(thickness);
+    }
+
+    indicatorElement.Margin(indicatorMargin);
+
+    auto translation = indicatorElement.Translation();
+    if (translation.x != offsetX || translation.y != offsetY) {
+        translation.x = offsetX;
+        translation.y = offsetY;
+        indicatorElement.Translation(translation);
+    }
+}
+
 void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
                                         Controls::Grid iconPanelElement) {
     auto iconElement = FindChildByName(iconPanelElement, L"Icon");
@@ -931,7 +1034,14 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
     }
 
     double taskListButtonWidth = taskListButtonElement.ActualWidth();
-    double iconWidth = iconElement.ActualWidth();
+
+    // The icon is collapsed while the default icon placeholder is shown, and
+    // this runs before layout when the icon size changes, so the actual width
+    // can't be relied on.
+    double iconWidth = iconElement.Width();
+    if (!(iconWidth > 0)) {
+        iconWidth = iconElement.ActualWidth();
+    }
 
     auto columnDefinitions = iconPanelElement.ColumnDefinitions();
 
@@ -945,8 +1055,21 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
 
     auto iconPanelPadding = iconPanelElement.Padding();
 
-    double secondColumnWidthPixels =
-        g_unloading ? 0 : g_settings.taskbarItemWidth;
+    bool vertical = IsVerticalTaskListButton(iconPanelElement);
+
+    // A vertical taskbar arranges all buttons as wide as the taskbar, so the
+    // label fits the button instead of the item width setting. The layout
+    // slot, unlike the actual width, doesn't depend on the label.
+    double itemWidth = g_settings.taskbarItemWidth;
+    if (vertical) {
+        auto taskListButtonMargin = taskListButtonElement.Margin();
+        itemWidth = Controls::Primitives::LayoutInformation::GetLayoutSlot(
+                        taskListButtonElement)
+                        .Width -
+                    taskListButtonMargin.Left - taskListButtonMargin.Right;
+    }
+
+    double secondColumnWidthPixels = g_unloading ? 0 : itemWidth;
     if (secondColumnWidthPixels > 0) {
         secondColumnWidthPixels -= firstColumnWidthPixels +
                                    iconPanelPadding.Left +
@@ -960,8 +1083,11 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
         FindChildByName(iconPanelElement, L"LabelControl")
             .as<Controls::TextBlock>();
 
-    // In labelsWithCombining mode, pinned items have labels too. Hide them.
-    if (g_settings.mode == Mode::labelsWithCombining && labelControlElement &&
+    // In labelsWithCombining mode, pinned items have labels too. Hide them,
+    // except on a vertical taskbar, which natively shows labels for pinned
+    // items.
+    if (g_settings.mode == Mode::labelsWithCombining && !vertical &&
+        labelControlElement &&
         !TaskListButton_IsRunning(taskListButtonElement)) {
         secondColumnWidthPixels = 0;
         labelControlElement.Visibility(Visibility::Collapsed);
@@ -988,10 +1114,13 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
         labelControlElement.Margin(labelControlMargin);
 
         double columnWidth;
-        if (g_unloading || g_settings.taskbarItemWidth == 0) {
+        if (g_unloading || (!vertical && g_settings.taskbarItemWidth == 0)) {
             columnWidth = std::fmax(
                 0.0, (g_unloading ? 176 : g_settings.maximumTaskbarItemWidth) -
                          firstColumnWidthPixels);
+            HideLabelSpacer(iconPanelElement);
+        } else if (vertical) {
+            columnWidth = secondColumnWidthPixels;
             HideLabelSpacer(iconPanelElement);
         } else {
             columnWidth = secondColumnWidthPixels;
@@ -1067,12 +1196,17 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
             badgeElement.Margin(Thickness{
                 .Right = (g_unloading || !labelControlElement)
                              ? 0.0
-                             : firstColumnWidthPixels -
-                                   g_settings.leftAndRightPaddingSize -
-                                   iconWidth,
+                             : (firstColumnWidthPixels - iconWidth) / 2 -
+                                   g_settings.leftAndRightPaddingSize,
             });
         }
     }
+
+    // Within the button padding and the native indicator margins.
+    double maxIndicatorWidth =
+        std::fmax(taskListButtonWidth - iconPanelPadding.Left -
+                      iconPanelPadding.Right - 2,
+                  0.0);
 
     PCWSTR indicatorClassNames[] = {
         L"RunningIndicator",
@@ -1094,6 +1228,18 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
                 : (isProgressIndicator ? g_settings.progressIndicatorStyle
                                        : g_settings.runningIndicatorStyle);
 
+        if (vertical) {
+            UpdateVerticalIndicatorStyle(iconPanelElement, indicatorElement,
+                                         isProgressIndicator, indicatorStyle,
+                                         firstColumnWidthPixels);
+            continue;
+        }
+
+        if (!isProgressIndicator) {
+            // Undo the vertical style.
+            indicatorElement.ClearValue(FrameworkElement::MinHeightProperty());
+        }
+
         // Keep the indicator in the icon column, which has a fixed pixel
         // width. The sizes below derive from the button's actual width, and
         // spanning into the auto-sized label column would feed them back into
@@ -1102,7 +1248,7 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
         indicatorElement.SetValue(Controls::Grid::ColumnSpanProperty(),
                                   winrt::box_value(1));
 
-        double maxWidth = std::fmax(taskListButtonWidth - 6, 0.0);
+        double maxWidth = maxIndicatorWidth;
         indicatorElement.MaxWidth(maxWidth);
 
         double minWidth = 0;
@@ -1118,10 +1264,7 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
                                firstColumnWidthPixels;
                 }
             } else if (indicatorStyle == IndicatorStyle::fullWidth) {
-                minWidth = taskListButtonWidth - 6;
-                if (minWidth < 0) {
-                    minWidth = 0;
-                }
+                minWidth = maxWidth;
             }
 
             if (minWidth > maxWidth) {
@@ -1143,7 +1286,8 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
                                        g_settings.leftAndRightPaddingSize * 2 -
                                        firstColumnWidthPixels;
             } else {
-                indicatorMargin.Left = (taskListButtonWidth - minWidth) / 2 - 2;
+                indicatorMargin.Left = (taskListButtonWidth - minWidth) / 2 -
+                                       iconPanelPadding.Left;
                 indicatorHorizontalAlignment = HorizontalAlignment::Left;
             }
         }
@@ -1180,26 +1324,14 @@ void UpdateTaskListButtonWithLabelStyle(FrameworkElement taskListButtonElement,
                 ? 0.0f
                 : static_cast<float>(g_settings.runningIndicatorVerticalOffset);
         auto translation = indicatorElement.Translation();
-        if (translation.y != verticalOffset) {
+        if (translation.x != 0 || translation.y != verticalOffset) {
+            translation.x = 0;
             translation.y = verticalOffset;
             indicatorElement.Translation(translation);
         }
 
         if (isProgressIndicator) {
-            auto element = indicatorElement;
-            if ((element = FindChildByName(element, L"LayoutRoot")) &&
-                (element = FindChildByName(element, L"ProgressBarRoot")) &&
-                (element = FindChildByClassName(
-                     element, L"Windows.UI.Xaml.Controls.Border")) &&
-                (element = FindChildByClassName(
-                     element, L"Windows.UI.Xaml.Controls.Grid"))) {
-                auto progressBarTrack =
-                    FindChildByName(element, L"ProgressBarTrack");
-                if (progressBarTrack) {
-                    element.Height(height);
-                    progressBarTrack.MinWidth(minWidth);
-                }
-            }
+            UpdateProgressIndicatorTrack(indicatorElement, minWidth, height);
         }
     }
 }
@@ -1325,7 +1457,8 @@ void UpdateTaskListButtonCustomizations(
     }
 
     if (textLabelMissing && !g_unloading) {
-        g_taskListButtonsWithLabelMissing.insert(windhawkTextControl);
+        g_taskListButtonsWithLabelMissing.insert(
+            winrt::get_abi(windhawkTextControl));
 
         g_invalidateTaskListButtonTimer =
             SetTimer(nullptr, g_invalidateTaskListButtonTimer, 200,
@@ -1343,7 +1476,8 @@ void UpdateTaskListButtonCustomizations(
                          }
                      });
     } else if (!textLabelMissing && g_invalidateTaskListButtonTimer) {
-        g_taskListButtonsWithLabelMissing.erase(windhawkTextControl);
+        g_taskListButtonsWithLabelMissing.erase(
+            winrt::get_abi(windhawkTextControl));
     }
 }
 
@@ -1542,21 +1676,369 @@ HRESULT ITaskbarButton_get_MinScalableWidth_Hook(void* pThis, float* minWidth) {
     return ret;
 }
 
-bool g_inITaskbarAppItemViewModel_HasLabels;
-
-using ITaskbarAppItemViewModel_HasLabels_t = bool(WINAPI*)(void* pThis);
-ITaskbarAppItemViewModel_HasLabels_t
-    ITaskbarAppItemViewModel_HasLabels_Original;
-bool WINAPI ITaskbarAppItemViewModel_HasLabels_Hook(void* pThis) {
+using TaskbarCollapsibleLayout_ArrangeOverride_t =
+    HRESULT(WINAPI*)(void* pThis,
+                     void* context,
+                     winrt::Windows::Foundation::Size finalSize,
+                     winrt::Windows::Foundation::Size* resultSize);
+TaskbarCollapsibleLayout_ArrangeOverride_t
+    TaskbarCollapsibleLayout_ArrangeOverride_Original;
+HRESULT WINAPI TaskbarCollapsibleLayout_ArrangeOverride_Hook(
+    void* pThis,
+    void* context,
+    winrt::Windows::Foundation::Size finalSize,
+    winrt::Windows::Foundation::Size* resultSize) {
     Wh_Log(L">");
 
-    g_inITaskbarAppItemViewModel_HasLabels = true;
+    HRESULT ret = TaskbarCollapsibleLayout_ArrangeOverride_Original(
+        pThis, context, finalSize, resultSize);
+    if (FAILED(ret)) {
+        return ret;
+    }
 
-    bool ret = ITaskbarAppItemViewModel_HasLabels_Original(pThis);
+    // The layout skips dragged items, which are moved with a translation, so
+    // layout changes inside them stay pending until the drop. A label with
+    // ellipsis trimming isn't rendered while its layout is pending, so arrange
+    // the items in their current slots.
+    winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext
+        layoutContext{nullptr};
+    winrt::copy_from_abi(layoutContext, context);
+    if (layoutContext.ItemCount() == 0) {
+        return ret;
+    }
 
-    g_inITaskbarAppItemViewModel_HasLabels = false;
+    auto repeaterElement = Media::VisualTreeHelper::GetParent(
+        layoutContext.GetOrCreateElementAt(0));
+    if (!repeaterElement) {
+        return ret;
+    }
+
+    int childrenCount =
+        Media::VisualTreeHelper::GetChildrenCount(repeaterElement);
+    for (int i = 0; i < childrenCount; i++) {
+        auto child = Media::VisualTreeHelper::GetChild(repeaterElement, i)
+                         .try_as<FrameworkElement>();
+        if (child && child.Name() == L"TaskListButton") {
+            child.Arrange(
+                Controls::Primitives::LayoutInformation::GetLayoutSlot(child));
+        }
+    }
 
     return ret;
+}
+
+// The width that Windows uses for a vertical taskbar with labels.
+constexpr double kVerticalTaskbarWithLabelsWidth = 160;
+
+// TaskbarController::UpdateFrameHeight reports the frame size before it sets
+// the frame width.
+thread_local double g_updateFrameHeightFrameSize;
+
+using TaskbarTelemetry_FrameSizeChanged_t =
+    void(WINAPI*)(const double* frameSize);
+TaskbarTelemetry_FrameSizeChanged_t TaskbarTelemetry_FrameSizeChanged_Original;
+void WINAPI TaskbarTelemetry_FrameSizeChanged_Hook(const double* frameSize) {
+    Wh_Log(L">");
+
+    g_updateFrameHeightFrameSize = *frameSize;
+
+    TaskbarTelemetry_FrameSizeChanged_Original(frameSize);
+}
+
+// Returns the taskbar frame, and creates it if it doesn't exist yet.
+using TaskbarController_View_t = void*(WINAPI*)(void* pThis, void** result);
+TaskbarController_View_t TaskbarController_View_Original;
+
+// Sets the frame width to NaN for a horizontal taskbar. A vertical taskbar is
+// as wide as the frame size if items are always combined, and wide enough for
+// labels otherwise, which only fits the modes that tie labels to combining.
+using TaskbarController_UpdateFrameHeight_t = void(WINAPI*)(void* pThis);
+TaskbarController_UpdateFrameHeight_t
+    TaskbarController_UpdateFrameHeight_Original;
+void WINAPI TaskbarController_UpdateFrameHeight_Hook(void* pThis) {
+    Wh_Log(L">");
+
+    Mode mode = g_settings.mode;
+    if (g_unloading || !TaskbarController_View_Original ||
+        (mode != Mode::labelsWithCombining &&
+         mode != Mode::noLabelsWithoutCombining)) {
+        TaskbarController_UpdateFrameHeight_Original(pThis);
+        return;
+    }
+
+    g_updateFrameHeightFrameSize = 0;
+
+    TaskbarController_UpdateFrameHeight_Original(pThis);
+
+    double frameSize = g_updateFrameHeightFrameSize;
+    if (frameSize <= 0) {
+        return;
+    }
+
+    double width = mode == Mode::labelsWithCombining
+                       ? kVerticalTaskbarWithLabelsWidth
+                       : frameSize;
+
+    // The frame is created before anything calls UpdateFrameHeight.
+    FrameworkElement taskbarFrame = nullptr;
+    TaskbarController_View_Original(pThis, winrt::put_abi(taskbarFrame));
+    if (!taskbarFrame) {
+        return;
+    }
+
+    // Another mod hooking this function may have replaced the width that
+    // Windows set, which is one of these. The NaN width of a horizontal taskbar
+    // is neither.
+    double currentWidth = taskbarFrame.Width();
+    if ((currentWidth == frameSize ||
+         currentWidth == kVerticalTaskbarWithLabelsWidth) &&
+        currentWidth != width) {
+        Wh_Log(L"Vertical taskbar width: %f->%f", currentWidth, width);
+        taskbarFrame.Width(width);
+    }
+}
+
+// Experience buttons, such as Start, Search and Widgets, get the grouping mode,
+// which only affects them on a vertical taskbar. They show labels there unless
+// items are always combined.
+int GetExperienceButtonGroupingMode(int groupingMode) {
+    // Same values as TaskbarGlomLevel: 0 - always combine, 2 - never combine.
+    if (!g_unloading) {
+        if (g_settings.mode == Mode::labelsWithCombining) {
+            return 2;
+        } else if (g_settings.mode == Mode::noLabelsWithoutCombining) {
+            return 0;
+        }
+    }
+
+    return groupingMode;
+}
+
+using ExperienceToggleButton_TaskbarItemGroupingMode_t =
+    void(WINAPI*)(void* pThis, int groupingMode);
+ExperienceToggleButton_TaskbarItemGroupingMode_t
+    ExperienceToggleButton_TaskbarItemGroupingMode_Original;
+void WINAPI ExperienceToggleButton_TaskbarItemGroupingMode_Hook(
+    void* pThis,
+    int groupingMode) {
+    Wh_Log(L">");
+
+    ExperienceToggleButton_TaskbarItemGroupingMode_Original(
+        pThis, GetExperienceButtonGroupingMode(groupingMode));
+}
+
+// The view model of the widgets button collapses it to an icon on a vertical
+// taskbar if items are always combined.
+using AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_t =
+    HRESULT(WINAPI*)(void* pThis, int groupingMode);
+AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_t
+    AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original;
+HRESULT WINAPI AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Hook(
+    void* pThis,
+    int groupingMode) {
+    Wh_Log(L">");
+
+    return AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original(
+        pThis, GetExperienceButtonGroupingMode(groupingMode));
+}
+
+// The search button of SearchUx.UI.dll is bound to its view model for the
+// grouping mode, which the view model reads from the taskbar settings.
+using SearchButtonBase_put_TaskbarItemGroupingMode_t =
+    HRESULT(WINAPI*)(void* pThis, int groupingMode);
+SearchButtonBase_put_TaskbarItemGroupingMode_t
+    SearchButtonBase_put_TaskbarItemGroupingMode_Original;
+HRESULT WINAPI SearchButtonBase_put_TaskbarItemGroupingMode_Hook(
+    void* pThis,
+    int groupingMode) {
+    Wh_Log(L">");
+
+    return SearchButtonBase_put_TaskbarItemGroupingMode_Original(
+        pThis, GetExperienceButtonGroupingMode(groupingMode));
+}
+
+// On a vertical taskbar, the tray uses the compact layout, a single column of
+// icons in a narrow frame, if items are always combined, and the detailed
+// layout, grids of icons in a frame as wide as a taskbar with labels,
+// otherwise. Like the experience buttons, it follows the labels.
+using TaskbarSettings_GroupingMode_t = int(WINAPI*)(void* pThis);
+TaskbarSettings_GroupingMode_t TaskbarSettings_GroupingMode_Original;
+int WINAPI TaskbarSettings_GroupingMode_Hook(void* pThis) {
+    Wh_Log(L">");
+
+    return GetExperienceButtonGroupingMode(
+        TaskbarSettings_GroupingMode_Original(pThis));
+}
+
+bool IsAppIdExcluded(PCWSTR appId) {
+    std::wstring appIdUpper = appId;
+    LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE, appIdUpper.data(),
+                  static_cast<int>(appIdUpper.length()), appIdUpper.data(),
+                  static_cast<int>(appIdUpper.length()), nullptr, nullptr, 0);
+    if (!g_settings.excludedPrograms.contains(appIdUpper)) {
+        return false;
+    }
+
+    Wh_Log(L"Excluding %s", appId);
+    return true;
+}
+
+bool IsWindowProcessExcluded(HWND hWnd) {
+    DWORD resolvedWindowProcessPathLen = 0;
+    WCHAR resolvedWindowProcessPath[MAX_PATH];
+    WCHAR resolvedWindowProcessPathUpper[MAX_PATH];
+
+    DWORD dwProcessId = 0;
+    if (GetWindowThreadProcessId(hWnd, &dwProcessId)) {
+        HANDLE hProcess =
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, dwProcessId);
+        if (hProcess) {
+            DWORD dwSize = ARRAYSIZE(resolvedWindowProcessPath);
+            if (QueryFullProcessImageName(hProcess, 0,
+                                          resolvedWindowProcessPath, &dwSize)) {
+                resolvedWindowProcessPathLen = dwSize;
+            }
+
+            CloseHandle(hProcess);
+        }
+    }
+
+    if (resolvedWindowProcessPathLen == 0) {
+        return false;
+    }
+
+    LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE,
+                  resolvedWindowProcessPath, resolvedWindowProcessPathLen + 1,
+                  resolvedWindowProcessPathUpper,
+                  resolvedWindowProcessPathLen + 1, nullptr, nullptr, 0);
+
+    bool excluded =
+        g_settings.excludedPrograms.contains(resolvedWindowProcessPathUpper);
+
+    if (!excluded) {
+        if (PCWSTR programFileNameUpper =
+                wcsrchr(resolvedWindowProcessPathUpper, L'\\')) {
+            programFileNameUpper++;
+            if (*programFileNameUpper &&
+                g_settings.excludedPrograms.contains(programFileNameUpper)) {
+                excluded = true;
+            }
+        }
+    }
+
+    if (excluded) {
+        Wh_Log(L"Excluding %s", resolvedWindowProcessPath);
+    }
+
+    return excluded;
+}
+
+// WindowsUdk.UI.Shell interfaces, declared up to the last used method. A WinRT
+// interface doesn't change once published, so a successful query by IID
+// guarantees the layout.
+
+// {b081d9d6-9b45-5363-8a4d-854add6abe7e}
+constexpr winrt::guid IID_ITaskItem{
+    0xb081d9d6,
+    0x9b45,
+    0x5363,
+    {0x8a, 0x4d, 0x85, 0x4a, 0xdd, 0x6a, 0xbe, 0x7e}};
+
+struct ITaskItem : public IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_AppId(void** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_UniqueId() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_WindowId(HWND* value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_DisplayName(void** value) = 0;
+};
+
+// {a152e779-93df-5be2-af2c-d342452b0ce0}
+constexpr winrt::guid IID_ITaskGroup{
+    0xa152e779,
+    0x93df,
+    0x5be2,
+    {0xaf, 0x2c, 0xd3, 0x42, 0x45, 0x2b, 0x0c, 0xe0}};
+
+struct ITaskGroup : public IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_AppId(void** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_UniqueId() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_DisplayName() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_AccessibleName() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Icon() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_OverlayIcon() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_OverlayIconDescription() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Badge() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_IsRequestingAttention() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Progress() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_VisualState() = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_VisualState() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Bounds() = 0;
+    virtual HRESULT STDMETHODCALLTYPE put_Bounds() = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Items(void** value) = 0;
+};
+
+// {1f56dcc7-b47b-5d55-9a34-871b82505851}
+constexpr winrt::guid IID_ITaskItemPropertyChangedEventArgs{
+    0x1f56dcc7,
+    0xb47b,
+    0x5d55,
+    {0x9a, 0x34, 0x87, 0x1b, 0x82, 0x50, 0x58, 0x51}};
+
+struct ITaskItemPropertyChangedEventArgs : public IInspectable {
+    virtual HRESULT STDMETHODCALLTYPE get_Group(void** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Item(void** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE get_Property(int* value) = 0;
+};
+
+// WindowsUdk.UI.Shell.TaskItemProperty.DisplayName
+constexpr int kTaskItemPropertyDisplayName = 2;
+
+HWND GetTaskItemWindow(IUnknown* taskItemUnknown) {
+    winrt::com_ptr<ITaskItem> taskItem;
+    HRESULT hr =
+        taskItemUnknown->QueryInterface(IID_ITaskItem, taskItem.put_void());
+    if (FAILED(hr)) {
+        return nullptr;
+    }
+
+    HWND hWnd = nullptr;
+    if (FAILED(taskItem->get_WindowId(&hWnd))) {
+        return nullptr;
+    }
+
+    return hWnd;
+}
+
+bool IsTaskItemExcluded(IUnknown* taskItemUnknown) {
+    winrt::com_ptr<ITaskItem> taskItem;
+    HRESULT hr =
+        taskItemUnknown->QueryInterface(IID_ITaskItem, taskItem.put_void());
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    winrt::hstring appId;
+    hr = taskItem->get_AppId(winrt::put_abi(appId));
+    if (SUCCEEDED(hr) && IsAppIdExcluded(appId.c_str())) {
+        return true;
+    }
+
+    HWND hWnd = nullptr;
+    hr = taskItem->get_WindowId(&hWnd);
+    return SUCCEEDED(hr) && hWnd && IsWindowProcessExcluded(hWnd);
+}
+
+// Finds another interface of a C++/WinRT object by its vtable. The interface
+// pointers are adjacent in the object, so only a few of them are searched, in
+// the given direction (1 or -1).
+void* FindAdjacentInterface(void* pInterface, void* vtable, int direction) {
+    for (int i = 1; i <= 16; i++) {
+        void** p = (void**)pInterface + i * direction;
+        if (*p == vtable) {
+            return p;
+        }
+    }
+
+    return nullptr;
 }
 
 void* ITaskListWindowViewModel_vftable;
@@ -1578,8 +2060,7 @@ TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     HRESULT ret =
         TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(
             pThis, hasLabels);
-    if (g_unloading || !g_inITaskbarAppItemViewModel_HasLabels || FAILED(ret) ||
-        !*hasLabels) {
+    if (g_unloading || FAILED(ret) || !*hasLabels) {
         return ret;
     }
 
@@ -1591,96 +2072,18 @@ TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     if (!g_settings.excludedPrograms.empty() &&
         ITaskListWindowViewModel_vftable &&
         ITaskListWindowViewModel_get_TaskItem) {
-        PVOID pITaskListWindowViewModel = pThis;
-        while (*(PVOID*)pITaskListWindowViewModel !=
-               ITaskListWindowViewModel_vftable) {
-            pITaskListWindowViewModel = (PVOID*)pITaskListWindowViewModel - 1;
-        }
-
-        HWND hWnd = nullptr;
-
-        winrt::com_ptr<IUnknown> taskItem;
-        HRESULT hr = ITaskListWindowViewModel_get_TaskItem(
-            pITaskListWindowViewModel, taskItem.put_void());
-        if (SUCCEEDED(hr) && taskItem) {
-            // public: virtual int __cdecl winrt::impl::produce<struct
-            // winrt::WindowsUdk::UI::Shell::implementation::TaskItem, struct
-            // winrt::WindowsUdk::UI::Shell::ITaskItem>::get_WindowId(unsigned
-            // __int64 *)
-            using ITaskItem_get_WindowId_t =
-                HRESULT(WINAPI*)(void* pThis, HWND* hWnd);
-
-            void** vtable = *(void***)taskItem.get();
-            auto ITaskItem_get_WindowId = (ITaskItem_get_WindowId_t)vtable[8];
-
-            hr = ITaskItem_get_WindowId(taskItem.get(), &hWnd);
-        }
-
-        if (SUCCEEDED(hr) && hWnd) {
-            DWORD resolvedWindowProcessPathLen = 0;
-            WCHAR resolvedWindowProcessPath[MAX_PATH];
-            WCHAR resolvedWindowProcessPathUpper[MAX_PATH];
-
-            DWORD dwProcessId = 0;
-            if (GetWindowThreadProcessId(hWnd, &dwProcessId)) {
-                HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,
-                                              FALSE, dwProcessId);
-                if (hProcess) {
-                    DWORD dwSize = ARRAYSIZE(resolvedWindowProcessPath);
-                    if (QueryFullProcessImageName(
-                            hProcess, 0, resolvedWindowProcessPath, &dwSize)) {
-                        resolvedWindowProcessPathLen = dwSize;
-                    }
-
-                    CloseHandle(hProcess);
-                }
-            }
-
-            if (resolvedWindowProcessPathLen > 0) {
-                LCMapStringEx(
-                    LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE,
-                    resolvedWindowProcessPath, resolvedWindowProcessPathLen + 1,
-                    resolvedWindowProcessPathUpper,
-                    resolvedWindowProcessPathLen + 1, nullptr, nullptr, 0);
-            } else {
-                *resolvedWindowProcessPath = L'\0';
-                *resolvedWindowProcessPathUpper = L'\0';
-            }
-
-            bool excluded = false;
-
-            if (!excluded && resolvedWindowProcessPathLen > 0 &&
-                g_settings.excludedPrograms.contains(
-                    resolvedWindowProcessPathUpper)) {
-                excluded = true;
-            }
-
-            if (!excluded) {
-                if (PCWSTR programFileNameUpper =
-                        wcsrchr(resolvedWindowProcessPathUpper, L'\\')) {
-                    programFileNameUpper++;
-                    if (*programFileNameUpper &&
-                        g_settings.excludedPrograms.contains(
-                            programFileNameUpper)) {
-                        excluded = true;
-                    }
-                }
-            }
-
-            if (!excluded) {
-                std::wstring appId = GetWindowAppId(hWnd);
-                LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE,
-                              appId.data(), appId.length(), appId.data(),
-                              appId.length(), nullptr, nullptr, 0);
-                if (g_settings.excludedPrograms.contains(appId.c_str())) {
-                    excluded = true;
-                }
-            }
-
-            if (excluded) {
-                Wh_Log(L"Excluding %s", resolvedWindowProcessPath);
+        void* pITaskListWindowViewModel =
+            FindAdjacentInterface(pThis, ITaskListWindowViewModel_vftable, -1);
+        if (pITaskListWindowViewModel) {
+            winrt::com_ptr<IUnknown> taskItem;
+            HRESULT hr = ITaskListWindowViewModel_get_TaskItem(
+                pITaskListWindowViewModel, taskItem.put_void());
+            if (SUCCEEDED(hr) && taskItem &&
+                IsTaskItemExcluded(taskItem.get())) {
                 hideLabels = !hideLabels;
             }
+        } else {
+            Wh_Log(L"ITaskListWindowViewModel not found");
         }
     }
 
@@ -1689,6 +2092,52 @@ TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     }
 
     return ret;
+}
+
+using TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup_t =
+    HRESULT(WINAPI*)(void* pThis, void** taskGroup);
+TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup_t
+    TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup;
+
+// The windows of a group share its app ID, so only the process of the first
+// window is checked in addition to it.
+bool IsTaskGroupExcluded(void* pITaskbarAppItemViewModel, bool requireWindows) {
+    winrt::com_ptr<IUnknown> taskGroupUnknown;
+    HRESULT hr = TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup(
+        pITaskbarAppItemViewModel, taskGroupUnknown.put_void());
+    if (FAILED(hr) || !taskGroupUnknown) {
+        return false;
+    }
+
+    winrt::com_ptr<ITaskGroup> taskGroup;
+    hr = taskGroupUnknown->QueryInterface(IID_ITaskGroup, taskGroup.put_void());
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    // An IVectorView<TaskItem>, which has the same ABI.
+    winrt::Windows::Foundation::Collections::IVectorView<
+        winrt::Windows::Foundation::IInspectable>
+        items;
+    hr = taskGroup->get_Items(winrt::put_abi(items));
+
+    HWND hWnd = nullptr;
+    if (SUCCEEDED(hr) && items && items.Size() > 0) {
+        auto item = items.GetAt(0);
+        hWnd = GetTaskItemWindow(static_cast<IUnknown*>(winrt::get_abi(item)));
+    }
+
+    if (!hWnd && requireWindows) {
+        return false;
+    }
+
+    winrt::hstring appId;
+    hr = taskGroup->get_AppId(winrt::put_abi(appId));
+    if (SUCCEEDED(hr) && IsAppIdExcluded(appId.c_str())) {
+        return true;
+    }
+
+    return hWnd && IsWindowProcessExcluded(hWnd);
 }
 
 using TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_t =
@@ -1704,7 +2153,7 @@ TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
     HRESULT ret =
         TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original(
             pThis, hasLabels);
-    if (g_unloading || !g_inITaskbarAppItemViewModel_HasLabels || FAILED(ret)) {
+    if (g_unloading || FAILED(ret)) {
         return ret;
     }
 
@@ -1714,7 +2163,285 @@ TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook(
         *hasLabels = false;
     }
 
+    // Labels are only added to groups with windows, leaving the labels of
+    // pinned items to Windows.
+    bool excludedHasLabels = g_settings.mode == Mode::noLabelsWithCombining ||
+                             g_settings.mode == Mode::noLabelsWithoutCombining;
+    if (*hasLabels != excludedHasLabels &&
+        !g_settings.excludedPrograms.empty() &&
+        TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup &&
+        IsTaskGroupExcluded(pThis, /*requireWindows=*/excludedHasLabels)) {
+        *hasLabels = excludedHasLabels;
+    }
+
     return ret;
+}
+
+void* TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable;
+void* TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable;
+
+void** g_taskListWindowViewModelHasLabelSlot;
+void** g_taskListGroupViewModelHasLabelSlot;
+
+// Leaves the slot intact if it doesn't hold the expected value, e.g. if another
+// mod patched it.
+bool SetVtableSlot(void** slot, void* expected, void* value) {
+    DWORD oldProtect;
+    if (!VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &oldProtect)) {
+        return false;
+    }
+
+    bool set =
+        InterlockedCompareExchangePointer(slot, value, expected) == expected;
+    VirtualProtect(slot, sizeof(*slot), oldProtect, &oldProtect);
+    return set;
+}
+
+// The HasLabel getters are hooked in their vtable slots, since the linker can
+// fold a getter with other identical ones. For example, get_HasLabel and
+// get_IsRunning of TaskListWindowViewModel both return true, and hooking the
+// shared code would hide the running indicator along with the label.
+void HookHasLabelVtableSlots() {
+    auto windowVtable =
+        (void**)TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable;
+    auto groupVtable =
+        (void**)TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable;
+    auto windowGetHasLabel = (void*)
+        TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
+    auto groupGetHasLabel = (void*)
+        TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
+    if (!windowVtable || !groupVtable || !windowGetHasLabel ||
+        !groupGetHasLabel) {
+        return;
+    }
+
+    auto windowHook = (void*)
+        TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook;
+    auto groupHook = (void*)
+        TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook;
+
+    // Both vtables are of the same interface. The group getter reads a field,
+    // so its address is unique in its vtable, unlike the window getter's. The
+    // first 6 slots are of IInspectable.
+    for (int i = 6; i < 64; i++) {
+        if (groupVtable[i] != groupGetHasLabel) {
+            continue;
+        }
+
+        if (!SetVtableSlot(&windowVtable[i], windowGetHasLabel, windowHook) ||
+            !SetVtableSlot(&groupVtable[i], groupGetHasLabel, groupHook)) {
+            Wh_Log(L"Failed to set HasLabel vtable slot %d", i);
+            SetVtableSlot(&windowVtable[i], windowHook, windowGetHasLabel);
+            return;
+        }
+
+        g_taskListWindowViewModelHasLabelSlot = &windowVtable[i];
+        g_taskListGroupViewModelHasLabelSlot = &groupVtable[i];
+        return;
+    }
+
+    Wh_Log(L"HasLabel vtable slot not found");
+}
+
+void UnhookHasLabelVtableSlots() {
+    if (g_taskListWindowViewModelHasLabelSlot) {
+        SetVtableSlot(
+            g_taskListWindowViewModelHasLabelSlot,
+            (void*)
+                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
+            (void*)
+                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original);
+        g_taskListWindowViewModelHasLabelSlot = nullptr;
+    }
+
+    if (g_taskListGroupViewModelHasLabelSlot) {
+        SetVtableSlot(
+            g_taskListGroupViewModelHasLabelSlot,
+            (void*)
+                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
+            (void*)
+                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original);
+        g_taskListGroupViewModelHasLabelSlot = nullptr;
+    }
+}
+
+using TaskListGroupViewModel_OnPropertyChanged_t =
+    void(WINAPI*)(void* pThis, const std::wstring_view& propertyName);
+TaskListGroupViewModel_OnPropertyChanged_t
+    TaskListGroupViewModel_OnPropertyChanged;
+
+// In the combining modes, an item with a single window is labeled with the
+// window title, as in the modes without combining.
+bool UseSingleWindowTitles() {
+    return !g_unloading && !g_settings.alwaysShowProgramNameWhenCombined &&
+           (g_settings.mode == Mode::labelsWithCombining ||
+            g_settings.mode == Mode::noLabelsWithCombining);
+}
+
+// Returns an empty string unless the group has exactly one window.
+winrt::hstring GetTaskGroupSingleWindowTitle(void* pITaskbarAppItemViewModel) {
+    winrt::com_ptr<IUnknown> taskGroupUnknown;
+    HRESULT hr = TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup(
+        pITaskbarAppItemViewModel, taskGroupUnknown.put_void());
+    if (FAILED(hr) || !taskGroupUnknown) {
+        return {};
+    }
+
+    winrt::com_ptr<ITaskGroup> taskGroup;
+    hr = taskGroupUnknown->QueryInterface(IID_ITaskGroup, taskGroup.put_void());
+    if (FAILED(hr)) {
+        return {};
+    }
+
+    // An IVectorView<TaskItem>, which has the same ABI.
+    winrt::Windows::Foundation::Collections::IVectorView<
+        winrt::Windows::Foundation::IInspectable>
+        items;
+    hr = taskGroup->get_Items(winrt::put_abi(items));
+    if (FAILED(hr) || !items || items.Size() != 1) {
+        return {};
+    }
+
+    auto item = items.GetAt(0);
+    winrt::com_ptr<ITaskItem> taskItem;
+    hr = static_cast<IUnknown*>(winrt::get_abi(item))
+             ->QueryInterface(IID_ITaskItem, taskItem.put_void());
+    if (FAILED(hr)) {
+        return {};
+    }
+
+    winrt::hstring title;
+    taskItem->get_DisplayName(winrt::put_abi(title));
+    return title;
+}
+
+// The ABI getter is hooked to change the label while keeping the accessible
+// name, which uses the implementation getter.
+using TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_t =
+    HRESULT(WINAPI*)(void* pThis, void** value);
+TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_t
+    TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original;
+HRESULT WINAPI
+TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Hook(
+    void* pThis,
+    void** value) {
+    Wh_Log(L">");
+
+    HRESULT ret =
+        TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original(
+            pThis, value);
+    if (FAILED(ret) || !UseSingleWindowTitles() ||
+        !TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable ||
+        !TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup) {
+        return ret;
+    }
+
+    // ITaskbarAppItemViewModel follows ITaskbarItemViewModel in the object.
+    void* pITaskbarAppItemViewModel = FindAdjacentInterface(
+        pThis, TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable, 1);
+    if (!pITaskbarAppItemViewModel) {
+        Wh_Log(L"ITaskbarAppItemViewModel not found");
+        return ret;
+    }
+
+    winrt::hstring title =
+        GetTaskGroupSingleWindowTitle(pITaskbarAppItemViewModel);
+    if (!title.empty()) {
+        // Releases the original string.
+        winrt::hstring displayName;
+        winrt::attach_abi(displayName, *value);
+
+        *value = winrt::detach_abi(title);
+    }
+
+    return ret;
+}
+
+using TaskListGroupViewModel_OnTaskItemPropertyChanged_t =
+    void(WINAPI*)(void* pThis, void* args);
+TaskListGroupViewModel_OnTaskItemPropertyChanged_t
+    TaskListGroupViewModel_OnTaskItemPropertyChanged_Original;
+void WINAPI TaskListGroupViewModel_OnTaskItemPropertyChanged_Hook(void* pThis,
+                                                                  void* args) {
+    Wh_Log(L">");
+
+    TaskListGroupViewModel_OnTaskItemPropertyChanged_Original(pThis, args);
+
+    // A group doesn't notify about a change of its windows' titles.
+    if (!UseSingleWindowTitles() || !TaskListGroupViewModel_OnPropertyChanged) {
+        return;
+    }
+
+    winrt::com_ptr<ITaskItemPropertyChangedEventArgs> eventArgs;
+    HRESULT hr = (*(IUnknown**)args)
+                     ->QueryInterface(IID_ITaskItemPropertyChangedEventArgs,
+                                      eventArgs.put_void());
+    if (FAILED(hr)) {
+        return;
+    }
+
+    int property;
+    if (SUCCEEDED(eventArgs->get_Property(&property)) &&
+        property == kTaskItemPropertyDisplayName) {
+        TaskListGroupViewModel_OnPropertyChanged(pThis, L"DisplayName");
+    }
+}
+
+void OnTaskGroupWindowsChanged(void* pThis) {
+    // Excluded programs are matched by the group's windows, but a change of
+    // the windows isn't followed by a native HasLabel notification.
+    if (!g_unloading && !g_settings.excludedPrograms.empty() &&
+        TaskListGroupViewModel_OnPropertyChanged) {
+        TaskListGroupViewModel_OnPropertyChanged(pThis, L"HasLabel");
+    }
+
+    // The label depends on the number of windows.
+    if (UseSingleWindowTitles() && TaskListGroupViewModel_OnPropertyChanged) {
+        TaskListGroupViewModel_OnPropertyChanged(pThis, L"DisplayName");
+    }
+}
+
+using TaskListGroupViewModel_OnTaskItemsCollectionChanged_t =
+    void(WINAPI*)(void* pThis, void* args);
+TaskListGroupViewModel_OnTaskItemsCollectionChanged_t
+    TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original;
+void WINAPI
+TaskListGroupViewModel_OnTaskItemsCollectionChanged_Hook(void* pThis,
+                                                         void* args) {
+    Wh_Log(L">");
+
+    TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original(pThis, args);
+
+    OnTaskGroupWindowsChanged(pThis);
+}
+
+// Hooked instead of OnTaskItemsCollectionChanged on builds where it's inlined
+// into the event handler of the taskbar controller, which then calls these
+// itself.
+using TaskListGroupViewModel_OnWindowAdded_t =
+    void(WINAPI*)(void* pThis, unsigned int index);
+TaskListGroupViewModel_OnWindowAdded_t
+    TaskListGroupViewModel_OnWindowAdded_Original;
+void WINAPI TaskListGroupViewModel_OnWindowAdded_Hook(void* pThis,
+                                                      unsigned int index) {
+    Wh_Log(L">");
+
+    TaskListGroupViewModel_OnWindowAdded_Original(pThis, index);
+
+    OnTaskGroupWindowsChanged(pThis);
+}
+
+using TaskListGroupViewModel_OnWindowRemoved_t =
+    void(WINAPI*)(void* pThis, unsigned int index);
+TaskListGroupViewModel_OnWindowRemoved_t
+    TaskListGroupViewModel_OnWindowRemoved_Original;
+void WINAPI TaskListGroupViewModel_OnWindowRemoved_Hook(void* pThis,
+                                                        unsigned int index) {
+    Wh_Log(L">");
+
+    TaskListGroupViewModel_OnWindowRemoved_Original(pThis, index);
+
+    OnTaskGroupWindowsChanged(pThis);
 }
 
 using RegGetValueW_t = decltype(&RegGetValueW);
@@ -1893,6 +2620,8 @@ void LoadSettings() {
         Wh_GetIntSetting(L"runningIndicatorHeight");
     g_settings.runningIndicatorVerticalOffset =
         Wh_GetIntSetting(L"runningIndicatorVerticalOffset");
+    g_settings.alwaysShowProgramNameWhenCombined =
+        Wh_GetIntSetting(L"alwaysShowProgramNameWhenCombined");
     g_settings.alwaysShowThumbnailLabels =
         Wh_GetIntSetting(L"alwaysShowThumbnailLabels");
     g_settings.labelForSingleItem =
@@ -1925,12 +2654,6 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] =  //
         {
-            {
-                {LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_ITaskbarSettings5<struct winrt::WindowsUdk::UI::Shell::TaskbarSettings>::GroupingMode(void)const )"},
-                &TaskbarSettings_GroupingMode_Original,
-                nullptr,
-                true,
-            },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsRunning(bool *))"},
                 &TaskListButton_get_IsRunning_Original,
@@ -1967,10 +2690,40 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
                 true,
             },
             {
-                {LR"(public: __cdecl winrt::impl::consume_Taskbar_ITaskbarAppItemViewModel<struct winrt::Taskbar::ITaskbarAppItemViewModel>::HasLabel(void)const )"},
-                &ITaskbarAppItemViewModel_HasLabels_Original,
-                ITaskbarAppItemViewModel_HasLabels_Hook,
-                true,
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+                &TaskbarCollapsibleLayout_ArrangeOverride_Original,
+                TaskbarCollapsibleLayout_ArrangeOverride_Hook,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(public: static void __cdecl TaskbarTelemetry::FrameSizeChanged<double const &>(double const &))"},
+                &TaskbarTelemetry_FrameSizeChanged_Original,
+                TaskbarTelemetry_FrameSizeChanged_Hook,
+                true,  // Only needed for the vertical taskbar.
+            },
+            {
+                {LR"(public: struct winrt::Windows::UI::Xaml::FrameworkElement __cdecl winrt::Taskbar::implementation::TaskbarController::View(void))"},
+                &TaskbarController_View_Original,
+                nullptr,
+                true,  // Only needed for the vertical taskbar.
+            },
+            {
+                {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarController::UpdateFrameHeight(void))"},
+                &TaskbarController_UpdateFrameHeight_Original,
+                TaskbarController_UpdateFrameHeight_Hook,
+                true,  // Only needed for the vertical taskbar.
+            },
+            {
+                {LR"(public: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::TaskbarItemGroupingMode(enum winrt::WindowsUdk::UI::Shell::TaskbarItemGroupingMode))"},
+                &ExperienceToggleButton_TaskbarItemGroupingMode_Original,
+                ExperienceToggleButton_TaskbarItemGroupingMode_Hook,
+                true,  // Only needed for the vertical taskbar.
+            },
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::AugmentedEntryPointViewModel,struct winrt::Taskbar::IAugmentedEntryPointViewModel>::put_TaskbarItemGroupingMode(int))"},
+                &AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Original,
+                AugmentedEntryPointViewModel_put_TaskbarItemGroupingMode_Hook,
+                true,  // Only needed for the vertical taskbar.
             },
             {
                 {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskListWindowViewModel>::`vftable')"},
@@ -1987,16 +2740,68 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_HasLabel(bool *))"},
                 &TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original,
-
-                TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
-                true,
+                nullptr,
+                true,  // From 10.0.22621.2361.
             },
             {
                 {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_HasLabel(bool *))"},
                 &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original,
-
-                TaskListGroupViewModel_ITaskbarAppItemViewModel_get_HasLabel_Hook,
+                nullptr,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListWindowViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::`vftable')"},
+                &TaskListWindowViewModel_ITaskbarAppItemViewModel_vftable,
+                nullptr,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::`vftable')"},
+                &TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable,
+                nullptr,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarAppItemViewModel>::get_TaskGroup(void * *))"},
+                &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup,
+                nullptr,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnPropertyChanged(class std::basic_string_view<wchar_t,struct std::char_traits<wchar_t> > const &))"},
+                &TaskListGroupViewModel_OnPropertyChanged,
+                nullptr,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnTaskItemsCollectionChanged(struct winrt::WindowsUdk::UI::Shell::TaskItemCollectionChangedEventArgs const &))"},
+                &TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original,
+                TaskListGroupViewModel_OnTaskItemsCollectionChanged_Hook,
+                true,  // From 10.0.22621.2361, inlined in newer builds.
+            },
+            {
+                {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnWindowAdded(unsigned int))"},
+                &TaskListGroupViewModel_OnWindowAdded_Original,
+                nullptr,  // Hooked below if needed.
                 true,
+            },
+            {
+                {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnWindowRemoved(unsigned int))"},
+                &TaskListGroupViewModel_OnWindowRemoved_Original,
+                nullptr,  // Hooked below if needed.
+                true,
+            },
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListGroupViewModel,struct winrt::Taskbar::ITaskbarItemViewModel>::get_DisplayName(void * *))"},
+                &TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Original,
+                TaskListGroupViewModel_ITaskbarItemViewModel_get_DisplayName_Hook,
+                true,  // From 10.0.22621.2361.
+            },
+            {
+                {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::OnTaskItemPropertyChanged(struct winrt::WindowsUdk::UI::Shell::TaskItemPropertyChangedEventArgs const &))"},
+                &TaskListGroupViewModel_OnTaskItemPropertyChanged_Original,
+                TaskListGroupViewModel_OnTaskItemPropertyChanged_Hook,
+                true,  // From 10.0.22621.2361.
             },
             {
                 {
@@ -2020,7 +2825,63 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
                 nullptr,
                 true,
             },
-        };
+    };
+
+    if (!HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks))) {
+        Wh_Log(L"HookSymbols failed");
+        return false;
+    }
+
+    // Where OnTaskItemsCollectionChanged isn't inlined, it calls these, and
+    // some builds inline one of them into it instead.
+    if (!TaskListGroupViewModel_OnTaskItemsCollectionChanged_Original) {
+        if (TaskListGroupViewModel_OnWindowAdded_Original) {
+            WindhawkUtils::SetFunctionHook(
+                TaskListGroupViewModel_OnWindowAdded_Original,
+                TaskListGroupViewModel_OnWindowAdded_Hook,
+                &TaskListGroupViewModel_OnWindowAdded_Original);
+        }
+
+        if (TaskListGroupViewModel_OnWindowRemoved_Original) {
+            WindhawkUtils::SetFunctionHook(
+                TaskListGroupViewModel_OnWindowRemoved_Original,
+                TaskListGroupViewModel_OnWindowRemoved_Hook,
+                &TaskListGroupViewModel_OnWindowRemoved_Original);
+        }
+    }
+
+    return true;
+}
+
+bool HookSearchUxUiDllSymbols(HMODULE module) {
+    // SearchUx.UI.dll
+    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SearchUx::SearchUI::implementation::SearchButtonBase,struct winrt::SearchUx::SearchUI::ISearchButtonBase>::put_TaskbarItemGroupingMode(int))"},
+            &SearchButtonBase_put_TaskbarItemGroupingMode_Original,
+            SearchButtonBase_put_TaskbarItemGroupingMode_Hook,
+            true,  // Only needed for the vertical taskbar.
+        },
+    };
+
+    if (!HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks))) {
+        Wh_Log(L"HookSymbols failed");
+        return false;
+    }
+
+    return true;
+}
+
+bool HookSystemTrayDllSymbols(HMODULE module) {
+    // SystemTray.dll
+    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+        {
+            {LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_ITaskbarSettings5<struct winrt::WindowsUdk::UI::Shell::TaskbarSettings>::GroupingMode(void)const )"},
+            &TaskbarSettings_GroupingMode_Original,
+            TaskbarSettings_GroupingMode_Hook,
+            true,  // Only needed for the vertical taskbar.
+        },
+    };
 
     if (!HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks))) {
         Wh_Log(L"HookSymbols failed");
@@ -2039,6 +2900,16 @@ HMODULE GetTaskbarViewModuleHandle() {
     return module;
 }
 
+HMODULE GetSearchUxUiModuleHandle() {
+    return GetModuleHandle(L"SearchUx.UI.dll");
+}
+
+// Older builds have the tray in Taskbar.View.dll, where the taskbar reads its
+// own grouping mode with the same function, so it's not hooked there.
+HMODULE GetSystemTrayModuleHandle() {
+    return GetModuleHandle(L"SystemTray.dll");
+}
+
 BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule);
 
 void HandleLoadedModuleIfTaskbarView(HMODULE module, LPCWSTR lpLibFileName) {
@@ -2052,6 +2923,28 @@ void HandleLoadedModuleIfTaskbarView(HMODULE module, LPCWSTR lpLibFileName) {
     }
 }
 
+void HandleLoadedModuleIfSearchUxUi(HMODULE module, LPCWSTR lpLibFileName) {
+    if (!g_searchUxUiDllLoaded && GetSearchUxUiModuleHandle() == module &&
+        !g_searchUxUiDllLoaded.exchange(true)) {
+        Wh_Log(L"Loaded %s", lpLibFileName);
+
+        if (HookSearchUxUiDllSymbols(module)) {
+            Wh_ApplyHookOperations();
+        }
+    }
+}
+
+void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR lpLibFileName) {
+    if (!g_systemTrayDllLoaded && GetSystemTrayModuleHandle() == module &&
+        !g_systemTrayDllLoaded.exchange(true)) {
+        Wh_Log(L"Loaded %s", lpLibFileName);
+
+        if (HookSystemTrayDllSymbols(module)) {
+            Wh_ApplyHookOperations();
+        }
+    }
+}
+
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
@@ -2060,6 +2953,8 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
     HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
     if (module) {
         HandleLoadedModuleIfTaskbarView(module, lpLibFileName);
+        HandleLoadedModuleIfSearchUxUi(module, lpLibFileName);
+        HandleLoadedModuleIfSystemTray(module, lpLibFileName);
     }
 
     return module;
@@ -2161,7 +3056,7 @@ BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule) {
                 wil_Feature_GetImpl_Original);
     } else {
         g_hasNativeLabelsImplementation =
-            !!TaskbarSettings_GroupingMode_Original;
+            !!TaskListWindowViewModel_ITaskbarAppItemViewModel_get_HasLabel_Original;
     }
 
     if (!g_hasNativeLabelsImplementation) {
@@ -2169,8 +3064,10 @@ BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule) {
             return FALSE;
         }
     } else {
-        if (!HookTaskbarDllSymbols()) {
-            return FALSE;
+        if (g_settings.alwaysShowThumbnailLabels) {
+            if (!HookTaskbarDllSymbols()) {
+                return FALSE;
+            }
         }
 
         HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
@@ -2180,6 +3077,10 @@ BOOL ModInitWithTaskbarView(HMODULE taskbarViewModule) {
             pKernelBaseRegGetValueW, RegGetValueW_Hook, &RegGetValueW_Original);
     }
 
+    // Last, so that a failed init doesn't leave the slots pointing to the
+    // hooks.
+    HookHasLabelVtableSlots();
+
     return TRUE;
 }
 
@@ -2188,6 +3089,8 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
+    bool delayLoadingNeeded = false;
+
     if (HMODULE taskbarViewModule = GetTaskbarViewModuleHandle()) {
         g_taskbarViewDllLoaded = true;
         if (!ModInitWithTaskbarView(taskbarViewModule)) {
@@ -2195,7 +3098,26 @@ BOOL Wh_ModInit() {
         }
     } else {
         Wh_Log(L"Taskbar view module not loaded yet");
+        delayLoadingNeeded = true;
+    }
 
+    if (HMODULE searchUxUiModule = GetSearchUxUiModuleHandle()) {
+        g_searchUxUiDllLoaded = true;
+        HookSearchUxUiDllSymbols(searchUxUiModule);
+    } else {
+        Wh_Log(L"Search UX UI module not loaded yet");
+        delayLoadingNeeded = true;
+    }
+
+    if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+        g_systemTrayDllLoaded = true;
+        HookSystemTrayDllSymbols(systemTrayModule);
+    } else {
+        Wh_Log(L"System tray module not loaded yet");
+        delayLoadingNeeded = true;
+    }
+
+    if (delayLoadingNeeded) {
         HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
         auto pKernelBaseLoadLibraryExW =
             (decltype(&LoadLibraryExW))GetProcAddress(kernelBaseModule,
@@ -2223,6 +3145,30 @@ void Wh_ModAfterInit() {
         }
     }
 
+    if (!g_searchUxUiDllLoaded) {
+        if (HMODULE searchUxUiModule = GetSearchUxUiModuleHandle()) {
+            if (!g_searchUxUiDllLoaded.exchange(true)) {
+                Wh_Log(L"Got SearchUx.UI.dll");
+
+                if (HookSearchUxUiDllSymbols(searchUxUiModule)) {
+                    Wh_ApplyHookOperations();
+                }
+            }
+        }
+    }
+
+    if (!g_systemTrayDllLoaded) {
+        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+            if (!g_systemTrayDllLoaded.exchange(true)) {
+                Wh_Log(L"Got SystemTray.dll");
+
+                if (HookSystemTrayDllSymbols(systemTrayModule)) {
+                    Wh_ApplyHookOperations();
+                }
+            }
+        }
+    }
+
     if (g_taskbarViewDllLoaded) {
         ApplySettings();
     }
@@ -2232,6 +3178,9 @@ void Wh_ModBeforeUninit() {
     Wh_Log(L">");
 
     g_unloading = true;
+
+    // Before the unload, to let calls which already read the slots return.
+    UnhookHasLabelVtableSlots();
 
     if (g_taskbarViewDllLoaded) {
         ApplySettings();
@@ -2246,12 +3195,29 @@ void Wh_ModUninit() {
     Wh_Log(L">");
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     Wh_Log(L">");
 
-    LoadSettings();
+    bool prevAlwaysShowThumbnailLabels = g_settings.alwaysShowThumbnailLabels;
+
+    // The hooks read the settings on the taskbar thread.
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (!hTaskbarWnd ||
+        !RunFromWindowThread(
+            hTaskbarWnd, [](PVOID) { LoadSettings(); }, nullptr)) {
+        LoadSettings();
+    }
+
+    // The thumbnail hook is only set when the option is enabled.
+    if (g_hasNativeLabelsImplementation &&
+        g_settings.alwaysShowThumbnailLabels != prevAlwaysShowThumbnailLabels) {
+        *bReload = TRUE;
+        return TRUE;
+    }
 
     if (g_taskbarViewDllLoaded) {
         ApplySettings();
     }
+
+    return TRUE;
 }

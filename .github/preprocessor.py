@@ -51,7 +51,8 @@ class FunctionLikeMacro:
 
 # A macro is either an object-like definition string, a function-like macro or
 # one of the states above.
-type Macros = dict[str, str | FunctionLikeMacro | MacroState]
+type MacroDefinition = str | FunctionLikeMacro | MacroState
+type Macros = dict[str, MacroDefinition]
 
 
 _RAW_STRING_PREFIX_PATTERN = re.compile(r'(?:u8|u|U|L)?R"([^()\\ \t\n]{0,16})\(')
@@ -67,6 +68,16 @@ _STRING_LITERAL_PATTERN = re.compile(
 _CHARACTER_LITERAL_PATTERN = re.compile(r"(?:u8|u|U|L)?'(?:\\.|[^'\\\n])+'")
 
 _IDENTIFIER_PATTERN = re.compile(r'[A-Za-z_]\w*')
+
+# A literal or a comment starts with one of these characters, or with a prefix
+# such as u8R which is followed by one.
+_LITERAL_OR_COMMENT_MARKER_PATTERN = re.compile(r'["\'/]')
+_MAX_LITERAL_PREFIX_LENGTH = 3
+
+# An escaped newline continues the comment onto the next line.
+_LINE_COMMENT_PATTERN = re.compile(r'//(?:\\\n|[^\n])*')
+
+_NON_NEWLINE_PATTERN = re.compile(r'[^\n]')
 
 
 def _get_string_literal_value(match: re.Match):
@@ -95,6 +106,16 @@ def _match_literal(code: str, position: int):
             or _match_character_literal(code, position))
 
 
+def _skip_to_possible_literal_or_comment(code: str, position: int):
+    """The first position at or after the given one where a literal or a comment
+    can start, or the end of the code."""
+    marker = _LITERAL_OR_COMMENT_MARKER_PATTERN.search(code, position)
+    if not marker:
+        return len(code)
+
+    return max(position, marker.start() - _MAX_LITERAL_PREFIX_LENGTH)
+
+
 def _find_string_literal(code: str, position: int):
     """The first string literal at or after the position.
 
@@ -109,7 +130,7 @@ def _find_string_literal(code: str, position: int):
         if match := _STRING_LITERAL_PATTERN.match(code, position):
             return match
 
-        position += 1
+        position = _skip_to_possible_literal_or_comment(code, position + 1)
 
     return None
 
@@ -125,6 +146,22 @@ def _iter_string_literals(code: str):
 def get_string_literals(code: str):
     """The values of the string literals in the code, in order."""
     return [_get_string_literal_value(x) for x in _iter_string_literals(code)]
+
+
+def get_literal_spans(code: str):
+    """The (start, end) offsets of the string and character literals in the
+    code, in order."""
+    spans = []
+    position = 0
+
+    while position < len(code):
+        if literal := _match_literal(code, position):
+            spans.append(literal.span())
+            position = literal.end()
+        else:
+            position = _skip_to_possible_literal_or_comment(code, position + 1)
+
+    return spans
 
 
 def get_string_literal_value(code: str):
@@ -205,7 +242,8 @@ def blank_comments(code: str):
     Offsets and line numbers are preserved, so positions in the result can be
     used to index into the original code.
     """
-    out = list(code)
+    parts = []
+    copied = 0
     position = 0
 
     while position < len(code):
@@ -221,34 +259,21 @@ def blank_comments(code: str):
             position = literal.end()
             continue
 
-        character = code[position]
-
-        if character == '/' and code[position + 1:position + 2] == '/':
-            while position < len(code):
-                # An escaped newline continues the comment onto the next line.
-                if (code[position] == '\\'
-                        and code[position + 1:position + 2] == '\n'):
-                    out[position] = ' '
-                    position += 2
-                    continue
-                if code[position] == '\n':
-                    break
-                out[position] = ' '
-                position += 1
-            continue
-
-        if character == '/' and code[position + 1:position + 2] == '*':
+        if code.startswith('//', position):
+            end = _LINE_COMMENT_PATTERN.match(code, position).end()
+        elif code.startswith('/*', position):
             end = code.find('*/', position + 2)
             end = len(code) if end < 0 else end + 2
-            for index in range(position, end):
-                if out[index] != '\n':
-                    out[index] = ' '
-            position = end
+        else:
+            position = _skip_to_possible_literal_or_comment(code, position + 1)
             continue
 
-        position += 1
+        parts.append(code[copied:position])
+        parts.append(_NON_NEWLINE_PATTERN.sub(' ', code[position:end]))
+        copied = position = end
 
-    return ''.join(out)
+    parts.append(code[copied:])
+    return ''.join(parts)
 
 
 class _UnsupportedExpression(Exception):
@@ -609,14 +634,29 @@ class PreprocessedSource:
     # The source with the branches which aren't built blanked out. Line numbers
     # are preserved, so positions in it index into the original source.
     source: str
-    # The macros the source defines, on top of the ones the caller gave.
+    # The macros as they stand at the end of the source, the ones the caller gave
+    # included.
     macros: Macros
+    # Every change to the macros, in source order: the first line it applies to,
+    # the macro's name and its new definition. The macros the caller gave apply
+    # from line 0.
+    macro_changes: list[tuple[int, str, MacroDefinition]]
     # The lines whose presence depends on a condition which couldn't be
     # evaluated, mapped to the directive which governs them. Those directives are
     # left in place as well. A caller which reads anything from these lines is
     # reading something this module couldn't decide, and is expected to reject
     # the input.
     unresolved_lines: dict[int, str]
+
+    def macros_at(self, line: int):
+        """The macros as they stand on a line, after the directives above it."""
+        macros: Macros = {}
+        for first_line, name, definition in self.macro_changes:
+            if first_line > line:
+                break
+            macros[name] = definition
+
+        return macros
 
 
 def _lines_inside_literals(blanked_source: str):
@@ -789,9 +829,10 @@ def _body_uses_hash_operator(body: str):
 
 def _apply_definition(directive: str, text: str, active: bool | None,
                       macros: Macros):
+    """Apply a #define or #undef, returning the name of the macro it changes."""
     match = _DEFINE_PATTERN.fullmatch(text.strip())
     if not match:
-        return
+        return None
 
     name = match.group(1)
     body = match.group(3).strip()
@@ -816,6 +857,8 @@ def _apply_definition(directive: str, text: str, active: bool | None,
     else:
         macros[name] = body
 
+    return name
+
 
 @dataclass
 class _EmitState:
@@ -824,6 +867,11 @@ class _EmitState:
     # The lines governed by a condition which couldn't be evaluated, mapped to
     # the directive which governs them.
     unresolved: dict[int, str] = field(default_factory=dict)
+    # See PreprocessedSource.macro_changes.
+    macro_changes: list[tuple[int, str, MacroDefinition]] = field(default_factory=list)
+
+    def record_macro_change(self, first_line: int, name: str, macros: Macros):
+        self.macro_changes.append((first_line, name, macros[name]))
 
     def blank(self, lines: tuple[int, int]):
         for index in range(lines[0], lines[1] + 1):
@@ -849,7 +897,8 @@ def _emit_nodes(nodes: list, active: bool | None, macros: Macros,
         elif active is False:
             state.blank((node[-2], node[-1]))
         elif node[0] == 'directive' and node[1] in ('define', 'undef'):
-            _apply_definition(node[1], node[2], active, macros)
+            if name := _apply_definition(node[1], node[2], active, macros):
+                state.record_macro_change(node[-1] + 1, name, macros)
 
 
 def _emit_conditional_group(group: _ConditionalGroup, active: bool | None,
@@ -883,7 +932,10 @@ def _emit_conditional_group(group: _ConditionalGroup, active: bool | None,
         for index, branch in enumerate(group.branches):
             if index != selected:
                 for name in _get_defined_names(branch.body):
-                    macros.setdefault(name, MacroState.UNDEFINED)
+                    if name not in macros:
+                        macros[name] = MacroState.UNDEFINED
+                        state.record_macro_change(group.endif_lines[1] + 1,
+                                                  name, macros)
 
 
 def preprocess_conditionals(source: str, defined: dict[str, str],
@@ -903,12 +955,15 @@ def preprocess_conditionals(source: str, defined: dict[str, str],
 
     lines = source.split('\n')
     state = _EmitState([True] * len(lines))
+    for name in macros:
+        state.record_macro_change(0, name, macros)
     _emit_nodes(nodes, True, macros, state)
 
     return PreprocessedSource(
         '\n'.join(line if state.keep[index] else ''
                   for index, line in enumerate(lines)),
         macros,
+        state.macro_changes,
         state.unresolved)
 
 
@@ -1051,23 +1106,30 @@ def concat_adjacent_literals(code: str):
     while match := _find_string_literal(code, position):
         parts.append(code[position:match.start()])
 
-        values = [_get_string_literal_value(match)]
+        literals = [match]
         position = match.end()
         while True:
             after_space = position + len(code[position:]) - len(code[position:].lstrip())
             adjacent = _STRING_LITERAL_PATTERN.match(code, after_space)
             if not adjacent:
                 break
-            values.append(_get_string_literal_value(adjacent))
+            literals.append(adjacent)
             position = adjacent.end()
 
-        value = ''.join(values)
-        # Escapes aren't decoded, so a value which can't be written back as an
-        # ordinary single line literal isn't supported.
-        if '"' in value or '\\' in value or '\n' in value:
+        value = ''.join(_get_string_literal_value(x) for x in literals)
+
+        # Escapes aren't decoded, so only a value which can be written back as a
+        # single line literal without escapes is supported. A backslash in a raw
+        # literal stands for itself, and is written back in a raw literal.
+        has_escapes = any(x.group(3) is not None and '\\' in x.group(3)
+                          for x in literals)
+        if '"' in value or '\n' in value or has_escapes:
             raise Exception(f'Unsupported strings')
 
-        parts.append(f'L"{value}"')
+        if '\\' in value:
+            parts.append(f'LR"({value})"')
+        else:
+            parts.append(f'L"{value}"')
 
     parts.append(code[position:])
     return ''.join(parts)
