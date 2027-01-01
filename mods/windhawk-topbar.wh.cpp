@@ -3283,6 +3283,12 @@ inline void AddOpenedFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
 inline void AddClosingFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
     if (f && fn) f.Closing([fn](auto&&, auto&&) { fn(); });
 }
+inline void AddTickFn(wux::DispatcherTimer const& t, void (*fn)()) {
+    if (t && fn) t.Tick([fn](auto&&, auto&&) { fn(); });
+}
+inline void AddLoadedFn(FrameworkElement const& el, void (*fn)()) {
+    if (el && fn) el.Loaded([fn](auto&&, auto&&) { fn(); });
+}
 RECT GetBarMonitorRect();
 HMONITOR GetBarMonitor();
 void ResetSmartAutoHideState();
@@ -11179,8 +11185,7 @@ void PerformCalendarScroll(int direction, int steps) {
             if (!g_calendarAnimCleanupTimer) {
                 g_calendarAnimCleanupTimer = DispatcherTimer();
                 g_calendarAnimCleanupTimer.Interval(std::chrono::milliseconds(140));
-                g_calendarAnimCleanupTimer.Tick([](wf::IInspectable const&,
-                                                   wf::IInspectable const&) {
+                AddTickFn(g_calendarAnimCleanupTimer, []() {
                     if (!g_calendarAnimCleanupTimer) return;
                     g_calendarAnimCleanupTimer.Stop();
                     if (!g_calendarAnimState) return;
@@ -14797,7 +14802,7 @@ static void StartBarDragWatchdog(std::function<void()> cb) {
     if (!g_barDragTimer) {
         g_barDragTimer = DispatcherTimer();
         g_barDragTimer.Interval(std::chrono::milliseconds(16));
-        g_barDragTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_barDragTimer, []() {
             auto fn = g_barDragTickCallback;
             if (fn) {
                 try { fn(); } catch (...) {}
@@ -15284,8 +15289,7 @@ __attribute__((noinline)) wuxc::Button CreateTaskButton(HWND hwnd, const std::ws
                 g_taskClickTimer = DispatcherTimer();
                 g_taskClickTimer.Interval(
                     std::chrono::milliseconds(GetDoubleClickTime()));
-                g_taskClickTimer.Tick(
-                    [](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_taskClickTimer, []() {
                         g_taskClickTimer.Stop();
                         HWND pending = g_taskClickPendingHwnd;
                         g_taskClickPendingHwnd = nullptr;
@@ -15361,7 +15365,7 @@ __attribute__((noinline)) wuxc::Button CreateTaskButton(HWND hwnd, const std::ws
         const int delayMs = 500;
         if (!g_thumbShowTimer) {
             g_thumbShowTimer = DispatcherTimer();
-            g_thumbShowTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_thumbShowTimer, []() {
                 g_thumbShowTimer.Stop();
                 HWND src = g_thumbHoverSource;
                 if (!src || !IsWindow(src)) return;
@@ -15392,7 +15396,7 @@ __attribute__((noinline)) wuxc::Button CreateTaskButton(HWND hwnd, const std::ws
         if (!g_thumbHideTimer) {
             g_thumbHideTimer = DispatcherTimer();
             g_thumbHideTimer.Interval(std::chrono::milliseconds(200)); 
-            g_thumbHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_thumbHideTimer, []() {
                 g_thumbHideTimer.Stop(); 
                 HideThumbnailPreview();
             });
@@ -16400,7 +16404,7 @@ static void StartPinnedTipAnim(int startX, int startY, int endX, int endY, bool 
     if (!g_pinnedTipAnimTimer) {
         g_pinnedTipAnimTimer = DispatcherTimer();
         g_pinnedTipAnimTimer.Interval(std::chrono::milliseconds(16));
-        g_pinnedTipAnimTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_pinnedTipAnimTimer, []() {
             g_pinnedTipAnimFrame++;
             double t = static_cast<double>(g_pinnedTipAnimFrame) /
                        static_cast<double>(g_pinnedTipAnimTotalFrames);
@@ -16733,7 +16737,7 @@ static wuxc::Button CreatePinnedTaskAppButton(const PinnedTaskAppEntry& entry) {
             int delayMs = alreadyShowing ? 60 : 500;
             if (!g_pinnedTipShowTimer) {
                 g_pinnedTipShowTimer = DispatcherTimer();
-                g_pinnedTipShowTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_pinnedTipShowTimer, []() {
                     try { g_pinnedTipShowTimer.Stop(); } catch (...) {}
                     if (g_taskDragActive) return;
                     if (g_pinnedTipPendingText.empty() || !g_pinnedTipPendingButton) return;
@@ -16759,7 +16763,7 @@ static wuxc::Button CreatePinnedTaskAppButton(const PinnedTaskAppEntry& entry) {
             if (!g_pinnedTipHideTimer) {
                 g_pinnedTipHideTimer = DispatcherTimer();
                 g_pinnedTipHideTimer.Interval(std::chrono::milliseconds(200));
-                g_pinnedTipHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_pinnedTipHideTimer, []() {
                     try { g_pinnedTipHideTimer.Stop(); } catch (...) {}
                     if (g_pinnedTipPendingButton) return;
                     HidePinnedTaskTooltip(false);
@@ -23200,7 +23204,7 @@ wuxc::Flyout MakeControlFlyout(PCWSTR name, wuxc::StackPanel& contentOut,
             g_flyoutResetState->reset = resetVisual;
             if (!g_flyoutResetTimer) {
                 g_flyoutResetTimer = DispatcherTimer();
-                g_flyoutResetTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_flyoutResetTimer, []() {
                     if (!g_flyoutResetTimer) return;
                     g_flyoutResetTimer.Stop();
                     if (!g_flyoutResetState) return;
@@ -23486,7 +23490,7 @@ static void StartOverflowDragWatchdog(std::function<void()> cb) {
     if (!g_overflowDragTimer) {
         g_overflowDragTimer = DispatcherTimer();
         g_overflowDragTimer.Interval(std::chrono::milliseconds(16));
-        g_overflowDragTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_overflowDragTimer, []() {
             auto fn = g_overflowDragTickCallback;
             if (fn) {
                 try { fn(); } catch (...) {}
@@ -23496,7 +23500,7 @@ static void StartOverflowDragWatchdog(std::function<void()> cb) {
     try { g_overflowDragTimer.Start(); } catch (...) {}
 }
 
-__attribute__((noinline)) void PopulateTaskOverflowPanel() {
+__attribute__((noinline, optnone)) void PopulateTaskOverflowPanel() {
     if (!g_taskOverflowPanel) return;
     if (g_taskOverflowDragActive) return;
 
@@ -23677,7 +23681,7 @@ __attribute__((noinline)) void PopulateTaskOverflowPanel() {
             if (g_thumbHideTimer) g_thumbHideTimer.Stop();
             if (!g_thumbShowTimer) {
                 g_thumbShowTimer = DispatcherTimer();
-                g_thumbShowTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_thumbShowTimer, []() {
                     g_thumbShowTimer.Stop();
                     HWND src = g_thumbHoverSource;
                     if (src && IsWindow(src)) {
@@ -23696,7 +23700,7 @@ __attribute__((noinline)) void PopulateTaskOverflowPanel() {
             if (!g_thumbHideTimer) {
                 g_thumbHideTimer = DispatcherTimer();
                 g_thumbHideTimer.Interval(std::chrono::milliseconds(200));
-                g_thumbHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_thumbHideTimer, []() {
                     g_thumbHideTimer.Stop();
                     HideThumbnailPreview();
                 });
@@ -23929,11 +23933,11 @@ void EnsureTaskOverflowUi() {
     if (!g_taskOverflowFlyout) {
         g_taskOverflowFlyout = MakeControlFlyout(
             L"TaskOverflowFlyoutRoot", g_taskOverflowPanel, 340.0);
-        g_taskOverflowFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_taskOverflowFlyout, []() {
             try { PopulateTaskOverflowPanel(); } catch (...) {}
         });
         AddOpenedFn(g_taskOverflowFlyout, +[]() { UpdateTaskOverflowRotation(); });
-        g_taskOverflowFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_taskOverflowFlyout, []() {
             g_taskOverflowDragActive = false;
             g_lastOverflowFlyoutSig.clear();
             StopOverflowDragWatchdog();
@@ -27107,7 +27111,7 @@ void StartMediaProgressTimer() {
     if (!g_mediaProgressTimer) {
         g_mediaProgressTimer = DispatcherTimer();
         g_mediaProgressTimer.Interval(std::chrono::milliseconds(80));
-        g_mediaProgressTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_mediaProgressTimer, []() {
             try {
                 g_mediaProgressTimer.Interval(std::chrono::seconds(1));
                 if (!g_mediaFlyout || !g_mediaFlyout.IsOpen()) {
@@ -27201,7 +27205,7 @@ void StartMediaVisualizer() {
     if (!g_mediaVisualizerTimer) {
         g_mediaVisualizerTimer = DispatcherTimer();
         g_mediaVisualizerTimer.Interval(std::chrono::milliseconds(50));
-        g_mediaVisualizerTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_mediaVisualizerTimer, []() {
             try { UpdateMediaVisualizerTick(); } catch (...) {}
         });
     }
@@ -28637,7 +28641,7 @@ void BuildWifiPasswordView(const wf::Collections::IVector<UIElement>& children) 
     cancel.HorizontalAlignment(HorizontalAlignment::Stretch);
     cancel.HorizontalContentAlignment(HorizontalAlignment::Center);
     cancel.Content(MakeText(nullptr, L"Cancel", 12));
-    cancel.Click([](auto&&, auto&&) {
+    AddClickFn(cancel, []() {
         g_wifiPasswordPrompt = false;
         g_wifiPromptError.clear();
         RepopulateLater(PopulateWifiPanel);
@@ -30939,7 +30943,7 @@ void PopulateEthernetPanel() {
         settingsBtn.Content(fi);
     }
     wuxc::ToolTipService::SetToolTip(settingsBtn, winrt::box_value(L"Open Windows Ethernet settings"));
-    settingsBtn.Click([](auto&&, auto&&) {
+    AddClickFn(settingsBtn, []() {
         if (g_ethernetFlyout) try { g_ethernetFlyout.Hide(); } catch (...) {}
         RunShellCommand(L"ms-settings:network-ethernet");
     });
@@ -31042,7 +31046,7 @@ void PopulateEthernetPanel() {
     ipToggleBtn.Content(ipStack);
     wuxc::ToolTipService::SetToolTip(ipToggleBtn, winrt::box_value(
         g_ethernetRevealSensitive ? L"Click to hide IP & network details" : L"Click to reveal IP & network details"));
-    ipToggleBtn.Click([](auto&&, auto&&) {
+    AddClickFn(ipToggleBtn, []() {
         g_ethernetRevealSensitive = !g_ethernetRevealSensitive;
         RepopulateLater(PopulateEthernetPanel);
     });
@@ -31062,7 +31066,7 @@ void PopulateEthernetPanel() {
     }
     wuxc::ToolTipService::SetToolTip(eyeBtn, winrt::box_value(
         g_ethernetRevealSensitive ? L"Hide sensitive addresses" : L"Show sensitive addresses"));
-    eyeBtn.Click([](auto&&, auto&&) {
+    AddClickFn(eyeBtn, []() {
         g_ethernetRevealSensitive = !g_ethernetRevealSensitive;
         RepopulateLater(PopulateEthernetPanel);
     });
@@ -31668,7 +31672,7 @@ void UpdateNetworkFlyoutGraph() {
                  g_netTxLine, g_netTxFill);
 }
 
-void PopulateNetworkPanel() {
+__attribute__((noinline, optnone)) void PopulateNetworkPanel() {
     if (!g_networkPanel) return;
     g_populatingPanel = true;
     struct Guard { ~Guard() { g_populatingPanel = false; } } guard;
@@ -31841,7 +31845,7 @@ void PopulateNetworkPanel() {
     if (!g_netFlyoutTimer) {
         g_netFlyoutTimer = DispatcherTimer();
         g_netFlyoutTimer.Interval(std::chrono::seconds(1));
-        g_netFlyoutTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_netFlyoutTimer, []() {
             try {
                 if (g_networkFlyout && g_networkFlyout.IsOpen()) {
                     // Refresh the existing widgets in place from the values the
@@ -32511,7 +32515,7 @@ static void EnsureUiTimerRunning() {
     if (!g_uiTimer) {
         g_uiTimer = DispatcherTimer();
         g_uiTimer.Interval(std::chrono::milliseconds(33));
-        g_uiTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_uiTimer, []() {
             try {
                 if (!g_speedTestFlyout || !g_speedTestFlyout.IsOpen()) {
                     g_uiTimer.Stop();
@@ -33209,7 +33213,7 @@ static void ResetToFresh() {
 
 } // namespace speedtest
 
-__attribute__((noinline)) void PopulateSpeedTestPanel() {
+__attribute__((noinline, optnone)) void PopulateSpeedTestPanel() {
     if (!g_speedTestPanel) return;
 
     g_populatingPanel = true;
@@ -36987,8 +36991,7 @@ void BuildWeatherLocationPicker(const wf::Collections::IVector<UIElement>& child
                 g_weatherSearchDebounceTimer = DispatcherTimer();
                 g_weatherSearchDebounceTimer.Interval(
                     std::chrono::milliseconds(400));
-                g_weatherSearchDebounceTimer.Tick(
-                    [](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_weatherSearchDebounceTimer, []() {
                         g_weatherSearchDebounceTimer.Stop();
                         std::wstring q = g_weatherSearchQuery;
                         if (q.empty()) return;
@@ -37024,7 +37027,7 @@ void BuildWeatherLocationPicker(const wf::Collections::IVector<UIElement>& child
         cancelBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
         cancelBtn.Padding(Thickness{10, 8, 10, 8});
         cancelBtn.Content(MakeText(nullptr, L"Cancel", 12));
-        cancelBtn.Click([](auto&&, auto&&) {
+        AddClickFn(cancelBtn, []() {
             g_weatherLocationPickerActive = false;
             g_weatherSearchResults.clear();
             g_weatherSearchQuery.clear();
@@ -37051,7 +37054,7 @@ void BuildWeatherLocationPicker(const wf::Collections::IVector<UIElement>& child
 
 static std::function<void()> g_restoreCurrentHourOutline;
 
-__attribute__((noinline)) void BuildWeatherView(const wf::Collections::IVector<UIElement>& children) {
+__attribute__((noinline, optnone)) void BuildWeatherView(const wf::Collections::IVector<UIElement>& children) {
     wuxc::Grid header;
 
     wuxc::ColumnDefinition leftCol;
@@ -37530,7 +37533,7 @@ __attribute__((noinline)) void BuildWeatherView(const wf::Collections::IVector<U
     changeBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
     changeBtn.Padding(Thickness{10, 8, 10, 8});
     changeBtn.Content(MakeText(nullptr, L"Change location", 12));
-    changeBtn.Click([](auto&&, auto&&) {
+    AddClickFn(changeBtn, []() {
         g_flyoutInputTransitionUntil.store(GetTickCount64() + 550);
         g_weatherLocationPickerActive = true;
         g_weatherSearchResults.clear();
@@ -37906,7 +37909,7 @@ static void PromptSelectWallpaperFolder() {
     }).detach();
 }
 
-__attribute__((noinline)) void PopulateWallpaperPanel() {
+__attribute__((noinline, optnone)) void PopulateWallpaperPanel() {
     if (!g_wallpaperPanel) return;
 
     const int slideDir = g_wallpaperSlideDir;
@@ -39111,7 +39114,7 @@ void ResetRecycleBinPanelState() {
     }
 }
 
-__attribute__((noinline)) void PopulateRecycleBinPanel() {
+__attribute__((noinline, optnone)) void PopulateRecycleBinPanel() {
     if (!g_recycleBinPanel) return;
 
     g_populatingPanel = true;
@@ -39327,7 +39330,7 @@ __attribute__((noinline)) void PopulateRecycleBinPanel() {
         cancel.HorizontalAlignment(HorizontalAlignment::Stretch);
         cancel.HorizontalContentAlignment(HorizontalAlignment::Center);
         cancel.Content(MakeText(nullptr, L"Cancel", 12));
-        cancel.Click([](auto&&, auto&&) {
+        AddClickFn(cancel, []() {
             g_recycleBinConfirming = false;
             g_recycleBinDeleteConfirming = false;
             RepopulateLater(PopulateRecycleBinPanel);
@@ -39354,7 +39357,7 @@ __attribute__((noinline)) void PopulateRecycleBinPanel() {
         primaryActionBtn.BorderThickness(Thickness{1, 1, 1, 1});
         primaryActionLabel = MakeText(nullptr, L"Empty Recycle Bin", 12, true, 0.94);
         primaryActionBtn.Content(primaryActionLabel);
-        primaryActionBtn.Click([](auto&&, auto&&) {
+        AddClickFn(primaryActionBtn, []() {
             if (!g_recycleBinSelected.empty()) {
                 g_recycleBinDeleteConfirming = true;
                 g_recycleBinConfirming = false;
@@ -39374,7 +39377,7 @@ __attribute__((noinline)) void PopulateRecycleBinPanel() {
         clearSelBtn.BorderThickness(Thickness{1, 1, 1, 1});
         clearSelBtn.Content(MakeText(nullptr, L"Clear", 12));
         clearSelBtn.Visibility(Visibility::Collapsed);
-        clearSelBtn.Click([](auto&&, auto&&) {
+        AddClickFn(clearSelBtn, []() {
             g_recycleBinSelected.clear();
             g_recycleBinDeleteConfirming = false;
             RepopulateLater(PopulateRecycleBinPanel);
@@ -39417,7 +39420,7 @@ __attribute__((noinline)) void PopulateRecycleBinPanel() {
     };
     (*updateSelectionUi)();
 
-    selAllBtn.Click([](auto&&, auto&&) {
+    AddClickFn(selAllBtn, []() {
         if (g_recycleBinItemsCache.empty()) return;
         if (g_recycleBinSelected.size() >= g_recycleBinItemsCache.size()) {
             g_recycleBinSelected.clear();
@@ -40528,7 +40531,7 @@ static std::atomic<ULONGLONG> g_ccOptWifiUntil{0};
 static std::atomic<int> g_ccOptBtTarget{-1};
 static std::atomic<ULONGLONG> g_ccOptBtUntil{0};
 
-__attribute__((noinline)) void PopulateControlCenterPanel_New() {
+__attribute__((noinline, optnone)) void PopulateControlCenterPanel_New() {
     if (!g_controlCenterPanel) return;
     g_populatingPanel = true;
     struct Guard { ~Guard() { g_populatingPanel = false; } } guard;
@@ -41715,7 +41718,7 @@ __attribute__((noinline)) void PopulateControlCenterPanel_New() {
         cb.Background(tileBg);
         styleTileButton(cb, false);
         cb.Content(MakeText(nullptr, s_ccCustomize ? L"Done" : L"Customize Control Center", 11, true));
-        cb.Click([](auto&&, auto&&) {
+        AddClickFn(cb, []() {
             s_ccCustomize = !s_ccCustomize;
             RunOnUiThread([] {
                 try {
@@ -44792,7 +44795,7 @@ static void UpdateTopBarClickableRect(bool settleFinal) {
                                 if (!g_panelRgnSettleTimer) {
                                     g_panelRgnSettleTimer = DispatcherTimer();
                                     g_panelRgnSettleTimer.Interval(std::chrono::milliseconds(340));
-                                    g_panelRgnSettleTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                                    AddTickFn(g_panelRgnSettleTimer, []() {
                                         g_panelRgnSettleTimer.Stop();
                                         UpdateTopBarClickableRect(true);
                                     });
@@ -45237,7 +45240,7 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                 if (!g_tilingStripSnapTimer) {
                     g_tilingStripSnapTimer = DispatcherTimer();
                     g_tilingStripSnapTimer.Interval(std::chrono::milliseconds(12));
-                    g_tilingStripSnapTimer.Tick([](auto&&, auto&&) {
+                    AddTickFn(g_tilingStripSnapTimer, []() {
                         const double cur = g_tilingStripThumbX.load();
                         const double diff = g_tilingStripSnapTargetX - cur;
                         if (std::abs(diff) <= 0.35) {
@@ -45983,7 +45986,7 @@ void BuildSearchFlyoutContent() {
         enterBtn.Resources().Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushPressed")), MakeBrush(0, 0, 0, 0));
         auto enterGlyph = iconpacks::MakeInlineGlyph(L"\uE751", 14.0, IconColorBrush());
         enterBtn.Content(enterGlyph);
-        enterBtn.Click([](auto&&, auto&&) {
+        AddClickFn(enterBtn, []() {
             try { LaunchFirstSearchResult(); } catch (...) {}
         });
         wuxc::Grid::SetRow(enterBtn, 0);
@@ -46045,7 +46048,7 @@ void BuildSearchFlyoutContent() {
             if (!g_searchQueryTimer) {
                 g_searchQueryTimer = DispatcherTimer();
                 g_searchQueryTimer.Interval(std::chrono::milliseconds(100));
-                g_searchQueryTimer.Tick([](auto&&, auto&&) {
+                AddTickFn(g_searchQueryTimer, []() {
                     try {
                         g_searchQueryTimer.Stop();
                         if (!g_searchFlyout || !g_searchFlyout.IsOpen()) return;
@@ -46390,7 +46393,7 @@ static void ScheduleSearchPopupFit() {
     if (!g_searchHeightDebounceTimer) {
         g_searchHeightDebounceTimer = DispatcherTimer();
         g_searchHeightDebounceTimer.Interval(std::chrono::milliseconds(250));
-        g_searchHeightDebounceTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_searchHeightDebounceTimer, []() {
             if (!g_searchHeightDebounceTimer) return;
             g_searchHeightDebounceTimer.Stop();
             bool fitted = false;
@@ -47790,7 +47793,7 @@ void ScheduleForceShowXamlPopup() {
     if (!g_forceShowTimer) {
         g_forceShowTimer = DispatcherTimer();
         g_forceShowTimer.Interval(std::chrono::milliseconds(30));
-        g_forceShowTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_forceShowTimer, []() {
             if (g_forceShowTicks <= 0) return;
             try { ForceShowNewestXamlPopup(); } catch (...) {}
             if (--g_forceShowTicks <= 0) {
@@ -48076,7 +48079,7 @@ static void OpenSearchFromStart(const std::wstring& text) {
     if (!g_startSearchHandoffTimer) {
         g_startSearchHandoffTimer = DispatcherTimer();
         g_startSearchHandoffTimer.Interval(std::chrono::milliseconds(15));
-        g_startSearchHandoffTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_startSearchHandoffTimer, []() {
             if (!g_startSearchHandoff) {
                 StopStartSearchHandoffTimer();
                 return;
@@ -48208,7 +48211,7 @@ static void ScheduleStartSearchIconIdleFlush() {
     if (!g_startSearchIconFlushTimer) {
         g_startSearchIconFlushTimer = DispatcherTimer();
         g_startSearchIconFlushTimer.Interval(std::chrono::seconds(15));
-        g_startSearchIconFlushTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_startSearchIconFlushTimer, []() {
             if (g_startSearchIconFlushTimer) {
                 try { g_startSearchIconFlushTimer.Stop(); } catch (...) {}
             }
@@ -49332,7 +49335,7 @@ __attribute__((noinline)) void BuildStartMenuFlyoutContent() {
         accountSurface.CornerRadius(MakeCorner(acctCorner));
         accountSurface.Child(accountPanel);
         ApplyRoundedClip(accountSurface.as<FrameworkElement>(), acctCorner);
-        accountSurface.Loaded([](auto&&, auto&&) { StylePopupImmediately(g_startAccountFlyout); });
+        AddLoadedFn(accountSurface, []() { StylePopupImmediately(g_startAccountFlyout); });
         g_startAccountFlyout.Content(accountSurface);
         g_startAccountFlyout.ShouldConstrainToRootBounds(false);
         {
@@ -50738,7 +50741,7 @@ void AttachWheelHandler(wuxc::Button const& button, bool isVolume) {
                     if (!g_volumeRevertTimer) {
                         g_volumeRevertTimer = DispatcherTimer();
                         g_volumeRevertTimer.Interval(std::chrono::milliseconds(700));
-                        g_volumeRevertTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                        AddTickFn(g_volumeRevertTimer, []() {
                             g_volumeRevertTimer.Stop();
                             RefreshSoundButtonIcon();
                         });
@@ -50753,7 +50756,7 @@ void AttachWheelHandler(wuxc::Button const& button, bool isVolume) {
                     if (!g_brightnessRevertTimer) {
                         g_brightnessRevertTimer = DispatcherTimer();
                         g_brightnessRevertTimer.Interval(std::chrono::milliseconds(700));
-                        g_brightnessRevertTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                        AddTickFn(g_brightnessRevertTimer, []() {
                             g_brightnessRevertTimer.Stop();
                             RefreshDisplayButtonIcon();
                         });
@@ -51162,7 +51165,7 @@ void EnsureAutoRefreshTimers() {
     if (!g_wifiAutoRefreshTimer) {
         g_wifiAutoRefreshTimer = DispatcherTimer();
         g_wifiAutoRefreshTimer.Interval(std::chrono::seconds(4));
-        g_wifiAutoRefreshTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_wifiAutoRefreshTimer, []() {
             const bool wifiInCC = (g_controlCenterFlyout && g_controlCenterFlyout.IsOpen() &&
                                    g_ccNav.activeSubView == L"wifi");
             if (!(g_wifiFlyout && g_wifiFlyout.IsOpen()) && !wifiInCC) {
@@ -51185,7 +51188,7 @@ void EnsureAutoRefreshTimers() {
     if (!g_bluetoothAutoRefreshTimer) {
         g_bluetoothAutoRefreshTimer = DispatcherTimer();
         g_bluetoothAutoRefreshTimer.Interval(std::chrono::seconds(3));
-        g_bluetoothAutoRefreshTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_bluetoothAutoRefreshTimer, []() {
             const bool btInCC = (g_controlCenterFlyout && g_controlCenterFlyout.IsOpen() &&
                                  g_ccNav.activeSubView == L"bluetooth");
             if (!(g_bluetoothFlyout && g_bluetoothFlyout.IsOpen()) && !btInCC) {
@@ -51872,7 +51875,7 @@ void PopulateSettingsPanel() {
     applyBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
     applyBtn.Padding(Thickness{10, 8, 10, 8});
     applyBtn.Content(MakeText(nullptr, L"Apply layout now", 12));
-    applyBtn.Click([](auto&&, auto&&) {
+    AddClickFn(applyBtn, []() {
         SetTopBarContent(BuildTopBarContent());
         ApplyAllControlStyles();
         ApplyVisibilitySettings();
@@ -51885,7 +51888,7 @@ void PopulateSettingsPanel() {
     resetBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
     resetBtn.Padding(Thickness{10, 8, 10, 8});
     resetBtn.Content(MakeText(nullptr, L"Reset to defaults", 12));
-    resetBtn.Click([](auto&&, auto&&) {
+    AddClickFn(resetBtn, []() {
         g_settings.leftItems   = L"StartButton,SearchButton,VirtualDesktopButton,TilingButton,AppTitleButton,TaskListPanel";
         g_settings.centerItems = L"ResourceButton,WeatherButton,MediaButton,NetworkButton,SpeedTestButton,OptimizerButton,SettingsButton";
         g_settings.rightItems  = L"TrayIconButton,WallpaperButton,DisplayButton,EthernetButton,WifiButton,SoundButton,BluetoothButton,"
@@ -55189,7 +55192,7 @@ __attribute__((noinline)) void BuildAppearancePage(wuxc::StackPanel& p) {
         if (!s_appearanceDebounceTimer) {
             s_appearanceDebounceTimer = DispatcherTimer();
             s_appearanceDebounceTimer.Interval(std::chrono::milliseconds(65));
-            s_appearanceDebounceTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_appearanceDebounceTimer, []() {
                 try { s_appearanceDebounceTimer.Stop(); } catch (...) {}
                 uint32_t f = s_appearancePendingFlags;
                 s_appearancePendingFlags = 0;
@@ -55449,7 +55452,7 @@ static void ApplyNativeSettingsTransition(wuxc::Panel const& panel, double fromX
     } catch (...) {}
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_TaskList(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_TaskList(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"App Title Button"));
     AddComboRow(p, L"Mode", L"centerContent", {
         { L"applicationButtons", L"Application name" },
@@ -55577,7 +55580,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_TaskList(wuxc::StackP
 
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_Media(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_Media(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"Media Player"));
     AddBoolRow(p, L"Show media visualizer in flyout", L"showMediaVisualizer");
 
@@ -55590,7 +55593,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_Media(wuxc::StackPane
 
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_Resource(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_Resource(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"Resource Monitor Button"));
     AddBoolRow(p, L"Show labels (CPU:, RAM:, GPU:, Disk:)", L"showResourceLabels");
     AddBoolRow(p, L"Show usage indicator bars", L"showResourceRings");
@@ -55606,7 +55609,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_Resource(wuxc::StackP
 
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_Weather(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_Weather(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"Weather"));
     AddComboRow(p, L"Temperature unit", L"weatherUnit", {
         { L"C", L"Celsius (\u00B0C)" },
@@ -55618,7 +55621,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_Weather(wuxc::StackPa
 
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_SystemTray(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_SystemTray(wuxc::StackPanel& p) {
     p.Children().Append(MakeHeading(L"System Tray"));
     AddComboRow(p, L"Tray flyout layout", L"trayFlyoutView", {
         { L"list", L"List" },
@@ -55631,7 +55634,7 @@ __attribute__((noinline)) static void PopulateCustomSubTab_SystemTray(wuxc::Stac
        });
 }
 
-__attribute__((noinline)) static void PopulateCustomSubTab_Notifications(wuxc::StackPanel& p) {
+__attribute__((noinline, optnone)) static void PopulateCustomSubTab_Notifications(wuxc::StackPanel& p) {
     {
         auto notifHeading = MakeHeading(L"Notifications");
         s_notificationsHeading = notifHeading;
@@ -57807,7 +57810,7 @@ __attribute__((noinline)) void BuildShortcutsPage(wuxc::StackPanel& p) {
         addContent.Children().Append(MakeLabel(L"Add shortcut", 13));
         addBtn.Content(addContent);
 
-        addBtn.Click([](auto&&, auto&&) {
+        AddClickFn(addBtn, []() {
             CustomShortcut sc;
             sc.keys = L"";
             sc.action = L"display";
@@ -58165,7 +58168,7 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
         openWhBtn.Background(accBrush);
         openWhBtn.Foreground(accFgPicker);
         openWhBtn.VerticalAlignment(VerticalAlignment::Center);
-        openWhBtn.Click([](auto&&, auto&&) {
+        AddClickFn(openWhBtn, []() {
             multiwm_bridge::OpenWindhawkApp();
         });
         wuxc::Grid::SetColumn(openWhBtn, 2);
@@ -58320,7 +58323,7 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
             manageMultiWm.Content(winrt::box_value(winrt::hstring(L"Manage")));
             manageMultiWm.Padding(Thickness{ 12, 8, 12, 8 });
             manageMultiWm.CornerRadius(MakeCorner(6));
-            manageMultiWm.Click([](auto&&, auto&&) {
+            AddClickFn(manageMultiWm, []() {
                 OpenWmInstallWindow(L"multiwm");
             });
             btnGroup.Children().Append(manageMultiWm);
@@ -58509,7 +58512,7 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
             }
             refreshBtn.Padding(Thickness{ 12, 6, 12, 6 });
             refreshBtn.CornerRadius(MakeCorner(6));
-            refreshBtn.Click([](auto&&, auto&&) {
+            AddClickFn(refreshBtn, []() {
                 thirdparty_wm::RefreshInstallCacheSync();
                 ShowPage(s_currentPage);
             });
@@ -58604,7 +58607,7 @@ __attribute__((noinline)) void BuildTilingManagerPage(wuxc::StackPanel& p) {
             manageBtn.Background(accBrush);
             manageBtn.Foreground(accFgBrush);
             manageBtn.VerticalAlignment(VerticalAlignment::Center);
-            manageBtn.Click([](auto&&, auto&&) { OpenWmInstallWindow(L"multiwm"); });
+            AddClickFn(manageBtn, []() { OpenWmInstallWindow(L"multiwm"); });
             wuxc::Grid::SetColumn(manageBtn, 2);
             rg.Children().Append(manageBtn);
 
@@ -60333,7 +60336,7 @@ static void ApplySettingsWindowThemeLive() {
     });
 }
 
-wuxc::Grid BuildWindowContent() {
+__attribute__((noinline, optnone)) wuxc::Grid BuildWindowContent() {
     s_lastSettingsWindowLightMode = IsTopBarLightMode() ? 1 : 0;
     wuxc::Grid root;
     s_settingsRootRef = winrt::make_weak(root);
@@ -60469,7 +60472,7 @@ wuxc::Grid BuildWindowContent() {
             false);
         s_maxRestoreGlyphRef = winrt::make_weak(maxFi);
         s_maxRestoreBtnRef = winrt::make_weak(maxBtn);
-        maxBtn.Click([](auto&&, auto&&) {
+        AddClickFn(maxBtn, []() {
             if (!s_hwnd || !IsWindow(s_hwnd)) return;
             ShowWindow(s_hwnd, IsZoomed(s_hwnd) ? SW_RESTORE : SW_SHOWMAXIMIZED);
         });
@@ -60820,7 +60823,7 @@ wuxc::Grid BuildWindowContent() {
 
             resetBtn.Content(resetContent);
         }
-        resetBtn.Click([](auto&&, auto&&) {
+        AddClickFn(resetBtn, []() {
             if (MessageBoxW(s_hwnd,
                     L"Reset all TopBar settings to their defaults?",
                     L"TopBar Settings",
@@ -60930,7 +60933,7 @@ wuxc::Grid BuildWindowContent() {
         donateLabel.HorizontalAlignment(HorizontalAlignment::Center);
         donateLabel.TextAlignment(TextAlignment::Center);
         donateBtn.Content(donateLabel);
-        donateBtn.Click([](auto&&, auto&&) {
+        AddClickFn(donateBtn, []() {
             ShellExecute(nullptr, L"open",
                 L"https://www.patreon.com/WasiXGamer/join",
                 nullptr, nullptr, SW_SHOWNORMAL);
@@ -61024,7 +61027,7 @@ wuxc::Grid BuildWindowContent() {
         reportRow.Children().Append(iconpacks::MakeInlineGlyph(L"\uE7BA", 16.0, isLtRep ? MakeSolid(0xFF, 0x00, 0x00, 0x00) : MakeSolid(0xFF, 0xFF, 0xFF, 0xFF)));
         reportRow.Children().Append(MakeLabel(L"Report a Bug", 12, true));
         reportBtn.Content(reportRow);
-        reportBtn.Click([](auto&&, auto&&) {
+        AddClickFn(reportBtn, []() {
             ShellExecuteW(nullptr, L"open",
                 L"https://github.com/wasixgamer/windhawk-topbar-styling-guide/issues",
                 nullptr, nullptr, SW_SHOWNORMAL);
@@ -61530,7 +61533,7 @@ void OpenTopBarSettingsToNotifications() {
         if (!s_scrollDelayTimer) {
             s_scrollDelayTimer = DispatcherTimer();
             s_scrollDelayTimer.Interval(std::chrono::milliseconds(80));
-            s_scrollDelayTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_scrollDelayTimer, []() {
                 try { s_scrollDelayTimer.Stop(); } catch (...) {}
                 if (!topbar_settings_window::s_pendingScrollToNotifications) return;
                 topbar_settings_window::s_pendingScrollToNotifications = false;
@@ -61579,7 +61582,7 @@ void OpenTopBarSettingsToCustomAppearance() {
         if (!s_customScrollTimer) {
             s_customScrollTimer = DispatcherTimer();
             s_customScrollTimer.Interval(std::chrono::milliseconds(90));
-            s_customScrollTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_customScrollTimer, []() {
                 try { s_customScrollTimer.Stop(); } catch (...) {}
                 if (!topbar_settings_window::s_pendingScrollToCustomBackdrop) return;
                 topbar_settings_window::s_pendingScrollToCustomBackdrop = false;
@@ -61603,7 +61606,7 @@ void OpenTopBarSettingsToCustomAppearance() {
         if (!s_customFadeTimer) {
             s_customFadeTimer = DispatcherTimer();
             s_customFadeTimer.Interval(std::chrono::seconds(5));
-            s_customFadeTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_customFadeTimer, []() {
                 try { s_customFadeTimer.Stop(); } catch (...) {}
                 topbar_settings_window::s_highlightCustomBackdrop = false;
                 try {
@@ -63107,7 +63110,7 @@ static wuxc::Grid BuildAboutPcContent() {
         auto lbl = topbar_settings_window::MakeLabel(L"More info", 12.5, false, 0.96);
         lbl.HorizontalAlignment(HorizontalAlignment::Center);
         moreBtn.Content(lbl);
-        moreBtn.Click([](auto&&, auto&&) {
+        AddClickFn(moreBtn, []() {
             ShellExecuteW(nullptr, L"open", L"ms-settings:about",
                           nullptr, nullptr, SW_SHOWNORMAL);
         });
@@ -63549,7 +63552,7 @@ static wuxc::Grid BuildMultiWmSetupPopupContent() {
     refBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
     refBtn.Padding(Thickness{ 10, 7, 10, 7 });
     refBtn.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
-    refBtn.Click([](auto&&, auto&&) { RebuildContent(); });
+    AddClickFn(refBtn, []() { RebuildContent(); });
     wuxc::Grid::SetColumn(refBtn, 0);
     footer.Children().Append(refBtn);
 
@@ -63560,7 +63563,7 @@ static wuxc::Grid BuildMultiWmSetupPopupContent() {
     openWhBtn.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
     openWhBtn.Background(accBrush);
     openWhBtn.Foreground(accFgBrush);
-    openWhBtn.Click([](auto&&, auto&&) { multiwm_bridge::OpenWindhawkApp(); });
+    AddClickFn(openWhBtn, []() { multiwm_bridge::OpenWindhawkApp(); });
     wuxc::Grid::SetColumn(openWhBtn, 1);
     footer.Children().Append(openWhBtn);
 
@@ -63921,7 +63924,7 @@ static wuxc::Grid BuildWmInstallContent() {
         installBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
         installBtn.IsEnabled(!thirdparty_wm::s_installing.load());
         StyleWinUIButtonColors(installBtn, accBg, accHover, accPress, transBr, accFg);
-        installBtn.Click([](auto&&, auto&&) {
+        AddClickFn(installBtn, []() {
             s_statusText = L"Starting installation...";
             s_statusDone = false;
             s_statusOk = false;
@@ -63959,7 +63962,7 @@ static wuxc::Grid BuildWmInstallContent() {
         recheckBtn.CornerRadius(CornerRadius{ 6, 6, 6, 6 });
         recheckBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
         StyleWinUIButtonColors(recheckBtn, btnSecBg, btnSecHover, btnSecPress, cardBd, txtPrimary);
-        recheckBtn.Click([](auto&&, auto&&) {
+        AddClickFn(recheckBtn, []() {
             thirdparty_wm::RefreshInstallCacheSync();
             RebuildContent();
         });
@@ -64948,8 +64951,7 @@ void CreateTrayClientWindow() {
     if (!g_trayHelloRetryTimer) {
         g_trayHelloRetryTimer = DispatcherTimer();
         g_trayHelloRetryTimer.Interval(std::chrono::milliseconds(2000));
-        g_trayHelloRetryTimer.Tick(
-            [](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_trayHelloRetryTimer, []() {
                 try {
                     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
                     bool needHello = false;
@@ -65229,7 +65231,7 @@ static uint64_t ScheduleTrayTooltip(const std::shared_ptr<TrayLiveText>& liveTex
     }
     if (!g_trayTooltipTimer) {
         g_trayTooltipTimer = DispatcherTimer();
-        g_trayTooltipTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_trayTooltipTimer, []() {
             try { g_trayTooltipTimer.Stop(); } catch (...) {}
             try {
                 std::wstring tip = g_trayTooltipPendingLive
@@ -65763,7 +65765,7 @@ static void StartTrayDragWatchdog(std::function<void()> cb) {
     if (!g_trayDragWatchdogTimer) {
         g_trayDragWatchdogTimer = DispatcherTimer();
         g_trayDragWatchdogTimer.Interval(std::chrono::milliseconds(16));
-        g_trayDragWatchdogTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(g_trayDragWatchdogTimer, []() {
             auto fn = g_trayDragWatchdogCb;
             if (fn) {
                 try { fn(); } catch (...) {}
@@ -66528,7 +66530,7 @@ void SlideTopBar(bool show, bool animate) {
     if (!g_slideAnimTimer) {
         g_slideAnimTimer = DispatcherTimer();
         g_slideAnimTimer.Interval(std::chrono::milliseconds(16));
-        g_slideAnimTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_slideAnimTimer, []() {
             if (!g_topBarPopupHwnd || !IsWindow(g_topBarPopupHwnd)) {
                 g_slideAnimTimer.Stop();
                 return;
@@ -66760,7 +66762,7 @@ void AnimateActivationPillWindow(bool show) {
     if (!g_pillAnimTimer) {
         g_pillAnimTimer = DispatcherTimer();
         g_pillAnimTimer.Interval(std::chrono::milliseconds(16));
-        g_pillAnimTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_pillAnimTimer, []() {
             try { TickActivationPillAnim(); } catch (...) {}
         });
     }
@@ -66823,8 +66825,7 @@ void StartAutoHideBootDelay() {
     }
     if (!g_autoHideBootDelayTimer) {
         g_autoHideBootDelayTimer = DispatcherTimer();
-        g_autoHideBootDelayTimer.Tick(
-            [](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_autoHideBootDelayTimer, []() {
                 g_autoHideBootDelayTimer.Stop();
                 FinishAutoHideBootDelay();
             });
@@ -66947,7 +66948,7 @@ void SlideTopBarXaml(bool show, bool animate) {
         if (!s_manualSlideTimer) {
             s_manualSlideTimer = DispatcherTimer();
             s_manualSlideTimer.Interval(std::chrono::milliseconds(16));
-            s_manualSlideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_manualSlideTimer, []() {
                 if (s_manualSlideGen != s_animationGeneration.load()) {
                     s_manualSlideTimer.Stop();
                     return;
@@ -67055,7 +67056,7 @@ void ParkHiddenTopBarPopup() {
 void ScheduleCloakAfterSlide() {
     if (!g_cloakTimer) {
         g_cloakTimer = DispatcherTimer();
-        g_cloakTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_cloakTimer, []() {
             g_cloakTimer.Stop();
             g_topBarHideAnimating.store(false);
             if (g_topBarAutoHidden.load() &&
@@ -67161,7 +67162,7 @@ void FinishShowBarForAutoHide() {
         if (!s_pillHideDelayTimer) {
             s_pillHideDelayTimer = DispatcherTimer();
             s_pillHideDelayTimer.Interval(std::chrono::milliseconds(120));
-            s_pillHideDelayTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_pillHideDelayTimer, []() {
                 s_pillHideDelayTimer.Stop();
                 try { SlideTopBarXaml(true, true); } catch (...) {}
             });
@@ -67254,7 +67255,7 @@ void HideBarForAutoHide() {
         if (!s_rgnTimer) {
             s_rgnTimer = DispatcherTimer();
             s_rgnTimer.Interval(std::chrono::milliseconds(16));
-            s_rgnTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_rgnTimer, []() {
                 if (!g_topBarAutoHidden.load()) {
                     g_topBarHideAnimating.store(false);
                     if (g_topBarPopupHwnd && IsWindow(g_topBarPopupHwnd)) {
@@ -67296,7 +67297,7 @@ void HideBarForAutoHide() {
         int pillDelayMs = slideMs;
         if (!s_pillDelayTimer) {
             s_pillDelayTimer = DispatcherTimer();
-            s_pillDelayTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(s_pillDelayTimer, []() {
                 s_pillDelayTimer.Stop();
                 if (!g_topBarAutoHidden.load()) return;
                 try { AnimateActivationPillWindow(true); } catch (...) {}
@@ -68919,7 +68920,7 @@ static void StartEdgeSlideAnimation(double fromX, double fromY, double toX, doub
     if (!g_popupSlideTimer) {
         g_popupSlideTimer = DispatcherTimer();
         g_popupSlideTimer.Interval(std::chrono::milliseconds(16));
-        g_popupSlideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_popupSlideTimer, []() {
             if (!g_notifPopup || !g_notifPopup.IsOpen()) {
                 try { g_popupSlideTimer.Stop(); } catch (...) {}
                 return;
@@ -69601,7 +69602,7 @@ static void EnsureAutoHideTimerRunning() {
     if (!g_popupAutoHideTimer) {
         g_popupAutoHideTimer = DispatcherTimer();
         g_popupAutoHideTimer.Interval(std::chrono::milliseconds(250));
-        g_popupAutoHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_popupAutoHideTimer, []() {
             if (!g_popupVisible || g_popupClosing) {
                 try { g_popupAutoHideTimer.Stop(); } catch (...) {}
                 return;
@@ -71252,7 +71253,7 @@ void EnsureBleedTimer() {
     if (!g_bleedTimer) {
         g_bleedTimer = DispatcherTimer();
         g_bleedTimer.Interval(std::chrono::milliseconds(300));
-        g_bleedTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_bleedTimer, []() {
             try { BleedTick(); } catch (...) {}
         });
     }
@@ -73262,7 +73263,7 @@ static void StartSlideAnimationOnUiThread(std::vector<SlideAnimItem> items, ULON
     if (!s_animTimer) {
         s_animTimer = DispatcherTimer();
         s_animTimer.Interval(std::chrono::milliseconds(8));
-        s_animTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(s_animTimer, []() {
             TickSlideAnimationOnUiThread();
         });
     }
@@ -75264,7 +75265,7 @@ static void EnsureDragDockTimerStarted() {
     if (!s_dragDockTimer) {
         s_dragDockTimer = DispatcherTimer();
         s_dragDockTimer.Interval(std::chrono::milliseconds(10));
-        s_dragDockTimer.Tick([](auto&&, auto&&) {
+        AddTickFn(s_dragDockTimer, []() {
             UpdateSlideDragOverlayOnUiThread();
         });
     }
@@ -78738,7 +78739,7 @@ void SyncPollTimerOnUiThread() {
             s_wmPollTimer = DispatcherTimer();
             // 30s health/reconnect check only; skips polling while push subscription is connected.
             s_wmPollTimer.Interval(std::chrono::milliseconds(30000));
-            s_wmPollTimer.Tick([](auto&&, auto&&) {
+            AddTickFn(s_wmPollTimer, []() {
                 const std::wstring curBk = g_settings.tilingBackend;
                 if (curBk == L"komorebi" || curBk == L"glazewm") {
                     if (!s_subConnected.load()) {
@@ -79439,7 +79440,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         flyOpenWhBtn.FontSize(11.5);
         flyOpenWhBtn.Background(accBrush);
         flyOpenWhBtn.Foreground(accFgFly);
-        flyOpenWhBtn.Click([](auto&&, auto&&) {
+        AddClickFn(flyOpenWhBtn, []() {
             if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
             multiwm_bridge::OpenWindhawkApp();
         });
@@ -79609,7 +79610,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
             subSp.Children().Append(subLbl);
             mgrBtn.Content(subSp);
             try { wuxc::ToolTipService::SetToolTip(mgrBtn, winrt::box_value(winrt::hstring(L"Manage MultiWM mods"))); } catch (...) {}
-            mgrBtn.Click([](auto&&, auto&&) {
+            AddClickFn(mgrBtn, []() {
                 if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
                 OpenWmInstallWindow(L"multiwm");
             });
@@ -79929,7 +79930,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         hdr.Children().Append(titleCol);
 
         auto manageTopBtn = makeIconBtn(L"\uE713", L"Manage MultiWM mods", 28.0, 12.5);
-        manageTopBtn.Click([](auto&&, auto&&) {
+        AddClickFn(manageTopBtn, []() {
             if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
             OpenWmInstallWindow(L"multiwm");
         });
@@ -80278,7 +80279,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
             actGrid.Children().Append(modeBtn);
 
             auto settingsBtn = makeIconBtn(L"\uE713", L"MultiWM settings", 30.0, 13.0);
-            settingsBtn.Click([](auto&&, auto&&) {
+            AddClickFn(settingsBtn, []() {
                 if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
                 OpenTopBarSettingsToTilingManager();
             });
@@ -80292,7 +80293,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
             auto chgBtn = makePillBtn(L"Switch Tiling Manager", false, 11.5, 8.0, 5.0,
                                       L"Switch between Built-in, MultiWM, Komorebi, and GlazeWM");
             chgBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
-            chgBtn.Click([](auto&&, auto&&) {
+            AddClickFn(chgBtn, []() {
                 g_lastSelectedTilingBackend = L"multiwm";
                 topbar_settings_window::WriteStr(L"tilingBackend", L"");
                 g_settings.tilingBackend.clear();
@@ -80346,7 +80347,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         cfgBtn.CornerRadius(MakeCorner(6));
         cfgBtn.Background(tpCardBg); cfgBtn.BorderBrush(tpCardBd);
         cfgBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
-        cfgBtn.Click([](auto&&, auto&&) {
+        AddClickFn(cfgBtn, []() {
             if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
             OpenTopBarSettingsToTilingManager();
         });
@@ -80713,7 +80714,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         switchWmBtn.Background(tpCardBg);
         switchWmBtn.BorderBrush(tpCardBd);
         switchWmBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
-        switchWmBtn.Click([](auto&&, auto&&) {
+        AddClickFn(switchWmBtn, []() {
             if (!g_settings.tilingBackend.empty()) g_lastSelectedTilingBackend = g_settings.tilingBackend;
             topbar_settings_window::WriteStr(L"tilingBackend", L"");
             g_settings.tilingBackend.clear();
@@ -81298,7 +81299,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         actGrid.Children().Append(pauseBtn);
 
         auto settingsBtn = makeIconBtn(L"\uE713", L"Tiling Manager settings", 30.0, 13.0);
-        settingsBtn.Click([](auto&&, auto&&) {
+        AddClickFn(settingsBtn, []() {
             if (g_tilingFlyout) try { g_tilingFlyout.Hide(); } catch (...) {}
             OpenTopBarSettingsToTilingManager();
         });
@@ -81318,7 +81319,7 @@ __attribute__((noinline)) void PopulateTilingPanel() {
         auto chgBtn = makePillBtn(L"Switch Tiling Manager", false, 11.5, 8.0, 5.0,
                                   L"Switch between Built-in, Komorebi, and GlazeWM");
         chgBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
-        chgBtn.Click([](auto&&, auto&&) {
+        AddClickFn(chgBtn, []() {
             if (!g_settings.tilingBackend.empty()) g_lastSelectedTilingBackend = g_settings.tilingBackend;
             topbar_settings_window::WriteStr(L"tilingBackend", L"");
             g_settings.tilingBackend.clear();
@@ -81531,11 +81532,11 @@ __attribute__((noinline)) FrameworkElement BuildTopBarContent() {
         }
     });
 
-    root.Loaded([](wf::IInspectable const&, RoutedEventArgs const&) {
+    AddLoadedFn(root, []() {
         try { ApplyAutoHideInitialState(); } catch (...) {}
     });
 
-    root.Loaded([](wf::IInspectable const&, RoutedEventArgs const&) {
+    AddLoadedFn(root, []() {
         RunOnUiThread([] {
             try { ApplyAllControlStyles(); } catch (...) {}
             RunOnUiThread([] {
@@ -81773,7 +81774,7 @@ __attribute__((noinline)) FrameworkElement BuildTopBarContent() {
                         PlayStartIconPressBounce();
                     }
                 })), true);
-        startButton.Click([](auto&&, auto&&) {
+        AddClickFn(startButton, []() {
             PlayStartIconPressBounce();
             RunOnUiThread([] {
                 if (!(g_startMenuFlyout && g_startMenuFlyout.IsOpen())) {
@@ -81803,7 +81804,7 @@ __attribute__((noinline)) FrameworkElement BuildTopBarContent() {
             searchButton.Content(icon);
             RegisterNamed(L"SearchIcon", icon);
         }
-        searchButton.Click([](auto&&, auto&&) {
+        AddClickFn(searchButton, []() {
             if (g_settings.searchButtonAction == L"windows") {
                 RunInBackground([] {
                     INPUT in = {};
@@ -81855,10 +81856,10 @@ __attribute__((noinline)) FrameworkElement BuildTopBarContent() {
         vdButton.Content(vdContent);
 
         g_virtualDesktopFlyout = MakeControlFlyout(L"VirtualDesktopFlyoutRoot", g_virtualDesktopPanel, 468.0);
-        g_virtualDesktopFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_virtualDesktopFlyout, []() {
             try { PopulateVirtualDesktopPanel(); } catch (...) {}
         });
-        g_virtualDesktopFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_virtualDesktopFlyout, []() {
             if (g_virtualDesktopPanel) {
                 try { g_virtualDesktopPanel.Children().Clear(); } catch (...) {}
             }
@@ -81931,18 +81932,18 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     g_displayFlyout = MakeControlFlyout(L"DisplayFlyoutRoot", g_displayPanel);
     g_soundFlyout = MakeControlFlyout(L"SoundFlyoutRoot", g_soundPanel);
     AddOpeningFn(g_displayFlyout, +[]() { g_displayMonitorsExpanded = false; });
-    g_displayFlyout.Closed([](auto&&, auto&&) {
+    AddClosedFn(g_displayFlyout, []() {
         g_displayMonitorsExpanded = false;
         if (g_displayPanel && g_ccNav.activeSubView != L"display") {
             try { g_displayPanel.Children().Clear(); } catch (...) {}
         }
     });
-    g_soundFlyout.Opening([](auto&&, auto&&) {
+    AddOpeningFn(g_soundFlyout, []() {
         g_outputDevicesExpanded = false;
         g_inputDevicesExpanded = false;
         g_appMixerExpanded = false;
     });
-    g_soundFlyout.Closed([](auto&&, auto&&) {
+    AddClosedFn(g_soundFlyout, []() {
         g_outputDevicesExpanded = false;
         g_inputDevicesExpanded = false;
         g_appMixerExpanded = false;
@@ -81955,13 +81956,13 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     g_bluetoothFlyout = MakeControlFlyout(L"BluetoothFlyoutRoot", g_bluetoothPanel);
     
     g_batteryFlyout = MakeControlFlyout(L"BatteryFlyoutRoot", g_batteryPanel);
-    g_batteryFlyout.Closed([](auto&&, auto&&) {
+    AddClosedFn(g_batteryFlyout, []() {
         if (g_batteryPanel && g_ccNav.activeSubView != L"battery") {
             try { g_batteryPanel.Children().Clear(); } catch (...) {}
         }
     });
 
-    g_wifiFlyout.Closed([](auto&&, auto&&) {
+    AddClosedFn(g_wifiFlyout, []() {
         g_wifiExpandedSSID.clear();
         if (g_wifiAutoRefreshTimer) {
             g_wifiAutoRefreshTimer.Stop();
@@ -81971,7 +81972,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
             try { g_wifiPanel.Children().Clear(); } catch (...) {}
         }
     });
-    g_bluetoothFlyout.Closed([](auto&&, auto&&) {
+    AddClosedFn(g_bluetoothFlyout, []() {
         if (g_bluetoothAutoRefreshTimer) {
             g_bluetoothAutoRefreshTimer.Stop();
         }
@@ -82199,20 +82200,20 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
 
         // The flyout was never built, so the speed tiles had nothing to show.
         g_networkFlyout = MakeControlFlyout(L"NetworkFlyoutRoot", g_networkPanel);
-        g_networkFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_networkFlyout, []() {
             try {
                 netmon::SampleNow();
                 PopulateNetworkPanel();
             } catch (...) {}
         });
-        g_networkFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_networkFlyout, []() {
             if (g_netFlyoutTimer) g_netFlyoutTimer.Stop();
             if (g_networkPanel) {
                 try { g_networkPanel.Children().Clear(); } catch (...) {}
             }
         });
         networkButton.Flyout(g_networkFlyout);
-        networkButton.Click([](auto&&, auto&&) {
+        AddClickFn(networkButton, []() {
             if (g_networkFlyout && !g_networkFlyout.IsOpen()) {
                 g_networkFlyout.ShowAt(g_networkButton);
             }
@@ -82232,7 +82233,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     {
         auto speedIcon = iconpacks::SpeedTestIcon();
         g_speedTestFlyout = MakeControlFlyout(L"SpeedTestFlyoutRoot", g_speedTestPanel, 368.0);
-        g_speedTestFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_speedTestFlyout, []() {
             try { speedtest::ResetToFresh(); } catch (...) {}
             if (g_speedTestPanel) {
                 try { g_speedTestPanel.Children().Clear(); } catch (...) {}
@@ -82247,7 +82248,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
     {
         auto optIcon = iconpacks::OptimizerIcon();
         g_optimizerFlyout = MakeControlFlyout(L"OptimizerFlyoutRoot", g_optimizerPanel, 368.0);
-        g_optimizerFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_optimizerFlyout, []() {
             ++optimizer::g_panelGen;
             optimizer::g_activeTab.store(0);
             optimizer::g_lastRamStatus.clear();
@@ -82277,10 +82278,10 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
         static bool s_tilingSuppressPreviewUntilExit = false;
         static ULONGLONG s_tilingPreviewOutsideSince = 0;
         g_tilingFlyout = MakeControlFlyout(L"TilingFlyoutRoot", g_tilingPanel, 316.0);
-        g_tilingFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_tilingFlyout, []() {
             try { PopulateTilingPanel(); } catch (...) {}
         });
-        g_tilingFlyout.Opened([](auto&&, auto&&) {
+        AddOpenedFn(g_tilingFlyout, []() {
             // Let the main menu own input while open; never leave a hover card on top.
             try {
                 if (g_tilingPreviewFlyout && g_tilingPreviewFlyout.IsOpen()) g_tilingPreviewFlyout.Hide();
@@ -82979,11 +82980,11 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
 
         // Track the preview's own HWND so moving into the card grid keeps it
         // open, just like the task-list DWM thumbnails.
-        g_tilingPreviewFlyout.Opened([](auto&&, auto&&) {
+        AddOpenedFn(g_tilingPreviewFlyout, []() {
             g_tilingPreviewPopupHwnd = FindOpenChildFlyoutHwnd();
             s_tilingPreviewOutsideSince = 0;
         });
-        g_tilingPreviewFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_tilingPreviewFlyout, []() {
             g_tilingPreviewPopupHwnd = nullptr;
             s_tilingPreviewOutsideSince = 0;
             if (s_tilingPreviewPollTimer) {
@@ -83248,7 +83249,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
         g_ccNav.mainTargetH = 0.0;
         g_controlCenterFlyout = MakeControlFlyout(L"ControlCenterFlyoutRoot",
                                                   g_controlCenterPanel, kPanelWidth, true);
-        g_controlCenterFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_controlCenterFlyout, []() {
             g_nightLightCachedState.store(-1);
             ResetControlCenterNavOnClose();
             EnsureControlCenterNavHostInitialized();
@@ -83261,7 +83262,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                 }
             } catch (...) {}
         });
-        g_controlCenterFlyout.Opened([](auto&&, auto&&) {
+        AddOpenedFn(g_controlCenterFlyout, []() {
             try { RefreshAirplaneHotspotStateAsync(); } catch (...) {}
             RunOnUiThread([] {
                 bool needDeviceRefresh =
@@ -83302,7 +83303,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                 });
             });
         });
-        g_controlCenterFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_controlCenterFlyout, []() {
             ResetControlCenterNavOnClose();
             if (g_controlCenterPanel) {
                 try { g_controlCenterPanel.Children().Clear(); } catch (...) {}
@@ -83521,7 +83522,7 @@ g_resourceFlyout.Opening([](auto&&, auto&&) {
         if (!g_resourceFlyoutTimer) {
             g_resourceFlyoutTimer = DispatcherTimer();
             g_resourceFlyoutTimer.Interval(std::chrono::milliseconds(1000));
-            g_resourceFlyoutTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_resourceFlyoutTimer, []() {
                 try {
                     UpdateResourceFlyoutContent();
                 } catch (...) {}
@@ -83546,12 +83547,12 @@ g_resourceFlyout.Opening([](auto&&, auto&&) {
                 args.Cancel(true);
             }
         });
-        g_resourceFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_resourceFlyout, []() {
             g_resourceComboOpen = false;
             if (g_resourceFlyoutTimer) g_resourceFlyoutTimer.Stop();
         });
 resourceButton.Flyout(g_resourceFlyout);
-resourceButton.Click([](auto&&, auto&&) {
+AddClickFn(resourceButton, []() {
     if (g_resourceFlyout && !g_resourceFlyout.IsOpen()) {
         g_resourceFlyout.ShowAt(g_resourceButton);
     }
@@ -83576,7 +83577,7 @@ g_centerPanel.Children().Append(resourceButton);
         ApplyClockInlines(clockText, FormatClockText());
         clockButton.Content(clockText);
         g_clockFlyout = MakeControlFlyout(L"ClockFlyoutRoot", g_clockFlyoutPanel, 412.0);
-        g_clockFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_clockFlyout, []() {
             g_clockCalendarYear = 0;
             g_clockCalendarMonth = 0;
             g_clockSelectedYear = 0;
@@ -83585,7 +83586,7 @@ g_centerPanel.Children().Append(resourceButton);
             g_clockSlideDirection = 0;
             try { PopulateClockPanel(); } catch (...) {}
         });
-        g_clockFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_clockFlyout, []() {
             if (g_clockFlyoutPanel) {
                 try { g_clockFlyoutPanel.Children().Clear(); } catch (...) {}
             }
@@ -83748,7 +83749,7 @@ g_centerPanel.Children().Append(resourceButton);
         weatherFlyout.Closed([](auto&& sender, auto&&) {
             UnregisterOpenPopup(sender.template as<wuxc::Primitives::FlyoutBase>());
         });
-        weatherFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(weatherFlyout, []() {
             g_lastForeignClickTick.store(0);
             g_flyoutInputTransitionUntil.store(GetTickCount64() + 900);
             PopulateWeatherPanel();
@@ -83757,7 +83758,7 @@ g_centerPanel.Children().Append(resourceButton);
                 weather::EnsureFresh();
             }
         });
-        weatherFlyout.Closed([](auto&&, auto&&) { 
+        AddClosedFn(weatherFlyout, []() { 
             g_weatherKeyboardActive = false;
             if (!g_settings.weatherLocationName.empty()) {
                 g_weatherLocationPickerActive = false;
@@ -83786,10 +83787,10 @@ g_centerPanel.Children().Append(resourceButton);
             L"WallpaperButton", wallIcon, wuxc::Flyout{nullptr}, nullptr);
         g_wallpaperFlyout = MakeControlFlyout(L"WallpaperFlyoutRoot", g_wallpaperPanel, 580.0);
         wallButton.Flyout(g_wallpaperFlyout);
-        g_wallpaperFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_wallpaperFlyout, []() {
             try { PopulateWallpaperPanel(); } catch (...) {}
         });
-        g_wallpaperFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_wallpaperFlyout, []() {
             ++g_wallpaperPanelGeneration;
             g_wallpaperSlideDir = 0;
             if (g_wallpaperPanel) {
@@ -83821,7 +83822,7 @@ g_centerPanel.Children().Append(resourceButton);
         try { binFlyout.AreOpenCloseAnimationsEnabled(false); } catch (...) {}
         binButton.Flyout(binFlyout);
         AddOpeningFn(binFlyout, +[]() { PopulateRecycleBinPanel(); });
-        binFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(binFlyout, []() {
             ResetRecycleBinPanelState();
             g_recycleBinItemsCache.clear();
             g_recycleBinItemsCache.shrink_to_fit();
@@ -83837,12 +83838,12 @@ g_centerPanel.Children().Append(resourceButton);
         trayButton.Padding(Thickness{7, 0, 7, 0});
         trayButton.HorizontalContentAlignment(HorizontalAlignment::Center);
         g_trayFlyout = MakeControlFlyout(L"TrayFlyoutRoot", g_trayFlyoutPanel);
-        g_trayFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_trayFlyout, []() {
             try { PopulateTrayFlyoutPanel(); } catch (...) {}
         });
         AddOpenedFn(g_trayFlyout, +[]() { UpdateTrayIconRotation(); });
         AddClosingFn(g_trayFlyout, +[]() { HideTrayTooltip(); });
-        g_trayFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_trayFlyout, []() {
             HideTrayTooltip();
             UpdateTrayIconRotation();
             if (g_trayFlyoutPanel) {
@@ -83867,10 +83868,10 @@ g_centerPanel.Children().Append(resourceButton);
 
     {
         g_mediaFlyout = MakeControlFlyout(L"MediaFlyoutRoot", g_mediaPanel);
-        g_mediaFlyout.Opening([](auto&&, auto&&) {
+        AddOpeningFn(g_mediaFlyout, []() {
             try { PopulateMediaPanel(); } catch (...) {}
         });
-        g_mediaFlyout.Closed([](auto&&, auto&&) {
+        AddClosedFn(g_mediaFlyout, []() {
             StopMediaVisualizer();
             if (g_mediaProgressTimer) g_mediaProgressTimer.Stop();
             if (g_mediaPanel) {
@@ -86808,7 +86809,7 @@ void ScheduleNativeStartMenuClose() {
     if (!g_nativeSmCloseTimer) {
         g_nativeSmCloseTimer = DispatcherTimer();
         g_nativeSmCloseTimer.Interval(std::chrono::milliseconds(100));
-        g_nativeSmCloseTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_nativeSmCloseTimer, []() {
             try { HideAllNativeShellHostWindows(); } catch (...) {}
             if (--g_nativeSmCloseTicks <= 0) {
                 g_nativeSmCloseTimer.Stop();
@@ -87528,7 +87529,7 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
     if (g_slideAnimating.load()) {
         if (!g_topBarPopupRetryTimer) {
             g_topBarPopupRetryTimer = DispatcherTimer();
-            g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_topBarPopupRetryTimer, []() {
                 try { EnsureTopBarPopupShown(); } catch (...) {}
             });
         }
@@ -87562,7 +87563,7 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
             DemoteTopBarForFullscreen();
             if (!g_topBarPopupRetryTimer) {
                 g_topBarPopupRetryTimer = DispatcherTimer();
-                g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_topBarPopupRetryTimer, []() {
                     try { EnsureTopBarPopupShown(); } catch (...) {}
                 });
             }
@@ -87666,7 +87667,7 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
 
         if (!g_topBarPopupRetryTimer) {
             g_topBarPopupRetryTimer = DispatcherTimer();
-            g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_topBarPopupRetryTimer, []() {
                 try { EnsureTopBarPopupShown(); } catch (...) {}
             });
         }
@@ -87696,7 +87697,7 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
         DemoteTopBarForFullscreen();
         if (!g_topBarPopupRetryTimer) {
             g_topBarPopupRetryTimer = DispatcherTimer();
-            g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+            AddTickFn(g_topBarPopupRetryTimer, []() {
                 try { EnsureTopBarPopupShown(); } catch (...) {}
             });
         }
@@ -88019,7 +88020,7 @@ __attribute__((noinline)) void EnsureTopBarPopupShown() {
     if (!g_topBarPopupRetryTimer) {
         g_topBarPopupRetryTimer = DispatcherTimer();
         g_topBarPopupRetryTimer.Interval(std::chrono::milliseconds(200));
-        g_topBarPopupRetryTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_topBarPopupRetryTimer, []() {
             try { EnsureTopBarPopupShown(); } catch (...) {}
         });
     }
@@ -89331,7 +89332,7 @@ LRESULT CALLBACK ThumbPreviewWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             if (!g_thumbHideTimer) {
                 g_thumbHideTimer = DispatcherTimer();
                 g_thumbHideTimer.Interval(std::chrono::milliseconds(200));
-                g_thumbHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_thumbHideTimer, []() {
                     g_thumbHideTimer.Stop();
                     HideThumbnailPreview();
                 });
@@ -89546,7 +89547,7 @@ LRESULT CALLBACK ThumbButtonsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 if (!g_thumbHideTimer) {
                     g_thumbHideTimer = DispatcherTimer();
                     g_thumbHideTimer.Interval(std::chrono::milliseconds(200));
-                    g_thumbHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                    AddTickFn(g_thumbHideTimer, []() {
                         g_thumbHideTimer.Stop();
                         POINT pt{};
                         GetCursorPos(&pt);
@@ -89716,7 +89717,7 @@ void StartThumbShowAnimation(int finalX, int finalY, int W, int H, bool isFirstS
     if (!g_thumbAnimTimer) {
         g_thumbAnimTimer = DispatcherTimer();
         g_thumbAnimTimer.Interval(std::chrono::milliseconds(15));
-        g_thumbAnimTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_thumbAnimTimer, []() {
             g_thumbAnimFrame++;
             double t = static_cast<double>(g_thumbAnimFrame) /
                        static_cast<double>(g_thumbAnimTotalFrames);
@@ -90433,7 +90434,7 @@ void CALLBACK WindowEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObje
             if (!g_taskRefreshTimer) {
                 g_taskRefreshTimer = DispatcherTimer();
                 g_taskRefreshTimer.Interval(std::chrono::milliseconds(200));
-                g_taskRefreshTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                AddTickFn(g_taskRefreshTimer, []() {
                     g_taskRefreshTimer.Stop();
                     try { RefreshTaskList(false); } catch (...) {}
                 });
@@ -90921,7 +90922,7 @@ void ScheduleTaskListRefresh() {
     if (!g_taskRefreshTimer) {
         g_taskRefreshTimer = DispatcherTimer();
         g_taskRefreshTimer.Interval(std::chrono::milliseconds(200));
-        g_taskRefreshTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_taskRefreshTimer, []() {
             g_taskRefreshTimer.Stop();
             try { RefreshTaskList(false); } catch (...) {}
         });
@@ -91694,7 +91695,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         g_clockTimer = DispatcherTimer();
         g_clockTimer.Interval(std::chrono::seconds(1));
-        g_clockTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_clockTimer, []() {
             try {
                 UpdateClockText();
                 UpdateBatteryButton();
@@ -91713,7 +91714,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
     if (!g_topBarAutoHideTimer) {
         g_topBarAutoHideTimer = DispatcherTimer();
         g_topBarAutoHideTimer.Interval(std::chrono::milliseconds(50));
-        g_topBarAutoHideTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_topBarAutoHideTimer, []() {
             try { AutoHideTick(); } catch (...) {}
         });
     }
@@ -91728,7 +91729,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
             if (!live_notif_popup::g_notifDbWatchTimer) {
                 live_notif_popup::g_notifDbWatchTimer = DispatcherTimer();
                 live_notif_popup::g_notifDbWatchTimer.Interval(std::chrono::milliseconds(300));
-                live_notif_popup::g_notifDbWatchTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+                live_notif_popup::AddTickFn(g_notifDbWatchTimer, []() {
                     if (!g_settings.enableNotificationPopup && !g_settings.showNotificationsButton) return;
                     ULONGLONG st = live_notif_popup::ReadNotificationDbStamp();
                     if (st != 0 && st != live_notif_popup::g_lastDbStamp) {
@@ -91743,7 +91744,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         g_taskListTimer = DispatcherTimer();
         g_taskListTimer.Interval(std::chrono::milliseconds(30000));
-        g_taskListTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_taskListTimer, []() {
             try {
                 RefreshTaskList(false);
             } catch (...) {
@@ -91753,7 +91754,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         g_resourceTimer = DispatcherTimer();
         g_resourceTimer.Interval(std::chrono::seconds(2));
-        g_resourceTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_resourceTimer, []() {
             try {
                 if (!g_settings.showCpuUsage && !g_settings.showRamUsage &&
                     !g_settings.showGpuUsage) {
@@ -91771,7 +91772,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         g_networkTimer = DispatcherTimer();
         g_networkTimer.Interval(std::chrono::seconds(1));
-        g_networkTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_networkTimer, []() {
             try {
                 if (!g_networkButton ||
                     g_networkButton.Visibility() != Visibility::Visible) {
@@ -91792,7 +91793,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
 
         g_mediaStateTimer = DispatcherTimer();
         g_mediaStateTimer.Interval(std::chrono::milliseconds(4000));
-        g_mediaStateTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) {
+        AddTickFn(g_mediaStateTimer, []() {
             try {
                 if (!g_settings.showMediaButton) return;
                 RefreshMediaButtonState();
@@ -91811,7 +91812,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
         g_restoreTimer = DispatcherTimer();
         g_restoreTimer.Interval(std::chrono::milliseconds(2000));
 
-        g_restoreTimer.Tick([](wf::IInspectable const&, wf::IInspectable const&) { 
+        AddTickFn(g_restoreTimer, []() { 
             try {
                 if (g_thumbPreviewHwnd && IsWindow(g_thumbPreviewHwnd)) {
                     bool sourceGone = false;
