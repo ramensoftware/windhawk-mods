@@ -23,19 +23,19 @@ menu.
 
 ![The look of Windows 98: grippers and the Quick Launch title](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/05-windows98.png)
 
-## Why Quick Launch
+## Why Quick Launch?
 
 Pins and Quick Launch work side by side; Quick Launch differs in that:
 
-- A click always starts its item. A pin turns into the button of the running
+- A click *always starts* its item. A pin turns into the button of the running
   app and switches to it.
-- It holds any item, not only apps: documents, directories, scripts and other
+- It holds *any item*, not only apps: documents, directories, scripts and other
   files.
-- Each shortcut keeps its own icon, even several for one program, such as with
-  other arguments or profiles. Pins of one app merge into one button.
-- Its items are plain files in one directory, easy to back up, copy to another
+- Each shortcut keeps *its own icon*, even several for one program, such as
+  with other arguments or profiles. Pins of one app merge into one button.
+- Its items are *plain files* in one directory, easy to back up, copy to another
   PC or edit by script.
-- Its small icons take little room next to the app buttons.
+- Its small icons take *little room* next to the app buttons.
 
 If you used Quick Launch in Windows 98 or XP, it works as you remember. After
 an upgrade from Windows 10, your old shortcuts are usually still in its
