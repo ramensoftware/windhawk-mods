@@ -2,7 +2,7 @@
 // @id              respect-the-opener
 // @name            Respect the Opener
 // @description     A new window opens on the virtual desktop and screen of whoever opened it, not over your work
-// @version         1.0.5
+// @version         1.0.6
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         *
@@ -63,7 +63,7 @@ When its window on the other desktop opens something by itself while you use the
   - - name: Code.exe
     - option: --new-window
   $name: Programs that reuse a window
-  $description: The program's own option that opens a new window. It is used only when the program has no window in front of you.
+  $description: The program's own option that opens a new window. It is used only when the program has no window in front of you, or when a program on another desktop asks.
 */
 // ==/WindhawkModSettings==
 
@@ -85,7 +85,9 @@ When its window on the other desktop opens something by itself while you use the
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // A window of any program, read from outside.
@@ -496,7 +498,7 @@ public:
 		line.erase(line.begin(), line.begin() + std::min<size_t>(line.size(), 1));
 		std::optional<HWND> found = Opener::Find(line, Console::IsInherited() ? GetConsoleWindow() : nullptr);
 		std::vector<DWORD> copies = programs.Copies(Programs::Name());
-		opener = found.has_value() ? *found : Store::Read(nullptr).value_or(Take(copies));
+		opener = found.or_else([] { return Store::Read(nullptr); }).or_else([&copies] { return std::optional<HWND>(Take(copies)); }).value();
 		Opener::Pass(opener);
 		if (HWND console = GetConsoleWindow(); console != nullptr)
 		{
@@ -511,7 +513,10 @@ public:
 	{
 		if (HWND note = Noted(); note != nullptr) return Note::Read(note);
 		if (std::optional<HWND> found = Store::Read(window); found.has_value()) return *found;
-		if (!opened && GetTickCount64() - begin < 60000) return opener;
+		bool starting = GetTickCount64() - begin < 60000;
+		if (!opened && starting) return opener;
+		// Shown again, such as from the tray by a key. Some programs also hide and show their window while they start.
+		if (!starting && GetPropW(window, PLACED) != nullptr) return nullptr;
 		DWORD own = GetCurrentProcessId(), active = Window::Process(GetForegroundWindow());
 		// You opened it: from this program, the taskbar, the tray or a key such as Win+E.
 		if (DWORD shell = Window::Process(GetShellWindow()); active == own || active == shell || own == shell) return nullptr;
@@ -528,11 +533,14 @@ public:
 		for (HWND other : told) Note::Remove(other);
 		told.clear();
 		Store::Finish(window);
+		SetPropW(window, PLACED, reinterpret_cast<HANDLE>(1));
 		opened = true;
 		Opener::Pass(window);
 	}
 
 private:
+	static constexpr const wchar_t* PLACED = L"RespectTheOpener.Placed";
+
 	inline static HWND opener = nullptr;
 	inline static bool opened = false;
 	inline static ULONGLONG begin = GetTickCount64();
@@ -572,7 +580,7 @@ class Request
 {
 public:
 	// The command with the program's option for a new window, or empty when it stays as it is.
-	static std::wstring Extend(LPCWSTR application, LPCWSTR command)
+	static std::wstring Extend(LPCWSTR application, LPCWSTR command, DWORD flags, LPCVOID environment)
 	{
 		if (command == nullptr) return {};
 		int count = 0;
@@ -584,13 +592,28 @@ public:
 		LocalFree(parts);
 		name = name.substr(name.rfind(L'\\') + 1);
 		std::wstring option = opening ? Option(name) : L"", line = command;
-		if (option.empty() || line.find(option) != std::wstring::npos || line.find(L" --type=") != std::wstring::npos || !IsNeeded(name)) return {};
+		if (option.empty() || line.find(option) != std::wstring::npos || line.find(L" --type=") != std::wstring::npos || IsScript(flags, environment) || !IsNeeded(name)) return {};
 		size_t end = line[0] == L'"' ? line.find(L'"', 1) : line.find(L' ');
 		if (end == std::wstring::npos) return {};
 		return line.insert(line[0] == L'"' ? end + 1 : end, L" " + option);
 	}
 
 private:
+	// The command "code" runs Code.exe as Node.js, which refuses the options of the editor. The editor that it starts then gets the option.
+	static bool IsScript(DWORD flags, LPCVOID environment)
+	{
+		if (environment == nullptr) return GetEnvironmentVariableW(L"ELECTRON_RUN_AS_NODE", nullptr, 0) != 0;
+		if ((flags & CREATE_UNICODE_ENVIRONMENT) != 0) return Has(static_cast<const wchar_t*>(environment), std::wstring_view(L"ELECTRON_RUN_AS_NODE="));
+		return Has(static_cast<const char*>(environment), std::string_view("ELECTRON_RUN_AS_NODE="));
+	}
+
+	template <typename Letter>
+	static bool Has(const Letter* block, std::basic_string_view<Letter> name)
+	{
+		for (std::basic_string_view<Letter> line = block; !line.empty(); line = line.data() + line.size() + 1) if (line.starts_with(name)) return true;
+		return false;
+	}
+
 	static bool IsNeeded(const std::wstring& name)
 	{
 		Programs programs;
@@ -620,15 +643,16 @@ public:
 		if (IsHelper()) return false;
 		// Windows Terminal shows consoles of other programs, so the program in the console says who opened it.
 		hosting = _wcsicmp(Programs::Name().c_str(), L"WindowsTerminal.exe") == 0;
+		consoling = _wcsicmp(Programs::Name().c_str(), L"conhost.exe") == 0 || _wcsicmp(Programs::Name().c_str(), L"OpenConsole.exe") == 0;
 		Launch::Read();
-		return Hook(CreateProcessW, Create, &createOriginal) && Hook(CreateProcessAsUserW, CreateAs, &asOriginal) && Hook(ShowWindow, Show, &showOriginal) && Hook(ShowWindowAsync, ShowLater, &laterOriginal) && Hook(SetWindowPos, Position, &positionOriginal) && Hook(SetWindowPlacement, Place, &placeOriginal) && Hook(CreateWindowExW, CreateWide, &wideOriginal) && Hook(CreateWindowExA, CreateNarrow, &narrowOriginal) && Hook(SetFocus, Focus, &focusOriginal) && Hook(SetActiveWindow, Activate, &activateOriginal) && Hook(SetForegroundWindow, Foreground, &foregroundOriginal) && Hook(Opening(), Execute, &executeOriginal);
+		return Hook(Inner(L"kernelbase.dll", "CreateProcessW", CreateProcessW), Create, &createOriginal) && Hook(Inner(L"kernelbase.dll", "CreateProcessAsUserW", CreateProcessAsUserW), CreateAs, &asOriginal) && Hook(ShowWindow, Show, &showOriginal) && Hook(ShowWindowAsync, ShowLater, &laterOriginal) && Hook(SetWindowPos, Position, &positionOriginal) && Hook(SetWindowPlacement, Place, &placeOriginal) && Hook(CreateWindowExW, CreateWide, &wideOriginal) && Hook(CreateWindowExA, CreateNarrow, &narrowOriginal) && Hook(SetFocus, Focus, &focusOriginal) && Hook(SetActiveWindow, Activate, &activateOriginal) && Hook(SetForegroundWindow, Foreground, &foregroundOriginal) && Hook(Inner(L"windows.storage.dll", "ShellExecuteExW", ShellExecuteExW), Execute, &executeOriginal);
 	}
 
 	static void Stop()
 	{
 		std::lock_guard lock(gate);
 		for (std::thread& decision : decisions) decision.join();
-		decisions.clear();
+		std::vector<std::thread>().swap(decisions);
 	}
 
 private:
@@ -656,9 +680,10 @@ private:
 	inline static ForegroundFunction* foregroundOriginal = nullptr;
 	inline static ExecuteFunction* executeOriginal = nullptr;
 	inline static bool hosting = false;
+	inline static bool consoling = false;
 	inline static std::mutex gate;
 	// Never destroyed: a thread that still runs when the program ends would crash it.
-	inline static std::vector<std::thread>& decisions = *new std::vector<std::thread>;
+	[[clang::no_destroy]] inline static std::vector<std::thread> decisions;
 
 	// A service, or a part of a browser that never shows a window. Windhawk unloads the mod from it.
 	static bool IsHelper()
@@ -676,7 +701,7 @@ private:
 	static BOOL WINAPI Create(LPCWSTR application, LPWSTR command, LPSECURITY_ATTRIBUTES process, LPSECURITY_ATTRIBUTES thread, BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR folder, LPSTARTUPINFOW start, LPPROCESS_INFORMATION result)
 	{
 		DWORD error = GetLastError();
-		std::wstring line = Request::Extend(application, command);
+		std::wstring line = Request::Extend(application, command, flags, environment);
 		SetLastError(error);
 		return createOriginal(application, line.empty() ? command : line.data(), process, thread, inherit, flags, environment, folder, start, result);
 	}
@@ -684,7 +709,7 @@ private:
 	static BOOL WINAPI CreateAs(HANDLE user, LPCWSTR application, LPWSTR command, LPSECURITY_ATTRIBUTES process, LPSECURITY_ATTRIBUTES thread, BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR folder, LPSTARTUPINFOW start, LPPROCESS_INFORMATION result)
 	{
 		DWORD error = GetLastError();
-		std::wstring line = Request::Extend(application, command);
+		std::wstring line = Request::Extend(application, command, flags, environment);
 		SetLastError(error);
 		return asOriginal(user, application, line.empty() ? command : line.data(), process, thread, inherit, flags, environment, folder, start, result);
 	}
@@ -697,17 +722,19 @@ private:
 		return executeOriginal(request);
 	}
 
-	// The functions of shell32.dll only jump here, and some programs, such as cmd.exe, call this one directly.
-	static ExecuteFunction* Opening()
+	// The public function only jumps to the one inside, and some programs, such as cmd.exe, call that one directly.
+	template <typename Function>
+	static Function* Inner(const wchar_t* library, const char* name, Function* known)
 	{
-		HMODULE storage = LoadLibraryExW(L"windows.storage.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-		FARPROC found = storage == nullptr ? nullptr : GetProcAddress(storage, "ShellExecuteExW");
-		return found == nullptr ? ShellExecuteExW : reinterpret_cast<ExecuteFunction*>(reinterpret_cast<void*>(found));
+		HMODULE module = LoadLibraryExW(library, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+		FARPROC found = module == nullptr ? nullptr : GetProcAddress(module, name);
+		return found == nullptr ? known : reinterpret_cast<Function*>(reinterpret_cast<void*>(found));
 	}
 
+	// A tool can show a window of another program, which is not its to place. A console window names the program inside it, not the one that shows it.
 	static bool IsOpening(HWND window)
 	{
-		return !IsWindowVisible(window) && Window::IsOwn(window);
+		return !IsWindowVisible(window) && Window::IsOwn(window) && (consoling || Window::Process(window) == GetCurrentProcessId());
 	}
 
 	// A dialog belongs to its window. Windows keeps both on one desktop.
@@ -740,9 +767,22 @@ private:
 		if (!Window::IsAway(home)) return show();
 		std::unique_ptr<Curtain> curtain = std::make_unique<Curtain>(window);
 		BOOL result = show();
-		std::lock_guard lock(gate);
-		decisions.emplace_back(Hold, window, home, std::move(curtain));
+		Follow(Hold, window, home, std::move(curtain));
 		return result;
+	}
+
+	// Windows Terminal runs for days, so the finished threads go before a new one starts.
+	template <typename... Arguments>
+	static void Follow(Arguments&&... arguments)
+	{
+		std::lock_guard lock(gate);
+		std::erase_if(decisions, [](std::thread& decision)
+		{
+			if (WaitForSingleObject(reinterpret_cast<HANDLE>(decision.native_handle()), 0) != WAIT_OBJECT_0) return false;
+			decision.join();
+			return true;
+		});
+		decisions.emplace_back(std::forward<Arguments>(arguments)...);
 	}
 
 	static void Hold(HWND window, HWND home, std::unique_ptr<Curtain>)
@@ -760,8 +800,7 @@ private:
 	{
 		std::unique_ptr<Curtain> curtain = Console::IsAnyAway() ? std::make_unique<Curtain>(window) : nullptr;
 		BOOL result = show();
-		std::lock_guard lock(gate);
-		decisions.emplace_back(Decide, window, std::move(curtain));
+		Follow(Decide, window, std::move(curtain));
 		return result;
 	}
 
