@@ -10,7 +10,7 @@
 // @name:pl-PL Mac Island & Dock
 // @name:th-TH Mac Island & Dock
 // @name:zh-TW Mac Island & Dock
-// @description     Windows 11 only: an island at the top of the screen like the macOS menu bar and the iPhone's Dynamic Island (clock, control center, notifications, media, tray icons), and a macOS-like dock instead of the taskbar (or Windows' own, transparent or not). Modified: the dock background keeps a fixed height when icons magnify, and its padding and corner radius match macOS more closely
+// @description     A Windows 11 island and macOS-style dock with a fixed-height shelf, adjustable padding and rounded corners.
 // @description:pt-BR Só para o Windows 11: uma ilha no topo da tela como a barra de menus do macOS e a Dynamic Island do iPhone (relógio, central de controle, notificações, mídia, ícones da bandeja) e uma dock como a do macOS no lugar da barra de tarefas (ou a barra do Windows, transparente ou como ela é)
 // @description:vi-VN Chỉ dành cho Windows 11: Island ở cạnh trên kết hợp thanh menu macOS và Dynamic Island của iPhone, tích hợp đồng hồ, Trung tâm điều khiển, thông báo, trình phát nội dung và khay hệ thống. Có thể dùng Dock theo phong cách macOS để thay thanh tác vụ Windows, làm trong suốt thanh tác vụ hoặc giữ nguyên.
 // @description:fr-FR Windows 11 uniquement : une île en haut de l'écran comme la barre de menus de macOS et la Dynamic Island de l'iPhone (horloge, centre de contrôle, notifications, lecture en cours, icônes de la zone de notification), et un dock façon macOS à la place de la barre des tâches (ou la barre des tâches Windows, transparente ou telle quelle)
@@ -23,7 +23,6 @@
 // @version         4.0.2
 // @author          caliberda, Mutaal Imran
 // @github          https://github.com/Mutaal-23
-// @homepage        https://island.caliberda.com.br
 // @donateUrl       https://github.com/sponsors/cesarkali
 // @include         windhawk.exe
 // @include         explorer.exe
