@@ -37,6 +37,8 @@
 /*
 # Better file sizes in Explorer details (FolderSizeIndex)
 
+![Screenshot](https://raw.githubusercontent.com/GustavoMartins123/foldersize-index/main/docs/screenshot-explorer.png)
+
 This mod offers the following optional improvements to file sizes in File
 Explorer's details view:
 
@@ -65,9 +67,11 @@ no voidtools Everything installation required.
   FolderSizeIndex daemon** (enabled by default).
 * Optionally customize **FolderSizeIndex Named Pipe** if your daemon listens on
   a non-default local pipe path (`\\.\pipe\...`).
-* If the daemon is not running or is still indexing a volume, folder sizes stay
-  blank without blocking Explorer; you can also switch **Show folder sizes** to
-  manual or Shift-key mode at any time.
+* If the daemon is stopped, folder sizes stay blank immediately; if the daemon
+  becomes unresponsive, queries time out after 1 second and back off for 10
+  seconds so Explorer stays responsive. While a volume is still indexing, sizes
+  remain blank until you refresh Explorer after indexing finishes. You can also
+  switch **Show folder sizes** to manual or Shift-key mode at any time.
 
 ### Calculated manually
 
@@ -163,6 +167,7 @@ in place of voidtools Everything.
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 using namespace std::string_view_literals;
@@ -181,6 +186,7 @@ using namespace std::string_view_literals;
 constexpr WCHAR kDefaultFsiPipeName[] = L"\\\\.\\pipe\\FolderSizeIndex";
 constexpr WCHAR kLocalPipePrefix[] = L"\\\\.\\pipe\\";
 constexpr DWORD kFsiPipeTimeoutMs = 1000;
+constexpr ULONGLONG kFsiPipeTimeoutBackoffMs = 10000;
 
 constexpr uint32_t kFsiCmdGetFolderSize = 18;
 constexpr uint32_t kFsiStatusOk = 200;
@@ -211,6 +217,7 @@ struct {
 HANDLE g_stopEvent;
 HMODULE g_propsysModule;
 std::atomic<int> g_hookRefCount;
+std::atomic<ULONGLONG> g_lastPipeTimeoutTick{0};
 
 thread_local bool g_inCRecursiveFolderOperation_Prepare;
 thread_local bool g_inCRecursiveFolderOperation_Do;
@@ -459,6 +466,22 @@ bool IsModStopping() {
            WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0;
 }
 
+bool IsInPipeTimeoutBackoff() {
+    ULONGLONG lastTimeout =
+        g_lastPipeTimeoutTick.load(std::memory_order_relaxed);
+    if (lastTimeout == 0) {
+        return false;
+    }
+
+    ULONGLONG now = GetTickCount64();
+    return now >= lastTimeout && now - lastTimeout < kFsiPipeTimeoutBackoffMs;
+}
+
+void RecordPipeTimeout() {
+    ULONGLONG now = GetTickCount64();
+    g_lastPipeTimeoutTick.store(now != 0 ? now : 1, std::memory_order_relaxed);
+}
+
 bool IsTrustedPipeServer(HANDLE pipe) {
     if (GetFileType(pipe) != FILE_TYPE_PIPE) {
         return false;
@@ -525,6 +548,9 @@ bool WaitOverlappedIo(HANDLE pipe,
     DWORD waitResult =
         WaitForMultipleObjects(handleCount, handles, FALSE, timeoutMs);
     if (waitResult != WAIT_OBJECT_0) {
+        if (waitResult == WAIT_TIMEOUT) {
+            RecordPipeTimeout();
+        }
         CancelIoEx(pipe, ov);
         DWORD cancelledBytes = 0;
         GetOverlappedResult(pipe, ov, &cancelledBytes, TRUE);
@@ -596,17 +622,10 @@ bool ReadExactOverlapped(HANDLE pipe,
 
         DWORD bytesRead = 0;
         if (!ReadFile(pipe, ptr, chunk, nullptr, &ov)) {
-            DWORD err = GetLastError();
-            if (err == ERROR_IO_PENDING) {
-                if (!WaitOverlappedIo(pipe, &ov, &bytesRead, timeoutMs)) {
-                    return false;
-                }
-            } else if (err == ERROR_MORE_DATA) {
-                if (!GetOverlappedResult(pipe, &ov, &bytesRead, FALSE) ||
-                    bytesRead == 0) {
-                    return false;
-                }
-            } else {
+            if (GetLastError() != ERROR_IO_PENDING) {
+                return false;
+            }
+            if (!WaitOverlappedIo(pipe, &ov, &bytesRead, timeoutMs)) {
                 return false;
             }
         } else if (!GetOverlappedResult(pipe, &ov, &bytesRead, FALSE)) {
@@ -637,9 +656,13 @@ ScopedHandle OpenVerifiedPipe(PCWSTR pipeName) {
                                   OPEN_EXISTING, kPipeFlags, nullptr));
     if (!pipe.IsValid() && GetLastError() == ERROR_PIPE_BUSY &&
         !IsModStopping()) {
-        if (WaitNamedPipeW(pipeName, kFsiPipeTimeoutMs) && !IsModStopping()) {
-            pipe.Reset(CreateFileW(pipeName, kPipeAccess, 0, nullptr,
-                                   OPEN_EXISTING, kPipeFlags, nullptr));
+        if (WaitNamedPipeW(pipeName, kFsiPipeTimeoutMs)) {
+            if (!IsModStopping()) {
+                pipe.Reset(CreateFileW(pipeName, kPipeAccess, 0, nullptr,
+                                       OPEN_EXISTING, kPipeFlags, nullptr));
+            }
+        } else if (GetLastError() == ERROR_SEM_TIMEOUT) {
+            RecordPipeTimeout();
         }
     }
 
@@ -659,6 +682,10 @@ FsiQueryStatus QueryFolderSizeOverPipe(PCWSTR pipeName,
                                        PCWSTR folderPath,
                                        uint64_t* sizeOut) {
     *sizeOut = 0;
+
+    if (IsModStopping() || IsInPipeTimeoutBackoff()) {
+        return FsiQueryStatus::DaemonUnavailable;
+    }
 
     std::string sendBuffer;
     if (!EncodeGetFolderSizeRequest(folderPath, &sendBuffer)) {
@@ -697,6 +724,7 @@ FsiQueryStatus QueryFolderSizeOverPipe(PCWSTR pipeName,
             return FsiQueryStatus::DaemonUnavailable;
         }
 
+        g_lastPipeTimeoutTick.store(0, std::memory_order_relaxed);
         *sizeOut = value;
         return FsiQueryStatus::Ok;
     }
@@ -706,10 +734,12 @@ FsiQueryStatus QueryFolderSizeOverPipe(PCWSTR pipeName,
     }
 
     if (respHeader.code == kFsiStatusNotFound) {
+        g_lastPipeTimeoutTick.store(0, std::memory_order_relaxed);
         return FsiQueryStatus::NotFound;
     }
 
     if (respHeader.code == kFsiStatusIndexing) {
+        g_lastPipeTimeoutTick.store(0, std::memory_order_relaxed);
         return FsiQueryStatus::Indexing;
     }
 
@@ -754,10 +784,115 @@ std::vector<BYTE> GetVectorFromIShellFolder(IShellFolder2* shellFolder) {
     return pidlVector;
 }
 
-thread_local std::vector<BYTE> g_cacheShellFolder;
-thread_local std::map<std::vector<BYTE>, std::optional<ULONGLONG>>
-    g_cacheShellFolderSizes;
-thread_local DWORD g_cacheShellFolderLastUsedTickCount;
+constexpr ULONGLONG kFolderSizeCacheTtlMs = 1000;
+
+struct FolderSizeThreadCache {
+    std::vector<BYTE> shellFolder;
+    std::map<std::vector<BYTE>, std::optional<ULONGLONG>> sizes;
+    ULONGLONG lastUsedTickCount = 0;
+};
+
+class SrwLockExclusiveGuard {
+   public:
+    explicit SrwLockExclusiveGuard(SRWLOCK* lock) : m_lock(lock) {
+        AcquireSRWLockExclusive(m_lock);
+    }
+    SrwLockExclusiveGuard(const SrwLockExclusiveGuard&) = delete;
+    SrwLockExclusiveGuard& operator=(const SrwLockExclusiveGuard&) = delete;
+    ~SrwLockExclusiveGuard() { ReleaseSRWLockExclusive(m_lock); }
+
+   private:
+    SRWLOCK* m_lock;
+};
+
+SRWLOCK g_folderSizeCacheLock = SRWLOCK_INIT;
+std::unordered_map<DWORD, FolderSizeThreadCache> g_folderSizeCaches;
+
+void PruneExpiredFolderSizeCachesLocked(ULONGLONG now) {
+    for (auto it = g_folderSizeCaches.begin();
+         it != g_folderSizeCaches.end();) {
+        if (now > it->second.lastUsedTickCount &&
+            now - it->second.lastUsedTickCount > kFolderSizeCacheTtlMs) {
+            it = g_folderSizeCaches.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+bool TryGetCachedFolderSize(const std::vector<BYTE>& shellFolder,
+                            const std::vector<BYTE>& childPidl,
+                            std::optional<ULONGLONG>* sizeOut) {
+    if (shellFolder.empty()) {
+        return false;
+    }
+
+    DWORD tid = GetCurrentThreadId();
+    bool cleared = false;
+    bool hit = false;
+
+    {
+        SrwLockExclusiveGuard guard(&g_folderSizeCacheLock);
+        ULONGLONG now = GetTickCount64();
+
+        auto cacheIt = g_folderSizeCaches.find(tid);
+        if (cacheIt != g_folderSizeCaches.end()) {
+            FolderSizeThreadCache& cache = cacheIt->second;
+            if (cache.shellFolder != shellFolder ||
+                (now > cache.lastUsedTickCount &&
+                 now - cache.lastUsedTickCount > kFolderSizeCacheTtlMs)) {
+                cache.sizes.clear();
+                cache.shellFolder = shellFolder;
+                cache.lastUsedTickCount = now;
+                cleared = true;
+            } else {
+                cache.lastUsedTickCount = now;
+                auto entryIt = cache.sizes.find(childPidl);
+                if (entryIt != cache.sizes.end()) {
+                    *sizeOut = entryIt->second;
+                    hit = true;
+                }
+            }
+        }
+    }
+
+    if (cleared) {
+        Wh_Log(L"Clearing cache");
+    }
+
+    return hit;
+}
+
+void StoreCachedFolderSize(const std::vector<BYTE>& shellFolder,
+                           const std::vector<BYTE>& childPidl,
+                           std::optional<ULONGLONG> size) {
+    if (shellFolder.empty()) {
+        return;
+    }
+
+    DWORD tid = GetCurrentThreadId();
+
+    SrwLockExclusiveGuard guard(&g_folderSizeCacheLock);
+    ULONGLONG now = GetTickCount64();
+    PruneExpiredFolderSizeCachesLocked(now);
+
+    FolderSizeThreadCache& cache = g_folderSizeCaches[tid];
+    if (cache.shellFolder != shellFolder ||
+        (now > cache.lastUsedTickCount &&
+         now - cache.lastUsedTickCount > kFolderSizeCacheTtlMs)) {
+        cache.sizes.clear();
+        cache.shellFolder = shellFolder;
+    }
+
+    cache.sizes[childPidl] = size;
+    cache.lastUsedTickCount = now;
+}
+
+void ClearAllFolderSizeCaches() {
+    SrwLockExclusiveGuard guard(&g_folderSizeCacheLock);
+    g_folderSizeCaches.clear();
+    g_folderSizeCaches.rehash(0);
+}
 
 constexpr GUID KStorage = {0xB725F130,
                            0x47EF,
@@ -950,19 +1085,13 @@ HRESULT WINAPI CFSFolder__GetSize_Hook(void* pCFSFolder,
     }
 
     auto shellFolder2Vector = GetVectorFromIShellFolder(shellFolder2.get());
-    if (shellFolder2Vector.empty() ||
-        shellFolder2Vector != g_cacheShellFolder ||
-        GetTickCount() - g_cacheShellFolderLastUsedTickCount > 1000) {
-        Wh_Log(L"Clearing cache");
-        g_cacheShellFolderSizes.clear();
-    }
+    auto childPidlVector = PIDLToVector(itemidChild);
 
-    g_cacheShellFolder = std::move(shellFolder2Vector);
-
-    auto [cacheIt, cacheMissing] = g_cacheShellFolderSizes.try_emplace(
-        PIDLToVector(itemidChild), std::nullopt);
-
-    if (cacheMissing) {
+    std::optional<ULONGLONG> folderSize;
+    if (TryGetCachedFolderSize(shellFolder2Vector, childPidlVector,
+                               &folderSize)) {
+        Wh_Log(L"Using cached size");
+    } else {
         winrt::com_ptr<IShellFolder2> childFolder;
         hr = shellFolder2->BindToObject(itemidChild, nullptr,
                                         IID_PPV_ARGS(childFolder.put()));
@@ -1012,7 +1141,7 @@ HRESULT WINAPI CFSFolder__GetSize_Hook(void* pCFSFolder,
                 }
 
                 if (result == FsiQueryStatus::Ok) {
-                    cacheIt->second = size;
+                    folderSize = size;
                 } else {
                     Wh_Log(L"Failed to get size: %s",
                            FsiQueryStatusToString(result));
@@ -1021,15 +1150,12 @@ HRESULT WINAPI CFSFolder__GetSize_Hook(void* pCFSFolder,
                 Wh_Log(L"Failed to get path");
             }
         } else {
-            cacheIt->second = CalculateFolderSize(childFolder.get());
+            folderSize = CalculateFolderSize(childFolder.get());
         }
-    } else {
-        Wh_Log(L"Using cached size");
+
+        StoreCachedFolderSize(shellFolder2Vector, childPidlVector, folderSize);
     }
 
-    g_cacheShellFolderLastUsedTickCount = GetTickCount();
-
-    std::optional<ULONGLONG> folderSize = cacheIt->second;
     if (folderSize) {
         propVariant->uhVal.QuadPart = *folderSize;
         propVariant->vt = VT_UI8;
@@ -2222,6 +2348,7 @@ BOOL Wh_ModInit() {
 
     ProcessShutdownMessageBoxFix::LogErrorIfAny();
 
+    g_lastPipeTimeoutTick.store(0, std::memory_order_relaxed);
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) {
         Wh_Log(L"Failed creating stop event");
@@ -2332,6 +2459,8 @@ void Wh_ModUninit() {
     while (g_hookRefCount > 0) {
         Sleep(200);
     }
+
+    ClearAllFolderSizeCaches();
 
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
