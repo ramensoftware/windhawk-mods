@@ -2,12 +2,85 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2027-01-01T00:00:57.000Z</updated>
+    <updated>2027-01-01T12:03:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Drag to Scroll 1.4.0]]></title>
+        <id>https://windhawk.net/mods/drag-to-scroll#a92e0b2f80dee2e80c05a5591dc2f18e85784105</id>
+        <link href="https://windhawk.net/mods/drag-to-scroll"/>
+        <updated>2027-01-01T12:03:05.000Z</updated>
+        <content type="html"><![CDATA[<h3>✨ New Features</h3>
+<ul>
+<li>🖱️ <strong>Middle-Click Drag-to-Scroll:</strong> Added <strong>Ctrl + Middle-Click (Supports Cruising)</strong> and <strong>Middle-Click Only (Cruising Disabled)</strong> under <strong>Trigger Key Combination</strong>. Tapping Middle-Click within the deadzone passes through natively so opening links in new tabs and closing tabs keep working, while dragging past the deadzone scrolls smoothly without triggering built-in browser autoscroll.</li>
+<li>🛡️ <strong>Middle-Click Wheel Bounce Protection:</strong> Automatically filters stray physical scroll-wheel ticks emitted while pressing, dragging, holding, or releasing the Middle Mouse Button so mechanical wheel rebound never interrupts cruising/inertia or triggers accidental browser zoom.</li>
+</ul>
+<h3>⚡ Improvements</h3>
+<ul>
+<li>⚓ <strong>Unified Cruising Anchor Labels:</strong> Updated <strong>Cruising Anchor Key</strong> to button-agnostic labels (<strong>Hold Ctrl (Release Mouse Button)</strong>, <strong>Hold Mouse Button (Release Ctrl)</strong>, and <strong>Either</strong>) so hands-free cruising works seamlessly across both <code>Ctrl + Right-Click</code> and <code>Ctrl + Middle-Click</code> while preserving existing saved settings.</li>
+<li>🧩 <strong>Smarter Non-Scrollable &amp; Shell Bypass:</strong> Automatically bypasses non-scrollable Win32 text inputs (such as File Explorer inline rename boxes in both Details and wrapped Icon views, address bars, and single-line dialog inputs), popup menus, and Windows Taskbar / thumbnail preview / tray overflow surfaces so clicks and context menus work natively with zero delay — while keeping scrollable editors (including classic and Windows 11 Notepad) fully active.</li>
+<li>🧹 <strong>Refactored Input &amp; Dispatch Pipeline:</strong> Consolidated trigger-button handling, vertical/horizontal dispatch, and cruise cancellation/rollback paths into shared helpers for cleaner, more consistent state transitions.</li>
+</ul>
+<h3>🛠️ Bug Fixes &amp; Stability</h3>
+<ul>
+<li><strong>Fixed Blocked Context Menus While Renaming:</strong> Fixed an issue in both <code>Right-Click Only</code> and <code>Ctrl + Right-Click</code> modes where right-clicking inside File Explorer rename boxes and Win32 Edit controls failed to open the context menu, and stopped emitting spurious discrete scroll-end messages on stationary deadzone taps or abandoned pending gestures.</li>
+<li><strong>Preserved Native Cursors on Taps &amp; Stops:</strong> Stationary taps in <code>Right-Click Only</code> and <code>Middle-Click Only</code> modes no longer snap I-beam or hand cursors to a standard arrow, and native cursors now refresh immediately after cruise cancellation, lost-capture recovery, or trailing button releases during inertial coasting.</li>
+<li><strong>Safer Failure &amp; Unload Cleanup:</strong> Hardened rollback if cruising worker-thread startup fails, guarded shared-memory window tagging against partial initialization failure, and ensured <code>lastMmbUpTime</code> and pending targets reset cleanly on mod unload.</li>
+</ul>
+<h3>📝 Documentation</h3>
+<ul>
+<li>Updated the README (<strong>Quick Start</strong>, <strong>Recommended Setup</strong>, <strong>Key Highlights</strong>, and <strong>Compatibility &amp; Good to Know</strong>) and settings descriptions to document <code>Ctrl + Middle-Click</code> and <code>Middle-Click Only</code> modes, Middle-Click trade-offs, unified cruising anchor wording, and bypassed non-scrollable inputs and Taskbar surfaces.</li>
+</ul>
+]]></content>
+        <author>
+            <name>ArvindSaini978</name>
+            <uri>https://github.com/ArvindSaini978</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tab Router 1.1.7]]></title>
+        <id>https://windhawk.net/mods/explorer-tab-router#a92428b45cf3cb4d2a026953f2ed7e0dc9f3b44d</id>
+        <link href="https://windhawk.net/mods/explorer-tab-router"/>
+        <updated>2027-01-01T12:02:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Open routed tabs directly at the destination on supported Explorer builds with Home or This PC as the start page.</li>
+<li>Restore taskbar buttons when preloaded windows need to stay separate.</li>
+<li>Keep one preloaded Explorer window transparent and off the taskbar until needed.</li>
+<li>Preserve manual new tabs and explicit new-window requests when folder opens overlap.</li>
+<li>Keep routing during mouse movement and improve handling of rapid folder opens.</li>
+</ul>
+]]></content>
+        <author>
+            <name>afate123</name>
+            <uri>https://github.com/afate123</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick Settings Media Progress Bar 1.3.0]]></title>
+        <id>https://windhawk.net/mods/quick-settings-media-progress-bar#4bf28b735f065129358ed67ecc97dc0215429012</id>
+        <link href="https://windhawk.net/mods/quick-settings-media-progress-bar"/>
+        <updated>2027-01-01T12:02:53.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed clicking on the progress bar, which did nothing. Only dragging the thumb worked. (<a href="https://github.com/ramensoftware/windhawk-mods/issues/9139">#9139</a>)</li>
+<li>Fixed the progress bar sometimes getting stuck after sign-in or when the video changes, until playback was paused and resumed.</li>
+<li>Fixed the timestamps sometimes freezing while the progress bar kept moving.</li>
+<li>The position now follows the playback speed.</li>
+<li>Fixed the mouse wheel skipping several times per notch with some mice.</li>
+<li>The thumb now stays in place after a seek while the media app catches up, instead of jumping back and forth (e.g. in Spotify).</li>
+<li>Hold Shift while scrolling the mouse wheel to skip 30 seconds. The step has its own setting.</li>
+<li>Click the right timestamp to switch between total duration and remaining time.</li>
+<li>Added a list of excluded media apps, for which the progress bar is hidden.</li>
+<li>Improved reliability when the mod is disabled or its settings change.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Peter2oo1</name>
+            <uri>https://github.com/Peter2oo1</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Clear notifications on middle click 1.0.0]]></title>
         <id>https://windhawk.net/mods/taskbar-clock-clear-notifications#26109b4f7aa73052b1a5acba3f53ed1142341121</id>
@@ -640,64 +713,6 @@ Windows' own.</li>
         <author>
             <name>Rik Smeets</name>
             <uri>https://github.com/rik-smeets</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Mini Folders 1.6.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-mini-folders#42c7b35a97a378869edf5e6bc1c078bbc7c22230</id>
-        <link href="https://windhawk.net/mods/taskbar-mini-folders"/>
-        <updated>2026-12-31T12:03:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed an Explorer crash with display scales like 125%.</li>
-<li>New position &quot;Between the apps, as real taskbar buttons&quot;: every mini folder can be dragged and pinned separately, like the button of an app.</li>
-<li>Items can be dragged out of the panel to the desktop, Explorer, another mini folder or a program.</li>
-<li>Fixed the position &quot;After the last taskbar app&quot; on newer Windows 11 builds, where the mini folders were not visible.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hover Text Magnifier (macOS-style) 1.3.5]]></title>
-        <id>https://windhawk.net/mods/hover-text-magnifier#d2c58cb98be3a73e09795a3de1e552d74354ac7e</id>
-        <link href="https://windhawk.net/mods/hover-text-magnifier"/>
-        <updated>2026-12-31T12:03:51.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed unreliable text extraction when UI Automation providers are slow, with safer caching and protected-field handling.</li>
-<li>Restored UI Automation text extraction on Windows 8+ by creating CUIAutomation8, which provides the required IUIAutomation2 timeout interface.</li>
-<li>Reduced stale-text bleed into adjacent controls, made protected UIA targets suppress the overlay, and repaired startup/shutdown state races.</li>
-<li>Validate per-operation UIA timeout support and apply a cooperative extraction budget; disable UIA text if timeout configuration is unavailable.</li>
-<li>Preserved legacy zoom and RGB settings, with UIAccess host compatibility.</li>
-<li>Fixed periodic no-text placeholder blinking and removed obsolete text-stability waiting; use 64-bit debounce timestamps to survive long system uptime.</li>
-<li>Preserved legacy unprefixed hex and space-delimited RGB color formats, alongside full-monitor magnifier capture and lower idle polling.</li>
-<li>Preserved pixel lens dimensions at monitor edges, corrected transition-time bubble sizing, and rejected UIA results returned long after the original request.</li>
-<li>Added Windhawk 2.0 UIAccess host selection while preserving standard-user behavior on 1.7.3.</li>
-<li>Required an explicitly verified non-protected UI Automation result before Auto mode can authorize pixel-lens fallback, failing closed on unclassified or over-budget targets.</li>
-<li>Added custom hold-to-show shortcuts, with a Trigger key option to use only them.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Math Shamenson</name>
-            <uri>https://github.com/insane66613</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Volume Percentage Indicator 1.12.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-volume-percentage#fef87c3c6f1cb603f3257cf85b78db2f8f565857</id>
-        <link href="https://windhawk.net/mods/taskbar-volume-percentage"/>
-        <updated>2026-12-31T11:02:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Block unexpected taskbar update messages from other apps so they cannot crash Explorer</li>
-<li>Prevent taskbar freezes when switching audio devices and retry updates if the taskbar is briefly busy</li>
-<li>Handle invalid volume values from buggy audio drivers cleanly instead of displaying bad values</li>
-<li>Prevent rare crashes and display glitches during rapid audio changes, Explorer startup, or mod reloads</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
         </author>
     </entry>
 </feed>

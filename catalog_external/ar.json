@@ -574,6 +574,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "better-cursor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798805467440,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798805467440,
+        "users": 0
+      },
+      "metadata": {
+        "author": "RoccoZero",
+        "compilerOptions": "-ld3d11 -ldxgi -ldcomp -ld3dcompiler_47 -ldwmapi -lshcore -lshell32 -lgdi32 -luuid -lruntimeobject -lole32 -loleaut32 -ladvapi32",
+        "description": "A refractive glass cursor for screen sharing and recording. Shake to enlarge it, scroll to stretch it, and keep the effects visible to viewers.",
+        "github": "https://github.com/RoccoZero",
+        "include": [
+          "windhawk-mod-uiaccess.exe",
+          "windhawk-mod.exe",
+          "windhawk.exe"
+        ],
+        "name": "Better Cursor",
+        "version": "1.7.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9577",
+      "source": {
+        "sha256": "69420f0f47c2da8347a1588285ef5c625a719f2d39e13745aed6325c9b04e514",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f69ff956d27dadfc5ea8c5cf21ddc4a998e796a8/mods/better-cursor.wh.cpp"
+      }
+    },
     "better-volume-control": {
       "details": {
         "defaultSorting": 30,
@@ -2719,6 +2749,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e2a44d82c4bd485a01a6a4b60dea15be7a7e8ac4/mods/halo-island.wh.cpp"
       }
     },
+    "hdr-solo": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798805467440,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798805467440,
+        "users": 0
+      },
+      "metadata": {
+        "author": "blx-q",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32",
+        "description": "اختصار واحد لتبديل HDR على الشاشة الرئيسية أو شاشة محددة أو الشاشة تحت المؤشر.",
+        "github": "https://github.com/blx-q",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "HDR Solo",
+        "version": "1.0.2"
+      },
+      "metadataEnglish": {
+        "description": "Toggle HDR on one display by shortcut. Choose the primary monitor, a fixed display, the pointer or the active window."
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9579",
+      "source": {
+        "sha256": "b898ad73f165cbdcc4c145729578da0373066b0dfb97bdb44b255ef404319e41",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7bcc1928c070e206afb532714d9314acd2fc6766/mods/hdr-solo.wh.cpp"
+      }
+    },
     "hide-lockscreen-add-widget-button": {
       "details": {
         "defaultSorting": 9,
@@ -4441,6 +4502,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
       }
     },
+    "ryze-bottom-taskbar-bleed": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798805467440,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798805467440,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "RyZe",
+        "compilerOptions": "-lgdi32 -ldwmapi -lole32 -loleaut32 -lruntimeobject",
+        "description": "Matches each taskbar's background to the bottom edge of the maximized window on that monitor.",
+        "github": "https://github.com/FrZRyZe",
+        "homepage": "https://github.com/FrZRyZe/ryze-bottom-taskbar-bleed",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "RyZe Bottom Taskbar Bleed",
+        "version": "1.3.0.8"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9567",
+      "source": {
+        "sha256": "10a23b78afe5cc8fa8c89985068185f6813687e75cae7a0c1dffb0b034ac532b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/544e7f181123eb7ef8e426df67e76f760ff8892b/mods/ryze-bottom-taskbar-bleed.wh.cpp"
+      }
+    },
     "scenedeck": {
       "details": {
         "defaultSorting": 0,
@@ -5033,6 +5127,35 @@
       "source": {
         "sha256": "7645e1731be50a85ff1ddbb6c411eb976e9ecc0c64e29ae8c419def5e3210044",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d673818258f1429675e86cb4708b0a0194e75c0d/mods/taskbar-attention-color.wh.cpp"
+      }
+    },
+    "taskbar-color-emojis": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798805467440,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798805467440,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Cédric",
+        "compilerOptions": "-ld2d1 -ldwrite -lgdi32 -lmsimg32 -luxtheme",
+        "description": "Shows the emojis of the window titles in color on the Windows 10 taskbar, like on Windows 11",
+        "github": "https://github.com/Cedric-IEF2I",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Color emojis on the taskbar (Windows 10)",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9576",
+      "source": {
+        "sha256": "368f4083cb8dd3d1c3e9d1738cdf3220d17f6d85304b03939d0ee9a1f3edccee",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/60b4076a9b4886eef5a20e5e8ff776ca5562c9b7/mods/taskbar-color-emojis.wh.cpp"
       }
     },
     "taskbar-drag-to-desktop-actions": {
@@ -5992,6 +6115,35 @@
       "source": {
         "sha256": "bd62f8dce52d0bfbe9313236713e60be00f3be1c636aec79bbfc803736404bfd",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ec10d04f93eba81d3a46890d9a1cf447f0966656/mods/wifi-ethernet.wh.cpp"
+      }
+    },
+    "win10-volume-osd-position-v2": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798805467440,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798805467440,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Jerry",
+        "compilerOptions": "-luser32",
+        "description": "Customize the position and target monitor of the native Windows 10 volume and media OSD.",
+        "github": "https://github.com/Jerry0SS",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Windows 10 Volume OSD Position",
+        "version": "0.4"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9546",
+      "source": {
+        "sha256": "9ddb4c6d172f121e9c156db218adbd426efcdb9f7074bf8b7c45333762c733b4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d8afa47c375ea3ec227ce1740bd23ce71c628ac2/mods/win10-volume-osd-position-v2.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {

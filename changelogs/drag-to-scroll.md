@@ -1,3 +1,26 @@
+## 1.4.0 ([Jan 1, 2027](https://github.com/ramensoftware/windhawk-mods/blob/a92e0b2f80dee2e80c05a5591dc2f18e85784105/mods/drag-to-scroll.wh.cpp))
+
+### ✨ New Features
+
+- 🖱️ **Middle-Click Drag-to-Scroll:** Added **Ctrl + Middle-Click (Supports Cruising)** and **Middle-Click Only (Cruising Disabled)** under **Trigger Key Combination**. Tapping Middle-Click within the deadzone passes through natively so opening links in new tabs and closing tabs keep working, while dragging past the deadzone scrolls smoothly without triggering built-in browser autoscroll.
+- 🛡️ **Middle-Click Wheel Bounce Protection:** Automatically filters stray physical scroll-wheel ticks emitted while pressing, dragging, holding, or releasing the Middle Mouse Button so mechanical wheel rebound never interrupts cruising/inertia or triggers accidental browser zoom.
+
+### ⚡ Improvements
+
+- ⚓ **Unified Cruising Anchor Labels:** Updated **Cruising Anchor Key** to button-agnostic labels (**Hold Ctrl (Release Mouse Button)**, **Hold Mouse Button (Release Ctrl)**, and **Either**) so hands-free cruising works seamlessly across both `Ctrl + Right-Click` and `Ctrl + Middle-Click` while preserving existing saved settings.
+- 🧩 **Smarter Non-Scrollable & Shell Bypass:** Automatically bypasses non-scrollable Win32 text inputs (such as File Explorer inline rename boxes in both Details and wrapped Icon views, address bars, and single-line dialog inputs), popup menus, and Windows Taskbar / thumbnail preview / tray overflow surfaces so clicks and context menus work natively with zero delay — while keeping scrollable editors (including classic and Windows 11 Notepad) fully active.
+- 🧹 **Refactored Input & Dispatch Pipeline:** Consolidated trigger-button handling, vertical/horizontal dispatch, and cruise cancellation/rollback paths into shared helpers for cleaner, more consistent state transitions.
+
+### 🛠️ Bug Fixes & Stability
+
+- **Fixed Blocked Context Menus While Renaming:** Fixed an issue in both `Right-Click Only` and `Ctrl + Right-Click` modes where right-clicking inside File Explorer rename boxes and Win32 Edit controls failed to open the context menu, and stopped emitting spurious discrete scroll-end messages on stationary deadzone taps or abandoned pending gestures.
+- **Preserved Native Cursors on Taps & Stops:** Stationary taps in `Right-Click Only` and `Middle-Click Only` modes no longer snap I-beam or hand cursors to a standard arrow, and native cursors now refresh immediately after cruise cancellation, lost-capture recovery, or trailing button releases during inertial coasting.
+- **Safer Failure & Unload Cleanup:** Hardened rollback if cruising worker-thread startup fails, guarded shared-memory window tagging against partial initialization failure, and ensured `lastMmbUpTime` and pending targets reset cleanly on mod unload.
+
+### 📝 Documentation
+
+- Updated the README (**Quick Start**, **Recommended Setup**, **Key Highlights**, and **Compatibility & Good to Know**) and settings descriptions to document `Ctrl + Middle-Click` and `Middle-Click Only` modes, Middle-Click trade-offs, unified cruising anchor wording, and bypassed non-scrollable inputs and Taskbar surfaces.
+
 ## 1.3.0 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/83e1a30b927f0ff0bee9e4463c19cbf1530a1a33/mods/drag-to-scroll.wh.cpp))
 
 ### ✨ New Features

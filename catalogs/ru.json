@@ -6821,13 +6821,13 @@
         "ratingUsers": 21,
         "reviews": 1,
         "trendingSorting": 0.6517594212179378,
-        "updated": 1797703329000,
+        "updated": 1798804985000,
         "users": 195
       },
       "metadata": {
         "author": "ArvindSaini978",
         "compilerOptions": "-luser32 -lgdi32 -lcrypt32 -ladvapi32",
-        "description": "Hold Ctrl + Right-Click (or pure Right-Click) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with inertial momentum, flick speed boost, and hands-free cruising.",
+        "description": "Hold Right/Middle-Click (with or without Ctrl) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with inertial momentum, flick speed boost, and hands-free cruising.",
         "exclude": [
           "unsecapp.exe",
           "sihost.exe",
@@ -6850,7 +6850,7 @@
         ],
         "license": "MIT",
         "name": "Drag to Scroll",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "dropbox-reduce-explorer-cpu-usage": {
@@ -9076,7 +9076,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": 1.1379242937477656,
-        "updated": 1798394509000,
+        "updated": 1798804979000,
         "users": 197
       },
       "metadata": {
@@ -9093,7 +9093,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Router",
-        "version": "1.1.6"
+        "version": "1.1.7"
       }
     },
     "explorer-tab-utility-window-hider": {
@@ -17860,7 +17860,7 @@
         "ratingUsers": 16,
         "reviews": 0,
         "trendingSorting": 0.34566217203139454,
-        "updated": 1793457133000,
+        "updated": 1798804973000,
         "users": 439
       },
       "metadata": {
@@ -17868,7 +17868,7 @@
           "x86-64"
         ],
         "author": "Peter2oo1",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid",
         "description": "Adds a modern, interactive Fluent seek bar and live timestamps to the Windows 11 Quick Settings media player card.",
         "github": "https://github.com/Peter2oo1",
         "include": [
@@ -17877,7 +17877,7 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Quick Settings Media Progress Bar",
-        "version": "1.2.12"
+        "version": "1.3.0"
       }
     },
     "quick-settings-tall-pages": {

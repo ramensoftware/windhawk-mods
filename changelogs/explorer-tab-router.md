@@ -1,3 +1,11 @@
+## 1.1.7 ([Jan 1, 2027](https://github.com/ramensoftware/windhawk-mods/blob/a92428b45cf3cb4d2a026953f2ed7e0dc9f3b44d/mods/explorer-tab-router.wh.cpp))
+
+* Open routed tabs directly at the destination on supported Explorer builds with Home or This PC as the start page.
+* Restore taskbar buttons when preloaded windows need to stay separate.
+* Keep one preloaded Explorer window transparent and off the taskbar until needed.
+* Preserve manual new tabs and explicit new-window requests when folder opens overlap.
+* Keep routing during mouse movement and improve handling of rapid folder opens.
+
 ## 1.1.6 ([Dec 27, 2026](https://github.com/ramensoftware/windhawk-mods/blob/741a0fbd508864bb7b369fd7e4a6f07c1737c9b0/mods/explorer-tab-router.wh.cpp))
 
 * Preserve explicit new-window requests from external apps on supported Windows builds.
