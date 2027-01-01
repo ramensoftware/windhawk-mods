@@ -60,6 +60,19 @@ It appears in the upper center of the active display, 15% of the way
 down, for 0.8 seconds. It follows the Windows theme without taking
 focus away from your app.
 
+![Caps Lock on and off in light and dark themes](https://raw.githubusercontent.com/knightrider-GH/double-tap-caps-lock/caps-lock-v2-media/caps-lock-v2-notifications.png)
+
+The first tap stays silent. When the second press is accepted, the mod
+checks the Windows lock state without waiting for you to release the key.
+You can see the result even if you hold that second press. In a Windows
+contrast theme, the popup uses your system window and text colors.
+
+If you already use [Lock Keys Notifier](https://windhawk.net/mods/lock-keys-notifier)
+or [WinTips OSD](https://windhawk.net/mods/wintips-osd) for Caps Lock, leave
+this option disabled to avoid duplicate messages. Those mods also cover other
+keys. This option reuses the double-tap keyboard hook and checks for an actual
+state change, including when Shift turns Caps Lock off.
+
 Changes apply when you click **Save settings**.
 
 ## Compatibility and limitations
