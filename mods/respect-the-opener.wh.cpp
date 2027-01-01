@@ -2,7 +2,7 @@
 // @id              respect-the-opener
 // @name            Respect the Opener
 // @description     A new window opens on the virtual desktop and screen of whoever opened it, not over your work
-// @version         1.0.7
+// @version         1.0.8
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         *
@@ -126,7 +126,7 @@ public:
 	// The windows you can work with, the last used first.
 	static std::vector<HWND> Main(const std::function<bool(DWORD process)>& match)
 	{
-		return List([&match](HWND window) { return IsWindowVisible(window) && GetWindow(window, GW_OWNER) == nullptr && GetWindowTextLengthW(window) > 0 && IsOwn(window) && match(Process(window)); });
+		return List([&match](HWND window) { return IsWindowVisible(window) && GetWindow(window, GW_OWNER) == nullptr && match(Process(window)) && IsTitled(window) && IsOwn(window); });
 	}
 
 	static std::vector<HWND> List(const std::function<bool(HWND window)>& match)
@@ -137,6 +137,13 @@ public:
 	}
 
 private:
+	// GetWindowTextLengthW asks the thread of the window. Telegram and other Qt programs open a link on a second thread while that one waits for it, so both would wait forever.
+	static bool IsTitled(HWND window)
+	{
+		wchar_t title[2] = {};
+		return InternalGetWindowText(window, title, ARRAYSIZE(title)) > 0;
+	}
+
 	struct Search
 	{
 		const std::function<bool(HWND window)>& match;
