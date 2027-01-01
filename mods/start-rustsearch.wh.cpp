@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              start-rustsearch
-// @name            Start Menu search with WinRust (start-rustsearch)
-// @name:pt-BR      Pesquisa do Menu Iniciar com WinRust (start-rustsearch)
+// @name            Start Menu search with WinRust
+// @name:pt-BR      Pesquisa do Menu Iniciar com WinRust
 // @description     Type in the Start menu to search with WinRust's rust-search instead of Windows Search
 // @description:pt-BR  Digite no Menu Iniciar para pesquisar com o rust-search do WinRust em vez da Pesquisa do Windows
 // @version         1.0
@@ -28,7 +28,7 @@ Start menu.
 
 ## Requirements
 
-- `rust-search`  (part of WinRust) installed and running. If it isn't running,
+- `rust-search` (part of WinRust) installed and running. If it isn't running,
   your keys go to Windows as usual.
 - Works with the Windows 10 style Start menu from ExplorerPatcher. No
   separate switch is needed to choose the Start menu style.
@@ -51,42 +51,45 @@ Start menu.
 ## Limitations
 
 - Renaming a tile group counts as typing. Use the Scroll Lock option.
-- An accent (dead key) as the first key opens the search but isn't applied.
-- If `rust-search`  runs as administrator, the mod can't open it.
-
-## Português
-
-## Requisitos
-
-- `rust-search` (parte do WinRust) instalado e em execução. Se não estiver rodando,
-  as teclas vão para o Windows normalmente.
-- Funciona com o menu Iniciar no estilo Windows 10 do ExplorerPatcher. Não é
-  necessário ativar nenhuma opção separada para escolher o estilo do menu Iniciar.
-
-## Como usar
-
-1. Abra o menu Iniciar.
-2. Digite. Pressione Esc antes que a busca apareça para cancelar.
-
-## Configurações
-
-- **Tempo de espera (Timing)**: quanto tempo aguardar para o menu Iniciar fechar. Aumente o atraso
-  caso o menu permaneça na frente da janela de busca.
-- **Teclas que abrem a busca**: qualquer caractere ou apenas letras e números.
-- **Enviar texto digitado**: desative para abrir a busca sem o texto digitado.
-- **Painel de pesquisa do Windows**: também atua quando o painel de pesquisa do Windows está em foco.
-- **Pausar com Scroll Lock**: útil ao renomear grupos de blocos (tiles).
-- **Win+S**: ative apenas se o atalho Win+S ainda não abrir o `rust-search`.
-
-## Limitações
-
-- Renomear um grupo de blocos conta como digitação. Use a opção de Scroll Lock.
-- Um acento (tecla morta) como primeira tecla abre a busca, mas não é aplicado.
-- Se o `rust-search` estiver rodando como administrador, o mod não consegue abri-lo.
+- If `rust-search` runs as administrator, the mod can't open it.
+- Input method editors (Chinese, Japanese, Korean) aren't applied to the text
+  typed before the search window appears.
 
 ## Credits
 
 Based on the idea of "Everything & Power Tools in the Start Menu" by bardelyne.
+
+## Português
+
+### Requisitos
+
+- `rust-search` (parte do WinRust) instalado e em execução. Se não estiver
+  rodando, as teclas vão para o Windows normalmente.
+- Funciona com o menu Iniciar no estilo Windows 10 do ExplorerPatcher. Não é
+  necessário ativar nenhuma opção separada para escolher o estilo do menu.
+
+### Como usar
+
+1. Abra o menu Iniciar.
+2. Digite. Pressione Esc antes que a busca apareça para cancelar.
+
+### Configurações
+
+- **Tempo de resposta**: quanto tempo aguardar o menu Iniciar fechar. Aumente o
+  atraso caso o menu permaneça na frente da janela de busca.
+- **Teclas que abrem a busca**: qualquer caractere ou apenas letras e números.
+- **Enviar texto digitado**: desative para abrir a busca sem o texto digitado.
+- **Painel de pesquisa do Windows**: também atua quando o painel está em foco.
+- **Pausar com Scroll Lock**: útil ao renomear grupos de blocos (tiles).
+- **Win+S**: ative apenas se o atalho Win+S ainda não abrir o `rust-search`.
+
+### Limitações
+
+- Renomear um grupo de blocos conta como digitação. Use a opção de Scroll Lock.
+- Se o `rust-search` estiver rodando como administrador, o mod não consegue
+  abri-lo.
+- Editores de método de entrada (chinês, japonês, coreano) não se aplicam ao
+  texto digitado antes de a janela de busca aparecer.
 */
 // ==/WindhawkModReadme==
 
@@ -131,12 +134,13 @@ Based on the idea of "Everything & Power Tools in the Start Menu" by bardelyne.
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <atomic>
 #include <string>
 
-// O rs-launcher (rust-search) cria uma janela com esta classe e abre a
-// pesquisa ao receber WM_HOTKEY com id 1. A barra do WinRust usa o mesmo caminho.
+// rust-search (rs-launcher) creates a window with this class and opens the
+// search on WM_HOTKEY id 1. The WinRust topbar opens it the same way.
 constexpr wchar_t kLauncherClass[] = L"rs_launcher";
 constexpr WPARAM kSearchHotkeyId = 1;
 constexpr ULONGLONG kOpeningTimeoutMs = 1500;
@@ -151,19 +155,21 @@ static std::atomic<bool> g_interceptWinS{false};
 static HANDLE g_thread;
 static HANDLE g_readyEvent;
 static DWORD g_threadId;
+static bool g_hookInstalled;
 
-// Usados somente pela thread do hook.
+// Used only by the hook thread.
 static ULONGLONG g_openingUntil;
 static bool g_swallowed[256];
 
-// Enquanto o Menu Iniciar fecha, o que for digitado fica guardado aqui.
-constexpr ULONG_PTR kOwnInput = 0x52535354;  // marca o Esc enviado pelo mod
+// While the Start menu closes, typed text is kept here.
+constexpr ULONG_PTR kOwnInput = 0x52535354;  // marks the keys sent by the mod
 constexpr UINT kPollMs = 15;
 static UINT_PTR g_closeTimer;
 static ULONGLONG g_closeStarted;
 static ULONGLONG g_closedAt;
-[[clang::no_destroy]] static std::wstring g_pending;
+static std::wstring g_pending;
 static bool g_pendingEnter;
+static wchar_t g_deadKey;  // accent waiting for the next letter
 
 static bool IsKeyDown(int vk) {
     return (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -199,15 +205,17 @@ static bool IsStartMenu(HWND hwnd) {
 }
 
 static bool OpenSearch(HWND launcher) {
+    // WM_HOTKEY toggles the card: if it's already open, this post closes it.
+    const bool opens = !IsWindowVisible(launcher);
     DWORD pid = 0;
     GetWindowThreadProcessId(launcher, &pid);
     AllowSetForegroundWindow(pid);
     if (!PostMessageW(launcher, WM_HOTKEY, kSearchHotkeyId, 0)) {
-        // Erro 5: o rust-search está como administrador e o Explorer não.
-        Wh_Log(L"Não foi possível abrir o rust-search: %lu", GetLastError());
+        // Error 5: rust-search runs as administrator and this process doesn't.
+        Wh_Log(L"Couldn't open rust-search: %lu", GetLastError());
         return false;
     }
-    g_openingUntil = GetTickCount64() + kOpeningTimeoutMs;
+    g_openingUntil = opens ? GetTickCount64() + kOpeningTimeoutMs : 0;
     return true;
 }
 
@@ -229,8 +237,8 @@ static void CancelPending() {
     g_pendingEnter = false;
 }
 
-// Abre o rust-search somente depois que o Menu Iniciar sair da frente. Se fosse
-// antes, o menu continuaria por cima ou tiraria o foco da pesquisa ao fechar.
+// Opens rust-search only after the Start menu is out of the way. Earlier, the
+// menu would stay on top, or take the focus back from the search as it closes.
 static void CALLBACK CloseTimerProc(HWND, UINT, UINT_PTR, DWORD) {
     const ULONGLONG now = GetTickCount64();
     if (IsStartMenu(GetForegroundWindow())) {
@@ -246,7 +254,21 @@ static void CALLBACK CloseTimerProc(HWND, UINT, UINT_PTR, DWORD) {
     }
 
     HWND launcher = FindWindowW(kLauncherClass, nullptr);
-    if (launcher && OpenSearch(launcher)) {
+    bool ready = false;
+    if (launcher && IsWindowVisible(launcher)) {
+        if (GetForegroundWindow() == launcher) {
+            // Already open and focused: just send the text.
+            ready = true;
+        } else if (now - g_closeStarted <
+                   g_closeTimeoutMs + kOpeningTimeoutMs) {
+            // The card is still on screen and about to close. Posting now could
+            // close it, so wait until it's hidden.
+            return;
+        }
+    } else if (launcher) {
+        ready = OpenSearch(launcher);
+    }
+    if (ready) {
         SendToSearch(launcher, g_pending.c_str(),
                      static_cast<int>(g_pending.size()));
         if (g_pendingEnter) {
@@ -254,6 +276,18 @@ static void CALLBACK CloseTimerProc(HWND, UINT, UINT_PTR, DWORD) {
         }
     }
     CancelPending();
+}
+
+// Sends a key press marked as ours, so the hook ignores it.
+static void TapKey(WORD vk) {
+    INPUT inputs[2] = {};
+    for (INPUT& input : inputs) {
+        input.type = INPUT_KEYBOARD;
+        input.ki.wVk = vk;
+        input.ki.dwExtraInfo = kOwnInput;
+    }
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, inputs, sizeof(INPUT));
 }
 
 static bool CloseStartThenOpen() {
@@ -264,19 +298,13 @@ static bool CloseStartThenOpen() {
     g_closeStarted = GetTickCount64();
     g_closedAt = 0;
 
-    INPUT esc[2] = {};
-    for (INPUT& input : esc) {
-        input.type = INPUT_KEYBOARD;
-        input.ki.wVk = VK_ESCAPE;
-        input.ki.dwExtraInfo = kOwnInput;
-    }
-    esc[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, esc, sizeof(INPUT));
+    g_deadKey = 0;
+    TapKey(VK_ESCAPE);
     return true;
 }
 
-// Converte a tecla em texto sem alterar o estado do teclado do Windows.
-// Retorna -1 para tecla morta (acento) e 0 quando não gera texto.
+// Translates a key to text without changing the Windows keyboard state.
+// Returns -1 for a dead key (accent) and 0 when there is no text.
 static int TranslateKey(const KBDLLHOOKSTRUCT& key, wchar_t (&text)[8]) {
     if (key.vkCode == VK_PACKET) {
         text[0] = static_cast<wchar_t>(key.scanCode);
@@ -291,12 +319,12 @@ static int TranslateKey(const KBDLLHOOKSTRUCT& key, wchar_t (&text)[8]) {
             state[vk] = 0x80;
         }
     }
-    GetKeyState(0);  // atualiza o estado do Caps Lock nesta thread
+    GetKeyState(0);  // refreshes the Caps Lock state on this thread
     state[VK_CAPITAL] = GetKeyState(VK_CAPITAL) & 1;
 
     HKL layout = GetKeyboardLayout(
         GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
-    // Flag 4: não mexe no estado de teclas mortas (Windows 10 1607 ou mais novo).
+    // Flag 4: don't touch the dead key state (Windows 10 1607 or newer).
     int count = ToUnicodeEx(key.vkCode, key.scanCode, state, text,
                             ARRAYSIZE(text), 4, layout);
     if (count > 0 && (text[0] < 0x20 || text[0] == 0x7f)) {
@@ -305,7 +333,59 @@ static int TranslateKey(const KBDLLHOOKSTRUCT& key, wchar_t (&text)[8]) {
     return count;
 }
 
-// Retorna true quando a tecla deve ser bloqueada.
+// ToUnicodeEx with flag 4 never combines a dead key with the next letter, so
+// it's done here. Returns the new number of characters in text.
+static int ComposeDeadKey(wchar_t (&text)[8], int count) {
+    if (count < 0) {
+        g_deadKey = text[0];
+        return count;
+    }
+    if (count == 0 || !g_deadKey) {
+        return count;
+    }
+
+    const wchar_t dead = g_deadKey;
+    g_deadKey = 0;
+    if (text[0] == L' ') {
+        text[0] = dead;
+        return 1;
+    }
+
+    wchar_t mark = 0;
+    switch (dead) {
+        case L'`':
+            mark = 0x0300;
+            break;
+        case 0x00B4:  // acute accent
+        case L'\'':
+            mark = 0x0301;
+            break;
+        case L'^':
+            mark = 0x0302;
+            break;
+        case L'~':
+            mark = 0x0303;
+            break;
+        case 0x00A8:  // diaeresis
+        case L'"':
+            mark = 0x0308;
+            break;
+    }
+
+    const wchar_t letter = text[0];
+    const wchar_t pair[] = {letter, mark};
+    wchar_t composed[4] = {};
+    if (mark && FoldStringW(MAP_PRECOMPOSED, pair, 2, composed, 4) == 1) {
+        text[0] = composed[0];
+        return 1;
+    }
+
+    text[0] = dead;
+    text[1] = letter;
+    return 2;
+}
+
+// Returns true when the key must be blocked.
 static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
     const DWORD vk = key.vkCode;
     const bool win = IsKeyDown(VK_LWIN) || IsKeyDown(VK_RWIN);
@@ -339,15 +419,15 @@ static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
             return true;
         }
         wchar_t text[8] = {};
-        int count = TranslateKey(key, text);
+        int count = ComposeDeadKey(text, TranslateKey(key, text));
         if (count > 0) {
             g_pending.append(text, count);
         }
         return count != 0;
     }
 
-    // Entre o pedido de abrir e o rust-search ganhar o foco, repassa o que for
-    // digitado para nenhuma letra se perder.
+    // Between the request to open and rust-search getting the focus, forward
+    // what is typed so that no letter is lost.
     if (g_openingUntil) {
         if (foreground == launcher || GetTickCount64() > g_openingUntil ||
             vk == VK_ESCAPE) {
@@ -359,7 +439,7 @@ static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
             return true;
         } else {
             wchar_t text[8] = {};
-            int count = TranslateKey(key, text);
+            int count = ComposeDeadKey(text, TranslateKey(key, text));
             SendToSearch(launcher, text, count);
             return count != 0;
         }
@@ -370,13 +450,12 @@ static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
         if (!OpenSearch(launcher)) {
             return false;
         }
-        // Uma tecla sem função evita que soltar o Win abra o Menu Iniciar.
-        keybd_event(0xE8, 0, 0, 0);
-        keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0);
+        // An unassigned key keeps releasing Win from opening the Start menu.
+        TapKey(0xE8);
         return true;
     }
 
-    if (shortcut || vk == 0xE8 || !IsStartMenu(foreground)) {
+    if (shortcut || !IsStartMenu(foreground)) {
         return false;
     }
     if (g_pauseWithScrollLock) {
@@ -388,7 +467,7 @@ static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
 
     wchar_t text[8] = {};
     int count = TranslateKey(key, text);
-    // Espaço sozinho não inicia uma pesquisa (ele aciona o tile selecionado).
+    // A space alone doesn't start a search (it activates the selected tile).
     if (count == 0 || (count > 0 && text[0] == L' ')) {
         return false;
     }
@@ -400,6 +479,8 @@ static bool HandleKeyDown(const KBDLLHOOKSTRUCT& key) {
     }
     if (count > 0) {
         g_pending.assign(text, count);
+    } else {
+        g_deadKey = text[0];
     }
     return true;
 }
@@ -433,14 +514,15 @@ static DWORD WINAPI HookThread(LPVOID) {
                        reinterpret_cast<LPCWSTR>(KeyboardProc), &module);
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardProc, module, 0);
     if (!hook) {
-        Wh_Log(L"Falha ao instalar o hook: %lu", GetLastError());
+        Wh_Log(L"Couldn't install the keyboard hook: %lu", GetLastError());
     }
+    g_hookInstalled = hook != nullptr;
     SetEvent(g_readyEvent);
     if (!hook) {
         return 0;
     }
 
-    // Um hook de baixo nível só funciona com um loop de mensagens.
+    // A low-level hook only works with a message loop.
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         DispatchMessageW(&msg);
     }
@@ -461,9 +543,8 @@ static void LoadSettings() {
     g_closeDelayMs = ReadInt(L"timing.closeDelayMs", 0, 500);
     g_closeTimeoutMs = ReadInt(L"timing.closeTimeoutMs", 200, 3000);
 
-    PCWSTR keys = Wh_GetStringSetting(L"triggerKeys");
+    auto keys = WindhawkUtils::StringSetting::make(L"triggerKeys");
     g_onlyAlphanumeric = wcscmp(keys, L"alphanumeric") == 0;
-    Wh_FreeStringSetting(keys);
 
     g_forwardTyping = Wh_GetIntSetting(L"forwardTyping") != 0;
     g_includeWindowsSearch = Wh_GetIntSetting(L"includeWindowsSearch") != 0;
@@ -484,6 +565,11 @@ BOOL WhTool_ModInit() {
     }
     WaitForSingleObject(g_readyEvent, INFINITE);
     CloseHandle(g_readyEvent);
+    if (!g_hookInstalled) {
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        return FALSE;
+    }
     return TRUE;
 }
 
