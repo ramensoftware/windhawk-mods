@@ -878,8 +878,9 @@ static void LoadIconPixels(Item& item, int size) {
 }
 
 // Opening an item or its menu can block, so it gets its own thread. It holds
-// no reference to this module: Wh_ModUninit waits for it instead.
-static void RunOnNewThread(std::function<void()> proc) {
+// no reference to this module: Wh_ModUninit waits for it instead. False if the
+// thread could not start.
+static bool RunOnNewThread(std::function<void()> proc) {
     auto thread = [](void* parameter) -> DWORD {
         std::unique_ptr<std::function<void()>> proc(
             static_cast<std::function<void()>*>(parameter));
@@ -891,7 +892,7 @@ static void RunOnNewThread(std::function<void()> proc) {
     };
     std::lock_guard lock(g_threadsMutex);
     if (g_unloading)
-        return;
+        return false;
     // Forget the threads that have ended.
     std::erase_if(g_threads, [](HANDLE handle) {
         if (WaitForSingleObject(handle, 0) != WAIT_OBJECT_0)
@@ -903,9 +904,10 @@ static void RunOnNewThread(std::function<void()> proc) {
     HANDLE handle = CreateThread(nullptr, 0, thread, parameter, 0, nullptr);
     if (!handle) {
         delete parameter;  // otherwise deleted by the thread
-        return;
+        return false;
     }
     g_threads.push_back(handle);
+    return true;
 }
 
 // Closes the menus and dialogs of the threads of RunOnNewThread, such as Rename
@@ -1638,10 +1640,11 @@ static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
 // the chevron, from its top left corner, or below it if there is no room; on a
 // vertical taskbar, below it first. The chevron is in screen pixels. A right
 // click on an entry shows its menu over this one; the command chosen there
-// runs once both are closed.
+// runs once both are closed, after closed is called.
 static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
                                  UINT dpi, RECT chevron, bool vertical,
-                                 EditCommand const& edit, MenuWidths widths) {
+                                 EditCommand const& edit, MenuWidths widths,
+                                 std::function<void()> const& closed) {
     HMENU menu = CreatePopupMenu();
     if (!menu)
         return;
@@ -1713,6 +1716,7 @@ static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
     UINT id = TrackPopupMenuEx(menu, flags, point.x, point.y, owner, &params);
     g_chevronMenuOwner = nullptr;
     g_chevronMenuClosed = GetTickCount();
+    closed();
     RemovePropW(owner, kMenuHandlerProperty);
     DestroyMenu(menu);  // and its submenus
 
@@ -1724,11 +1728,12 @@ static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
 
 static void ShowHiddenItemsMenu(std::vector<Item> items, UINT dpi,
                                 RECT chevron, bool vertical,
-                                EditCommand const& edit, MenuWidths widths) {
+                                EditCommand const& edit, MenuWidths widths,
+                                std::function<void()> const& closed) {
     POINT point = {chevron.left, vertical ? chevron.bottom : chevron.top};
     RunMenuThread(point, [&](HWND owner) {
         TrackHiddenItemsMenu(owner, items, dpi, chevron, vertical, edit,
-                             widths);
+                             widths, closed);
     });
 }
 
@@ -2610,13 +2615,25 @@ static void OpenChevronMenu(FrameworkElement const& chevron) {
     rect.top = window.top + std::lround(origin.Y * scale);
     rect.right = rect.left + std::lround(chevron.ActualWidth() * scale);
     rect.bottom = rect.top + std::lround(chevron.ActualHeight() * scale);
-    HoldChevronHover(true);
-    RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi, rect,
-                    vertical = g_bar->vertical, edit = g_bar->edit,
-                    widths = g_bar->menuWidths, taskbar = g_bar->taskbar] {
-        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths);
-        RunFromWindowThread(taskbar, [] { HoldChevronHover(false); });
+    // The hover is released as soon as the menu closes, not once the command
+    // chosen in it, such as Rename or Properties, is done; or at the end, if
+    // the menu could not open. It is set here, on the taskbar's thread, before
+    // the new thread can release it.
+    bool started = RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi,
+                                   rect, vertical = g_bar->vertical,
+                                   edit = g_bar->edit,
+                                   widths = g_bar->menuWidths,
+                                   taskbar = g_bar->taskbar] {
+        bool released = false;
+        auto release = [&] {
+            if (!std::exchange(released, true))
+                RunFromWindowThread(taskbar, [] { HoldChevronHover(false); });
+        };
+        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths, release);
+        release();
     });
+    if (started)
+        HoldChevronHover(true);
 }
 
 // As in Windows 98 and XP, a band narrowed to its minimum still shows its title
