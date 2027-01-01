@@ -8,7 +8,7 @@
 // @github          https://github.com/wasixgamer
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -Os -g0 -fno-rtti -fno-vectorize -fno-slp-vectorize -DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -3229,27 +3229,41 @@ void RefreshApplicationButtons();
 void RegisterNamed(PCWSTR name, FrameworkElement const& element);
 bool IsWindowTopmost(HWND hwnd);
 struct VoidTaskBase {
-    virtual ~VoidTaskBase() = default;
-    virtual void Run() = 0;
+    void (*run)(VoidTaskBase*);
+    void (*destroy)(VoidTaskBase*);
 };
 template <typename F>
-struct VoidTaskImpl final : VoidTaskBase {
+struct VoidTaskImpl {
+    VoidTaskBase base;
     F fn;
-    explicit VoidTaskImpl(F&& f) : fn(std::forward<F>(f)) {}
-    explicit VoidTaskImpl(const F& f) : fn(f) {}
-    __attribute__((noinline)) void Run() override { fn(); }
+    explicit VoidTaskImpl(F&& f)
+        : base{&RunImpl, &DestroyImpl}, fn(std::move(f)) {}
+    explicit VoidTaskImpl(const F& f)
+        : base{&RunImpl, &DestroyImpl}, fn(f) {}
+    __attribute__((noinline)) static void RunImpl(VoidTaskBase* self) {
+        reinterpret_cast<VoidTaskImpl*>(self)->fn();
+    }
+    static void DestroyImpl(VoidTaskBase* self) {
+        delete reinterpret_cast<VoidTaskImpl*>(self);
+    }
 };
-void RunOnUiThreadTask(std::unique_ptr<VoidTaskBase> task);
+struct VoidTaskDeleter {
+    void operator()(VoidTaskBase* p) const noexcept {
+        if (p && p->destroy) p->destroy(p);
+    }
+};
+using VoidTaskPtr = std::unique_ptr<VoidTaskBase, VoidTaskDeleter>;
+void RunOnUiThreadTask(VoidTaskPtr task);
 void RunInBackgroundTask(VoidTaskBase* task);
 template <typename F>
 inline void RunOnUiThread(F&& work) {
-    std::unique_ptr<VoidTaskBase> task(
-        new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work)));
-    RunOnUiThreadTask(std::move(task));
+    auto* impl = new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work));
+    RunOnUiThreadTask(VoidTaskPtr(&impl->base));
 }
 template <typename F>
 inline void RunInBackground(F&& work) {
-    RunInBackgroundTask(new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work)));
+    auto* impl = new VoidTaskImpl<std::decay_t<F>>(std::forward<F>(work));
+    RunInBackgroundTask(&impl->base);
 }
 
 // Shared plain-function-pointer event binders to reduce WinRT delegate instantiations
@@ -5081,6 +5095,7 @@ const std::vector<ControlStyleRule> g_themeNoIslandsStyles = {
     {L"Grid#TopBarRoot > StackPanel > Button#ResourceButton > ContentPresenter#ContentPresenter > Grid#ResourceGrid", {L"Background=transparent"}},
     {L"Grid#TopBarRoot > StackPanel > Button#ResourceButton > ContentPresenter#ContentPresenter > Grid#ResourceGrid > Button > ContentPresenter#ContentPresenter", {L"Background=transparent", L"BorderBrush=transparent"}},
     {L"Canvas > FlyoutPresenter > Grid > Border#PART_BackgroundBorder > ContentPresenter > Viewbox#TopBarScaler > Border > Grid#BarRoot > Grid#TopBarRoot > StackPanel#RightPanel > StackPanel#PinnedTrayPanel", {L"Background=transparent", L"BorderBrush=transparent"}},
+    {L"Border#TilingPillShell", {L"Background=transparent", L"BorderBrush=transparent"}},
     {L"Button#TaskButton", {L"Background=transparent", L"BorderBrush=transparent"}},
     {L"AppTitleButton", {L"Background=transparent", L"BorderBrush=transparent"}},
 };
@@ -21429,17 +21444,17 @@ inline bool ExpireStaleBluetoothPendingOps() {
 std::wstring g_wifiConnectingSSID;
 std::wstring g_wifiDisconnectingSSID;
 
-void RunOnUiThreadTask(std::unique_ptr<VoidTaskBase> task) {
+void RunOnUiThreadTask(VoidTaskPtr task) {
     if (!task || InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
         return;
     }
-    std::shared_ptr<VoidTaskBase> sharedTask(std::move(task));
+    std::shared_ptr<VoidTaskBase> sharedTask(task.release(), VoidTaskDeleter{});
     auto guarded = [task = std::move(sharedTask)]() {
         if (InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
             return;
         }
         try {
-            task->Run();
+            task->run(task.get());
         } catch (...) {
         }
     };
@@ -21465,7 +21480,7 @@ std::mutex g_workerThreadsMutex;
 void RunInBackgroundTask(VoidTaskBase* workPtr) {
     if (!workPtr) return;
     if (InterlockedCompareExchange(&g_shuttingDown, 0, 0) != 0) {
-        delete workPtr;
+        if (workPtr->destroy) workPtr->destroy(workPtr);
         return;
     }
     {
@@ -21484,14 +21499,14 @@ void RunInBackgroundTask(VoidTaskBase* workPtr) {
         auto* task = static_cast<VoidTaskBase*>(param);
         HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         try {
-            task->Run();
+            task->run(task);
         } catch (...) {
         }
         if (SUCCEEDED(hr)) {
             CoUninitialize();
         }
         g_backgroundJobs.fetch_sub(1);
-        delete task;
+        if (task->destroy) task->destroy(task);
         return 0;
     }, workPtr, 0, nullptr);
     if (threadHandle) {
@@ -21499,7 +21514,7 @@ void RunInBackgroundTask(VoidTaskBase* workPtr) {
         g_workerThreads.push_back(threadHandle);
     } else {
         g_backgroundJobs.fetch_sub(1);
-        delete workPtr;
+        if (workPtr->destroy) workPtr->destroy(workPtr);
     }
 }
 
@@ -31941,7 +31956,7 @@ void AdaptNetworkButtonDensity() {
         const double rowH = (availH >= 26.0) ? 13.0 : (availH >= 20.0 ? 10.5 : std::max(8.0, (availH - 1.0) * 0.5));
         const double fontSize = (availH >= 26.0) ? 11.0 : (availH >= 20.0 ? 9.5 : 8.5);
         const double lineH = fontSize + 1.0;
-        const double iconSize = (availH >= 26.0) ? 14.0 : (availH >= 20.0 ? 11.5 : 10.0);
+        const double iconSize = (availH >= 26.0) ? 9.5 : (availH >= 20.0 ? 8.5 : 7.5);
         const double rowSpacing = (availH >= 21.0) ? 0.0 : -1.0;
 
         auto gridIt = g_namedElements.find(L"NetworkGrid");
@@ -31965,15 +31980,15 @@ void AdaptNetworkButtonDensity() {
                                 if (auto icon = child.try_as<wuxc::FontIcon>()) {
                                     icon.FontSize(iconSize);
                                     icon.Margin(isUp
-                                        ? (availH >= 26.0 ? Thickness{0, -3, 0, 2} : Thickness{0, -2, 0, 1})
-                                        : (availH >= 26.0 ? Thickness{0, 2, 0, -3} : Thickness{0, 1, 0, -2}));
+                                        ? (availH >= 26.0 ? Thickness{0, -2, 0, 1} : Thickness{0, -1, 0, 1})
+                                        : (availH >= 26.0 ? Thickness{0, 1, 0, -2} : Thickness{0, 1, 0, -1}));
                                 } else if (auto txt = child.try_as<wuxc::TextBlock>()) {
                                     auto ff = std::wstring(txt.FontFamily().Source());
                                     if (ff.find(L"Fluent") != std::wstring::npos || ff.find(L"MDL2") != std::wstring::npos) {
                                         txt.FontSize(iconSize);
                                         txt.Margin(isUp
-                                            ? (availH >= 26.0 ? Thickness{0, -3, 0, 2} : Thickness{0, -2, 0, 1})
-                                            : (availH >= 26.0 ? Thickness{0, 2, 0, -3} : Thickness{0, 1, 0, -2}));
+                                            ? (availH >= 26.0 ? Thickness{0, -2, 0, 1} : Thickness{0, -1, 0, 1})
+                                            : (availH >= 26.0 ? Thickness{0, 1, 0, -2} : Thickness{0, 1, 0, -1}));
                                     } else {
                                         txt.FontSize(fontSize);
                                         txt.LineHeight(lineH);
@@ -78767,10 +78782,18 @@ void RefreshTilingButtonContent() {
                         int prevTier = g_styleApplyTier;
                         struct TierGuard { int prev; ~TierGuard() { g_styleApplyTier = prev; } } tg{prevTier};
                         bool hasCustomShell = false;
-                        for (const auto& r : g_controlStyleRules) {
+                        for (const auto& r : g_themeStyleRules) {
                             if (r.target.find(L"TilingPillShell") != std::wstring::npos ||
                                 r.target.find(L"TilingButton") != std::wstring::npos) {
                                 hasCustomShell = true; break;
+                            }
+                        }
+                        if (!hasCustomShell) {
+                            for (const auto& r : g_controlStyleRules) {
+                                if (r.target.find(L"TilingPillShell") != std::wstring::npos ||
+                                    r.target.find(L"TilingButton") != std::wstring::npos) {
+                                    hasCustomShell = true; break;
+                                }
                             }
                         }
                         if (!hasCustomShell) {
@@ -82119,9 +82142,9 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
             group.HorizontalAlignment(HorizontalAlignment::Left);
             group.VerticalAlignment(VerticalAlignment::Center);
             // U+E935 = FlickDown (upward triangle), U+E936 = FlickUp (downward triangle)
-            if (auto icon = iconpacks::Glyph(glyph, 14.0)) {
+            if (auto icon = iconpacks::Glyph(glyph, 9.5)) {
                 icon.VerticalAlignment(VerticalAlignment::Center);
-                icon.Margin(isUpload ? Thickness{0, -3, 0, 2} : Thickness{0, 2, 0, -3});
+                icon.Margin(isUpload ? Thickness{0, -2, 0, 1} : Thickness{0, 1, 0, -2});
                 group.Children().Append(icon);
             }
             auto text = MakeText(nullptr, L"0 B/s", 11);
