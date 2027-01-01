@@ -3,13 +3,13 @@
 // @name            Better Cursor
 // @description     A refractive glass cursor for screen sharing and recording. Shake to enlarge it, scroll to stretch it, and keep the effects visible to viewers.
 // @description:pl-PL Szklany kursor z powiększaniem po potrząśnięciu, rozmyciem ruchu i trybem nagrywania ekranu.
-// @version         1.7.0
+// @version         1.7.1
 // @author          RoccoZero
 // @github          https://github.com/RoccoZero
 // @include         windhawk-mod-uiaccess.exe
 // @include         windhawk-mod.exe
 // @include         windhawk.exe
-// @compilerOptions -ld3d11 -ldxgi -ldcomp -ld3dcompiler_47 -ldwmapi -lshcore -lshell32 -lgdi32 -luuid -lruntimeobject -lole32 -loleaut32
+// @compilerOptions -ld3d11 -ldxgi -ldcomp -ld3dcompiler_47 -ldwmapi -lshcore -lshell32 -lgdi32 -luuid -lruntimeobject -lole32 -loleaut32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -18,10 +18,12 @@
 
 ![Glass over text and code, with shake to find](https://raw.githubusercontent.com/RoccoZero/Windhawk/main/docs/better-cursor/better-cursor-demo.gif)
 
-Share your entire display so viewers can follow the glass cursor, see it
-bend text and watch it stretch as you scroll. For a glass overlay that
-stays out of recordings by default, see
-[Refractive Glass Cursor](https://windhawk.net/mods/refractive-glass-cursor).
+Better Cursor builds on
+[Refractive Glass Cursor](https://windhawk.net/mods/refractive-glass-cursor)
+for presentations. The original keeps the glass out of recordings.
+Share your entire display with Better Cursor so viewers can follow the
+glass as it bends text, grows when you shake the mouse and stretches as
+you scroll.
 
 Shake the mouse back and forth to enlarge the glass up to 4x by default.
 Keep shaking to grow it further. The glass shrinks back after a short pause.
@@ -40,15 +42,18 @@ window exclusion. Windows may show a capture indicator.
 
 Turn off **Live refraction while sharing** for translucent glass without desktop
 capture. This is also the fallback if per-session exclusion is unavailable.
-Sharing a single window can omit the overlay. If the recorder adds a second pointer,
-turn off its own cursor capture.
+Sharing a single window can omit the overlay.
 
-**Hide duplicate pointer** is on by default for apps that capture the Windows
-cursor separately. While the glass replaces the pointer, this temporarily
-makes standard system cursors transparent across the desktop. It restores
-the saved cursor scheme on disable, on fallback and after a restart of the
-mod. If the process is killed, re-enable the mod or reapply the Windows
-cursor scheme. Leave this option off when sharing only an application window.
+**Hide duplicate pointer** is off by default. If viewers see a second
+arrow, turn off cursor capture in the recorder first. Enable this option
+only if the app cannot do that and you are sharing the whole display.
+
+While the glass is visible, this option makes standard Windows cursors
+transparent in every app. When the glass gives way to the normal pointer,
+Windows reloads the saved cursor scheme. This can undo changes made by
+cursor theme mods such as Mouse Cursor Themes. Leave the option off if
+you use one. If a crash leaves the pointer invisible, restart Better
+Cursor or reapply the pointer scheme in Windows Mouse Properties.
 
 Turn off screen sharing mode for live refraction through Desktop Duplication.
 This excludes the glass from recordings.
@@ -86,8 +91,6 @@ pointer never disappears:
   keeps the normal cursor on top, for aiming without a delay.
 * Screen sharing mode leaves Desktop Duplication available to other apps.
 * Don't use it together with other mods which hide or draw the cursor.
-* If the mod's process is killed and the cursor doesn't come back, disable and
-  enable the mod.
 
 ## Credits
 
@@ -113,10 +116,13 @@ pointer never disappears:
   $name:pl-PL: Refrakcja podczas udostępniania
   $description: In screen sharing mode, use Windows Graphics Capture for real refraction on supported Windows 11 builds. Turn off for translucent glass without desktop capture.
   $description:pl-PL: W trybie udostępniania używa Windows Graphics Capture do refrakcji w obsługiwanych wersjach Windows 11. Wyłącz, aby uzyskać szkło bez przechwytywania pulpitu.
-- hideDuplicatePointer: true
+  #! $showIf: {screenSharing: true}
+- hideDuplicatePointer: false
   $name: Hide duplicate pointer in screen sharing mode
-  $description: For Discord and recorders that add their own pointer. Temporarily changes system cursors across the desktop. If the mod is killed, restart it to restore them.
   $name:pl-PL: Ukryj drugi wskaźnik podczas udostępniania ekranu
+  $description: Use only if the recorder cannot hide its own pointer. Hides standard cursors in all apps and can reset other mods' cursor themes. If the pointer disappears after a crash, restart the mod or reapply the Windows cursor scheme.
+  $description:pl-PL: Włącz tylko wtedy, gdy program nagrywający nie pozwala ukryć własnego wskaźnika. Ukrywa standardowe kursory we wszystkich aplikacjach i może wyłączyć motywy kursorów z innych modów. Jeśli po awarii wskaźnik zniknie, uruchom mod ponownie lub przywróć schemat wskaźników w systemie Windows.
+  #! $showIf: {screenSharing: true}
 - size: 56
   $name: Size (px)
   $name:pl-PL: Rozmiar (px)
@@ -201,6 +207,7 @@ pointer never disappears:
   $name: Tint strength (%)
   $name:pl-PL: Siła odcienia (%)
   $description: 0-100.
+  $description:pl-PL: Zakres 0-100.
   #! $min: 0
   #! $max: 100
   #! $format: slider
@@ -208,6 +215,7 @@ pointer never disappears:
   $name: Shadow (%)
   $name:pl-PL: Cień (%)
   $description: 0-100.
+  $description:pl-PL: Zakres 0-100.
   #! $min: 0
   #! $max: 100
   #! $format: slider
@@ -226,6 +234,7 @@ pointer never disappears:
   $name: Animate scrolling
   $name:pl-PL: Animacja przewijania
   $description: Stretch the cursor in the direction of vertical or horizontal scrolling.
+  $description:pl-PL: Rozciąga kursor w kierunku przewijania w pionie lub w poziomie.
 - motionBlur: true
   $name: Motion blur
   $name:pl-PL: Rozmycie w ruchu
@@ -278,27 +287,85 @@ pointer never disappears:
   $name:pl-PL: Powiększ kursor po potrząśnięciu myszą
 - scalePercent: 400
   $name: Enlarged size (%)
+  $name:pl-PL: Rozmiar po powiększeniu (%)
   $description: 400 means four times the normal size. Range 100–1000.
+  $description:pl-PL: 400 oznacza czterokrotne powiększenie. Zakres 100–1000.
+  #! $min: 100
+  #! $max: 1000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - keepGrowing: 50
   $name: Keep growing while shaking (%)
-  $description: Extra growth in the first second. Each further step takes twice as long. Set to 0 to stop at the enlarged size.
+  $name:pl-PL: Dalsze powiększanie podczas potrząsania (%)
+  $description: Extra growth in the first second. Each further step takes twice as long. Set to 0 to stop at the enlarged size. Range 0–500.
+  $description:pl-PL: Dodatkowe powiększenie w pierwszej sekundzie. Każdy kolejny etap trwa dwa razy dłużej. Ustaw 0, aby wyłączyć dalsze powiększanie. Zakres 0–500.
+  #! $min: 0
+  #! $max: 500
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - sizeLimit: 0
   $name: Maximum enlarged size (px)
-  $description: 0 uses the renderer limit of 640 px. Never reduces the normal size.
+  $name:pl-PL: Maksymalny rozmiar po powiększeniu (px)
+  $description: 0 uses the full 640 px limit. The cursor never shrinks below its normal size. Range 0–640.
+  $description:pl-PL: Wartość 0 oznacza pełny limit 640 px. Kursor nigdy nie będzie mniejszy niż zwykle. Zakres 0–640.
+  #! $min: 0
+  #! $max: 640
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - shakeDistance: 800
   $name: Shake distance (px)
-  $description: Minimum distance travelled within the time window. Lower values make the gesture easier.
+  $name:pl-PL: Długość ruchu kursora (px)
+  $description: Minimum distance travelled within the time window. Lower values make the gesture easier. Range 10–20000.
+  $description:pl-PL: Minimalna długość drogi przebytej przez kursor w określonym czasie. Niższe wartości ułatwiają wykonanie gestu. Zakres 10–20000.
+  #! $min: 10
+  #! $max: 20000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - shakeRatio: 350
   $name: Back-and-forth ratio (%)
-  $description: Distance travelled relative to the diagonal of the movement area. A straight swipe is 100%.
+  $name:pl-PL: Współczynnik ruchu tam i z powrotem (%)
+  $description: Distance travelled relative to the diagonal of the movement area. A straight swipe is 100%. Range 150–2000.
+  $description:pl-PL: Stosunek długości drogi kursora do przekątnej obszaru ruchu. Ruch po linii prostej w jedną stronę to 100%. Zakres 150–2000.
+  #! $min: 150
+  #! $max: 2000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - shakeWindow: 1000
   $name: Shake detection window (ms)
+  $name:pl-PL: Czas na wykrycie potrząśnięcia (ms)
+  $description: Range 100–5000.
+  $description:pl-PL: Zakres 100–5000.
+  #! $min: 100
+  #! $max: 5000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - holdTime: 500
   $name: Stay enlarged for (ms)
+  $name:pl-PL: Czas utrzymania powiększenia (ms)
+  $description: Range 0–10000.
+  $description:pl-PL: Zakres 0–10000.
+  #! $min: 0
+  #! $max: 10000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - growDuration: 150
   $name: Grow animation (ms)
+  $name:pl-PL: Czas powiększania (ms)
+  $description: Range 0–5000.
+  $description:pl-PL: Zakres 0–5000.
+  #! $min: 0
+  #! $max: 5000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - shrinkDuration: 250
   $name: Shrink animation (ms)
+  $name:pl-PL: Czas zmniejszania (ms)
+  $description: Range 0–5000.
+  $description:pl-PL: Zakres 0–5000.
+  #! $min: 0
+  #! $max: 5000
+  #! $format: slider
+  #! $showIf: {shakeToFind: true}
 - pauseInFullscreen: true
   $name: Pause in full screen
   $name:pl-PL: Wyłącz w pełnym ekranie
@@ -337,12 +404,14 @@ SOFTWARE.
 #if __has_include(<windhawk_tool_mod.h>)
 #include <windhawk_tool_mod.h>
 #endif
+#include <windhawk_utils.h>
 
 #include <d3d11_1.h>
 #include <d3dcompiler.h>
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <dxgi1_6.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <windows.graphics.capture.interop.h>
@@ -416,12 +485,11 @@ static Settings LoadSettings() {
     s.size = (float)std::clamp(Wh_GetIntSetting(L"size"), 16, 400);
     s.scaleWithDpi = Wh_GetIntSetting(L"scaleWithDpi") != 0;
 
-    PCWSTR style = Wh_GetStringSetting(L"style");
+    auto style = WindhawkUtils::StringSetting::make(L"style");
     s.style = wcscmp(style, L"classic") == 0 ? Style::Classic
               : wcscmp(style, L"drop") == 0  ? Style::Drop
               : wcscmp(style, L"lens") == 0  ? Style::Lens
                                              : Style::Arrow;
-    Wh_FreeStringSetting(style);
 
     s.refraction = GetPercent(L"refraction", 0, 300);
     s.magnification = GetPercent(L"magnification", 100, 300);
@@ -453,14 +521,16 @@ static Settings LoadSettings() {
     s.shrinkDuration = std::clamp(Wh_GetIntSetting(L"shrinkDuration"), 0, 5000);
     s.pauseInFullscreen = Wh_GetIntSetting(L"pauseInFullscreen") != 0;
 
-    PCWSTR color = Wh_GetStringSetting(L"tintColor");
-    PCWSTR hex = color[0] == L'#' ? color + 1 : color;
+    auto color = WindhawkUtils::StringSetting::make(L"tintColor");
+    PCWSTR hex = color.get();
+    if (*hex == L'#') {
+        hex++;
+    }
     PWSTR end;
     unsigned long rgb = wcstoul(hex, &end, 16);
     if (wcslen(hex) != 6 || *end) {
         rgb = 0xFFFFFF;
     }
-    Wh_FreeStringSetting(color);
     s.tint[0] = ((rgb >> 16) & 0xFF) / 255.0f;
     s.tint[1] = ((rgb >> 8) & 0xFF) / 255.0f;
     s.tint[2] = (rgb & 0xFF) / 255.0f;
@@ -1373,7 +1443,9 @@ namespace Direct3D = winrt::Windows::Graphics::DirectX::Direct3D11;
 
 extern "C" HRESULT WINAPI CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice*, IInspectable**);
 
-// The Windhawk SDK doesn't yet project these Windows 11 capture interfaces.
+// Windows SDK 10.0.26100.0, windows.graphics.capture.h:
+// IDisplayGraphicsCaptureSession and IDirect3D11CaptureFrame3. Windhawk's
+// WinRT headers don't yet project these interfaces. Query them at runtime.
 struct DisplayCaptureSession : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE SetWindowExclusionList(void* windows, UINT64* iteration) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetWindowExclusionList(void** windows) = 0;
@@ -1381,6 +1453,7 @@ struct DisplayCaptureSession : IInspectable {
 struct CaptureFrame3 : IInspectable {
     virtual HRESULT STDMETHODCALLTYPE get_ConfigurationIteration(UINT64* iteration) = 0;
 };
+// IDirect3DDxgiInterfaceAccess from windows.graphics.directx.direct3d11.interop.h.
 struct DxgiSurfaceAccess : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetInterface(REFIID iid, void** object) = 0;
 };
@@ -1388,10 +1461,25 @@ constexpr GUID kDisplayCaptureSession{0xbb91f61b, 0x218a, 0x587d, {0x85, 0x80, 0
 constexpr GUID kCaptureFrame3{0x71616dc8, 0xfea5, 0x5741, {0xa3, 0xd8, 0x59, 0x1a, 0xcc, 0x39, 0xa9, 0xee}};
 constexpr GUID kDxgiSurfaceAccess{0xa9b3d012, 0x3df2, 0x4ee3, {0xb8, 0xd1, 0x86, 0x95, 0xf4, 0x57, 0xd3, 0xc1}};
 
+// Raw mouse input and free-threaded capture callbacks can both wake an idle
+// renderer. Keep only this signal alive until the last callback returns.
+struct RenderWake {
+    winrt::handle event{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+    std::atomic<bool> pending{false};
+
+    void Notify() {
+        if (event && !pending.load() && !pending.exchange(true)) {
+            SetEvent(event.get());
+        }
+    }
+};
+
 // A monitor capture that excludes just our window from this session. Keep the
 // current frame alive while its texture is sampled, without a CPU readback.
 struct SharingCapture {
+    std::shared_ptr<RenderWake> wake;
     Capture::Direct3D11CaptureFramePool pool{nullptr};
+    Capture::Direct3D11CaptureFramePool::FrameArrived_revoker frameArrived;
     Capture::GraphicsCaptureSession session{nullptr};
     Capture::Direct3D11CaptureFrame frame{nullptr};
     UINT64 iteration = 0;
@@ -1401,6 +1489,7 @@ struct SharingCapture {
 
     void Stop() {
         pendingDamage = {};
+        frameArrived.revoke();
         Close(frame);
         Close(session);
         Close(pool);
@@ -1435,6 +1524,10 @@ struct SharingCapture {
         winrt::check_hresult(display->SetWindowExclusionList(winrt::get_abi(windows), &iteration));
         session.IsCursorCaptureEnabled(false);
         session.IsBorderRequired(false);
+        if (wake && wake->event) {
+            frameArrived = pool.FrameArrived(winrt::auto_revoke,
+                [signal = wake](auto const&, auto const&) noexcept { signal->Notify(); });
+        }
         session.StartCapture();
     }
 
@@ -1780,11 +1873,28 @@ struct Screen {
 
 class SystemCursor {
    public:
-    bool Init() {
-        if (Wh_GetIntValue(L"cursorsModified", 0)) {
+    // Run even if the overlay or the render thread can't start. Windhawk
+    // storage is shared, but cursor images belong to a single login session.
+    static void Recover() {
+        alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+        DWORD bytes, session;
+        PWSTR sid = nullptr;
+        if (ProcessIdToSessionId(GetCurrentProcessId(), &session) &&
+            GetTokenInformation(GetCurrentProcessToken(), TokenUser, buffer, sizeof(buffer), &bytes) &&
+            ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid)) {
+            swprintf_s(s_recoveryKey, L"cursorsModified_%s_%lu", sid, session);
+            LocalFree(sid);
+        } else {
+            Wh_Log(L"Cannot identify the cursor session. Duplicate pointer masking is disabled.");
+        }
+        s_legacyRecovery = Wh_GetIntValue(L"cursorsModified", 0) != 0;
+        if (s_legacyRecovery || (s_recoveryKey[0] && Wh_GetIntValue(s_recoveryKey, 0))) {
             s_modified = true;
             RestoreImages();
         }
+    }
+
+    bool Init() {
         m_module = LoadLibraryExW(L"magnification.dll", nullptr,
                                   LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (m_module) {
@@ -1820,7 +1930,7 @@ class SystemCursor {
     }
 
     void OnSchemeChanged() {
-        m_masked = 0;
+        m_imagesHidden = false;
     }
 
     // From any thread, if the one which hides it doesn't respond.
@@ -1835,68 +1945,71 @@ class SystemCursor {
     bool SetHidden(bool hidden, bool hideImage = false) {
         if (!hidden || !hideImage) {
             RestoreImages();
-            m_masked = 0;
+            m_imagesHidden = false;
         }
         auto show = s_show.load();
         if (hidden != m_hidden && show && show(!hidden)) {
             m_hidden = hidden;
         }
-        if (hidden && m_hidden && hideImage) {
-            HideImage();
+        if (hidden && m_hidden && hideImage && !m_imagesHidden && s_recoveryKey[0]) {
+            ULONGLONG now = GetTickCount64();
+            if (now >= m_retryAt) {
+                m_imagesHidden = HideImages();
+                if (!m_imagesHidden) {
+                    RestoreImages();
+                    m_retryAt = now + 1000;
+                }
+            }
         }
         return m_hidden == hidden;
     }
 
    private:
-    // Some recorders draw the image returned by GetCursorInfo even when
-    // MagShowSystemCursor has hidden the hardware pointer locally.
-    void HideImage() {
-        CURSORINFO ci{sizeof(ci)};
-        if (!GetCursorInfo(&ci) || !ci.hCursor) {
-            return;
+    // Some recorders add the cursor even when the hardware pointer is hidden.
+    // Mask the standard shapes once, before an app can switch to another one.
+    static bool HideImages() {
+        if (!Wh_SetIntValue(s_recoveryKey, 1)) {
+            return false;
         }
-
+        s_modified = true;
         static const PCWSTR ids[] = {
             IDC_ARROW, IDC_HAND, IDC_IBEAM, IDC_CROSS, IDC_SIZENS, IDC_SIZEWE,
             IDC_SIZENWSE, IDC_SIZENESW, IDC_SIZEALL, IDC_NO, IDC_WAIT,
             IDC_APPSTARTING, IDC_HELP, IDC_UPARROW,
         };
-        static_assert(ARRAYSIZE(ids) <= 32);
-        static HCURSOR handles[ARRAYSIZE(ids)]{};
-        for (size_t i = 0; i < ARRAYSIZE(ids); i++) {
-            DWORD bit = 1u << i;
-            if (m_masked & bit) {
-                continue;
-            }
-            if (!handles[i]) {
-                handles[i] = LoadCursorW(nullptr, ids[i]);
-            }
-            if (handles[i] != ci.hCursor) {
-                continue;
-            }
-            if (!s_modified && !Wh_SetIntValue(L"cursorsModified", 1)) {
-                return;
-            }
-            s_modified = true;
-            BYTE andMask[32 * 4], xorMask[32 * 4]{};
-            memset(andMask, 0xff, sizeof(andMask));
+        BYTE andMask[32 * 4], xorMask[32 * 4]{};
+        memset(andMask, 0xff, sizeof(andMask));
+        for (PCWSTR id : ids) {
             HCURSOR blank = CreateCursor(nullptr, 0, 0, 32, 32, andMask, xorMask);
-            if (blank && SetSystemCursor(blank, LOWORD(ids[i]))) {
-                m_masked |= bit;
+            if (!blank) {
+                return false;
             }
-            return;
+            if (!SetSystemCursor(blank, LOWORD(id))) {
+                DestroyCursor(blank);
+                return false;
+            }
         }
+        return true;
     }
 
     static void RestoreImages() {
         if (s_modified && SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
             s_modified = false;
-            Wh_SetIntValue(L"cursorsModified", 0);
+            if (s_recoveryKey[0]) {
+                Wh_DeleteValue(s_recoveryKey);
+            }
+            if (s_legacyRecovery) {
+                Wh_DeleteValue(L"cursorsModified");
+                s_legacyRecovery = false;
+            }
         }
     }
 
     static inline std::atomic<bool> s_modified{false};
-    DWORD m_masked = 0;
+    static inline WCHAR s_recoveryKey[256]{};
+    static inline bool s_legacyRecovery = false;
+    bool m_imagesHidden = false;
+    ULONGLONG m_retryAt = 0;
 
     static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* info) {
         if (s_modified) {
@@ -2373,7 +2486,8 @@ class Renderer {
    public:
     std::vector<std::unique_ptr<Screen>> screens;
 
-    HRESULT Init(HWND window, HMONITOR monitor, bool screenSharing) {
+    HRESULT Init(HWND window, HMONITOR monitor, bool screenSharing,
+                 const std::shared_ptr<RenderWake>& wake = {}) {
         m_captureOverlay = screenSharing ? window : nullptr;
         ComPtr<IDXGIFactory1> factory;
         HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
@@ -2395,6 +2509,7 @@ class Renderer {
                     screen->output = output;
                     screen->monitor = desc.Monitor;
                     screen->rect = desc.DesktopCoordinates;
+                    screen->sharing.wake = wake;
                     found = found || desc.Monitor == monitor;
                     screens.push_back(std::move(screen));
                 }
@@ -2476,6 +2591,10 @@ class Renderer {
         return changed;
     }
 
+    bool TrimDue(ULONGLONG now) const {
+        return m_trimAt && now >= m_trimAt;
+    }
+
     // Draws what's in `area` of the desktop.
     HRESULT Draw(POINT cursor,
                  const RECT& area,
@@ -2483,6 +2602,23 @@ class Renderer {
                  GlassConstants& constants,
                  Shape from,
                  Shape to) {
+        // Keep capacity during a gesture. After a sustained drop in usage,
+        // replace oversized surfaces even if the pointer is now at rest.
+        ULONGLONG now = GetTickCount64();
+        const SIZE size{area.right - area.left, area.bottom - area.top};
+        const SIZE needed{(size.cx + 127) & ~127, (size.cy + 127) & ~127};
+        if (m_surfaceSize.cx * m_surfaceSize.cy >
+            std::max(512L * 512, 3 * needed.cx * needed.cy)) {
+            if (!m_trimAt) {
+                m_trimAt = now + 1500;
+            } else if (TrimDue(now)) {
+                m_surfaceSize = {};
+                m_cachedShape = Shape::Count;
+                m_trimAt = 0;
+            }
+        } else {
+            m_trimAt = 0;
+        }
         // The compositor can move a translucent surface without running the shader again.
         // Ignore subpixel wobble relative to the last picture actually drawn.
         if (constants.noBackground && constants.pathCount == 0 && constants.busy == 0) {
@@ -2507,16 +2643,15 @@ class Renderer {
             m_cachedShape = Shape::Count;
         }
 
-        const SIZE size{area.right - area.left, area.bottom - area.top};
         HRESULT hr;
-        // The surface only grows, and the picture is in its top left corner.
+        // The picture is in the top left corner of the surface.
         RECT update{0, 0, std::max(size.cx, m_drawn.cx),
                     std::max(size.cy, m_drawn.cy)};
         const RECT* updateRect = &update;
         if (!m_surface || size.cx > m_surfaceSize.cx ||
             size.cy > m_surfaceSize.cy) {
-            m_surfaceSize.cx = std::max(m_surfaceSize.cx, (size.cx + 127) & ~127);
-            m_surfaceSize.cy = std::max(m_surfaceSize.cy, (size.cy + 127) & ~127);
+            m_surfaceSize.cx = std::max(m_surfaceSize.cx, needed.cx);
+            m_surfaceSize.cy = std::max(m_surfaceSize.cy, needed.cy);
             m_surface = nullptr;
             hr = m_composition->CreateSurface(
                 m_surfaceSize.cx, m_surfaceSize.cy, DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -2626,6 +2761,11 @@ class Renderer {
             return hr;
         }
         m_contentSet = false;
+        if (m_surfaceSize.cx * m_surfaceSize.cy > 512L * 512) {
+            m_surface.Reset();
+            m_surfaceSize = {};
+            m_trimAt = 0;
+        }
         return m_composition->Commit();
     }
 
@@ -2643,6 +2783,7 @@ class Renderer {
     ComPtr<IDCompositionVisual> m_visual;
     ComPtr<IDCompositionSurface> m_surface;
     SIZE m_surfaceSize{};
+    ULONGLONG m_trimAt = 0;
     SIZE m_drawn{};  // Size of the last picture.
     bool m_contentSet = false;
 };
@@ -2681,10 +2822,8 @@ class Overlay {
 
     static DWORD WINAPI RenderThread(LPVOID param) {
         auto* self = static_cast<Overlay*>(param);
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
         HRESULT apartment = RoInitialize(RO_INIT_MULTITHREADED);
-        self->m_canHide = self->m_systemCursor.Init();
         while (WaitForSingleObject(self->m_exitEvent, 0) != WAIT_OBJECT_0) {
             MSG msg;
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -2785,7 +2924,10 @@ class Overlay {
         RAWINPUTDEVICE mouse{1, 2, RIDEV_INPUTSINK, m_window};
         if (!RegisterRawInputDevices(&mouse, 1, sizeof(mouse))) {
             Wh_Log(L"Could not register for mouse wheel input: %u", GetLastError());
+        } else {
+            m_rawInput = true;
         }
+        m_canHide = m_systemCursor.Init();
         return true;
     }
 
@@ -2823,6 +2965,7 @@ class Overlay {
                     } else if (delta && (mouse.usButtonFlags & RI_MOUSE_HWHEEL)) {
                         self->m_wheel = delta > 0 ? 2 : -2;
                     }
+                    self->m_wake->Notify();
                 }
                 break;
             }
@@ -2830,6 +2973,7 @@ class Overlay {
                 return HTTRANSPARENT;
             case WM_DISPLAYCHANGE:
                 self->m_displayChanged = true;
+                self->m_wake->Notify();
                 break;
             case WM_SETTINGCHANGE:
                 if (self && wParam == SPI_SETCURSORS) {
@@ -2853,6 +2997,15 @@ class Overlay {
     }
 
     void WaitForNextFrame() {
+        if (m_idle && m_rawInput && m_wake->event) {
+            // A bounded wait also catches programmatic cursor changes and
+            // desktop switches that don't produce raw input or WGC frames.
+            HANDLE events[] = {m_exitEvent, m_wake->event.get()};
+            WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE,
+                                   m_settings.screenSharing ? 40 : 16);
+            m_wake->pending = false;
+            return;
+        }
         if (m_waitForClock) {
             DWORD result = m_waitForClock(1, &m_exitEvent, 100);
             if (result != WAIT_FAILED) {
@@ -2961,7 +3114,7 @@ class Overlay {
         SetVisibility(Visibility::Hidden);
         m_renderer = nullptr;
         auto renderer = std::make_unique<Renderer>();
-        HRESULT hr = renderer->Init(m_window, monitor, m_settings.screenSharing);
+        HRESULT hr = renderer->Init(m_window, monitor, m_settings.screenSharing, m_wake);
         if (FAILED(hr)) {
             Wh_Log(L"Can't start drawing: 0x%08X", hr);
             m_rendererRetryAt = now + 2000;
@@ -3066,6 +3219,7 @@ class Overlay {
     }
 
     void Tick() {
+        m_idle = false;
         LARGE_INTEGER qpc;
         QueryPerformanceCounter(&qpc);
         float dt = (float)(qpc.QuadPart - m_lastTick.QuadPart) /
@@ -3216,7 +3370,7 @@ class Overlay {
                           (float)(cursor.y - m_cursor.y)} *
                        (1 / (dt * scale));
         }
-        redraw |= moved || !m_motion.IsResting(scale, pressed, visible) ||
+        redraw |= moved || m_renderer->TrimDue(now) || !m_motion.IsResting(scale, pressed, visible) ||
                   GetShapeInfo(m_motion.to).busyRadius > 0;
         m_motion.Step(dt, scale, velocity, m_settings.wobble, pressed, visible);
         m_cursor = cursor;
@@ -3289,6 +3443,7 @@ class Overlay {
         }
 
         // Keep the native pointer until the glass has faded in.
+        m_idle = !redraw && !m_blurred && shake == 1 && m_foreignTicks != 1;
         bool replaceCursor = visible && !lens && m_motion.opacity >= 0.5f;
         if (!replaceCursor) {
             SetVisibility(Visibility::WithCursor);
@@ -3301,6 +3456,9 @@ class Overlay {
 
     HANDLE m_exitEvent;
     std::atomic<bool>& m_settingsChanged;
+    std::shared_ptr<RenderWake> m_wake = std::make_shared<RenderWake>();
+    bool m_rawInput = false;
+    bool m_idle = false;
     Settings m_settings{};
     HWND m_window = nullptr;
     POINT m_windowOrigin{};
@@ -3351,8 +3509,6 @@ HANDLE g_thread;
 std::atomic<bool> g_settingsChanged;
 
 DWORD WINAPI OverlayThread(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     Overlay overlay(g_exitEvent, g_settingsChanged);
     overlay.Run();
     return 0;
@@ -3360,6 +3516,7 @@ DWORD WINAPI OverlayThread(LPVOID) {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L">");
+    SystemCursor::Recover();
     g_exitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_exitEvent) {
         return FALSE;
