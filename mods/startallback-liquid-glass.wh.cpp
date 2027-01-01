@@ -2,18 +2,18 @@
 // @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass Dock
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
-// @version         1.0.4
+// @version         1.3.5
 // @author          d00xy4b14n
 // @github          https://github.com/upvalc
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ld3d11 -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -luxtheme -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
+// @compilerOptions -ld3d11 -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 
-![StartAllBack Liquid Glass Preview](https://raw.githubusercontent.com/upvalc/startallback-liquid-glass-assets/main/Animation.gif)
+![StartAllBack Liquid Glass Preview](https://raw.githubusercontent.com/upvalc/startallback-liquid-glass-assets/main/a.gif)
 
 # StartAllBack Liquid Glass
 
@@ -48,8 +48,14 @@ two paint handlers do not fight over `MSTaskListWClass`.
 ## Notes
 
 - Works with StartAllBack's native Auto-hide and Dynamic shyness without
-  changing taskbar hide settings. The shadow stays visible while the bar is
-  at rest. Hover follows the raised area until the pointer leaves it.
+  changing taskbar hide settings. The soft shadow follows the rounded ends
+  and the raised glass, and stays visible at rest.
+- Optionally extends full-surface optical liquid glass to StartAllBack jump
+  lists (`SIBJumpView`), StartAllBack's Start menu (`DV2ControlHost`), and
+  StartAllBack context menus (`#32768`, including the Start button Win+X menu,
+  Desktop, and File Explorer classic menus). These menus retain chromatic
+  dispersion with a neutral base tint. The glass locally darkens behind light
+  lettering on bright backgrounds when a transparent foreground is available.
 - Replaces StartAllBack's square active-app highlight with a soft radial glow
   (adaptive icon color, white glass, or Windows accent), a glass pill, or none.
 - Set **Icon scale** to `100` to keep native taskbar buttons.
@@ -68,7 +74,7 @@ two paint handlers do not fight over `MSTaskListWClass`.
   - smart: Smart (auto-hide capture + wallpaper)
   - realtime: Realtime (DXGI capture, hidden from recordings)
   - wallpaper: Wallpaper only
-- GlassMode: auto
+- GlassMode: dark
   $name: Glass tone
   $description: Auto adjusts light or dark glass tint from the backdrop luminance.
   $options:
@@ -88,7 +94,7 @@ two paint handlers do not fight over `MSTaskListWClass`.
 - Tint: 18
   $name: Glass tint (0-65)
 - Cool: 25
-  $name: Blue tint shift (0-100)
+  $name: Dock blue tint shift (0-100)
 - Blur: 4
   $name: Softness (0-50)
 - Stretch: 100
@@ -109,6 +115,15 @@ two paint handlers do not fight over `MSTaskListWClass`.
   $name: Magnification radius (40-240 DIP)
 - Speed: 22
   $name: Animation speed (5-60)
+- MaxFps: fps60
+  $name: Animation FPS
+  $description: Caps hover animation refresh rate. Lower values reduce GPU usage on integrated graphics.
+  $options:
+  - fps30: 30 FPS (lowest GPU)
+  - fps45: 45 FPS (balanced)
+  - fps60: 60 FPS (default)
+  - fps90: 90 FPS (high refresh)
+  - fps120: 120 FPS (maximum)
 - Bounce: 10
   $name: Click bounce (0-24 DIP)
 - ActiveStyle: glow
@@ -128,6 +143,24 @@ two paint handlers do not fight over `MSTaskListWClass`.
   - accent: Windows accent
 - ActiveStrength: 75
   $name: Active highlight intensity (0-100)
+- JumpListGlass: on
+  $name: Jump list liquid glass
+  $description: Applies matching optical liquid glass to StartAllBack taskbar jump lists.
+  $options:
+  - on: Enabled
+  - off: Disabled
+- StartMenuGlass: on
+  $name: Start menu liquid glass
+  $description: Applies matching optical liquid glass to StartAllBack's Start menu.
+  $options:
+  - on: Enabled
+  - off: Disabled
+- ContextMenuGlass: on
+  $name: Context menu liquid glass
+  $description: Applies matching optical liquid glass to StartAllBack right-click menus (Start button, taskbar, Desktop, and File Explorer).
+  $options:
+  - on: Enabled
+  - off: Disabled
 */
 // ==/WindhawkModSettings==
 
@@ -148,10 +181,10 @@ two paint handlers do not fight over `MSTaskListWClass`.
 #include <atomic>
 #include <d3dcompiler.h>
 #include <windhawk_utils.h>
-#include <uxtheme.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -166,8 +199,26 @@ two paint handlers do not fight over `MSTaskListWClass`.
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
 #endif
+#ifndef DWMWA_CLOAK
+#define DWMWA_CLOAK 13
+#endif
 #ifndef DWMWA_CLOAKED
 #define DWMWA_CLOAKED 14
+#endif
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+#ifndef DWMWA_SYSTEMBACKDROP_TYPE
+#define DWMWA_SYSTEMBACKDROP_TYPE 38
+#endif
+#ifndef DWMWA_COLOR_NONE
+#define DWMWA_COLOR_NONE 0xFFFFFFFEu
+#endif
+#ifndef DWMWA_COLOR_DEFAULT
+#define DWMWA_COLOR_DEFAULT 0xFFFFFFFFu
 #endif
 #ifndef PW_RENDERFULLCONTENT
 #define PW_RENDERFULLCONTENT 0x00000002
@@ -176,13 +227,60 @@ two paint handlers do not fight over `MSTaskListWClass`.
 namespace {
 using Microsoft::WRL::ComPtr;
 constexpr int maxWidth = 8192, maxHeight = 384;
+class DockLayer;
+
 std::atomic<HWND> g_stripPopup{nullptr};
+std::atomic<HWND> g_hookHost{nullptr};
+std::atomic<HWND> g_hookTray{nullptr};
+std::atomic<HWND> g_hookCrest{nullptr};
+std::atomic<DockLayer*> g_activeLayer{nullptr};
+std::atomic<BYTE> g_hostAlpha{255};
+std::atomic<BYTE> g_crestAlpha{255};
+std::atomic<ULONGLONG> g_cloakSince{0};
+
+struct AccentPolicy {
+    int accentState;
+    int accentFlags;
+    DWORD gradientColor;
+    int animationId;
+};
+struct WinCompAttrData {
+    DWORD attrib;
+    void* pvData;
+    SIZE_T cbData;
+};
+
+using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
+using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
+using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
+SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Orig = nullptr;
+DwmSetWindowAttribute_t DwmSetWindowAttribute_Orig = nullptr;
+SetWindowCompositionAttribute_t SetWindowCompositionAttribute_Orig = nullptr;
+
+constexpr int kMaxMenuSlots = 6;
+std::atomic<bool> g_jumpListGlass{true};
+std::atomic<bool> g_startMenuGlass{true};
+std::atomic<bool> g_contextMenuGlass{true};
+std::atomic<bool> g_menuScanPending{true};
+std::atomic<int> g_menuVisibleMask{0};
+std::atomic<HWND> g_menuHwndFast[kMaxMenuSlots]{};
+std::atomic<HWND> g_menuGlassFast[kMaxMenuSlots]{};
+UINT menuSyncMsg{}, menuCloseMsg{};
+
 HANDLE layoutChanged{};
 std::atomic<bool> workerSleeping{false};
+std::atomic<uint32_t> g_wakeSeq{0};
 
 inline void wakeWorker() {
+    g_wakeSeq.fetch_add(1, std::memory_order_release);
     if (workerSleeping.exchange(false, std::memory_order_acq_rel) && layoutChanged) {
         SetEvent(layoutChanged);
+    }
+}
+
+inline void wakeWorkerIfSleeping() {
+    if (workerSleeping.load(std::memory_order_relaxed)) {
+        wakeWorker();
     }
 }
 
@@ -201,6 +299,10 @@ struct Options {
     int glow = 75, tint = 18, cool = 25, blur = 4;
     int stretch = 100, bulge = 100, elasticity = 60;
     int maxScale = 135, overflow = 20, spread = 150, lift = 2, wave = 100, speed = 22, bounce = 10;
+    int frameMs = 16;
+    bool jumpListGlass = true;
+    bool startMenuGlass = true;
+    bool contextMenuGlass = true;
     bool operator==(const Options&) const = default;
 };
 
@@ -245,10 +347,29 @@ struct DockMotion {
 struct Spring {
     float x = 0.f, v = 0.f;
     void reset(float val = 0.f) { x = val; v = 0.f; }
+
+    // Exact critically damped horizontal response. Increase the rate on
+    // fast sweeps without teleporting to a hard distance behind the cursor.
+    bool followX(float target, float dt, float pitch, float speed) {
+        const float error = x - target;
+        const float lag = std::abs(error) / std::max(16.f, pitch);
+        const float rate = std::clamp(63.f * speed + 65.f * lag, 35.f, 125.f);
+        const float decay = std::exp(-rate * dt);
+        const float c = v + rate * error;
+        const float next = (error + c * dt) * decay;
+        v = (v - rate * c * dt) * decay;
+        if (next * error <= 0.f || (std::abs(next) < 0.025f && std::abs(v) < 0.20f)) {
+            reset(target);
+            return false;
+        }
+        x = target + next;
+        return true;
+    }
     bool step(float target, float dtSec, float stiffness, float damping) {
-        const float dt = std::clamp(dtSec, 0.001f, 0.033f);
-        const float h = dt * 0.5f;
-        for (int i = 0; i < 2; ++i) {
+        const float dt = std::clamp(dtSec, 0.001f, 0.050f);
+        const int steps = std::max(2, int(std::ceil(dt * 120.f)));
+        const float h = dt / float(steps);
+        for (int i = 0; i < steps; ++i) {
             const float a = (target - x) * stiffness - v * damping;
             v += a * h;
             x += v * h;
@@ -290,19 +411,40 @@ bool owned(HWND h) {
     return h && GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId();
 }
 
+int monitorBottom(HWND w) {
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (w && GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi))
+        return mi.rcMonitor.bottom;
+    return GetSystemMetrics(SM_CYSCREEN);
+}
+
+bool isTrayVisibleForReveal(HWND tray) {
+    if (!tray || !IsWindowVisible(tray)) return false;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(tray, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0)
+        return false;
+    const int edgeStrip = std::clamp(int(std::ceil(2.f * (GetDpiForWindow(tray) / 96.f))), 2, 6);
+    RECT bar{};
+    if (GetWindowRect(tray, &bar) && bar.top >= monitorBottom(tray) - edgeStrip) return false;
+    return true;
+}
+
 bool isStartAllBackHidden(HWND tray, HWND layer) {
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(tray, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
         return true;
     }
+    if (layer && SUCCEEDED(DwmGetWindowAttribute(layer, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
+        return true;
+    }
     // Auto-hide can leave a thin activation strip on the monitor. The
     // separate shadow window must disappear along with the taskbar body.
+    const int edgeStrip = std::clamp(int(std::ceil(2.f * (GetDpiForWindow(tray) / 96.f))), 2, 6);
+    const int bottom = monitorBottom(tray);
     RECT bar{};
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    if (GetWindowRect(tray, &bar) &&
-        GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST), &mi) &&
-        bar.top >= mi.rcMonitor.bottom - 2) return true;
+    if (GetWindowRect(tray, &bar) && bar.top >= bottom - edgeStrip) return true;
+    if (layer && GetWindowRect(layer, &bar) && bar.top >= bottom - edgeStrip) return true;
     BYTE alpha = 255;
     DWORD flags = 0;
     if (GetLayeredWindowAttributes(layer, nullptr, &alpha, &flags) && (flags & LWA_ALPHA) && alpha == 0) {
@@ -335,7 +477,7 @@ HWND startButton(HWND tray) {
 // and our own popups to be off-screen or hidden before capturing the screen,
 // avoiding taskbar icons bleeding into the backdrop during hide transitions.
 bool isFullyHiddenForCapture(HWND tray, HWND layer, HWND crestWnd, bool crestVisible) {
-    if (crestVisible || (crestWnd && IsWindowVisible(crestWnd))) return false;
+    if (crestVisible) return false;
     HWND pop = g_stripPopup.load(std::memory_order_relaxed);
     if (pop && IsWindowVisible(pop)) return false;
 
@@ -360,6 +502,7 @@ bool isFullyHiddenForCapture(HWND tray, HWND layer, HWND crestWnd, bool crestVis
         return false;
     };
 
+    if (crestWnd && !windowGone(crestWnd, true)) return false;
     if (!windowGone(tray, true)) return false;
     if (!windowGone(layer, true)) return false;
 
@@ -443,22 +586,26 @@ Segment locate(HRGN region) {
         std::abs(r.left + r.right - barWidth) > h ||
         !PtInRegion(region, barWidth / 2, r.top + h / 2)) return {};
     HWND layer = FindWindowExW(nullptr, nullptr, L"SIBTranslucentLayer", nullptr);
-    HWND fallbackLayer{};
+    HWND fallbackLayer{}, hiddenLayer{};
     for (int n = 0; layer && n < 16; ++n) {
         RECT lr{};
-        if (owned(layer) && IsWindowVisible(layer) && GetWindowRect(layer, &lr)) {
-            if (EqualRect(&bounds, &lr)) {
-                const int sx = bounds.left + r.left;
-                const int sy = bounds.top + r.top;
-                POINT p{sx, sy};
-                if (!ScreenToClient(layer, &p)) return {};
-                const bool hid = isStartAllBackHidden(tray, layer);
-                return {tray, layer, int(p.x), int(p.y), w, h, sx, sy,
-                        barWidth, GetDpiForWindow(tray), hid};
-            }
-            if (!fallbackLayer && (lr.right - lr.left) == barWidth &&
-                lr.left == bounds.left && std::abs(lr.top - bounds.top) <= h) {
-                fallbackLayer = layer;
+        if (owned(layer) && GetWindowRect(layer, &lr)) {
+            if (IsWindowVisible(layer)) {
+                if (EqualRect(&bounds, &lr)) {
+                    const int sx = bounds.left + r.left;
+                    const int sy = bounds.top + r.top;
+                    POINT p{sx, sy};
+                    if (!ScreenToClient(layer, &p)) return {};
+                    const bool hid = isStartAllBackHidden(tray, layer);
+                    return {tray, layer, int(p.x), int(p.y), w, h, sx, sy,
+                            barWidth, GetDpiForWindow(tray), hid};
+                }
+                if (!fallbackLayer && (lr.right - lr.left) == barWidth &&
+                    lr.left == bounds.left && std::abs(lr.top - bounds.top) <= h) {
+                    fallbackLayer = layer;
+                }
+            } else if (!hiddenLayer && (lr.right - lr.left) == barWidth && lr.left == bounds.left) {
+                hiddenLayer = layer;
             }
         }
         layer = FindWindowExW(nullptr, layer, L"SIBTranslucentLayer", nullptr);
@@ -471,6 +618,15 @@ Segment locate(HRGN region) {
             const bool hid = isStartAllBackHidden(tray, fallbackLayer);
             return {tray, fallbackLayer, int(p.x), int(p.y), w, h, sx, sy,
                     barWidth, GetDpiForWindow(tray), hid};
+        }
+    }
+    if (hiddenLayer) {
+        const int sx = bounds.left + r.left;
+        const int sy = bounds.top + r.top;
+        POINT p{sx, sy};
+        if (ScreenToClient(hiddenLayer, &p)) {
+            return {tray, hiddenLayer, int(p.x), int(p.y), w, h, sx, sy,
+                    barWidth, GetDpiForWindow(tray), true};
         }
     }
     return {};
@@ -488,7 +644,10 @@ cbuffer GlassSettings : register(b0) {
     float4 dome;         // bulgeX, ovalAspect, smoothK, clickWave
     float4 optics1;      // refractScale, dispScale, rimScale, blurLod
     float4 optics2;      // tint, cool, darkTint, sourceReady
-    float4 pointerLight; // cursorX, glowAmt, pad1, pad2
+    float4 pointerLight; // cursorX, glowAmt, pillH, barScale
+    float4 sdfBox;       // boxCenterX, boxCenterY, boxHalfX, boxHalfY
+    float4 sdfOval1;     // bx, cy, rxL, rxR
+    float4 sdfOval2;     // ry, sideSpan, kSmooth (<=0 disables), boxR
 };
 Texture2D<float4> scene : register(t0);
 SamplerState linearClamp : register(s0);
@@ -516,57 +675,14 @@ float sdEllipseApprox(float2 p, float2 r) {
     return k0 * (k0 - 1.0) / max(k1, 0.0001);
 }
 float liquidSdf(float2 p) {
-    float left = baseRect.x - morph.x;
-    float right = baseRect.z + morph.y;
-    float top = baseRect.y;
-    float bottom = baseRect.w;
-    float2 center = 0.5 * float2(left + right, top + bottom);
-    float2 halfSize = max(float2(2.0, 2.0), 0.5 * float2(right - left, bottom - top));
-    float pillH = max(4.0, bottom - top);
-    float r = min(radius, min(halfSize.x, halfSize.y));
-    float dRes = sdRoundBox(p - center, halfSize, r);
-
-    float bulgeH = morph.w;
-    if (bulgeH > 0.05) {
-        // Horizontal oval over inner icons; blends into a tangent end-cap circle
-        // of radius (pillH + bulgeH) / 2 near either edge so the outer corner stays flush.
-        float barScale = clamp(pillH / max(1.0, 56.0 * dpi), 0.50, 1.45);
-        float rEnd = 0.5 * (pillH + bulgeH);
-        float span = right - left;
-        if (span > 2.0 * rEnd + 8.0 * dpi * barScale) {
-            float mergeZone = max(48.0 * dpi * barScale, rEnd * 1.35);
-            float distL = max(0.0, dome.x - (left + rEnd));
-            float distR = max(0.0, (right - rEnd) - dome.x);
-            float mergeL = 1.0 - smoothstep(0.0, mergeZone, distL);
-            float mergeR = 1.0 - smoothstep(0.0, mergeZone, distR);
-            float endMerge = saturate(max(mergeL, mergeR));
-
-            float baseOffset = pillH * 0.40;
-            float ryMid = baseOffset + bulgeH;
-            float rxMid = ryMid * max(1.15, dome.y);
-            float cyMid = top + baseOffset;
-
-            float ryEnd = rEnd;
-            float cyEnd = bottom - rEnd;
-
-            float ry = lerp(ryMid, ryEnd, endMerge);
-            float cy = lerp(cyMid, cyEnd, endMerge);
-            float bx = clamp(dome.x, left + rEnd, right - rEnd);
-
-            float rxL = lerp(rxMid, rEnd, mergeL);
-            float rxR = lerp(rxMid, rEnd, mergeR);
-            rxL = min(rxL, max(rEnd * 0.65, bx - left));
-            rxR = min(rxR, max(rEnd * 0.65, right - bx));
-
-            float dx = p.x - bx;
-            float sideT = smoothstep(-10.0 * dpi * barScale, 10.0 * dpi * barScale, dx);
-            float rx = lerp(rxL, rxR, sideT);
-            float dOval = sdEllipseApprox(float2(dx, p.y - cy), float2(rx, ry));
-
-            float kSmooth = dome.z * smoothstep(0.0, 3.5 * dpi * barScale, bulgeH) * lerp(1.0, 0.72, endMerge);
-            float d = sminCubic(dRes, dOval, kSmooth);
-            dRes = max(d, p.y - bottom);
-        }
+    float dRes = sdRoundBox(p - sdfBox.xy, sdfBox.zw, sdfOval2.w);
+    if (sdfOval2.z > 0.0) {
+        float dx = p.x - sdfOval1.x;
+        float sideT = smoothstep(-sdfOval2.y, sdfOval2.y, dx);
+        float rx = lerp(sdfOval1.z, sdfOval1.w, sideT);
+        float dOval = sdEllipseApprox(float2(dx, p.y - sdfOval1.y), float2(rx, sdfOval2.x));
+        float d = sminCubic(dRes, dOval, sdfOval2.z);
+        dRes = max(d, p.y - baseRect.w);
     }
     return dRes;
 }
@@ -604,38 +720,39 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float coolAmt = optics2.y;
     float sourceReady = optics2.w;
 
-    float pillH = max(1.0, baseRect.w - baseRect.y);
-    float barScale = clamp(pillH / max(1.0, 56.0 * dpi), 0.50, 1.45);
+    float pillH = pointerLight.z;
+    float barScale = pointerLight.w;
 
-    // Drop shadow above the top edge (rendered on crestWnd)
-    if (sd >= 0.5) {
-        float4 outCol = float4(0.0, 0.0, 0.0, 0.0);
-        if (p.y < baseRect.y + 1.0) {
-            float shSd = liquidSdf(p - float2(0.0, 4.0 * dpi * barScale));
-            float shSpan = 14.0 * dpi * barScale;
-            if (shSd > 0.0 && shSd < shSpan) {
-                float t = 1.0 - (shSd / shSpan);
-                float shA = t * t * (darkTint ? 0.32 : 0.20) * smoothstep(baseRect.y + 1.0, baseRect.y - 2.0, p.y);
-                outCol = float4(0.0, 0.0, 0.0, shA);
-            }
-        }
-        return outCol;
+    // Shadow the same signed distance field as the rim. A short contact
+    // falloff follows the contour, with a softer penumbra near the moving dome.
+    // No hard cutoff at the horizontal join between the surface hosts.
+    float shadow = 0.0;
+    if (sd > -0.5) {
+        float unit = dpi * barScale;
+        float height = saturate(morph.w / max(1.0, 21.0 * unit));
+        float dx = (p.x - dome.x) / max(1.0, pillH * dome.y * 0.72);
+        float lift = height * exp2(-dx * dx);
+        float distancePx = max(0.0, sd);
+        float reach = min((10.5 + 3.0 * lift) * unit, max(1.0, baseRect.y - morph.w));
+        float soft = saturate(1.0 - distancePx / reach);
+        float contact = saturate(1.0 - distancePx / max(1.0, 3.2 * unit));
+        float topWeight = 1.0 - smoothstep(baseRect.y - unit, baseRect.y + 0.75 * pillH, p.y);
+        float alpha = (darkTint ? 0.16 : 0.105) * lerp(0.48, 1.0, topWeight);
+        shadow = alpha * (0.80 * soft * soft + 0.20 * contact * contact);
     }
+    if (sd >= 0.5) return float4(0.0, 0.0, 0.0, shadow);
 
     float cov = saturate(0.5 - sd);
 
-    float eps = 0.75;
+    float eps = 0.35;
     float2 grad = float2(
-        liquidSdf(p + float2(eps, 0.0)) - liquidSdf(p - float2(eps, 0.0)),
-        liquidSdf(p + float2(0.0, eps)) - liquidSdf(p - float2(0.0, eps))
+        liquidSdf(p + float2(eps, 0.0)) - sd,
+        liquidSdf(p + float2(0.0, eps)) - sd
     );
     float2 n = grad / max(length(grad), 0.0001);
 
-    float left = baseRect.x - morph.x;
-    float right = baseRect.z + morph.y;
     float top = baseRect.y;
-    float bottom = baseRect.w;
-    float2 pillCenter = 0.5 * float2(left + right, top + bottom);
+    float2 pillCenter = sdfBox.xy;
 
     float depth = -sd;
     float rimThick = min(14.5 * dpi * barScale, pillH * 0.42);
@@ -657,7 +774,15 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
 
     float mag = 0.036 * refractScale;
     float2 samplePos = p + rel * (-mag) - n * (bend * maxRefract) - deltaCur * (focus * 4.5 * dpi * barScale * refractScale + ripple);
-    float dShift = (edge > 0.04) ? (bend * dispDelta) : 0.0;
+    // Keep the original convex rim. Just inside it, pull the colors at
+    // the boundary toward the center. The displacement and its derivative
+    // vanish at the medial axis, where the distance normal reverses.
+    float u = saturate(2.0 * depth / pillH);
+    float shoulder = 4.0 * u * (1.0 - u);
+    shoulder *= shoulder;
+    float innerPull = shoulder * max(depth, 0.0) * min(0.90, 0.76 * refractScale);
+    samplePos += n * innerPull;
+    float dShift = (bend + 0.62 * shoulder) * dispDelta;
 
     float effLod = max(0.0, blurLod * (1.0 - 0.55 * bend));
     float3 rgb;
@@ -698,9 +823,9 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float shade = darkRim * (110.0 / 255.0) * rimScale;
     float3 baseGlass = saturate(rgb + gloss.xxx - float3(shade, shade, shade * 0.92));
 
-    // Fully opaque inside the capsule so the body/crest split at trayTop stays seamless.
+    // Premultiplied glass over a black shadow only on the uncovered fraction.
     float alpha = (sourceReady > 0.5) ? cov : (cov * 0.88);
-    return float4(baseGlass * alpha, alpha);
+    return float4(baseGlass * alpha, alpha + (1.0 - cov) * shadow);
 }
 )HLSL";
 
@@ -722,9 +847,12 @@ class Lens {
         float bulgeX, ovalAspect, smoothK, clickWave;
         float refractScale, dispScale, rimScale, blurLod;
         float tint, cool, darkTint, sourceReady;
-        float cursorX, glowAmt, pad1, pad2;
+        float cursorX, glowAmt, pillH, barScale;
+        float boxCx, boxCy, boxHx, boxHy;
+        float ovalBx, ovalCy, ovalRxL, ovalRxR;
+        float ovalRy, ovalSideSpan, ovalKSmooth, boxR;
     };
-    static_assert(sizeof(Params) == 112);
+    static_assert(sizeof(Params) == 160);
     ComPtr<ID3DBlob> vsBlob, psBlob;
     ComPtr<ID3D11VertexShader> vertex;
     ComPtr<ID3D11PixelShader> shader;
@@ -819,15 +947,64 @@ public:
     void render(ID3D11DeviceContext* dc, const Canvas& cv, const Segment& s, const Options& o,
                 const MorphParams& mp, float cursorCanvasX, float glowWeight,
                 bool darkTint, bool ready) {
+        auto smoothstepF = [](float e0, float e1, float x) {
+            const float t = std::clamp((x - e0) / std::max(1e-5f, e1 - e0), 0.f, 1.f);
+            return t * t * (3.f - 2.f * t);
+        };
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
+        const float radiusPx = std::min(o.radius * dpi, 0.5f * float(s.h));
+        const float bx0 = float(cv.padL), by0 = float(cv.padT);
+        const float bx1 = float(cv.padL + s.w), by1 = float(cv.padT + s.h);
+        const float left = bx0 - mp.expandL;
+        const float right = bx1 + mp.expandR;
+        const float top = by0, bottom = by1;
+        const float boxCx = 0.5f * (left + right);
+        const float boxCy = 0.5f * (top + bottom);
+        const float boxHx = std::max(2.f, 0.5f * (right - left));
+        const float boxHy = std::max(2.f, 0.5f * (bottom - top));
+        const float pillH = std::max(4.f, bottom - top);
+        const float boxR = std::min(radiusPx, std::min(boxHx, boxHy));
+        const float barScale = std::clamp(pillH / std::max(1.f, 56.f * dpi), 0.50f, 1.45f);
+
+        // Precompute frame-invariant hover dome geometry once on CPU instead of per pixel.
+        float ovalBx = 0.f, ovalCy = 0.f, ovalRxL = 1.f, ovalRxR = 1.f;
+        float ovalRy = 1.f, ovalSideSpan = 10.f * dpi * barScale, ovalKSmooth = -1.f;
+        if (mp.bulgeH > 0.05f) {
+            const float rEnd = 0.5f * (pillH + mp.bulgeH);
+            const float span = right - left;
+            if (span > 2.f * rEnd + 8.f * dpi * barScale) {
+                const float mergeZone = std::max(48.f * dpi * barScale, rEnd * 1.35f);
+                const float distL = std::max(0.f, mp.bulgeX - (left + rEnd));
+                const float distR = std::max(0.f, (right - rEnd) - mp.bulgeX);
+                const float mergeL = 1.f - smoothstepF(0.f, mergeZone, distL);
+                const float mergeR = 1.f - smoothstepF(0.f, mergeZone, distR);
+                const float endMerge = std::clamp(std::max(mergeL, mergeR), 0.f, 1.f);
+                const float baseOffset = pillH * 0.40f;
+                const float ryMid = baseOffset + mp.bulgeH;
+                const float rxMid = ryMid * std::max(1.15f, mp.ovalAspect);
+                const float cyMid = top + baseOffset;
+                const float cyEnd = bottom - rEnd;
+                ovalRy = std::lerp(ryMid, rEnd, endMerge);
+                ovalCy = std::lerp(cyMid, cyEnd, endMerge);
+                ovalBx = std::clamp(mp.bulgeX, left + rEnd, right - rEnd);
+                ovalRxL = std::min(std::lerp(rxMid, rEnd, mergeL), std::max(rEnd * 0.65f, ovalBx - left));
+                ovalRxR = std::min(std::lerp(rxMid, rEnd, mergeR), std::max(rEnd * 0.65f, right - ovalBx));
+                ovalKSmooth = std::max(0.0001f, mp.smoothK * smoothstepF(0.f, 3.5f * dpi * barScale, mp.bulgeH) *
+                                                std::lerp(1.f, 0.72f, endMerge));
+            }
+        }
+
         Params p{
-            float(cv.w), float(cv.h), dpi, std::min(o.radius * dpi, 0.5f * float(s.h)),
-            float(cv.padL), float(cv.padT), float(cv.padL + s.w), float(cv.padT + s.h),
+            float(cv.w), float(cv.h), dpi, radiusPx,
+            bx0, by0, bx1, by1,
             mp.expandL, mp.expandR, 0.f, mp.bulgeH,
             mp.bulgeX, mp.ovalAspect, mp.smoothK, mp.clickWave,
             o.refract * 0.01f, o.dispersion * 0.01f, o.rim * 0.01f, o.blur * 0.085f,
             o.tint * 0.01f, o.cool * 0.01f, darkTint ? 1.f : 0.f, (ready && view) ? 1.f : 0.f,
-            cursorCanvasX, glowWeight, 0.f, 0.f
+            cursorCanvasX, glowWeight, pillH, barScale,
+            boxCx, boxCy, boxHx, boxHy,
+            ovalBx, ovalCy, ovalRxL, ovalRxR,
+            ovalRy, ovalSideSpan, ovalKSmooth, boxR
         };
         dc->UpdateSubresource(constants.Get(), 0, nullptr, &p, 0, 0);
         D3D11_VIEWPORT vp{0, 0, p.w, p.h, 0, 1};
@@ -901,6 +1078,14 @@ public:
         capX = capY = capW = capH = 0;
         uploadedCv = {}; uploadedValid = false;
         lastHash = 0; hasLiveFrame = false; lastCapture = 0;
+    }
+
+    void invalidate() {
+        uploadedCv = {};
+        uploadedValid = false;
+        lastHash = 0;
+        hasLiveFrame = false;
+        lastCapture = 0;
     }
 
     bool canServe(const Canvas& cv) const {
@@ -1286,6 +1471,7 @@ class Wallpaper {
     int capW = 0, capH = 0;
     uint64_t lastLiveHash = 0;
     Canvas lastLiveCv{};
+    Canvas dataCv{};
     EngineWindow cachedEngine{};
     RECT cachedMonRc{};
     ULONGLONG lastEngineScan = 0;
@@ -1379,11 +1565,14 @@ class Wallpaper {
         }
         if (lumN > 0) avgLum = float(lumSum / double(lumN));
         const bool ok = SUCCEEDED(lens.feed(dev, dc, data.get(), cv.w, cv.h));
-        data.reset();
         if (ok) {
+            dataCv = cv;
             lastLiveHash = hash;
             lastLiveCv = cv;
             uploaded = true;
+        } else {
+            data.reset();
+            dataCv = {};
         }
         return ok;
     }
@@ -1452,6 +1641,7 @@ public:
         freeCap();
         still.Reset();
         data.reset();
+        dataCv = {};
         fromEngine = false;
         ready = false;
         poll = 0;
@@ -1555,15 +1745,27 @@ public:
         const bool was = ready;
         ready = valid && SUCCEEDED(read(file, cv, monRc, video)) &&
                 SUCCEEDED(lens.feed(dev, dc, data.get(), cv.w, cv.h));
-        data.reset();
+        if (ready) {
+            dataCv = cv;
+        } else {
+            data.reset();
+            dataCv = {};
+        }
         if (valid && !ready) poll = now + 15000;
         return was || ready;
     }
+    bool hasCached(const Canvas& cv) const {
+        return ready && data && dataCv == cv;
+    }
+    bool uploadCached(Lens& lens, ID3D11Device* dev, ID3D11DeviceContext* dc, const Canvas& cv) {
+        if (!hasCached(cv)) return false;
+        return SUCCEEDED(lens.feed(dev, dc, data.get(), cv.w, cv.h));
+    }
 };
 
-// Split-surface compositor: draws the main bar onto SIBTranslucentLayer so
-// StartAllBack auto-hide works natively. The shadow and hover crest share a
-// click-through surface behind Shell_TrayWnd for the entire visible interval.
+// Both hosts sample the same composition surface. Only a fixed, inset part
+// of the resting pill uses the native blurred window. Its exact complement
+// belongs to the transparent popup, including all moving edges and shadow.
 // A region is local to its HWND. Keep all comparisons in screen coordinates.
 bool traySegment(HWND tray, RECT& box) {
     RECT bounds{};
@@ -1633,7 +1835,7 @@ void orderButtons(HWND tray, HWND start, HWND popup) {
 struct LayerFrame {
     Segment segment{};
     Canvas canvas{};
-    int left{}, right{}, diameter{}, capL{}, capR{};
+    int diameter{};
     bool show{};
     bool operator==(const LayerFrame&) const = default;
 };
@@ -1651,6 +1853,8 @@ class DockLayer {
 
     HWND host{}, tray{}, start{}, crest{};
     bool busy = false;
+    ULONGLONG lastAligned = 0;
+    ULONGLONG lastStackCheck = 0;
     HRGN original{}, applied{};
     RECT originalBox{};
     LayerFrame last{};
@@ -1689,9 +1893,10 @@ class DockLayer {
         HRGN live = CreateRectRgn(0, 0, 0, 0);
         if (!live || readDockRegion(host, live) < SIMPLEREGION) { drop(live); return; }
         const bool ours = applied && EqualRgn(live, applied);
-        if (ours && f.left == last.left && f.right == last.right &&
-            f.diameter == last.diameter && f.capL == last.capL && f.capR == last.capR &&
-            s.y == last.segment.y && s.h == last.segment.h &&
+        const auto& cv = f.canvas;
+        const bool sameRgnGeom = cv.w == last.canvas.w && cv.h == last.canvas.h &&
+                                 cv.padL == last.canvas.padL && cv.padT == last.canvas.padT;
+        if (ours && f.diameter == last.diameter && sameRgnGeom &&
             EqualRect(&originalBox, &liveBox)) {
             drop(live);
             return;
@@ -1714,29 +1919,31 @@ class DockLayer {
             return;
         }
         drop(live);
-        const int bottom = s.y + s.h;
-        HRGN clipped = CreateRoundRectRgn(f.left, s.y, f.right + 1, bottom + 1,
-                                          f.diameter, f.diameter);
+        // The shader only ever expands the resting pill. Inset the native
+        // blur enough to stay inside even at half-pixel anti-aliased corners.
+        // Use one region for both windows so no approximated cap can project
+        // through transparent pixels when the cursor approaches an end.
+        if (!crest || cv.w < s.w || cv.h < s.h) return;
+        constexpr int inset = 2;
+        const int diameter = std::max(2, f.diameter - 2 * inset);
+        HRGN clipped = CreateRoundRectRgn(s.x + inset, s.y + inset,
+            s.x + s.w - inset + 1, s.y + s.h - inset + 1, diameter, diameter);
         if (!clipped) return;
-        auto combine = [&](HRGN piece, int op) {
-            if (!piece) return false;
-            const bool ok = CombineRgn(clipped, clipped, piece, op) != ERROR;
-            DeleteObject(piece);
-            return ok;
-        };
-        if ((f.capL && !combine(CreateEllipticRgn(f.left, s.y - f.capL,
-                f.left + s.h + f.capL + 1, bottom + 1), RGN_OR)) ||
-            (f.capR && !combine(CreateEllipticRgn(f.right - s.h - f.capR, s.y - f.capR,
-                f.right + 1, bottom + 1), RGN_OR)) ||
-            ((f.capL || f.capR) && !combine(CreateRectRgn(f.left, s.y, f.right, bottom), RGN_AND))) {
-            drop(clipped);
+        HRGN copy = clone(clipped);
+        HRGN outside = CreateRectRgn(0, 0, cv.w, cv.h);
+        const int dx = cv.padL - s.x, dy = cv.padT - s.y;
+        if (!copy || !outside || OffsetRgn(copy, dx, dy) == ERROR ||
+            CombineRgn(outside, outside, copy, RGN_DIFF) == ERROR ||
+            OffsetRgn(copy, -dx, -dy) == ERROR) {
+            drop(outside); drop(copy); drop(clipped);
             return;
         }
-        HRGN copy = clone(clipped);
-        if (!copy) { drop(clipped); return; }
-        if (!ours && original && EqualRgn(original, clipped)) {
-            drop(clipped);
-        } else if (!apply(clipped)) {
+        // After a successful SetWindowRgn the HWND owns the region.
+        if (!SetWindowRgn(crest, outside, FALSE)) {
+            drop(outside); drop(copy); drop(clipped);
+            return;
+        }
+        if (!apply(clipped)) {
             drop(copy);
             return;
         }
@@ -1761,11 +1968,17 @@ class DockLayer {
                 guardBelow(reinterpret_cast<WINDOWPOS*>(lp), popup);
         }
         if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW) {
-            self.positionChanged();
-            wakeWorker();
+            if (!self.busy) {
+                self.positionChanged();
+                wakeWorker();
+            }
         } else if (msg == WM_SETCURSOR || msg == WM_MOUSEMOVE) {
-            self.checkStack();
-            wakeWorker();
+            const auto now = GetTickCount64();
+            if (now - self.lastStackCheck >= 120) {
+                self.lastStackCheck = now;
+                self.checkStack();
+            }
+            wakeWorkerIfSleeping();
         }
         return result;
     }
@@ -1835,9 +2048,96 @@ class DockLayer {
         }
     }
 
+    BYTE readHostAlpha() const {
+        BYTE a = 255;
+        DWORD fl = 0;
+        if (host && GetLayeredWindowAttributes(host, nullptr, &a, &fl) && (fl & LWA_ALPHA)) return a;
+        return 255;
+    }
+
+    void syncCrestAlpha(BYTE want) {
+        if (!crest) return;
+        if (want != g_crestAlpha.load(std::memory_order_acquire)) {
+            if (SetLayeredWindowAttributes_Orig) SetLayeredWindowAttributes_Orig(crest, 0, want, LWA_ALPHA);
+            else SetLayeredWindowAttributes(crest, 0, want, LWA_ALPHA);
+            g_crestAlpha.store(want, std::memory_order_release);
+        }
+    }
+
+    // Dynamic shyness cloaks Shell_TrayWnd and fades SIBTranslucentLayer's
+    // LWA_ALPHA from 255 -> 0 over ~90 ms. Keep crest visible while the fade
+    // runs so the 2 px rim fades out with the body, then hide immediately at 0.
+    bool shouldHideCrest(BYTE hostA) const {
+        if (!tray || !host || !IsWindowVisible(tray) || !IsWindowVisible(host) || hostA == 0)
+            return true;
+        const int edgeStrip = std::clamp(int(std::ceil(2.f * (GetDpiForWindow(tray) / 96.f))), 2, 6);
+        const int bottom = monitorBottom(tray);
+        RECT bar{};
+        if (GetWindowRect(tray, &bar) && bar.top >= bottom - edgeStrip) return true;
+        if (GetWindowRect(host, &bar) && bar.top >= bottom - edgeStrip) return true;
+        DWORD layerCloaked = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(host, DWMWA_CLOAKED, &layerCloaked, sizeof(layerCloaked))) &&
+            layerCloaked != 0) return true;
+        DWORD trayCloaked = 0;
+        if (SUCCEEDED(DwmGetWindowAttribute(tray, DWMWA_CLOAKED, &trayCloaked, sizeof(trayCloaked))) &&
+            trayCloaked != 0) {
+            const ULONGLONG since = g_cloakSince.load(std::memory_order_acquire);
+            const ULONGLONG elapsed = since ? (GetTickCount64() - since) : 9999;
+            if (hostA < 255 && elapsed < 450) return false;
+            if (hostA == 255 && elapsed < 55) return false;
+            return true;
+        }
+        return false;
+    }
+
+    // Synchronous slide and alpha tracking on Explorer's UI thread.
+    void syncCrestOnMove() {
+        if (!crest || !host || !tray) return;
+        const BYTE hostA = readHostAlpha();
+        if (shouldHideCrest(hostA)) {
+            if (IsWindowVisible(crest)) ShowWindow(crest, SW_HIDE);
+            lastAligned = 0;
+            return;
+        }
+        syncCrestAlpha(hostA);
+        if (!applied || last.segment.host != host || last.segment.tray != tray ||
+            last.canvas.w < 16 || last.canvas.h < 16 || last.canvas.padT <= 0) return;
+
+        POINT origin{last.segment.x, last.segment.y};
+        if (!ClientToScreen(host, &origin)) return;
+        const int cx = origin.x - last.canvas.padL;
+        const int cy = origin.y - last.canvas.padT;
+
+        if (IsWindowVisible(crest)) {
+            RECT cr{};
+            if (!GetWindowRect(crest, &cr) || cr.left != cx || cr.top != cy) {
+                SetWindowPos(crest, tray, cx, cy, 0, 0,
+                             SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+            return;
+        }
+
+        AcquireSRWLockShared(&lock);
+        const bool allowShow = latest.show && latest.segment.host == host;
+        ReleaseSRWLockShared(&lock);
+        if (!allowShow) return;
+        RECT layerRect{}, trayRect{}, box{};
+        if (!GetWindowRect(host, &layerRect) || !GetWindowRect(tray, &trayRect) ||
+            !EqualRect(&layerRect, &trayRect)) return;
+        if (traySegment(tray, box) &&
+            box.left == origin.x && box.top == origin.y &&
+            (box.right - box.left) == last.segment.w &&
+            (box.bottom - box.top) == last.segment.h) {
+            lastAligned = GetTickCount64();
+            SetWindowPos(crest, tray, cx, cy, last.canvas.w, last.canvas.h,
+                         SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        }
+    }
+
     void positionChanged() {
         if (busy || !host || !tray) return;
         busy = true;
+        syncCrestOnMove();
         order();
         busy = false;
         post(host);  // re-check geometry only after the native position messages finish
@@ -1854,23 +2154,35 @@ class DockLayer {
         const auto& cv = f.canvas;
         RECT box{}, layerRect{}, trayRect{};
         POINT origin{s.x, s.y};
-        const bool match = s.host == host && s.tray == tray &&
-            traySegment(tray, box) && box.left == s.screenX && box.top == s.screenY &&
-            box.right == s.screenX + s.w && box.bottom == s.screenY + s.h &&
+        const bool aligned = s.host == host && s.tray == tray &&
             GetWindowRect(host, &layerRect) && GetWindowRect(tray, &trayRect) &&
-            EqualRect(&layerRect, &trayRect) && ClientToScreen(host, &origin) &&
-            origin.x == box.left && origin.y == box.top;
+            EqualRect(&layerRect, &trayRect) && ClientToScreen(host, &origin);
+        const bool haveBox = aligned && traySegment(tray, box);
+        const bool match = haveBox && box.left == origin.x && box.top == origin.y &&
+            (box.right - box.left) == s.w && (box.bottom - box.top) == s.h;
+        const BYTE hostA = readHostAlpha();
+        const bool visible = crest && f.show && cv.padT > 0 && aligned && !shouldHideCrest(hostA);
+        // One unavailable region needn't blink an already aligned crest.
+        // Never move or reveal a window using unverified geometry.
+        const auto now = GetTickCount64();
         if (match) syncLayerRgn(f);
-        if (crest && match && f.show && cv.padT > 0 && !s.hidden &&
-            IsWindowVisible(tray) && IsWindowVisible(host) && !isStartAllBackHidden(tray, host)) {
+        const bool hold = visible && !haveBox && lastAligned && now - lastAligned <= 45 &&
+                          last.segment.host == s.host && last.segment.w == s.w &&
+                          last.segment.h == s.h && IsWindowVisible(crest);
+        if (match && visible) {
+            syncCrestAlpha(hostA);
+            lastAligned = now;
+            const int cx = origin.x - cv.padL;
+            const int cy = origin.y - cv.padT;
             RECT r{};
             if (!IsWindowVisible(crest) || !GetWindowRect(crest, &r) ||
-                r.left != cv.screenX || r.top != cv.screenY ||
-                r.right - r.left != cv.w || r.bottom - r.top != cv.padT) {
-                SetWindowPos(crest, tray, cv.screenX, cv.screenY, cv.w, cv.padT,
+                r.left != cx || r.top != cy ||
+                r.right - r.left != cv.w || r.bottom - r.top != cv.h) {
+                SetWindowPos(crest, tray, cx, cy, cv.w, cv.h,
                              SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
             }
-        } else if (crest && IsWindowVisible(crest)) {
+        } else if (!hold && crest && IsWindowVisible(crest)) {
+            lastAligned = 0;
             ShowWindow(crest, SW_HIDE);
         }
         order();
@@ -1879,6 +2191,13 @@ class DockLayer {
 
     void shutdown(bool restore) {
         busy = true;
+        g_hookHost.store(nullptr, std::memory_order_release);
+        g_activeLayer.store(nullptr, std::memory_order_release);
+        g_hookCrest.store(nullptr, std::memory_order_release);
+        g_hookTray.store(nullptr, std::memory_order_release);
+        g_cloakSince.store(0, std::memory_order_release);
+        g_hostAlpha.store(255, std::memory_order_release);
+        g_crestAlpha.store(255, std::memory_order_release);
         if (start) RemoveWindowSubclass(start, watch, UINT_PTR(this));
         if (tray) RemoveWindowSubclass(tray, watch, UINT_PTR(this));
         if (crest) DestroyWindow(crest);
@@ -1905,16 +2224,23 @@ class DockLayer {
             if (!owned(bar) || GetWindowThreadProcessId(bar, nullptr) != GetCurrentThreadId()) return 0;
             self.host = w;
             self.tray = bar;
+            const BYTE initA = self.readHostAlpha();
             // WS_EX_LAYERED + TRANSPARENT keeps even the idle shadow out of
             // input hit testing across application threads.
             self.crest = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED |
                 WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC", L"",
                 WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-            if (!self.crest || !SetLayeredWindowAttributes(self.crest, 0, 255, LWA_ALPHA) ||
+            if (!self.crest || !SetLayeredWindowAttributes(self.crest, 0, initA, LWA_ALPHA) ||
                 !SetWindowSubclass(bar, watch, UINT_PTR(&self), data)) {
                 self.shutdown(false);
                 return 0;
             }
+            g_hostAlpha.store(initA, std::memory_order_release);
+            g_crestAlpha.store(initA, std::memory_order_release);
+            g_hookTray.store(self.tray, std::memory_order_release);
+            g_hookCrest.store(self.crest, std::memory_order_release);
+            g_activeLayer.store(&self, std::memory_order_release);
+            g_hookHost.store(self.host, std::memory_order_release);
             self.positionChanged();
             return LRESULT(self.crest);
         }
@@ -1927,16 +2253,39 @@ class DockLayer {
             guardBelow(reinterpret_cast<WINDOWPOS*>(lp), floor);
         }
         if (msg == WM_WINDOWPOSCHANGED || msg == WM_SHOWWINDOW || msg == WM_STYLECHANGED) {
-            self.positionChanged();
-            wakeWorker();
+            if (!self.busy) {
+                self.positionChanged();
+                wakeWorker();
+            }
         } else if (msg == WM_SETCURSOR || msg == WM_MOUSEMOVE) {
-            self.checkStack();
-            wakeWorker();
+            const auto now = GetTickCount64();
+            if (now - self.lastStackCheck >= 120) {
+                self.lastStackCheck = now;
+                self.checkStack();
+            }
+            wakeWorkerIfSleeping();
         }
         return result;
     }
 
 public:
+    void onHostAlphaChanged(BYTE alpha) {
+        if (busy || !crest || !host || !tray) return;
+        if (alpha == 0) {
+            if (IsWindowVisible(crest)) {
+                busy = true;
+                ShowWindow(crest, SW_HIDE);
+                lastAligned = 0;
+                busy = false;
+            }
+            return;
+        }
+        if (IsWindowVisible(crest)) return;
+        busy = true;
+        syncCrestOnMove();
+        order();
+        busy = false;
+    }
     HWND attach(HWND w) {
         if (!owned(w) || !WindhawkUtils::SetWindowSubclassFromAnyThread(w, proc, DWORD_PTR(this)))
             return nullptr;
@@ -1961,6 +2310,1778 @@ public:
     }
 };
 
+BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF crKey, BYTE bAlpha, DWORD dwFlags) {
+    const BOOL ok = SetLayeredWindowAttributes_Orig(hwnd, crKey, bAlpha, dwFlags);
+    if (ok && (dwFlags & LWA_ALPHA) && hwnd) {
+        if (hwnd == g_hookHost.load(std::memory_order_relaxed)) {
+            const BYTE prev = g_hostAlpha.exchange(bAlpha, std::memory_order_acq_rel);
+            HWND crest = g_hookCrest.load(std::memory_order_acquire);
+            if (crest && IsWindow(crest)) {
+                SetLayeredWindowAttributes_Orig(crest, 0, bAlpha, LWA_ALPHA);
+                g_crestAlpha.store(bAlpha, std::memory_order_release);
+                if (GetWindowThreadProcessId(crest, nullptr) == GetCurrentThreadId()) {
+                    if (DockLayer* dl = g_activeLayer.load(std::memory_order_acquire)) {
+                        dl->onHostAlphaChanged(bAlpha);
+                    }
+                } else if (bAlpha == 0) {
+                    if (IsWindowVisible(crest)) ShowWindowAsync(crest, SW_HIDE);
+                    PostMessageW(hwnd, layerUpdate, 0, 0);
+                } else if (prev == 0 || !IsWindowVisible(crest)) {
+                    PostMessageW(hwnd, layerUpdate, 0, 0);
+                }
+            }
+            if ((prev == 0) != (bAlpha == 0) || (prev == 255 && bAlpha < 255) || (prev < 255 && bAlpha == 255)) {
+                wakeWorker();
+            }
+        } else {
+            for (int k = 0; k < kMaxMenuSlots; ++k) {
+                if (hwnd == g_menuHwndFast[k].load(std::memory_order_relaxed)) {
+                    HWND gh = g_menuGlassFast[k].load(std::memory_order_acquire);
+                    if (gh && IsWindow(gh)) {
+                        SetLayeredWindowAttributes_Orig(gh, 0, bAlpha, LWA_ALPHA);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    return ok;
+}
+
+HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute);
+BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, WinCompAttrData* data);
+
+// Full-surface DSLR convex optical liquid glass shader for StartAllBack Jump
+// Lists (SIBJumpView), Start Menu (DV2ControlHost), and context menus (#32768).
+// Bends rays continuously across the entire glass interior like a thick convex
+// camera lens, pairing dock-style innerPull shoulder folds and lateral RGB
+// dispersion with a crisp specular rim and zero muddy drop shadow.
+constexpr char menuOptics[] = R"HLSL(
+cbuffer MenuSettings : register(b0) {
+    float2 canvasSize; float dpi; float radius;
+    float4 boxRect;     // left, top, right, bottom of menu inside padded canvas
+    float4 optics1;     // refractScale, dispScale, rimScale, blurLod
+    float4 optics2;     // tint, labelsReady, darkTint, sourceReady
+    float4 pointer;     // cursorX, cursorY, glowAmt, pad0
+    float4 inputInfo;   // inputW, inputH, offsetX, offsetY
+};
+Texture2D<float4> scene : register(t0);
+Texture2D<float> labelMask : register(t1);
+SamplerState linearClamp : register(s0);
+
+float4 vs(uint n : SV_VertexID) : SV_Position {
+    float2 uv = float2((n << 1) & 2, n & 2);
+    return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+float sdRoundBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+float3 sampleScene(float2 pxPos, float lod) {
+    return scene.SampleLevel(linearClamp, (pxPos + inputInfo.zw) / inputInfo.xy, lod).rgb;
+}
+float3 sampleCrystalRGB(float2 pxPos, float2 dir, float dShift, float lod, float blurAmt) {
+    float3 rgb;
+    if (dShift > 0.05) {
+        rgb.r = sampleScene(pxPos - dir * dShift, lod).r;
+        rgb.g = sampleScene(pxPos, lod).g;
+        rgb.b = sampleScene(pxPos + dir * dShift, lod).b;
+    } else {
+        rgb = sampleScene(pxPos, lod);
+    }
+    if (blurAmt < 0.65) {
+        float3 soft = sampleScene(pxPos + float2(1.2, 1.2) * dpi, lod);
+        rgb = lerp(rgb, soft, 0.14);
+    }
+    return rgb;
+}
+float4 ps(float4 pos : SV_Position) : SV_Target {
+    float2 p = pos.xy;
+    float2 center = 0.5 * (boxRect.xy + boxRect.zw);
+    float2 halfSize = max(float2(4.0, 4.0), 0.5 * (boxRect.zw - boxRect.xy));
+    float r = min(radius, min(halfSize.x, halfSize.y));
+    float2 rel = p - center;
+    float sd = sdRoundBox(rel, halfSize, r);
+
+    if (sd >= 0.5) return float4(0.0, 0.0, 0.0, 0.0);
+
+    bool darkTint = (optics2.z > 0.5);
+    float refractScale = optics1.x;
+    float dispScale = optics1.y;
+    float rimScale = optics1.z;
+    float blurLod = optics1.w;
+    float tintAmt = optics2.x;
+    bool labelsReady = optics2.y > 0.5;
+    float sourceReady = optics2.w;
+
+    float cov = saturate(0.5 - sd);
+
+    // Two-sided analytic C-infinity outward field: subtracts opposite wall
+    // potentials so it passes smoothly through zero at both centerlines (zero
+    // center pinch, zero 45-degree seam, zero corner flat-spot) while matching
+    // the exact rounded-corner arc at the boundary.
+    float minHalf = min(halfSize.x, halfSize.y);
+    float depth = max(0.0, -sd);
+    float2 dPos = max(halfSize - rel, 0.25);
+    float2 dNeg = max(halfSize + rel, 0.25);
+    float2 pPos = minHalf / dPos; pPos *= pPos; pPos *= pPos;
+    float2 pNeg = minHalf / dNeg; pNeg *= pNeg; pNeg *= pNeg;
+    float2 rawField = pPos - pNeg;
+    float fieldLen = length(rawField);
+    float2 nSmooth = (fieldLen > 1e-6) ? (rawField / fieldLen) : float2(0.0, 0.0);
+    float centerFade = fieldLen / sqrt(fieldLen * fieldLen + 1.25);
+    float2 qC = abs(rel) - halfSize + r;
+    float2 outC = max(qC, 0.0);
+    float cLen = length(outC);
+    float2 nCorner = (cLen > 0.001) ? (sign(rel) * (outC / cLen)) : nSmooth;
+    float cornerW = smoothstep(0.0, max(1.0, r * 0.65), cLen);
+    float2 n = (fieldLen > 1e-6 || cLen > 0.001) ? normalize(lerp(nSmooth, nCorner, cornerW)) : float2(0.0, -1.0);
+
+    // Exact dock glass optics paired with stronger inside-out liquid bending:
+    // centerBow + innerPull bend smoothly outward across the whole interior
+    // without opposing cancellation, folding crisply into the outer convex bevel.
+    float rimThick = min(22.0 * dpi, minHalf * 0.44);
+    float edge = saturate(1.0 - depth / max(1.0, rimThick));
+    float bend = edge * edge * sqrt(edge);
+    float maxRefract = min(25.0 * dpi, minHalf * 0.56) * refractScale;
+    float dispDelta = 2.6 * dpi * refractScale * dispScale;
+
+    float2 uVec = rel / halfSize;
+    float r2 = dot(uVec, uVec);
+    float u = saturate(depth / max(1.0, minHalf));
+    float shoulder = 4.0 * u * (1.0 - u);
+    shoulder = shoulder * sqrt(shoulder);
+    float maxPull = min(46.0 * dpi, minHalf * 0.68);
+    float innerPull = shoulder * centerFade * min(depth * 0.96, maxPull) * refractScale;
+    float2 centerBow = uVec * (1.0 - saturate(r2 * 0.55)) * (min(22.0 * dpi, minHalf * 0.20) * refractScale);
+
+    float2 deltaCur = (p - pointer.xy) / max(52.0 * dpi, 1.0);
+    float focus = pointer.z * exp2(-dot(deltaCur, deltaCur) * 0.65);
+
+    float2 samplePos = p + centerBow + n * innerPull - n * (bend * maxRefract)
+                       - deltaCur * (focus * 5.0 * dpi * refractScale);
+
+    float2 prismDir = normalize(n * (bend + 0.25 * shoulder * centerFade + 0.10) + uVec * 0.35 + float2(1e-5, 0.0));
+    float dShift = (bend + 0.88 * shoulder * centerFade + 0.22 * saturate(r2)) * dispDelta;
+    float effLod = max(0.0, blurLod * (1.0 - 0.55 * bend));
+
+    float3 rgb;
+    if (sourceReady > 0.5) {
+        rgb = sampleCrystalRGB(samplePos, prismDir, dShift, effLod, blurLod);
+        float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+        rgb = saturate(lerp(luma.xxx, rgb, 1.18 + 0.08 * bend));
+    } else {
+        rgb = darkTint ? float3(0.09, 0.09, 0.09) : float3(0.88, 0.88, 0.88);
+    }
+
+    // Preserve the lens and its prism, independently of the dock's Cool tint.
+    float keep = darkTint ? lerp(0.92, 0.56, tintAmt) : lerp(0.96, 0.72, tintAmt);
+    rgb = rgb * keep + (darkTint ? 10.0 : 15.0) / 255.0;
+
+    float dotTL = max(0.0, dot(n, float2(-0.64, -0.77)));
+    float dotBR = max(0.0, dot(n, float2( 0.64,  0.77)));
+    float rimWidth = 1.65 * dpi;
+    float rimBand = saturate(1.0 - depth / max(1.0, rimWidth));
+    float fresnel = (edge * edge * edge) * 0.075;
+    float dotTL2 = dotTL * dotTL;
+    float specTL = (dotTL2 * dotTL2) * rimBand * 0.58;
+    float specBR = (dotBR * dotBR * dotBR) * rimBand * 0.26;
+
+    // Minimal glass-edge thickness shade matching the clean no-shadow silhouette.
+    float tirBand = saturate(1.0 - abs(depth - 2.2 * dpi) / max(1.0 * dpi, 1.8 * dpi));
+    float darkRim = saturate(1.0 - depth / max(1.0 * dpi, 1.3 * dpi)) * max(0.0, n.y * 0.85) * 0.035
+                  + tirBand * (darkTint ? 0.024 : 0.016);
+
+    float ptrGlow = focus * (0.065 + 0.36 * rimBand + 0.08 * bend);
+    float gloss = (specTL + specBR + fresnel + ptrGlow) * rimScale;
+    float shade = darkRim * (90.0 / 255.0) * rimScale;
+    float3 baseGlass = saturate(rgb + gloss.xxx - shade.xxx);
+
+    // Sample in menu coordinates, never through the refracted UVs. Luminance
+    // alone would dim bright wallpaper over the entire menu.
+    if (labelsReady && sourceReady > 0.5) {
+        float coverage = labelMask.Load(int3(int2(p - boxRect.xy), 0));
+        float bgLuma = dot(baseGlass, float3(0.2126, 0.7152, 0.0722));
+        float contrast = smoothstep(0.42, 0.85, bgLuma);
+        baseGlass *= 1.0 - 0.78 * contrast * coverage;
+    }
+
+    float alpha = (sourceReady > 0.5) ? cov : (cov * 0.88);
+    return float4(baseGlass * alpha, alpha);
+}
+)HLSL";
+
+// Build an R8 mask from a read-only copy of the native client surface.
+// Bright backdrop pixels are never candidates. A flattened or empty client
+// produces no mask, so the lens always fails open to clear glass.
+bool makeMenuLabelMask(const RGBQUAD* src, int sw, int sh, int x0, int y0,
+                       BYTE* mask, int w, int h, UINT dpi, bool jumpList) {
+    if (!src || !mask || w < 32 || h < 32 || w > 4096 || h > 2160 || w * h > 2097152 ||
+        sw < 1 || sh < 1 || x0 < 0 || y0 < 0 || sw > w - x0 || sh > h - y0) return false;
+    const auto dip = [dpi](int n) { return MulDiv(n, int(std::clamp(dpi, 96u, 384u)), 96); };
+    const int radius = dip(2), offset = dip(1);
+    const int edge = dip(4), maxStroke = dip(11), maxGap = dip(6);
+    const int minWord = dip(10);
+    const int count = w * h;
+    memset(mask, 0, count);
+    int clear = 0, strokes = 0;
+    for (int y = 0; y < sh; ++y) {
+        const RGBQUAD* line = src + y * sw;
+        BYTE* dst = mask + (y + y0) * w + x0;
+        if (y + y0 < edge || y + y0 >= h - edge) continue;
+        for (int x = 0; x < sw; ++x) {
+            const auto& p = line[x];
+            const int a = p.rgbReserved;
+            const int hi = std::max({p.rgbRed, p.rgbGreen, p.rgbBlue});
+            if (hi > a + 4) continue;
+            clear += a < 64;
+            if (x + x0 < edge || x + x0 >= w - edge) continue;
+            const int lo = std::min({p.rgbRed, p.rgbGreen, p.rgbBlue});
+            if (lo >= 48 && lo * 4 >= a * 3 && hi - lo <= 38) dst[x] = BYTE(lo);
+        }
+
+        // Suppress separators, solid fills, isolated symbols and the jump
+        // list's icon gutter. Headings start to the left of that gutter.
+        int first = -1, last = 0, runs = 0;
+        auto finishWord = [&] {
+            if (first < 0) return;
+            const bool icon = jumpList && first + x0 >= dip(12) && first + x0 < dip(25);
+            if (icon || runs < 2 || last - first < minWord) {
+                memset(dst + first, 0, last - first);
+            } else {
+                strokes += runs;
+            }
+            first = -1;
+            runs = 0;
+        };
+        for (int x = 0; x < sw;) {
+            if (!dst[x]) { ++x; continue; }
+            const int start = x;
+            while (x < sw && dst[x]) ++x;
+            if (x - start > maxStroke) {
+                memset(dst + start, 0, x - start);
+                continue;
+            }
+            if (first >= 0 && start - last > maxGap) finishWord();
+            if (first < 0) first = start;
+            last = x;
+            ++runs;
+        }
+        finishWord();
+    }
+    if (strokes < 4 || clear < sw * sh / 32 || clear == 0) return false;
+
+    // Pre-filter once per client change. The pixel shader only needs a
+    // single unwarped lookup, even while the pointer moves the lens.
+    std::unique_ptr<BYTE[]> temp(new (std::nothrow) BYTE[count]());
+    if (!temp) return false;
+    const int norm = (radius + 1) * (radius + 1);
+    for (int y = edge; y < h - edge; ++y) {
+        const BYTE* row = mask + y * w;
+        for (int x = edge; x < w - edge; ++x) {
+            int sum = 0;
+            for (int k = -radius; k <= radius; ++k)
+                sum += row[x + k] * (radius + 1 - std::abs(k));
+            temp[y * w + x] = BYTE((sum + norm / 2) / norm);
+        }
+    }
+    for (int y = edge; y < h - edge; ++y) {
+        for (int x = edge; x < w - edge; ++x) {
+            int sum = 0;
+            for (int k = -radius - offset; k <= radius; ++k) {
+                const int weight = std::max(0, radius + 1 - std::abs(k)) +
+                                   std::max(0, radius + 1 - std::abs(k + offset));
+                sum += temp[(y + k) * w + x] * weight;
+            }
+            mask[y * w + x] = BYTE(std::min(255, (sum * 3 + norm) / (2 * norm)));
+        }
+    }
+    return true;
+}
+
+std::unique_ptr<BYTE[]> readMenuLabels(HWND menu, const RECT& mr, UINT dpi, bool jumpList) {
+    const int w = mr.right - mr.left, h = mr.bottom - mr.top;
+    RECT client{}, live{};
+    POINT origin{};
+    if (w < 32 || h < 32 || w > 4096 || h > 2160 || w * h > 2097152 ||
+        !owned(menu) || !IsWindowVisible(menu) || !GetWindowRect(menu, &live) ||
+        !EqualRect(&live, &mr) || !GetClientRect(menu, &client) || !ClientToScreen(menu, &origin))
+        return {};
+    const int sw = client.right, sh = client.bottom;
+    const int x0 = origin.x - mr.left, y0 = origin.y - mr.top;
+    if (sw < 1 || sh < 1 || x0 < 0 || y0 < 0 || sw > w - x0 || sh > h - y0) return {};
+
+    // This is only a source DC. No paint requests, drawing or window state
+    // changes. Discard the temporary color data on the capture thread.
+    HDC dc = GetDC(menu);
+    if (!dc) return {};
+    HDC mem = CreateCompatibleDC(dc);
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), sw, -sh, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* bits = nullptr;
+    HBITMAP bmp = mem ? CreateDIBSection(mem, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    HGDIOBJ old = bmp ? SelectObject(mem, bmp) : nullptr;
+    const bool read = old && bits && BitBlt(mem, 0, 0, sw, sh, dc, 0, 0, SRCCOPY) && GdiFlush();
+    ReleaseDC(menu, dc);
+    std::unique_ptr<BYTE[]> result;
+    if (read) {
+        result.reset(new (std::nothrow) BYTE[w * h]);
+        if (result && !makeMenuLabelMask(static_cast<const RGBQUAD*>(bits), sw, sh, x0, y0,
+                                         result.get(), w, h, dpi, jumpList)) result.reset();
+    }
+    if (old) SelectObject(mem, old);
+    if (bmp) DeleteObject(bmp);
+    if (mem) DeleteDC(mem);
+    return result;
+}
+
+struct MenuSlot {
+    static constexpr int kJumpList = 0;
+    static constexpr int kStartMenu = 1;
+    static constexpr int kContextBase = 2;
+
+    // Shared (protected by menuLock)
+    HWND menuHwnd{};
+    HWND glassHwnd{};
+    bool subclassed = false;
+    bool accentSaved = false;
+    AccentPolicy savedAccent{};
+    bool visible = false;
+    bool readyToShow = false;
+    RECT menuRect{};
+    UINT dpi = 96;
+    UINT cornerPref = 0;
+    int pad = 4;
+    std::unique_ptr<uint32_t[]> capPixels;
+    int capX{}, capY{}, capW{}, capH{};
+    uint64_t capGen = 0;
+    ULONGLONG capTime = 0;
+    ULONGLONG armedTime = 0;
+
+    // This counter is only a repaint notification. Native drawing is untouched.
+    std::atomic<uint64_t> labelPaint{0};
+
+    // Worker-only GPU/DComp resources
+    ComPtr<ID3D11Texture2D> labelTex;
+    ComPtr<ID3D11ShaderResourceView> labelView;
+    HWND labelMenu{};
+    RECT labelRect{};
+    UINT labelDpi{};
+    uint64_t labelEpoch{}, labelRequested{};
+    ULONGLONG labelOpened{}, labelSettleAt{}, labelLastRead{};
+
+    void resetLabels() {
+        ++labelEpoch;
+        labelView.Reset();
+        labelTex.Reset();
+        labelMenu = nullptr;
+        labelSettleAt = labelLastRead = 0;
+    }
+
+    ComPtr<IDCompositionTarget> target;
+    ComPtr<IDCompositionVisual> visual;
+    ComPtr<IDCompositionSurface> surface;
+    ComPtr<ID3D11Texture2D> inputTex, outputTex;
+    ComPtr<ID3D11ShaderResourceView> inputView;
+    ComPtr<ID3D11RenderTargetView> outputTarget;
+    int surfW{}, surfH{}, inW{}, inH{};
+    uint64_t uploadedCapGen = 0;
+    RECT uploadedMenuRect{};
+    float avgLum = 64.f;
+    float curX = 0.f, curY = 0.f, curGlow = 0.f;
+    float lastCurX = -1.f, lastCurY = -1.f, lastGlow = -1.f;
+    bool lastDark = true;
+    Options lastOpt{};
+    bool rendered = false;
+    HWND boundGlassHwnd{};
+
+    // Worker-only live backdrop change detection state
+    RECT lastLiveRect{};
+    uint64_t lastLayoutHash = 0;
+    uint64_t lastCapPixelHash = 0;
+    ULONGLONG openedAt = 0;
+    ULONGLONG lastProbeAt = 0;
+    ULONGLONG lastLiveRefreshAt = 0;
+    ULONGLONG pendingSettleAt = 0;
+    bool openSettleDone = false;
+    bool liveTrackInit = false;
+
+    void releaseGpu() {
+        resetLabels();
+        if (target) target->SetRoot(nullptr);
+        surface.Reset();
+        visual.Reset();
+        target.Reset();
+        outputTarget.Reset();
+        outputTex.Reset();
+        inputView.Reset();
+        inputTex.Reset();
+        surfW = surfH = inW = inH = 0;
+        uploadedCapGen = 0;
+        uploadedMenuRect = {};
+        rendered = false;
+        boundGlassHwnd = nullptr;
+        curGlow = 0.f;
+        lastCurX = lastCurY = lastGlow = -1.f;
+        lastLiveRect = {};
+        lastLayoutHash = 0;
+        lastCapPixelHash = 0;
+        openedAt = lastProbeAt = lastLiveRefreshAt = pendingSettleAt = 0;
+        openSettleDone = false;
+        liveTrackInit = false;
+    }
+};
+
+SRWLOCK g_menuLock = SRWLOCK_INIT;
+MenuSlot g_menuSlots[kMaxMenuSlots];
+
+bool isMenuKindEnabled(int slotIdx) {
+    if (slotIdx == MenuSlot::kJumpList) return g_jumpListGlass.load(std::memory_order_acquire);
+    if (slotIdx == MenuSlot::kStartMenu) return g_startMenuGlass.load(std::memory_order_acquire);
+    if (slotIdx >= MenuSlot::kContextBase && slotIdx < kMaxMenuSlots)
+        return g_contextMenuGlass.load(std::memory_order_acquire);
+    return false;
+}
+
+int menuSlotForWindow(HWND hwnd, bool allowContextClaim) {
+    if (!hwnd || !owned(hwnd)) return -1;
+    wchar_t cls[48]{};
+    if (!GetClassNameW(hwnd, cls, 48)) return -1;
+    if (!wcscmp(cls, L"SIBJumpView")) return MenuSlot::kJumpList;
+    if (!wcscmp(cls, L"DV2ControlHost")) return MenuSlot::kStartMenu;
+    if (!wcscmp(cls, L"#32768")) {
+        if (!allowContextClaim) return -1;
+        AcquireSRWLockShared(&g_menuLock);
+        int found = -1;
+        int freeIdx = -1;
+        for (int k = MenuSlot::kContextBase; k < kMaxMenuSlots; ++k) {
+            if (g_menuSlots[k].menuHwnd == hwnd) { found = k; break; }
+            if (freeIdx < 0 && (!g_menuSlots[k].menuHwnd || !IsWindow(g_menuSlots[k].menuHwnd))) {
+                freeIdx = k;
+            }
+        }
+        if (found < 0 && freeIdx < 0) {
+            for (int k = MenuSlot::kContextBase; k < kMaxMenuSlots; ++k) {
+                if (!g_menuSlots[k].visible) { freeIdx = k; break; }
+            }
+        }
+        ReleaseSRWLockShared(&g_menuLock);
+        return found >= 0 ? found : freeIdx;
+    }
+    return -1;
+}
+
+void setMenuNativeGlassDisabled(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    if (SetWindowCompositionAttribute_Orig) {
+        AccentPolicy cleared{};
+        cleared.accentState = 0;
+        WinCompAttrData d{19, &cleared, sizeof(cleared)};
+        SetWindowCompositionAttribute_Orig(hwnd, &d);
+    }
+    MARGINS m{-1, -1, -1, -1};
+    DwmExtendFrameIntoClientArea(hwnd, &m);
+    const COLORREF noneBorder = DWMWA_COLOR_NONE;
+    if (DwmSetWindowAttribute_Orig)
+        DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
+    else
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
+}
+
+void restoreMenuNativeGlass(HWND hwnd, bool hadSaved, const AccentPolicy& saved) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    if (SetWindowCompositionAttribute_Orig) {
+        AccentPolicy ap = hadSaved ? saved : AccentPolicy{4, 2, 0xCC1E1E1Eu, 0};
+        WinCompAttrData d{19, &ap, sizeof(ap)};
+        SetWindowCompositionAttribute_Orig(hwnd, &d);
+    }
+    const COLORREF defBorder = DWMWA_COLOR_DEFAULT;
+    if (DwmSetWindowAttribute_Orig)
+        DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &defBorder, sizeof(defBorder));
+    else
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &defBorder, sizeof(defBorder));
+}
+
+bool rectsOverlapSubstantially(const RECT& a, const RECT& b) {
+    RECT inter{};
+    if (!IntersectRect(&inter, &a, &b)) return false;
+    const int iw = inter.right - inter.left;
+    const int ih = inter.bottom - inter.top;
+    return iw > 24 && ih > 24;
+}
+
+void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& targetRc) {
+    const int mw = targetRc.right - targetRc.left;
+    const int mh = targetRc.bottom - targetRc.top;
+    if (mw < 32 || mh < 32 || mw > 3840 || mh > 2160) return;
+
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    RECT monRc{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (HMONITOR hm = MonitorFromRect(&targetRc, MONITOR_DEFAULTTONEAREST)) {
+        if (GetMonitorInfoW(hm, &mi)) monRc = mi.rcMonitor;
+    }
+    const int x0 = std::max(int(monRc.left), int(targetRc.left) - 180);
+    const int y0 = std::max(int(monRc.top), int(targetRc.top) - 180);
+    const int x1 = std::min(int(monRc.right), int(targetRc.right) + 180);
+    const int y1 = std::min(int(monRc.bottom), int(targetRc.bottom) + 60);
+    const int cw = x1 - x0;
+    const int ch = y1 - y0;
+    if (cw < 32 || ch < 32 || cw > 4096 || ch > 2160) return;
+
+    auto setCloak = [](HWND w, BOOL on) {
+        if (DwmSetWindowAttribute_Orig)
+            DwmSetWindowAttribute_Orig(w, DWMWA_CLOAK, &on, sizeof(on));
+        else
+            DwmSetWindowAttribute(w, DWMWA_CLOAK, &on, sizeof(on));
+    };
+
+    // Hide our own glass and cloak overlapping/replacing menus before capture.
+    // Side-by-side parent context menus are left untouched so cascading submenus
+    // never cause the parent menu to flicker.
+    HWND cloakedList[kMaxMenuSlots]{};
+    int cloakedCount = 0;
+    bool flushed = false;
+
+    HWND selfGlass = g_menuGlassFast[slotIdx].load(std::memory_order_acquire);
+    if (selfGlass && IsWindow(selfGlass) && IsWindowVisible(selfGlass)) {
+        ShowWindow(selfGlass, SW_HIDE);
+        flushed = true;
+    }
+    if (hwnd && IsWindow(hwnd) && IsWindowVisible(hwnd)) {
+        setCloak(hwnd, TRUE);
+        cloakedList[cloakedCount++] = hwnd;
+        flushed = true;
+    }
+    for (int k = 0; k < kMaxMenuSlots; ++k) {
+        if (k == slotIdx) continue;
+        HWND om = g_menuHwndFast[k].load(std::memory_order_acquire);
+        HWND og = g_menuGlassFast[k].load(std::memory_order_acquire);
+        const bool sameContextGroup = (slotIdx >= MenuSlot::kContextBase && k >= MenuSlot::kContextBase);
+        bool exclude = !sameContextGroup;
+        if (sameContextGroup && om && IsWindow(om) && IsWindowVisible(om)) {
+            RECT orRc{};
+            if (GetWindowRect(om, &orRc) && rectsOverlapSubstantially(orRc, targetRc)) {
+                exclude = true;
+            }
+        }
+        if (!exclude) continue;
+        if (og && IsWindow(og) && IsWindowVisible(og)) {
+            ShowWindow(og, SW_HIDE);
+            flushed = true;
+        }
+        if (om && IsWindow(om) && IsWindowVisible(om) && cloakedCount < kMaxMenuSlots) {
+            setCloak(om, TRUE);
+            cloakedList[cloakedCount++] = om;
+            flushed = true;
+        }
+    }
+    if (flushed) DwmFlush();
+
+    HDC screen = GetDC(nullptr);
+    HDC memDc = screen ? CreateCompatibleDC(screen) : nullptr;
+    HBITMAP dib = nullptr;
+    void* bits = nullptr;
+    if (memDc) {
+        BITMAPINFO bmi{};
+        bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), cw, -ch, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        dib = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    }
+    std::unique_ptr<uint32_t[]> buf;
+    bool ok = false;
+    if (memDc && dib && bits) {
+        HGDIOBJ old = SelectObject(memDc, dib);
+        if (BitBlt(memDc, 0, 0, cw, ch, screen, x0, y0, SRCCOPY)) {
+            GdiFlush();
+            buf.reset(new(std::nothrow) uint32_t[size_t(cw) * ch]);
+            if (buf) {
+                const auto* src = static_cast<const uint32_t*>(bits);
+                const size_t n = size_t(cw) * ch;
+                for (size_t i = 0; i < n; ++i) buf[i] = src[i] | 0xFF000000u;
+                ok = true;
+            }
+        }
+        SelectObject(memDc, old);
+    }
+    if (dib) DeleteObject(dib);
+    if (memDc) DeleteDC(memDc);
+    if (screen) ReleaseDC(nullptr, screen);
+
+    for (int i = 0; i < cloakedCount; ++i) {
+        if (IsWindow(cloakedList[i])) setCloak(cloakedList[i], FALSE);
+    }
+
+    if (ok) {
+        AcquireSRWLockExclusive(&g_menuLock);
+        if (slot.menuHwnd == hwnd) {
+            slot.capPixels = std::move(buf);
+            slot.capX = x0; slot.capY = y0; slot.capW = cw; slot.capH = ch;
+            ++slot.capGen;
+            slot.capTime = GetTickCount64();
+        }
+        ReleaseSRWLockExclusive(&g_menuLock);
+    }
+}
+
+void syncMenuGlassAlpha(HWND menuW, HWND glassW);
+
+LRESULT CALLBACK menuGlassWndProc(HWND glassW, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR uid, DWORD_PTR data) {
+    if (msg == menuSyncMsg) {
+        const int slotIdx = int(data);
+        if (slotIdx >= 0 && slotIdx < kMaxMenuSlots) {
+            MenuSlot& slot = g_menuSlots[slotIdx];
+            AcquireSRWLockShared(&g_menuLock);
+            HWND mh = slot.menuHwnd;
+            const bool show = (slot.glassHwnd == glassW) && slot.visible && slot.readyToShow && isMenuKindEnabled(slotIdx);
+            const int pad = slot.pad;
+            ReleaseSRWLockShared(&g_menuLock);
+            RECT r{};
+            if (show && mh && IsWindow(mh) && IsWindowVisible(mh) && GetWindowRect(mh, &r)) {
+                const int cw = (r.right - r.left) + pad * 2;
+                const int ch = (r.bottom - r.top) + pad * 2;
+                if (cw > 32 && ch > 32) {
+                    syncMenuGlassAlpha(mh, glassW);
+                    SetWindowPos(glassW, mh, r.left - pad, r.top - pad, cw, ch,
+                                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                }
+            } else if (IsWindowVisible(glassW)) {
+                ShowWindow(glassW, SW_HIDE);
+            }
+        }
+        return 0;
+    }
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(glassW, menuGlassWndProc, uid);
+    }
+    return DefSubclassProc(glassW, msg, wp, lp);
+}
+
+void ensureMenuGlassHwndOnUi(MenuSlot& slot, int slotIdx) {
+    if (slot.glassHwnd && IsWindow(slot.glassHwnd)) {
+        g_menuGlassFast[slotIdx].store(slot.glassHwnd, std::memory_order_release);
+        return;
+    }
+    slot.glassHwnd = CreateWindowExW(
+        WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED |
+        WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+        L"STATIC", L"", WS_POPUP, 0, 0, 1, 1,
+        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    g_menuGlassFast[slotIdx].store(slot.glassHwnd, std::memory_order_release);
+    if (slot.glassHwnd) {
+        SetWindowSubclass(slot.glassHwnd, menuGlassWndProc, UINT_PTR(slotIdx + 1), DWORD_PTR(slotIdx));
+        if (SetLayeredWindowAttributes_Orig)
+            SetLayeredWindowAttributes_Orig(slot.glassHwnd, 0, 255, LWA_ALPHA);
+        else
+            SetLayeredWindowAttributes(slot.glassHwnd, 0, 255, LWA_ALPHA);
+    }
+}
+
+void syncMenuGlassAlpha(HWND menuW, HWND glassW) {
+    if (!glassW || !IsWindow(glassW)) return;
+    BYTE a = 255;
+    DWORD fl = 0;
+    if (menuW && GetLayeredWindowAttributes(menuW, nullptr, &a, &fl) && (fl & LWA_ALPHA)) {
+        // Mirror current fade alpha from StartAllBack's menu window.
+    } else {
+        a = 255;
+    }
+    if (SetLayeredWindowAttributes_Orig)
+        SetLayeredWindowAttributes_Orig(glassW, 0, a, LWA_ALPHA);
+    else
+        SetLayeredWindowAttributes(glassW, 0, a, LWA_ALPHA);
+}
+
+void armMenuOnUi(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& r, bool doCapture) {
+    setMenuNativeGlassDisabled(hwnd);
+    if (doCapture) captureMenuBackdrop(slot, slotIdx, hwnd, r);
+    ensureMenuGlassHwndOnUi(slot, slotIdx);
+    const UINT dpi = GetDpiForWindow(hwnd);
+    UINT cp = 0;
+    DwmGetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cp, sizeof(cp));
+    const int pad = std::clamp(int(std::round(4.f * std::clamp(dpi / 96.f, 1.f, 4.f))), 2, 12);
+    AcquireSRWLockExclusive(&g_menuLock);
+    if (slot.menuHwnd == hwnd) {
+        slot.menuRect = r;
+        slot.dpi = dpi ? dpi : 96;
+        slot.cornerPref = cp;
+        slot.pad = pad;
+        slot.visible = true;
+        slot.armedTime = GetTickCount64();
+        if (doCapture) slot.readyToShow = false;
+    }
+    ReleaseSRWLockExclusive(&g_menuLock);
+    g_menuVisibleMask.fetch_or(1 << slotIdx, std::memory_order_acq_rel);
+    wakeWorker();
+}
+
+LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR data) {
+    const int slotIdx = int(data);
+    if (slotIdx < 0 || slotIdx >= kMaxMenuSlots) return DefSubclassProc(hwnd, msg, wp, lp);
+    MenuSlot& slot = g_menuSlots[slotIdx];
+
+    if (msg == menuCloseMsg || msg == WM_NCDESTROY) {
+        AcquireSRWLockExclusive(&g_menuLock);
+        HWND glassW = slot.glassHwnd;
+        const bool hadAcc = slot.accentSaved;
+        const AccentPolicy savedAcc = slot.savedAccent;
+        if (slot.menuHwnd == hwnd) {
+            slot.glassHwnd = nullptr;
+            slot.visible = false;
+            slot.readyToShow = false;
+            slot.subclassed = false;
+            slot.menuHwnd = nullptr;
+            slot.capPixels.reset();
+            slot.capW = slot.capH = 0;
+            g_menuHwndFast[slotIdx].store(nullptr, std::memory_order_release);
+            g_menuGlassFast[slotIdx].store(nullptr, std::memory_order_release);
+        }
+        ReleaseSRWLockExclusive(&g_menuLock);
+        g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
+        if (glassW && IsWindow(glassW)) DestroyWindow(glassW);
+        if (msg == menuCloseMsg) {
+            restoreMenuNativeGlass(hwnd, hadAcc, savedAcc);
+            return 0;
+        }
+        wakeWorker();
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+
+    if (msg == menuSyncMsg) {
+        if (wp == 1 && isMenuKindEnabled(slotIdx) && IsWindowVisible(hwnd)) {
+            AcquireSRWLockShared(&g_menuLock);
+            const bool alreadyArmed = (slot.menuHwnd == hwnd && slot.visible && slot.capPixels);
+            ReleaseSRWLockShared(&g_menuLock);
+            RECT r{};
+            if (!alreadyArmed && GetWindowRect(hwnd, &r)) {
+                armMenuOnUi(slot, slotIdx, hwnd, r, true);
+                return 0;
+            }
+        }
+        AcquireSRWLockShared(&g_menuLock);
+        const bool show = slot.menuHwnd == hwnd && slot.visible && slot.readyToShow && isMenuKindEnabled(slotIdx);
+        HWND glassW = slot.glassHwnd;
+        const int pad = slot.pad;
+        ReleaseSRWLockShared(&g_menuLock);
+        if (glassW && IsWindow(glassW)) {
+            RECT r{};
+            if (show && IsWindowVisible(hwnd) && GetWindowRect(hwnd, &r)) {
+                const int cw = (r.right - r.left) + pad * 2;
+                const int ch = (r.bottom - r.top) + pad * 2;
+                if (cw > 32 && ch > 32) {
+                    syncMenuGlassAlpha(hwnd, glassW);
+                    SetWindowPos(glassW, hwnd, r.left - pad, r.top - pad, cw, ch,
+                                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                }
+            } else if (IsWindowVisible(glassW)) {
+                ShowWindow(glassW, SW_HIDE);
+            }
+        }
+        return 0;
+    }
+
+    if (msg == WM_WINDOWPOSCHANGING && lp && isMenuKindEnabled(slotIdx)) {
+        const auto* pos = reinterpret_cast<const WINDOWPOS*>(lp);
+        if ((pos->flags & SWP_SHOWWINDOW) && !IsWindowVisible(hwnd)) {
+            RECT r{};
+            GetWindowRect(hwnd, &r);
+            if (!(pos->flags & SWP_NOMOVE)) {
+                const int rw = r.right - r.left, rh = r.bottom - r.top;
+                r.left = pos->x; r.top = pos->y;
+                r.right = r.left + rw; r.bottom = r.top + rh;
+            }
+            if (!(pos->flags & SWP_NOSIZE)) {
+                r.right = r.left + pos->cx;
+                r.bottom = r.top + pos->cy;
+            }
+            armMenuOnUi(slot, slotIdx, hwnd, r, true);
+        }
+    }
+
+    if (msg == WM_SHOWWINDOW) {
+        if (!wp) {
+            AcquireSRWLockExclusive(&g_menuLock);
+            HWND glassW = (slot.menuHwnd == hwnd) ? slot.glassHwnd : nullptr;
+            if (slot.menuHwnd == hwnd) {
+                slot.visible = false;
+                slot.readyToShow = false;
+                slot.capPixels.reset();
+                slot.capW = slot.capH = 0;
+            }
+            ReleaseSRWLockExclusive(&g_menuLock);
+            g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
+            if (glassW && IsWindowVisible(glassW)) ShowWindow(glassW, SW_HIDE);
+            wakeWorker();
+        } else if (isMenuKindEnabled(slotIdx)) {
+            AcquireSRWLockShared(&g_menuLock);
+            const bool needCap = (slot.menuHwnd == hwnd) &&
+                                 (!slot.capPixels || (GetTickCount64() - slot.capTime) > 150);
+            ReleaseSRWLockShared(&g_menuLock);
+            RECT r{};
+            if (GetWindowRect(hwnd, &r)) {
+                armMenuOnUi(slot, slotIdx, hwnd, r, needCap && !IsWindowVisible(hwnd));
+            }
+        }
+    }
+
+    const LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+    if (msg == WM_PAINT) slot.labelPaint.fetch_add(1, std::memory_order_release);
+
+    if (msg == WM_WINDOWPOSCHANGED) {
+        const bool vis = IsWindowVisible(hwnd) != FALSE && isMenuKindEnabled(slotIdx);
+        RECT r{};
+        const bool gotR = vis && GetWindowRect(hwnd, &r);
+        HWND glassW = nullptr;
+        bool ready = false;
+        bool needArmCap = false;
+        int pad = 4;
+        bool sizeChanged = false;
+        AcquireSRWLockExclusive(&g_menuLock);
+        if (slot.menuHwnd == hwnd) {
+            glassW = slot.glassHwnd;
+            if (!vis || !gotR) {
+                slot.visible = false;
+                slot.readyToShow = false;
+                slot.capPixels.reset();
+                slot.capW = slot.capH = 0;
+            } else {
+                const int oldW = slot.menuRect.right - slot.menuRect.left;
+                const int oldH = slot.menuRect.bottom - slot.menuRect.top;
+                const int newW = r.right - r.left;
+                const int newH = r.bottom - r.top;
+                sizeChanged = (oldW != newW || oldH != newH ||
+                               slot.menuRect.left != r.left || slot.menuRect.top != r.top);
+                needArmCap = (!slot.capPixels && newW >= 32 && newH >= 32);
+                slot.menuRect = r;
+                slot.visible = true;
+                ready = slot.readyToShow;
+                pad = slot.pad;
+            }
+        }
+        ReleaseSRWLockExclusive(&g_menuLock);
+        if (!vis) {
+            g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
+            if (glassW && IsWindowVisible(glassW)) ShowWindow(glassW, SW_HIDE);
+            wakeWorker();
+        } else if (gotR) {
+            if (needArmCap) {
+                armMenuOnUi(slot, slotIdx, hwnd, r, true);
+            } else {
+                g_menuVisibleMask.fetch_or(1 << slotIdx, std::memory_order_acq_rel);
+                if (glassW && IsWindow(glassW) && ready) {
+                    const int cw = (r.right - r.left) + pad * 2;
+                    const int ch = (r.bottom - r.top) + pad * 2;
+                    if (cw > 32 && ch > 32) {
+                        syncMenuGlassAlpha(hwnd, glassW);
+                        SetWindowPos(glassW, hwnd, r.left - pad, r.top - pad, cw, ch,
+                                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                    }
+                }
+                if (sizeChanged || !ready || (glassW && !IsWindowVisible(glassW))) wakeWorker();
+            }
+        }
+    }
+    return res;
+}
+
+void trackMenuWindow(HWND hwnd, int slotIdx) {
+    if (slotIdx < 0 || slotIdx >= kMaxMenuSlots || !hwnd || !owned(hwnd) || !IsWindow(hwnd)) return;
+    if (!isMenuKindEnabled(slotIdx)) return;
+    MenuSlot& slot = g_menuSlots[slotIdx];
+    HWND prevHwnd = nullptr;
+    bool needAttach = false;
+    AcquireSRWLockExclusive(&g_menuLock);
+    if (slot.menuHwnd != hwnd) {
+        if (slot.menuHwnd && slot.subclassed) prevHwnd = slot.menuHwnd;
+        slot.menuHwnd = hwnd;
+        slot.subclassed = false;
+        slot.visible = false;
+        slot.readyToShow = false;
+        slot.capPixels.reset();
+        slot.capW = slot.capH = 0;
+        g_menuHwndFast[slotIdx].store(hwnd, std::memory_order_release);
+        needAttach = true;
+    } else if (!slot.subclassed) {
+        needAttach = true;
+    }
+    ReleaseSRWLockExclusive(&g_menuLock);
+
+    if (prevHwnd && owned(prevHwnd) && IsWindow(prevHwnd)) {
+        SendMessageW(prevHwnd, menuCloseMsg, 0, 0);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(prevHwnd, menuProc);
+    }
+    if (needAttach) {
+        if (WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, menuProc, DWORD_PTR(slotIdx))) {
+            AcquireSRWLockExclusive(&g_menuLock);
+            if (slot.menuHwnd == hwnd) slot.subclassed = true;
+            ReleaseSRWLockExclusive(&g_menuLock);
+        }
+    }
+}
+
+BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, WinCompAttrData* data) {
+    if (hwnd && data && data->attrib == 19 && data->pvData && data->cbData >= sizeof(AccentPolicy)) {
+        const auto* ap = reinterpret_cast<const AccentPolicy*>(data->pvData);
+        if (ap->accentState == 3 || ap->accentState == 4) {
+            const int slotIdx = menuSlotForWindow(hwnd, true);
+            if (slotIdx >= 0 && isMenuKindEnabled(slotIdx)) {
+                MenuSlot& slot = g_menuSlots[slotIdx];
+                AcquireSRWLockExclusive(&g_menuLock);
+                slot.savedAccent = *ap;
+                slot.accentSaved = true;
+                ReleaseSRWLockExclusive(&g_menuLock);
+
+                AccentPolicy cleared = *ap;
+                cleared.accentState = 0;
+                cleared.accentFlags = 0;
+                cleared.gradientColor = 0;
+                WinCompAttrData modData{19, &cleared, sizeof(cleared)};
+                const BOOL ok = SetWindowCompositionAttribute_Orig(hwnd, &modData);
+                MARGINS m{-1, -1, -1, -1};
+                DwmExtendFrameIntoClientArea(hwnd, &m);
+                const COLORREF noneBorder = DWMWA_COLOR_NONE;
+                if (DwmSetWindowAttribute_Orig)
+                    DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
+                trackMenuWindow(hwnd, slotIdx);
+                if (IsWindowVisible(hwnd)) {
+                    if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
+                        RECT r{};
+                        if (GetWindowRect(hwnd, &r)) armMenuOnUi(slot, slotIdx, hwnd, r, true);
+                    } else {
+                        PostMessageW(hwnd, menuSyncMsg, 1, 0);
+                    }
+                }
+                if (slotIdx < MenuSlot::kContextBase) {
+                    g_menuScanPending.store(true, std::memory_order_release);
+                }
+                wakeWorker();
+                return ok;
+            }
+        }
+    }
+    return SetWindowCompositionAttribute_Orig(hwnd, data);
+}
+
+HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute) {
+    const HRESULT hr = DwmSetWindowAttribute_Orig(hwnd, dwAttribute, pvAttribute, cbAttribute);
+    if (SUCCEEDED(hr) && dwAttribute == DWMWA_CLOAK && pvAttribute && cbAttribute >= sizeof(BOOL) &&
+        hwnd && hwnd == g_hookTray.load(std::memory_order_relaxed)) {
+        const BOOL cloaked = *reinterpret_cast<const BOOL*>(pvAttribute);
+        if (cloaked) {
+            g_cloakSince.store(GetTickCount64(), std::memory_order_release);
+        } else {
+            g_cloakSince.store(0, std::memory_order_release);
+            HWND crest = g_hookCrest.load(std::memory_order_acquire);
+            const BYTE hostA = g_hostAlpha.load(std::memory_order_acquire);
+            if (crest && hostA > 0 && !IsWindowVisible(crest)) {
+                if (GetWindowThreadProcessId(crest, nullptr) == GetCurrentThreadId()) {
+                    if (DockLayer* dl = g_activeLayer.load(std::memory_order_acquire)) {
+                        dl->onHostAlphaChanged(hostA);
+                    }
+                } else if (HWND host = g_hookHost.load(std::memory_order_acquire)) {
+                    PostMessageW(host, layerUpdate, 0, 0);
+                }
+            }
+        }
+        wakeWorker();
+    } else if (SUCCEEDED(hr) && (dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE || dwAttribute == DWMWA_SYSTEMBACKDROP_TYPE)) {
+        const int slotIdx = menuSlotForWindow(hwnd, false);
+        if (slotIdx >= 0 && isMenuKindEnabled(slotIdx)) {
+            trackMenuWindow(hwnd, slotIdx);
+            wakeWorker();
+        }
+    }
+    return hr;
+}
+
+class MenuGlassRenderer {
+    struct Params {
+        float w, h, dpi, radius;
+        float bx0, by0, bx1, by1;
+        float refractScale, dispScale, rimScale, blurLod;
+        float tint, labelsReady, darkTint, sourceReady;
+        float cursorX, cursorY, glowAmt, pad0;
+        float inW, inH, inOffX, inOffY;
+    };
+    static_assert(sizeof(Params) == 96);
+
+    ComPtr<ID3DBlob> vsBlob, psBlob;
+    ComPtr<ID3D11VertexShader> vertex;
+    ComPtr<ID3D11PixelShader> shader;
+    ComPtr<ID3D11SamplerState> sampler;
+    ComPtr<ID3D11Buffer> constants;
+    std::unique_ptr<uint32_t[]> cropBuf;
+    int cropCap = 0;
+
+    // Dedicated sleeping async capture thread so DwmFlush / BitBlt refreshes
+    // never block the main dock + menu render thread (0% CPU while sleeping).
+    struct AsyncCapReq {
+        bool pending = false;
+        int slotIdx = -1;
+        HWND mh{};
+        HWND gh{};
+        RECT mr{};
+        uint64_t prevHash = 0;
+        RECT uploadedRect{};
+    };
+    SRWLOCK capReqLock = SRWLOCK_INIT;
+    AsyncCapReq capReq{};
+    HANDLE capStopEvent{};
+    HANDLE capWakeEvent{};
+    HANDLE capThread{};
+
+    // One replaceable request and one completed result per menu. The capture
+    // thread never touches GPU state. An epoch invalidates late results from
+    // an earlier opening, position, DPI or device.
+    struct LabelJob {
+        HWND menu{};
+        RECT rect{};
+        UINT dpi{};
+        uint64_t epoch{};
+        uint64_t revision{};
+    };
+    struct LabelResult {
+        LabelJob job{};
+        std::unique_ptr<BYTE[]> mask;
+    };
+    LabelJob labelRequests[kMaxMenuSlots]{};
+    LabelResult labelResults[kMaxMenuSlots]{};
+
+    void serviceLabels() {
+        for (int k = 0; k < kMaxMenuSlots; ++k) {
+            if (WaitForSingleObject(capStopEvent, 0) != WAIT_TIMEOUT) return;
+            AcquireSRWLockExclusive(&capReqLock);
+            const auto job = labelRequests[k];
+            labelRequests[k] = {};
+            ReleaseSRWLockExclusive(&capReqLock);
+            if (!job.menu || job.menu != g_menuHwndFast[k].load(std::memory_order_acquire)) continue;
+            auto mask = readMenuLabels(job.menu, job.rect, job.dpi, k == MenuSlot::kJumpList);
+            AcquireSRWLockExclusive(&capReqLock);
+            const bool current = !labelRequests[k].menu &&
+                job.menu == g_menuHwndFast[k].load(std::memory_order_acquire) &&
+                (g_menuVisibleMask.load(std::memory_order_acquire) & (1 << k));
+            if (current) labelResults[k] = {job, std::move(mask)};
+            ReleaseSRWLockExclusive(&capReqLock);
+            if (current) wakeWorker();
+        }
+    }
+
+    bool updateLabels(ID3D11Device* dev, ID3D11DeviceContext* dc, int k, HWND menu,
+                      const RECT& rect, UINT dpi, ULONGLONG opened, ULONGLONG now, DWORD& delay) {
+        auto& slot = g_menuSlots[k];
+        bool changed = false;
+        if (menu != slot.labelMenu || opened != slot.labelOpened || dpi != slot.labelDpi ||
+            !EqualRect(&rect, &slot.labelRect)) {
+            changed = slot.labelView != nullptr;
+            slot.resetLabels();
+            slot.labelMenu = menu;
+            slot.labelOpened = opened;
+            slot.labelDpi = dpi;
+            slot.labelRect = rect;
+            slot.labelSettleAt = now + 160;
+        }
+
+        LabelResult result;
+        AcquireSRWLockExclusive(&capReqLock);
+        result = std::move(labelResults[k]);
+        labelResults[k] = {};
+        ReleaseSRWLockExclusive(&capReqLock);
+        const auto revision = slot.labelPaint.load(std::memory_order_acquire);
+        if (result.job.menu == menu && result.job.epoch == slot.labelEpoch &&
+            result.job.revision == revision) {
+            const int w = rect.right - rect.left, h = rect.bottom - rect.top;
+            if (!result.mask) {
+                if (slot.labelView) {
+                    slot.labelView.Reset();
+                    slot.labelTex.Reset();
+                    changed = true;
+                }
+            } else {
+                if (!slot.labelView) {
+                    D3D11_TEXTURE2D_DESC desc{};
+                    desc.Width = w; desc.Height = h;
+                    desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
+                    desc.Format = DXGI_FORMAT_R8_UNORM;
+                    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+                    if (SUCCEEDED(dev->CreateTexture2D(&desc, nullptr, slot.labelTex.ReleaseAndGetAddressOf())) &&
+                        FAILED(dev->CreateShaderResourceView(slot.labelTex.Get(), nullptr, &slot.labelView))) {
+                        slot.labelTex.Reset();
+                    }
+                }
+                if (slot.labelView) {
+                    dc->UpdateSubresource(slot.labelTex.Get(), 0, nullptr, result.mask.get(), w, 0);
+                    changed = true;
+                }
+            }
+        }
+
+        // Wait for a real repaint after the initial open and settle probes.
+        // Coalesce bursts of hover paints without polling the client at idle.
+        const bool settle = slot.labelSettleAt && now >= slot.labelSettleAt;
+        if (!slot.labelLastRead || revision != slot.labelRequested || settle) {
+            constexpr DWORD minInterval = 48;
+            if (slot.labelLastRead && now - slot.labelLastRead < minInterval) {
+                delay = std::min(delay, DWORD(minInterval - (now - slot.labelLastRead)));
+            } else {
+                ensureCapThread();
+                if (capThread && capWakeEvent) {
+                    AcquireSRWLockExclusive(&capReqLock);
+                    labelRequests[k] = {menu, rect, dpi, slot.labelEpoch, revision};
+                    ReleaseSRWLockExclusive(&capReqLock);
+                    SetEvent(capWakeEvent);
+                    slot.labelLastRead = now;
+                    slot.labelRequested = revision;
+                    // The idle loop normally waits up to 80 ms. Check for
+                    // this result once on the next frame instead.
+                    delay = std::min<DWORD>(delay, 8);
+                    if (settle) slot.labelSettleAt = 0;
+                }
+            }
+        }
+        return changed;
+    }
+
+    void ensureCapThread() {
+        if (capThread) return;
+        capStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        capWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (capStopEvent && capWakeEvent) {
+            capThread = CreateThread(nullptr, 0, capThreadProc, this, 0, nullptr);
+        }
+        if (!capThread) {
+            if (capWakeEvent) { CloseHandle(capWakeEvent); capWakeEvent = nullptr; }
+            if (capStopEvent) { CloseHandle(capStopEvent); capStopEvent = nullptr; }
+        }
+    }
+
+    void stopCapThread() {
+        if (capStopEvent) SetEvent(capStopEvent);
+        if (capThread) {
+            // The capture thread owns outstanding label reads and uses this
+            // renderer's locks. Join it before releasing them on unload.
+            WaitForSingleObject(capThread, INFINITE);
+            CloseHandle(capThread);
+            capThread = nullptr;
+        }
+        if (capWakeEvent) { CloseHandle(capWakeEvent); capWakeEvent = nullptr; }
+        if (capStopEvent) { CloseHandle(capStopEvent); capStopEvent = nullptr; }
+        AcquireSRWLockExclusive(&capReqLock);
+        capReq = {};
+        for (auto& job : labelRequests) job = {};
+        for (auto& result : labelResults) result = {};
+        ReleaseSRWLockExclusive(&capReqLock);
+    }
+
+    void queueAsyncRefresh(int slotIdx, HWND mh, HWND gh, const RECT& mr,
+                           uint64_t prevHash, const RECT& uploadedRect) {
+        ensureCapThread();
+        if (!capThread || !capWakeEvent) return;
+        AcquireSRWLockExclusive(&capReqLock);
+        capReq = {true, slotIdx, mh, gh, mr, prevHash, uploadedRect};
+        ReleaseSRWLockExclusive(&capReqLock);
+        SetEvent(capWakeEvent);
+    }
+
+    static DWORD WINAPI capThreadProc(void* arg) {
+        auto* self = static_cast<MenuGlassRenderer*>(arg);
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        const HANDLE events[2]{self->capStopEvent, self->capWakeEvent};
+        for (;;) {
+            const DWORD w = WaitForMultipleObjects(2, events, FALSE, INFINITE);
+            if (w != WAIT_OBJECT_0 + 1) break;
+            self->serviceLabels();
+            AsyncCapReq req{};
+            AcquireSRWLockExclusive(&self->capReqLock);
+            req = self->capReq;
+            self->capReq.pending = false;
+            ReleaseSRWLockExclusive(&self->capReqLock);
+            if (!req.pending || req.slotIdx < 0 || req.slotIdx >= kMaxMenuSlots) continue;
+            if (self->refreshBackdropLive(g_menuSlots[req.slotIdx], req.slotIdx,
+                                          req.mh, req.gh, req.mr, req.prevHash, req.uploadedRect)) {
+                wakeWorker();
+            }
+        }
+        return 0;
+    }
+
+    static uint64_t hashRegionPixels(const uint32_t* pixels, int stride, int x0, int y0, int w, int h) {
+        uint64_t hash = 14695981039346656037ull;
+        if (!pixels || w <= 0 || h <= 0) return hash;
+        for (int y = 0; y < h; y += 6) {
+            const uint32_t* row = pixels + size_t(y0 + y) * stride + x0;
+            for (int x = 0; x < w; x += 6) {
+                hash ^= row[x] & 0x00F8F8F8u;
+                hash *= 1099511628211ull;
+            }
+        }
+        return hash;
+    }
+
+    static uint64_t computeOverlapLayoutHash(const RECT& mr) {
+        struct Query {
+            RECT target;
+            uint64_t hash = 14695981039346656037ull;
+            int order = 0;
+            static BOOL CALLBACK visit(HWND w, LPARAM lp) {
+                auto* q = reinterpret_cast<Query*>(lp);
+                for (int k = 0; k < kMaxMenuSlots; ++k) {
+                    if (w == g_menuHwndFast[k].load(std::memory_order_relaxed) ||
+                        w == g_menuGlassFast[k].load(std::memory_order_relaxed)) return TRUE;
+                }
+                if (!IsWindowVisible(w) || IsIconic(w)) return TRUE;
+                DWORD clk = 0;
+                if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &clk, sizeof(clk))) && clk != 0) return TRUE;
+                wchar_t cls[48]{};
+                if (GetClassNameW(w, cls, 48)) {
+                    if (!wcscmp(cls, L"SIBResizeLayer") || !wcscmp(cls, L"tooltips_class32") ||
+                        !wcscmp(cls, L"TaskListThumbnailWnd") || !wcscmp(cls, L"Progman") ||
+                        !wcscmp(cls, L"WorkerW") || !wcsncmp(cls, L"WPE", 3)) return TRUE;
+                }
+                RECT wr{};
+                if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &wr, sizeof(wr)))) {
+                    if (!GetWindowRect(w, &wr)) return TRUE;
+                }
+                RECT inter{};
+                if (!IntersectRect(&inter, &wr, &q->target)) return TRUE;
+                const uint64_t v1 = uint64_t(reinterpret_cast<uintptr_t>(w)) ^ (uint64_t(++q->order) << 48);
+                const uint64_t v2 = (uint64_t(uint16_t(wr.left)) << 48) | (uint64_t(uint16_t(wr.top)) << 32) |
+                                    (uint64_t(uint16_t(wr.right)) << 16) | uint64_t(uint16_t(wr.bottom));
+                q->hash ^= v1; q->hash *= 1099511628211ull;
+                q->hash ^= v2; q->hash *= 1099511628211ull;
+                return TRUE;
+            }
+        } q{mr};
+        EnumWindows(Query::visit, reinterpret_cast<LPARAM>(&q));
+        return q.hash;
+    }
+
+    // Zero-flicker async live backdrop refresh: temporarily excludes the open
+    // menu and glass windows from screen capture for a single VSync (invisible
+    // on the live monitor), BitBlts the updated area behind the menu, and
+    // immediately restores WDA_NONE so OBS and screenshots see the menu.
+    bool refreshBackdropLive(MenuSlot& slot, int slotIdx, HWND mh, HWND gh,
+                             const RECT& mr, uint64_t prevHash, const RECT& uploadedRect) {
+        if (!mh || !IsWindow(mh) || !IsWindowVisible(mh) || !gh || !IsWindow(gh)) return false;
+        const int mw = mr.right - mr.left;
+        const int mhPx = mr.bottom - mr.top;
+        if (mw < 32 || mhPx < 32 || mw > 3840 || mhPx > 2160) return false;
+
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        RECT monRc{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        if (HMONITOR hm = MonitorFromRect(&mr, MONITOR_DEFAULTTONEAREST)) {
+            if (GetMonitorInfoW(hm, &mi)) monRc = mi.rcMonitor;
+        }
+        const int x0 = std::max(int(monRc.left), int(mr.left) - 64);
+        const int y0 = std::max(int(monRc.top), int(mr.top) - 64);
+        const int x1 = std::min(int(monRc.right), int(mr.right) + 64);
+        const int y1 = std::min(int(monRc.bottom), int(mr.bottom) + 64);
+        const int cw = x1 - x0;
+        const int ch = y1 - y0;
+        if (cw < 32 || ch < 32 || cw > 4096 || ch > 2160) return false;
+
+        HWND excluded[kMaxMenuSlots * 2]{};
+        int exCount = 0;
+        auto addExclude = [&](HWND w) -> bool {
+            if (!w || !IsWindow(w)) return false;
+            if (!SetWindowDisplayAffinity(w, WDA_EXCLUDEFROMCAPTURE)) return false;
+            if (exCount < kMaxMenuSlots * 2) excluded[exCount++] = w;
+            return true;
+        };
+        auto restoreAll = [&]() {
+            for (int i = 0; i < exCount; ++i) {
+                if (IsWindow(excluded[i])) SetWindowDisplayAffinity(excluded[i], WDA_NONE);
+            }
+        };
+
+        if (!addExclude(mh) || !addExclude(gh)) {
+            restoreAll();
+            return false;
+        }
+        for (int k = 0; k < kMaxMenuSlots; ++k) {
+            if (k == slotIdx) continue;
+            HWND om = g_menuHwndFast[k].load(std::memory_order_acquire);
+            HWND og = g_menuGlassFast[k].load(std::memory_order_acquire);
+            if (om && IsWindow(om) && IsWindowVisible(om)) {
+                RECT orc{};
+                if (GetWindowRect(om, &orc) && rectsOverlapSubstantially(orc, mr)) {
+                    addExclude(om);
+                    if (og && IsWindow(og) && IsWindowVisible(og)) addExclude(og);
+                }
+            }
+        }
+
+        DwmFlush();
+
+        HDC screen = GetDC(nullptr);
+        HDC memDc = screen ? CreateCompatibleDC(screen) : nullptr;
+        HBITMAP dib = nullptr;
+        void* bits = nullptr;
+        if (memDc) {
+            BITMAPINFO bmi{};
+            bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), cw, -ch, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+            dib = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        }
+        std::unique_ptr<uint32_t[]> buf;
+        bool ok = false;
+        if (memDc && dib && bits) {
+            HGDIOBJ old = SelectObject(memDc, dib);
+            if (BitBlt(memDc, 0, 0, cw, ch, screen, x0, y0, SRCCOPY)) {
+                GdiFlush();
+                buf.reset(new(std::nothrow) uint32_t[size_t(cw) * ch]);
+                if (buf) {
+                    const auto* src = static_cast<const uint32_t*>(bits);
+                    const size_t n = size_t(cw) * ch;
+                    for (size_t i = 0; i < n; ++i) buf[i] = src[i] | 0xFF000000u;
+                    ok = true;
+                }
+            }
+            SelectObject(memDc, old);
+        }
+        if (dib) DeleteObject(dib);
+        if (memDc) DeleteDC(memDc);
+        if (screen) ReleaseDC(nullptr, screen);
+
+        restoreAll();
+
+        if (!ok || !buf) return false;
+        const int rx0 = std::clamp(int(mr.left) - x0, 0, cw - 1);
+        const int ry0 = std::clamp(int(mr.top) - y0, 0, ch - 1);
+        const int rw = std::min(mw, cw - rx0);
+        const int rh = std::min(mhPx, ch - ry0);
+        const uint64_t pxHash = hashRegionPixels(buf.get(), cw, rx0, ry0, rw, rh);
+        if (pxHash == prevHash && EqualRect(&mr, &uploadedRect)) {
+            return false;
+        }
+        bool updated = false;
+        AcquireSRWLockExclusive(&g_menuLock);
+        if (slot.menuHwnd == mh && slot.visible) {
+            slot.capPixels = std::move(buf);
+            slot.capX = x0; slot.capY = y0; slot.capW = cw; slot.capH = ch;
+            ++slot.capGen;
+            slot.capTime = GetTickCount64();
+            updated = true;
+        }
+        ReleaseSRWLockExclusive(&g_menuLock);
+        return updated;
+    }
+
+    HRESULT ensurePipeline(ID3D11Device* dev) {
+        if (vertex && shader && sampler && constants) return S_OK;
+        if (!vsBlob || !psBlob) {
+            ComPtr<ID3DBlob> vs, ps, err;
+            auto compile = [&](const char* entry, const char* model, ID3DBlob** bytes) {
+                HRESULT hr = D3DCompile(menuOptics, sizeof(menuOptics) - 1, "SABMenuGlass", nullptr, nullptr,
+                                        entry, model, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3,
+                                        0, bytes, err.ReleaseAndGetAddressOf());
+                if (FAILED(hr) && err) {
+                    Wh_Log(L"Menu shader failed: %S", static_cast<const char*>(err->GetBufferPointer()));
+                }
+                return hr;
+            };
+            CHECK_HR(compile("vs", "vs_4_0", &vs));
+            CHECK_HR(compile("ps", "ps_4_0", &ps));
+            vsBlob = vs; psBlob = ps;
+        }
+        CHECK_HR(dev->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &vertex));
+        CHECK_HR(dev->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &shader));
+        D3D11_SAMPLER_DESC sm{};
+        sm.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sm.AddressU = sm.AddressV = sm.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sm.MaxLOD = D3D11_FLOAT32_MAX;
+        sm.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        CHECK_HR(dev->CreateSamplerState(&sm, &sampler));
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = sizeof(Params);
+        desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        return dev->CreateBuffer(&desc, nullptr, &constants);
+    }
+
+    void detachSlot(int kind) {
+        MenuSlot& slot = g_menuSlots[kind];
+        HWND mh = nullptr;
+        bool wasSub = false;
+        AcquireSRWLockShared(&g_menuLock);
+        mh = slot.menuHwnd;
+        wasSub = slot.subclassed;
+        ReleaseSRWLockShared(&g_menuLock);
+        if (mh && owned(mh) && IsWindow(mh)) {
+            if (wasSub) {
+                SendMessageW(mh, menuCloseMsg, 0, 0);
+                WindhawkUtils::RemoveWindowSubclassFromAnyThread(mh, menuProc);
+            }
+        }
+        slot.releaseGpu();
+        AcquireSRWLockExclusive(&g_menuLock);
+        slot.menuHwnd = nullptr;
+        slot.glassHwnd = nullptr;
+        slot.subclassed = false;
+        slot.visible = false;
+        slot.readyToShow = false;
+        slot.capPixels.reset();
+        slot.capW = slot.capH = 0;
+        g_menuHwndFast[kind].store(nullptr, std::memory_order_release);
+        g_menuGlassFast[kind].store(nullptr, std::memory_order_release);
+        ReleaseSRWLockExclusive(&g_menuLock);
+        g_menuVisibleMask.fetch_and(~(1 << kind), std::memory_order_acq_rel);
+    }
+
+public:
+    ~MenuGlassRenderer() { stopCapThread(); }
+    void scanExisting() {
+        g_menuScanPending.store(false, std::memory_order_relaxed);
+        const wchar_t* classes[2] = {L"SIBJumpView", L"DV2ControlHost"};
+        for (int k = 0; k < 2; ++k) {
+            if (!isMenuKindEnabled(k)) {
+                detachSlot(k);
+                continue;
+            }
+            HWND h = FindWindowExW(nullptr, nullptr, classes[k], nullptr);
+            for (int n = 0; h && n < 8; ++n) {
+                if (owned(h)) {
+                    trackMenuWindow(h, k);
+                    break;
+                }
+                h = FindWindowExW(nullptr, h, classes[k], nullptr);
+            }
+        }
+    }
+
+    void releaseDevice() {
+        for (int k = 0; k < kMaxMenuSlots; ++k) g_menuSlots[k].releaseGpu();
+        vertex.Reset(); shader.Reset(); sampler.Reset(); constants.Reset();
+        cropBuf.reset(); cropCap = 0;
+    }
+
+    void clear() {
+        stopCapThread();
+        for (int k = 0; k < kMaxMenuSlots; ++k) detachSlot(k);
+        releaseDevice();
+    }
+
+    void tick(ID3D11Device* dev, ID3D11DeviceContext* dc, IDCompositionDevice* comp,
+              const Options& opt, float dtSec, DWORD& delay) {
+        if (g_menuScanPending.load(std::memory_order_acquire)) scanExisting();
+        const int visMask = g_menuVisibleMask.load(std::memory_order_acquire);
+        if (!visMask) {
+            // Release any lingering closed menu surfaces promptly so idle VRAM is 0.
+            bool freed = false;
+            for (int k = 0; k < kMaxMenuSlots; ++k) {
+                if (g_menuSlots[k].surface) {
+                    g_menuSlots[k].releaseGpu();
+                    freed = true;
+                }
+            }
+            if (freed && comp) comp->Commit();
+            return;
+        }
+        if (!dev || !dc || !comp) return;
+        if (FAILED(ensurePipeline(dev))) return;
+
+        bool anyCommitted = false;
+        const DWORD frameMs = DWORD(std::clamp(opt.frameMs, 8, 33));
+
+        for (int k = 0; k < kMaxMenuSlots; ++k) {
+            MenuSlot& slot = g_menuSlots[k];
+            if (!isMenuKindEnabled(k)) {
+                if (slot.menuHwnd) detachSlot(k);
+                continue;
+            }
+            HWND mh{}, gh{};
+            RECT mr{};
+            UINT dpi = 96;
+            UINT cp = 0;
+            int pad = 4;
+            uint64_t capGen = 0;
+            ULONGLONG armedTime = 0;
+            bool vis = false;
+            AcquireSRWLockShared(&g_menuLock);
+            vis = slot.visible;
+            mh = slot.menuHwnd;
+            gh = slot.glassHwnd;
+            mr = slot.menuRect;
+            dpi = slot.dpi;
+            cp = slot.cornerPref;
+            pad = slot.pad;
+            capGen = slot.capGen;
+            armedTime = slot.armedTime;
+            ReleaseSRWLockShared(&g_menuLock);
+
+            const bool menuAlive = mh && IsWindow(mh);
+            const bool menuVis = menuAlive && IsWindowVisible(mh);
+            const bool armingGrace = vis && menuAlive && !menuVis && (GetTickCount64() - armedTime) < 250;
+            if (!vis || !menuAlive || (!menuVis && !armingGrace) || !gh || !IsWindow(gh)) {
+                if (slot.surface) {
+                    slot.releaseGpu();
+                    anyCommitted = true;
+                }
+                if (vis && (!menuAlive || !menuVis)) {
+                    AcquireSRWLockExclusive(&g_menuLock);
+                    slot.visible = false;
+                    slot.readyToShow = false;
+                    ReleaseSRWLockExclusive(&g_menuLock);
+                    g_menuVisibleMask.fetch_and(~(1 << k), std::memory_order_acq_rel);
+                    if (gh && IsWindowVisible(gh)) ShowWindowAsync(gh, SW_HIDE);
+                }
+                continue;
+            }
+
+            const int mw = mr.right - mr.left;
+            const int mhPx = mr.bottom - mr.top;
+            const int cw = mw + pad * 2;
+            const int ch = mhPx + pad * 2;
+            if (mw < 32 || mhPx < 32 || cw > 4096 || ch > 2160) continue;
+
+            // Non-blocking area-change detector: refreshes asynchronously on a
+            // separate capture thread ONLY when the menu itself moves/resizes,
+            // a real desktop window behind the menu changes, or a fast open
+            // transition finishes settling. Never polls screen pixels or stalls
+            // the main render thread (full native FPS while hovering).
+            const ULONGLONG now = GetTickCount64();
+            if (menuVis) {
+                if (!slot.liveTrackInit) {
+                    slot.openedAt = now;
+                    slot.openSettleDone = false;
+                    slot.lastLiveRect = mr;
+                    slot.lastLayoutHash = computeOverlapLayoutHash(mr);
+                    slot.lastProbeAt = now;
+                    slot.lastLiveRefreshAt = now;
+                    slot.pendingSettleAt = 0;
+                    slot.liveTrackInit = true;
+                } else {
+                    const bool rectChanged = !EqualRect(&mr, &slot.lastLiveRect);
+                    bool layoutChangedNow = false;
+                    if (now - slot.lastProbeAt >= 120) {
+                        const uint64_t lHash = computeOverlapLayoutHash(mr);
+                        layoutChangedNow = (lHash != slot.lastLayoutHash);
+                        slot.lastLayoutHash = lHash;
+                        slot.lastProbeAt = now;
+                    }
+                    const bool openSettleDue = !slot.openSettleDone && (now - slot.openedAt >= 160);
+                    const bool extraSettleDue = (slot.pendingSettleAt != 0 && now >= slot.pendingSettleAt);
+                    bool wantRefresh = false;
+                    if (rectChanged) {
+                        slot.lastLiveRect = mr;
+                        slot.pendingSettleAt = now + 150;
+                        if (now - slot.lastLiveRefreshAt >= 60) wantRefresh = true;
+                    } else if (layoutChangedNow) {
+                        slot.pendingSettleAt = now + 180;
+                        wantRefresh = true;
+                    } else if (openSettleDue || extraSettleDue) {
+                        if (openSettleDue) slot.openSettleDone = true;
+                        if (extraSettleDue) slot.pendingSettleAt = 0;
+                        wantRefresh = true;
+                    }
+                    if (wantRefresh) {
+                        slot.lastLiveRefreshAt = now;
+                        queueAsyncRefresh(k, mh, gh, mr, slot.lastCapPixelHash, slot.uploadedMenuRect);
+                    }
+                }
+            }
+
+            if (slot.boundGlassHwnd != gh || !slot.target) {
+                slot.releaseGpu();
+                if (FAILED(comp->CreateTargetForHwnd(gh, TRUE, &slot.target)) ||
+                    FAILED(comp->CreateVisual(&slot.visual)) ||
+                    FAILED(slot.target->SetRoot(slot.visual.Get()))) {
+                    slot.releaseGpu();
+                    continue;
+                }
+                slot.boundGlassHwnd = gh;
+            }
+
+            const bool resize = (slot.surfW != cw || slot.surfH != ch || !slot.surface || !slot.outputTarget);
+            if (resize) {
+                slot.outputTarget.Reset(); slot.outputTex.Reset();
+                D3D11_TEXTURE2D_DESC td{};
+                td.Width = cw; td.Height = ch;
+                td.ArraySize = td.MipLevels = td.SampleDesc.Count = 1;
+                td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                td.BindFlags = D3D11_BIND_RENDER_TARGET;
+                if (FAILED(dev->CreateTexture2D(&td, nullptr, &slot.outputTex)) ||
+                    FAILED(dev->CreateRenderTargetView(slot.outputTex.Get(), nullptr, &slot.outputTarget)) ||
+                    FAILED(comp->CreateSurface(cw, ch, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                               DXGI_ALPHA_MODE_PREMULTIPLIED, slot.surface.ReleaseAndGetAddressOf())) ||
+                    FAILED(slot.visual->SetContent(slot.surface.Get()))) {
+                    slot.releaseGpu();
+                    continue;
+                }
+                slot.surfW = cw; slot.surfH = ch;
+                slot.rendered = false;
+            }
+
+            const int inMargin = 56;
+            const int inWantW = std::min(4096, mw + inMargin * 2);
+            const int inWantH = std::min(2160, mhPx + inMargin * 2);
+            bool freshTex = false;
+            const bool needUpload = !slot.inputView || slot.inW != inWantW || slot.inH != inWantH ||
+                                    slot.uploadedCapGen != capGen || !EqualRect(&slot.uploadedMenuRect, &mr);
+            if (needUpload && capGen > 0) {
+                const int needCount = inWantW * inWantH;
+                if (cropCap < needCount) {
+                    cropBuf.reset(new(std::nothrow) uint32_t[size_t(needCount)]);
+                    cropCap = cropBuf ? needCount : 0;
+                }
+                bool copied = false;
+                double lumSum = 0.0;
+                int lumN = 0;
+                AcquireSRWLockShared(&g_menuLock);
+                if (slot.capPixels && slot.capW > 0 && slot.capH > 0 && cropBuf) {
+                    const int ox0 = mr.left - inMargin - slot.capX;
+                    const int oy0 = mr.top - inMargin - slot.capY;
+                    for (int y = 0; y < inWantH; ++y) {
+                        const int sy = std::clamp(oy0 + y, 0, slot.capH - 1);
+                        const uint32_t* sRow = slot.capPixels.get() + size_t(sy) * slot.capW;
+                        uint32_t* dRow = cropBuf.get() + size_t(y) * inWantW;
+                        for (int x = 0; x < inWantW; ++x) {
+                            const int sx = std::clamp(ox0 + x, 0, slot.capW - 1);
+                            const uint32_t px = sRow[sx];
+                            dRow[x] = px;
+                            if (x >= inMargin && x < inMargin + mw && y >= inMargin && y < inMargin + mhPx &&
+                                ((x + y) & 15) == 0) {
+                                lumSum += 0.114 * (px & 255u) + 0.587 * ((px >> 8) & 255u) + 0.299 * ((px >> 16) & 255u);
+                                ++lumN;
+                            }
+                        }
+                    }
+                    copied = true;
+                }
+                ReleaseSRWLockShared(&g_menuLock);
+                if (copied) {
+                    if (slot.inW != inWantW || slot.inH != inWantH || !slot.inputView) {
+                        slot.inputView.Reset(); slot.inputTex.Reset();
+                        D3D11_TEXTURE2D_DESC it{};
+                        it.Width = inWantW; it.Height = inWantH;
+                        it.ArraySize = it.SampleDesc.Count = 1;
+                        it.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                        it.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+                        it.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+                        if (SUCCEEDED(dev->CreateTexture2D(&it, nullptr, &slot.inputTex)) &&
+                            SUCCEEDED(dev->CreateShaderResourceView(slot.inputTex.Get(), nullptr, &slot.inputView))) {
+                            slot.inW = inWantW; slot.inH = inWantH;
+                        }
+                    }
+                    if (slot.inputTex && slot.inputView) {
+                        dc->UpdateSubresource(slot.inputTex.Get(), 0, nullptr, cropBuf.get(), inWantW * 4, 0);
+                        dc->GenerateMips(slot.inputView.Get());
+                        if (lumN > 0) slot.avgLum = float(lumSum / double(lumN));
+                        slot.uploadedCapGen = capGen;
+                        slot.uploadedMenuRect = mr;
+                        slot.lastCapPixelHash = hashRegionPixels(cropBuf.get(), inWantW, inMargin, inMargin, mw, mhPx);
+                        freshTex = true;
+                    }
+                }
+            }
+
+            const bool labelsChanged = menuVis && updateLabels(dev, dc, k, mh, mr, dpi, armedTime, now, delay);
+
+            // Smooth pointer-following sheen across the open menu.
+            POINT pt{};
+            bool inMenu = false;
+            float aimX = float(cw) * 0.5f, aimY = float(ch) * 0.5f;
+            if (GetCursorPos(&pt) && pt.x >= mr.left && pt.x < mr.right &&
+                pt.y >= mr.top && pt.y < mr.bottom) {
+                inMenu = true;
+                aimX = float(pt.x - (mr.left - pad));
+                aimY = float(pt.y - (mr.top - pad));
+            }
+            const float wantGlow = (opt.glow && inMenu) ? (opt.glow * 0.01f) : 0.f;
+            const float follow = 1.f - std::exp(-24.f * dtSec);
+            if (slot.curGlow <= 0.005f && wantGlow > 0.005f) {
+                slot.curX = aimX; slot.curY = aimY;
+            } else {
+                slot.curX += (aimX - slot.curX) * follow;
+                slot.curY += (aimY - slot.curY) * follow;
+            }
+            slot.curGlow += (wantGlow - slot.curGlow) * follow;
+            if (std::abs(wantGlow - slot.curGlow) < 0.005f) slot.curGlow = wantGlow;
+            if (std::abs(aimX - slot.curX) < 0.35f) slot.curX = aimX;
+            if (std::abs(aimY - slot.curY) < 0.35f) slot.curY = aimY;
+
+            const bool darkTint = (opt.toneMode == GlassToneMode::Dark) ? true
+                                : (opt.toneMode == GlassToneMode::Light) ? false
+                                : (slot.avgLum <= 148.f);
+            const bool moving = (slot.curGlow != wantGlow) ||
+                                (inMenu && (std::abs(aimX - slot.curX) > 0.35f || std::abs(aimY - slot.curY) > 0.35f));
+            const bool needDraw = !slot.rendered || resize || freshTex || labelsChanged || opt != slot.lastOpt ||
+                                  darkTint != slot.lastDark ||
+                                  std::abs(slot.curX - slot.lastCurX) > 0.25f ||
+                                  std::abs(slot.curY - slot.lastCurY) > 0.25f ||
+                                  std::abs(slot.curGlow - slot.lastGlow) > 0.005f;
+
+            if (needDraw) {
+                const float dpiF = std::clamp(dpi / 96.f, 1.f, 5.f);
+                const float menuRad = (k >= MenuSlot::kContextBase && cp == 3)
+                    ? std::round(5.f * dpiF)
+                    : std::round(8.f * dpiF);
+                const float inOff = float(inMargin - pad);
+                Params p{
+                    float(cw), float(ch), dpiF, menuRad,
+                    float(pad), float(pad), float(pad + mw), float(pad + mhPx),
+                    opt.refract * 0.01f, opt.dispersion * 0.01f, opt.rim * 0.01f, opt.blur * 0.085f,
+                    opt.tint * 0.01f, (menuVis && slot.labelView) ? 1.f : 0.f,
+                    darkTint ? 1.f : 0.f, slot.inputView ? 1.f : 0.f,
+                    slot.curX, slot.curY, slot.curGlow, 0.f,
+                    float(std::max(1, slot.inW)), float(std::max(1, slot.inH)), inOff, inOff
+                };
+                dc->UpdateSubresource(constants.Get(), 0, nullptr, &p, 0, 0);
+                D3D11_VIEWPORT vp{0, 0, float(cw), float(ch), 0, 1};
+                dc->RSSetViewports(1, &vp);
+                dc->OMSetRenderTargets(1, slot.outputTarget.GetAddressOf(), nullptr);
+                dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                dc->VSSetShader(vertex.Get(), nullptr, 0);
+                dc->PSSetShader(shader.Get(), nullptr, 0);
+                dc->PSSetConstantBuffers(0, 1, constants.GetAddressOf());
+                dc->PSSetSamplers(0, 1, sampler.GetAddressOf());
+                ID3D11ShaderResourceView* inputs[] = {slot.inputView.Get(), slot.labelView.Get()};
+                dc->PSSetShaderResources(0, 2, inputs);
+                dc->Draw(3, 0);
+                dc->OMSetRenderTargets(0, nullptr, nullptr);
+                ID3D11ShaderResourceView* blank[2]{};
+                dc->PSSetShaderResources(0, 2, blank);
+
+                POINT origin{};
+                ComPtr<IDXGISurface> area;
+                if (SUCCEEDED(slot.surface->BeginDraw(nullptr, IID_PPV_ARGS(&area), &origin))) {
+                    ComPtr<ID3D11Texture2D> dstTex;
+                    if (SUCCEEDED(area.As(&dstTex))) {
+                        D3D11_TEXTURE2D_DESC dd{};
+                        dstTex->GetDesc(&dd);
+                        if (origin.x >= 0 && origin.y >= 0 &&
+                            UINT(origin.x + cw) <= dd.Width && UINT(origin.y + ch) <= dd.Height) {
+                            dc->CopySubresourceRegion(dstTex.Get(), 0, origin.x, origin.y, 0,
+                                                      slot.outputTex.Get(), 0, nullptr);
+                        }
+                    }
+                    dstTex.Reset();
+                    area.Reset();
+                    slot.surface->EndDraw();
+                    anyCommitted = true;
+                    slot.rendered = true;
+                    slot.lastCurX = slot.curX; slot.lastCurY = slot.curY; slot.lastGlow = slot.curGlow;
+                    slot.lastDark = darkTint; slot.lastOpt = opt;
+                }
+            }
+
+            if (slot.rendered && menuVis) {
+                bool needNotify = false;
+                AcquireSRWLockExclusive(&g_menuLock);
+                if (slot.menuHwnd == mh && (!slot.readyToShow || !IsWindowVisible(gh))) {
+                    slot.readyToShow = true;
+                    needNotify = true;
+                }
+                ReleaseSRWLockExclusive(&g_menuLock);
+                if (needNotify) PostMessageW(gh, menuSyncMsg, 0, 0);
+            } else if (armingGrace) {
+                delay = std::min<DWORD>(delay, 8);
+            }
+
+            delay = std::min<DWORD>(delay, (moving || inMenu) ? frameMs : 80);
+        }
+
+        if (anyCommitted) comp->Commit();
+    }
+};
+
 
 // One worker-side sample drives both magnification and the glass. The
 // click-through raised area can retain hover, but cannot initiate it.
@@ -1972,11 +4093,13 @@ public:
     Hover sample(const Segment& s, const Options& opt, bool settling, ULONGLONG now,
                  float left, float right, float rise) {
         POINT pt{};
-        if (!s.host || s.hidden || settling || !GetCursorPos(&pt)) {
-            last = {};
+        if (host != s.host) { host = s.host; last = {}; }
+        if (!s.host || s.hidden || settling) return last = {};
+        constexpr ULONGLONG hitGraceMs = 55;
+        if (!GetCursorPos(&pt)) {
+            if (now - lastHit > hitGraceMs) last = {};
             return last;
         }
-        if (host != s.host) { host = s.host; last = {}; }
         const int x = pt.x - s.screenX, y = pt.y - s.screenY;
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
         const int edge = int(std::ceil(3.f * dpi));
@@ -2002,11 +4125,14 @@ public:
             opt.maxScale > 100 ? int(std::round(opt.overflow * dpi * bs)) : 0);
         const bool raised = last.active && reach > 0 && y < 0 && y >= -reach - edge &&
                             x >= lo && x < hi && std::abs(x - last.x) <= s.h * 2;
-        constexpr ULONGLONG hitGraceMs = 55;
+        // The extended ends are now click-through, just like the raised top.
+        // Retain hover there only after entering through the actual tray.
+        const bool onEnd = last.active && inBody && (x < 0 || x >= s.w) &&
+            std::abs(x - last.x) <= s.h && y >= edge && y < s.h - edge;
         const bool briefMiss = last.active && now - lastHit <= hitGraceMs &&
             x >= lo - edge && x < hi + edge && y >= -edge && y < s.h + edge;
-        if (direct || raised) lastHit = now;
-        last = {direct || raised || briefMiss, std::clamp(x, 0, s.w - 1)};
+        if (direct || raised || onEnd) lastHit = now;
+        last = {direct || raised || onEnd || briefMiss, std::clamp(x, 0, s.w - 1)};
         return last;
     }
 };
@@ -2019,8 +4145,9 @@ class Glass {
     ComPtr<IDCompositionDevice> compositor;
     ComPtr<IDCompositionTarget> bodyTarget, crestTarget;
     ComPtr<IDCompositionVisual> bodyVisual, crestVisual;
-    ComPtr<IDCompositionSurface> bodySurface, crestSurface;
+    ComPtr<IDCompositionSurface> glassSurface;
     Lens lens;
+    MenuGlassRenderer menus;
     SmartScreenCapture smartCap;
     LiveDuplicator liveDupl;
     Wallpaper wallpaper;
@@ -2038,12 +4165,16 @@ class Glass {
     enum class ActiveSource { None, SmartCap, Wallpaper, Realtime };
     ActiveSource activeSource = ActiveSource::None;
     ULONGLONG fullyHiddenSince = 0;
+    bool secondHideCapDone = false;
+    HWND lastCapFg{};
+    RECT lastCapFgRect{};
+    BOOL lastCapZoomed = FALSE;
+    ULONGLONG fgChangedAt = 0;
     ULONGLONG lastOcclCheck = 0;
     bool cachedWindowBehind = false;
 
     Spring spL{}, spR{}, spBulge{}, spBulgeX{};
     float lightX = 0.f, strength = 0.f, ovalAspectCur = 1.55f;
-    ULONGLONG lastTick = 0;
     bool renderedValid = false;
     float lastExL = -1.f, lastExR = -1.f, lastBgH = -1.f, lastBgX = -1.f, lastLightX = -1.f, lastStrength = -1.f, lastAspect = 1.55f;
     bool lastDark = true, lastSrcReady = false;
@@ -2059,19 +4190,10 @@ class Glass {
 
     void hideCrest() { crestVisible = false; }
 
-    void syncLayerRgn(const Segment& s, const Options& opt, float exL, float exR,
-                      float bgH, float mergeL, float mergeR) {
-        if (!s.host || !owned(s.host)) return;
-        const int iL = std::max(0, int(std::round(exL)));
-        const int iR = std::max(0, int(std::round(exR)));
-        const int iCapL = (bgH > 0.5f && mergeL > 0.05f) ? std::max(0, int(std::round(bgH * mergeL))) : 0;
-        const int iCapR = (bgH > 0.5f && mergeR > 0.05f) ? std::max(0, int(std::round(bgH * mergeR))) : 0;
-        const int wantL = std::max(0, s.x - iL);
-        const int wantR = std::min(s.barWidth, s.x + s.w + iR);
+    void prepareLayer(const Segment& s, const Options& opt) {
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
-        const int cornerDiam = std::min(int(std::round(opt.radius * dpi * 2.f)), s.h);
-
-        pending = {s, {}, wantL, wantR, cornerDiam, iCapL, iCapR, false};
+        const int diameter = std::min(int(std::round(opt.radius * dpi * 2.f)), s.h);
+        pending = {s, {}, diameter, false};
     }
 
     HRESULT bind(HWND host) {
@@ -2096,10 +4218,13 @@ class Glass {
 
         CHECK_HR(compositor->CreateTargetForHwnd(crestWnd, TRUE, &crestTarget));
         CHECK_HR(compositor->CreateVisual(&crestVisual));
-        return crestTarget->SetRoot(crestVisual.Get());
+        CHECK_HR(crestTarget->SetRoot(crestVisual.Get()));
+        menus.scanExisting();
+        return S_OK;
     }
 
-    HRESULT copySlice(IDCompositionSurface* dst, int srcY, int w, int h) {
+    HRESULT upload(int w, int h) {
+        auto* dst = glassSurface.Get();
         POINT origin{};
         ComPtr<IDXGISurface> area;
         CHECK_HR(dst->BeginDraw(nullptr, IID_PPV_ARGS(&area), &origin));
@@ -2112,9 +4237,8 @@ class Glass {
                 UINT(origin.y + h) > desc.Height) {
                 hr = E_BOUNDS;
             } else {
-                D3D11_BOX box{0, UINT(srcY), 0, UINT(w), UINT(srcY + h), 1};
                 context->CopySubresourceRegion(texture.Get(), 0, origin.x, origin.y, 0,
-                                               lens.result(), 0, &box);
+                                               lens.result(), 0, nullptr);
             }
         }
         texture.Reset();
@@ -2133,21 +4257,25 @@ public:
         LayerFrame next{};
         if (s.host && s.host == pending.segment.host) {
             next = pending;
-            next.show = crestVisible;
+            next.show = renderedValid && canvas.padT > 0;
             next.canvas = canvas;
         }
         if (next == lastSubmitted) return;
         lastSubmitted = next;
         layer.submit(next);
     }
+    void tickMenus(const Options& opt, float dtSec, DWORD& delay) {
+        menus.tick(gpu.Get(), context.Get(), compositor.Get(), opt, dtSec, delay);
+    }
     ~Glass() { clear(); }
     void clear() {
+        menus.clear();
         hideCrest();
         setCaptureExclusion(false);
         if (bodyTarget) bodyTarget->SetRoot(nullptr);
         if (crestTarget) crestTarget->SetRoot(nullptr);
         if (compositor) compositor->Commit();
-        bodySurface.Reset(); crestSurface.Reset();
+        glassSurface.Reset();
         bodyVisual.Reset(); crestVisual.Reset();
         bodyTarget.Reset(); crestTarget.Reset();
         compositor.Reset();
@@ -2166,14 +4294,19 @@ public:
         locateMisses = 0;
         activeSource = ActiveSource::None;
         fullyHiddenSince = 0;
+        secondHideCapDone = false;
+        lastCapFg = nullptr;
+        lastCapFgRect = {};
+        lastCapZoomed = FALSE;
+        fgChangedAt = 0;
         lastOcclCheck = 0;
         cachedWindowBehind = false;
         renderedValid = false;
-        strength = 0.f; ovalAspectCur = 1.55f; lastAspect = 1.55f; lastTick = 0;
+        strength = 0.f; ovalAspectCur = 1.55f; lastAspect = 1.55f;
     }
 
     HRESULT frame(const Segment& s, const Options& opt, const DockMotion& dm,
-                  Hover hover, bool revealSettling, DWORD& delay) {
+                  Hover hover, bool revealSettling, float dtSec, DWORD& delay) {
         // Debounce transient StartAllBack region updates before tearing down DComp.
         if (!s.host) {
             if (current.host && owned(current.host) && IsWindow(current.host) && ++locateMisses < 25) {
@@ -2198,25 +4331,19 @@ public:
         const bool optChanged = opt != last;
         const bool modeChanged = opt.backdrop != last.backdrop;
         const bool resize = cv.w != canvas.w || cv.h != canvas.h || cv.padT != canvas.padT ||
-                            s.h != current.h || !bodySurface;
+                            s.h != current.h || !glassSurface;
 
         if (resize) {
             CHECK_HR(lens.resize(gpu.Get(), cv.w, cv.h));
-            CHECK_HR(compositor->CreateSurface(cv.w, s.h, DXGI_FORMAT_B8G8R8A8_UNORM,
-                     DXGI_ALPHA_MODE_PREMULTIPLIED, bodySurface.ReleaseAndGetAddressOf()));
-            CHECK_HR(bodyVisual->SetContent(bodySurface.Get()));
-            if (cv.padT > 0) {
-                CHECK_HR(compositor->CreateSurface(cv.w, cv.padT, DXGI_FORMAT_B8G8R8A8_UNORM,
-                         DXGI_ALPHA_MODE_PREMULTIPLIED, crestSurface.ReleaseAndGetAddressOf()));
-                CHECK_HR(crestVisual->SetContent(crestSurface.Get()));
-            } else {
-                crestSurface.Reset();
-            }
+            CHECK_HR(compositor->CreateSurface(cv.w, cv.h, DXGI_FORMAT_B8G8R8A8_UNORM,
+                     DXGI_ALPHA_MODE_PREMULTIPLIED, glassSurface.ReleaseAndGetAddressOf()));
+            CHECK_HR(bodyVisual->SetContent(glassSurface.Get()));
+            CHECK_HR(crestVisual->SetContent(glassSurface.Get()));
             realtimeFrameReady = false;
         }
-        if (segGeomChanged || resize || cv != canvas) {
+        if (resize || cv.hostX != canvas.hostX || cv.hostY != canvas.hostY || cv.padT != canvas.padT) {
             CHECK_HR(bodyVisual->SetOffsetX(float(cv.hostX)));
-            CHECK_HR(bodyVisual->SetOffsetY(float(cv.hostY)));
+            CHECK_HR(bodyVisual->SetOffsetY(float(cv.hostY - cv.padT)));
         }
 
         if (opt.backdrop == BackdropMode::Realtime) {
@@ -2232,42 +4359,97 @@ public:
         // windows are gone so DWM fade-out finishes before capturing the backdrop.
         if (s.hidden) {
             hideCrest();
-            syncLayerRgn(s, opt, 0.f, 0.f, 0.f, 0.f, 0.f);
+            prepareLayer(s, opt);
             spL.reset(); spR.reset(); spBulge.reset();
-            strength = 0.f; lastTick = 0;
+            strength = 0.f;
 
             const ULONGLONG nowH = GetTickCount64();
             bool freshBackdrop = false;
             float avgLum = (activeSource == ActiveSource::SmartCap && smartCap.hasLiveFrame)
                          ? smartCap.avgLum : wallpaper.avgLum;
             if (opt.backdrop == BackdropMode::Smart) {
-                const bool fullyGone = isFullyHiddenForCapture(s.tray, s.host, crestWnd, crestVisible);
-                if (!fullyGone) {
+                if (isTrayVisibleForReveal(s.tray)) {
+                    // Shell_TrayWnd just uncloaked before SIBTranslucentLayer starts
+                    // fading from 0 -> 255. Switch back to the cached wallpaper now
+                    // if no window overlaps the dock so the reveal never flashes a
+                    // stale SmartCap frame from the minimized/restored window.
                     fullyHiddenSince = 0;
-                    delay = 40;
-                } else {
-                    if (fullyHiddenSince == 0) fullyHiddenSince = nowH;
-                    const ULONGLONG hiddenFor = nowH - fullyHiddenSince;
-                    if (hiddenFor < 400) {
-                        delay = 40;
-                    } else {
-                        POINT cp{};
-                        const int screenH = GetSystemMetrics(SM_CYSCREEN);
-                        const bool nearBottom = GetCursorPos(&cp) && cp.y >= screenH - 140;
-                        const DWORD capInterval = nearBottom ? 150 : 2000;
-                        freshBackdrop = smartCap.captureIfDue(lens, gpu.Get(), context.Get(), cv, s.tray,
-                                                              segGeomChanged || resize || modeChanged || !smartCap.hasUploadedCanvas(cv),
-                                                              capInterval);
-                        if (freshBackdrop) {
-                            activeSource = ActiveSource::SmartCap;
-                            avgLum = smartCap.avgLum;
+                    secondHideCapDone = false;
+                    fgChangedAt = 0;
+                    const bool canCap = smartCap.canServe(cv);
+                    cachedWindowBehind = canCap ? hasWindowBehindDock(s, crestWnd) : false;
+                    lastOcclCheck = nowH;
+                    if (!cachedWindowBehind) {
+                        smartCap.invalidate();
+                        if (activeSource != ActiveSource::Wallpaper) {
+                            if (wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
+                                activeSource = ActiveSource::Wallpaper;
+                                freshBackdrop = true;
+                                avgLum = wallpaper.avgLum;
+                            } else if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, true)) {
+                                activeSource = ActiveSource::Wallpaper;
+                                freshBackdrop = true;
+                                avgLum = wallpaper.avgLum;
+                            }
                         }
-                        delay = nearBottom ? 80 : 800;
+                    }
+                    delay = 8;
+                } else {
+                    const bool fullyGone = isFullyHiddenForCapture(s.tray, s.host, crestWnd, crestVisible);
+                    if (!fullyGone) {
+                        fullyHiddenSince = 0;
+                        secondHideCapDone = false;
+                        fgChangedAt = 0;
+                        delay = 25;
+                    } else {
+                        HWND fg = GetForegroundWindow();
+                        RECT fgRc{};
+                        if (fg) GetWindowRect(fg, &fgRc);
+                        const BOOL fgZoomed = fg ? IsZoomed(fg) : FALSE;
+                        if (fullyHiddenSince == 0) {
+                            fullyHiddenSince = nowH;
+                            secondHideCapDone = false;
+                            fgChangedAt = 0;
+                            lastCapFg = fg;
+                            lastCapFgRect = fgRc;
+                            lastCapZoomed = fgZoomed;
+                        } else if (fg != lastCapFg || !EqualRect(&fgRc, &lastCapFgRect) || fgZoomed != lastCapZoomed) {
+                            lastCapFg = fg;
+                            lastCapFgRect = fgRc;
+                            lastCapZoomed = fgZoomed;
+                            fgChangedAt = nowH;
+                        }
+                        const ULONGLONG hiddenFor = nowH - fullyHiddenSince;
+                        if (hiddenFor < 180) {
+                            delay = 35;
+                        } else {
+                            POINT cp{};
+                            const int monBot = monitorBottom(s.tray);
+                            const bool nearBottom = GetCursorPos(&cp) && cp.y >= monBot - 220;
+                            const bool secondCapDue = !secondHideCapDone && hiddenFor >= 440;
+                            const bool fgCapDue = fgChangedAt != 0 && (nowH - fgChangedAt) >= 180;
+                            const DWORD capInterval = nearBottom ? 110 : 1500;
+                            const bool forceCap = secondCapDue || fgCapDue ||
+                                                  segGeomChanged || resize || modeChanged ||
+                                                  activeSource != ActiveSource::SmartCap ||
+                                                  !smartCap.hasUploadedCanvas(cv);
+                            freshBackdrop = smartCap.captureIfDue(lens, gpu.Get(), context.Get(), cv, s.tray,
+                                                                  forceCap, capInterval);
+                            if (secondCapDue) secondHideCapDone = true;
+                            if (fgCapDue) fgChangedAt = 0;
+                            if (freshBackdrop) {
+                                activeSource = ActiveSource::SmartCap;
+                                avgLum = smartCap.avgLum;
+                            }
+                            delay = nearBottom ? 50 : ((fgChangedAt || !secondHideCapDone) ? 45 : 220);
+                        }
                     }
                 }
             } else {
                 fullyHiddenSince = 0;
-                delay = 1000;
+                secondHideCapDone = false;
+                fgChangedAt = 0;
+                delay = isTrayVisibleForReveal(s.tray) ? 8 : 1000;
             }
 
             if (freshBackdrop || segGeomChanged || resize || optChanged || !renderedValid) {
@@ -2278,7 +4460,7 @@ public:
                 const bool srcReady = (activeSource == ActiveSource::SmartCap && smartCap.hasLiveFrame) || wallpaper.ready;
                 lens.render(context.Get(), cv, s, opt, restMp, float(cv.padL) + float(s.w) * 0.5f,
                             0.f, darkTint, srcReady);
-                CHECK_HR(copySlice(bodySurface.Get(), cv.padT, cv.w, s.h));
+                CHECK_HR(upload(cv.w, cv.h));
                 CHECK_HR(compositor->Commit());
                 renderedValid = true;
                 lastExL = lastExR = lastBgH = lastStrength = 0.f;
@@ -2294,7 +4476,23 @@ public:
 
         // Visible taskbar state
         fullyHiddenSince = 0;
+        secondHideCapDone = false;
+        fgChangedAt = 0;
         const ULONGLONG now = GetTickCount64();
+
+        // While Auto-hide or Dynamic shyness slides the taskbar vertically,
+        // DockLayer tracks the crest window synchronously on the UI thread.
+        // Hold the resting glass surface until the bar lands so we do not
+        // sample a mid-slide backdrop or overwrite resting coordinates.
+        const bool offBottom = (s.screenY + s.h > monitorBottom(s.tray) + 2);
+        if (offBottom && renderedValid && !resize && !optChanged &&
+            s.w == current.w && s.h == current.h && s.dpi == current.dpi &&
+            s.x == current.x && s.y == current.y) {
+            crestVisible = true;
+            pending.segment.hidden = false;
+            delay = 16;
+            return S_FALSE;
+        }
 
         const bool overBar = hover.active;
         const bool engaged = !revealSettling && (overBar || dm.weight > 0.01f);
@@ -2328,7 +4526,7 @@ public:
         } else if (opt.backdrop == BackdropMode::Smart) {
             const bool canCap = smartCap.canServe(cv);
             if (canCap) {
-                const DWORD occlInterval = engaged ? 180 : 600;
+                const DWORD occlInterval = revealSettling ? 35 : (engaged ? 180 : 600);
                 if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck ||
                     (now - lastOcclCheck) >= occlInterval) {
                     cachedWindowBehind = hasWindowBehindDock(s, crestWnd);
@@ -2345,13 +4543,20 @@ public:
                 sourceReady = true;
                 avgLum = smartCap.avgLum;
             } else {
-                const bool needWp = resize || segGeomChanged || modeChanged ||
-                                    activeSource != ActiveSource::Wallpaper || !wallpaper.ready;
-                if (needWp || (!engaged && spBulge.x <= 0.05f)) {
-                    if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, needWp)) {
-                        freshBackdrop = true;
+                if (!cachedWindowBehind && smartCap.hasLiveFrame) smartCap.invalidate();
+                if (activeSource != ActiveSource::Wallpaper && !resize && !segGeomChanged && !modeChanged &&
+                    wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
+                    freshBackdrop = true;
+                    activeSource = ActiveSource::Wallpaper;
+                } else {
+                    const bool needWp = resize || segGeomChanged || modeChanged ||
+                                        activeSource != ActiveSource::Wallpaper || !wallpaper.ready;
+                    if (needWp || (!engaged && spBulge.x <= 0.05f)) {
+                        if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, needWp)) {
+                            freshBackdrop = true;
+                        }
+                        if (wallpaper.ready) activeSource = ActiveSource::Wallpaper;
                     }
-                    if (wallpaper.ready) activeSource = ActiveSource::Wallpaper;
                 }
                 sourceReady = wallpaper.ready;
                 avgLum = wallpaper.avgLum;
@@ -2374,8 +4579,6 @@ public:
                             : (avgLum <= 142.f);
 
         const float dpi = std::clamp(s.dpi / 96.f, 1.f, 5.f);
-        const float dtSec = lastTick ? float(std::clamp<ULONGLONG>(now - lastTick, 1, 33)) * 0.001f : 0.016f;
-        lastTick = now;
 
         float aimSegX = float(s.w) * 0.5f;
         if (dm.hoverList) aimSegX = dm.focusX;
@@ -2438,8 +4641,6 @@ public:
         const float kStiff = engaged ? baseK : (baseK * 2.35f);
         const float zeta = engaged ? std::lerp(0.95f, 0.48f, opt.elasticity * 0.01f) : 0.92f;
         const float damping = 2.f * zeta * std::sqrt(kStiff);
-        const float kX = baseK * 8.0f;
-        const float dX = 2.f * 0.94f * std::sqrt(kX);
 
         if (spBulge.x <= 0.05f && tgtBulge > 0.05f) spBulgeX.reset(tgtOvalX);
 
@@ -2447,65 +4648,42 @@ public:
         moving |= spL.step(tgtL, dtSec, kStiff, damping);
         moving |= spR.step(tgtR, dtSec, kStiff, damping);
         moving |= spBulge.step(tgtBulge, dtSec, kStiff * 1.45f, damping * 1.04f);
-        moving |= spBulgeX.step(tgtOvalX, dtSec, kX, dX);
-        if (engaged && tgtBulge > 0.5f) {
-            const float maxLag = std::max(10.f * dpi * bs, dm.pitchPx * 0.22f);
-            if (std::abs(spBulgeX.x - tgtOvalX) > maxLag) {
-                spBulgeX.x = tgtOvalX + std::copysign(maxLag, spBulgeX.x - tgtOvalX);
-                spBulgeX.v *= 0.5f;
-                moving = true;
-            }
-        }
+        moving |= spBulgeX.followX(tgtOvalX, dtSec, dm.pitchPx, speedMul);
 
         const float targetAspect = std::lerp(1.55f, 1.95f, engaged ? dm.bridge : 0.f);
-        ovalAspectCur += (targetAspect - ovalAspectCur) * std::clamp(dtSec * 24.f, 0.16f, 0.85f);
+        ovalAspectCur += (targetAspect - ovalAspectCur) * (1.f - std::exp(-30.f * dtSec));
         if (std::abs(targetAspect - ovalAspectCur) < 0.004f) ovalAspectCur = targetAspect;
         else moving = true;
 
         const float exL = std::clamp(spL.x, 0.f, float(cv.padL));
         const float exR = std::clamp(spR.x, 0.f, float(cv.padR));
         const float bgH = std::clamp(spBulge.x, 0.f, std::max(0.f, float(cv.padT) - 2.f));
-        // liquidSdf still paints a soft shadow above the flat pill at zero
-        // rise. Keep that slice through rest and reuse it on unchanged frames.
-        const bool needCrest = cv.padT > 0 && crestSurface;
-
-        // Mirror the shader's end-cap merge weights for SIBTranslucentLayer's window region.
-        auto smoothstep01 = [](float e0, float e1, float v) {
-            float t = std::clamp((v - e0) / std::max(0.001f, e1 - e0), 0.f, 1.f);
-            return t * t * (3.f - 2.f * t);
-        };
-        const float leftEdge = float(cv.padL) - exL;
-        const float rightEdge = float(cv.padL + s.w) + exR;
-        const float rEnd = 0.5f * (float(s.h) + bgH);
-        const float mergeZone = std::max(48.f * dpi * bs, rEnd * 1.35f);
-        const float mergeL = 1.f - smoothstep01(0.f, mergeZone, std::max(0.f, spBulgeX.x - (leftEdge + rEnd)));
-        const float mergeR = 1.f - smoothstep01(0.f, mergeZone, std::max(0.f, (rightEdge - rEnd) - spBulgeX.x));
+        // Expansion and the soft shadow stay entirely in the GPU surface.
+        // No per-frame region writes or CPU-side ellipse approximation.
+        prepareLayer(s, opt);
 
         const bool stateChanged = !renderedValid ||
-            std::abs(exL - lastExL) > 0.02f || std::abs(exR - lastExR) > 0.02f ||
-            std::abs(bgH - lastBgH) > 0.02f || std::abs(spBulgeX.x - lastBgX) > 0.05f ||
-            std::abs(lightX - lastLightX) > 0.05f || std::abs(strength - lastStrength) > 0.002f ||
-            std::abs(ovalAspectCur - lastAspect) > 0.005f ||
+            std::abs(exL - lastExL) > 0.06f || std::abs(exR - lastExR) > 0.06f ||
+            std::abs(bgH - lastBgH) > 0.06f || std::abs(spBulgeX.x - lastBgX) > 0.12f ||
+            std::abs(lightX - lastLightX) > 0.12f || std::abs(strength - lastStrength) > 0.004f ||
+            std::abs(ovalAspectCur - lastAspect) > 0.008f ||
             darkTint != lastDark || sourceReady != lastSrcReady;
 
         const bool lightMoving = (wantGlow != strength) || (std::abs(aimCanvasX - lightX) > 0.4f);
         const bool anyMotion = moving || lightMoving || dm.clickWave > 0.001f || stateChanged;
         const bool realtimeActive = (opt.backdrop == BackdropMode::Realtime && liveDupl.active);
+        const DWORD frameMs = DWORD(std::clamp(opt.frameMs, 8, 33));
         if (anyMotion) {
-            delay = 7;
+            delay = frameMs;
         } else if (realtimeActive) {
-            delay = (liveDupl.idleTimeouts < 20) ? 7 : ((liveDupl.idleTimeouts < 60) ? 33 : 120);
+            delay = (liveDupl.idleTimeouts < 20) ? frameMs : ((liveDupl.idleTimeouts < 60) ? std::max<DWORD>(33, frameMs) : 120);
         } else if (engaged || revealSettling) {
-            delay = 16;
+            delay = std::max<DWORD>(20, frameMs);
         } else {
             delay = 750;
         }
 
-        // Keep the layer region synced while hovering still (StartAllBack resets it on repaint).
-        syncLayerRgn(s, opt, exL, exR, bgH, mergeL, mergeR);
-
         if (!segGeomChanged && !optChanged && !resize && !anyMotion && !freshBackdrop && !current.hidden) {
-            if (!needCrest) hideCrest();
             BOOL valid = FALSE;
             CHECK_HR(compositor->CheckDeviceState(&valid));
             return valid ? S_FALSE : DXGI_ERROR_DEVICE_REMOVED;
@@ -2522,14 +4700,8 @@ public:
 
         lens.render(context.Get(), cv, s, opt, mp, lightX, strength, darkTint, sourceReady);
 
-        // Split upload: bottom s.h rows to SIBTranslucentLayer, top padT rows to crestWnd.
-        CHECK_HR(copySlice(bodySurface.Get(), cv.padT, cv.w, s.h));
-        if (needCrest) {
-            CHECK_HR(copySlice(crestSurface.Get(), 0, cv.w, cv.padT));
-            crestVisible = true;
-        } else {
-            hideCrest();
-        }
+        CHECK_HR(upload(cv.w, cv.h));
+        crestVisible = true;
         CHECK_HR(compositor->Commit());
 
         renderedValid = true;
@@ -2620,6 +4792,182 @@ uint32_t readWindowsAccentRgb() {
         return argb & 0x00FFFFFFu;
     }
     return 0x60A5FAu;
+}
+
+float fastExpNeg(float x) {
+    static const auto lut = [] {
+        struct Lut { float v[257]; } l{};
+        for (int i = 0; i <= 256; ++i) l.v[i] = std::exp(-float(i) * (8.f / 256.f));
+        return l;
+    }();
+    if (x <= 0.f) return 1.f;
+    if (x >= 8.f) return 0.f;
+    const float pos = x * (256.f / 8.f);
+    const int i = int(pos);
+    const float f = pos - float(i);
+    return lut.v[i] + (lut.v[i + 1] - lut.v[i]) * f;
+}
+
+void drawActiveHighlight(uint32_t* base, int w, int h, int rows, int bw,
+                         float cx, float cy, float iconScale,
+                         float gR, float gG, float gB, const Motion& m) {
+    if (m.activeStyle == ActiveStyle::Native || m.activeStyle == ActiveStyle::None ||
+        m.activeStrength <= 0.01f) return;
+    const float dockLeft = -float(m.startOffset);
+    const float dockRight = float(m.segWidth > m.startOffset ? (m.segWidth - m.startOffset) : w);
+    const float dockCx = 0.5f * (dockLeft + dockRight);
+    const float dockCy = 0.5f * float(h);
+    const float dockHx = 0.5f * (dockRight - dockLeft);
+    const float dockHy = 0.5f * float(h);
+    const float dockR = std::min(m.dockRadius, std::min(dockHx, dockHy));
+    const float bs = barHeightScale(h, m.dpi);
+    const float str = m.activeStrength;
+    const float flatL = dockLeft + dockR;
+    const float flatR = dockRight - dockR;
+
+    if (m.activeStyle == ActiveStyle::Glow) {
+        const float rx = float(bw) * (0.50f + 0.14f * std::max(0.f, iconScale - 1.f));
+        const float ry = float(rows) * (0.48f + 0.10f * std::max(0.f, iconScale - 1.f));
+        const int gx0 = std::max(0, int(std::floor(cx - rx)) - 1);
+        const int gx1 = std::min(w, int(std::ceil(cx + rx)) + 1);
+        const float invRx = 1.f / std::max(1.f, rx);
+        const float invRy = 1.f / std::max(1.f, ry);
+        const float invRxBot = 1.f / std::max(4.f, rx * 0.72f);
+
+        for (int y = 0; y < rows; ++y) {
+            const float py = float(y) + 0.5f;
+            const float ny = (py - cy) * invRy;
+            const float ny2 = ny * ny;
+            if (ny2 >= 1.f) continue;
+            const float dyBot = (py - float(rows - 3)) / std::max(4.f, float(rows) * 0.28f);
+            const float dyBot2 = dyBot * dyBot;
+            const bool yInside = (py >= 1.f && py <= float(h) - 1.f);
+            uint32_t* dstRow = base + size_t(y) * w;
+
+            for (int x = gx0; x < gx1; ++x) {
+                const float px = float(x) + 0.5f;
+                const float nx = (px - cx) * invRx;
+                const float d2 = nx * nx + ny2;
+                if (d2 >= 1.f) continue;
+
+                float dockClip = 1.f;
+                if (!yInside || px < flatL || px > flatR) {
+                    const float sdDock = sdRoundBoxCpu(px - dockCx, py - dockCy, dockHx, dockHy, dockR);
+                    dockClip = std::clamp(0.5f - sdDock, 0.f, 1.f);
+                    if (dockClip <= 0.002f) continue;
+                }
+
+                const float edge = 1.f - d2;
+                const float falloff = edge * edge;
+                const float aura = fastExpNeg(2.6f * d2) * falloff;
+                const float core = fastExpNeg(7.2f * d2) * falloff;
+                const float dxBot = (px - cx) * invRxBot;
+                const float bottomBloom = fastExpNeg((dxBot * dxBot + dyBot2) * 1.45f) * edge;
+
+                const float alpha = std::clamp((aura * 0.48f + core * 0.30f + bottomBloom * 0.28f) * str * dockClip, 0.f, 0.85f);
+                if (alpha < 0.003f) continue;
+
+                const float wm = std::clamp(core * 0.52f + bottomBloom * 0.36f, 0.f, 0.65f);
+                const float rr = gR + (255.f - gR) * wm;
+                const float gg = gG + (255.f - gG) * wm;
+                const float bb = gB + (255.f - gB) * wm;
+
+                const uint32_t pb = uint32_t(std::clamp(bb * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t pg = uint32_t(std::clamp(gg * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t pr = uint32_t(std::clamp(rr * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t pa = uint32_t(std::clamp(alpha * 255.f + 0.5f, 0.f, 255.f));
+                dstRow[x] = overPixel(dstRow[x], pb | (pg << 8) | (pr << 16) | (pa << 24));
+            }
+        }
+    } else if (m.activeStyle == ActiveStyle::Pill) {
+        const float hx = std::max(8.f, float(bw) * 0.44f);
+        const float hy = std::max(8.f, float(rows) * 0.43f);
+        const float pr = std::min(12.f * m.dpi * bs, std::min(hx, hy));
+        const float pyCenter = float(rows) * 0.5f;
+        const int px0 = std::max(0, int(std::floor(cx - hx)) - 1);
+        const int px1 = std::min(w, int(std::ceil(cx + hx)) + 1);
+
+        for (int y = 0; y < rows; ++y) {
+            const float py = float(y) + 0.5f;
+            const bool yInside = (py >= 1.f && py <= float(h) - 1.f);
+            uint32_t* dstRow = base + size_t(y) * w;
+            for (int x = px0; x < px1; ++x) {
+                const float px = float(x) + 0.5f;
+                const float sdPill = sdRoundBoxCpu(px - cx, py - pyCenter, hx, hy, pr);
+                const float cov = std::clamp(0.5f - sdPill, 0.f, 1.f);
+                if (cov <= 0.002f) continue;
+
+                float dockClip = 1.f;
+                if (!yInside || px < flatL || px > flatR) {
+                    const float sdDock = sdRoundBoxCpu(px - dockCx, py - dockCy, dockHx, dockHy, dockR);
+                    dockClip = std::clamp(0.5f - sdDock, 0.f, 1.f);
+                    if (dockClip <= 0.002f) continue;
+                }
+
+                const float depth = std::max(0.f, -sdPill);
+                const float rim = std::clamp(1.f - depth / (1.8f * m.dpi), 0.f, 1.f);
+                const float topBias = std::clamp(0.55f - (py - pyCenter) / (hy * 1.6f), 0.15f, 1.f);
+                const float alpha = std::clamp((0.20f + rim * topBias * 0.36f) * str * cov * dockClip, 0.f, 0.78f);
+                const float wm = std::clamp(rim * 0.75f + 0.20f, 0.f, 0.90f);
+                const float rr = gR + (255.f - gR) * wm;
+                const float gg = gG + (255.f - gG) * wm;
+                const float bb = gB + (255.f - gB) * wm;
+
+                const uint32_t pb = uint32_t(std::clamp(bb * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t pg = uint32_t(std::clamp(gg * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t prc = uint32_t(std::clamp(rr * alpha + 0.5f, 0.f, 255.f));
+                const uint32_t pa = uint32_t(std::clamp(alpha * 255.f + 0.5f, 0.f, 255.f));
+                dstRow[x] = overPixel(dstRow[x], pb | (pg << 8) | (prc << 16) | (pa << 24));
+            }
+        }
+    }
+}
+
+void sampleActiveGlowColor(const uint32_t* in, int stride, int a, int b, int t, int bt,
+                           const Motion& m, float& gR, float& gG, float& gB) {
+    gR = 238.f; gG = 244.f; gB = 255.f;
+    if (m.activeColor == ActiveColor::Accent) {
+        float ar = float((m.accentRgb >> 16) & 255u);
+        float ag = float((m.accentRgb >> 8) & 255u);
+        float ab = float(m.accentRgb & 255u);
+        gR = ar * 0.72f + 255.f * 0.28f;
+        gG = ag * 0.72f + 255.f * 0.28f;
+        gB = ab * 0.72f + 255.f * 0.28f;
+    } else if (m.activeColor == ActiveColor::Icon) {
+        double sumR = 0.0, sumG = 0.0, sumB = 0.0, sumW = 0.0, satSum = 0.0;
+        int satN = 0;
+        for (int y = t; y < bt; y += 2) {
+            const uint32_t* row = in + size_t(y) * stride;
+            for (int x = a; x < b; x += 2) {
+                uint32_t px = row[x];
+                unsigned al = px >> 24;
+                if (al < 180) continue;
+                float invA = 255.f / float(al);
+                float bl = std::min(255.f, float(px & 255u) * invA);
+                float gr = std::min(255.f, float((px >> 8) & 255u) * invA);
+                float rd = std::min(255.f, float((px >> 16) & 255u) * invA);
+                float mx = std::max({rd, gr, bl});
+                float mn = std::min({rd, gr, bl});
+                float sat = mx - mn;
+                satSum += sat;
+                ++satN;
+                if (sat > 24.f && mx > 45.f) {
+                    double wt = double(sat) * double(sat) * (0.35 + 0.65 * double(mx) / 255.0);
+                    sumR += rd * wt; sumG += gr * wt; sumB += bl * wt; sumW += wt;
+                }
+            }
+        }
+        if (sumW > 1.0 && satN > 0 && (satSum / double(satN)) > 16.0) {
+            float avgR = float(sumR / sumW);
+            float avgG = float(sumG / sumW);
+            float avgB = float(sumB / sumW);
+            float peak = std::max({avgR, avgG, avgB, 1.f});
+            float boost = 255.f / peak;
+            gR = std::min(255.f, avgR * boost * 0.74f + 255.f * 0.26f);
+            gG = std::min(255.f, avgG * boost * 0.74f + 255.f * 0.26f);
+            gB = std::min(255.f, avgB * boost * 0.74f + 255.f * 0.26f);
+        }
+    }
 }
 
 bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m) {
@@ -2724,153 +5072,14 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
 
     // Pass 1: draw custom active/hover highlight behind the icon, clipped to the dock capsule.
     if (customActive && m.activeStyle != ActiveStyle::None && m.activeStrength > 0.01f) {
-        const float dockLeft = -float(m.startOffset);
-        const float dockRight = float(m.segWidth > m.startOffset ? (m.segWidth - m.startOffset) : w);
-        const float dockCx = 0.5f * (dockLeft + dockRight);
-        const float dockCy = 0.5f * float(h);
-        const float dockHx = 0.5f * (dockRight - dockLeft);
-        const float dockHy = 0.5f * float(h);
-        const float dockR = std::min(m.dockRadius, std::min(dockHx, dockHy));
-        const float bs = barHeightScale(h, m.dpi);
-
         for (int k = 0; k < n; ++k) {
             const auto& ic = icons[k];
             if (ic.b <= ic.a || !ic.hasPlate) continue;
-
-            // Pick glow RGB from icon pixels, white glass, or Windows accent.
-            float gR = 238.f, gG = 244.f, gB = 255.f;
-            if (m.activeColor == ActiveColor::Accent) {
-                float ar = float((m.accentRgb >> 16) & 255u);
-                float ag = float((m.accentRgb >> 8) & 255u);
-                float ab = float(m.accentRgb & 255u);
-                gR = ar * 0.72f + 255.f * 0.28f;
-                gG = ag * 0.72f + 255.f * 0.28f;
-                gB = ab * 0.72f + 255.f * 0.28f;
-            } else if (m.activeColor == ActiveColor::Icon) {
-                double sumR = 0.0, sumG = 0.0, sumB = 0.0, sumW = 0.0, satSum = 0.0;
-                int satN = 0;
-                for (int y = ic.t; y < ic.bt; y += 2) {
-                    const uint32_t* row = in + size_t(y) * stride;
-                    for (int x = ic.a; x < ic.b; x += 2) {
-                        uint32_t px = row[x];
-                        unsigned a = px >> 24;
-                        if (a < 180) continue;
-                        float invA = 255.f / float(a);
-                        float b = std::min(255.f, float(px & 255u) * invA);
-                        float g = std::min(255.f, float((px >> 8) & 255u) * invA);
-                        float r = std::min(255.f, float((px >> 16) & 255u) * invA);
-                        float mx = std::max({r, g, b});
-                        float mn = std::min({r, g, b});
-                        float sat = mx - mn;
-                        satSum += sat;
-                        ++satN;
-                        if (sat > 24.f && mx > 45.f) {
-                            double wt = double(sat) * double(sat) * (0.35 + 0.65 * double(mx) / 255.0);
-                            sumR += r * wt; sumG += g * wt; sumB += b * wt; sumW += wt;
-                        }
-                    }
-                }
-                if (sumW > 1.0 && satN > 0 && (satSum / double(satN)) > 16.0) {
-                    float avgR = float(sumR / sumW);
-                    float avgG = float(sumG / sumW);
-                    float avgB = float(sumB / sumW);
-                    float peak = std::max({avgR, avgG, avgB, 1.f});
-                    float boost = 255.f / peak;
-                    gR = std::min(255.f, avgR * boost * 0.74f + 255.f * 0.26f);
-                    gG = std::min(255.f, avgG * boost * 0.74f + 255.f * 0.26f);
-                    gB = std::min(255.f, avgB * boost * 0.74f + 255.f * 0.26f);
-                }
-            }
-
+            float gR{}, gG{}, gB{};
+            sampleActiveGlowColor(in, stride, ic.a, ic.b, ic.t, ic.bt, m, gR, gG, gB);
             const float cx = float(k) * float(m.pitch) + 0.5f * float(bw) + ic.p.shift;
             const float cy = 0.5f * float(ic.t + ic.bt) - ic.p.lift * 0.55f;
-
-            if (m.activeStyle == ActiveStyle::Glow) {
-                const float rx = float(bw) * (0.50f + 0.14f * (ic.p.scale - 1.f));
-                const float ry = float(rows) * (0.48f + 0.10f * (ic.p.scale - 1.f));
-                const int gx0 = std::max(0, int(std::floor(cx - rx)) - 1);
-                const int gx1 = std::min(w, int(std::ceil(cx + rx)) + 1);
-                const float str = m.activeStrength;
-
-                for (int y = 0; y < rows; ++y) {
-                    const float py = float(y) + 0.5f;
-                    const float ny = (py - cy) / std::max(1.f, ry);
-                    const float ny2 = ny * ny;
-                    if (ny2 >= 1.f) continue;
-                    const float dyBot = (py - float(rows - 3)) / std::max(4.f, float(rows) * 0.28f);
-                    uint32_t* dstRow = base + size_t(y) * w;
-
-                    for (int x = gx0; x < gx1; ++x) {
-                        const float px = float(x) + 0.5f;
-                        const float nx = (px - cx) / std::max(1.f, rx);
-                        const float d2 = nx * nx + ny2;
-                        if (d2 >= 1.f) continue;
-
-                        const float sdDock = sdRoundBoxCpu(px - dockCx, py - dockCy, dockHx, dockHy, dockR);
-                        const float dockClip = std::clamp(0.5f - sdDock, 0.f, 1.f);
-                        if (dockClip <= 0.002f) continue;
-
-                        const float edge = 1.f - d2;
-                        const float falloff = edge * edge;
-                        const float aura = std::exp(-2.6f * d2) * falloff;
-                        const float core = std::exp(-7.2f * d2) * falloff;
-                        const float dxBot = (px - cx) / std::max(4.f, rx * 0.72f);
-                        const float bottomBloom = std::exp(-(dxBot * dxBot + dyBot * dyBot) * 1.45f) * edge;
-
-                        const float alpha = std::clamp((aura * 0.48f + core * 0.30f + bottomBloom * 0.28f) * str * dockClip, 0.f, 0.85f);
-                        if (alpha < 0.003f) continue;
-
-                        const float wm = std::clamp(core * 0.52f + bottomBloom * 0.36f, 0.f, 0.65f);
-                        const float rr = gR + (255.f - gR) * wm;
-                        const float gg = gG + (255.f - gG) * wm;
-                        const float bb = gB + (255.f - gB) * wm;
-
-                        const uint32_t pb = uint32_t(std::clamp(bb * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t pg = uint32_t(std::clamp(gg * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t pr = uint32_t(std::clamp(rr * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t pa = uint32_t(std::clamp(alpha * 255.f + 0.5f, 0.f, 255.f));
-                        dstRow[x] = overPixel(dstRow[x], pb | (pg << 8) | (pr << 16) | (pa << 24));
-                    }
-                }
-            } else if (m.activeStyle == ActiveStyle::Pill) {
-                const float hx = std::max(8.f, float(bw) * 0.44f);
-                const float hy = std::max(8.f, float(rows) * 0.43f);
-                const float pr = std::min(12.f * m.dpi * bs, std::min(hx, hy));
-                const float pyCenter = float(rows) * 0.5f;
-                const int px0 = std::max(0, int(std::floor(cx - hx)) - 1);
-                const int px1 = std::min(w, int(std::ceil(cx + hx)) + 1);
-                const float str = m.activeStrength;
-
-                for (int y = 0; y < rows; ++y) {
-                    const float py = float(y) + 0.5f;
-                    uint32_t* dstRow = base + size_t(y) * w;
-                    for (int x = px0; x < px1; ++x) {
-                        const float px = float(x) + 0.5f;
-                        const float sdPill = sdRoundBoxCpu(px - cx, py - pyCenter, hx, hy, pr);
-                        const float cov = std::clamp(0.5f - sdPill, 0.f, 1.f);
-                        if (cov <= 0.002f) continue;
-
-                        const float sdDock = sdRoundBoxCpu(px - dockCx, py - dockCy, dockHx, dockHy, dockR);
-                        const float dockClip = std::clamp(0.5f - sdDock, 0.f, 1.f);
-                        if (dockClip <= 0.002f) continue;
-
-                        const float depth = std::max(0.f, -sdPill);
-                        const float rim = std::clamp(1.f - depth / (1.8f * m.dpi), 0.f, 1.f);
-                        const float topBias = std::clamp(0.55f - (py - pyCenter) / (hy * 1.6f), 0.15f, 1.f);
-                        const float alpha = std::clamp((0.20f + rim * topBias * 0.36f) * str * cov * dockClip, 0.f, 0.78f);
-                        const float wm = std::clamp(rim * 0.75f + 0.20f, 0.f, 0.90f);
-                        const float rr = gR + (255.f - gR) * wm;
-                        const float gg = gG + (255.f - gG) * wm;
-                        const float bb = gB + (255.f - gB) * wm;
-
-                        const uint32_t pb = uint32_t(std::clamp(bb * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t pg = uint32_t(std::clamp(gg * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t prc = uint32_t(std::clamp(rr * alpha + 0.5f, 0.f, 255.f));
-                        const uint32_t pa = uint32_t(std::clamp(alpha * 255.f + 0.5f, 0.f, 255.f));
-                        dstRow[x] = overPixel(dstRow[x], pb | (pg << 8) | (prc << 16) | (pa << 24));
-                    }
-                }
-            }
+            drawActiveHighlight(base, w, h, rows, bw, cx, cy, ic.p.scale, gR, gG, gB, m);
         }
     }
 
@@ -2940,11 +5149,354 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
     return found;
 }
 
+enum class DragPhase { None, Dragging, Dropping };
+
+struct DragRenderState {
+    DragPhase phase = DragPhase::None;
+    int count = 0;
+    int grabSlot = -1;
+    int targetSlot = -1;
+    int grabOffX = 0;
+    int startOffset = 0;
+    float x = 0.f;
+    float velX = 0.f;
+    float lift = 0.f;
+    ULONGLONG dropStarted = 0;
+    float slotPos[128]{};
+};
+
 SRWLOCK motionLock = SRWLOCK_INIT;
 Motion published;
+DragRenderState dragState;
 std::atomic<int> clickX{-1};
+std::atomic<bool> draggingIcon{false};
+std::atomic<ULONGLONG> dragSettleUntil{0};
 std::atomic<bool> stripExcludeCapture{false};
 UINT cleanupMessage{}, metricsMessage{};
+
+inline bool isIconDragging(ULONGLONG now) {
+    return draggingIcon.load(std::memory_order_acquire) ||
+           dragSettleUntil.load(std::memory_order_acquire) > now;
+}
+
+// UI-thread-only pre-drag snapshot of all icons so custom drag rendering
+// floats the grabbed icon cleanly with spring-parting neighbors instead of
+// slicing a native mid-drag icon across slot columns.
+struct DragIconSlice {
+    int l{}, r{}, a{}, b{}, t{}, bt{};
+    bool hasPlate = false;
+    float gR = 238.f, gG = 244.f, gB = 255.f;
+};
+
+struct DragSnapshot {
+    std::unique_ptr<uint32_t[]> raw;
+    std::unique_ptr<uint32_t[]> deplated;
+    DragIconSlice icons[128]{};
+    int width{}, height{}, pitch{}, btnWidth{}, count{};
+    uint64_t generation = UINT64_MAX;
+    bool rawValid = false;
+    bool parsed = false;
+    void clear() {
+        raw.reset();
+        deplated.reset();
+        width = height = pitch = btnWidth = count = 0;
+        generation = UINT64_MAX;
+        rawValid = parsed = false;
+    }
+} dragSnap;
+
+bool parseDragSnapshot(const Motion& m) {
+    if (!dragSnap.rawValid || !dragSnap.raw || dragSnap.width != m.width ||
+        dragSnap.height != m.height || dragSnap.count < 1 || dragSnap.count > 128)
+        return false;
+    const int w = dragSnap.width, h = dragSnap.height;
+    const int rows = h - std::max(3, h / 16);
+    const int n = dragSnap.count;
+    const int bw = (dragSnap.btnWidth >= 16 && dragSnap.btnWidth <= dragSnap.pitch)
+                 ? dragSnap.btnWidth : dragSnap.pitch;
+    dragSnap.deplated.reset(new(std::nothrow) uint32_t[size_t(w) * h]);
+    if (!dragSnap.deplated) return false;
+    memset(dragSnap.deplated.get(), 0, size_t(w) * h * sizeof(uint32_t));
+    // Preserve bottom running-indicator rows verbatim so each slot carries its pill.
+    for (int y = rows; y < h; ++y) {
+        memcpy(dragSnap.deplated.get() + size_t(y) * w,
+               dragSnap.raw.get() + size_t(y) * w, size_t(w) * sizeof(uint32_t));
+    }
+    const uint32_t* in = dragSnap.raw.get();
+    bool any = false;
+    for (int k = 0; k < n; ++k) {
+        const int l = k * dragSnap.pitch;
+        const int r = std::min(w, l + bw);
+        auto& dstIc = dragSnap.icons[k];
+        dstIc = {};
+        if (r - l < 12) continue;
+
+        const int padX = std::clamp(bw / 10, 3, 6);
+        const int padY = std::clamp(rows / 8, 3, 6);
+        const int sxL = std::min(r - 1, l + padX);
+        const int sxR = std::max(l, r - 1 - padX);
+        const int syT = std::min(rows - 1, padY);
+        const int syB = std::max(0, rows - 1 - padY);
+        uint32_t samples[4] = {
+            in[syT * w + sxL], in[syT * w + sxR],
+            in[syB * w + sxL], in[syB * w + sxR]
+        };
+        unsigned alphas[4] = {
+            samples[0] >> 24, samples[1] >> 24, samples[2] >> 24, samples[3] >> 24
+        };
+        std::sort(alphas, alphas + 4);
+        unsigned bgAlpha = alphas[1];
+        if (bgAlpha >= 145) bgAlpha = 0;
+
+        float pB = 0.f, pG = 0.f, pR = 0.f;
+        int pCnt = 0;
+        if (bgAlpha >= 8) {
+            for (uint32_t sv : samples) {
+                unsigned sa = sv >> 24;
+                if (sa >= 6 && std::abs(int(sa) - int(bgAlpha)) <= 16) {
+                    pB += float(sv & 255u);
+                    pG += float((sv >> 8) & 255u);
+                    pR += float((sv >> 16) & 255u);
+                    ++pCnt;
+                }
+            }
+            if (pCnt > 0) { pB /= float(pCnt); pG /= float(pCnt); pR /= float(pCnt); }
+        }
+        const bool hasPlate = (bgAlpha >= 8 && pCnt > 0);
+        const unsigned boundThresh = std::max(125u, bgAlpha + 36u);
+
+        int x0 = r, x1 = l, y0 = rows, y1 = 0;
+        for (int y = 0; y < rows; ++y) {
+            for (int x = l; x < r; ++x) {
+                if ((in[y * w + x] >> 24) < boundThresh) continue;
+                x0 = std::min(x0, x); x1 = std::max(x1, x + 1);
+                y0 = std::min(y0, y); y1 = std::max(y1, y + 1);
+            }
+        }
+        if (y1 - y0 < 6 || x1 - x0 < 6) continue;
+        any = true;
+
+        const int decompPad = (bw < 44) ? 1 : 2;
+        dstIc.l = l; dstIc.r = r;
+        dstIc.a = std::max(l, x0 - 1);
+        dstIc.b = std::min(r, x1 + 1);
+        dstIc.t = std::max(0, y0 - 1);
+        dstIc.bt = std::min(rows, y1 + 1);
+        dstIc.hasPlate = hasPlate;
+        if (hasPlate) {
+            sampleActiveGlowColor(in, w, dstIc.a, dstIc.b, dstIc.t, dstIc.bt,
+                                  m, dstIc.gR, dstIc.gG, dstIc.gB);
+        }
+        const int ix0 = std::max(l + decompPad, x0 - decompPad);
+        const int ix1 = std::min(r - decompPad, x1 + decompPad);
+        const int iy0 = std::max(decompPad, y0 - decompPad);
+        const int iy1 = std::min(rows - 1, y1 + decompPad);
+        for (int y = dstIc.t; y < dstIc.bt; ++y) {
+            for (int x = dstIc.a; x < dstIc.b; ++x) {
+                const uint32_t v = in[y * w + x];
+                const unsigned a = v >> 24;
+                uint32_t outPx = 0;
+                if (!hasPlate) {
+                    outPx = (a > 35u) ? v : 0;
+                } else if (a > bgAlpha + 10u) {
+                    if (x < ix0 || x >= ix1 || y < iy0 || y >= iy1) {
+                        outPx = (a > bgAlpha + 48u) ? v : 0;
+                    } else if (a >= 254u) {
+                        outPx = v;
+                    } else {
+                        const float fa = float(a) / 255.f;
+                        const float fp = float(bgAlpha) / 255.f;
+                        const float ai = std::clamp((fa - fp) / std::max(0.05f, 1.f - fp), 0.f, 1.f);
+                        if (ai >= 0.015f) {
+                            const float rem = 1.f - ai;
+                            const float maxC = ai * 255.f;
+                            const uint32_t nb = uint32_t(std::clamp(float(v & 255u) - rem * pB, 0.f, maxC) + 0.5f);
+                            const uint32_t ng = uint32_t(std::clamp(float((v >> 8) & 255u) - rem * pG, 0.f, maxC) + 0.5f);
+                            const uint32_t nr = uint32_t(std::clamp(float((v >> 16) & 255u) - rem * pR, 0.f, maxC) + 0.5f);
+                            const uint32_t na = uint32_t(maxC + 0.5f);
+                            outPx = nb | (ng << 8) | (nr << 16) | (na << 24);
+                        }
+                    }
+                }
+                dragSnap.deplated[size_t(y) * w + x] = outPx;
+            }
+        }
+    }
+    dragSnap.parsed = any;
+    return any;
+}
+
+bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
+    if (!dragSnap.parsed || !dragSnap.deplated || dragSnap.width != m.width ||
+        dragSnap.height != m.height || dragSnap.count != ds.count ||
+        ds.grabSlot < 0 || ds.grabSlot >= ds.count) return false;
+    const int w = m.width, h = m.height, rows = h - std::max(3, h / 16);
+    const int n = ds.count;
+    const int bw = (m.btnWidth >= 16 && m.btnWidth <= m.pitch) ? m.btnWidth : m.pitch;
+    memset(out, 0, size_t(w) * (h + m.over) * sizeof(uint32_t));
+    uint32_t* base = out + size_t(w) * m.over;
+    const uint32_t* src = dragSnap.deplated.get();
+    const bool customActive = (m.activeStyle != ActiveStyle::Native);
+
+    auto sampleIcon = [&](const DragIconSlice& ic, int x, int y) -> uint32_t {
+        if (x < ic.a || x >= ic.b || y < ic.t || y >= ic.bt) return 0;
+        return src[size_t(y) * w + x];
+    };
+
+    // Pass 1: spring-gliding neighbor icons + their indicator pills and active glow.
+    const float neighborScale = std::lerp(1.0f, 0.94f, ds.lift * 0.65f);
+    for (int k = 0; k < n; ++k) {
+        if (k == ds.grabSlot) continue;
+        const auto& ic = dragSnap.icons[k];
+        if (ic.b <= ic.a) continue;
+        const float srcCx = float(k) * float(m.pitch) + 0.5f * float(bw);
+        float dstCx = ds.slotPos[k] * float(m.pitch) + 0.5f * float(bw);
+        const float distFromDrag = dstCx - ds.x;
+        const float partRange = float(m.pitch) * 1.15f;
+        if (std::abs(distFromDrag) < partRange && std::abs(distFromDrag) > 0.5f) {
+            const float t = 1.f - std::abs(distFromDrag) / partRange;
+            const float push = (distFromDrag > 0.f ? 1.f : -1.f) * (3.5f * m.dpi) * t * t * ds.lift;
+            dstCx = std::clamp(dstCx + push, 0.5f * float(bw), float(w) - 0.5f * float(bw));
+        }
+
+        if (customActive && ic.hasPlate) {
+            drawActiveHighlight(base, w, h, rows, bw, dstCx, 0.5f * float(ic.t + ic.bt),
+                                neighborScale, ic.gR, ic.gG, ic.gB, m);
+        }
+
+        // Slide running indicator pill below neighbor icon.
+        const int shiftI = int(std::round(dstCx - srcCx));
+        for (int y = rows; y < h; ++y) {
+            const uint32_t* sRow = src + size_t(y) * w;
+            uint32_t* dRow = base + size_t(y) * w;
+            for (int x = ic.l; x < ic.r; ++x) {
+                const uint32_t px = sRow[x];
+                if (!(px >> 24)) continue;
+                const int dx = x + shiftI;
+                if (dx >= 0 && dx < w) dRow[dx] = overPixel(dRow[dx], px);
+            }
+        }
+
+        const float srcCy = 0.5f * float(ic.t + ic.bt);
+        const int left = std::max(0, int(std::floor(dstCx + (ic.a - srcCx) * neighborScale)) - 1);
+        const int right = std::min(w, int(std::ceil(dstCx + (ic.b - srcCx) * neighborScale)) + 1);
+        const int top = std::max(0, int(std::floor(srcCy + (ic.t - srcCy) * neighborScale)) - 1);
+        const int bot = std::min(rows, int(std::ceil(srcCy + (ic.bt - srcCy) * neighborScale)) + 1);
+        for (int y = top; y < bot; ++y) {
+            const float v = (float(y) + 0.5f - srcCy) / neighborScale + srcCy - 0.5f;
+            const int iy = int(std::floor(v));
+            const unsigned fy = unsigned((v - float(iy)) * 256.f);
+            for (int x = left; x < right; ++x) {
+                const float u = (float(x) + 0.5f - dstCx) / neighborScale + srcCx - 0.5f;
+                const int ix = int(std::floor(u));
+                const unsigned fx = unsigned((u - float(ix)) * 256.f);
+                const uint32_t rgba = blendPixel(blendPixel(sampleIcon(ic, ix, iy), sampleIcon(ic, ix + 1, iy), fx),
+                                                 blendPixel(sampleIcon(ic, ix, iy + 1), sampleIcon(ic, ix + 1, iy + 1), fx), fy);
+                if (rgba >> 24) {
+                    auto& dstPx = base[size_t(y) * w + x];
+                    dstPx = overPixel(dstPx, rgba);
+                }
+            }
+        }
+    }
+
+    // Pass 2 & 3: floating grabbed icon with soft drop shadow, lift, scale, and velocity tilt.
+    const auto& gic = dragSnap.icons[ds.grabSlot];
+    if (gic.b > gic.a) {
+        const float srcCx = 0.5f * float(gic.a + gic.b);
+        const float srcCy = 0.5f * float(gic.t + gic.bt);
+        const float maxDragScale = std::clamp(m.scale * 1.02f, 1.24f, 1.52f);
+        const float dragScale = std::lerp(1.0f, maxDragScale, ds.lift);
+        const float roomTop = float(gic.t + m.over);
+        const float wantLift = std::max(4.f * m.dpi, 7.f * m.dpi + float(m.over) * 0.38f);
+        const float maxLift = std::max(0.f, roomTop - 0.5f * float(gic.bt - gic.t) * (dragScale - 1.f) - 2.f);
+        const float liftPx = std::min(wantLift, maxLift) * ds.lift;
+        const float dstCx = std::clamp(ds.x, 0.5f * float(bw) * 0.6f, float(w) - 0.5f * float(bw) * 0.6f);
+        const float dstCy = srcCy - liftPx;
+
+        // Soft active glow beneath the floating grabbed icon if it is the active app.
+        if (customActive && gic.hasPlate) {
+            drawActiveHighlight(base, w, h, rows, bw, dstCx, srcCy - liftPx * 0.35f,
+                                dragScale, gic.gR, gic.gG, gic.gB, m);
+        }
+
+        // Running indicator pill glides along under the dragged icon (slightly dimmed while lifted).
+        const int grabOrigCx = int(std::round(float(ds.grabSlot) * float(m.pitch) + 0.5f * float(bw)));
+        const int shiftI = int(std::round(dstCx)) - grabOrigCx;
+        const unsigned indKeep = unsigned(std::clamp((1.f - 0.45f * ds.lift) * 256.f, 64.f, 256.f));
+        for (int y = rows; y < h; ++y) {
+            const uint32_t* sRow = src + size_t(y) * w;
+            uint32_t* dRow = base + size_t(y) * w;
+            for (int x = gic.l; x < gic.r; ++x) {
+                uint32_t px = sRow[x];
+                if (!(px >> 24)) continue;
+                const int dx = x + shiftI;
+                if (dx >= 0 && dx < w) {
+                    px = blendPixel(0u, px, indKeep);
+                    dRow[dx] = overPixel(dRow[dx], px);
+                }
+            }
+        }
+
+        // Soft elliptical drop shadow cast onto the bar beneath the lifted icon.
+        if (ds.lift > 0.02f) {
+            const float shCx = dstCx;
+            const float shCy = std::min(float(rows - 3), srcCy + 5.f * m.dpi * ds.lift);
+            const float shRx = std::max(8.f, 0.46f * float(gic.b - gic.a) * dragScale);
+            const float shRy = std::max(5.f, 0.30f * float(gic.bt - gic.t) * dragScale);
+            const int sx0 = std::max(0, int(std::floor(shCx - shRx)));
+            const int sx1 = std::min(w, int(std::ceil(shCx + shRx)) + 1);
+            const int sy0 = std::max(0, int(std::floor(shCy - shRy)));
+            const int sy1 = std::min(rows, int(std::ceil(shCy + shRy)) + 1);
+            const float invRx = 1.f / shRx, invRy = 1.f / shRy;
+            for (int y = sy0; y < sy1; ++y) {
+                const float ny = (float(y) + 0.5f - shCy) * invRy;
+                const float ny2 = ny * ny;
+                if (ny2 >= 1.f) continue;
+                uint32_t* dRow = base + size_t(y) * w;
+                for (int x = sx0; x < sx1; ++x) {
+                    const float nx = (float(x) + 0.5f - shCx) * invRx;
+                    const float d2 = nx * nx + ny2;
+                    if (d2 >= 1.f) continue;
+                    const float a = 0.28f * ds.lift * fastExpNeg(3.0f * d2) * (1.f - d2);
+                    const uint32_t pa = uint32_t(std::clamp(a * 255.f + 0.5f, 0.f, 255.f));
+                    if (pa) dRow[x] = overPixel(dRow[x], pa << 24);
+                }
+            }
+        }
+
+        // Rotated + scaled bilinear blit of the grabbed icon (can rise into upper overflow).
+        const float tiltRad = std::clamp(ds.velX / 2200.f, -0.17f, 0.17f) * ds.lift;
+        const float cosA = std::cos(tiltRad);
+        const float sinA = std::sin(tiltRad);
+        const float halfW = 0.5f * float(gic.b - gic.a);
+        const float halfH = 0.5f * float(gic.bt - gic.t);
+        const float rad = std::hypot(halfW, halfH) * dragScale + 2.f;
+        const int left = std::max(0, int(std::floor(dstCx - rad)));
+        const int right = std::min(w, int(std::ceil(dstCx + rad)) + 1);
+        const int top = std::max(-m.over, int(std::floor(dstCy - rad)));
+        const int bot = std::min(h, int(std::ceil(dstCy + rad)) + 1);
+        const float invScale = 1.f / dragScale;
+        for (int y = top; y < bot; ++y) {
+            const float dy = (float(y) + 0.5f - dstCy) * invScale;
+            uint32_t* dRow = out + size_t(m.over + y) * w;
+            for (int x = left; x < right; ++x) {
+                const float dx = (float(x) + 0.5f - dstCx) * invScale;
+                const float u = srcCx + dx * cosA + dy * sinA - 0.5f;
+                const float v = srcCy - dx * sinA + dy * cosA - 0.5f;
+                const int ix = int(std::floor(u));
+                const int iy = int(std::floor(v));
+                if (ix < gic.a - 1 || ix >= gic.b || iy < gic.t - 1 || iy >= gic.bt) continue;
+                const unsigned fx = unsigned((u - float(ix)) * 256.f);
+                const unsigned fy = unsigned((v - float(iy)) * 256.f);
+                const uint32_t rgba = blendPixel(blendPixel(sampleIcon(gic, ix, iy), sampleIcon(gic, ix + 1, iy), fx),
+                                                 blendPixel(sampleIcon(gic, ix, iy + 1), sampleIcon(gic, ix + 1, iy + 1), fx), fy);
+                if (rgba >> 24) dRow[x] = overPixel(dRow[x], rgba);
+            }
+        }
+    }
+    return true;
+}
 
 struct ListMetrics {
     int pitch{};
@@ -3069,13 +5621,27 @@ struct Strip {
     HDC dc{};
     HBITMAP dib{};
     HGDIOBJ old{};
+    HDC srcDc{};
+    HBITMAP srcDib{};
+    HGDIOBJ srcOld{};
     HWND popup{};
     uint32_t* pixels{};
+    uint32_t* srcPixels{};
     int width{}, height{};
+    int srcW{}, srcH{};
     RECT paintedBounds{};
+    ULONGLONG lastOrderCheck = 0;
     bool painting = false;
+    bool retriedPaint = false;
     bool exclApplied = false;
     void hide() { if (popup && IsWindowVisible(popup)) ShowWindow(popup, SW_HIDE); }
+    void freeSrc() {
+        if (srcDc && srcOld) SelectObject(srcDc, srcOld);
+        if (srcDib) DeleteObject(srcDib);
+        if (srcDc) DeleteDC(srcDc);
+        srcOld = nullptr; srcDc = nullptr; srcDib = nullptr; srcPixels = nullptr;
+        srcW = srcH = 0;
+    }
     void reset() {
         g_stripPopup.store(nullptr, std::memory_order_relaxed);
         if (popup) { DestroyWindow(popup); popup = nullptr; }
@@ -3083,7 +5649,8 @@ struct Strip {
         if (dib) DeleteObject(dib);
         if (dc) DeleteDC(dc);
         old = nullptr; dc = nullptr; dib = nullptr; pixels = nullptr;
-        width = height = 0; exclApplied = false; paintedBounds = {};
+        width = height = 0; exclApplied = false; paintedBounds = {}; lastOrderCheck = 0;
+        freeSrc();
     }
     bool ensure(int w, int h) {
         if (pixels && width == w && height == h) return true;
@@ -3097,6 +5664,20 @@ struct Strip {
         if (!dib || !bits || !(old = SelectObject(dc, dib))) { reset(); return false; }
         pixels = static_cast<uint32_t*>(bits);
         width = w; height = h;
+        return true;
+    }
+    bool ensureSrc(int w, int h) {
+        if (srcPixels && srcW == w && srcH == h) return true;
+        freeSrc();
+        srcDc = CreateCompatibleDC(nullptr);
+        if (!srcDc) return false;
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        void* bits = nullptr;
+        srcDib = CreateDIBSection(srcDc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!srcDib || !bits || !(srcOld = SelectObject(srcDc, srcDib))) { freeSrc(); return false; }
+        srcPixels = static_cast<uint32_t*>(bits);
+        srcW = w; srcH = h;
         return true;
     }
     void showAboveTray(HWND tray) {
@@ -3115,6 +5696,7 @@ struct Strip {
         if (!ClientToScreen(task, &origin) || !IsWindowVisible(task)) return false;
         origin.x += m.offsetX;
         origin.y -= m.over;
+        const bool wasVisible = popup && IsWindowVisible(popup);
         if (!popup) popup = CreateWindowExW(WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE |
                      WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC", L"", WS_POPUP,
                      0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -3130,7 +5712,11 @@ struct Strip {
         BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
         if (!UpdateLayeredWindow(popup, nullptr, &origin, &size, dc, &src, 0, &bf, ULW_ALPHA))
             return false;
-        showAboveTray(GetAncestor(task, GA_ROOT));
+        const ULONGLONG now = GetTickCount64();
+        if (!wasVisible || (now - lastOrderCheck) >= 200) {
+            lastOrderCheck = now;
+            showAboveTray(GetAncestor(task, GA_ROOT));
+        }
         return true;
     }
 } strip;
@@ -3143,8 +5729,13 @@ void retireMotion() {
     AcquireSRWLockExclusive(&motionLock);
     ++layoutGeneration;
     published = {};
+    dragState = {};
     ReleaseSRWLockExclusive(&motionLock);
     clickX.store(-1);
+    draggingIcon.store(false, std::memory_order_release);
+    dragSettleUntil.store(0, std::memory_order_release);
+    dragSnap.clear();
+    strip.retriedPaint = false;
     strip.hide();
     if (!strip.painting) strip.reset();
 }
@@ -3195,36 +5786,26 @@ bool hasIconPixels(const uint32_t* src, int stride, const Motion& m) {
 }
 
 bool paintList(HWND hwnd, const Motion& m, uint64_t generation) {
-    if (!currentLayout(hwnd, m, generation) || !GetUpdateRect(hwnd, nullptr, FALSE) ||
-        !strip.ensure(m.width, m.height + m.over)) return false;
     const int capW = m.offsetX + m.width;
-    RECT rc{0, 0, capW, m.height};
-    if (FAILED(BufferedPaintInit())) return false;
-    HDC dc = GetDC(hwnd), srcDc = nullptr;
-    BP_PAINTPARAMS pp{sizeof(pp), BPPF_ERASE, nullptr, nullptr};
-    auto buf = dc ? BeginBufferedPaint(dc, &rc, BPBF_TOPDOWNDIB, &pp, &srcDc) : nullptr;
-    RGBQUAD* src = nullptr;
-    int stride = 0;
-    bool done = false;
-    if (buf && srcDc && SUCCEEDED(GetBufferedPaintBits(buf, &src, &stride)) &&
-        src && stride >= capW && stride <= 32768) {
-        // WM_PRINTCLIENT's return value is not an indication of painted pixels.
-        // Clear reused DIB rows, then require real icon bounds in the alpha data.
-        GdiFlush();
-        for (int y = 0; y < m.height; ++y)
-            memset(src + size_t(y) * stride, 0, size_t(capW) * sizeof(*src));
-        DefSubclassProc(hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(srcDc), PRF_CLIENT);
-        GdiFlush();
-        const auto* pixels = reinterpret_cast<const uint32_t*>(src) + m.offsetX;
-        if (hasIconPixels(pixels, stride, m) && composeIcons(pixels, stride, strip.pixels, m) &&
+    if (!currentLayout(hwnd, m, generation) || !GetUpdateRect(hwnd, nullptr, FALSE) ||
+        capW <= 0 || capW > 32768 || !strip.ensure(m.width, m.height + m.over) ||
+        !strip.ensureSrc(capW, m.height)) return false;
+
+    AcquireSRWLockShared(&motionLock);
+    const DragRenderState ds = dragState;
+    ReleaseSRWLockShared(&motionLock);
+    if (ds.phase != DragPhase::None) {
+        if (!dragSnap.parsed || dragSnap.width != m.width || dragSnap.height != m.height ||
+            dragSnap.count != ds.count) return false;
+        bool done = false;
+        if (composeDrag(strip.pixels, m, ds) &&
             currentLayout(hwnd, m, generation) && strip.update(hwnd, m) &&
             currentLayout(hwnd, m, generation)) {
             PAINTSTRUCT ps{};
             if (HDC screen = BeginPaint(hwnd, &ps)) {
-                // BeginPaint can dispatch WM_ERASEBKGND and re-enter layout.
                 RECT bounds{};
                 if (currentLayout(hwnd, m, generation, &bounds)) {
-                    if (m.offsetX > 0) BitBlt(screen, 0, 0, m.offsetX, m.height, srcDc, 0, 0, SRCCOPY);
+                    if (m.offsetX > 0) BitBlt(screen, 0, 0, m.offsetX, m.height, strip.srcDc, 0, 0, SRCCOPY);
                     done = BitBlt(screen, m.offsetX, 0, m.width, m.height, strip.dc, 0, m.over, SRCCOPY) != FALSE;
                 }
                 if (done) strip.paintedBounds = bounds;
@@ -3232,15 +5813,57 @@ bool paintList(HWND hwnd, const Motion& m, uint64_t generation) {
                 if (!done) InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
+        return done;
     }
-    if (buf) EndBufferedPaint(buf, FALSE);
-    if (dc) ReleaseDC(hwnd, dc);
-    BufferedPaintUnInit();
+
+    if (dragSnap.parsed) dragSnap.clear();
+    bool done = false;
+    // WM_PRINTCLIENT's return value is not an indication of painted pixels.
+    // Clear the reusable DIB, then require real icon bounds in the alpha data.
+    memset(strip.srcPixels, 0, size_t(capW) * m.height * sizeof(uint32_t));
+    DefSubclassProc(hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(strip.srcDc), PRF_CLIENT);
+    GdiFlush();
+    const uint32_t* pixels = strip.srcPixels + m.offsetX;
+    if (hasIconPixels(pixels, capW, m) && composeIcons(pixels, capW, strip.pixels, m) &&
+        currentLayout(hwnd, m, generation) && strip.update(hwnd, m) &&
+        currentLayout(hwnd, m, generation)) {
+        PAINTSTRUCT ps{};
+        if (HDC screen = BeginPaint(hwnd, &ps)) {
+            // BeginPaint can dispatch WM_ERASEBKGND and re-enter layout.
+            RECT bounds{};
+            if (currentLayout(hwnd, m, generation, &bounds)) {
+                if (m.offsetX > 0) BitBlt(screen, 0, 0, m.offsetX, m.height, strip.srcDc, 0, 0, SRCCOPY);
+                done = BitBlt(screen, m.offsetX, 0, m.width, m.height, strip.dc, 0, m.over, SRCCOPY) != FALSE;
+            }
+            if (done) strip.paintedBounds = bounds;
+            EndPaint(hwnd, &ps);
+            if (!done) InvalidateRect(hwnd, nullptr, FALSE);
+        }
+    }
     return done;
 }
 
 LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
+    static bool dragArmed = false;
+    static int dragDownX = 0, dragDownY = 0;
+    auto endDrag = [&]() {
+        dragArmed = false;
+        if (draggingIcon.exchange(false, std::memory_order_acq_rel)) {
+            const ULONGLONG now = GetTickCount64();
+            AcquireSRWLockExclusive(&motionLock);
+            if (dragState.phase == DragPhase::Dragging) {
+                dragState.phase = DragPhase::Dropping;
+                dragState.dropStarted = now;
+            } else {
+                dragSettleUntil.store(now + 260, std::memory_order_release);
+            }
+            ReleaseSRWLockExclusive(&motionLock);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            wakeWorker();
+        }
+    };
     if (msg == cleanupMessage || msg == WM_NCDESTROY) {
+        dragArmed = false;
         retireMotion();
         if (msg == cleanupMessage) return 0;
     }
@@ -3262,6 +5885,7 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
             if (currentLayout(hwnd, m, generation, &bounds) && EqualRect(&bounds, &strip.paintedBounds))
                 return DefSubclassProc(hwnd, msg, wp, lp);
         }
+        dragArmed = false;
         retireMotion();
         auto result = DefSubclassProc(hwnd, msg, wp, lp);
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -3269,10 +5893,102 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
         return result;
     }
     if (msg == WM_LBUTTONDOWN) {
-        clickX.store(int(short(LOWORD(lp))));
+        dragDownX = int(short(LOWORD(lp)));
+        dragDownY = int(short(HIWORD(lp)));
+        dragArmed = true;
+        clickX.store(dragDownX);
+
+        // Snapshot pristine pre-drag icon bitmaps before StartAllBack starts moving them.
+        AcquireSRWLockShared(&motionLock);
+        const auto m = published;
+        const auto generation = layoutGeneration;
+        ReleaseSRWLockShared(&motionLock);
+        if (m.width > 0 && m.scale > 1.001f && currentLayout(hwnd, m, generation)) {
+            const int capW = m.offsetX + m.width;
+            bool haveSrc = strip.srcPixels && strip.srcW == capW && strip.srcH == m.height &&
+                           hasIconPixels(strip.srcPixels + m.offsetX, capW, m);
+            if (!haveSrc && capW > 0 && capW <= 32768 && strip.ensureSrc(capW, m.height)) {
+                memset(strip.srcPixels, 0, size_t(capW) * m.height * sizeof(uint32_t));
+                DefSubclassProc(hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(strip.srcDc), PRF_CLIENT);
+                GdiFlush();
+                haveSrc = hasIconPixels(strip.srcPixels + m.offsetX, capW, m);
+            }
+            if (haveSrc) {
+                dragSnap.raw.reset(new(std::nothrow) uint32_t[size_t(m.width) * m.height]);
+                if (dragSnap.raw) {
+                    for (int y = 0; y < m.height; ++y) {
+                        memcpy(dragSnap.raw.get() + size_t(y) * m.width,
+                               strip.srcPixels + size_t(y) * capW + m.offsetX,
+                               size_t(m.width) * sizeof(uint32_t));
+                    }
+                    dragSnap.width = m.width;
+                    dragSnap.height = m.height;
+                    dragSnap.pitch = m.pitch;
+                    dragSnap.btnWidth = m.btnWidth;
+                    dragSnap.count = m.width / m.pitch;
+                    dragSnap.generation = generation;
+                    dragSnap.rawValid = true;
+                    dragSnap.parsed = false;
+                }
+            }
+        }
         wakeWorker();
     }
-    if (msg == WM_MOUSEMOVE || msg == WM_SETCURSOR) wakeWorker();
+    if (msg == WM_MOUSEMOVE) {
+        if (dragArmed) {
+            if (wp & MK_LBUTTON) {
+                const int mx = int(short(LOWORD(lp)));
+                const int my = int(short(HIWORD(lp)));
+                const int cxDrag = std::max(4, GetSystemMetrics(SM_CXDRAG));
+                const int cyDrag = std::max(4, GetSystemMetrics(SM_CYDRAG));
+                if (std::abs(mx - dragDownX) >= cxDrag || std::abs(my - dragDownY) >= cyDrag) {
+                    if (!draggingIcon.exchange(true, std::memory_order_acq_rel)) {
+                        AcquireSRWLockShared(&motionLock);
+                        const auto m = published;
+                        const auto generation = layoutGeneration;
+                        ReleaseSRWLockShared(&motionLock);
+                        const int bw = (m.btnWidth >= 16 && m.btnWidth <= m.pitch) ? m.btnWidth : m.pitch;
+                        if (m.scale > 1.001f && dragSnap.rawValid && dragSnap.generation == generation &&
+                            dragSnap.width == m.width && dragSnap.height == m.height &&
+                            parseDragSnapshot(m)) {
+                            const int n = dragSnap.count;
+                            const int grab = std::clamp((dragDownX - m.offsetX) / m.pitch, 0, n - 1);
+                            const float grabCenter = float(grab) * float(m.pitch) + 0.5f * float(bw);
+                            AcquireSRWLockExclusive(&motionLock);
+                            dragState = {};
+                            dragState.phase = DragPhase::Dragging;
+                            dragState.count = n;
+                            dragState.grabSlot = grab;
+                            dragState.targetSlot = grab;
+                            dragState.grabOffX = dragDownX - m.offsetX - int(std::round(grabCenter));
+                            dragState.startOffset = m.startOffset;
+                            dragState.x = grabCenter;
+                            dragState.velX = 0.f;
+                            dragState.lift = 0.15f;
+                            for (int k = 0; k < n; ++k) dragState.slotPos[k] = float(k);
+                            ReleaseSRWLockExclusive(&motionLock);
+                        } else {
+                            strip.hide();
+                        }
+                        InvalidateRect(hwnd, nullptr, FALSE);
+                        wakeWorker();
+                    }
+                }
+            } else {
+                endDrag();
+            }
+        }
+        wakeWorkerIfSleeping();
+    } else if (msg == WM_SETCURSOR) {
+        wakeWorkerIfSleeping();
+    }
+    if (msg == WM_RBUTTONUP) {
+        g_menuScanPending.store(true, std::memory_order_release);
+        wakeWorker();
+    }
+    if (msg == WM_LBUTTONUP || msg == WM_CAPTURECHANGED || msg == WM_CANCELMODE) {
+        endDrag();
+    }
     if ((msg == WM_SHOWWINDOW && !wp) || msg == WM_CANCELMODE) strip.hide();
     if (msg == WM_SHOWWINDOW) wakeWorker();
     // Leaving the native rectangle can mean entering the raised icon. Let
@@ -3283,8 +5999,14 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
         AcquireSRWLockShared(&motionLock);
         auto m = published;
         auto generation = layoutGeneration;
+        const auto dPhase = dragState.phase;
         ReleaseSRWLockShared(&motionLock);
-        if ((m.weight > 0 || (m.width > 0 && m.activeStyle != ActiveStyle::Native)) &&
+        if (dPhase == DragPhase::None && isIconDragging(GetTickCount64())) {
+            strip.hide();
+            return DefSubclassProc(hwnd, msg, wp, lp);
+        }
+        if ((dPhase != DragPhase::None || m.weight > 0 ||
+             (m.width > 0 && m.activeStyle != ActiveStyle::Native)) &&
             !GetPropW(hwnd, L"SabMacDockAnim")) {
             strip.painting = true;
             bool ok = paintList(hwnd, m, generation);
@@ -3293,7 +6015,16 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
             const bool retired = generation != layoutGeneration;
             ReleaseSRWLockShared(&motionLock);
             if (retired) strip.reset();
-            if (ok) return 0;
+            if (ok) { strip.retriedPaint = false; return 0; }
+            if (!retired && m.weight > 0.f && !strip.retriedPaint) {
+                // Preserve native painting on a failed read, then request one
+                // fresh validated paint even if the pointer has stopped.
+                strip.retriedPaint = true;
+                strip.hide();
+                const auto result = DefSubclassProc(hwnd, msg, wp, lp);
+                if (IsWindow(hwnd)) InvalidateRect(hwnd, nullptr, FALSE);
+                return result;
+            }
         }
         strip.hide();
     }
@@ -3309,7 +6040,8 @@ class TaskList {
     RECT metricsSeg{};
     POINT metricsOrigin{};
     ListMetrics cachedMetrics{};
-    ULONGLONG nextTry = 0, clickedAt = 0, previous = 0, accentPoll = 0;
+    unsigned metricMisses = 0;
+    ULONGLONG nextTry = 0, clickedAt = 0, accentPoll = 0;
     uint32_t cachedAccent = 0x60A5FAu;
     int clicked = -1;
     int locateMisses = 0;
@@ -3336,11 +6068,12 @@ class TaskList {
         }
         list = nullptr; amount = 0; clicked = -1; locateMisses = 0; clickX.store(-1);
         cachedMetrics = {}; metricsGeneration = UINT64_MAX; metricsSeg = {}; metricsOrigin = {};
+        metricMisses = 0;
     }
 public:
     ~TaskList() { detach(); }
     DockMotion sync(const Segment& s, const Options& o, Hover hover,
-                    bool revealSettling, DWORD& delay) {
+                    bool revealSettling, float dtSec, DWORD& delay) {
         stripExcludeCapture.store(o.backdrop == BackdropMode::Realtime, std::memory_order_relaxed);
         const bool wantAnim = (o.maxScale > 100);
         const bool wantHighlight = (o.activeStyle != ActiveStyle::Native);
@@ -3353,8 +6086,27 @@ public:
         }
         locateMisses = 0;
         if (s.hidden) {
-            publish({});
             amount = 0; clicked = -1;
+            if (wantHighlight && cachedMetrics.valid && list && owned(list)) {
+                AcquireSRWLockExclusive(&motionLock);
+                const bool keepRest = published.width > 0 && sampledGeneration == layoutGeneration &&
+                                      published.over == 0;
+                if (keepRest) {
+                    published.weight = 0.f;
+                    published.bounce = 0.f;
+                    published.clicked = -1;
+                } else {
+                    published = {};
+                }
+                ReleaseSRWLockExclusive(&motionLock);
+                if (!keepRest) {
+                    if (HWND pop = g_stripPopup.load(std::memory_order_relaxed); pop && IsWindowVisible(pop)) {
+                        ShowWindowAsync(pop, SW_HIDE);
+                    }
+                }
+            } else {
+                publish({});
+            }
             return {};
         }
         HWND tray = s.tray;
@@ -3380,12 +6132,10 @@ public:
         if (!ClientToScreen(list, &first)) {
             publish({}); return {};
         }
-        RECT box{};
-        if (!traySegment(tray, box) || box.left != s.screenX || box.top != s.screenY ||
-            box.right - box.left != s.w || box.bottom - box.top != s.h) {
-            publish({});
-            return {};
-        }
+        // locate() has just read this frame's tray region. Reading it twice on
+        // the worker can publish an empty frame during a region replacement.
+        // The UI still validates the live region and generation before painting.
+        const RECT box{s.screenX, s.screenY, s.screenX + s.w, s.screenY + s.h};
         if (GetPropW(list, L"SabMacDockAnim")) {
             publish({}); amount = 0; return {};
         }
@@ -3394,12 +6144,23 @@ public:
             ListMetrics lm{};
             if (SendMessageW(list, metricsMessage, 0, reinterpret_cast<LPARAM>(&lm)) && lm.valid) {
                 cachedMetrics = lm;
+                metricMisses = 0;
                 metricsGeneration = sampledGeneration;
                 metricsSeg = box;
                 metricsOrigin = first;
             } else {
                 cachedMetrics = {};
-                publish({}); amount = 0; return {};
+                // Reject old geometry immediately, but keep the interpolation
+                // state over a brief metrics outage during a native relayout.
+                publish({});
+                if (metricMisses < 2) {
+                    ++metricMisses;
+                    delay = std::min<DWORD>(delay, 7);
+                } else {
+                    amount = 0;
+                    clicked = -1;
+                }
+                return {};
             }
         }
         const int pitch = cachedMetrics.pitch;
@@ -3420,6 +6181,108 @@ public:
         }
         const float dockR = std::min(o.radius * dpi, 0.5f * float(s.h));
 
+        // Custom floating Liquid Glass drag animation when dragging a taskbar icon.
+        AcquireSRWLockExclusive(&motionLock);
+        DragPhase curPhase = dragState.phase;
+        const int nBtnsDrag = width / pitch;
+        if (curPhase != DragPhase::None) {
+            if (!wantAnim || dragState.count != nBtnsDrag ||
+                dragState.grabSlot < 0 || dragState.grabSlot >= nBtnsDrag) {
+                dragState = {};
+                curPhase = DragPhase::None;
+                draggingIcon.store(false, std::memory_order_release);
+            } else {
+                const float speedMul = std::clamp(o.speed / 22.f, 0.5f, 2.0f);
+                if (curPhase == DragPhase::Dragging) {
+                    if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
+                        dragState.phase = DragPhase::Dropping;
+                        dragState.dropStarted = now;
+                        curPhase = DragPhase::Dropping;
+                        draggingIcon.store(false, std::memory_order_release);
+                    } else {
+                        POINT pt{};
+                        float targetX = dragState.x;
+                        if (GetCursorPos(&pt)) {
+                            targetX = float(pt.x - s.screenX - startOffset - dragState.grabOffX);
+                        }
+                        targetX = std::clamp(targetX, 0.5f * float(btnWidth), float(width) - 0.5f * float(btnWidth));
+                        const float prevX = dragState.x;
+                        dragState.x += (targetX - dragState.x) * (1.f - std::exp(-34.f * speedMul * dtSec));
+                        const float instVel = (dragState.x - prevX) / std::max(0.004f, dtSec);
+                        dragState.velX += (instVel - dragState.velX) * (1.f - std::exp(-18.f * dtSec));
+                        dragState.lift += (1.f - dragState.lift) * (1.f - std::exp(-22.f * dtSec));
+                        dragState.targetSlot = std::clamp(int(std::floor(dragState.x / float(pitch))), 0, nBtnsDrag - 1);
+                    }
+                }
+                if (curPhase == DragPhase::Dropping) {
+                    const float dropX = float(dragState.targetSlot * pitch) + 0.5f * float(btnWidth);
+                    dragState.x += (dropX - dragState.x) * (1.f - std::exp(-26.f * dtSec));
+                    dragState.velX *= std::exp(-24.f * dtSec);
+                    dragState.lift += (0.f - dragState.lift) * (1.f - std::exp(-22.f * dtSec));
+                    if ((std::abs(dragState.x - dropX) < 0.45f && dragState.lift < 0.02f) ||
+                        (now - dragState.dropStarted) >= 260) {
+                        dragState = {};
+                        curPhase = DragPhase::None;
+                    }
+                }
+                if (curPhase != DragPhase::None) {
+                    const int g = dragState.grabSlot, t = dragState.targetSlot;
+                    const float slideT = 1.f - std::exp(-20.f * speedMul * dtSec);
+                    for (int k = 0; k < nBtnsDrag; ++k) {
+                        if (k == g) continue;
+                        int want = k;
+                        if (g < t && k > g && k <= t) want = k - 1;
+                        else if (g > t && k >= t && k < g) want = k + 1;
+                        dragState.slotPos[k] += (float(want) - dragState.slotPos[k]) * slideT;
+                    }
+                }
+            }
+        }
+        const DragRenderState dsSnap = dragState;
+        ReleaseSRWLockExclusive(&motionLock);
+
+        if (curPhase != DragPhase::None) {
+            const DWORD frameMs = DWORD(std::clamp(o.frameMs, 8, 33));
+            delay = std::min<DWORD>(delay, frameMs);
+            clickX.store(-1);
+            clicked = -1;
+            x = dsSnap.x;
+            amount = dsSnap.lift;
+            const int overDrag = o.overflow > 0
+                ? std::min(256, int(std::round(std::max(float(o.overflow), 18.f) * dpi * bs)))
+                : 0;
+            const float scaleDrag = o.maxScale * 0.01f;
+            publish(Motion{width, listH, pitch, overDrag, dsSnap.x, std::max(0.05f, dsSnap.lift), scaleDrag,
+                    o.wave * dpi * bs, o.lift * dpi * bs, o.spread * 0.01f, 0.f, -1,
+                    offsetX, startOffset, segWidth, btnWidth,
+                    o.activeStyle, o.activeColor, o.activeStrength * 0.01f,
+                    dockR, dpi, cachedAccent});
+            if (list && owned(list)) {
+                RECT r{offsetX, 0, offsetX + width, listH};
+                InvalidateRect(list, &r, FALSE);
+            }
+            DockMotion dm{};
+            dm.hoverList = true;
+            dm.weight = dsSnap.lift;
+            dm.focusX = float(startOffset) + dsSnap.x;
+            dm.extraWidthPx = 14.f * dpi * bs * dsSnap.lift;
+            dm.peakRisePx = (float(listH) * 0.22f + float(o.overflow) * 0.42f * dpi * bs) * dsSnap.lift;
+            dm.pitchPx = float(pitch);
+            dm.startWidthPx = float(startOffset);
+            dm.hasSlotCenter = true;
+            dm.slotCenterSegX = float(startOffset) + dsSnap.x;
+            dm.bridge = 0.25f * dsSnap.lift;
+            return dm;
+        }
+
+        if (isIconDragging(now)) {
+            publish({});
+            amount = 0.f;
+            clicked = -1;
+            delay = std::min<DWORD>(delay, 25);
+            return {};
+        }
+
         // Wait for StartAllBack's slide-in animation to finish before raising
         // the overflow popup so magnified icons never detach above a rising bar.
         const int pointerX = hover.x - startOffset;
@@ -3431,8 +6294,7 @@ public:
             clicked = clickRel / pitch;
             clickedAt = now;
         }
-        const float dt = float(std::clamp<ULONGLONG>(now - previous, 1, 32)) / 16.67f;
-        previous = now;
+        const float dt = dtSec * 60.f;
         const float dest = on ? 1.f : 0.f, aim = on ? float(pointerX) : x;
         if (revealSettling) {
             amount = 0.f;
@@ -3453,8 +6315,9 @@ public:
                 clickWave = env;
             }
         }
-        if (amount != dest || x != aim || clicked >= 0) delay = std::min<DWORD>(delay, 7);
-        else delay = std::min<DWORD>(delay, (on || revealSettling) ? 16 : 750);
+        const DWORD frameMs = DWORD(std::clamp(o.frameMs, 8, 33));
+        if (amount != dest || x != aim || clicked >= 0) delay = std::min<DWORD>(delay, frameMs);
+        else delay = std::min<DWORD>(delay, (on || revealSettling) ? std::max<DWORD>(20, frameMs) : 750);
 
         // Preserve the overflow allowance through the last eased frame.
         int over = amount > 0.f ? std::min(256, int(std::round(o.overflow * dpi * bs))) : 0;
@@ -3508,7 +6371,9 @@ public:
             // swipes keep the glass dome locked to the rising icons.
             const float waveSegX = on ? (float(startOffset) + x)
                                       : std::lerp(float(hover.x) + 0.5f, float(startOffset) + x, amount * 0.45f);
-            const float moveBlend = on ? std::clamp((std::abs(aim - x) - 4.f) / 18.f, 0.f, 1.f) : 0.f;
+            // A fixed mix is continuous across slot boundaries. Modulating it
+            // with the instantaneous cursor error can reverse a one-way sweep.
+            constexpr float moveBlend = 0.38f;
             const float scaleBlend = std::clamp((scale - 1.f) / 0.35f, 0.f, 1.f);
             if (hasStart) {
                 auto center = [&](int k) {
@@ -3590,6 +6455,13 @@ void load() {
     else if (wcscmp(ac, L"accent") == 0) o.activeColor = ActiveColor::Accent;
     else                                 o.activeColor = ActiveColor::Icon;
 
+    auto fps = WindhawkUtils::StringSetting::make(L"MaxFps");
+    if (wcscmp(fps, L"fps30") == 0)       o.frameMs = 33;
+    else if (wcscmp(fps, L"fps45") == 0)  o.frameMs = 22;
+    else if (wcscmp(fps, L"fps90") == 0)  o.frameMs = 11;
+    else if (wcscmp(fps, L"fps120") == 0) o.frameMs = 8;
+    else                                  o.frameMs = 16;
+
     o.activeStrength = std::clamp(Wh_GetIntSetting(L"ActiveStrength"), 0, 100);
     o.radius     = std::clamp(Wh_GetIntSetting(L"Radius"), 4, 64);
     o.refract    = std::clamp(Wh_GetIntSetting(L"Refract"), 0, 180);
@@ -3609,6 +6481,16 @@ void load() {
     o.wave       = std::clamp(Wh_GetIntSetting(L"WaveRadius"), 40, 240);
     o.speed      = std::clamp(Wh_GetIntSetting(L"Speed"), 5, 60);
     o.bounce     = std::clamp(Wh_GetIntSetting(L"Bounce"), 0, 24);
+    auto jl = WindhawkUtils::StringSetting::make(L"JumpListGlass");
+    o.jumpListGlass = wcscmp(jl, L"off") != 0;
+    auto sm = WindhawkUtils::StringSetting::make(L"StartMenuGlass");
+    o.startMenuGlass = wcscmp(sm, L"off") != 0;
+    auto cm = WindhawkUtils::StringSetting::make(L"ContextMenuGlass");
+    o.contextMenuGlass = wcscmp(cm, L"off") != 0;
+    g_jumpListGlass.store(o.jumpListGlass, std::memory_order_release);
+    g_startMenuGlass.store(o.startMenuGlass, std::memory_order_release);
+    g_contextMenuGlass.store(o.contextMenuGlass, std::memory_order_release);
+    g_menuScanPending.store(true, std::memory_order_release);
 
     AcquireSRWLockExclusive(&lock);
     config = o;
@@ -3629,16 +6511,27 @@ DWORD WINAPI run(void*) {
     if (region) {
         Glass glass;
         TaskList tasks;
+        Segment lastValidSeg{};
         DWORD delay = 0;
         HRESULT previous = S_FALSE;
         bool wasHidden = false;
         int lastScreenY = 0;
         ULONGLONG revealUntil = 0;
         int missingFrames = 0;
+        int emptyStreak = 0;
         int failStreak = 0;
+        uint32_t seenWake = g_wakeSeq.load(std::memory_order_acquire);
+        using Clock = std::chrono::steady_clock;
+        auto lastFrame = Clock::now();
         for (;;) {
             const bool longWait = delay >= 100;
-            if (longWait) workerSleeping.store(true, std::memory_order_release);
+            if (longWait) {
+                workerSleeping.store(true, std::memory_order_release);
+                if (g_wakeSeq.load(std::memory_order_acquire) != seenWake) {
+                    workerSleeping.store(false, std::memory_order_relaxed);
+                    delay = 0;
+                }
+            }
             const ULONGLONG deadline = GetTickCount64() + delay;
             bool stopped = false;
             for (;;) {
@@ -3663,10 +6556,32 @@ DWORD WINAPI run(void*) {
             if (longWait) workerSleeping.store(false, std::memory_order_relaxed);
             if (stopped) break;
 
+            seenWake = g_wakeSeq.load(std::memory_order_acquire);
             AcquireSRWLockShared(&lock);
             Options options = config;
             ReleaseSRWLockShared(&lock);
             auto s = locate(region);
+            // Dynamic shyness and Auto-hide can hide Shell_TrayWnd or
+            // SIBTranslucentLayer while the bar is concealed. Preserve the last
+            // resting segment as hidden so DComp, DockLayer, and TaskList stay
+            // attached instead of tearing down and flashing the native bar on reveal.
+            if (!s.host && lastValidSeg.host && owned(lastValidSeg.host) && IsWindow(lastValidSeg.host) &&
+                lastValidSeg.tray && owned(lastValidSeg.tray) && IsWindow(lastValidSeg.tray)) {
+                if (!IsWindowVisible(lastValidSeg.tray) || !IsWindowVisible(lastValidSeg.host) ||
+                    isStartAllBackHidden(lastValidSeg.tray, lastValidSeg.host)) {
+                    s = lastValidSeg;
+                    s.hidden = true;
+                }
+            }
+            if (s.host && s.hidden && lastValidSeg.host == s.host && lastValidSeg.tray == s.tray &&
+                lastValidSeg.w == s.w && lastValidSeg.h == s.h) {
+                s.x = lastValidSeg.x;
+                s.y = lastValidSeg.y;
+                s.screenX = lastValidSeg.screenX;
+                s.screenY = lastValidSeg.screenY;
+            } else if (s.host && !s.hidden && s.screenY + s.h <= monitorBottom(s.tray) + 2) {
+                lastValidSeg = s;
+            }
             const ULONGLONG loopNow = GetTickCount64();
             // A region can be unavailable briefly between two native layout
             // writes. Retry without starting the full reveal lock or sending
@@ -3677,26 +6592,57 @@ DWORD WINAPI run(void*) {
                 continue;
             }
             missingFrames = 0;
+            if (!s.host) {
+                if (++emptyStreak >= 25) lastValidSeg = {};
+            } else {
+                emptyStreak = 0;
+            }
             if (!s.host || s.hidden) {
                 wasHidden = true;
                 revealUntil = 0;
             } else {
-                if (wasHidden || (lastScreenY && s.screenY != lastScreenY)) {
+                // Ignore single-pixel rounding noise on a stationary bar.
+                // Keep the full reveal lock for actual motion or a real hide.
+                const bool moved = lastScreenY && s.screenY != lastScreenY &&
+                    (loopNow < revealUntil || std::abs(s.screenY - lastScreenY) > 1);
+                if (wasHidden || moved) {
                     revealUntil = loopNow + 190;
                     wasHidden = false;
+                    lastScreenY = s.screenY;
+                } else if (!lastScreenY) {
+                    lastScreenY = s.screenY;
                 }
-                lastScreenY = s.screenY;
+            }
+            AcquireSRWLockShared(&motionLock);
+            const bool customDragging = (dragState.phase != DragPhase::None);
+            const float dragSegX = float(dragState.startOffset) + dragState.x;
+            ReleaseSRWLockShared(&motionLock);
+            if (!customDragging && draggingIcon.load(std::memory_order_acquire) &&
+                (GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
+                draggingIcon.store(false, std::memory_order_release);
+                dragSettleUntil.store(loopNow + 260, std::memory_order_release);
             }
             const bool revealSettling = (revealUntil != 0 && loopNow < revealUntil);
+            const bool pauseMagnify = revealSettling || (!customDragging && isIconDragging(loopNow));
 
             DWORD nextDelay = 1500;
-            const auto hover = glass.sampleHover(s, options, revealSettling, loopNow);
-            auto dm = tasks.sync(s, options, hover, revealSettling, nextDelay);
+            Hover hover = glass.sampleHover(s, options, pauseMagnify, loopNow);
+            if (customDragging && s.host && !s.hidden && !revealSettling) {
+                hover = {true, std::clamp(int(std::round(dragSegX)), 0, std::max(0, s.w - 1))};
+            }
+            // Measure once per frame. Millisecond tick counts can repeat on
+            // adjacent frames and produce alternating short and long steps.
+            const auto stamp = Clock::now();
+            const float elapsed = std::chrono::duration<float>(stamp - lastFrame).count();
+            lastFrame = stamp;
+            const float dt = elapsed > 0.1f ? 1.f / 60.f : std::clamp(elapsed, 0.001f, 0.050f);
+            auto dm = tasks.sync(s, options, hover, pauseMagnify, dt, nextDelay);
             DWORD glassDelay = 1500;
-            auto hr = glass.frame(s, options, dm, hover, revealSettling, glassDelay);
+            auto hr = glass.frame(s, options, dm, hover, pauseMagnify, dt, glassDelay);
             if (FAILED(hr)) {
                 if (hr != previous) Wh_Log(L"Glass failed: %08X", unsigned(hr));
                 glass.clear();
+                lastValidSeg = {};
                 const int shift = std::min(failStreak, 5);
                 delay = std::min<DWORD>(30000, 1000u << shift);
                 ++failStreak;
@@ -3706,6 +6652,7 @@ DWORD WINAPI run(void*) {
                     Wh_Log(L"Active on %dx%d segment", s.w, s.h);
                 }
                 glass.submitLayer(s);
+                glass.tickMenus(options, dt, glassDelay);
                 delay = std::min(nextDelay, glassDelay);
             }
             if (hr != S_FALSE || !s.host) previous = hr;
@@ -3723,8 +6670,27 @@ BOOL Wh_ModInit() {
     layerOpen = RegisterWindowMessageW(L"SABLiquidGlass.LayerOpen");
     layerUpdate = RegisterWindowMessageW(L"SABLiquidGlass.LayerUpdate");
     layerClose = RegisterWindowMessageW(L"SABLiquidGlass.LayerClose");
-    if (!cleanupMessage || !metricsMessage || !layerOpen || !layerUpdate || !layerClose) return FALSE;
+    menuSyncMsg = RegisterWindowMessageW(L"SABLiquidGlass.MenuSync");
+    menuCloseMsg = RegisterWindowMessageW(L"SABLiquidGlass.MenuClose");
+    if (!cleanupMessage || !metricsMessage || !layerOpen || !layerUpdate || !layerClose ||
+        !menuSyncMsg || !menuCloseMsg) return FALSE;
     load();
+    if (HWND existingTray = FindWindowW(L"Shell_TrayWnd", nullptr);
+        !existingTray || owned(existingTray)) {
+        Wh_SetFunctionHook(reinterpret_cast<void*>(SetLayeredWindowAttributes),
+                           reinterpret_cast<void*>(SetLayeredWindowAttributes_Hook),
+                           reinterpret_cast<void**>(&SetLayeredWindowAttributes_Orig));
+        Wh_SetFunctionHook(reinterpret_cast<void*>(DwmSetWindowAttribute),
+                           reinterpret_cast<void*>(DwmSetWindowAttribute_Hook),
+                           reinterpret_cast<void**>(&DwmSetWindowAttribute_Orig));
+        if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+            if (auto fn = reinterpret_cast<void*>(GetProcAddress(user32, "SetWindowCompositionAttribute"))) {
+                Wh_SetFunctionHook(fn,
+                                   reinterpret_cast<void*>(SetWindowCompositionAttribute_Hook),
+                                   reinterpret_cast<void**>(&SetWindowCompositionAttribute_Orig));
+            }
+        }
+    }
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!stopEvent) return FALSE;
     layoutChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
