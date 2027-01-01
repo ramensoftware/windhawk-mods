@@ -2,13 +2,13 @@
 // @id              respect-my-desktop
 // @name            Respect My Desktop
 // @description     An activated window stays on its virtual desktop, you stay on yours, and a notification says who called
-// @version         1.2.2
+// @version         1.2.6
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         Apache-2.0
-// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -luuid -lversion
+// @compilerOptions -lcrypt32 -ldwmapi -lole32 -loleaut32 -lruntimeobject -luuid -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -29,7 +29,10 @@ A window that keeps calling is shown once a minute.
 
 There is nothing to set up.
 If you want a click on the notification itself to do more than close it, choose that in the settings.
-While the mod runs, it is registered for your account as a sender of notifications, and turning the mod off removes that.
+With its first notification the mod registers itself for your account as a sender of notifications, in the registry key `HKEY_CURRENT_USER\Software\Classes\AppUserModelId\eccs0103.RespectMyDesktop`.
+Turning the mod off removes the key.
+It stays when Explorer ends or crashes first, until the mod runs again and is turned off.
+Windows keeps its own entry for the mod in Settings, System, Notifications.
 
 Your own navigation (Win+Ctrl+Left/Right, Task View, touchpad gestures) works as before.
 */
@@ -52,9 +55,15 @@ Your own navigation (Win+Ctrl+Left/Right, Task View, touchpad gestures) works as
 #include <windows.h>
 #include <dwmapi.h>
 #include <shobjidl.h>
+#include <wincrypt.h>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <cwchar>
+#include <filesystem>
+#include <fstream>
 #include <future>
 #include <map>
 #include <optional>
@@ -268,10 +277,12 @@ public:
 	explicit Sender(Activator::Answer* answer)
 	{
 		Write(L"DisplayName", L"Respect My Desktop");
+		if (std::optional<std::wstring> picture = Draw()) Write(L"IconUri", *picture);
 		Write(L"CustomActivator", L"{17EFD254-3839-492E-A443-CEEDF853F67E}");
-		winrt::check_hresult(CoRegisterClassObject(ACTIVATOR, winrt::make<Factory>(answer).get(), CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, &cookie));
 		// Entries of an earlier run point to windows that may be gone.
 		winrt::Windows::UI::Notifications::ToastNotificationManager::History().Clear(NAME);
+		// Last: nothing takes it back when a later step fails.
+		winrt::check_hresult(CoRegisterClassObject(ACTIVATOR, winrt::make<Factory>(answer).get(), CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, &cookie));
 	}
 
 	Sender(const Sender&) = delete;
@@ -283,11 +294,36 @@ public:
 		RegDeleteTreeW(HKEY_CURRENT_USER, PLACE);
 	}
 
+	// Explorer ended before the mod was turned off.
+	static bool IsLeft()
+	{
+		return RegGetValueW(HKEY_CURRENT_USER, PLACE, L"DisplayName", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+	}
+
 private:
 	static constexpr const wchar_t* PLACE = L"Software\\Classes\\AppUserModelId\\eccs0103.RespectMyDesktop";
 	static constexpr GUID ACTIVATOR = { 0x17EFD254, 0x3839, 0x492E, { 0xA4, 0x43, 0xCE, 0xED, 0xF8, 0x53, 0xF6, 0x7E } };
 
+	// "layer-group" of Font Awesome Free 6.7.2 by @fontawesome, https://fontawesome.com/license/free (CC BY 4.0), in two blues, as a PNG. Windows inverts an icon of one colour in a dark notification: blue becomes orange.
+	static constexpr const char* PICTURE = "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";
+
 	DWORD cookie = 0;
+
+	// Windows takes the picture only from a file. Windhawk deletes the folder together with the mod.
+	static std::optional<std::wstring> Draw()
+	{
+		wchar_t folder[MAX_PATH];
+		BYTE bytes[2048];
+		DWORD size = sizeof(bytes);
+		if (Wh_GetModStoragePath(folder, ARRAYSIZE(folder)) == 0 || !CryptStringToBinaryA(PICTURE, 0, CRYPT_STRING_BASE64, bytes, &size, nullptr, nullptr)) return std::nullopt;
+		std::filesystem::path path = std::filesystem::path(folder) / L"layer-group.png";
+		std::ofstream file(path, std::ios::binary);
+		file.write(reinterpret_cast<const char*>(bytes), size);
+		file.close();
+		if (file) return path.wstring();
+		Wh_Log(L"The picture was not written: %s", path.c_str());
+		return std::nullopt;
+	}
 
 	static void Write(const wchar_t* key, const std::wstring& value)
 	{
@@ -438,24 +474,25 @@ private:
 	static constexpr UINT VISIT = WM_APP + 1;
 	static constexpr UINT GONE = WM_APP + 2;
 	static constexpr UINT MODE = WM_APP + 3;
+	static constexpr UINT ANSWER = WM_APP + 4;
 	static constexpr ULONGLONG PAUSE = 60000;
 
 	inline static ChangeFunction* changeOriginal = nullptr;
 	inline static SwitchFunction* switchOriginal = nullptr;
 	inline static CurrentFunction* currentOriginal = nullptr;
 	inline static MoveFunction* moveOriginal = nullptr;
-	// Never destroyed: a thread that still runs when the program ends would crash it.
-	inline static std::thread& worker = *new std::thread;
+	// What belongs to the worker ends with it. When Explorer ends, the worker is already gone, and cleaning up from another thread could hang or crash.
+	[[clang::no_destroy]] inline static std::thread worker;
 	inline static HWND desk = nullptr;
 	inline static std::atomic<HWND> chosen = nullptr;
 	inline static std::atomic<HWND> summoned = nullptr;
 	inline static thread_local void* active = nullptr;
-	inline static std::optional<Sender> sender;
-	inline static std::optional<Silence> silence;
-	inline static std::map<HWND, Call> waiting;
+	[[clang::no_destroy]] inline static std::optional<Sender> sender;
+	[[clang::no_destroy]] inline static std::optional<Silence> silence;
+	[[clang::no_destroy]] inline static std::map<HWND, Call> waiting;
 	inline static std::map<HWND, ULONGLONG> calls;
 	inline static std::vector<HWND> missed;
-	inline static std::optional<Notice> summary;
+	[[clang::no_destroy]] inline static std::optional<Notice> summary;
 
 	// Runs when any window becomes active. A desktop switch inside it was caused by a program, never by your navigation.
 	static HRESULT Change(void* policy, void* manager, void* animator, void* view)
@@ -524,7 +561,8 @@ private:
 			Hold(caller);
 			return 0;
 		case VISIT:
-			Prepare();
+			// After a crash of Explorer the old notifications must go.
+			if (!sender && Sender::IsLeft()) Prepare();
 			if (std::erase_if(waiting, [](const auto& call) { return !Window(call.first).IsWaiting(); }) > 0) summary.reset();
 			return 0;
 		case GONE:
@@ -532,6 +570,9 @@ private:
 			return 0;
 		case MODE:
 			Remind();
+			return 0;
+		case ANSWER:
+			Accept(caller, first != 0);
 			return 0;
 		case WM_DESTROY:
 			PostQuitMessage(0);
@@ -541,13 +582,12 @@ private:
 		}
 	}
 
-	// Runs before the first call too: after a crash of Explorer the old notifications must go.
 	// Explorer can run several processes. Only the one with the taskbar ever gets here, so only it registers the sender.
 	static bool Prepare()
 	{
 		try
 		{
-			if (!sender) sender.emplace(Accept);
+			if (!sender) sender.emplace(Reply);
 			if (!silence) silence.emplace(desk, MODE);
 			return true;
 		}
@@ -605,12 +645,25 @@ private:
 		}
 	}
 
+	// A click can arrive in the middle of other work of the worker, so the answer waits for its turn.
+	static void Reply(Window caller, bool summon)
+	{
+		PostMessageW(desk, ANSWER, summon, reinterpret_cast<LPARAM>(caller.Handle()));
+	}
+
 	static void Accept(Window caller, bool summon)
 	{
 		summary.reset();
 		if (waiting.erase(caller.Handle()) == 0 || !IsWindow(caller.Handle()))
 		{
-			summary.emplace(L"summary", caller, L"This window no longer waits", L"It was closed, or you already visited it.", std::chrono::seconds(15), false);
+			try
+			{
+				summary.emplace(L"summary", caller, L"This window no longer waits", L"It was closed, or you already visited it.", std::chrono::seconds(15), false);
+			}
+			catch (const winrt::hresult_error& error)
+			{
+				Wh_Log(L"Windows refused the late answer: %08X", static_cast<unsigned>(error.code()));
+			}
 			return;
 		}
 		calls.erase(caller.Handle());
