@@ -8,7 +8,6 @@
 // @author          Cédric
 // @github          https://github.com/Cedric-IEF2I
 // @include         explorer.exe
-// @architecture    x86-64
 // @compilerOptions -ld2d1 -ldwrite -lgdi32 -lmsimg32 -luxtheme
 // @license         MIT
 // ==/WindhawkMod==
@@ -34,8 +33,11 @@ their name: the button is much easier to spot.
   change. Only the emojis are replaced, with the "Segoe UI Emoji" font that
   comes with Windows.
 * Symbols that have no color version in that font are left as they are.
-* Windows 11 already shows color emojis on the taskbar, so the mod isn't needed
-  there.
+* Titles with right-to-left text (Arabic, Hebrew...) are left as they are.
+* The Windows 11 taskbar already shows color emojis, so the mod isn't needed
+  there. It also works with the Windows 10 taskbar that
+  [ExplorerPatcher](https://github.com/valinet/ExplorerPatcher) brings back on
+  Windows 11.
 */
 // ==/WindhawkModReadme==
 
@@ -44,6 +46,7 @@ their name: the button is much easier to spot.
 #include <d2d1.h>
 #include <dwrite.h>
 #include <uxtheme.h>
+#include <vssym32.h>
 
 #include <algorithm>
 #include <atomic>
@@ -54,9 +57,8 @@ their name: the button is much easier to spot.
 
 using DrawThemeTextEx_t = decltype(&DrawThemeTextEx);
 
-constexpr int kThemePropFont = 210;        // TMT_FONT
-constexpr int kThemePropTextColor = 3803;  // TMT_TEXTCOLOR
 constexpr wchar_t kEmojiFont[] = L"Segoe UI Emoji";
+constexpr wchar_t kMarker[] = L"|";
 
 struct Range {
     char32_t first;
@@ -119,6 +121,13 @@ constexpr Range kEmojiWithSelector[] = {
     {0x3030, 0x3030}, {0x303D, 0x303D}, {0x3297, 0x3297}, {0x3299, 0x3299},
 };
 
+// Right-to-left letters and marks (Hebrew, Arabic, Syriac, N'Ko, Adlam...).
+constexpr Range kRightToLeft[] = {
+    {0x0590, 0x08FF}, {0x200F, 0x200F},   {0x202B, 0x202B},
+    {0x202E, 0x202E}, {0x2067, 0x2067},   {0xFB1D, 0xFDFF},
+    {0xFE70, 0xFEFC}, {0x10800, 0x10FFF}, {0x1E800, 0x1EFFF},
+};
+
 constexpr char32_t kVariationText = 0xFE0E;
 constexpr char32_t kVariationEmoji = 0xFE0F;
 constexpr char32_t kZeroWidthJoiner = 0x200D;
@@ -132,7 +141,8 @@ bool InRanges(const Range (&ranges)[N], char32_t cp) {
     return it != std::begin(ranges) && cp <= std::prev(it)->last;
 }
 
-// Reads the code point at position i. Returns its length (1 or 2).
+// Reads the code point at position i. Returns its length (1 or 2), or 0 at the
+// end of the text.
 size_t ReadCodePoint(const std::wstring& s, size_t i, char32_t* cp) {
     if (i >= s.size()) {
         *cp = 0;
@@ -147,6 +157,19 @@ size_t ReadCodePoint(const std::wstring& s, size_t i, char32_t* cp) {
     }
     *cp = c;
     return 1;
+}
+
+// The runs are drawn one after the other, from left to right: a text with
+// right-to-left parts would be in the wrong order.
+bool HasRightToLeft(const std::wstring& s) {
+    for (size_t i = 0; i < s.size();) {
+        char32_t cp;
+        i += ReadCodePoint(s, i, &cp);
+        if (InRanges(kRightToLeft, cp)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool IsRegionalLetter(char32_t cp) {
@@ -205,7 +228,8 @@ class Renderer {
                  const RECT* rect,
                  const DTTOPTS* pOptions) {
         if (!text || !rect || (flags & (DT_CALCRECT | DT_RTLREADING)) ||
-            (pOptions && (pOptions->dwFlags & (DTT_CALCRECT | DTT_CALLBACK)))) {
+            (pOptions && (pOptions->dwFlags & (DTT_CALCRECT | DTT_CALLBACK))) ||
+            (GetLayout(hdc) & LAYOUT_RTL)) {  // mirrored taskbar
             return false;
         }
         DTTOPTS options{};
@@ -223,6 +247,27 @@ class Renderer {
         }
     }
 
+    void Release() {
+        ClearCache();
+        SafeRelease(&m_target);
+        SafeRelease(&m_font);
+        SafeRelease(&m_dwrite);
+        SafeRelease(&m_d2d);
+        m_initTried = false;
+    }
+
+   private:
+    struct Context {
+        DrawThemeTextEx_t original;
+        HTHEME theme;
+        HDC hdc;
+        int part;
+        int state;
+        DWORD flags;
+        const DTTOPTS* options;
+        int markerWidth;  // see Measure
+    };
+
     bool Draw(DrawThemeTextEx_t original,
               HTHEME theme,
               HDC hdc,
@@ -232,7 +277,8 @@ class Renderer {
               DWORD flags,
               const RECT& rect,
               const DTTOPTS& options) {
-        if (rect.right <= rect.left || rect.bottom <= rect.top || !Init()) {
+        if (rect.right <= rect.left || rect.bottom <= rect.top ||
+            HasRightToLeft(text) || !Init()) {
             return false;
         }
         if (m_cache.size() > 300) {
@@ -245,7 +291,7 @@ class Renderer {
             return false;
         }
 
-        Context ctx{original, theme, hdc, part, state, flags, &options};
+        Context ctx{original, theme, hdc, part, state, flags, &options, 0};
         FontInfo font = GetFontInfo(ctx);
         if (!font.ok) {
             return false;
@@ -261,6 +307,7 @@ class Renderer {
         // Everything is prepared before drawing anything.
         int emSize = std::max<int>(tm.tmHeight - tm.tmInternalLeading, 1);
         COLORREF color = GetColor(ctx);
+        ctx.markerWidth = MeasureRaw(ctx, kMarker);
         int total = 0;
         for (Run& run : runs) {
             run.width = Measure(ctx, run.text);
@@ -313,26 +360,6 @@ class Renderer {
         }
         return true;
     }
-
-    void Release() {
-        ClearCache();
-        SafeRelease(&m_target);
-        SafeRelease(&m_font);
-        SafeRelease(&m_dwrite);
-        SafeRelease(&m_d2d);
-        m_initTried = false;
-    }
-
-   private:
-    struct Context {
-        DrawThemeTextEx_t original;
-        HTHEME theme;
-        HDC hdc;
-        int part;
-        int state;
-        DWORD flags;
-        const DTTOPTS* options;
-    };
 
     template <typename T>
     static void SafeRelease(T** p) {
@@ -463,7 +490,7 @@ class Renderer {
         LOGFONTW lf{};
         HFONT font = nullptr;
         if (SUCCEEDED(GetThemeFont(ctx.theme, ctx.hdc, ctx.part, ctx.state,
-                                   kThemePropFont, &lf))) {
+                                   TMT_FONT, &lf))) {
             font = CreateFontIndirectW(&lf);
         }
         HGDIOBJ previous = font ? SelectObject(ctx.hdc, font) : nullptr;
@@ -483,7 +510,7 @@ class Renderer {
         }
         COLORREF color;
         if (SUCCEEDED(GetThemeColor(ctx.theme, ctx.part, ctx.state,
-                                    kThemePropTextColor, &color))) {
+                                    TMT_TEXTCOLOR, &color))) {
             return color & 0xFFFFFF;
         }
         return GetTextColor(ctx.hdc) & 0xFFFFFF;
@@ -503,10 +530,9 @@ class Renderer {
         return r.right - r.left;
     }
 
-    // The "|" marker makes sure the trailing spaces are counted.
+    // The marker makes sure the trailing spaces are counted.
     int Measure(const Context& ctx, const std::wstring& text) {
-        return std::max(MeasureRaw(ctx, text + L"|") - MeasureRaw(ctx, L"|"),
-                        0);
+        return std::max(MeasureRaw(ctx, text + kMarker) - ctx.markerWidth, 0);
     }
 
     // Is there enough room for one letter and the ellipsis?
@@ -662,12 +688,11 @@ class Renderer {
                                    GetBValue(color) / 255.0f),
                       &brush));
         if (ok) {
-            // 4 = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
-            constexpr auto kColorFont = static_cast<D2D1_DRAW_TEXT_OPTIONS>(4);
             m_target->BeginDraw();
             m_target->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
             m_target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-            m_target->DrawTextLayout(origin, layout, brush, kColorFont);
+            m_target->DrawTextLayout(origin, layout, brush,
+                                     D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             ok = SUCCEEDED(m_target->EndDraw());
         }
         SafeRelease(&brush);
