@@ -2320,8 +2320,9 @@ static FrameworkElement CreateModernGrip(UINT dpi, bool lightTheme,
 }
 
 // The grip is centered in the gripper, or at its end, against the taskbar
-// buttons that follow the bar. The gripper is kGripperWidth thick, or more for
-// a larger custom text. Across a vertical taskbar, it takes its width.
+// buttons that follow the bar. The gripper is kGripperWidth thick, or as thick
+// as its custom character and kGripperChevronGap. Across a vertical taskbar,
+// it takes its width.
 static FrameworkElement CreateGripper(UINT dpi,
                                       GripperOptions const& options,
                                       bool atEnd) {
