@@ -2,7 +2,7 @@
 // @id              its-not-a-system-tray
 // @name            It's not a System Tray
 // @description     Open a grid of Windows 11 tray apps with large icons, labels and a button beside Start.
-// @version         0.8.3
+// @version         0.8.4
 // @author          HairyOnion
 // @github          https://github.com/HairyOnion
 // @include         windhawk.exe
@@ -2457,6 +2457,34 @@ static LRESULT CALLBACK windowProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 struct TrayChord {
     unsigned held = 0;
     bool armed = false, cancelled = false;
+
+    // Win+L or a secure desktop prompt can hide key-up events from the hook.
+    // Inspect only tracked modifiers. The current key still has its prior
+    // state: preserve a release for step(), but discard a stale bit before
+    // a fresh press of the same modifier. A held key repeat keeps its bit.
+    void reconcile(DWORD current, bool pressed) {
+        if (!held)
+            return;
+
+        static constexpr DWORD keys[] = {VK_LCONTROL, VK_RCONTROL, VK_LWIN,
+                                         VK_RWIN};
+        if (current == VK_CONTROL)
+            current = VK_LCONTROL;
+        const unsigned previous = held;
+        for (unsigned i = 0; i < ARRAYSIZE(keys); ++i) {
+            const unsigned bit = 1u << i;
+            if ((held & bit) && (keys[i] != current || pressed) &&
+                !down(keys[i]))
+                held &= ~bit;
+        }
+        if (!held) {
+            armed = cancelled = false;
+        } else if (held != previous && armed) {
+            // A partial release from an interrupted chord must not toggle.
+            cancelled = true;
+        }
+    }
+
     bool step(DWORD key, bool pressed, bool conflicting = false) {
         unsigned bit;
         switch (key) {
@@ -2505,6 +2533,7 @@ static LRESULT CALLBACK chordCallback(int code, WPARAM msg, LPARAM data) {
         const auto* event = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
         const bool pressed = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
         const DWORD key = event->vkCode;
+        chordState.reconcile(key, pressed);
         const bool modifier = key == VK_CONTROL || key == VK_LCONTROL ||
                               key == VK_RCONTROL || key == VK_LWIN ||
                               key == VK_RWIN;
