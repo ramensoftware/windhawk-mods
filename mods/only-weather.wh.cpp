@@ -25,7 +25,7 @@
 // @homepage        https://github.com/TWISTTLE-1045/only-weather
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwinhttp -lversion -lshell32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwinhttp -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -45,7 +45,18 @@ No Windows Widgets (`Widgets.exe`), no Edge/WebView2, no clickbait news — **on
 - **Native Windows 11 Taskbar Button**: Injected directly into the XAML taskbar visual tree using native `ThemeResource` brushes, `ControlElevationBorderBrush` hover rim, `Segoe UI Variable` typography, automatic Light/Dark mode, and crisp pixel-aligned Fluent vector weather icons.
 - **Native Fluent Weather Flyout**: Slides smoothly from the screen edge with exact Windows 11 `11px` spacing, `8px` corner radius, and automatically respects Windows' **Transparency effects** setting (Acrylic when ON, solid matte surface when OFF).
 - **Zero WebView / Zero API Key**: Works even on debloated Windows without Edge or WebView2. Powered by [Open-Meteo](https://open-meteo.com/) via native WinHTTP.
-- **Multi-language (Auto)**: Automatically follows your Windows region/language across 18 languages (defaults to English), or choose manually in Settings.
+- **Multi-language (Auto)**: Automatically follows your Windows display language across 18 languages (defaults to English), or choose manually in Settings.
+
+## How it differs from existing weather mods
+Unlike [Taskbar Weather](https://windhawk.net/mods/taskbar-weather) (a standalone tool mod with a custom-drawn label and hover card) and [Skyglass — Live Weather Taskbar](https://windhawk.net/mods/skyglass-live-weather) (an animated live-sky Direct2D renderer), **Only Weather** focuses strictly on being a **100% native Windows 11 WinUI XAML replacement** inside `explorer.exe`: it renders a stock-looking taskbar `Button` (`ControlElevationBorderBrush`) and native `Flyout` with Windows 11 `KeySpline` motion, respects Windows' `EnableTransparency` and `TaskbarAl` alignment automatically, and can hide the built-in Widgets button without running any WebView2 or animated sky effects.
+
+## Privacy and network use
+All network requests are HTTPS GET calls made via native WinHTTP on a background thread at mod startup, every `Refresh interval` (default 15 minutes, minimum 5 minutes), on settings changes, and when clicking the flyout's Refresh button:
+- **`api.open-meteo.com/v1/forecast`**: Receives coordinates rounded to 3 decimal places (~100 m) to fetch current, hourly, and 5-day weather JSON.
+- **`geocoding-api.open-meteo.com/v1/search`**: Receives your manually entered city name and UI language code to resolve coordinates (cached until the city or language changes).
+- **`api.bigdatacloud.net/data/reverse-geocode-client`**: Receives rounded coordinates (~100 m) and UI language code to display a localized city name when using Windows Location or manual coordinates (cached until the rounded coordinates or language change).
+- **Windows Location Services**: When `Location source` is set to `Windows Location (Auto)`, the mod queries `Windows.Devices.Geolocation.Geolocator` each refresh cycle (Windows may show the location-in-use tray icon and list `explorer.exe` in Location privacy settings).
+- **Stopping all network requests**: Set `Location source` to `Manual` with an empty `Manual location` field, or disable the mod.
 
 ## Acknowledgements
 Inspired by **Taskbar Weather** by **DavidHiFi** and **Skyglass — Live Weather Taskbar** by **EvZem**. Special thanks to both creators for the great ideas and inspiration!
@@ -70,7 +81,7 @@ Inspired by **Taskbar Weather** by **DavidHiFi** and **Skyglass — Live Weather
   - fahrenheit: Fahrenheit (°F)
 - position: auto
   $name: Taskbar position
-  $description: Auto follows Windows 11 taskbar alignment (Left when centered, Right when taskbar is left-aligned so it never covers Start).
+  $description: Auto follows Windows 11 taskbar alignment (Left when centered, Right when taskbar is left-aligned). Choosing Left explicitly forces the left edge (may overlap Start if taskbar is left-aligned).
   $options:
   - auto: Auto (Follow Windows)
   - left: Left
@@ -90,9 +101,9 @@ Inspired by **Taskbar Weather** by **DavidHiFi** and **Skyglass — Live Weather
   - light: Light
 - language: auto
   $name: Language
-  $description: Auto follows your Windows region/language (defaults to English).
+  $description: Auto follows your Windows display language (defaults to English).
   $options:
-  - auto: Auto (Follow Windows / Default EN)
+  - auto: Auto (Windows display language / Default EN)
   - zh-CN: 简体中文 (Chinese Simplified)
   - zh-TW: 繁體中文 (Chinese Traditional)
   - nl: Nederlands (Dutch)
@@ -127,7 +138,6 @@ Inspired by **Taskbar Weather** by **DavidHiFi** and **Skyglass — Live Weather
 
 #undef GetCurrentTime
 
-#include <windows.h>
 #include <shellapi.h>
 #include <winhttp.h>
 
@@ -155,6 +165,7 @@ Inspired by **Taskbar Weather** by **DavidHiFi** and **Skyglass — Live Weather
 #include <iomanip>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -257,7 +268,9 @@ struct TaskbarInstance {
     winrt::weak_ref<Button> weatherButton;
     winrt::weak_ref<Flyout> weatherFlyout;
     winrt::weak_ref<FrameworkElement> widgetsButton;
-    winrt::weak_ref<CoreDispatcher> dispatcher;
+    Visibility widgetsOriginalVisibility = Visibility::Visible;
+    bool hasWidgetsOriginalVisibility = false;
+    std::shared_ptr<winrt::weak_ref<Storyboard>> activeCloseStoryboard;
     winrt::event_token buttonClickToken{};
     winrt::event_token flyoutOpeningToken{};
     winrt::event_token flyoutClosingToken{};
@@ -282,7 +295,25 @@ std::atomic<bool> g_taskbarViewHooked{false};
 std::mutex g_fetchWakeMutex;
 std::condition_variable g_fetchWakeCv;
 bool g_forceRefreshRequested = false;
-std::thread g_workerThread;
+
+std::mutex g_httpMutex;
+HINTERNET g_activeHttpSession = nullptr;
+
+[[clang::no_destroy]] std::optional<std::thread> g_workerThread;
+
+// Geocode / Reverse-geocode cache (worker thread only)
+struct GeoCache {
+    std::wstring manualKey;
+    double manualLat = 0.0;
+    double manualLon = 0.0;
+    std::wstring manualResolvedName;
+    bool manualValid = false;
+
+    std::wstring reverseKey;
+    std::wstring reverseCityName;
+    bool reverseValid = false;
+};
+GeoCache g_geoCache;
 
 // ============================================================================
 // String & Utility Helpers
@@ -1096,64 +1127,97 @@ std::vector<std::string> ExtractStringArray(const std::string& json,
 // Native WinHTTP GET Helper (No WebView / No External Dependencies)
 // ============================================================================
 
+void AbortActiveHttpRequests() {
+    HINTERNET hToClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        hToClose = g_activeHttpSession;
+        g_activeHttpSession = nullptr;
+    }
+    if (hToClose) {
+        WinHttpCloseHandle(hToClose);
+    }
+}
+
 bool HttpGetUtf8(const std::wstring& host, const std::wstring& path,
                  std::string& outResponse) {
     outResponse.clear();
+    if (g_uninitializing.load()) {
+        return false;
+    }
     HINTERNET hSession =
-        WinHttpOpen(L"OnlyWeather-Windhawk/0.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+        WinHttpOpen(L"OnlyWeather-Windhawk/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) {
         return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_uninitializing.load()) {
+            WinHttpCloseHandle(hSession);
+            return false;
+        }
+        g_activeHttpSession = hSession;
     }
 
     WinHttpSetTimeouts(hSession, 8000, 8000, 8000, 10000);
 
     HINTERNET hConnect =
         WinHttpConnect(hSession, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
-    if (!hConnect) {
-        WinHttpCloseHandle(hSession);
-        return false;
-    }
-
-    HINTERNET hRequest = WinHttpOpenRequest(
-        hConnect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
-        WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
-    if (!hRequest) {
-        WinHttpCloseHandle(hConnect);
-        WinHttpCloseHandle(hSession);
-        return false;
-    }
-
+    HINTERNET hRequest = nullptr;
     bool ok = false;
-    if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                           WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-        WinHttpReceiveResponse(hRequest, nullptr)) {
-        DWORD statusCode = 0;
-        DWORD statusSize = sizeof(statusCode);
-        WinHttpQueryHeaders(
-            hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusSize,
-            WINHTTP_NO_HEADER_INDEX);
+    if (hConnect) {
+        hRequest = WinHttpOpenRequest(
+            hConnect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
+            WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (hRequest &&
+            WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                               WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+            WinHttpReceiveResponse(hRequest, nullptr)) {
+            DWORD statusCode = 0;
+            DWORD statusSize = sizeof(statusCode);
+            WinHttpQueryHeaders(
+                hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &statusSize,
+                WINHTTP_NO_HEADER_INDEX);
 
-        if (statusCode >= 200 && statusCode < 300) {
-            DWORD avail = 0;
-            while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
-                std::string chunk(avail, '\0');
-                DWORD read = 0;
-                if (WinHttpReadData(hRequest, chunk.data(), avail, &read) &&
-                    read > 0) {
-                    outResponse.append(chunk.data(), read);
-                } else {
-                    break;
+            if (statusCode >= 200 && statusCode < 300) {
+                DWORD avail = 0;
+                while (!g_uninitializing.load() &&
+                       WinHttpQueryDataAvailable(hRequest, &avail) &&
+                       avail > 0) {
+                    std::string chunk(avail, '\0');
+                    DWORD read = 0;
+                    if (WinHttpReadData(hRequest, chunk.data(), avail, &read) &&
+                        read > 0) {
+                        outResponse.append(chunk.data(), read);
+                    } else {
+                        break;
+                    }
                 }
+                ok = !outResponse.empty() && !g_uninitializing.load();
             }
-            ok = !outResponse.empty();
         }
     }
 
-    WinHttpCloseHandle(hRequest);
-    WinHttpCloseHandle(hConnect);
-    WinHttpCloseHandle(hSession);
+    if (hRequest) {
+        WinHttpCloseHandle(hRequest);
+    }
+    if (hConnect) {
+        WinHttpCloseHandle(hConnect);
+    }
+    HINTERNET hSessionToClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_activeHttpSession == hSession) {
+            g_activeHttpSession = nullptr;
+            hSessionToClose = hSession;
+        }
+    }
+    if (hSessionToClose) {
+        WinHttpCloseHandle(hSessionToClose);
+    }
     return ok;
 }
 
@@ -1195,6 +1259,14 @@ std::wstring ReverseGeocodeCityName(double lat, double lon, AppLang lang) {
     const auto& tr = GetUiStrings(lang);
     double rLat = std::round(lat * 1000.0) / 1000.0;
     double rLon = std::round(lon * 1000.0) / 1000.0;
+    std::wostringstream keyOss;
+    keyOss << std::fixed << std::setprecision(3) << rLat << L"," << rLon << L"|"
+           << tr.isoCode;
+    std::wstring cacheKey = keyOss.str();
+    if (g_geoCache.reverseValid && g_geoCache.reverseKey == cacheKey) {
+        return g_geoCache.reverseCityName;
+    }
+
     std::wostringstream path;
     path << L"/data/reverse-geocode-client?latitude=" << std::fixed
          << std::setprecision(3) << rLat << L"&longitude=" << rLon
@@ -1203,15 +1275,22 @@ std::wstring ReverseGeocodeCityName(double lat, double lon, AppLang lang) {
     std::string json;
     if (HttpGetUtf8(L"api.bigdatacloud.net", path.str(), json)) {
         std::string city;
+        std::wstring result;
         if (MiniJson::ExtractString(json, "city", city) && !city.empty()) {
-            return Utf8ToWide(city);
+            result = Utf8ToWide(city);
+        } else if (MiniJson::ExtractString(json, "locality", city) &&
+                   !city.empty()) {
+            result = Utf8ToWide(city);
+        } else if (MiniJson::ExtractString(json, "principalSubdivision",
+                                           city) &&
+                   !city.empty()) {
+            result = Utf8ToWide(city);
         }
-        if (MiniJson::ExtractString(json, "locality", city) && !city.empty()) {
-            return Utf8ToWide(city);
-        }
-        if (MiniJson::ExtractString(json, "principalSubdivision", city) &&
-            !city.empty()) {
-            return Utf8ToWide(city);
+        if (!result.empty()) {
+            g_geoCache.reverseKey = cacheKey;
+            g_geoCache.reverseCityName = result;
+            g_geoCache.reverseValid = true;
+            return result;
         }
     }
     return tr.currentLocation;
@@ -1266,34 +1345,48 @@ WeatherData FetchWeatherFromOpenMeteo(const ModSettings& cfg) {
         }
     }
 
+    const auto& tr = GetUiStrings(cfg.lang);
     if (!hasCoords && !resolvedCity.empty()) {
         if (TryParseLatLonString(resolvedCity, lat, lon)) {
             hasCoords = true;
             resolvedCity = ReverseGeocodeCityName(lat, lon, cfg.lang);
         } else {
-            std::wstring geoPath = L"/v1/search?name=" +
-                                   UrlEncodeWide(resolvedCity) +
-                                   L"&count=1&language=en&format=json";
-            std::string geoJson;
-            if (HttpGetUtf8(L"geocoding-api.open-meteo.com", geoPath,
-                            geoJson)) {
-                double gLat = 0.0, gLon = 0.0;
-                std::string gName;
-                if (MiniJson::ExtractDouble(geoJson, "latitude", gLat) &&
-                    MiniJson::ExtractDouble(geoJson, "longitude", gLon)) {
-                    lat = gLat;
-                    lon = gLon;
-                    hasCoords = true;
-                    if (MiniJson::ExtractString(geoJson, "name", gName) &&
-                        !gName.empty()) {
-                        resolvedCity = Utf8ToWide(gName);
+            std::wstring manualKey = resolvedCity + L"|" + tr.isoCode;
+            if (g_geoCache.manualValid && g_geoCache.manualKey == manualKey) {
+                lat = g_geoCache.manualLat;
+                lon = g_geoCache.manualLon;
+                resolvedCity = g_geoCache.manualResolvedName;
+                hasCoords = true;
+            } else {
+                std::wstring geoPath = L"/v1/search?name=" +
+                                       UrlEncodeWide(resolvedCity) +
+                                       L"&count=1&language=" + tr.isoCode +
+                                       L"&format=json";
+                std::string geoJson;
+                if (HttpGetUtf8(L"geocoding-api.open-meteo.com", geoPath,
+                                geoJson)) {
+                    double gLat = 0.0, gLon = 0.0;
+                    std::string gName;
+                    if (MiniJson::ExtractDouble(geoJson, "latitude", gLat) &&
+                        MiniJson::ExtractDouble(geoJson, "longitude", gLon)) {
+                        lat = gLat;
+                        lon = gLon;
+                        hasCoords = true;
+                        if (MiniJson::ExtractString(geoJson, "name", gName) &&
+                            !gName.empty()) {
+                            resolvedCity = Utf8ToWide(gName);
+                        }
+                        g_geoCache.manualKey = manualKey;
+                        g_geoCache.manualLat = lat;
+                        g_geoCache.manualLon = lon;
+                        g_geoCache.manualResolvedName = resolvedCity;
+                        g_geoCache.manualValid = true;
                     }
                 }
             }
         }
     }
 
-    const auto& tr = GetUiStrings(cfg.lang);
     if (!hasCoords) {
         data.valid = false;
         data.needsLocationSetup = true;
@@ -1329,7 +1422,7 @@ WeatherData FetchWeatherFromOpenMeteo(const ModSettings& cfg) {
     std::string currentSec;
     if (!MiniJson::ExtractObjectSection(json, "current", currentSec)) {
         data.valid = false;
-        data.errorMsg = L"Invalid weather response";
+        data.errorMsg = tr.fetchError;
         data.cityName = resolvedCity;
         return data;
     }
@@ -1507,12 +1600,14 @@ bool IsWindowsTaskbarLeftAligned() {
 }
 
 bool ShouldPlaceOnRight(const ModSettings& cfg) {
-    // If Windows taskbar icons are left-aligned, always place on the right
-    // so Only Weather never overlaps the Start button (matches Windows 11 behavior).
-    if (IsWindowsTaskbarLeftAligned()) {
-        return true;
+    if (cfg.positionMode == 1) {
+        return false;  // Explicit Left override
     }
-    return cfg.positionMode == 2;
+    if (cfg.positionMode == 2) {
+        return true;  // Explicit Right override
+    }
+    // Auto: follow Windows 11 taskbar alignment (Right when left-aligned, Left when centered)
+    return IsWindowsTaskbarLeftAligned();
 }
 
 bool IsWindowsTransparencyEnabled() {
@@ -1612,8 +1707,11 @@ FrameworkElement BuildFluentFlyoutContent(const WeatherData& w,
                   FormatTemp(w.todayMin, cfg.useFahrenheit, false);
     }
 
-    int windRounded = (int)std::lround(w.windSpeed);
-    std::wstring windStr = std::to_wstring(windRounded) + L" km/h " +
+    double windVal =
+        cfg.useFahrenheit ? (w.windSpeed * 0.621371) : w.windSpeed;
+    int windRounded = (int)std::lround(windVal);
+    std::wstring windStr = std::to_wstring(windRounded) +
+                           (cfg.useFahrenheit ? L" mph " : L" km/h ") +
                            FormatWindDirection(w.windDirectionDeg);
     std::wstring humStr = std::to_wstring(w.humidity) + L"%";
     std::wstring rainStr = std::to_wstring(w.precipProb) + L"%";
@@ -1953,6 +2051,78 @@ BOOL CALLBACK NudgeTaskbarEnumProc(HWND hWnd, LPARAM lParam) {
     return TRUE;
 }
 
+BOOL CALLBACK FindTaskbarEnumProc(HWND hWnd, LPARAM lParam) {
+    DWORD pid = 0;
+    WCHAR className[32]{};
+    if (GetWindowThreadProcessId(hWnd, &pid) && pid == GetCurrentProcessId() &&
+        GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+        _wcsicmp(className, L"Shell_TrayWnd") == 0) {
+        *reinterpret_cast<HWND*>(lParam) = hWnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+HWND FindCurrentProcessTaskbarWnd() {
+    HWND hTaskbarWnd = nullptr;
+    EnumWindows(FindTaskbarEnumProc, reinterpret_cast<LPARAM>(&hTaskbarWnd));
+    return hTaskbarWnd;
+}
+
+// Runs a function synchronously on the UI thread of hWnd (same pattern as Windhawk taskbar mods).
+using RunFromWindowThreadProc_t = void (*)(PVOID parameter);
+
+struct RunFromWindowThreadParam {
+    RunFromWindowThreadProc_t proc;
+    PVOID procParam;
+};
+
+UINT g_runFromWindowThreadMsg = 0;
+
+LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode, WPARAM wParam,
+                                             LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp->message == g_runFromWindowThreadMsg) {
+            auto* param =
+                reinterpret_cast<RunFromWindowThreadParam*>(cwp->lParam);
+            param->proc(param->procParam);
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc,
+                         PVOID procParam) {
+    if (g_runFromWindowThreadMsg == 0) {
+        g_runFromWindowThreadMsg =
+            RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    }
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromWindowThreadHookProc,
+                                   nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RunFromWindowThreadParam param{proc, procParam};
+    SendMessageW(hWnd, g_runFromWindowThreadMsg, 0,
+                 reinterpret_cast<LPARAM>(&param));
+
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
 void NudgeAllTaskbars() {
     EnumWindows(NudgeTaskbarEnumProc,
                 static_cast<LPARAM>(GetCurrentProcessId()));
@@ -1977,7 +2147,7 @@ double GetSystemTrayWidthDips(FrameworkElement const& rootGrid) {
     }
 
     // 2. Fallback: measure Win32 TrayNotifyWnd width converted to DIPs
-    HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    HWND hTaskbar = FindCurrentProcessTaskbarWnd();
     if (hTaskbar) {
         HWND hTray = FindWindowExW(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
         if (hTray) {
@@ -2004,7 +2174,9 @@ double GetSystemTrayWidthDips(FrameworkElement const& rootGrid) {
 void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
                                   FrameworkElement const& host,
                                   Flyout const& flyout,
-                                  FrameworkElement const& widgetsBtn) {
+                                  FrameworkElement const& widgetsBtn,
+                                  Visibility widgetsOrigVis,
+                                  bool hasWidgetsOrigVis) {
     if (!btn || !host) {
         return;
     }
@@ -2031,10 +2203,6 @@ void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
         host.Visibility(Visibility::Visible);
         btn.Visibility(Visibility::Visible);
 
-        // Keep host anchored at X=0 on the left so Flyout slides out from the actual screen edge,
-        // while the visible button inside keeps the native 12px left inset.
-        // On the right (or when Windows taskbar is Left-aligned), dynamically measure
-        // SystemTrayFrame / TrayNotifyWnd so it sits cleanly to the left of the '^' chevron.
         const bool onRight = ShouldPlaceOnRight(cfg);
         host.HorizontalAlignment(onRight ? HorizontalAlignment::Right
                                          : HorizontalAlignment::Left);
@@ -2059,8 +2227,11 @@ void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
         }
 
         if (widgetsBtn) {
-            widgetsBtn.Visibility(cfg.hideWidgetsButton ? Visibility::Collapsed
-                                                        : Visibility::Visible);
+            if (cfg.hideWidgetsButton) {
+                widgetsBtn.Visibility(Visibility::Collapsed);
+            } else if (hasWidgetsOrigVis) {
+                widgetsBtn.Visibility(widgetsOrigVis);
+            }
         }
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"UpdateButtonVisualOnUiThread error: %08X %s", e.code().value,
@@ -2068,17 +2239,19 @@ void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
     }
 }
 
-void NotifyAllTaskbarInstances() {
+void NotifyAllTaskbarInstancesOnUiThread() {
+    if (g_uninitializing.load()) {
+        return;
+    }
+
     std::vector<TaskbarInstance> snapshot;
     bool hasLiveInstance = false;
     {
         std::lock_guard<std::mutex> lock(g_instancesMutex);
-        // Prune expired taskbar instances so stale weak_refs never accumulate
         g_instances.erase(
             std::remove_if(g_instances.begin(), g_instances.end(),
                            [](TaskbarInstance const& inst) {
-                               return !inst.dispatcher.get() ||
-                                      !inst.weatherButton.get() ||
+                               return !inst.weatherButton.get() ||
                                       !inst.weatherHost.get();
                            }),
             g_instances.end());
@@ -2087,37 +2260,33 @@ void NotifyAllTaskbarInstances() {
     }
 
     if (!hasLiveInstance) {
-        // Re-trigger MeasureOverride so the taskbar re-injects cleanly
         NudgeAllTaskbars();
         return;
     }
 
     for (auto& inst : snapshot) {
-        auto disp = inst.dispatcher.get();
-        if (!disp) {
-            continue;
+        auto grid = inst.rootGrid.get();
+        auto btn = inst.weatherButton.get();
+        auto host = inst.weatherHost.get();
+        auto flyout = inst.weatherFlyout.get();
+        auto widgets = inst.widgetsButton.get();
+        if (btn && host) {
+            UpdateButtonVisualOnUiThread(grid, btn, host, flyout, widgets,
+                                         inst.widgetsOriginalVisibility,
+                                         inst.hasWidgetsOriginalVisibility);
         }
-        auto weakGrid = inst.rootGrid;
-        auto weakBtn = inst.weatherButton;
-        auto weakHost = inst.weatherHost;
-        auto weakFlyout = inst.weatherFlyout;
-        auto weakWidgets = inst.widgetsButton;
-        try {
-            disp.RunAsync(
-                CoreDispatcherPriority::Normal,
-                [weakGrid, weakBtn, weakHost, weakFlyout, weakWidgets]() {
-                    auto grid = weakGrid.get();
-                    auto btn = weakBtn.get();
-                    auto host = weakHost.get();
-                    auto flyout = weakFlyout.get();
-                    auto widgets = weakWidgets.get();
-                    if (btn && host) {
-                        UpdateButtonVisualOnUiThread(grid, btn, host, flyout,
-                                                     widgets);
-                    }
-                });
-        } catch (...) {
-        }
+    }
+}
+
+void NotifyAllTaskbarInstances() {
+    if (g_uninitializing.load()) {
+        return;
+    }
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](PVOID) { NotifyAllTaskbarInstancesOnUiThread(); }, nullptr);
     }
 }
 
@@ -2196,8 +2365,14 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
             return;  // Already injected
         }
 
-        // Locate native Widgets button via AutomationId (Windows 11 Taskbar Styler pattern)
+        // Locate native Widgets button via AutomationId and preserve its original visibility
         FrameworkElement widgetsBtn = FindWidgetsButton(rootGrid, 6);
+        Visibility widgetsOrigVis = Visibility::Visible;
+        bool hasWidgetsOrigVis = false;
+        if (widgetsBtn) {
+            widgetsOrigVis = widgetsBtn.Visibility();
+            hasWidgetsOrigVis = true;
+        }
 
         // Create native Windows 11 taskbar-styled Button using ThemeResource brushes
         const wchar_t* hostXaml =
@@ -2228,6 +2403,7 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
 
         auto isClosingAnimDone = std::make_shared<bool>(false);
         auto isClosingAnimRunning = std::make_shared<bool>(false);
+        auto activeCloseSb = std::make_shared<winrt::weak_ref<Storyboard>>();
         auto weakBtnForFlyout = winrt::make_weak(btn);
 
         winrt::event_token openingToken = flyout.Opening(
@@ -2271,7 +2447,7 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
             });
 
         winrt::event_token closingToken = flyout.Closing(
-            [isClosingAnimDone, isClosingAnimRunning](
+            [isClosingAnimDone, isClosingAnimRunning, activeCloseSb](
                 FlyoutBase const& sender,
                 FlyoutBaseClosingEventArgs const& args) {
                 if (g_uninitializing.load() || *isClosingAnimDone) {
@@ -2333,12 +2509,18 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
 
                     Storyboard sb;
                     sb.Children().Append(slideOut);
+                    *activeCloseSb = winrt::make_weak(sb);
                     auto weakFlyout = winrt::make_weak(f);
                     sb.Completed([weakFlyout, isClosingAnimDone,
-                                  isClosingAnimRunning](IInspectable const&,
-                                                        IInspectable const&) {
+                                  isClosingAnimRunning, activeCloseSb](
+                                     IInspectable const&,
+                                     IInspectable const&) {
+                        *activeCloseSb = {};
                         *isClosingAnimRunning = false;
                         *isClosingAnimDone = true;
+                        if (g_uninitializing.load()) {
+                            return;
+                        }
                         if (auto strongF = weakFlyout.get()) {
                             strongF.Hide();
                         }
@@ -2387,7 +2569,8 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
 
         rootGrid.Children().Append(host);
 
-        UpdateButtonVisualOnUiThread(rootGrid, btn, host, flyout, widgetsBtn);
+        UpdateButtonVisualOnUiThread(rootGrid, btn, host, flyout, widgetsBtn,
+                                     widgetsOrigVis, hasWidgetsOrigVis);
 
         TaskbarInstance inst;
         inst.rootGrid = winrt::make_weak(rootGrid);
@@ -2396,16 +2579,39 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
         inst.weatherFlyout = winrt::make_weak(flyout);
         if (widgetsBtn) {
             inst.widgetsButton = winrt::make_weak(widgetsBtn);
+            inst.widgetsOriginalVisibility = widgetsOrigVis;
+            inst.hasWidgetsOriginalVisibility = hasWidgetsOrigVis;
         }
-        inst.dispatcher = winrt::make_weak(rootGrid.Dispatcher());
+        inst.activeCloseStoryboard = activeCloseSb;
         inst.buttonClickToken = clickToken;
         inst.flyoutOpeningToken = openingToken;
         inst.flyoutClosingToken = closingToken;
         inst.flyoutClosedToken = closedToken;
 
+        bool abortedUninit = false;
         {
             std::lock_guard<std::mutex> lock(g_instancesMutex);
-            g_instances.push_back(std::move(inst));
+            if (g_uninitializing.load()) {
+                abortedUninit = true;
+            } else {
+                g_instances.push_back(std::move(inst));
+            }
+        }
+
+        if (abortedUninit) {
+            btn.Click(clickToken);
+            flyout.Opening(openingToken);
+            flyout.Closing(closingToken);
+            flyout.Closed(closedToken);
+            FlyoutBase::SetAttachedFlyout(host, nullptr);
+            uint32_t idx = 0;
+            if (rootGrid.Children().IndexOf(host, idx)) {
+                rootGrid.Children().RemoveAt(idx);
+            }
+            if (widgetsBtn && hasWidgetsOrigVis) {
+                widgetsBtn.Visibility(widgetsOrigVis);
+            }
+            return;
         }
 
         Wh_Log(L"Injected Only Weather into TaskbarFrame RootGrid");
@@ -2415,7 +2621,7 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
     }
 }
 
-void RemoveAllInjectedElementsSync() {
+void RemoveAllInjectedElementsOnUiThread() {
     std::vector<TaskbarInstance> snapshot;
     {
         std::lock_guard<std::mutex> lock(g_instancesMutex);
@@ -2423,68 +2629,58 @@ void RemoveAllInjectedElementsSync() {
     }
 
     for (auto& inst : snapshot) {
-        auto disp = inst.dispatcher.get();
-        if (!disp) {
-            continue;
-        }
-        auto weakGrid = inst.rootGrid;
-        auto weakHost = inst.weatherHost;
-        auto weakBtn = inst.weatherButton;
-        auto weakFlyout = inst.weatherFlyout;
-        auto weakWidgets = inst.widgetsButton;
-        auto clickToken = inst.buttonClickToken;
-        auto openingToken = inst.flyoutOpeningToken;
-        auto closingToken = inst.flyoutClosingToken;
-        auto closedToken = inst.flyoutClosedToken;
-
-        HANDLE hDone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         try {
-            disp.RunAsync(
-                CoreDispatcherPriority::High,
-                [weakGrid, weakHost, weakBtn, weakFlyout, weakWidgets,
-                 clickToken, openingToken, closingToken, closedToken,
-                 hDone]() {
-                    try {
-                        if (auto btn = weakBtn.get()) {
-                            btn.Click(clickToken);
-                        }
-                        if (auto flyout = weakFlyout.get()) {
-                            flyout.Opening(openingToken);
-                            flyout.Closing(closingToken);
-                            flyout.Closed(closedToken);
-                            if (flyout.IsOpen()) {
-                                flyout.Hide();
-                            }
-                            flyout.Content(nullptr);
-                        }
-                        auto grid = weakGrid.get();
-                        auto host = weakHost.get();
-                        if (host) {
-                            FlyoutBase::SetAttachedFlyout(host, nullptr);
-                        }
-                        if (grid && host) {
-                            uint32_t idx = 0;
-                            if (grid.Children().IndexOf(host, idx)) {
-                                grid.Children().RemoveAt(idx);
-                            }
-                        }
-                        if (auto widgets = weakWidgets.get()) {
-                            widgets.Visibility(Visibility::Visible);
-                        }
-                    } catch (...) {
+            if (inst.activeCloseStoryboard) {
+                if (auto sb = inst.activeCloseStoryboard->get()) {
+                    sb.Stop();
+                }
+            }
+            if (auto btn = inst.weatherButton.get()) {
+                btn.Click(inst.buttonClickToken);
+            }
+            if (auto flyout = inst.weatherFlyout.get()) {
+                flyout.Opening(inst.flyoutOpeningToken);
+                flyout.Closing(inst.flyoutClosingToken);
+                flyout.Closed(inst.flyoutClosedToken);
+                if (flyout.IsOpen()) {
+                    flyout.Hide();
+                }
+                flyout.Content(nullptr);
+            }
+            auto grid = inst.rootGrid.get();
+            auto host = inst.weatherHost.get();
+            if (host) {
+                FlyoutBase::SetAttachedFlyout(host, nullptr);
+            }
+            if (grid && host) {
+                uint32_t idx = 0;
+                if (grid.Children().IndexOf(host, idx)) {
+                    grid.Children().RemoveAt(idx);
+                }
+            } else if (grid) {
+                if (auto leftover = FindChildByName(grid, L"OnlyWeatherHost")) {
+                    uint32_t idx = 0;
+                    if (grid.Children().IndexOf(leftover, idx)) {
+                        grid.Children().RemoveAt(idx);
                     }
-                    if (hDone) {
-                        SetEvent(hDone);
-                    }
-                });
-            if (hDone) {
-                WaitForSingleObject(hDone, 2000);
+                }
+            }
+            if (auto widgets = inst.widgetsButton.get()) {
+                if (inst.hasWidgetsOriginalVisibility) {
+                    widgets.Visibility(inst.widgetsOriginalVisibility);
+                }
             }
         } catch (...) {
         }
-        if (hDone) {
-            CloseHandle(hDone);
-        }
+    }
+}
+
+void RemoveAllInjectedElementsSync() {
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](PVOID) { RemoveAllInjectedElementsOnUiThread(); }, nullptr);
     }
 }
 
@@ -2493,12 +2689,20 @@ void RemoveAllInjectedElementsSync() {
 // ============================================================================
 
 void WeatherWorkerProc() {
+    bool apartmentInited = false;
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        apartmentInited = true;
     } catch (...) {
     }
 
     while (!g_uninitializing.load()) {
+        // Clear pending refresh flag before reading settings so requests during a fetch aren't lost
+        {
+            std::lock_guard<std::mutex> lock(g_fetchWakeMutex);
+            g_forceRefreshRequested = false;
+        }
+
         ModSettings cfg;
         {
             std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -2506,19 +2710,36 @@ void WeatherWorkerProc() {
         }
 
         WeatherData fresh = FetchWeatherFromOpenMeteo(cfg);
-        {
-            std::lock_guard<std::mutex> lock(g_weatherMutex);
-            g_weather = std::move(fresh);
+        if (g_uninitializing.load()) {
+            break;
         }
 
-        NotifyAllTaskbarInstances();
+        bool fetchFailedTransiently = false;
+        {
+            std::lock_guard<std::mutex> lock(g_weatherMutex);
+            // Keep the last valid reading on transient network errors (unless location needs setup)
+            if (!fresh.valid && !fresh.needsLocationSetup && g_weather.valid) {
+                fetchFailedTransiently = true;
+            } else {
+                g_weather = std::move(fresh);
+            }
+        }
 
-        int waitMins = std::max(5, cfg.refreshMinutes);
+        if (!fetchFailedTransiently) {
+            NotifyAllTaskbarInstances();
+        }
+
+        int waitMins = fetchFailedTransiently
+                           ? 1
+                           : std::max(5, cfg.refreshMinutes);
         std::unique_lock<std::mutex> lock(g_fetchWakeMutex);
-        g_forceRefreshRequested = false;
         g_fetchWakeCv.wait_for(lock, std::chrono::minutes(waitMins), []() {
             return g_uninitializing.load() || g_forceRefreshRequested;
         });
+    }
+
+    if (apartmentInited) {
+        winrt::uninit_apartment();
     }
 }
 
@@ -2613,12 +2834,10 @@ LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile,
                                    DWORD dwFlags) {
     HMODULE mod = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
-    if (mod && lpLibFileName && !g_taskbarViewHooked.load()) {
-        if (wcsstr(lpLibFileName, L"Taskbar.View.dll") ||
-            wcsstr(lpLibFileName, L"ExplorerExtensions.dll")) {
-            if (HookTaskbarViewDllSymbols(mod)) {
-                Wh_ApplyHookOperations();
-            }
+    if (mod && !g_taskbarViewHooked.load() &&
+        mod == GetTaskbarViewModuleHandle()) {
+        if (HookTaskbarViewDllSymbols(mod)) {
+            Wh_ApplyHookOperations();
         }
     }
     return mod;
@@ -2629,32 +2848,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile,
 // ============================================================================
 
 AppLang DetectWindowsLanguage() {
-    // Check user's Windows region first, then UI language; default fallback is English
-    wchar_t geoName[16]{};
-    if (GetUserDefaultGeoName(geoName, ARRAYSIZE(geoName)) > 0) {
-        if (_wcsicmp(geoName, L"TH") == 0) return AppLang::Th;
-        if (_wcsicmp(geoName, L"JP") == 0) return AppLang::Ja;
-        if (_wcsicmp(geoName, L"CN") == 0) return AppLang::ZhCN;
-        if (_wcsicmp(geoName, L"TW") == 0 || _wcsicmp(geoName, L"HK") == 0 ||
-            _wcsicmp(geoName, L"MO") == 0) return AppLang::ZhTW;
-        if (_wcsicmp(geoName, L"KR") == 0) return AppLang::Ko;
-        if (_wcsicmp(geoName, L"DE") == 0 || _wcsicmp(geoName, L"AT") == 0)
-            return AppLang::De;
-        if (_wcsicmp(geoName, L"FR") == 0) return AppLang::Fr;
-        if (_wcsicmp(geoName, L"ES") == 0 || _wcsicmp(geoName, L"MX") == 0 ||
-            _wcsicmp(geoName, L"AR") == 0 || _wcsicmp(geoName, L"CO") == 0)
-            return AppLang::Es;
-        if (_wcsicmp(geoName, L"BR") == 0 || _wcsicmp(geoName, L"PT") == 0)
-            return AppLang::Pt;
-        if (_wcsicmp(geoName, L"IT") == 0) return AppLang::It;
-        if (_wcsicmp(geoName, L"RU") == 0) return AppLang::Ru;
-        if (_wcsicmp(geoName, L"UA") == 0) return AppLang::Uk;
-        if (_wcsicmp(geoName, L"PL") == 0) return AppLang::Pl;
-        if (_wcsicmp(geoName, L"NL") == 0) return AppLang::Nl;
-        if (_wcsicmp(geoName, L"TR") == 0) return AppLang::Tr;
-        if (_wcsicmp(geoName, L"VN") == 0) return AppLang::Vi;
-        if (_wcsicmp(geoName, L"ID") == 0) return AppLang::Id;
-    }
+    // Follow Windows display language; default fallback is English
     LANGID uiLang = GetUserDefaultUILanguage();
     switch (PRIMARYLANGID(uiLang)) {
         case LANG_THAI: return AppLang::Th;
@@ -2780,9 +2974,10 @@ BOOL Wh_ModInit() {
     g_uninitializing.store(false);
     LoadSettings();
 
+    bool hookReady = false;
     HMODULE taskbarViewMod = GetTaskbarViewModuleHandle();
     if (taskbarViewMod) {
-        HookTaskbarViewDllSymbols(taskbarViewMod);
+        hookReady = HookTaskbarViewDllSymbols(taskbarViewMod);
     } else {
         Wh_Log(L"Taskbar.View.dll/ExplorerExtensions.dll not yet loaded; hooking LoadLibraryExW");
         HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
@@ -2790,19 +2985,23 @@ BOOL Wh_ModInit() {
             auto pLoadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(
                 GetProcAddress(kernelBase, "LoadLibraryExW"));
             if (pLoadLibraryExW) {
-                Wh_SetFunctionHook((void*)pLoadLibraryExW,
-                                   (void*)LoadLibraryExW_Hook,
-                                   (void**)&LoadLibraryExW_Original);
+                hookReady = WindhawkUtils::SetFunctionHook(
+                    pLoadLibraryExW, LoadLibraryExW_Hook,
+                    &LoadLibraryExW_Original);
             }
         }
     }
 
-    g_workerThread = std::thread(WeatherWorkerProc);
+    if (!hookReady) {
+        Wh_Log(L"Failed to set required taskbar hooks");
+        return FALSE;
+    }
+
+    g_workerThread.emplace(WeatherWorkerProc);
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    // Nudge all existing taskbar windows (primary + secondary) so MeasureOverride runs promptly
     NudgeAllTaskbars();
 }
 
@@ -2815,16 +3014,32 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L"Only Weather preparing to uninitialize...");
-    g_uninitializing.store(true);
+    {
+        std::lock_guard<std::mutex> lock(g_fetchWakeMutex);
+        g_uninitializing.store(true);
+    }
     g_fetchWakeCv.notify_all();
+    AbortActiveHttpRequests();
+
+    if (g_workerThread && g_workerThread->joinable()) {
+        g_workerThread->join();
+    }
+    g_workerThread.reset();
+
     RemoveAllInjectedElementsSync();
 }
 
 void Wh_ModUninit() {
     Wh_Log(L"Only Weather uninitializing...");
-    g_uninitializing.store(true);
-    g_fetchWakeCv.notify_all();
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+    {
+        std::lock_guard<std::mutex> lock(g_fetchWakeMutex);
+        g_uninitializing.store(true);
     }
+    g_fetchWakeCv.notify_all();
+    AbortActiveHttpRequests();
+
+    if (g_workerThread && g_workerThread->joinable()) {
+        g_workerThread->join();
+    }
+    g_workerThread.reset();
 }
