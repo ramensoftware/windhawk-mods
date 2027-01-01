@@ -19,9 +19,9 @@ Shows your Quick Launch directory as icons on the Windows 11 taskbar, as in
 Windows 98 and XP. A click opens an item, a right click shows its File Explorer
 menu.
 
-![Quick Launch next to Start, on a default Windows 11 taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/01-default.png)
+![Quick Launch next to Start, on a default Windows 11 taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/01-default.png)
 
-![The look of Windows 98: grippers and the Quick Launch title](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/05-windows98.png)
+![The look of Windows 98: grippers and the Quick Launch title](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/05-windows98.png)
 
 ## Why Quick Launch
 
@@ -53,7 +53,7 @@ The bar follows the changes made there. Hidden and system items, such as
 localized if `desktop.ini` gives one. Items open as in File Explorer; programs
 and batch files start in the Quick Launch directory.
 
-![The tooltip of an item](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/02-tooltip.png)
+![The tooltip of an item](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/02-tooltip.png)
 
 ## Order
 
@@ -69,9 +69,9 @@ Rename, in an item's menu, opens a dialog like the one of Open-Shell. The
 extensions File Explorer hides, such as `.lnk`, are kept, and the rename can be
 undone in File Explorer.
 
-![The menu of an item, with Rename](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/03-menu.png)
+![The menu of an item, with Rename](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/03-menu.png)
 
-![The Rename dialog](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/04-rename.png)
+![The Rename dialog](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/04-rename.png)
 
 ## Edit bar
 
@@ -81,7 +81,7 @@ the chevron's menu, adds Edit Quick Launch bar before Properties, named after
 or runs **Edit bar › Command**, such as Total Commander; variables such as
 `%AppData%` are expanded. A right click elsewhere on the bar does nothing.
 
-![Edit Apps bar in the menu of an item, for a bar titled Apps](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/16-edit-bar.png)
+![Edit Apps bar in the menu of an item, for a bar titled Apps](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/16-edit-bar.png)
 
 ## Position
 
@@ -89,16 +89,16 @@ or runs **Edit bar › Command**, such as Total Commander; variables such as
 by default, or next to the notification area, where you could drag it in them
 too. Either way, the taskbar buttons make room for it.
 
-![Quick Launch next to Start, on a taskbar aligned left](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/18-left-aligned.png)
+![Quick Launch next to Start, on a taskbar aligned left](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/18-left-aligned.png)
 
-![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/12-next-to-tray.png)
+![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/12-next-to-tray.png)
 
 On a vertical taskbar, the bar is vertical too, as in Windows 98 and XP: the
 title on top, grippers across, and icons in rows, or one per line with item
 names. Next to Start is then below it, next to the notification area above it.
 
-![Quick Launch on a vertical taskbar, its icons in rows](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/19-vertical.png)
-![The look of Windows 98 on a vertical taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/20-vertical-windows98.png)
+![Quick Launch on a vertical taskbar, its icons in rows](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/19-vertical.png)
+![The look of Windows 98 on a vertical taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/20-vertical-windows98.png)
 
 ## Display
 
@@ -109,30 +109,30 @@ the button widths no longer looks like them.
   their large icons were 32. It sets the icons on the bar; the chevron menu
   keeps the small icons of Windows.
 
-  ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/14-large-icons.png)
+  ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/14-large-icons.png)
 - **Item names › Show** shows each item's name next to its icon. As in Windows
   98 and XP, the buttons are as wide as the widest, up to **Max width**, 96
   pixels; unlike them, only the names on the bar count, not those in the
   chevron. **Width › Autosize** fits each to its name. Longer names end with
   "...", and the tooltip shows them whole.
 
-  ![Item names, with the grippers of Windows XP](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/06-windowsxp-names.png)
+  ![Item names, with the grippers of Windows XP](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/06-windowsxp-names.png)
 
-  ![Item names with Width set to Autosize and Max width to 200](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/07-autosize.png)
+  ![Item names with Width set to Autosize and Max width to 200](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/07-autosize.png)
 
-  ![Item names with Max width set to 60](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/08-max-width-60.png)
+  ![Item names with Max width set to 60](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/08-max-width-60.png)
 - **Title › Show** shows, before the icons, the name File Explorer gives the
   directory; **Title › Text** replaces it, up to 20 characters.
 - **Background color** fills the bar, as #RRGGBB or #AARRGGBB, such as
   #40FFFFFF. Empty by default: the taskbar shows through.
 
-  ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/13-modern.png)
+  ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/13-modern.png)
 - **Font family**, **Font size**, **Font color**, **Weight** and **Italic**, in
   **Title** and **Item names**, style each text. By default, the taskbar's
   font, size and text color, normal, not italic. To match a mod such as
   Taskbar Labels, give the names the same font and size.
 
-  ![A title set to Apps, bold and blue](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/15-custom-title.png)
+  ![A title set to Apps, bold and blue](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/15-custom-title.png)
 
 ## Grippers and spacing
 
@@ -146,7 +146,7 @@ taskbar. Here, they are for looks only.
   the dots of Windows 11. Custom draws **Custom character**, in **Custom
   font family** if set; icon fonts such as Segoe Fluent Icons must be named.
 
-  ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/17-custom-gripper.png)
+  ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/17-custom-gripper.png)
 - **End spacing** is the gap after the icons, below them on a vertical taskbar:
   the one you made by dragging the next gripper. Negative, it narrows the bar:
   the icons that no longer fit whole are hidden, and a chevron lists them in a
@@ -158,11 +158,11 @@ taskbar. Here, they are for looks only.
   is hidden, so that the taskbar buttons keep their room; the mod's log tells
   by how much.
 
-  ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
+  ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/09-chevron.png)
 
-  ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/10-chevron-menu.png)
+  ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/10-chevron-menu.png)
 
-  ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/21-vertical-chevron-menu.png)
+  ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/21-vertical-chevron-menu.png)
 - **Chevron** can draw a **Custom character**, in its **Custom font family**,
   instead of its arrows, and fill its button with **Background color** and
   **Hover color**. Empty by default, as in Windows 98 and XP. **Menu min
@@ -170,7 +170,7 @@ taskbar. Here, they are for looks only.
   pixels by default; **Submenu min width** and **Submenu max width**, that of
   the submenus of its folders, none and 250. All as in Windows 98 and XP.
 
-  ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/11-custom-chevron.png)
+  ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/11-custom-chevron.png)
 
 ## Make it yours
 
@@ -181,11 +181,11 @@ Two examples, the pointer resting on an item, then on the chevron:
 - **Launch**: **Title › Text** 🚀 Launch, in Bahnschrift bold; item names
   shown; a dark blue background; ✨ grippers; a 🪐 chevron on green.
 
-  ![A space theme: a rocket in the title, item names, star grippers and a planet chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/22-fun-launch.gif)
+  ![A space theme: a rocket in the title, item names, star grippers and a planet chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/22-fun-launch.gif)
 - **Programs**: 💾 Programs 💾, in Courier New bold; icons only; a dark purple
   background; ⚡ grippers; a ► chevron in Courier New, on cyan.
 
-  ![A retro theme: floppy disks in the title, lightning grippers and an arrow chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/23-fun-retro.gif)
+  ![A retro theme: floppy disks in the title, lightning grippers and an arrow chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/23-fun-retro.gif)
 
 ## Notes
 
