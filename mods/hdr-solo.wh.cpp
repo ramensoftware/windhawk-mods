@@ -3,12 +3,11 @@
 // @name            HDR Solo
 // @description     Toggle HDR on one display by shortcut. Choose the primary monitor, a fixed display, the pointer or the active window.
 // @description:ar  اختصار واحد لتبديل HDR على الشاشة الرئيسية أو شاشة محددة أو الشاشة تحت المؤشر.
-// @version         1.0.1
+// @version         1.0.2
 // @author          blx-q
 // @github          https://github.com/blx-q
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -luser32 -lgdi32
+// @include         windhawk.exe
+// @compilerOptions -luser32 -lgdi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -18,7 +17,16 @@
 **Alt + B** previews the Windows primary display first. Turn off Preview and save to toggle HDR. Disable any previous
 Primary HDR mod first. Use extended desktop mode. Save settings after editing.
 
+**Saved setting.** With Preview off, the shortcut changes the selected display’s
+Windows HDR setting. Windows keeps the last setting after the mod is disabled
+or removed and after a restart. To change it back, use the shortcut again or
+open Windows Settings > System > Display > HDR.
+
 ## اختيار الشاشة
+عند إيقاف المعاينة يغيّر الاختصار إعداد HDR للشاشة المختارة في ويندوز.
+يبقى آخر اختيار محفوظًا بعد تعطيل المود أو حذفه أو إعادة التشغيل.
+لتغييره استخدم الاختصار مجددًا أو غيّر إعداد HDR من إعدادات العرض في ويندوز.
+
 - **الرئيسية** تتبع الشاشة الرئيسية في إعدادات ويندوز، حتى لو تغيّرت.
 - **تحت المؤشر** حرّك الماوس إلى الشاشة المطلوبة ثم اضغط الاختصار.
 - **النافذة النشطة** تختار الشاشة التي تعرض أكبر جزء من النافذة.
@@ -78,13 +86,14 @@ No network requests. Monitor identifiers and preferences stay in Windhawk.
 - Banner: true
   $name: Show status after switching
   $name:ar: إظهار حالة الشاشة بعد التبديل
-- Arabic: true
+- Arabic: false
   $name: Use Arabic notifications
   $name:ar: رسائل بالعربية
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <shellapi.h>
 #include <string>
 #include <vector>
 #include <cwchar>
@@ -367,24 +376,215 @@ static DWORD WINAPI hotkeys(void*) {
     if (registered) UnregisterHotKey(nullptr,id);
     return 0;
 }
-BOOL Wh_ModInit() {
-    SetLastError(0);
-    stopEvent=CreateEventW(nullptr,TRUE,FALSE,L"Local\\HDRSolo_OneInstance_v1");
-    if (!stopEvent) return FALSE;
-    if (GetLastError()!=ERROR_ALREADY_EXISTS)
-        worker=CreateThread(nullptr,0,hotkeys,nullptr,0,nullptr);
-    if (!worker) { CloseHandle(stopEvent); stopEvent=nullptr; return FALSE; }
-    return TRUE;
+
+static bool StartWorker() {
+    if (!ResetEvent(stopEvent)) return false;
+    worker = CreateThread(nullptr, 0, hotkeys, nullptr, 0, nullptr);
+    return worker != nullptr;
 }
-void Wh_ModUninit() {
+
+static void StopWorker() {
     if (!worker) return;
     SetEvent(stopEvent);
-    WaitForSingleObject(worker,INFINITE);
+    WaitForSingleObject(worker, INFINITE);
     CloseHandle(worker);
-    CloseHandle(stopEvent);
-    worker=stopEvent=nullptr;
+    worker = nullptr;
 }
-BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    *reload=TRUE;
+
+BOOL WhTool_ModInit() {
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!stopEvent) return FALSE;
+    if (StartWorker()) return TRUE;
+    CloseHandle(stopEvent);
+    stopEvent = nullptr;
+    return FALSE;
+}
+
+void WhTool_ModSettingsChanged() {
+    StopWorker();
+    if (!StartWorker()) {
+        Wh_Log(L"Could not restart the HDR shortcut worker (error %lu)", GetLastError());
+        MessageBeep(MB_ICONWARNING);
+    }
+}
+
+void WhTool_ModUninit() {
+    StopWorker();
+    if (stopEvent) CloseHandle(stopEvent);
+    stopEvent = nullptr;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
