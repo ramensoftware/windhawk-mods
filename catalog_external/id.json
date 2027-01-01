@@ -1695,36 +1695,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/07d3eb3787eb199c20ac1e3a3f53a9710d015dff/mods/dynamic-island.wh.cpp"
       }
     },
-    "dynamic-island-persian": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1796486984658,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796627259595,
-        "users": 0
-      },
-      "metadata": {
-        "author": "ItsReZNuM",
-        "compilerOptions": "-lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm",
-        "description": "Persian & Iranian edition of Dynamic Island for Windows with Jalali calendar, live Toman Market & Crypto tickers, Focus Timer, RTL To-Do list, and full customization.",
-        "github": "https://github.com/ItsReZNuM",
-        "homepage": "https://reznum.ir",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Dynamic Island Persian",
-        "version": "1.2.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8320",
-      "source": {
-        "sha256": "3ad16cc1d70802c1a01ef03e07ccf20a24dca37d8f17d6a0ad6dbbad5c008f1e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c36d055af74252f063cca5bab4645b33b171094a/mods/dynamic-island-persian.wh.cpp"
-      }
-    },
     "dynamic-island-shelf": {
       "details": {
         "defaultSorting": 9,
