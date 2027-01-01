@@ -113,6 +113,15 @@ Press **Win + R** to open Modern Run in place of the classic Run dialog. Type a 
 
 Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
 
+## Network access
+
+Opening the **What's New** tab in Modern Run Settings (running in the `windhawk.exe` tool process) sends an HTTPS `GET` request via WinHTTP to `raw.githubusercontent.com` (`/caotu2k5/windhawk-mods-run-dialog/refs/heads/main/changelog-<lang>`, falling back on HTTP 404 to `changelog-en` and then `changelog`).
+
+- **Sent**: The active UI language code (in the request path), the `User-Agent` header (`ModernRunDialogUI/<version>`), and standard network metadata (IP address to GitHub).
+- **Received**: Up to 256 KB of plain-text changelog entries, parsed and displayed locally (the latest entry's version is compared with the installed version to show update status; nothing is executed).
+- **When**: Only when you open the **What's New** tab or click **Refresh** / **Retry**—never at startup, never on a timer, and never from `explorer.exe` or `Taskmgr.exe`.
+- **Opt-out**: There is no separate setting to disable this feature; not opening the **What's New** tab avoids any network request.
+
 ## Credits
 
 - **Author**: [caotu2005](https://github.com/caotu2005)
@@ -10426,22 +10435,14 @@ void ForceFocusModernEdit(HWND hDlg, RunDialogState* state) {
             }
         };
         trySetForeground();
-        if (GetForegroundWindow() != hDlg && hFg && IsWindow(hFg)) {
-            // Reliably acquire focus when a third-party file manager / shell (e.g. Rustyfiles)
-            // holds the Windows foreground lock on another process thread (Issue #8765).
-            DWORD fgTid = GetWindowThreadProcessId(hFg, nullptr);
-            DWORD curTid = GetCurrentThreadId();
-            bool attached = (fgTid != 0 && fgTid != curTid) &&
-                            (AttachThreadInput(curTid, fgTid, TRUE) != FALSE);
+        if (GetForegroundWindow() != hDlg) {
+            // Allow foreground switch without AttachThreadInput (Issue #8765).
+            INPUT input{};
+            SendInput(1, &input, sizeof(INPUT));
             BringWindowToTop(hDlg);
             trySetForeground();
-            SetActiveWindow(hDlg);
-            if (attached) {
-                AttachThreadInput(curTid, fgTid, FALSE);
-            }
-        } else {
-            SetActiveWindow(hDlg);
         }
+        SetActiveWindow(hDlg);
     } else if (GetActiveWindow() != hDlg) {
         SetActiveWindow(hDlg);
     }
@@ -12951,7 +12952,7 @@ static std::atomic<ULONGLONG> g_lastTempPollTick{0};
 static std::atomic<bool> g_tempPollActive{false};
 
 static int QueryNvidiaGpuTempC() {
-    HMODULE hNvml = LoadLibraryW(L"nvml.dll");
+    HMODULE hNvml = LoadLibraryExW(L"nvml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hNvml) return -1;
     using nvmlInit_t = int(__cdecl*)();
     using nvmlShutdown_t = int(__cdecl*)();
@@ -13032,7 +13033,7 @@ static int QueryWddmGpuTempC() {
 
 static void QueryCpuAndGpuTempsOnce(int* outCpuC, int* outGpuC) {
     int cpuNamedC = -1, cpuFallbackC = -1, pdhGpuC = -1;
-    HMODULE hPdh = LoadLibraryW(L"pdh.dll");
+    HMODULE hPdh = LoadLibraryExW(L"pdh.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (hPdh) {
         using PdhOpenQueryW_t = LONG(WINAPI*)(LPCWSTR, DWORD_PTR, HANDLE*);
         using PdhAddEnglishCounterW_t = LONG(WINAPI*)(HANDLE, LPCWSTR, DWORD_PTR, HANDLE*);
@@ -13099,6 +13100,9 @@ static void QueryCpuAndGpuTempsOnce(int* outCpuC, int* outGpuC) {
     if (outGpuC) *outGpuC = gpuC;
 }
 
+static std::mutex g_tempPollMutex;
+static HANDLE g_tempPollThread = nullptr;
+
 static DWORD WINAPI TempPollThreadProc(LPVOID) {
     if (!g_unloading.load()) {
         int cpuC = -1, gpuC = -1;
@@ -13117,13 +13121,17 @@ static void TriggerAsyncTemperaturePoll() {
     const ULONGLONG now = GetTickCount64();
     const ULONGLONG last = g_lastTempPollTick.load();
     if (last != 0 && (now - last) < 3000) return;
-    bool expected = false;
-    if (!g_tempPollActive.compare_exchange_strong(expected, true)) return;
+    std::lock_guard<std::mutex> lock(g_tempPollMutex);
+    if (g_unloading.load()) return;
+    if (g_tempPollThread) {
+        if (WaitForSingleObject(g_tempPollThread, 0) != WAIT_OBJECT_0) return;
+        CloseHandle(g_tempPollThread);
+        g_tempPollThread = nullptr;
+    }
+    g_tempPollActive.store(true);
     g_lastTempPollTick.store(now);
-    HANDLE hThread = CreateThread(nullptr, 0, TempPollThreadProc, nullptr, 0, nullptr);
-    if (hThread) {
-        CloseHandle(hThread);
-    } else {
+    g_tempPollThread = CreateThread(nullptr, 0, TempPollThreadProc, nullptr, 0, nullptr);
+    if (!g_tempPollThread) {
         g_tempPollActive.store(false);
     }
 }
@@ -17325,7 +17333,7 @@ enum class ChangelogFetchStatus {
 static std::mutex g_changelogMutex;
 static std::mutex g_changelogNetMutex;
 static HINTERNET g_changelogActiveSession = nullptr;
-static std::atomic<int> g_changelogThreadsInFlight{0};
+static HANDLE g_changelogThread = nullptr;
 static ChangelogFetchStatus g_changelogStatus = ChangelogFetchStatus::NotLoaded;
 static std::vector<ChangelogVersionEntry> g_changelogEntries;
 static std::wstring g_changelogErrorDetail;
@@ -17333,16 +17341,19 @@ static std::wstring g_changelogRequestedLang;
 
 static void CancelActiveChangelogFetchAndWait() {
     HINTERNET hToClose = nullptr;
+    HANDLE hThread = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_changelogNetMutex);
         hToClose = g_changelogActiveSession;
         g_changelogActiveSession = nullptr;
+        hThread = std::exchange(g_changelogThread, nullptr);
     }
     if (hToClose) {
         WinHttpCloseHandle(hToClose);
     }
-    for (int i = 0; i < 200 && g_changelogThreadsInFlight.load() > 0; ++i) {
-        Sleep(10);
+    if (hThread) {
+        WaitForSingleObject(hThread, INFINITE);
+        CloseHandle(hThread);
     }
 }
 
@@ -17742,9 +17753,6 @@ struct ChangelogFetchArgs {
 };
 
 static DWORD WINAPI ChangelogFetchThreadProc(LPVOID lpParam) {
-    struct ScopedChangelogThread {
-        ~ScopedChangelogThread() { g_changelogThreadsInFlight.fetch_sub(1); }
-    } threadGuard;
     std::unique_ptr<ChangelogFetchArgs> args(reinterpret_cast<ChangelogFetchArgs*>(lpParam));
     if (g_unloading.load()) return 0;
     const HWND hNotifyWnd = args ? args->hNotifyWnd : nullptr;
@@ -17833,12 +17841,21 @@ static void StartAsyncChangelogFetch(HWND hNotifyWnd, const std::wstring& rawLan
         g_changelogErrorDetail.clear();
     }
     auto* args = new ChangelogFetchArgs{ hNotifyWnd, langCode };
-    g_changelogThreadsInFlight.fetch_add(1);
-    HANDLE hThread = CreateThread(nullptr, 0, ChangelogFetchThreadProc, reinterpret_cast<LPVOID>(args), 0, nullptr);
-    if (hThread) {
-        CloseHandle(hThread);
-    } else {
-        g_changelogThreadsInFlight.fetch_sub(1);
+    std::lock_guard<std::mutex> netLock(g_changelogNetMutex);
+    if (g_unloading.load()) {
+        delete args;
+        return;
+    }
+    if (g_changelogThread) {
+        if (WaitForSingleObject(g_changelogThread, 0) != WAIT_OBJECT_0) {
+            delete args;
+            return;
+        }
+        CloseHandle(g_changelogThread);
+        g_changelogThread = nullptr;
+    }
+    g_changelogThread = CreateThread(nullptr, 0, ChangelogFetchThreadProc, reinterpret_cast<LPVOID>(args), 0, nullptr);
+    if (!g_changelogThread) {
         delete args;
         std::lock_guard<std::mutex> lock(g_changelogMutex);
         g_changelogStatus = ChangelogFetchStatus::Error;
@@ -19101,15 +19118,15 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                     GetInterfaceScaleLabel(st->settings.uiScalePercent, optionDetails));
                 std::wstring cwStr = (st->settings.customDialogWidth <= 0)
                     ? ls.autoLbl : (std::to_wstring(st->settings.customDialogWidth) + L" px");
-                drawStepperRowInGroup(g1, y1 + rH * 5, rH, 2420, 2421, 2422, L"\uE740",
+                drawStepperRowInGroup(g1, y1 + rH * 5, rH, 2440, 2441, 2442, L"\uE740",
                     extraStr.customWidthTitle, extraStr.customWidthDesc, cwStr);
                 std::wstring chStr = (st->settings.customBarHeight <= 0)
                     ? ls.autoLbl : (std::to_wstring(st->settings.customBarHeight) + L" px");
-                drawStepperRowInGroup(g1, y1 + rH * 6, rH, 2423, 2424, 2425, L"\uE76F",
+                drawStepperRowInGroup(g1, y1 + rH * 6, rH, 2443, 2444, 2445, L"\uE76F",
                     extraStr.customBarHTitle, extraStr.customBarHDesc, chStr);
                 std::wstring cfStr = (st->settings.customFontSize <= 0)
                     ? ls.autoLbl : (std::to_wstring(st->settings.customFontSize) + L" px");
-                drawStepperRowInGroup(g1, y1 + rH * 7, rH, 2426, 2427, 2428, L"\uE8D2",
+                drawStepperRowInGroup(g1, y1 + rH * 7, rH, 2446, 2447, 2448, L"\uE8D2",
                     extraStr.customFontTitle, extraStr.customFontDesc, cfStr);
             }
             const auto actions = GetActionButtonStrings(st->settings.language);
@@ -20909,19 +20926,19 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
                         }
                         return 0;
                     }
-                } else if (id == 2420 || id == 2421 || id == 2422) {
+                } else if (id == 2440 || id == 2441 || id == 2442) {
                     int cur = (st->settings.customDialogWidth <= 0) ? 560 : st->settings.customDialogWidth;
-                    int next = (id == 2422) ? 0 : std::clamp(cur + (id == 2421 ? 20 : -20), 360, 1200);
+                    int next = (id == 2442) ? 0 : std::clamp(cur + (id == 2441 ? 20 : -20), 360, 1200);
                     Wh_SetIntValue(GetUserOverrideKey(L"customDialogWidth").c_str(), next);
                     changed = true;
-                } else if (id == 2423 || id == 2424 || id == 2425) {
+                } else if (id == 2443 || id == 2444 || id == 2445) {
                     int cur = (st->settings.customBarHeight <= 0) ? 54 : st->settings.customBarHeight;
-                    int next = (id == 2425) ? 0 : std::clamp(cur + (id == 2424 ? 2 : -2), 36, 96);
+                    int next = (id == 2445) ? 0 : std::clamp(cur + (id == 2444 ? 2 : -2), 36, 96);
                     Wh_SetIntValue(GetUserOverrideKey(L"customBarHeight").c_str(), next);
                     changed = true;
-                } else if (id == 2426 || id == 2427 || id == 2428) {
+                } else if (id == 2446 || id == 2447 || id == 2448) {
                     int cur = (st->settings.customFontSize <= 0) ? 14 : st->settings.customFontSize;
-                    int next = (id == 2428) ? 0 : std::clamp(cur + (id == 2427 ? 1 : -1), 9, 24);
+                    int next = (id == 2448) ? 0 : std::clamp(cur + (id == 2447 ? 1 : -1), 9, 24);
                     Wh_SetIntValue(GetUserOverrideKey(L"customFontSize").c_str(), next);
                     changed = true;
                 } else if (id == 2430) {
@@ -25103,8 +25120,14 @@ void RunDialogModBeforeUninit() {
 
 void RunDialogModUninit() {
     WaitUntilDialogSubclassRemoved();
-    for (int i = 0; i < 150 && g_tempPollActive.load(); ++i) {
-        Sleep(10);
+    HANDLE hTempThread = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_tempPollMutex);
+        hTempThread = std::exchange(g_tempPollThread, nullptr);
+    }
+    if (hTempThread) {
+        WaitForSingleObject(hTempThread, INFINITE);
+        CloseHandle(hTempThread);
     }
     StopWindowsFluentMenuThread();
     ReleaseGlobalResources();
