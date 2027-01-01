@@ -12,18 +12,14 @@
 
 // ==WindhawkModReadme==
 /*
-# ExplorerEx Taskbar Button Drag (Revistalized)
+# This mod is mainly targeted for Revistalized, but may work for other exex things.
 
-Enables smooth drag-and-drop reordering for running apps on the `ExplorerEx` taskbar while keeping Aero Glass intact.
+Adds the ability to drag your open apps on taskbar.
 
-![Dragging taskbar buttons in ExplorerEx](https://raw.githubusercontent.com/14sev6/windhawk-assets/c12695021029a25c465e5352997ce6fc8cfc05ae/exexgif.gif)
+![Dragging taskbar apps](https://raw.githubusercontent.com/14sev6/windhawk-assets/c12695021029a25c465e5352997ce6fc8cfc05ae/exexgif.gif)
 
 ## Features
-- Click and drag any running app button left or right to reorder it (normal clicks still switch and minimize windows).
-- Moves grouped app blocks together when taskbar button grouping is enabled.
-- Smooth neighbor slide animation while preserving the parent band's Aero Glass background.
-- Suppresses tooltips and thumbnail previews while dragging.
-- Attaches automatically when `ExplorerEx` creates the task band on login.
+- Hold click on the app and then drag, the app drags and reorders.
 */
 // ==/WindhawkModReadme==
 
