@@ -270,6 +270,7 @@ struct TaskbarInstance {
     winrt::weak_ref<FrameworkElement> widgetsButton;
     Visibility widgetsOriginalVisibility = Visibility::Visible;
     bool hasWidgetsOriginalVisibility = false;
+    bool widgetsHiddenByUs = false;
     std::shared_ptr<winrt::weak_ref<Storyboard>> activeCloseStoryboard;
     winrt::event_token buttonClickToken{};
     winrt::event_token flyoutOpeningToken{};
@@ -298,6 +299,7 @@ bool g_forceRefreshRequested = false;
 
 std::mutex g_httpMutex;
 HINTERNET g_activeHttpSession = nullptr;
+HINTERNET g_activeHttpRequest = nullptr;
 
 [[clang::no_destroy]] std::optional<std::thread> g_workerThread;
 
@@ -1128,14 +1130,20 @@ std::vector<std::string> ExtractStringArray(const std::string& json,
 // ============================================================================
 
 void AbortActiveHttpRequests() {
-    HINTERNET hToClose = nullptr;
+    HINTERNET hReqToClose = nullptr;
+    HINTERNET hSessToClose = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_httpMutex);
-        hToClose = g_activeHttpSession;
+        hReqToClose = g_activeHttpRequest;
+        g_activeHttpRequest = nullptr;
+        hSessToClose = g_activeHttpSession;
         g_activeHttpSession = nullptr;
     }
-    if (hToClose) {
-        WinHttpCloseHandle(hToClose);
+    if (hReqToClose) {
+        WinHttpCloseHandle(hReqToClose);
+    }
+    if (hSessToClose) {
+        WinHttpCloseHandle(hSessToClose);
     }
 }
 
@@ -1171,6 +1179,15 @@ bool HttpGetUtf8(const std::wstring& host, const std::wstring& path,
         hRequest = WinHttpOpenRequest(
             hConnect, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
             WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+        if (hRequest) {
+            std::lock_guard<std::mutex> lock(g_httpMutex);
+            if (g_uninitializing.load()) {
+                WinHttpCloseHandle(hRequest);
+                hRequest = nullptr;
+            } else {
+                g_activeHttpRequest = hRequest;
+            }
+        }
         if (hRequest &&
             WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
                                WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
@@ -1201,19 +1218,24 @@ bool HttpGetUtf8(const std::wstring& host, const std::wstring& path,
         }
     }
 
-    if (hRequest) {
-        WinHttpCloseHandle(hRequest);
-    }
-    if (hConnect) {
-        WinHttpCloseHandle(hConnect);
-    }
+    HINTERNET hReqToClose = nullptr;
     HINTERNET hSessionToClose = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (hRequest && g_activeHttpRequest == hRequest) {
+            g_activeHttpRequest = nullptr;
+            hReqToClose = hRequest;
+        }
         if (g_activeHttpSession == hSession) {
             g_activeHttpSession = nullptr;
             hSessionToClose = hSession;
         }
+    }
+    if (hReqToClose) {
+        WinHttpCloseHandle(hReqToClose);
+    }
+    if (hConnect) {
+        WinHttpCloseHandle(hConnect);
     }
     if (hSessionToClose) {
         WinHttpCloseHandle(hSessionToClose);
@@ -1358,9 +1380,11 @@ WeatherData FetchWeatherFromOpenMeteo(const ModSettings& cfg) {
                 resolvedCity = g_geoCache.manualResolvedName;
                 hasCoords = true;
             } else {
+                const wchar_t* openMeteoLang =
+                    (cfg.lang == AppLang::ZhTW) ? L"zh" : tr.isoCode;
                 std::wstring geoPath = L"/v1/search?name=" +
                                        UrlEncodeWide(resolvedCity) +
-                                       L"&count=1&language=" + tr.isoCode +
+                                       L"&count=1&language=" + openMeteoLang +
                                        L"&format=json";
                 std::string geoJson;
                 if (HttpGetUtf8(L"geocoding-api.open-meteo.com", geoPath,
@@ -2176,7 +2200,8 @@ void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
                                   Flyout const& flyout,
                                   FrameworkElement const& widgetsBtn,
                                   Visibility widgetsOrigVis,
-                                  bool hasWidgetsOrigVis) {
+                                  bool hasWidgetsOrigVis,
+                                  bool& widgetsHiddenByUs) {
     if (!btn || !host) {
         return;
     }
@@ -2229,8 +2254,10 @@ void UpdateButtonVisualOnUiThread(Grid const& rootGrid, Button const& btn,
         if (widgetsBtn) {
             if (cfg.hideWidgetsButton) {
                 widgetsBtn.Visibility(Visibility::Collapsed);
-            } else if (hasWidgetsOrigVis) {
+                widgetsHiddenByUs = true;
+            } else if (widgetsHiddenByUs && hasWidgetsOrigVis) {
                 widgetsBtn.Visibility(widgetsOrigVis);
+                widgetsHiddenByUs = false;
             }
         }
     } catch (winrt::hresult_error const& e) {
@@ -2271,9 +2298,20 @@ void NotifyAllTaskbarInstancesOnUiThread() {
         auto flyout = inst.weatherFlyout.get();
         auto widgets = inst.widgetsButton.get();
         if (btn && host) {
+            bool hiddenByUs = inst.widgetsHiddenByUs;
             UpdateButtonVisualOnUiThread(grid, btn, host, flyout, widgets,
                                          inst.widgetsOriginalVisibility,
-                                         inst.hasWidgetsOriginalVisibility);
+                                         inst.hasWidgetsOriginalVisibility,
+                                         hiddenByUs);
+            if (hiddenByUs != inst.widgetsHiddenByUs) {
+                std::lock_guard<std::mutex> lock(g_instancesMutex);
+                for (auto& live : g_instances) {
+                    if (live.weatherHost.get() == host) {
+                        live.widgetsHiddenByUs = hiddenByUs;
+                        break;
+                    }
+                }
+            }
         }
     }
 }
@@ -2569,8 +2607,10 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
 
         rootGrid.Children().Append(host);
 
+        bool widgetsHiddenByUs = false;
         UpdateButtonVisualOnUiThread(rootGrid, btn, host, flyout, widgetsBtn,
-                                     widgetsOrigVis, hasWidgetsOrigVis);
+                                     widgetsOrigVis, hasWidgetsOrigVis,
+                                     widgetsHiddenByUs);
 
         TaskbarInstance inst;
         inst.rootGrid = winrt::make_weak(rootGrid);
@@ -2581,6 +2621,7 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
             inst.widgetsButton = winrt::make_weak(widgetsBtn);
             inst.widgetsOriginalVisibility = widgetsOrigVis;
             inst.hasWidgetsOriginalVisibility = hasWidgetsOrigVis;
+            inst.widgetsHiddenByUs = widgetsHiddenByUs;
         }
         inst.activeCloseStoryboard = activeCloseSb;
         inst.buttonClickToken = clickToken;
@@ -2666,7 +2707,8 @@ void RemoveAllInjectedElementsOnUiThread() {
                 }
             }
             if (auto widgets = inst.widgetsButton.get()) {
-                if (inst.hasWidgetsOriginalVisibility) {
+                if (inst.widgetsHiddenByUs &&
+                    inst.hasWidgetsOriginalVisibility) {
                     widgets.Visibility(inst.widgetsOriginalVisibility);
                 }
             }
@@ -2714,24 +2756,23 @@ void WeatherWorkerProc() {
             break;
         }
 
-        bool fetchFailedTransiently = false;
+        bool fetchFailed = !fresh.valid && !fresh.needsLocationSetup;
+        bool keptPrevious = false;
         {
             std::lock_guard<std::mutex> lock(g_weatherMutex);
             // Keep the last valid reading on transient network errors (unless location needs setup)
-            if (!fresh.valid && !fresh.needsLocationSetup && g_weather.valid) {
-                fetchFailedTransiently = true;
+            if (fetchFailed && g_weather.valid) {
+                keptPrevious = true;
             } else {
                 g_weather = std::move(fresh);
             }
         }
 
-        if (!fetchFailedTransiently) {
+        if (!keptPrevious) {
             NotifyAllTaskbarInstances();
         }
 
-        int waitMins = fetchFailedTransiently
-                           ? 1
-                           : std::max(5, cfg.refreshMinutes);
+        int waitMins = fetchFailed ? 1 : std::max(5, cfg.refreshMinutes);
         std::unique_lock<std::mutex> lock(g_fetchWakeMutex);
         g_fetchWakeCv.wait_for(lock, std::chrono::minutes(waitMins), []() {
             return g_uninitializing.load() || g_forceRefreshRequested;
