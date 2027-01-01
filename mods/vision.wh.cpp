@@ -3,7 +3,7 @@
 // @name            Vision
 // @description     Per-window opacity, pinning, relative soft dimming, and Warm Tint blue light filter via title-bar gestures with an Acrylic HUD
 // @author          Ashix
-// @version         1.2026.3012
+// @version         1.2027.0101
 // @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
@@ -48,6 +48,13 @@ Control any window's **opacity**, **always-on-top** state, **per-window dimming 
 - **Scroll Window Opacity** adjusts window transparency with a modifier + scroll wheel, without per-window relative dimming, Warm Tint, or saved per-app quick-toggles.
 - **Middle Click Minimize** and **Always On Top Windows** handle window actions (minimize, close, or pin) without per-window dimming, Warm Tint, or opacity controls.
 - **Window Rules** applies static rules automatically when matching windows open, whereas Vision is designed for instant, interactive on-the-fly adjustments directly from any title bar.
+
+### Changelog
+- Added a per-window Warm Tint blue light filter (`Ctrl + Shift + Alt + Wheel` and `Double-Click`) with its own saved per-app presets and warmer default colors.
+- Removed the title-bar `%` control.
+- Settings were regrouped; customized dim color, "Keep Dim When Unfocused", Screenshot Visibility, and "Restore Opacity During Excluded Captures" options reset to their defaults.
+- Made the Acrylic HUD seekbar smoother and kept it visible when adjusting background windows.
+- Overlays now close reliably with their window, stay in their window's layer beneath tool palettes and find bars, leave app-set transparency untouched, and match the system title-bar height.
 */
 // ==/WindhawkModReadme==
 
