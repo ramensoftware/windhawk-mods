@@ -487,7 +487,9 @@ HANDLE g_restartExplorerPromptThread;
 std::atomic<HWND> g_restartExplorerPromptWindow;
 
 void PromptToRestartExplorer(HRESULT statusCode) {
-    Wh_Log(L"Panel Islands: XAML diagnostics require Explorer restart (%08X); no restart attempted", statusCode);
+    Wh_Log(
+        L"Panel Islands: XAML diagnostics require Explorer restart (%08X); no restart attempted",
+        statusCode);
 }
 
 // An InstanceHandle is the address of an interface on the element, so it names
@@ -507,7 +509,8 @@ void ApplyCustomizations(ElementId elementId,
                          winrt::Windows::UI::Xaml::FrameworkElement element,
                          PCWSTR fallbackClassName);
 void CleanupCustomizations(ElementId elementId);
-void PanelIslandsObserve(ElementId id, const winrt::Windows::UI::Xaml::FrameworkElement& e);
+void PanelIslandsObserve(ElementId id,
+                         const winrt::Windows::UI::Xaml::FrameworkElement& e);
 void PanelIslandsForget(ElementId id);
 void PanelIslandsStop();
 void QueueDiagnosticsRelease(InstanceHandle handle);
@@ -735,7 +738,15 @@ void VisualTreeWatcher::WorkerMain() noexcept {
             // Stop can race this check, but unadvise is serialized AFTER the
             // advise attempt on the same worker, never before it.
             if(!IsStopping()){
-                struct DiagFlag { bool old=g_reportCompositionDiagAsDisabled; DiagFlag(){g_reportCompositionDiagAsDisabled=true;} ~DiagFlag(){g_reportCompositionDiagAsDisabled=old;} };
+                struct DiagFlag {
+                    bool old = g_reportCompositionDiagAsDisabled;
+                    DiagFlag() {
+                        g_reportCompositionDiagAsDisabled = true;
+                    }
+                    ~DiagFlag() {
+                        g_reportCompositionDiagAsDisabled = old;
+                    }
+                };
                 attempted=true;
                 {DiagFlag flag;adviseResult=service->AdviseVisualTreeChange(this);}
                 if(SUCCEEDED(adviseResult)){
@@ -3808,9 +3819,8 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     const PropertyOverrideValue& overrideValue,
     bool initialApply = false,
     bool styleValue = true) {
-    if (styleValue &&
-        (property == Controls::Image::SourceProperty() ||
-         property == Media::ImageBrush::ImageSourceProperty())) {
+    if (styleValue && (property == Controls::Image::SourceProperty() ||
+                       property == Media::ImageBrush::ImageSourceProperty())) {
         return nullptr;
     }
     winrt::Windows::Foundation::IInspectable value;
@@ -4306,72 +4316,157 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
 // XML entities, custom namespaces and markup extensions other than x:Null).
 // The XML namespace declarations below are schema identifiers, never fetched.
 bool IsPanelIslandsLocalSetterXaml(std::wstring_view input) {
-    auto space=[](wchar_t c) { return c==L' '||c==L'\t'||c==L'\r'||c==L'\n'; };
-    auto alpha=[](wchar_t c) { return (c>=L'A'&&c<=L'Z')||(c>=L'a'&&c<=L'z'); };
-    auto nameChar=[&](wchar_t c) { return alpha(c)||(c>=L'0'&&c<=L'9')||c==L'.'; };
-    auto safeValue=[&](std::wstring_view v) {
-        if (v==L"{x:Null}") return true;
-        return std::all_of(v.begin(),v.end(),[&](wchar_t c) {
-            return nameChar(c)||space(c)||c==L'#'||c==L','||c==L'-'||c==L'+';
+    auto space = [](wchar_t c) {
+        return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n';
+    };
+    auto alpha = [](wchar_t c) {
+        return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z');
+    };
+    auto nameChar = [&](wchar_t c) {
+        return alpha(c) || (c >= L'0' && c <= L'9') || c == L'.';
+    };
+    auto safeValue = [&](std::wstring_view v) {
+        if (v == L"{x:Null}")
+            return true;
+        return std::all_of(v.begin(), v.end(), [&](wchar_t c) {
+            return nameChar(c) || space(c) || c == L'#' || c == L',' ||
+                   c == L'-' || c == L'+';
         });
     };
-    constexpr std::wstring_view properties[]={
-        L"Tag",L"ActualWidth",L"ActualHeight",L"Width",L"Height",L"MinWidth",
-        L"MaxWidth",L"Margin",L"Padding",L"HorizontalAlignment",L"VerticalAlignment",
-        L"RenderTransform",L"RenderTransformOrigin",L"Background",L"CornerRadius",
-        L"BorderThickness",L"BorderBrush",L"BackgroundSizing",L"Visibility",
+    constexpr std::wstring_view properties[] = {
+        L"Tag",
+        L"ActualWidth",
+        L"ActualHeight",
+        L"Width",
+        L"Height",
+        L"MinWidth",
+        L"MaxWidth",
+        L"Margin",
+        L"Padding",
+        L"HorizontalAlignment",
+        L"VerticalAlignment",
+        L"RenderTransform",
+        L"RenderTransformOrigin",
+        L"Background",
+        L"CornerRadius",
+        L"BorderThickness",
+        L"BorderBrush",
+        L"BackgroundSizing",
+        L"Visibility",
         L"AutomationProperties.AutomationId"};
-    auto safeProperty=[&](std::wstring_view v) {
-        return std::find(std::begin(properties),std::end(properties),v)!=std::end(properties);
+    auto safeProperty = [&](std::wstring_view v) {
+        return std::find(std::begin(properties), std::end(properties), v) !=
+               std::end(properties);
     };
-    size_t i=0;
-    auto skipSpace=[&] { while(i<input.size() && space(input[i])) ++i; };
-    auto takeName=[&]() { size_t j=i; while(i<input.size() && nameChar(input[i])) ++i; return input.substr(j,i-j); };
+    size_t i = 0;
+    auto skipSpace = [&] {
+        while (i < input.size() && space(input[i]))
+            ++i;
+    };
+    auto takeName = [&]() {
+        size_t j = i;
+        while (i < input.size() && nameChar(input[i]))
+            ++i;
+        return input.substr(j, i - j);
+    };
     std::vector<std::wstring_view> stack;
-    while(true) {
-        skipSpace(); if(i==input.size()) return stack.empty();
-        if(input[i++]!=L'<') return false;
-        const bool close=i<input.size()&&input[i]==L'/'; if(close) ++i;
-        auto tag=takeName();
-        bool setter=tag==L"Setter", body=tag==L"Setter.Value";
-        bool solid=tag==L"SolidColorBrush", translate=tag==L"TranslateTransform", scale=tag==L"ScaleTransform";
-        if(!(setter||body||solid||translate||scale)) return false;
-        if(close) {
-            skipSpace(); if(i>=input.size()||input[i++]!=L'>'||stack.empty()||stack.back()!=tag) return false;
-            stack.pop_back(); continue;
+    while (true) {
+        skipSpace();
+        if (i == input.size())
+            return stack.empty();
+        if (input[i++] != L'<')
+            return false;
+        const bool close = i < input.size() && input[i] == L'/';
+        if (close)
+            ++i;
+        auto tag = takeName();
+        bool setter = tag == L"Setter", body = tag == L"Setter.Value";
+        bool solid = tag == L"SolidColorBrush",
+             translate = tag == L"TranslateTransform",
+             scale = tag == L"ScaleTransform";
+        if (!(setter || body || solid || translate || scale))
+            return false;
+        if (close) {
+            skipSpace();
+            if (i >= input.size() || input[i++] != L'>' || stack.empty() ||
+                stack.back() != tag)
+                return false;
+            stack.pop_back();
+            continue;
         }
         // Exactly one setter/value/object shape, no arbitrary nested markup.
-        if(setter ? !stack.empty() : body ? (stack.size()!=1||stack.back()!=L"Setter") : (stack.size()!=2||stack.back()!=L"Setter.Value")) return false;
-        bool haveProperty=false, haveValue=false, selfClose=false;
+        if (setter ? !stack.empty()
+            : body ? (stack.size() != 1 || stack.back() != L"Setter")
+                   : (stack.size() != 2 || stack.back() != L"Setter.Value"))
+            return false;
+        bool haveProperty = false, haveValue = false, selfClose = false;
         std::vector<std::wstring_view> attrs;
-        for(;;) {
-            skipSpace(); if(i>=input.size()) return false;
-            if(input[i]==L'>') { ++i; break; }
-            if(input[i]==L'/') { ++i; if(i>=input.size()||input[i++]!=L'>') return false; selfClose=true; break; }
-            auto attr=takeName(); if(attr.empty()||std::find(attrs.begin(),attrs.end(),attr)!=attrs.end()) return false;
-            attrs.push_back(attr); skipSpace(); if(i>=input.size()||input[i++]!=L'=') return false;
-            skipSpace(); if(i>=input.size()||(input[i]!=L'"'&&input[i]!=L'\'')) return false;
-            wchar_t quote=input[i++];size_t j=i;while(i<input.size()&&input[i]!=quote)++i;
-            if(i==input.size()) return false; auto value=input.substr(j,i-j);++i;
-            if(!safeValue(value)) return false;
-            if(setter && attr==L"Property") { if(!safeProperty(value)) return false; haveProperty=true; }
-            else if(setter && attr==L"Value") { haveValue=true; }
-            else if(solid && attr==L"Color") { if(value.empty()||value.front()!=L'#') return false; }
-            else if(translate && (attr==L"X"||attr==L"Y")) {}
-            else if(scale && (attr==L"ScaleX"||attr==L"ScaleY")) {}
-            else return false;
+        for (;;) {
+            skipSpace();
+            if (i >= input.size())
+                return false;
+            if (input[i] == L'>') {
+                ++i;
+                break;
+            }
+            if (input[i] == L'/') {
+                ++i;
+                if (i >= input.size() || input[i++] != L'>')
+                    return false;
+                selfClose = true;
+                break;
+            }
+            auto attr = takeName();
+            if (attr.empty() ||
+                std::find(attrs.begin(), attrs.end(), attr) != attrs.end())
+                return false;
+            attrs.push_back(attr);
+            skipSpace();
+            if (i >= input.size() || input[i++] != L'=')
+                return false;
+            skipSpace();
+            if (i >= input.size() || (input[i] != L'"' && input[i] != L'\''))
+                return false;
+            wchar_t quote = input[i++];
+            size_t j = i;
+            while (i < input.size() && input[i] != quote)
+                ++i;
+            if (i == input.size())
+                return false;
+            auto value = input.substr(j, i - j);
+            ++i;
+            if (!safeValue(value))
+                return false;
+            if (setter && attr == L"Property") {
+                if (!safeProperty(value))
+                    return false;
+                haveProperty = true;
+            } else if (setter && attr == L"Value") {
+                haveValue = true;
+            } else if (solid && attr == L"Color") {
+                if (value.empty() || value.front() != L'#')
+                    return false;
+            } else if (translate && (attr == L"X" || attr == L"Y")) {
+            } else if (scale && (attr == L"ScaleX" || attr == L"ScaleY")) {
+            } else
+                return false;
         }
-        if(setter&&(!haveProperty||(selfClose!=haveValue))) return false;
-        if(body&&selfClose) return false;
-        if((solid||translate||scale)&&!selfClose) return false;
-        if(!selfClose) stack.push_back(tag);
+        if (setter && (!haveProperty || (selfClose != haveValue)))
+            return false;
+        if (body && selfClose)
+            return false;
+        if ((solid || translate || scale) && !selfClose)
+            return false;
+        if (!selfClose)
+            stack.push_back(tag);
     }
 }
 
 Style GetStyleFromXamlSetters(const std::wstring_view type,
                               const std::wstring_view xamlStyleSetters) {
     if (!IsPanelIslandsLocalSetterXaml(xamlStyleSetters)) {
-        throw winrt::hresult_invalid_argument(L"Panel Islands: unsupported style markup");
+        throw winrt::hresult_invalid_argument(
+            L"Panel Islands: unsupported style markup");
     }
     std::wstring xaml =
         LR"(<ResourceDictionary
@@ -7240,8 +7335,9 @@ FrameworkElement FindTaskbarFrameBackground(
                 }
 
                 if (Media::VisualTreeHelper::GetChildrenCount(child) > 0) {
-                    if (auto content = Media::VisualTreeHelper::GetChild(child, 0)
-                                           .try_as<FrameworkElement>()) {
+                    if (auto content =
+                            Media::VisualTreeHelper::GetChild(child, 0)
+                                .try_as<FrameworkElement>()) {
                         return content;
                     }
                 }
@@ -8219,161 +8315,256 @@ using winrt::Windows::Foundation::Point;
 
 // Panel Islands 0.2.1: window-targeted lower-edge palette, bounded session
 // cache, and coalesced WinEvent updates. No new cross-process injection.
-struct Rgb { int r{},g{},b{}; bool operator==(const Rgb&) const=default; };
-using Palette = std::array<Rgb,4>;
-constexpr Palette kNeutral = {{{30,30,34},{32,32,36},{33,33,37},{30,30,34}}};
-constexpr ULONGLONG kTransitionMs=120;
-struct Options {
-    bool adaptive=true,desktopGray=false,optionalLeft=true,hover=false;
-    int desktopOpacity=55,gradientOpacity=95,islandOpacity=68,roundness=90,refreshSeconds=45,extensionCap=200;
-    bool HasSurface()const{return adaptive||desktopGray;}
+struct Rgb {
+    int r{}, g{}, b{};
+    bool operator==(const Rgb&) const = default;
 };
-Options NormalizeOptions(Options o){
-    o.desktopOpacity=std::clamp(o.desktopOpacity,20,80);
-    o.gradientOpacity=std::clamp(o.gradientOpacity,70,100);
-    o.islandOpacity=std::clamp(o.islandOpacity,35,90);
-    o.roundness=std::clamp(o.roundness,25,100);
-    o.refreshSeconds=std::clamp(o.refreshSeconds,30,120);
-    o.extensionCap=std::clamp(o.extensionCap,0,200);
+using Palette = std::array<Rgb, 4>;
+constexpr Palette kNeutral = {
+    {{30, 30, 34}, {32, 32, 36}, {33, 33, 37}, {30, 30, 34}}};
+constexpr ULONGLONG kTransitionMs = 120;
+struct Options {
+    bool adaptive = true, desktopGray = false, optionalLeft = true,
+         hover = false;
+    int desktopOpacity = 55, gradientOpacity = 95, islandOpacity = 68,
+        roundness = 90, refreshSeconds = 45, extensionCap = 200;
+    bool HasSurface() const { return adaptive || desktopGray; }
+};
+Options NormalizeOptions(Options o) {
+    o.desktopOpacity = std::clamp(o.desktopOpacity, 20, 80);
+    o.gradientOpacity = std::clamp(o.gradientOpacity, 70, 100);
+    o.islandOpacity = std::clamp(o.islandOpacity, 35, 90);
+    o.roundness = std::clamp(o.roundness, 25, 100);
+    o.refreshSeconds = std::clamp(o.refreshSeconds, 30, 120);
+    o.extensionCap = std::clamp(o.extensionCap, 0, 200);
     return o;
 }
 std::mutex optionsMutex;
 Options loadedOptions;
 std::atomic<ULONGLONG> paletteRefreshMs{45000};
-Options CurrentOptions(){std::lock_guard lock(optionsMutex);return loadedOptions;}
-ULONGLONG RefreshMs(){return paletteRefreshMs.load(std::memory_order_relaxed);}
-void ApplyOptions(Options options){
-    options=NormalizeOptions(options);
-    std::lock_guard lock(optionsMutex);loadedOptions=options;
-    paletteRefreshMs.store(static_cast<ULONGLONG>(options.refreshSeconds)*1000,std::memory_order_relaxed);
+Options CurrentOptions() {
+    std::lock_guard lock(optionsMutex);
+    return loadedOptions;
 }
-void ReadOptions(){
+ULONGLONG RefreshMs() {
+    return paletteRefreshMs.load(std::memory_order_relaxed);
+}
+void ApplyOptions(Options options) {
+    options = NormalizeOptions(options);
+    std::lock_guard lock(optionsMutex);
+    loadedOptions = options;
+    paletteRefreshMs.store(
+        static_cast<ULONGLONG>(options.refreshSeconds) * 1000,
+        std::memory_order_relaxed);
+}
+void ReadOptions() {
     Options o;
-    o.adaptive=Wh_GetIntSetting(L"AdaptiveGradient")!=0;
-    string_setting_unique_ptr desktop(Wh_GetStringSetting(L"DesktopAppearance"));
-    o.desktopGray=desktop&&std::wstring_view(desktop.get())==L"gray";
-    auto number=[](PCWSTR key,int fallback){int v=Wh_GetIntSetting(key);return v?v:fallback;};
-    o.desktopOpacity=number(L"DesktopOpacity",55);o.gradientOpacity=number(L"GradientOpacity",95);
-    o.islandOpacity=number(L"IslandOpacity",68);o.roundness=number(L"CornerRoundness",90);
-    o.refreshSeconds=number(L"RefreshInterval",45);o.optionalLeft=Wh_GetIntSetting(L"ShowOptionalLeftIslands")!=0;
-    o.extensionCap=Wh_GetIntSetting(L"TrayExtraDip");
-    o.hover=Wh_GetIntSetting(L"HoverScale")!=0;
+    o.adaptive = Wh_GetIntSetting(L"AdaptiveGradient") != 0;
+    string_setting_unique_ptr desktop(
+        Wh_GetStringSetting(L"DesktopAppearance"));
+    o.desktopGray = desktop && std::wstring_view(desktop.get()) == L"gray";
+    auto number = [](PCWSTR key, int fallback) {
+        int v = Wh_GetIntSetting(key);
+        return v ? v : fallback;
+    };
+    o.desktopOpacity = number(L"DesktopOpacity", 55);
+    o.gradientOpacity = number(L"GradientOpacity", 95);
+    o.islandOpacity = number(L"IslandOpacity", 68);
+    o.roundness = number(L"CornerRoundness", 90);
+    o.refreshSeconds = number(L"RefreshInterval", 45);
+    o.optionalLeft = Wh_GetIntSetting(L"ShowOptionalLeftIslands") != 0;
+    o.extensionCap = Wh_GetIntSetting(L"TrayExtraDip");
+    o.hover = Wh_GetIntSetting(L"HoverScale") != 0;
     ApplyOptions(o);
 }
-constexpr Palette kDesktopGray={{{55,55,61},{55,55,61},{55,55,61},{55,55,61}}};
-constexpr ULONGLONG kEventDelayMs=80, kHealthMs=10000, kTransitionStepMs=60;
-constexpr size_t kCacheLimit=64;
+constexpr Palette kDesktopGray = {
+    {{55, 55, 61}, {55, 55, 61}, {55, 55, 61}, {55, 55, 61}}};
+constexpr ULONGLONG kEventDelayMs = 80, kHealthMs = 10000,
+                    kTransitionStepMs = 60;
+constexpr size_t kCacheLimit = 64;
 
 // Favor the dominant local color cluster (flat app surface versus tiny text,
 // controls or the cursor), then retain near-black/mid-tone app colors and
 // gently dim very bright surfaces rather than turning every app graphite.
-Rgb MedianAndTone(const std::array<Rgb,9>& values, size_t n) {
-    if(!n)return kNeutral[0];
-    n=std::min<size_t>(n,values.size());
-    size_t best=0,bestCount=0;
-    auto dist=[](Rgb a,Rgb b){return std::max({std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)});};
-    for(size_t i=0;i<n;i++){
-        size_t support=0;for(size_t j=0;j<n;j++)if(dist(values[i],values[j])<=16)++support;
-        if(support>bestCount){best=i;bestCount=support;}
-    }
-    const bool clustered=bestCount>=3&&bestCount*2>=n;
-    auto med=[&](auto channel){
-        std::array<int,9> a{};size_t count=0;
-        for(size_t i=0;i<n;i++)if(!clustered||dist(values[best],values[i])<=16)a[count++]=channel(values[i]);
-        std::sort(a.begin(),a.begin()+count);
-        return a[count/2];
+Rgb MedianAndTone(const std::array<Rgb, 9>& values, size_t n) {
+    if (!n)
+        return kNeutral[0];
+    n = std::min<size_t>(n, values.size());
+    size_t best = 0, bestCount = 0;
+    auto dist = [](Rgb a, Rgb b) {
+        return std::max(
+            {std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
     };
-    const double r=med([](Rgb c){return c.r;}),g=med([](Rgb c){return c.g;}),b=med([](Rgb c){return c.b;});
-    const double y=.2126*r+.7152*g+.0722*b;
-    const double l=std::clamp(y<=80?3.+.92*y:76.6+.55*(y-80.),10.,170.);
-    const double sat=y>130?.52:.78;
-    auto ch=[&](double v){return(int)std::round(std::clamp(l+(v-y)*sat,9.,190.));};
-    return {ch(r),ch(g),ch(b)};
+    for (size_t i = 0; i < n; i++) {
+        size_t support = 0;
+        for (size_t j = 0; j < n; j++)
+            if (dist(values[i], values[j]) <= 16)
+                ++support;
+        if (support > bestCount) {
+            best = i;
+            bestCount = support;
+        }
+    }
+    const bool clustered = bestCount >= 3 && bestCount * 2 >= n;
+    auto med = [&](auto channel) {
+        std::array<int, 9> a{};
+        size_t count = 0;
+        for (size_t i = 0; i < n; i++)
+            if (!clustered || dist(values[best], values[i]) <= 16)
+                a[count++] = channel(values[i]);
+        std::sort(a.begin(), a.begin() + count);
+        return a[count / 2];
+    };
+    const double r = med([](Rgb c) { return c.r; }),
+                 g = med([](Rgb c) { return c.g; }),
+                 b = med([](Rgb c) { return c.b; });
+    const double y = .2126 * r + .7152 * g + .0722 * b;
+    const double l =
+        std::clamp(y <= 80 ? 3. + .92 * y : 76.6 + .55 * (y - 80.), 10., 170.);
+    const double sat = y > 130 ? .52 : .78;
+    auto ch = [&](double v) {
+        return (int)std::round(std::clamp(l + (v - y) * sat, 9., 190.));
+    };
+    return {ch(r), ch(g), ch(b)};
 }
-Palette Blend(const Palette&a,const Palette&b,double t){
-    t=std::clamp(t,0.,1.);t=t*t*(3-2*t);
-    Palette out{};auto ch=[&](int x,int y){return(int)std::round(x+(y-x)*t);};
-    for(size_t i=0;i<4;i++)out[i]={ch(a[i].r,b[i].r),ch(a[i].g,b[i].g),ch(a[i].b,b[i].b)};
+Palette Blend(const Palette& a, const Palette& b, double t) {
+    t = std::clamp(t, 0., 1.);
+    t = t * t * (3 - 2 * t);
+    Palette out{};
+    auto ch = [&](int x, int y) { return (int)std::round(x + (y - x) * t); };
+    for (size_t i = 0; i < 4; i++)
+        out[i] = {ch(a[i].r, b[i].r), ch(a[i].g, b[i].g), ch(a[i].b, b[i].b)};
     return out;
 }
-int Delta(const Palette&a,const Palette&b){
-    int d=0;for(size_t i=0;i<4;i++)d=std::max({d,std::abs(a[i].r-b[i].r),std::abs(a[i].g-b[i].g),std::abs(a[i].b-b[i].b)});
+int Delta(const Palette& a, const Palette& b) {
+    int d = 0;
+    for (size_t i = 0; i < 4; i++)
+        d = std::max({d, std::abs(a[i].r - b[i].r), std::abs(a[i].g - b[i].g),
+                      std::abs(a[i].b - b[i].b)});
     return d;
 }
 
 bool FrameBounds(HWND hwnd, RECT& rect) {
-    return SUCCEEDED(DwmGetWindowAttribute(hwnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rect,sizeof(rect))) ||
-           GetWindowRect(hwnd,&rect);
+    return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                           &rect, sizeof(rect))) ||
+           GetWindowRect(hwnd, &rect);
 }
 bool TaskbarClass(HWND hwnd) {
     WCHAR name[64]{};
-    return GetClassNameW(hwnd,name,ARRAYSIZE(name))&&
-           (wcscmp(name,L"Shell_TrayWnd")==0||wcscmp(name,L"Shell_SecondaryTrayWnd")==0);
+    return GetClassNameW(hwnd, name, ARRAYSIZE(name)) &&
+           (wcscmp(name, L"Shell_TrayWnd") == 0 ||
+            wcscmp(name, L"Shell_SecondaryTrayWnd") == 0);
 }
 // Responsive native-island geometry. Pure DIP math is independent of monitor
 // DPI and of the adaptive RGB setting; no native button is moved by this code.
-struct IslandRect{
-    double l{},t{},r{},b{};
-    double Width()const{return r-l;}double Height()const{return b-t;}
-    bool Valid()const{return std::isfinite(l)&&std::isfinite(t)&&std::isfinite(r)&&std::isfinite(b)&&Width()>2&&Height()>2;}
+struct IslandRect {
+    double l{}, t{}, r{}, b{};
+    double Width() const { return r - l; }
+    double Height() const { return b - t; }
+    bool Valid() const {
+        return std::isfinite(l) && std::isfinite(t) && std::isfinite(r) &&
+               std::isfinite(b) && Width() > 2 && Height() > 2;
+    }
 };
-bool NearRect(const IslandRect&a,const IslandRect&b,double delta=.75){
-    return std::max({std::abs(a.l-b.l),std::abs(a.t-b.t),std::abs(a.r-b.r),std::abs(a.b-b.b)})<=delta;
+bool NearRect(const IslandRect& a, const IslandRect& b, double delta = .75) {
+    return std::max({std::abs(a.l - b.l), std::abs(a.t - b.t),
+                     std::abs(a.r - b.r), std::abs(a.b - b.b)}) <= delta;
 }
-bool OverlapsWithGap(const IslandRect&a,const IslandRect&b,double gap=4){
-    return a.l<b.r+gap&&a.r>b.l-gap&&a.t<b.b&&a.b>b.t;
+bool OverlapsWithGap(const IslandRect& a, const IslandRect& b, double gap = 4) {
+    return a.l < b.r + gap && a.r > b.l - gap && a.t < b.b && a.b > b.t;
 }
-double SharedIslandRadius(const IslandRect& center,const IslandRect& tray,int roundness=90){
-    const double ch=center.Valid()?center.Height():44,th=tray.Valid()?tray.Height():44;
-    const double cw=center.Valid()?center.Width():80,tw=tray.Valid()?tray.Width():80;
-    const double factor=std::clamp(roundness,25,100)/200.;
-    return std::max(1.,std::min({40.,ch*factor,th*factor,cw/2.,tw/2.}));
+double SharedIslandRadius(const IslandRect& center,
+                          const IslandRect& tray,
+                          int roundness = 90) {
+    const double ch = center.Valid() ? center.Height() : 44,
+                 th = tray.Valid() ? tray.Height() : 44;
+    const double cw = center.Valid() ? center.Width() : 80,
+                 tw = tray.Valid() ? tray.Width() : 80;
+    const double factor = std::clamp(roundness, 25, 100) / 200.;
+    return std::max(
+        1., std::min({40., ch * factor, th * factor, cw / 2., tw / 2.}));
 }
-int DesiredTrayExtra(const IslandRect& center,const IslandRect& tray,double appliedExtra,
-                     const IslandRect& widget,int cap,double rootWidth){
-    if(!center.Valid()||!tray.Valid()||!widget.Valid()||!std::isfinite(appliedExtra)||cap<=0)return 0;
+int DesiredTrayExtra(const IslandRect& center,
+                     const IslandRect& tray,
+                     double appliedExtra,
+                     const IslandRect& widget,
+                     int cap,
+                     double rootWidth) {
+    if (!center.Valid() || !tray.Valid() || !widget.Valid() ||
+        !std::isfinite(appliedExtra) || cap <= 0)
+        return 0;
     // Existing margin/padding compensation keeps the native first glyph
     // unchanged. Remove the actually-applied extension from the measured
     // backing position before measuring the next extension (no feedback).
-    const double baseLeft=tray.l+std::clamp(appliedExtra,0.,200.);
-    if(widget.l<0||widget.r>rootWidth+2||widget.r<baseLeft-32||widget.r>baseLeft+12||widget.l>=baseLeft-4)return 0;
-    if(widget.Height()<tray.Height()*.5||widget.Height()>tray.Height()*1.5)return 0;
-    const int needed=(int)std::ceil(baseLeft-widget.l+4.);
-    const int available=(int)std::floor(baseLeft-center.r-8.);
+    const double baseLeft = tray.l + std::clamp(appliedExtra, 0., 200.);
+    if (widget.l < 0 || widget.r > rootWidth + 2 || widget.r < baseLeft - 32 ||
+        widget.r > baseLeft + 12 || widget.l >= baseLeft - 4)
+        return 0;
+    if (widget.Height() < tray.Height() * .5 ||
+        widget.Height() > tray.Height() * 1.5)
+        return 0;
+    const int needed = (int)std::ceil(baseLeft - widget.l + 4.);
+    const int available = (int)std::floor(baseLeft - center.r - 8.);
     // Never pretend to cover a widget partially or swallow the app island.
-    if(needed<=0||needed>std::clamp(cap,0,200)||needed>available)return 0;
+    if (needed <= 0 || needed > std::clamp(cap, 0, 200) || needed > available)
+        return 0;
     return needed;
 }
-struct OptionalBounds{IslandRect rect;bool nativeAugmented=false;};
-std::vector<IslandRect> SeparateOptionalGroups(std::vector<OptionalBounds> candidates,
-        const IslandRect& center,const IslandRect& tray,double rootWidth,double rootHeight){
+struct OptionalBounds {
+    IslandRect rect;
+    bool nativeAugmented = false;
+};
+std::vector<IslandRect> SeparateOptionalGroups(
+    std::vector<OptionalBounds> candidates,
+    const IslandRect& center,
+    const IslandRect& tray,
+    double rootWidth,
+    double rootHeight) {
     std::vector<IslandRect> out;
-    if(!center.Valid()||rootWidth<200||rootHeight<12)return out;
-    for(auto& candidate:candidates){
-        auto r=candidate.rect;
-        if(!r.Valid()||r.Width()<8||r.Height()<8||r.l<-1||r.r>rootWidth+1||r.t<-1||r.b>rootHeight+1)continue;
+    if (!center.Valid() || rootWidth < 200 || rootHeight < 12)
+        return out;
+    for (auto& candidate : candidates) {
+        auto r = candidate.rect;
+        if (!r.Valid() || r.Width() < 8 || r.Height() < 8 || r.l < -1 ||
+            r.r > rootWidth + 1 || r.t < -1 || r.b > rootHeight + 1)
+            continue;
         // Only actual independently positioned native widgets/experience
         // groups qualify. A generic native button within the app strip, tray,
         // or another island never gets decorative backing.
-        if(OverlapsWithGap(r,center)|| (tray.Valid()&&OverlapsWithGap(r,tray)))continue;
-        if(!candidate.nativeAugmented&&r.r>center.l-4.)continue;
-        IslandRect expanded{std::max(2.,r.l-3.),std::max(1.,std::min(r.t,center.t)),
-                            std::min(rootWidth-2.,r.r+3.),std::min(rootHeight-2.,std::max(r.b,center.b))};
-        if(!expanded.Valid()||OverlapsWithGap(expanded,center,2.)||(tray.Valid()&&OverlapsWithGap(expanded,tray,2.))){
-            expanded={std::max(1.,r.l),std::max(1.,r.t),std::min(rootWidth-1.,r.r),std::min(rootHeight-1.,r.b)};
-            if(!expanded.Valid()||OverlapsWithGap(expanded,center,1.)||(tray.Valid()&&OverlapsWithGap(expanded,tray,1.)))continue;
+        if (OverlapsWithGap(r, center) ||
+            (tray.Valid() && OverlapsWithGap(r, tray)))
+            continue;
+        if (!candidate.nativeAugmented && r.r > center.l - 4.)
+            continue;
+        IslandRect expanded{std::max(2., r.l - 3.),
+                            std::max(1., std::min(r.t, center.t)),
+                            std::min(rootWidth - 2., r.r + 3.),
+                            std::min(rootHeight - 2., std::max(r.b, center.b))};
+        if (!expanded.Valid() || OverlapsWithGap(expanded, center, 2.) ||
+            (tray.Valid() && OverlapsWithGap(expanded, tray, 2.))) {
+            expanded = {std::max(1., r.l), std::max(1., r.t),
+                        std::min(rootWidth - 1., r.r),
+                        std::min(rootHeight - 1., r.b)};
+            if (!expanded.Valid() || OverlapsWithGap(expanded, center, 1.) ||
+                (tray.Valid() && OverlapsWithGap(expanded, tray, 1.)))
+                continue;
         }
         out.push_back(expanded);
     }
-    std::sort(out.begin(),out.end(),[](auto a,auto b){return a.l<b.l;});
+    std::sort(out.begin(), out.end(), [](auto a, auto b) { return a.l < b.l; });
     std::vector<IslandRect> merged;
-    for(auto r:out){
-        if(!merged.empty()&&r.l<=merged.back().r+4.){
-            auto combined=IslandRect{std::min(merged.back().l,r.l),std::min(merged.back().t,r.t),
-                std::max(merged.back().r,r.r),std::max(merged.back().b,r.b)};
-            if(!OverlapsWithGap(combined,center,1.)&&(!tray.Valid()||!OverlapsWithGap(combined,tray,1.)))merged.back()=combined;
-            else if(!OverlapsWithGap(r,merged.back(),0.))merged.push_back(r);
-        }else merged.push_back(r);
+    for (auto r : out) {
+        if (!merged.empty() && r.l <= merged.back().r + 4.) {
+            auto combined = IslandRect{
+                std::min(merged.back().l, r.l), std::min(merged.back().t, r.t),
+                std::max(merged.back().r, r.r), std::max(merged.back().b, r.b)};
+            if (!OverlapsWithGap(combined, center, 1.) &&
+                (!tray.Valid() || !OverlapsWithGap(combined, tray, 1.)))
+                merged.back() = combined;
+            else if (!OverlapsWithGap(r, merged.back(), 0.))
+                merged.push_back(r);
+        } else
+            merged.push_back(r);
     }
     return merged;
 }
@@ -8381,225 +8572,415 @@ std::vector<IslandRect> SeparateOptionalGroups(std::vector<OptionalBounds> candi
 // awareness context; no XAML calls are made inside this scoped Win32 helper.
 struct PhysicalDpiScope {
     DPI_AWARENESS_CONTEXT previous{};
-    PhysicalDpiScope(){previous=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);}
-    ~PhysicalDpiScope(){if(previous)SetThreadDpiAwarenessContext(previous);}
-    PhysicalDpiScope(const PhysicalDpiScope&)=delete;
-    PhysicalDpiScope& operator=(const PhysicalDpiScope&)=delete;
+    PhysicalDpiScope() {
+        previous = SetThreadDpiAwarenessContext(
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+    ~PhysicalDpiScope() {
+        if (previous)
+            SetThreadDpiAwarenessContext(previous);
+    }
+    PhysicalDpiScope(const PhysicalDpiScope&) = delete;
+    PhysicalDpiScope& operator=(const PhysicalDpiScope&) = delete;
 };
-bool PhysicalRect(HWND h,RECT& rect){PhysicalDpiScope scope;return GetWindowRect(h,&rect)!=0;}
-bool PhysicalMonitorInfo(HMONITOR monitor,MONITORINFO& info){PhysicalDpiScope scope;return GetMonitorInfoW(monitor,&info)!=0;}
-bool ExactBatteryClass(HWND h){
-    WCHAR name[96]{};return GetClassNameW(h,name,ARRAYSIZE(name))&&!wcscmp(name,L"WirelessBatteryWidget");
+bool PhysicalRect(HWND h, RECT& rect) {
+    PhysicalDpiScope scope;
+    return GetWindowRect(h, &rect) != 0;
 }
-bool KnownBatteryProcess(HWND h){
-    DWORD pid=0;GetWindowThreadProcessId(h,&pid);if(!pid)return false;
-    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!process)return false;
-    WCHAR path[1024]{};DWORD n=ARRAYSIZE(path);
-    bool ok=QueryFullProcessImageNameW(process,0,path,&n)!=0;CloseHandle(process);
-    const WCHAR* name=wcsrchr(path,L'\\');name=name?name+1:path;
-    const bool match=ok&&!_wcsicmp(name,L"BatteryHub.exe");
-    SecureZeroMemory(path,sizeof(path));return match;
+bool PhysicalMonitorInfo(HMONITOR monitor, MONITORINFO& info) {
+    PhysicalDpiScope scope;
+    return GetMonitorInfoW(monitor, &info) != 0;
 }
-struct WidgetGeometry{HWND hwnd{};IslandRect rect;};
-std::optional<WidgetGeometry> FindBatteryWidget(HWND bar,double scale,double rootWidth,double rootHeight){
-    if(!bar||scale<=0||!TaskbarClass(bar))return std::nullopt;
-    PhysicalDpiScope scope;RECT barRect{};
-    if(!GetWindowRect(bar,&barRect)||barRect.right-barRect.left<200||barRect.bottom-barRect.top<12)return std::nullopt;
-    struct Search{HWND bar;RECT barRect;double scale,width,height;std::vector<WidgetGeometry> matches;};
-    Search ctx{bar,barRect,scale,rootWidth,rootHeight,{}};
-    auto inspect=[](HWND h,LPARAM param)->BOOL{
-        auto& c=*reinterpret_cast<Search*>(param);
-        if(!ExactBatteryClass(h)||!IsWindowVisible(h)||!KnownBatteryProcess(h))return TRUE;
+bool ExactBatteryClass(HWND h) {
+    WCHAR name[96]{};
+    return GetClassNameW(h, name, ARRAYSIZE(name)) &&
+           !wcscmp(name, L"WirelessBatteryWidget");
+}
+bool KnownBatteryProcess(HWND h) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (!pid)
+        return false;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+        return false;
+    WCHAR path[1024]{};
+    DWORD n = ARRAYSIZE(path);
+    bool ok = QueryFullProcessImageNameW(process, 0, path, &n) != 0;
+    CloseHandle(process);
+    const WCHAR* name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    const bool match = ok && !_wcsicmp(name, L"BatteryHub.exe");
+    SecureZeroMemory(path, sizeof(path));
+    return match;
+}
+struct WidgetGeometry {
+    HWND hwnd{};
+    IslandRect rect;
+};
+std::optional<WidgetGeometry> FindBatteryWidget(HWND bar,
+                                                double scale,
+                                                double rootWidth,
+                                                double rootHeight) {
+    if (!bar || scale <= 0 || !TaskbarClass(bar))
+        return std::nullopt;
+    PhysicalDpiScope scope;
+    RECT barRect{};
+    if (!GetWindowRect(bar, &barRect) || barRect.right - barRect.left < 200 ||
+        barRect.bottom - barRect.top < 12)
+        return std::nullopt;
+    struct Search {
+        HWND bar;
+        RECT barRect;
+        double scale, width, height;
+        std::vector<WidgetGeometry> matches;
+    };
+    Search ctx{bar, barRect, scale, rootWidth, rootHeight, {}};
+    auto inspect = [](HWND h, LPARAM param) -> BOOL {
+        auto& c = *reinterpret_cast<Search*>(param);
+        if (!ExactBatteryClass(h) || !IsWindowVisible(h) ||
+            !KnownBatteryProcess(h))
+            return TRUE;
         // BatteryHub embeds the real control as a native descendant of
         // Shell_TrayWnd. Other or unrelated windows are not guessed.
-        if(!IsChild(c.bar,h))return TRUE;
-        RECT r{};if(!GetWindowRect(h,&r))return TRUE;
-        IslandRect dip{(r.left-c.barRect.left)/c.scale,(r.top-c.barRect.top)/c.scale,
-                       (r.right-c.barRect.left)/c.scale,(r.bottom-c.barRect.top)/c.scale};
-        if(!dip.Valid()||dip.Width()<20||dip.Width()>220||dip.Height()<c.height*.5||dip.Height()>c.height*1.2||
-           dip.l<0||dip.r>c.width+2||dip.t<-2||dip.b>c.height+2)return TRUE;
-        c.matches.push_back({h,dip});return TRUE;
+        if (!IsChild(c.bar, h))
+            return TRUE;
+        RECT r{};
+        if (!GetWindowRect(h, &r))
+            return TRUE;
+        IslandRect dip{(r.left - c.barRect.left) / c.scale,
+                       (r.top - c.barRect.top) / c.scale,
+                       (r.right - c.barRect.left) / c.scale,
+                       (r.bottom - c.barRect.top) / c.scale};
+        if (!dip.Valid() || dip.Width() < 20 || dip.Width() > 220 ||
+            dip.Height() < c.height * .5 || dip.Height() > c.height * 1.2 ||
+            dip.l < 0 || dip.r > c.width + 2 || dip.t < -2 ||
+            dip.b > c.height + 2)
+            return TRUE;
+        c.matches.push_back({h, dip});
+        return TRUE;
     };
-    EnumChildWindows(bar,inspect,reinterpret_cast<LPARAM>(&ctx));
-    if(ctx.matches.size()!=1)return std::nullopt;
+    EnumChildWindows(bar, inspect, reinterpret_cast<LPARAM>(&ctx));
+    if (ctx.matches.size() != 1)
+        return std::nullopt;
     return ctx.matches.front();
 }
 
-bool VisibleTopLevel(HWND h){
-    if(!h||!IsWindow(h)||!IsWindowVisible(h)||IsIconic(h)||GetAncestor(h,GA_ROOT)!=h)return false;
-    DWORD cloaked=0;
-    return !(SUCCEEDED(DwmGetWindowAttribute(h,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked);
+bool VisibleTopLevel(HWND h) {
+    if (!h || !IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) ||
+        GetAncestor(h, GA_ROOT) != h)
+        return false;
+    DWORD cloaked = 0;
+    return !(SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked,
+                                             sizeof(cloaked))) &&
+             cloaked);
 }
 // Only an executable basename is used to recognize a known shell host. No
 // titles, accessibility text, images, or process command lines are read.
 bool ShellProcess(HWND hwnd) {
-    DWORD pid=0;GetWindowThreadProcessId(hwnd,&pid);
-    HANDLE handle=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-    if(!handle)return false;
-    WCHAR path[1024]{};DWORD size=ARRAYSIZE(path);
-    BOOL ok=QueryFullProcessImageNameW(handle,0,path,&size);CloseHandle(handle);
-    if(!ok)return false;
-    const WCHAR* base=wcsrchr(path,L'\\');base=base?base+1:path;
-    bool shell=!_wcsicmp(base,L"StartMenuExperienceHost.exe")||!_wcsicmp(base,L"SearchHost.exe")||
-           !_wcsicmp(base,L"SearchApp.exe")||!_wcsicmp(base,L"ShellExperienceHost.exe")||
-           !_wcsicmp(base,L"ShellHost.exe")||!_wcsicmp(base,L"TextInputHost.exe");
-    SecureZeroMemory(path,sizeof(path));return shell;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!handle)
+        return false;
+    WCHAR path[1024]{};
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(handle, 0, path, &size);
+    CloseHandle(handle);
+    if (!ok)
+        return false;
+    const WCHAR* base = wcsrchr(path, L'\\');
+    base = base ? base + 1 : path;
+    bool shell = !_wcsicmp(base, L"StartMenuExperienceHost.exe") ||
+                 !_wcsicmp(base, L"SearchHost.exe") ||
+                 !_wcsicmp(base, L"SearchApp.exe") ||
+                 !_wcsicmp(base, L"ShellExperienceHost.exe") ||
+                 !_wcsicmp(base, L"ShellHost.exe") ||
+                 !_wcsicmp(base, L"TextInputHost.exe");
+    SecureZeroMemory(path, sizeof(path));
+    return shell;
 }
-bool ShellPopup(HWND hwnd){
-    WCHAR c[128]{};if(!GetClassNameW(hwnd,c,ARRAYSIZE(c)))return true;
-    static constexpr PCWSTR popups[]={L"Shell_TrayWnd",L"Shell_SecondaryTrayWnd",
-       L"ForegroundStaging",L"TaskListThumbnailWnd",L"TopLevelWindowForOverflowXamlIsland",L"Shell_LightDismissOverlay",
-       L"Shell_InputSwitchTopLevelWindow",L"Xaml_WindowedPopupClass",L"Windows.Internal.Shell.TabProxyWindow",
-       L"Shell_SystemDialog",L"XamlExplorerHostIslandWindow",L"MultitaskingViewFrame",L"ApplicationManagerDesktopShellWindow"};
-    for(auto cls:popups)if(!wcscmp(c,cls))return true;
-    DWORD pid=0;GetWindowThreadProcessId(hwnd,&pid);
-    return (pid==GetCurrentProcessId()&&wcscmp(c,L"CabinetWClass")&&wcscmp(c,L"ExploreWClass"))||ShellProcess(hwnd);
+bool ShellPopup(HWND hwnd) {
+    WCHAR c[128]{};
+    if (!GetClassNameW(hwnd, c, ARRAYSIZE(c)))
+        return true;
+    static constexpr PCWSTR popups[] = {
+        L"Shell_TrayWnd",
+        L"Shell_SecondaryTrayWnd",
+        L"ForegroundStaging",
+        L"TaskListThumbnailWnd",
+        L"TopLevelWindowForOverflowXamlIsland",
+        L"Shell_LightDismissOverlay",
+        L"Shell_InputSwitchTopLevelWindow",
+        L"Xaml_WindowedPopupClass",
+        L"Windows.Internal.Shell.TabProxyWindow",
+        L"Shell_SystemDialog",
+        L"XamlExplorerHostIslandWindow",
+        L"MultitaskingViewFrame",
+        L"ApplicationManagerDesktopShellWindow"};
+    for (auto cls : popups)
+        if (!wcscmp(c, cls))
+            return true;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    return (pid == GetCurrentProcessId() && wcscmp(c, L"CabinetWClass") &&
+            wcscmp(c, L"ExploreWClass")) ||
+           ShellProcess(hwnd);
 }
 // Desktop describes focus, not the visibility of applications on every monitor.
-bool DesktopShell(HWND h){
-    if(!h)return false;
-    const HWND shell=GetShellWindow();
-    if(shell&&h==shell)return true;
-    DWORD shellPid=0,pid=0;if(!shell)return false;GetWindowThreadProcessId(shell,&shellPid);GetWindowThreadProcessId(h,&pid);
+bool DesktopShell(HWND h) {
+    if (!h)
+        return false;
+    const HWND shell = GetShellWindow();
+    if (shell && h == shell)
+        return true;
+    DWORD shellPid = 0, pid = 0;
+    if (!shell)
+        return false;
+    GetWindowThreadProcessId(shell, &shellPid);
+    GetWindowThreadProcessId(h, &pid);
     WCHAR cls[64]{};
-    return shellPid&&pid==shellPid&&GetClassNameW(h,cls,ARRAYSIZE(cls))&&(!wcscmp(cls,L"Progman")||!wcscmp(cls,L"WorkerW"));
+    return shellPid && pid == shellPid &&
+           GetClassNameW(h, cls, ARRAYSIZE(cls)) &&
+           (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW"));
 }
 enum class ForegroundKind { Desktop, Popup, Other, Maximized, Fullscreen };
 // The taskbar itself can receive focus after the last maximized window is
 // minimized. This is not an open Start/Search or other popup: the visible
 // application set must be reevaluated, including on other monitors.
-bool TaskbarOrStagingClass(PCWSTR cls){
-    return cls&&(!wcscmp(cls,L"Shell_TrayWnd")||!wcscmp(cls,L"Shell_SecondaryTrayWnd")||
-                 !wcscmp(cls,L"ForegroundStaging"));
+bool TaskbarOrStagingClass(PCWSTR cls) {
+    return cls && (!wcscmp(cls, L"Shell_TrayWnd") ||
+                   !wcscmp(cls, L"Shell_SecondaryTrayWnd") ||
+                   !wcscmp(cls, L"ForegroundStaging"));
 }
-ForegroundKind ClassifyShellFocus(bool valid,bool desktop,bool taskbarOrStaging,bool popup){
-    if(desktop)return ForegroundKind::Desktop;
-    if(!valid||taskbarOrStaging)return ForegroundKind::Other;
-    return popup?ForegroundKind::Popup:ForegroundKind::Other;
+ForegroundKind ClassifyShellFocus(bool valid,
+                                  bool desktop,
+                                  bool taskbarOrStaging,
+                                  bool popup) {
+    if (desktop)
+        return ForegroundKind::Desktop;
+    if (!valid || taskbarOrStaging)
+        return ForegroundKind::Other;
+    return popup ? ForegroundKind::Popup : ForegroundKind::Other;
 }
-struct Foreground { HWND hwnd{}; HMONITOR monitor{}; ForegroundKind kind=ForegroundKind::Popup; };
+struct Foreground {
+    HWND hwnd{};
+    HMONITOR monitor{};
+    ForegroundKind kind = ForegroundKind::Popup;
+};
 enum class Coverage { Other, WorkArea, Fullscreen };
-Coverage CoverageFromRects(const RECT& r,const MONITORINFO& mi,bool zoomed){
+Coverage CoverageFromRects(const RECT& r, const MONITORINFO& mi, bool zoomed) {
     // When auto-hide reserves only 0..8 physical pixels, a monitor-filling
     // maximized window cannot reliably be distinguished from fullscreen.
     // Suppress our backing and RGB reads on that monitor rather than guessing.
-    const bool monitorFilled=r.left<=mi.rcMonitor.left+2&&r.top<=mi.rcMonitor.top+2&&
-        r.right>=mi.rcMonitor.right-2&&r.bottom>=mi.rcMonitor.bottom-2;
-    const LONG reserve=std::max<LONG>(0,mi.rcMonitor.bottom-mi.rcWork.bottom);
-    if(monitorFilled&&(reserve<=8||r.bottom>mi.rcWork.bottom+8))return Coverage::Fullscreen;
-    const bool work=r.left<=mi.rcWork.left+8&&r.top<=mi.rcWork.top+8&&
-        r.right>=mi.rcWork.right-8&&r.bottom>=mi.rcWork.bottom-8;
-    return (zoomed||work)?Coverage::WorkArea:Coverage::Other;
+    const bool monitorFilled = r.left <= mi.rcMonitor.left + 2 &&
+                               r.top <= mi.rcMonitor.top + 2 &&
+                               r.right >= mi.rcMonitor.right - 2 &&
+                               r.bottom >= mi.rcMonitor.bottom - 2;
+    const LONG reserve =
+        std::max<LONG>(0, mi.rcMonitor.bottom - mi.rcWork.bottom);
+    if (monitorFilled && (reserve <= 8 || r.bottom > mi.rcWork.bottom + 8))
+        return Coverage::Fullscreen;
+    const bool work =
+        r.left <= mi.rcWork.left + 8 && r.top <= mi.rcWork.top + 8 &&
+        r.right >= mi.rcWork.right - 8 && r.bottom >= mi.rcWork.bottom - 8;
+    return (zoomed || work) ? Coverage::WorkArea : Coverage::Other;
 }
-Coverage ClassifyCoverage(HWND h,HMONITOR monitor){
+Coverage ClassifyCoverage(HWND h, HMONITOR monitor) {
     PhysicalDpiScope dpiScope;
-    MONITORINFO mi{sizeof(mi)};RECT r{};
-    if(!monitor||!VisibleTopLevel(h)||!GetMonitorInfoW(monitor,&mi)||!FrameBounds(h,r))return Coverage::Other;
-    return CoverageFromRects(r,mi,IsZoomed(h));
+    MONITORINFO mi{sizeof(mi)};
+    RECT r{};
+    if (!monitor || !VisibleTopLevel(h) || !GetMonitorInfoW(monitor, &mi) ||
+        !FrameBounds(h, r))
+        return Coverage::Other;
+    return CoverageFromRects(r, mi, IsZoomed(h));
 }
-Foreground ReadForeground(){
+Foreground ReadForeground() {
     PhysicalDpiScope dpiScope;
-    Foreground f{};f.hwnd=GetAncestor(GetForegroundWindow(),GA_ROOT);
+    Foreground f{};
+    f.hwnd = GetAncestor(GetForegroundWindow(), GA_ROOT);
     WCHAR c[128]{};
-    const bool valid=f.hwnd&&VisibleTopLevel(f.hwnd)&&GetClassNameW(f.hwnd,c,ARRAYSIZE(c));
-    const bool desktop=f.hwnd&&DesktopShell(f.hwnd);
-    const bool taskbarOrStaging=valid&&TaskbarOrStagingClass(c);
-    const bool popup=valid&&!desktop&&!taskbarOrStaging&&ShellPopup(f.hwnd);
-    f.kind=ClassifyShellFocus(valid,desktop,taskbarOrStaging,popup);
-    if(!valid||desktop||taskbarOrStaging||popup)return f;
-    f.monitor=MonitorFromWindow(f.hwnd,MONITOR_DEFAULTTONULL);
-    switch(ClassifyCoverage(f.hwnd,f.monitor)){
-        case Coverage::WorkArea:f.kind=ForegroundKind::Maximized;break;
-        case Coverage::Fullscreen:f.kind=ForegroundKind::Fullscreen;break;
-        default:break;
+    const bool valid = f.hwnd && VisibleTopLevel(f.hwnd) &&
+                       GetClassNameW(f.hwnd, c, ARRAYSIZE(c));
+    const bool desktop = f.hwnd && DesktopShell(f.hwnd);
+    const bool taskbarOrStaging = valid && TaskbarOrStagingClass(c);
+    const bool popup =
+        valid && !desktop && !taskbarOrStaging && ShellPopup(f.hwnd);
+    f.kind = ClassifyShellFocus(valid, desktop, taskbarOrStaging, popup);
+    if (!valid || desktop || taskbarOrStaging || popup)
+        return f;
+    f.monitor = MonitorFromWindow(f.hwnd, MONITOR_DEFAULTTONULL);
+    switch (ClassifyCoverage(f.hwnd, f.monitor)) {
+        case Coverage::WorkArea:
+            f.kind = ForegroundKind::Maximized;
+            break;
+        case Coverage::Fullscreen:
+            f.kind = ForegroundKind::Fullscreen;
+            break;
+        default:
+            break;
     }
     return f;
 }
-struct Candidate {HWND hwnd{};DWORD pid{};HMONITOR monitor{};bool foreground=false;};
+struct Candidate {
+    HWND hwnd{};
+    DWORD pid{};
+    HMONITOR monitor{};
+    bool foreground = false;
+};
 enum class GapMode { Freeze, Adaptive, Desktop, Suppressed, Neutral };
-GapMode MonitorGapMode(ForegroundKind focus,bool hasMaximized,bool fullscreenOrAmbiguous,bool adaptive,bool selectionAmbiguous=false){
-    if(focus==ForegroundKind::Popup)return GapMode::Freeze;
-    if(fullscreenOrAmbiguous)return GapMode::Suppressed;
-    if(selectionAmbiguous)return adaptive?GapMode::Neutral:GapMode::Suppressed;
-    if(hasMaximized)return adaptive?GapMode::Adaptive:GapMode::Suppressed;
+GapMode MonitorGapMode(ForegroundKind focus,
+                       bool hasMaximized,
+                       bool fullscreenOrAmbiguous,
+                       bool adaptive,
+                       bool selectionAmbiguous = false) {
+    if (focus == ForegroundKind::Popup)
+        return GapMode::Freeze;
+    if (fullscreenOrAmbiguous)
+        return GapMode::Suppressed;
+    if (selectionAmbiguous)
+        return adaptive ? GapMode::Neutral : GapMode::Suppressed;
+    if (hasMaximized)
+        return adaptive ? GapMode::Adaptive : GapMode::Suppressed;
     return GapMode::Desktop;
 }
 // Bounded native top-level Z order; no SendMessage, window text, UI contents,
 // activation, or rearrangement. A small front window is simply skipped.
-std::vector<HWND> ZOrderedWindows(){
-    std::vector<HWND> out;out.reserve(128);std::unordered_set<HWND> seen;
-    for(HWND h=GetTopWindow(nullptr);h&&out.size()<2048&&seen.insert(h).second;h=GetWindow(h,GW_HWNDNEXT))out.push_back(h);
+std::vector<HWND> ZOrderedWindows() {
+    std::vector<HWND> out;
+    out.reserve(128);
+    std::unordered_set<HWND> seen;
+    for (HWND h = GetTopWindow(nullptr);
+         h && out.size() < 2048 && seen.insert(h).second;
+         h = GetWindow(h, GW_HWNDNEXT))
+        out.push_back(h);
     return out;
 }
 // Pure selection rule is shared by fixture and live path. A full-screen
 // surface above a maximized application suppresses the custom backing.
-struct CandidateInfo {Candidate c;Coverage coverage=Coverage::Other;bool eligible=false;};
-std::unordered_map<HMONITOR,Candidate> SelectTopMaximized(
-        const std::vector<CandidateInfo>& ordered,const std::unordered_set<HMONITOR>& monitors,std::unordered_set<HMONITOR>* blocked=nullptr){
-    std::unordered_map<HMONITOR,Candidate> result;
-    std::unordered_set<HMONITOR> decided,foregroundMonitors;
-    for(const auto& info:ordered)
-        if(info.eligible&&info.c.foreground&&info.coverage!=Coverage::Other&&monitors.contains(info.c.monitor))
+struct CandidateInfo {
+    Candidate c;
+    Coverage coverage = Coverage::Other;
+    bool eligible = false;
+};
+std::unordered_map<HMONITOR, Candidate> SelectTopMaximized(
+    const std::vector<CandidateInfo>& ordered,
+    const std::unordered_set<HMONITOR>& monitors,
+    std::unordered_set<HMONITOR>* blocked = nullptr) {
+    std::unordered_map<HMONITOR, Candidate> result;
+    std::unordered_set<HMONITOR> decided, foregroundMonitors;
+    for (const auto& info : ordered)
+        if (info.eligible && info.c.foreground &&
+            info.coverage != Coverage::Other &&
+            monitors.contains(info.c.monitor))
             foregroundMonitors.insert(info.c.monitor);
-    for(const auto& info:ordered){
-        if(!info.eligible||!monitors.contains(info.c.monitor)||decided.contains(info.c.monitor)||info.coverage==Coverage::Other)continue;
+    for (const auto& info : ordered) {
+        if (!info.eligible || !monitors.contains(info.c.monitor) ||
+            decided.contains(info.c.monitor) ||
+            info.coverage == Coverage::Other)
+            continue;
         // The real focused maximized window wins over other work-area
         // windows during Z-order transitions. A fullscreen surface above
         // it still suppresses the backing; other monitors remain independent.
-        if(info.coverage==Coverage::WorkArea&&!info.c.foreground&&foregroundMonitors.contains(info.c.monitor))continue;
+        if (info.coverage == Coverage::WorkArea && !info.c.foreground &&
+            foregroundMonitors.contains(info.c.monitor))
+            continue;
         decided.insert(info.c.monitor);
-        if(info.coverage==Coverage::WorkArea)result.emplace(info.c.monitor,info.c);
-        else if(blocked)blocked->insert(info.c.monitor);
+        if (info.coverage == Coverage::WorkArea)
+            result.emplace(info.c.monitor, info.c);
+        else if (blocked)
+            blocked->insert(info.c.monitor);
     }
     return result;
 }
 // A missing/raced foreground must not fall through to another window's
 // cached color on the same monitor. Other monitors remain independent.
-void RejectAmbiguousMonitor(std::unordered_map<HMONITOR,Candidate>& result,HMONITOR mon,
-        const std::unordered_set<HMONITOR>& monitors,std::unordered_set<HMONITOR>* ambiguous){
-    if(!mon||!monitors.contains(mon))return;
-    result.erase(mon);if(ambiguous)ambiguous->insert(mon);
+void RejectAmbiguousMonitor(std::unordered_map<HMONITOR, Candidate>& result,
+                            HMONITOR mon,
+                            const std::unordered_set<HMONITOR>& monitors,
+                            std::unordered_set<HMONITOR>* ambiguous) {
+    if (!mon || !monitors.contains(mon))
+        return;
+    result.erase(mon);
+    if (ambiguous)
+        ambiguous->insert(mon);
 }
-std::unordered_map<HMONITOR,Candidate> SelectValidatedMaximized(
-        const Foreground& f,const std::vector<CandidateInfo>& ordered,const std::unordered_set<HMONITOR>& monitors,
-        std::unordered_set<HMONITOR>* blocked=nullptr,std::unordered_set<HMONITOR>* ambiguous=nullptr){
-    auto result=SelectTopMaximized(ordered,monitors,blocked);
-    if((f.kind==ForegroundKind::Maximized||f.kind==ForegroundKind::Fullscreen)&&monitors.contains(f.monitor)){
-        bool found=false;
-        for(const auto& info:ordered)if(info.eligible&&info.c.foreground&&info.c.hwnd==f.hwnd&&
-            info.c.monitor==f.monitor&&info.coverage!=Coverage::Other){found=true;break;}
-        if(!found){
-            RejectAmbiguousMonitor(result,f.monitor,monitors,ambiguous);
-            if(f.kind==ForegroundKind::Fullscreen&&blocked)blocked->insert(f.monitor);
+std::unordered_map<HMONITOR, Candidate> SelectValidatedMaximized(
+    const Foreground& f,
+    const std::vector<CandidateInfo>& ordered,
+    const std::unordered_set<HMONITOR>& monitors,
+    std::unordered_set<HMONITOR>* blocked = nullptr,
+    std::unordered_set<HMONITOR>* ambiguous = nullptr) {
+    auto result = SelectTopMaximized(ordered, monitors, blocked);
+    if ((f.kind == ForegroundKind::Maximized ||
+         f.kind == ForegroundKind::Fullscreen) &&
+        monitors.contains(f.monitor)) {
+        bool found = false;
+        for (const auto& info : ordered)
+            if (info.eligible && info.c.foreground && info.c.hwnd == f.hwnd &&
+                info.c.monitor == f.monitor &&
+                info.coverage != Coverage::Other) {
+                found = true;
+                break;
+            }
+        if (!found) {
+            RejectAmbiguousMonitor(result, f.monitor, monitors, ambiguous);
+            if (f.kind == ForegroundKind::Fullscreen && blocked)
+                blocked->insert(f.monitor);
         }
     }
     return result;
 }
-std::unordered_map<HMONITOR,Candidate> FindMaximized(const Foreground& f,const std::unordered_set<HMONITOR>& monitors,
-        const std::atomic<bool>* cancel=nullptr,std::unordered_set<HMONITOR>* blocked=nullptr,
-        std::unordered_set<HMONITOR>* ambiguous=nullptr,bool* raced=nullptr){
-    if(blocked)blocked->clear();if(ambiguous)ambiguous->clear();if(raced)*raced=false;
-    if(f.kind==ForegroundKind::Popup)return {};
-    std::vector<CandidateInfo> list;list.reserve(16);
-    for(HWND h:ZOrderedWindows()){
-        if(cancel&&cancel->load(std::memory_order_relaxed))return {};
-        const auto mon=MonitorFromWindow(h,MONITOR_DEFAULTTONULL);
-        if(!monitors.contains(mon)||!VisibleTopLevel(h)||DesktopShell(h))continue;
-        const auto ex=GetWindowLongPtrW(h,GWL_EXSTYLE);
-        if(ex&(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE))continue;
-        auto cov=ClassifyCoverage(h,mon);
-        if(cov==Coverage::Other||ShellPopup(h))continue;
-        DWORD pid=0;GetWindowThreadProcessId(h,&pid);
-        if(!pid)continue;
-        list.push_back({{h,pid,mon,h==f.hwnd&&(f.kind==ForegroundKind::Maximized||f.kind==ForegroundKind::Fullscreen)},cov,true});
+std::unordered_map<HMONITOR, Candidate> FindMaximized(
+    const Foreground& f,
+    const std::unordered_set<HMONITOR>& monitors,
+    const std::atomic<bool>* cancel = nullptr,
+    std::unordered_set<HMONITOR>* blocked = nullptr,
+    std::unordered_set<HMONITOR>* ambiguous = nullptr,
+    bool* raced = nullptr) {
+    if (blocked)
+        blocked->clear();
+    if (ambiguous)
+        ambiguous->clear();
+    if (raced)
+        *raced = false;
+    if (f.kind == ForegroundKind::Popup)
+        return {};
+    std::vector<CandidateInfo> list;
+    list.reserve(16);
+    for (HWND h : ZOrderedWindows()) {
+        if (cancel && cancel->load(std::memory_order_relaxed))
+            return {};
+        const auto mon = MonitorFromWindow(h, MONITOR_DEFAULTTONULL);
+        if (!monitors.contains(mon) || !VisibleTopLevel(h) || DesktopShell(h))
+            continue;
+        const auto ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        if (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE))
+            continue;
+        auto cov = ClassifyCoverage(h, mon);
+        if (cov == Coverage::Other || ShellPopup(h))
+            continue;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        if (!pid)
+            continue;
+        list.push_back({{h, pid, mon,
+                         h == f.hwnd && (f.kind == ForegroundKind::Maximized ||
+                                         f.kind == ForegroundKind::Fullscreen)},
+                        cov,
+                        true});
     }
-    auto result=SelectValidatedMaximized(f,list,monitors,blocked,ambiguous);
-    const HWND after=GetAncestor(GetForegroundWindow(),GA_ROOT);
-    if(after!=f.hwnd){
-        if(raced)*raced=true;
-        RejectAmbiguousMonitor(result,f.monitor,monitors,ambiguous);
-        if(after&&!DesktopShell(after))
-            RejectAmbiguousMonitor(result,MonitorFromWindow(after,MONITOR_DEFAULTTONULL),monitors,ambiguous);
+    auto result =
+        SelectValidatedMaximized(f, list, monitors, blocked, ambiguous);
+    const HWND after = GetAncestor(GetForegroundWindow(), GA_ROOT);
+    if (after != f.hwnd) {
+        if (raced)
+            *raced = true;
+        RejectAmbiguousMonitor(result, f.monitor, monitors, ambiguous);
+        if (after && !DesktopShell(after))
+            RejectAmbiguousMonitor(
+                result, MonitorFromWindow(after, MONITOR_DEFAULTTONULL),
+                monitors, ambiguous);
     }
     return result;
 }
@@ -8607,167 +8988,268 @@ std::unordered_map<HMONITOR,Candidate> FindMaximized(const Foreground& f,const s
 // family or generic executable. Different windows in the same process may
 // show entirely different applications or themes. Never read app titles,
 // process paths or AppUserModelIDs for the palette cache.
-uint64_t ProcessBirth(DWORD pid){
-    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-    if(!process)return 0;
-    FILETIME create{},exit{},kernel{},user{};
-    const bool ok=GetProcessTimes(process,&create,&exit,&kernel,&user)!=0;
+uint64_t ProcessBirth(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+        return 0;
+    FILETIME create{}, exit{}, kernel{}, user{};
+    const bool ok =
+        GetProcessTimes(process, &create, &exit, &kernel, &user) != 0;
     CloseHandle(process);
-    return ok?((uint64_t(create.dwHighDateTime)<<32)|create.dwLowDateTime):0;
+    return ok ? ((uint64_t(create.dwHighDateTime) << 32) | create.dwLowDateTime)
+              : 0;
 }
-class WindowIdentityBook{
-    struct Record{DWORD pid{};uint64_t birth{},key{};ULONGLONG usedAt{};};
+class WindowIdentityBook {
+    struct Record {
+        DWORD pid{};
+        uint64_t birth{}, key{};
+        ULONGLONG usedAt{};
+    };
     std::mutex mutex_;
-    std::unordered_map<HWND,Record> records_;
-    uint64_t nextKey_=1;
-public:
-    uint64_t Resolve(HWND hwnd,DWORD pid,uint64_t birth,ULONGLONG now){
-        if(!hwnd||!pid||!birth)return 0;
+    std::unordered_map<HWND, Record> records_;
+    uint64_t nextKey_ = 1;
+
+   public:
+    uint64_t Resolve(HWND hwnd, DWORD pid, uint64_t birth, ULONGLONG now) {
+        if (!hwnd || !pid || !birth)
+            return 0;
         std::lock_guard lock(mutex_);
-        auto it=records_.find(hwnd);
-        if(it!=records_.end()){
-            if(it->second.pid==pid&&it->second.birth==birth){it->second.usedAt=now;return it->second.key;}
+        auto it = records_.find(hwnd);
+        if (it != records_.end()) {
+            if (it->second.pid == pid && it->second.birth == birth) {
+                it->second.usedAt = now;
+                return it->second.key;
+            }
             records_.erase(it);
         }
-        if(!nextKey_)return 0; // fail closed on theoretical sequence exhaustion
-        if(records_.size()>=128){
-            auto oldest=std::min_element(records_.begin(),records_.end(),[](const auto& a,const auto& b){return a.second.usedAt<b.second.usedAt;});
-            if(oldest!=records_.end())records_.erase(oldest);
+        if (!nextKey_)
+            return 0;  // fail closed on theoretical sequence exhaustion
+        if (records_.size() >= 128) {
+            auto oldest =
+                std::min_element(records_.begin(), records_.end(),
+                                 [](const auto& a, const auto& b) {
+                                     return a.second.usedAt < b.second.usedAt;
+                                 });
+            if (oldest != records_.end())
+                records_.erase(oldest);
         }
-        const uint64_t key=nextKey_++;
-        records_.emplace(hwnd,Record{pid,birth,key,now});return key;
+        const uint64_t key = nextKey_++;
+        records_.emplace(hwnd, Record{pid, birth, key, now});
+        return key;
     }
-    bool Matches(HWND hwnd,DWORD pid,uint64_t birth,uint64_t key){
-        std::lock_guard lock(mutex_);auto it=records_.find(hwnd);
-        return key&&it!=records_.end()&&it->second.pid==pid&&it->second.birth==birth&&it->second.key==key;
+    bool Matches(HWND hwnd, DWORD pid, uint64_t birth, uint64_t key) {
+        std::lock_guard lock(mutex_);
+        auto it = records_.find(hwnd);
+        return key && it != records_.end() && it->second.pid == pid &&
+               it->second.birth == birth && it->second.key == key;
     }
-    uint64_t Retire(HWND hwnd){
-        std::lock_guard lock(mutex_);auto it=records_.find(hwnd);
-        if(it==records_.end())return 0;
-        auto key=it->second.key;records_.erase(it);return key;
+    uint64_t Retire(HWND hwnd) {
+        std::lock_guard lock(mutex_);
+        auto it = records_.find(hwnd);
+        if (it == records_.end())
+            return 0;
+        auto key = it->second.key;
+        records_.erase(it);
+        return key;
     }
-    size_t Size(){std::lock_guard lock(mutex_);return records_.size();}
-    void Clear(){std::lock_guard lock(mutex_);records_.clear();}
+    size_t Size() {
+        std::lock_guard lock(mutex_);
+        return records_.size();
+    }
+    void Clear() {
+        std::lock_guard lock(mutex_);
+        records_.clear();
+    }
 };
 WindowIdentityBook windowIdentities;
-uint64_t WindowPaletteKey(HWND hwnd,DWORD pid,ULONGLONG now){
-    return windowIdentities.Resolve(hwnd,pid,ProcessBirth(pid),now);
+uint64_t WindowPaletteKey(HWND hwnd, DWORD pid, ULONGLONG now) {
+    return windowIdentities.Resolve(hwnd, pid, ProcessBirth(pid), now);
 }
 
 // A foreground/visibility generation invalidates a read even when the
 // same HWND regains focus before the UI's coalesced timer fires (A->B->A).
 // The gate serializes generation changes and completion publication.
-constexpr ULONGLONG kColorSettleMs=180;
+constexpr ULONGLONG kColorSettleMs = 180;
 std::mutex colorSelectionGate;
 std::atomic<uint64_t> colorSelectionEpoch{1};
-ULONGLONG colorSelectionAt=0; // guarded by colorSelectionGate
-struct ColorSelectionStamp{uint64_t epoch;ULONGLONG notBefore;};
-struct SelectionRetryBudget{
-    uint64_t epoch{};unsigned attempts{};
-    bool Request(uint64_t current,bool ambiguous){
-        if(epoch!=current){epoch=current;attempts=0;}
-        if(!ambiguous){attempts=0;return false;}
-        if(attempts>=3)return false;
-        ++attempts;return true;
+ULONGLONG colorSelectionAt = 0;  // guarded by colorSelectionGate
+struct ColorSelectionStamp {
+    uint64_t epoch;
+    ULONGLONG notBefore;
+};
+struct SelectionRetryBudget {
+    uint64_t epoch{};
+    unsigned attempts{};
+    bool Request(uint64_t current, bool ambiguous) {
+        if (epoch != current) {
+            epoch = current;
+            attempts = 0;
+        }
+        if (!ambiguous) {
+            attempts = 0;
+            return false;
+        }
+        if (attempts >= 3)
+            return false;
+        ++attempts;
+        return true;
     }
 };
-bool ColorEpochMatches(uint64_t expected){
-    return !expected||colorSelectionEpoch.load(std::memory_order_acquire)==expected;
+bool ColorEpochMatches(uint64_t expected) {
+    return !expected ||
+           colorSelectionEpoch.load(std::memory_order_acquire) == expected;
 }
-void NoteColorSelectionEvent(ULONGLONG now){
+void NoteColorSelectionEvent(ULONGLONG now) {
     std::lock_guard lock(colorSelectionGate);
-    colorSelectionAt=now;colorSelectionEpoch.fetch_add(1,std::memory_order_acq_rel);
+    colorSelectionAt = now;
+    colorSelectionEpoch.fetch_add(1, std::memory_order_acq_rel);
 }
-ColorSelectionStamp ReadColorSelectionStamp(ULONGLONG now){
+ColorSelectionStamp ReadColorSelectionStamp(ULONGLONG now) {
     std::lock_guard lock(colorSelectionGate);
     return {colorSelectionEpoch.load(std::memory_order_acquire),
-            std::max(now,colorSelectionAt+kColorSettleMs)};
+            std::max(now, colorSelectionAt + kColorSettleMs)};
 }
 
 // Constrain all points to the target's actual lower client background, not
 // the monitor or unrelated windows. Rectangles of windows above it make
 // occlusion conservative even if WindowFromPoint ignores a click-through
 // overlay. Nothing above the selected app is sampled.
-bool ClientBounds(HWND target,RECT& bounds){
-    RECT local{};if(!GetClientRect(target,&local))return false;
-    POINT tl{local.left,local.top},br{local.right,local.bottom};
-    if(!ClientToScreen(target,&tl)||!ClientToScreen(target,&br))return false;
-    bounds={tl.x,tl.y,br.x,br.y};return bounds.right>bounds.left&&bounds.bottom>bounds.top;
+bool ClientBounds(HWND target, RECT& bounds) {
+    RECT local{};
+    if (!GetClientRect(target, &local))
+        return false;
+    POINT tl{local.left, local.top}, br{local.right, local.bottom};
+    if (!ClientToScreen(target, &tl) || !ClientToScreen(target, &br))
+        return false;
+    bounds = {tl.x, tl.y, br.x, br.y};
+    return bounds.right > bounds.left && bounds.bottom > bounds.top;
 }
-bool BottomTaskbar(HWND taskbar,const MONITORINFO& mi){
-    RECT r{};return PhysicalRect(taskbar,r)&&std::abs(r.bottom-mi.rcMonitor.bottom)<=3&&
-        r.top>(mi.rcMonitor.top+mi.rcMonitor.bottom)/2&&(r.right-r.left)>(r.bottom-r.top);
+bool BottomTaskbar(HWND taskbar, const MONITORINFO& mi) {
+    RECT r{};
+    return PhysicalRect(taskbar, r) &&
+           std::abs(r.bottom - mi.rcMonitor.bottom) <= 3 &&
+           r.top > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2 &&
+           (r.right - r.left) > (r.bottom - r.top);
 }
 // Limit to the lower client region: at most 96 logical pixels or 1/8 of
 // the actual visible client height. If it is too shallow to distinguish a
 // normal 22-DIP status bar from background, safely leave the cached palette.
-LONG LowerRegionDepth(LONG visibleHeight,UINT dpi){
-    const LONG minDepth=MulDiv(64,dpi?dpi:96,96), maxDepth=MulDiv(96,dpi?dpi:96,96);
-    const LONG depth=std::min(maxDepth,visibleHeight/8);
-    return depth>=minDepth?depth:0;
+LONG LowerRegionDepth(LONG visibleHeight, UINT dpi) {
+    const LONG minDepth = MulDiv(64, dpi ? dpi : 96, 96),
+               maxDepth = MulDiv(96, dpi ? dpi : 96, 96);
+    const LONG depth = std::min(maxDepth, visibleHeight / 8);
+    return depth >= minDepth ? depth : 0;
 }
-bool LowerBand(HWND target,HWND taskbar,const MONITORINFO& mi,RECT& band){
-    RECT client{},frame{},tb{},intersect{};
-    if(!ClientBounds(target,client)||!FrameBounds(target,frame)||!GetWindowRect(taskbar,&tb))return false;
-    if(!BottomTaskbar(taskbar,mi))return false;
-    if(!IntersectRect(&intersect,&client,&frame)||!IntersectRect(&band,&intersect,&mi.rcWork))return false;
-    band.bottom=std::min(band.bottom,tb.top);
-    const UINT dpi=GetDpiForWindow(target);
-    const LONG depth=LowerRegionDepth(band.bottom-band.top,dpi);
-    if(!depth||band.right-band.left<400||band.bottom-band.top<depth+3)return false;
-    band.top=band.bottom-depth;
+bool LowerBand(HWND target, HWND taskbar, const MONITORINFO& mi, RECT& band) {
+    RECT client{}, frame{}, tb{}, intersect{};
+    if (!ClientBounds(target, client) || !FrameBounds(target, frame) ||
+        !GetWindowRect(taskbar, &tb))
+        return false;
+    if (!BottomTaskbar(taskbar, mi))
+        return false;
+    if (!IntersectRect(&intersect, &client, &frame) ||
+        !IntersectRect(&band, &intersect, &mi.rcWork))
+        return false;
+    band.bottom = std::min(band.bottom, tb.top);
+    const UINT dpi = GetDpiForWindow(target);
+    const LONG depth = LowerRegionDepth(band.bottom - band.top, dpi);
+    if (!depth || band.right - band.left < 400 ||
+        band.bottom - band.top < depth + 3)
+        return false;
+    band.top = band.bottom - depth;
     return true;
 }
-bool OccludingRects(HWND target,const RECT& band,std::vector<RECT>& occluders){
-    for(HWND h:ZOrderedWindows()){
-        if(h==target)return true;
-        if(!VisibleTopLevel(h))continue;
-        RECT r{},intersection{};
-        if(FrameBounds(h,r)&&IntersectRect(&intersection,&r,&band)){
+bool OccludingRects(HWND target,
+                    const RECT& band,
+                    std::vector<RECT>& occluders) {
+    for (HWND h : ZOrderedWindows()) {
+        if (h == target)
+            return true;
+        if (!VisibleTopLevel(h))
+            continue;
+        RECT r{}, intersection{};
+        if (FrameBounds(h, r) && IntersectRect(&intersection, &r, &band)) {
             occluders.push_back(intersection);
-            if(occluders.size()>=128)return false;
+            if (occluders.size() >= 128)
+                return false;
         }
     }
     return false;
 }
-bool CompletePalette(std::array<std::array<Rgb,9>,4>& points,const std::array<size_t,4>& counts,Palette& out,size_t minPoints=4,size_t minGroups=2){
-    std::array<bool,4> valid{};size_t groups=0;
-    for(size_t i=0;i<4;i++)if(counts[i]>=minPoints){out[i]=MedianAndTone(points[i],counts[i]);valid[i]=true;++groups;}
-    if(groups<minGroups)return false;
-    for(int i=0;i<4;i++)if(!valid[i]){
-        int left=i-1,right=i+1;
-        while(left>=0&&!valid[left])--left;
-        while(right<4&&!valid[right])++right;
-        if(left<0)out[i]=out[right];else if(right==4)out[i]=out[left];
-        else{
-            const auto a=out[left],b=out[right];double t=double(i-left)/double(right-left);
-            auto mix=[&](int x,int y){return(int)std::round(x+(y-x)*t);};
-            out[i]={mix(a.r,b.r),mix(a.g,b.g),mix(a.b,b.b)};
+bool CompletePalette(std::array<std::array<Rgb, 9>, 4>& points,
+                     const std::array<size_t, 4>& counts,
+                     Palette& out,
+                     size_t minPoints = 4,
+                     size_t minGroups = 2) {
+    std::array<bool, 4> valid{};
+    size_t groups = 0;
+    for (size_t i = 0; i < 4; i++)
+        if (counts[i] >= minPoints) {
+            out[i] = MedianAndTone(points[i], counts[i]);
+            valid[i] = true;
+            ++groups;
         }
-    }
+    if (groups < minGroups)
+        return false;
+    for (int i = 0; i < 4; i++)
+        if (!valid[i]) {
+            int left = i - 1, right = i + 1;
+            while (left >= 0 && !valid[left])
+                --left;
+            while (right < 4 && !valid[right])
+                ++right;
+            if (left < 0)
+                out[i] = out[right];
+            else if (right == 4)
+                out[i] = out[left];
+            else {
+                const auto a = out[left], b = out[right];
+                double t = double(i - left) / double(right - left);
+                auto mix = [&](int x, int y) {
+                    return (int)std::round(x + (y - x) * t);
+                };
+                out[i] = {mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
+            }
+        }
     return true;
 }
 // Microsoft GetWindowDisplayAffinity may fail for ordinary non-layered windows.
 // Never read a known protected window or a layered window with indeterminate
 // protection, and do not attempt an alternate capture API. Undisclosed DRM
 // cannot be identified reliably; wholly black/masked samples are rejected.
-bool ColorAffinityDecision(bool queried,DWORD affinity,bool composing,bool styleKnown,bool layered){
-    if(queried)return affinity==WDA_NONE&&composing;
-    return composing&&styleKnown&&!layered;
+bool ColorAffinityDecision(bool queried,
+                           DWORD affinity,
+                           bool composing,
+                           bool styleKnown,
+                           bool layered) {
+    if (queried)
+        return affinity == WDA_NONE && composing;
+    return composing && styleKnown && !layered;
 }
-bool ColorReadAllowed(HWND target){
-    DWORD affinity=WDA_NONE;const bool queried=GetWindowDisplayAffinity(target,&affinity)!=FALSE;
-    if(queried&&affinity!=WDA_NONE)return false;
-    BOOL composing=FALSE;const bool dwm=SUCCEEDED(DwmIsCompositionEnabled(&composing))&&composing;
-    if(!dwm)return false;
-    SetLastError(ERROR_SUCCESS);const LONG_PTR ex=GetWindowLongPtrW(target,GWL_EXSTYLE);
-    const bool known=ex!=0||GetLastError()==ERROR_SUCCESS;
-    return ColorAffinityDecision(queried,affinity,dwm,known,(ex&WS_EX_LAYERED)!=0);
+bool ColorReadAllowed(HWND target) {
+    DWORD affinity = WDA_NONE;
+    const bool queried = GetWindowDisplayAffinity(target, &affinity) != FALSE;
+    if (queried && affinity != WDA_NONE)
+        return false;
+    BOOL composing = FALSE;
+    const bool dwm =
+        SUCCEEDED(DwmIsCompositionEnabled(&composing)) && composing;
+    if (!dwm)
+        return false;
+    SetLastError(ERROR_SUCCESS);
+    const LONG_PTR ex = GetWindowLongPtrW(target, GWL_EXSTYLE);
+    const bool known = ex != 0 || GetLastError() == ERROR_SUCCESS;
+    return ColorAffinityDecision(queried, affinity, dwm, known,
+                                 (ex & WS_EX_LAYERED) != 0);
 }
-bool HasNonBlackSamples(const std::array<std::array<Rgb,9>,4>& points,const std::array<size_t,4>& counts){
-    for(size_t i=0;i<4;i++)for(size_t j=0;j<std::min(counts[i],points[i].size());j++){
-        const auto c=points[i][j];if(c.r||c.g||c.b)return true;
-    }
+bool HasNonBlackSamples(const std::array<std::array<Rgb, 9>, 4>& points,
+                        const std::array<size_t, 4>& counts) {
+    for (size_t i = 0; i < 4; i++)
+        for (size_t j = 0; j < std::min(counts[i], points[i].size()); j++) {
+            const auto c = points[i][j];
+            if (c.r || c.g || c.b)
+                return true;
+        }
     return false;
 }
 // Four horizontal anchors and three named sparse rows; keep missing points
@@ -8775,990 +9257,1705 @@ bool HasNonBlackSamples(const std::array<std::array<Rgb,9>,4>& points,const std:
 // above the very bottom (where editor status bars, progress stripes and
 // saturated buttons live). The optional near-edge row can corroborate a
 // mixed region, but never act as the sole background evidence.
-using LowerRegionSamples=std::array<std::array<std::optional<Rgb>,4>,3>;
-constexpr std::array<int,4> kLowerAnchors={14,38,62,86};
-constexpr std::array<int,3> kLowerOffsets={82,42,13}; // percent of band depth above bottom
-constexpr std::array<int,3> kLowerWeights={4,3,1}; // near edge cannot outvote both body rows
-constexpr int kBodyTolerance=24;
-int RawColorDistance(Rgb a,Rgb b){return std::max({std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)});}
-Rgb PairMidpoint(Rgb a,Rgb b){return {(a.r+b.r)/2,(a.g+b.g)/2,(a.b+b.b)/2};}
-bool BodyRowsAgree(const LowerRegionSamples& samples){
-    size_t paired=0;
-    for(size_t c=0;c<4;c++)if(samples[0][c]&&samples[1][c]){
-        ++paired;if(RawColorDistance(*samples[0][c],*samples[1][c])>kBodyTolerance)return false;
-    }
-    return paired>=3;
+using LowerRegionSamples = std::array<std::array<std::optional<Rgb>, 4>, 3>;
+constexpr std::array<int, 4> kLowerAnchors = {14, 38, 62, 86};
+constexpr std::array<int, 3> kLowerOffsets = {
+    82, 42, 13};  // percent of band depth above bottom
+constexpr std::array<int, 3> kLowerWeights = {
+    4, 3, 1};  // near edge cannot outvote both body rows
+constexpr int kBodyTolerance = 24;
+int RawColorDistance(Rgb a, Rgb b) {
+    return std::max(
+        {std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
 }
-struct RawWeightedColor{Rgb color;int weight;size_t row,col;};
+Rgb PairMidpoint(Rgb a, Rgb b) {
+    return {(a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2};
+}
+bool BodyRowsAgree(const LowerRegionSamples& samples) {
+    size_t paired = 0;
+    for (size_t c = 0; c < 4; c++)
+        if (samples[0][c] && samples[1][c]) {
+            ++paired;
+            if (RawColorDistance(*samples[0][c], *samples[1][c]) >
+                kBodyTolerance)
+                return false;
+        }
+    return paired >= 3;
+}
+struct RawWeightedColor {
+    Rgb color;
+    int weight;
+    size_t row, col;
+};
 // Robust actual-sample medoid. No channel-wise mixing of unrelated hues;
 // equal support prefers the farther body row by insertion order.
-Rgb WeightedMedoid(const std::array<RawWeightedColor,12>& values,size_t n){
-    size_t best=0;int bestSupport=-1,bestCost=INT_MAX;
-    for(size_t i=0;i<n;i++){
-        int support=0,cost=0;
-        for(size_t j=0;j<n;j++){
-            int d=RawColorDistance(values[i].color,values[j].color);
-            if(d<=kBodyTolerance)support+=values[j].weight;
-            cost+=d*values[j].weight;
+Rgb WeightedMedoid(const std::array<RawWeightedColor, 12>& values, size_t n) {
+    size_t best = 0;
+    int bestSupport = -1, bestCost = INT_MAX;
+    for (size_t i = 0; i < n; i++) {
+        int support = 0, cost = 0;
+        for (size_t j = 0; j < n; j++) {
+            int d = RawColorDistance(values[i].color, values[j].color);
+            if (d <= kBodyTolerance)
+                support += values[j].weight;
+            cost += d * values[j].weight;
         }
-        if(support>bestSupport||(support==bestSupport&&cost<bestCost)){
-            best=i;bestSupport=support;bestCost=cost;
+        if (support > bestSupport ||
+            (support == bestSupport && cost < bestCost)) {
+            best = i;
+            bestSupport = support;
+            bestCost = cost;
         }
     }
     return values[best].color;
 }
-bool BuildLowerRegionPalette(const LowerRegionSamples& samples,Palette& out){
-    std::array<RawWeightedColor,12> pool{};size_t size=0,bodyCount=0,bodyColumns=0,upper=0,middle=0;
-    bool nonBlackBody=false;int totalWeight=0;
-    for(size_t c=0;c<4;c++)if(samples[0][c]||samples[1][c])++bodyColumns;
-    for(size_t row=0;row<3;row++)for(size_t col=0;col<4;col++)if(samples[row][col]){
-        const auto value=*samples[row][col];
-        if(row<2){++bodyCount;row==0?++upper:++middle;nonBlackBody|=value.r||value.g||value.b;}
-        pool[size++]={value,kLowerWeights[row],row,col};totalWeight+=kLowerWeights[row];
-    }
+bool BuildLowerRegionPalette(const LowerRegionSamples& samples, Palette& out) {
+    std::array<RawWeightedColor, 12> pool{};
+    size_t size = 0, bodyCount = 0, bodyColumns = 0, upper = 0, middle = 0;
+    bool nonBlackBody = false;
+    int totalWeight = 0;
+    for (size_t c = 0; c < 4; c++)
+        if (samples[0][c] || samples[1][c])
+            ++bodyColumns;
+    for (size_t row = 0; row < 3; row++)
+        for (size_t col = 0; col < 4; col++)
+            if (samples[row][col]) {
+                const auto value = *samples[row][col];
+                if (row < 2) {
+                    ++bodyCount;
+                    row == 0 ? ++upper : ++middle;
+                    nonBlackBody |= value.r || value.g || value.b;
+                }
+                pool[size++] = {value, kLowerWeights[row], row, col};
+                totalWeight += kLowerWeights[row];
+            }
     // Never infer a palette only from a small visible status strip / protected
     // solid-black body. Partial occlusion must leave genuine separated body
     // evidence on at least two columns and both rows.
-    if(!nonBlackBody||bodyCount<4||bodyColumns<2||!upper||!middle)return false;
-    const Rgb global=WeightedMedoid(pool,size);int support=0;unsigned mask=0,bodyRows=0;
-    for(size_t i=0;i<size;i++)if(RawColorDistance(pool[i].color,global)<=kBodyTolerance){
-        support+=pool[i].weight;if(pool[i].row<2){mask|=1u<<pool[i].col;bodyRows|=1u<<pool[i].row;}
-    }
-    const bool dominant=2*support>=totalWeight&&(mask&(mask-1))&&bodyRows;
-    std::array<Rgb,4> raw{};std::array<bool,4> valid{};size_t validCount=0;
-    for(size_t col=0;col<4;col++){
-        const auto& upperValue=samples[0][col];const auto& middleValue=samples[1][col];
-        if(!upperValue&&!middleValue)continue; // near-edge alone never contributes
-        if(upperValue&&middleValue&&RawColorDistance(*upperValue,*middleValue)<=kBodyTolerance){
-            // Trust a stable column even for a genuinely horizontal gradient.
-            raw[col]=PairMidpoint(*upperValue,*middleValue);
-        }else{
-            std::array<RawWeightedColor,12> local{};size_t n=0;
-            if(dominant){
-                for(size_t row=0;row<2;row++)if(samples[row][col]&&RawColorDistance(*samples[row][col],global)<=kBodyTolerance)
-                    local[n++]={*samples[row][col],kLowerWeights[row],row,col};
-                if(n&&samples[2][col]&&RawColorDistance(*samples[2][col],global)<=kBodyTolerance)
-                    local[n++]={*samples[2][col],kLowerWeights[2],2,col};
-                if(!n){raw[col]=global;valid[col]=true;++validCount;continue;}
-            }else{
-                for(size_t row=0;row<3;row++)if(samples[row][col])local[n++]={*samples[row][col],kLowerWeights[row],row,col};
+    if (!nonBlackBody || bodyCount < 4 || bodyColumns < 2 || !upper || !middle)
+        return false;
+    const Rgb global = WeightedMedoid(pool, size);
+    int support = 0;
+    unsigned mask = 0, bodyRows = 0;
+    for (size_t i = 0; i < size; i++)
+        if (RawColorDistance(pool[i].color, global) <= kBodyTolerance) {
+            support += pool[i].weight;
+            if (pool[i].row < 2) {
+                mask |= 1u << pool[i].col;
+                bodyRows |= 1u << pool[i].row;
             }
-            raw[col]=WeightedMedoid(local,n);
         }
-        valid[col]=true;++validCount;
+    const bool dominant =
+        2 * support >= totalWeight && (mask & (mask - 1)) && bodyRows;
+    std::array<Rgb, 4> raw{};
+    std::array<bool, 4> valid{};
+    size_t validCount = 0;
+    for (size_t col = 0; col < 4; col++) {
+        const auto& upperValue = samples[0][col];
+        const auto& middleValue = samples[1][col];
+        if (!upperValue && !middleValue)
+            continue;  // near-edge alone never contributes
+        if (upperValue && middleValue &&
+            RawColorDistance(*upperValue, *middleValue) <= kBodyTolerance) {
+            // Trust a stable column even for a genuinely horizontal gradient.
+            raw[col] = PairMidpoint(*upperValue, *middleValue);
+        } else {
+            std::array<RawWeightedColor, 12> local{};
+            size_t n = 0;
+            if (dominant) {
+                for (size_t row = 0; row < 2; row++)
+                    if (samples[row][col] &&
+                        RawColorDistance(*samples[row][col], global) <=
+                            kBodyTolerance)
+                        local[n++] = {*samples[row][col], kLowerWeights[row],
+                                      row, col};
+                if (n && samples[2][col] &&
+                    RawColorDistance(*samples[2][col], global) <=
+                        kBodyTolerance)
+                    local[n++] = {*samples[2][col], kLowerWeights[2], 2, col};
+                if (!n) {
+                    raw[col] = global;
+                    valid[col] = true;
+                    ++validCount;
+                    continue;
+                }
+            } else {
+                for (size_t row = 0; row < 3; row++)
+                    if (samples[row][col])
+                        local[n++] = {*samples[row][col], kLowerWeights[row],
+                                      row, col};
+            }
+            raw[col] = WeightedMedoid(local, n);
+        }
+        valid[col] = true;
+        ++validCount;
     }
-    if(validCount<2)return false;
+    if (validCount < 2)
+        return false;
     // Interpolate only from known body-supported columns, never a pixel of the
     // occluding window or a row that wasn't read. Tone exactly once afterwards.
-    for(int col=0;col<4;col++)if(!valid[col]){
-        int left=col-1,right=col+1;while(left>=0&&!valid[left])--left;while(right<4&&!valid[right])++right;
-        if(left<0)raw[col]=raw[right];else if(right==4)raw[col]=raw[left];else{
-            const auto a=raw[left],b=raw[right];double t=double(col-left)/double(right-left);
-            auto mix=[&](int x,int y){return(int)std::round(x+(y-x)*t);};
-            raw[col]={mix(a.r,b.r),mix(a.g,b.g),mix(a.b,b.b)};
+    for (int col = 0; col < 4; col++)
+        if (!valid[col]) {
+            int left = col - 1, right = col + 1;
+            while (left >= 0 && !valid[left])
+                --left;
+            while (right < 4 && !valid[right])
+                ++right;
+            if (left < 0)
+                raw[col] = raw[right];
+            else if (right == 4)
+                raw[col] = raw[left];
+            else {
+                const auto a = raw[left], b = raw[right];
+                double t = double(col - left) / double(right - left);
+                auto mix = [&](int x, int y) {
+                    return (int)std::round(x + (y - x) * t);
+                };
+                raw[col] = {mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
+            }
         }
+    for (size_t c = 0; c < 4; c++) {
+        std::array<Rgb, 9> one{};
+        one[0] = raw[c];
+        out[c] = MedianAndTone(one, 1);
     }
-    for(size_t c=0;c<4;c++){std::array<Rgb,9> one{};one[0]=raw[c];out[c]=MedianAndTone(one,1);}
     return true;
 }
-bool Sample(HWND target,HWND taskbar,const MONITORINFO& mi,Palette& out,
-            const std::atomic<bool>* cancel=nullptr,size_t* readCount=nullptr,uint64_t selectionEpoch=0){
+bool Sample(HWND target,
+            HWND taskbar,
+            const MONITORINFO& mi,
+            Palette& out,
+            const std::atomic<bool>* cancel = nullptr,
+            size_t* readCount = nullptr,
+            uint64_t selectionEpoch = 0) {
     PhysicalDpiScope dpiScope;
-    auto cancelled=[&]{return (cancel&&cancel->load(std::memory_order_relaxed))||!ColorEpochMatches(selectionEpoch);};
-    RECT band{};if(cancelled()||!VisibleTopLevel(target)||!ColorReadAllowed(target)||!LowerBand(target,taskbar,mi,band))return false;
-    std::vector<RECT> obscured;
-    if(!OccludingRects(target,band,obscured))return false;
-    HWND foregroundBefore=GetAncestor(GetForegroundWindow(),GA_ROOT);
-    HDC dc=GetDC(nullptr);if(!dc)return false;
-    LowerRegionSamples samples{};
-    const LONG w=band.right-band.left,h=band.bottom-band.top;
-    bool protectionChanged=false;
-    auto point=[&](size_t row,size_t col){
-        if(cancelled()||protectionChanged)return;
-        POINT pt{band.left+w*kLowerAnchors[col]/100,band.bottom-h*kLowerOffsets[row]/100};
-        if(std::any_of(obscured.begin(),obscured.end(),[&](const RECT& r){return PtInRect(&r,pt)!=0;}))return;
-        if(GetAncestor(WindowFromPoint(pt),GA_ROOT)!=target||cancelled())return;
-        if(!ColorReadAllowed(target)){protectionChanged=true;return;}
-        if(readCount)++*readCount;
-        const COLORREF v=GetPixel(dc,pt.x,pt.y);
-        if(v==CLR_INVALID||cancelled()||GetAncestor(WindowFromPoint(pt),GA_ROOT)!=target)return;
-        samples[row][col]=Rgb{GetRValue(v),GetGValue(v),GetBValue(v)};
+    auto cancelled = [&] {
+        return (cancel && cancel->load(std::memory_order_relaxed)) ||
+               !ColorEpochMatches(selectionEpoch);
     };
-    for(size_t row=0;row<2;row++)for(size_t col=0;col<4;col++)point(row,col);
-    if(!BodyRowsAgree(samples))for(size_t col=0;col<4;col++)point(2,col);
-    ReleaseDC(nullptr,dc);
-    if(cancelled()||protectionChanged||foregroundBefore!=GetAncestor(GetForegroundWindow(),GA_ROOT)||!VisibleTopLevel(target)||!ColorReadAllowed(target))return false;
-    return BuildLowerRegionPalette(samples,out);
+    RECT band{};
+    if (cancelled() || !VisibleTopLevel(target) || !ColorReadAllowed(target) ||
+        !LowerBand(target, taskbar, mi, band))
+        return false;
+    std::vector<RECT> obscured;
+    if (!OccludingRects(target, band, obscured))
+        return false;
+    HWND foregroundBefore = GetAncestor(GetForegroundWindow(), GA_ROOT);
+    HDC dc = GetDC(nullptr);
+    if (!dc)
+        return false;
+    LowerRegionSamples samples{};
+    const LONG w = band.right - band.left, h = band.bottom - band.top;
+    bool protectionChanged = false;
+    auto point = [&](size_t row, size_t col) {
+        if (cancelled() || protectionChanged)
+            return;
+        POINT pt{band.left + w * kLowerAnchors[col] / 100,
+                 band.bottom - h * kLowerOffsets[row] / 100};
+        if (std::any_of(obscured.begin(), obscured.end(),
+                        [&](const RECT& r) { return PtInRect(&r, pt) != 0; }))
+            return;
+        if (GetAncestor(WindowFromPoint(pt), GA_ROOT) != target || cancelled())
+            return;
+        if (!ColorReadAllowed(target)) {
+            protectionChanged = true;
+            return;
+        }
+        if (readCount)
+            ++*readCount;
+        const COLORREF v = GetPixel(dc, pt.x, pt.y);
+        if (v == CLR_INVALID || cancelled() ||
+            GetAncestor(WindowFromPoint(pt), GA_ROOT) != target)
+            return;
+        samples[row][col] = Rgb{GetRValue(v), GetGValue(v), GetBValue(v)};
+    };
+    for (size_t row = 0; row < 2; row++)
+        for (size_t col = 0; col < 4; col++)
+            point(row, col);
+    if (!BodyRowsAgree(samples))
+        for (size_t col = 0; col < 4; col++)
+            point(2, col);
+    ReleaseDC(nullptr, dc);
+    if (cancelled() || protectionChanged ||
+        foregroundBefore != GetAncestor(GetForegroundWindow(), GA_ROOT) ||
+        !VisibleTopLevel(target) || !ColorReadAllowed(target))
+        return false;
+    return BuildLowerRegionPalette(samples, out);
 }
 
 struct CacheEntry {
-    Palette palette=kNeutral;
-    bool hasColor=false,lastAttemptForeground=false,pending=false;
-    ULONGLONG sampledAt{},attemptedAt{},nextAllowed{},usedAt{};
-    unsigned staleCount{};uint64_t token{};
+    Palette palette = kNeutral;
+    bool hasColor = false, lastAttemptForeground = false, pending = false;
+    ULONGLONG sampledAt{}, attemptedAt{}, nextAllowed{}, usedAt{};
+    unsigned staleCount{};
+    uint64_t token{};
 };
 class PaletteBook {
     std::mutex mutex_;
-    std::unordered_map<uint64_t,CacheEntry> entries_;
-    uint64_t nextToken_=1;
-public:
-    std::optional<CacheEntry> Lookup(uint64_t key,ULONGLONG now){
-        std::lock_guard lock(mutex_);auto it=entries_.find(key);
-        if(it==entries_.end())return std::nullopt;
-        it->second.usedAt=now;return it->second;
-    }
-    uint64_t ClaimAttempt(uint64_t key,ULONGLONG now,bool foreground){
+    std::unordered_map<uint64_t, CacheEntry> entries_;
+    uint64_t nextToken_ = 1;
+
+   public:
+    std::optional<CacheEntry> Lookup(uint64_t key, ULONGLONG now) {
         std::lock_guard lock(mutex_);
-        auto it=entries_.find(key);
-        if(it!=entries_.end()){
-            const auto& e=it->second;
-            const bool foregroundRetry=foreground&&!e.hasColor&&!e.lastAttemptForeground;
-            if(e.pending||(now<e.nextAllowed&&!foregroundRetry))return 0;
-        }else{
-            if(entries_.size()>=kCacheLimit){
-                auto oldest=entries_.end();
-                for(auto i=entries_.begin();i!=entries_.end();++i)
-                    if(!i->second.pending&&(oldest==entries_.end()||i->second.usedAt<oldest->second.usedAt))oldest=i;
-                if(oldest==entries_.end())return 0;
+        auto it = entries_.find(key);
+        if (it == entries_.end())
+            return std::nullopt;
+        it->second.usedAt = now;
+        return it->second;
+    }
+    uint64_t ClaimAttempt(uint64_t key, ULONGLONG now, bool foreground) {
+        std::lock_guard lock(mutex_);
+        auto it = entries_.find(key);
+        if (it != entries_.end()) {
+            const auto& e = it->second;
+            const bool foregroundRetry =
+                foreground && !e.hasColor && !e.lastAttemptForeground;
+            if (e.pending || (now < e.nextAllowed && !foregroundRetry))
+                return 0;
+        } else {
+            if (entries_.size() >= kCacheLimit) {
+                auto oldest = entries_.end();
+                for (auto i = entries_.begin(); i != entries_.end(); ++i)
+                    if (!i->second.pending &&
+                        (oldest == entries_.end() ||
+                         i->second.usedAt < oldest->second.usedAt))
+                        oldest = i;
+                if (oldest == entries_.end())
+                    return 0;
                 entries_.erase(oldest);
             }
-            it=entries_.try_emplace(key).first;
+            it = entries_.try_emplace(key).first;
         }
-        auto& e=it->second;e.attemptedAt=now;e.nextAllowed=now+RefreshMs();e.usedAt=now;e.lastAttemptForeground=foreground;
-        e.pending=true;e.token=nextToken_++;if(!e.token)e.token=nextToken_++;
+        auto& e = it->second;
+        e.attemptedAt = now;
+        e.nextAllowed = now + RefreshMs();
+        e.usedAt = now;
+        e.lastAttemptForeground = foreground;
+        e.pending = true;
+        e.token = nextToken_++;
+        if (!e.token)
+            e.token = nextToken_++;
         return e.token;
     }
-    void Complete(uint64_t key,uint64_t token,std::optional<Palette> p,ULONGLONG now){
+    void Complete(uint64_t key,
+                  uint64_t token,
+                  std::optional<Palette> p,
+                  ULONGLONG now) {
         std::lock_guard lock(mutex_);
-        auto it=entries_.find(key);if(it==entries_.end()||!it->second.pending||it->second.token!=token)return;
-        auto& e=it->second;e.pending=false;e.usedAt=now;e.staleCount=0;
-        if(p){e.palette=*p;e.hasColor=true;e.sampledAt=now;e.nextAllowed=now+RefreshMs();}
+        auto it = entries_.find(key);
+        if (it == entries_.end() || !it->second.pending ||
+            it->second.token != token)
+            return;
+        auto& e = it->second;
+        e.pending = false;
+        e.usedAt = now;
+        e.staleCount = 0;
+        if (p) {
+            e.palette = *p;
+            e.hasColor = true;
+            e.sampledAt = now;
+            e.nextAllowed = now + RefreshMs();
+        }
     }
-    void DeferStale(uint64_t key,uint64_t token,ULONGLONG now){
+    void DeferStale(uint64_t key, uint64_t token, ULONGLONG now) {
         std::lock_guard lock(mutex_);
-        auto it=entries_.find(key);if(it==entries_.end()||!it->second.pending||it->second.token!=token)return;
-        auto& e=it->second;e.pending=false;e.usedAt=now;
-        e.staleCount=std::min(3u,e.staleCount+1);
-        const ULONGLONG backoff[]={1000,5000,RefreshMs()};
-        e.nextAllowed=now+backoff[e.staleCount-1];
+        auto it = entries_.find(key);
+        if (it == entries_.end() || !it->second.pending ||
+            it->second.token != token)
+            return;
+        auto& e = it->second;
+        e.pending = false;
+        e.usedAt = now;
+        e.staleCount = std::min(3u, e.staleCount + 1);
+        const ULONGLONG backoff[] = {1000, 5000, RefreshMs()};
+        e.nextAllowed = now + backoff[e.staleCount - 1];
     }
-    void CancelClaim(uint64_t key,uint64_t token){
+    void CancelClaim(uint64_t key, uint64_t token) {
         std::lock_guard lock(mutex_);
-        auto it=entries_.find(key);if(it==entries_.end()||!it->second.pending||it->second.token!=token)return;
-        if(!it->second.hasColor){entries_.erase(it);return;}
-        it->second.pending=false;it->second.attemptedAt=it->second.sampledAt;it->second.nextAllowed=it->second.sampledAt+RefreshMs();it->second.lastAttemptForeground=false;
+        auto it = entries_.find(key);
+        if (it == entries_.end() || !it->second.pending ||
+            it->second.token != token)
+            return;
+        if (!it->second.hasColor) {
+            entries_.erase(it);
+            return;
+        }
+        it->second.pending = false;
+        it->second.attemptedAt = it->second.sampledAt;
+        it->second.nextAllowed = it->second.sampledAt + RefreshMs();
+        it->second.lastAttemptForeground = false;
     }
     // Synchronous test/fixture helper. The live worker always supplies its
     // generation token to Complete, not this convenience overload.
-    void Store(uint64_t key,Palette p,ULONGLONG now){
+    void Store(uint64_t key, Palette p, ULONGLONG now) {
         std::lock_guard lock(mutex_);
-        auto it=entries_.find(key);if(it==entries_.end())return;
-        it->second.pending=false;it->second.palette=p;it->second.hasColor=true;it->second.sampledAt=now;it->second.usedAt=now;
+        auto it = entries_.find(key);
+        if (it == entries_.end())
+            return;
+        it->second.pending = false;
+        it->second.palette = p;
+        it->second.hasColor = true;
+        it->second.sampledAt = now;
+        it->second.usedAt = now;
     }
-    void Forget(uint64_t key){if(!key)return;std::lock_guard lock(mutex_);entries_.erase(key);}
-    size_t Size(){std::lock_guard lock(mutex_);return entries_.size();}
-    void Clear(){std::lock_guard lock(mutex_);entries_.clear();}
+    void Forget(uint64_t key) {
+        if (!key)
+            return;
+        std::lock_guard lock(mutex_);
+        entries_.erase(key);
+    }
+    size_t Size() {
+        std::lock_guard lock(mutex_);
+        return entries_.size();
+    }
+    void Clear() {
+        std::lock_guard lock(mutex_);
+        entries_.clear();
+    }
 };
 PaletteBook appPalettes;
-struct MonitorPalette{
-    HWND activeWindow{};DWORD pid{};uint64_t key{},pendingToken{};
-    bool active=false,foreground=false,haveColor=false,lastAttemptForeground=false,frozen=false,pending=false,gray=false;
-    ULONGLONG nextAttempt{},transitionAt{};
-    Palette shown=kNeutral,source=kNeutral,dest=kNeutral;
-    uint64_t sampleAttempts{},cacheHits{},paletteChanges{};
+struct MonitorPalette {
+    HWND activeWindow{};
+    DWORD pid{};
+    uint64_t key{}, pendingToken{};
+    bool active = false, foreground = false, haveColor = false,
+         lastAttemptForeground = false, frozen = false, pending = false,
+         gray = false;
+    ULONGLONG nextAttempt{}, transitionAt{};
+    Palette shown = kNeutral, source = kNeutral, dest = kNeutral;
+    uint64_t sampleAttempts{}, cacheHits{}, paletteChanges{};
 };
-enum class SampleDisposition{Ready,Failed,Pending};
-template<class Sampler>
-SampleDisposition InvokeSampler(Sampler&& sample,Palette& next,uint64_t token){
-    if constexpr(std::is_invocable_r_v<SampleDisposition,Sampler,Palette&,uint64_t>)
-        return sample(next,token);
-    else return sample(next)?SampleDisposition::Ready:SampleDisposition::Failed;
+enum class SampleDisposition { Ready, Failed, Pending };
+template <class Sampler>
+SampleDisposition InvokeSampler(Sampler&& sample,
+                                Palette& next,
+                                uint64_t token) {
+    if constexpr (std::is_invocable_r_v<SampleDisposition, Sampler, Palette&,
+                                        uint64_t>)
+        return sample(next, token);
+    else
+        return sample(next) ? SampleDisposition::Ready
+                            : SampleDisposition::Failed;
 }
-void ChangePalette(MonitorPalette& p,const Palette& next,ULONGLONG now,bool immediate){
-    if(Delta(p.dest,next)<=3&&!immediate)return;
-    if(immediate||!p.active||next==p.shown){
-        if(p.shown!=next)++p.paletteChanges;
-        p.shown=p.dest=next;p.transitionAt=0;
-    }else{
-        p.source=p.shown;p.dest=next;p.transitionAt=now?now:1;
-        auto early=Blend(p.source,p.dest,.5);
-        if(early!=p.shown){p.shown=early;++p.paletteChanges;}
-        p.source=p.shown;
+void ChangePalette(MonitorPalette& p,
+                   const Palette& next,
+                   ULONGLONG now,
+                   bool immediate) {
+    if (Delta(p.dest, next) <= 3 && !immediate)
+        return;
+    if (immediate || !p.active || next == p.shown) {
+        if (p.shown != next)
+            ++p.paletteChanges;
+        p.shown = p.dest = next;
+        p.transitionAt = 0;
+    } else {
+        p.source = p.shown;
+        p.dest = next;
+        p.transitionAt = now ? now : 1;
+        auto early = Blend(p.source, p.dest, .5);
+        if (early != p.shown) {
+            p.shown = early;
+            ++p.paletteChanges;
+        }
+        p.source = p.shown;
     }
 }
-void AdvancePalette(MonitorPalette& p,ULONGLONG now){
-    if(!p.transitionAt)return;
-    const double t=std::min(1.,double(now-p.transitionAt)/double(kTransitionMs));
-    const auto next=Blend(p.source,p.dest,t);
-    if(next!=p.shown){p.shown=next;++p.paletteChanges;}
-    if(t>=1.)p.transitionAt=0;
+void AdvancePalette(MonitorPalette& p, ULONGLONG now) {
+    if (!p.transitionAt)
+        return;
+    const double t =
+        std::min(1., double(now - p.transitionAt) / double(kTransitionMs));
+    const auto next = Blend(p.source, p.dest, t);
+    if (next != p.shown) {
+        p.shown = next;
+        ++p.paletteChanges;
+    }
+    if (t >= 1.)
+        p.transitionAt = 0;
 }
-void FreezePalette(MonitorPalette& p){p.transitionAt=0;p.dest=p.shown;p.frozen=true;}
-void ClearPalette(MonitorPalette& p){
-    p.active=false;p.gray=false;p.activeWindow=nullptr;p.pid=0;p.key=0;p.foreground=false;p.haveColor=false;
-    p.lastAttemptForeground=false;p.nextAttempt=0;p.transitionAt=0;p.frozen=false;p.pending=false;p.pendingToken=0;
+void FreezePalette(MonitorPalette& p) {
+    p.transitionAt = 0;
+    p.dest = p.shown;
+    p.frozen = true;
 }
-void NeutralPalette(MonitorPalette& p,ULONGLONG now,HWND hwnd=nullptr,DWORD pid=0){
-    ClearPalette(p);p.activeWindow=hwnd;p.pid=pid;
-    ChangePalette(p,kNeutral,now,true);p.active=true;
+void ClearPalette(MonitorPalette& p) {
+    p.active = false;
+    p.gray = false;
+    p.activeWindow = nullptr;
+    p.pid = 0;
+    p.key = 0;
+    p.foreground = false;
+    p.haveColor = false;
+    p.lastAttemptForeground = false;
+    p.nextAttempt = 0;
+    p.transitionAt = 0;
+    p.frozen = false;
+    p.pending = false;
+    p.pendingToken = 0;
 }
-void DesktopPalette(MonitorPalette& p,bool gray){
-    if(!gray){ClearPalette(p);return;}
-    if(p.active&&p.gray){p.frozen=false;return;}
-    ClearPalette(p);p.gray=true;p.active=true;p.shown=p.dest=p.source=kDesktopGray;
+void NeutralPalette(MonitorPalette& p,
+                    ULONGLONG now,
+                    HWND hwnd = nullptr,
+                    DWORD pid = 0) {
+    ClearPalette(p);
+    p.activeWindow = hwnd;
+    p.pid = pid;
+    ChangePalette(p, kNeutral, now, true);
+    p.active = true;
+}
+void DesktopPalette(MonitorPalette& p, bool gray) {
+    if (!gray) {
+        ClearPalette(p);
+        return;
+    }
+    if (p.active && p.gray) {
+        p.frozen = false;
+        return;
+    }
+    ClearPalette(p);
+    p.gray = true;
+    p.active = true;
+    p.shown = p.dest = p.source = kDesktopGray;
 }
 // The live path requests a background sample; pure tests may return Ready
 // synchronously. In either case cache hits apply immediately without waiting
 // until a timer. The token prevents stale completions from repainting.
-template<class Sampler>
-void ResolvePalette(MonitorPalette& p,const Candidate& c,uint64_t key,ULONGLONG now,PaletteBook& book,Sampler&& sample){
-    if(!c.hwnd){ClearPalette(p);return;}
-    if(!key){
+template <class Sampler>
+void ResolvePalette(MonitorPalette& p,
+                    const Candidate& c,
+                    uint64_t key,
+                    ULONGLONG now,
+                    PaletteBook& book,
+                    Sampler&& sample) {
+    if (!c.hwnd) {
+        ClearPalette(p);
+        return;
+    }
+    if (!key) {
         // Unverifiable identity: retain the native maximized backing, but
         // never show another window's color or read its pixels.
-        NeutralPalette(p,now,c.hwnd,c.pid);return;
+        NeutralPalette(p, now, c.hwnd, c.pid);
+        return;
     }
-    if(p.gray)ClearPalette(p);
-    bool changed=!p.active||p.activeWindow!=c.hwnd||p.pid!=c.pid||p.key!=key;
-    bool retryCancelled=false;
-    const bool becameForeground=!p.foreground&&c.foreground;
-    if(changed){
-        p.activeWindow=c.hwnd;p.pid=c.pid;p.key=key;p.transitionAt=0;p.pending=false;p.pendingToken=0;
-        if(auto cached=book.Lookup(key,now)){
-            p.haveColor=cached->hasColor;p.lastAttemptForeground=cached->lastAttemptForeground;
-            p.pending=cached->pending;p.pendingToken=cached->token;
-            if(cached->hasColor){++p.cacheHits;ChangePalette(p,cached->palette,now,true);}
-            else ChangePalette(p,kNeutral,now,true);
-            p.nextAttempt=cached->nextAllowed;
-        }else{
-            p.haveColor=false;p.lastAttemptForeground=false;p.nextAttempt=now;
-            ChangePalette(p,kNeutral,now,true);
+    if (p.gray)
+        ClearPalette(p);
+    bool changed =
+        !p.active || p.activeWindow != c.hwnd || p.pid != c.pid || p.key != key;
+    bool retryCancelled = false;
+    const bool becameForeground = !p.foreground && c.foreground;
+    if (changed) {
+        p.activeWindow = c.hwnd;
+        p.pid = c.pid;
+        p.key = key;
+        p.transitionAt = 0;
+        p.pending = false;
+        p.pendingToken = 0;
+        if (auto cached = book.Lookup(key, now)) {
+            p.haveColor = cached->hasColor;
+            p.lastAttemptForeground = cached->lastAttemptForeground;
+            p.pending = cached->pending;
+            p.pendingToken = cached->token;
+            if (cached->hasColor) {
+                ++p.cacheHits;
+                ChangePalette(p, cached->palette, now, true);
+            } else
+                ChangePalette(p, kNeutral, now, true);
+            p.nextAttempt = cached->nextAllowed;
+        } else {
+            p.haveColor = false;
+            p.lastAttemptForeground = false;
+            p.nextAttempt = now;
+            ChangePalette(p, kNeutral, now, true);
         }
     }
     // On a completion, the UI has re-enumerated the chosen maximized target
     // and checked its identity before entering here. Pending results are never
     // read from an unrelated app. A stale token is treated as another claim.
-    if(p.pending&&!changed){
-        if(auto entry=book.Lookup(key,now)){
-            p.pending=entry->pending;p.pendingToken=entry->token;
-            p.lastAttemptForeground=entry->lastAttemptForeground;p.nextAttempt=entry->nextAllowed;
-            if(!p.pending&&entry->hasColor){
-                ChangePalette(p,entry->palette,now,!p.haveColor);
-                p.haveColor=true;
+    if (p.pending && !changed) {
+        if (auto entry = book.Lookup(key, now)) {
+            p.pending = entry->pending;
+            p.pendingToken = entry->token;
+            p.lastAttemptForeground = entry->lastAttemptForeground;
+            p.nextAttempt = entry->nextAllowed;
+            if (!p.pending && entry->hasColor) {
+                ChangePalette(p, entry->palette, now, !p.haveColor);
+                p.haveColor = true;
             }
-        }else{
-            p.pending=false;p.pendingToken=0;p.lastAttemptForeground=false;p.nextAttempt=now;
+        } else {
+            p.pending = false;
+            p.pendingToken = 0;
+            p.lastAttemptForeground = false;
+            p.nextAttempt = now;
             // Canceled unsampled claim is erased. An unchanged underlying
             // window can try again; real failures retain the normal backoff.
-            retryCancelled=true;
+            retryCancelled = true;
         }
     }
-    if(p.frozen&&!changed){
-        if(auto cached=book.Lookup(key,now);cached&&cached->hasColor){
-            ChangePalette(p,cached->palette,now,true);p.haveColor=true;
+    if (p.frozen && !changed) {
+        if (auto cached = book.Lookup(key, now); cached && cached->hasColor) {
+            ChangePalette(p, cached->palette, now, true);
+            p.haveColor = true;
         }
     }
-    p.frozen=false;p.foreground=c.foreground;
-    if(becameForeground&&!p.haveColor&&!p.lastAttemptForeground&&!p.pending)p.nextAttempt=now;
-    if(!p.pending&&now>=p.nextAttempt&&(c.foreground||(!p.haveColor&&(changed||retryCancelled)))){
-        if(auto token=book.ClaimAttempt(key,now,c.foreground)){
-            Palette next{};++p.sampleAttempts;p.lastAttemptForeground=c.foreground;
-            const auto result=InvokeSampler(sample,next,token);
-            if(result==SampleDisposition::Ready){
-                book.Complete(key,token,next,now);ChangePalette(p,next,now,!p.active||!p.haveColor);
-                p.haveColor=true;p.nextAttempt=now+RefreshMs();
-            }else if(result==SampleDisposition::Pending){
-                p.pending=true;p.pendingToken=token;p.nextAttempt=now+RefreshMs();
-                if(!p.haveColor)ChangePalette(p,kNeutral,now,true);
-            }else{
-                book.Complete(key,token,std::nullopt,now);
-                if(!p.haveColor)ChangePalette(p,kNeutral,now,true);
-                p.nextAttempt=now+RefreshMs();
+    p.frozen = false;
+    p.foreground = c.foreground;
+    if (becameForeground && !p.haveColor && !p.lastAttemptForeground &&
+        !p.pending)
+        p.nextAttempt = now;
+    if (!p.pending && now >= p.nextAttempt &&
+        (c.foreground || (!p.haveColor && (changed || retryCancelled)))) {
+        if (auto token = book.ClaimAttempt(key, now, c.foreground)) {
+            Palette next{};
+            ++p.sampleAttempts;
+            p.lastAttemptForeground = c.foreground;
+            const auto result = InvokeSampler(sample, next, token);
+            if (result == SampleDisposition::Ready) {
+                book.Complete(key, token, next, now);
+                ChangePalette(p, next, now, !p.active || !p.haveColor);
+                p.haveColor = true;
+                p.nextAttempt = now + RefreshMs();
+            } else if (result == SampleDisposition::Pending) {
+                p.pending = true;
+                p.pendingToken = token;
+                p.nextAttempt = now + RefreshMs();
+                if (!p.haveColor)
+                    ChangePalette(p, kNeutral, now, true);
+            } else {
+                book.Complete(key, token, std::nullopt, now);
+                if (!p.haveColor)
+                    ChangePalette(p, kNeutral, now, true);
+                p.nextAttempt = now + RefreshMs();
             }
-        }else if(auto cached=book.Lookup(key,now)){
-            if(cached->hasColor&&!p.haveColor){++p.cacheHits;ChangePalette(p,cached->palette,now,true);p.haveColor=true;}
-            p.pending=cached->pending;p.pendingToken=cached->token;
-            p.lastAttemptForeground=cached->lastAttemptForeground;p.nextAttempt=cached->nextAllowed;
-        }else p.nextAttempt=now+RefreshMs();
-    }else if(changed&&!p.haveColor){
-        ChangePalette(p,kNeutral,now,true);
+        } else if (auto cached = book.Lookup(key, now)) {
+            if (cached->hasColor && !p.haveColor) {
+                ++p.cacheHits;
+                ChangePalette(p, cached->palette, now, true);
+                p.haveColor = true;
+            }
+            p.pending = cached->pending;
+            p.pendingToken = cached->token;
+            p.lastAttemptForeground = cached->lastAttemptForeground;
+            p.nextAttempt = cached->nextAllowed;
+        } else
+            p.nextAttempt = now + RefreshMs();
+    } else if (changed && !p.haveColor) {
+        ChangePalette(p, kNeutral, now, true);
     }
-    p.active=true;AdvancePalette(p,now);
+    p.active = true;
+    AdvancePalette(p, now);
 }
 
 // A single bounded worker performs only sparse RGB reads. It never touches
 // WinRT/XAML, sends window messages, controls focus, reads titles or opens a
 // screenshot. UI threads only submit/cancel jobs and consult the palette book.
 struct SampleJob {
-    HWND bar{},target{};
+    HWND bar{}, target{};
     HMONITOR monitor{};
     DWORD pid{};
-    uint64_t processBirth{},key{},token{},selectionEpoch{};
+    uint64_t processBirth{}, key{}, token{}, selectionEpoch{};
     ULONGLONG notBefore{};
-    bool allowUnderlying=false;
+    bool allowUnderlying = false;
     std::atomic<bool> cancelled{false};
 };
-enum class JobOutcome{Ready,Failed,Stale};
-struct JobResult{JobOutcome outcome=JobOutcome::Failed;Palette palette=kNeutral;};
-bool CurrentJobTarget(const SampleJob& job){
-    if(job.cancelled.load(std::memory_order_relaxed)||!ColorEpochMatches(job.selectionEpoch))return false;
-    DWORD pid=0;GetWindowThreadProcessId(job.target,&pid);
+enum class JobOutcome { Ready, Failed, Stale };
+struct JobResult {
+    JobOutcome outcome = JobOutcome::Failed;
+    Palette palette = kNeutral;
+};
+bool CurrentJobTarget(const SampleJob& job) {
+    if (job.cancelled.load(std::memory_order_relaxed) ||
+        !ColorEpochMatches(job.selectionEpoch))
+        return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(job.target, &pid);
     // Process creation time avoids a reused PID/HWND. No COM calls to the
     // shell or app UI from the worker, including during mod deactivation.
-    if(pid!=job.pid||ProcessBirth(pid)!=job.processBirth||!job.processBirth||
-       !windowIdentities.Matches(job.target,pid,job.processBirth,job.key)||
-       !VisibleTopLevel(job.target)||MonitorFromWindow(job.target,MONITOR_DEFAULTTONULL)!=job.monitor)return false;
-    const auto f=ReadForeground();
-    if(f.kind==ForegroundKind::Popup)return false;
-    auto selected=FindMaximized(f,{job.monitor},&job.cancelled);
-    auto i=selected.find(job.monitor);
-    return i!=selected.end()&&i->second.hwnd==job.target&&i->second.pid==job.pid&&
-           (job.allowUnderlying||i->second.foreground)&&!job.cancelled.load(std::memory_order_relaxed)&&ColorEpochMatches(job.selectionEpoch);
+    if (pid != job.pid || ProcessBirth(pid) != job.processBirth ||
+        !job.processBirth ||
+        !windowIdentities.Matches(job.target, pid, job.processBirth, job.key) ||
+        !VisibleTopLevel(job.target) ||
+        MonitorFromWindow(job.target, MONITOR_DEFAULTTONULL) != job.monitor)
+        return false;
+    const auto f = ReadForeground();
+    if (f.kind == ForegroundKind::Popup)
+        return false;
+    auto selected = FindMaximized(f, {job.monitor}, &job.cancelled);
+    auto i = selected.find(job.monitor);
+    return i != selected.end() && i->second.hwnd == job.target &&
+           i->second.pid == job.pid &&
+           (job.allowUnderlying || i->second.foreground) &&
+           !job.cancelled.load(std::memory_order_relaxed) &&
+           ColorEpochMatches(job.selectionEpoch);
 }
-JobResult CalculateJob(const SampleJob& job){
+JobResult CalculateJob(const SampleJob& job) {
     PhysicalDpiScope dpiScope;
-    if(!CurrentJobTarget(job))return {JobOutcome::Stale,kNeutral};
-    MONITORINFO mi{sizeof(mi)};if(!GetMonitorInfoW(job.monitor,&mi))return {};
+    if (!CurrentJobTarget(job))
+        return {JobOutcome::Stale, kNeutral};
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(job.monitor, &mi))
+        return {};
     Palette result{};
-    const bool ok=Sample(job.target,job.bar,mi,result,&job.cancelled,nullptr,job.selectionEpoch);
-    if(!CurrentJobTarget(job))return {JobOutcome::Stale,kNeutral};
-    return {ok?JobOutcome::Ready:JobOutcome::Failed,ok?result:kNeutral};
+    const bool ok = Sample(job.target, job.bar, mi, result, &job.cancelled,
+                           nullptr, job.selectionEpoch);
+    if (!CurrentJobTarget(job))
+        return {JobOutcome::Stale, kNeutral};
+    return {ok ? JobOutcome::Ready : JobOutcome::Failed,
+            ok ? result : kNeutral};
 }
-class SamplingWorker{
-    using JobPtr=std::shared_ptr<SampleJob>;
+class SamplingWorker {
+    using JobPtr = std::shared_ptr<SampleJob>;
     PaletteBook& book_;
     std::function<JobResult(const SampleJob&)> calculate_;
     std::mutex mutex_;
     std::condition_variable condition_;
     std::deque<JobPtr> queue_;
-    std::unordered_map<HWND,JobPtr> latest_;
-    bool stopping_=false;
+    std::unordered_map<HWND, JobPtr> latest_;
+    bool stopping_ = false;
     std::thread thread_;
-    bool Latest(const JobPtr& job){
-        std::lock_guard lock(mutex_);auto i=latest_.find(job->bar);
-        return !stopping_&&i!=latest_.end()&&i->second==job&&!job->cancelled.load(std::memory_order_relaxed);
+    bool Latest(const JobPtr& job) {
+        std::lock_guard lock(mutex_);
+        auto i = latest_.find(job->bar);
+        return !stopping_ && i != latest_.end() && i->second == job &&
+               !job->cancelled.load(std::memory_order_relaxed);
     }
-    void CancelBook(const JobPtr& job){if(job)book_.CancelClaim(job->key,job->token);}
-    void Run(){
-        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
-        for(;;){
+    void CancelBook(const JobPtr& job) {
+        if (job)
+            book_.CancelClaim(job->key, job->token);
+    }
+    void Run() {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        for (;;) {
             JobPtr job;
             {
                 std::unique_lock lock(mutex_);
-                condition_.wait(lock,[&]{return stopping_||!queue_.empty();});
-                if(stopping_)break;
-                job=queue_.front();queue_.pop_front();
+                condition_.wait(lock,
+                                [&] { return stopping_ || !queue_.empty(); });
+                if (stopping_)
+                    break;
+                job = queue_.front();
+                queue_.pop_front();
             }
-            JobResult result{JobOutcome::Stale,kNeutral};
+            JobResult result{JobOutcome::Stale, kNeutral};
             // A short one-shot settling wait avoids reading the old DWM
             // frame immediately after foreground changes. It is cancellable
             // and only the worker waits, never the Explorer UI.
-            const auto now=GetTickCount64();
-            if(job->notBefore>now&&ColorEpochMatches(job->selectionEpoch)){
+            const auto now = GetTickCount64();
+            if (job->notBefore > now &&
+                ColorEpochMatches(job->selectionEpoch)) {
                 std::unique_lock lock(mutex_);
-                condition_.wait_for(lock,std::chrono::milliseconds(std::min<ULONGLONG>(kColorSettleMs,job->notBefore-now)),
-                    [&]{return stopping_||job->cancelled.load(std::memory_order_relaxed)||!ColorEpochMatches(job->selectionEpoch);});
+                condition_.wait_for(
+                    lock,
+                    std::chrono::milliseconds(std::min<ULONGLONG>(
+                        kColorSettleMs, job->notBefore - now)),
+                    [&] {
+                        return stopping_ ||
+                               job->cancelled.load(std::memory_order_relaxed) ||
+                               !ColorEpochMatches(job->selectionEpoch);
+                    });
             }
-            if(Latest(job)&&ColorEpochMatches(job->selectionEpoch))
-                try{result=calculate_(*job);}catch(...){result.outcome=JobOutcome::Failed;}
+            if (Latest(job) && ColorEpochMatches(job->selectionEpoch))
+                try {
+                    result = calculate_(*job);
+                } catch (...) {
+                    result.outcome = JobOutcome::Failed;
+                }
             {
                 // Selection changes and result publication are serialized:
                 // an A->B->A switch still rejects the earlier generation.
                 std::lock_guard generationLock(colorSelectionGate);
                 std::lock_guard workerLock(mutex_);
-                auto current=latest_.find(job->bar);
-                const bool latest=!stopping_&&current!=latest_.end()&&current->second==job&&
+                auto current = latest_.find(job->bar);
+                const bool latest =
+                    !stopping_ && current != latest_.end() &&
+                    current->second == job &&
                     !job->cancelled.load(std::memory_order_relaxed);
-                if(latest&&ColorEpochMatches(job->selectionEpoch)){
-                    if(result.outcome==JobOutcome::Ready)book_.Complete(job->key,job->token,result.palette,GetTickCount64());
-                    else if(result.outcome==JobOutcome::Stale)book_.DeferStale(job->key,job->token,GetTickCount64());
-                    else book_.Complete(job->key,job->token,std::nullopt,GetTickCount64());
-                }else CancelBook(job); // no stale backoff for a user focus switch
+                if (latest && ColorEpochMatches(job->selectionEpoch)) {
+                    if (result.outcome == JobOutcome::Ready)
+                        book_.Complete(job->key, job->token, result.palette,
+                                       GetTickCount64());
+                    else if (result.outcome == JobOutcome::Stale)
+                        book_.DeferStale(job->key, job->token,
+                                         GetTickCount64());
+                    else
+                        book_.Complete(job->key, job->token, std::nullopt,
+                                       GetTickCount64());
+                } else
+                    CancelBook(
+                        job);  // no stale backoff for a user focus switch
             }
             {
                 std::lock_guard lock(mutex_);
-                auto i=latest_.find(job->bar);if(i!=latest_.end()&&i->second==job)latest_.erase(i);
+                auto i = latest_.find(job->bar);
+                if (i != latest_.end() && i->second == job)
+                    latest_.erase(i);
             }
         }
     }
-public:
-    explicit SamplingWorker(PaletteBook& book,std::function<JobResult(const SampleJob&)> fn=CalculateJob)
-        :book_(book),calculate_(std::move(fn)),thread_([this]{Run();}){}
-    SamplingWorker(const SamplingWorker&)=delete;SamplingWorker& operator=(const SamplingWorker&)=delete;
-    ~SamplingWorker(){Shutdown();}
-    bool Submit(JobPtr job){
+
+   public:
+    explicit SamplingWorker(
+        PaletteBook& book,
+        std::function<JobResult(const SampleJob&)> fn = CalculateJob)
+        : book_(book), calculate_(std::move(fn)), thread_([this] { Run(); }) {}
+    SamplingWorker(const SamplingWorker&) = delete;
+    SamplingWorker& operator=(const SamplingWorker&) = delete;
+    ~SamplingWorker() { Shutdown(); }
+    bool Submit(JobPtr job) {
         JobPtr previous;
         try {
             std::lock_guard lock(mutex_);
-            if(stopping_)return false;
-            auto it=latest_.find(job->bar);
-            if(it!=latest_.end()){
-                previous=it->second;previous->cancelled.store(true,std::memory_order_relaxed);
-                queue_.erase(std::remove(queue_.begin(),queue_.end(),previous),queue_.end());
+            if (stopping_)
+                return false;
+            auto it = latest_.find(job->bar);
+            if (it != latest_.end()) {
+                previous = it->second;
+                previous->cancelled.store(true, std::memory_order_relaxed);
+                queue_.erase(
+                    std::remove(queue_.begin(), queue_.end(), previous),
+                    queue_.end());
                 latest_.erase(it);
             }
-            if(queue_.size()>=8){
+            if (queue_.size() >= 8) {
                 // The old claim must still be retired outside the mutex.
-                job->cancelled.store(true,std::memory_order_relaxed);
-            }else{
-                latest_[job->bar]=job;queue_.push_back(job);condition_.notify_all();
+                job->cancelled.store(true, std::memory_order_relaxed);
+            } else {
+                latest_[job->bar] = job;
+                queue_.push_back(job);
+                condition_.notify_all();
             }
-        }catch(...){job->cancelled.store(true,std::memory_order_relaxed);}
+        } catch (...) {
+            job->cancelled.store(true, std::memory_order_relaxed);
+        }
         CancelBook(previous);
         return !job->cancelled.load(std::memory_order_relaxed);
     }
-    void Cancel(HWND bar){
+    void Cancel(HWND bar) {
         JobPtr old;
         {
-            std::lock_guard lock(mutex_);auto it=latest_.find(bar);
-            if(it==latest_.end())return;
-            old=it->second;old->cancelled.store(true,std::memory_order_relaxed);
-            queue_.erase(std::remove(queue_.begin(),queue_.end(),old),queue_.end());latest_.erase(it);
+            std::lock_guard lock(mutex_);
+            auto it = latest_.find(bar);
+            if (it == latest_.end())
+                return;
+            old = it->second;
+            old->cancelled.store(true, std::memory_order_relaxed);
+            queue_.erase(std::remove(queue_.begin(), queue_.end(), old),
+                         queue_.end());
+            latest_.erase(it);
         }
-        CancelBook(old);condition_.notify_all();
+        CancelBook(old);
+        condition_.notify_all();
     }
-    void Shutdown(){
+    void Shutdown() {
         // Swap existing ownership rather than allocating a vector while
         // the DLL is being disabled.
         decltype(latest_) canceled;
         {
             std::lock_guard lock(mutex_);
-            if(!stopping_){
-                stopping_=true;
-                for(auto& [bar,job]:latest_)job->cancelled.store(true,std::memory_order_relaxed);
-                canceled.swap(latest_);queue_.clear();
+            if (!stopping_) {
+                stopping_ = true;
+                for (auto& [bar, job] : latest_)
+                    job->cancelled.store(true, std::memory_order_relaxed);
+                canceled.swap(latest_);
+                queue_.clear();
             }
         }
-        for(auto& [bar,job]:canceled)CancelBook(job);
+        for (auto& [bar, job] : canceled)
+            CancelBook(job);
         condition_.notify_all();
-        if(thread_.joinable())thread_.join();
+        if (thread_.joinable())
+            thread_.join();
     }
 };
 // Raw pointer intentionally: explicit normal mod unload stops and joins the
 // worker; process teardown itself must not join a thread under loader lock.
 std::mutex workerMutex;
-SamplingWorker* sampleWorker=nullptr;
+SamplingWorker* sampleWorker = nullptr;
 std::atomic<bool> workerClosing{false};
-bool SubmitSample(const Candidate& c,HWND bar,uint64_t key,uint64_t token) try {
-    if(workerClosing.load(std::memory_order_acquire))return false;
-    const uint64_t birth=ProcessBirth(c.pid);
-    if(!birth||!windowIdentities.Matches(c.hwnd,c.pid,birth,key))return false;
-    const auto stamp=ReadColorSelectionStamp(GetTickCount64());
-    auto job=std::make_shared<SampleJob>();
-    job->bar=bar;job->target=c.hwnd;job->monitor=c.monitor;job->pid=c.pid;job->processBirth=birth;
-    job->key=key;job->token=token;job->allowUnderlying=!c.foreground;
-    job->selectionEpoch=stamp.epoch;job->notBefore=stamp.notBefore;
+bool SubmitSample(const Candidate& c,
+                  HWND bar,
+                  uint64_t key,
+                  uint64_t token) try {
+    if (workerClosing.load(std::memory_order_acquire))
+        return false;
+    const uint64_t birth = ProcessBirth(c.pid);
+    if (!birth || !windowIdentities.Matches(c.hwnd, c.pid, birth, key))
+        return false;
+    const auto stamp = ReadColorSelectionStamp(GetTickCount64());
+    auto job = std::make_shared<SampleJob>();
+    job->bar = bar;
+    job->target = c.hwnd;
+    job->monitor = c.monitor;
+    job->pid = c.pid;
+    job->processBirth = birth;
+    job->key = key;
+    job->token = token;
+    job->allowUnderlying = !c.foreground;
+    job->selectionEpoch = stamp.epoch;
+    job->notBefore = stamp.notBefore;
     std::lock_guard lock(workerMutex);
-    if(workerClosing.load(std::memory_order_acquire))return false;
-    if(!sampleWorker)sampleWorker=new SamplingWorker(appPalettes);
+    if (workerClosing.load(std::memory_order_acquire))
+        return false;
+    if (!sampleWorker)
+        sampleWorker = new SamplingWorker(appPalettes);
     return sampleWorker->Submit(std::move(job));
-}catch(...){return false;}
-void CancelSample(HWND bar){
-    std::lock_guard lock(workerMutex);if(sampleWorker)sampleWorker->Cancel(bar);
+} catch (...) {
+    return false;
 }
-void StopAllSamples(){
-    workerClosing.store(true,std::memory_order_release);
-    SamplingWorker* old=nullptr;
-    {std::lock_guard lock(workerMutex);std::swap(old,sampleWorker);}
+void CancelSample(HWND bar) {
+    std::lock_guard lock(workerMutex);
+    if (sampleWorker)
+        sampleWorker->Cancel(bar);
+}
+void StopAllSamples() {
+    workerClosing.store(true, std::memory_order_release);
+    SamplingWorker* old = nullptr;
+    {
+        std::lock_guard lock(workerMutex);
+        std::swap(old, sampleWorker);
+    }
     delete old;
 }
 
 using FrameRef = winrt::weak_ref<wux::FrameworkElement>;
-bool SystemPrefersLightTaskbar(){
-    DWORD value=0,size=sizeof(value);
-    return RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&value,&size)==ERROR_SUCCESS&&value!=0;
+bool SystemPrefersLightTaskbar() {
+    DWORD value = 0, size = sizeof(value);
+    return RegGetValueW(
+               HKEY_CURRENT_USER,
+               L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+               L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &value,
+               &size) == ERROR_SUCCESS &&
+           value != 0;
 }
-bool NativeTaskbarLight(const wux::FrameworkElement& frame){
-    try{
-        if(frame){const auto theme=frame.ActualTheme();if(theme==wux::ElementTheme::Light)return true;if(theme==wux::ElementTheme::Dark)return false;}
-    }catch(...){}
+bool NativeTaskbarLight(const wux::FrameworkElement& frame) {
+    try {
+        if (frame) {
+            const auto theme = frame.ActualTheme();
+            if (theme == wux::ElementTheme::Light)
+                return true;
+            if (theme == wux::ElementTheme::Dark)
+                return false;
+        }
+    } catch (...) {
+    }
     return SystemPrefersLightTaskbar();
 }
 struct Surface {
     FrameRef frame;
     wux::FrameworkElement::ActualThemeChanged_revoker nativeThemeChanged;
-    uint64_t frameId=0;
-    bool retired=false;
+    uint64_t frameId = 0;
+    bool retired = false;
     winrt::weak_ref<controls::Grid> grid;
     controls::Border panel{nullptr};
     winrt::weak_ref<controls::Border> backgroundHost;
     IInspectable originalBackgroundLocal{nullptr};
     media::LinearGradientBrush brush{nullptr};
-    std::array<media::GradientStop,6> stops{nullptr,nullptr,nullptr,nullptr,nullptr,nullptr};
-    HWND taskbar{};bool ownsBackground=false,reportedMissing=false,backgroundYielded=false;
-    bool lastShown=false;Palette lastColors=kNeutral;double lastOpacity=-1.;
+    std::array<media::GradientStop, 6> stops{nullptr, nullptr, nullptr,
+                                             nullptr, nullptr, nullptr};
+    HWND taskbar{};
+    bool ownsBackground = false, reportedMissing = false,
+         backgroundYielded = false;
+    bool lastShown = false;
+    Palette lastColors = kNeutral;
+    double lastOpacity = -1.;
 };
-enum class LayoutKind{None,Center,Tray,OptionalAugmented,OptionalNative};
-struct LayoutPart{
-    uint64_t id{};LayoutKind kind=LayoutKind::None;
-    FrameRef element;bool retired=false,hasLast=false;IslandRect last{};ULONGLONG lastProbe{};
+enum class LayoutKind { None, Center, Tray, OptionalAugmented, OptionalNative };
+struct LayoutPart {
+    uint64_t id{};
+    LayoutKind kind = LayoutKind::None;
+    FrameRef element;
+    bool retired = false, hasLast = false;
+    IslandRect last{};
+    ULONGLONG lastProbe{};
     wux::FrameworkElement::LayoutUpdated_revoker changed;
 };
-struct OptionalPlate{
-    controls::Border border{nullptr};IslandRect last{};double radius=-1;
+struct OptionalPlate {
+    controls::Border border{nullptr};
+    IslandRect last{};
+    double radius = -1;
 };
-struct ResponsiveRoot{
+struct ResponsiveRoot {
     winrt::weak_ref<wux::XamlRoot> root;
     winrt::weak_ref<controls::Grid> grid;
     controls::Canvas canvas{nullptr};
     std::vector<OptionalPlate> plates;
     wux::XamlRoot::Changed_revoker rootChanged;
     HWND widget{};
-    int lastExtra=0;
-    bool scanned=false;
+    int lastExtra = 0;
+    bool scanned = false;
 };
 
 struct State {
     std::vector<std::shared_ptr<Surface>> surfaces;
     std::vector<std::shared_ptr<LayoutPart>> parts;
     std::vector<std::shared_ptr<ResponsiveRoot>> layouts;
-    std::unordered_map<HWND,MonitorPalette> palettes;
-    std::unordered_map<HMONITOR,Candidate> choices;
-    std::unordered_set<HMONITOR> fullscreenBlocked,selectionAmbiguous;
+    std::unordered_map<HWND, MonitorPalette> palettes;
+    std::unordered_map<HMONITOR, Candidate> choices;
+    std::unordered_set<HMONITOR> fullscreenBlocked, selectionAmbiguous;
     SelectionRetryBudget selectionRetries;
-    Options options=CurrentOptions();
+    Options options = CurrentOptions();
     Foreground foreground{};
     wux::DispatcherTimer timer{nullptr};
     wux::DispatcherTimer::Tick_revoker tickRevoker;
     std::vector<HWINEVENTHOOK> hooks;
-    ULONGLONG timerDue{},nextHealth{},nextLayoutHealth{};
-    bool layoutDirty=true,registered=false;
-    bool stopping=false,busy=false,dirty=true,timerArmed=false;
+    ULONGLONG timerDue{}, nextHealth{}, nextLayoutHealth{};
+    bool layoutDirty = true, registered = false;
+    bool stopping = false, busy = false, dirty = true, timerArmed = false;
 };
 // Explicit UI-thread cleanup, not TLS destruction under the loader lock.
-thread_local State* state=nullptr;
+thread_local State* state = nullptr;
 std::atomic<bool> moduleEnabled{true};
 std::atomic<unsigned> activeStates{0};
 
-bool FullWidth(const wux::FrameworkElement& e,const wux::XamlRoot& root) {
-    if(!e||!root||e.XamlRoot()!=root)return false;
-    auto s=root.Size();
-    return s.Width>=200&&s.Height>0&&e.ActualWidth()>=s.Width*.95&&e.ActualWidth()<=s.Width*1.06&&
-           e.ActualHeight()>=s.Height*.60&&e.ActualHeight()<=s.Height*1.30;
+bool FullWidth(const wux::FrameworkElement& e, const wux::XamlRoot& root) {
+    if (!e || !root || e.XamlRoot() != root)
+        return false;
+    auto s = root.Size();
+    return s.Width >= 200 && s.Height > 0 && e.ActualWidth() >= s.Width * .95 &&
+           e.ActualWidth() <= s.Width * 1.06 &&
+           e.ActualHeight() >= s.Height * .60 &&
+           e.ActualHeight() <= s.Height * 1.30;
 }
-bool BarUsesUiThread(HWND bar,DWORD uiThread){
-    if(GetWindowThreadProcessId(bar,nullptr)==uiThread)return true;
-    struct Ctx{DWORD tid;bool matched=false;};Ctx ctx{uiThread,false};
-    EnumChildWindows(bar,[](HWND h,LPARAM param)->BOOL{
-        auto& c=*reinterpret_cast<Ctx*>(param);WCHAR name[128]{};
-        if(GetWindowThreadProcessId(h,nullptr)==c.tid&&GetClassNameW(h,name,ARRAYSIZE(name))&&
-           (wcsstr(name,L"DesktopWindowContentBridge")||wcsstr(name,L"DesktopChildSiteBridge")||wcsstr(name,L"DesktopWindowXamlSource"))){
-            c.matched=true;return FALSE;
-        }return TRUE;
-    },reinterpret_cast<LPARAM>(&ctx));
+bool BarUsesUiThread(HWND bar, DWORD uiThread) {
+    if (GetWindowThreadProcessId(bar, nullptr) == uiThread)
+        return true;
+    struct Ctx {
+        DWORD tid;
+        bool matched = false;
+    };
+    Ctx ctx{uiThread, false};
+    EnumChildWindows(
+        bar,
+        [](HWND h, LPARAM param) -> BOOL {
+            auto& c = *reinterpret_cast<Ctx*>(param);
+            WCHAR name[128]{};
+            if (GetWindowThreadProcessId(h, nullptr) == c.tid &&
+                GetClassNameW(h, name, ARRAYSIZE(name)) &&
+                (wcsstr(name, L"DesktopWindowContentBridge") ||
+                 wcsstr(name, L"DesktopChildSiteBridge") ||
+                 wcsstr(name, L"DesktopWindowXamlSource"))) {
+                c.matched = true;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
     return ctx.matched;
 }
-HWND MatchTaskbar(const wux::XamlRoot& root){
-    auto size=root.Size();double scale=root.RasterizationScale();
-    struct Match{double width,height,scale;HWND bar{},threadBar{};int count=0,threadCount=0;DWORD uiThread=GetCurrentThreadId();};
-    Match m{size.Width*scale,size.Height*scale,scale};
-    EnumWindows([](HWND h,LPARAM l)->BOOL{
-        auto& m=*reinterpret_cast<Match*>(l);if(!TaskbarClass(h))return TRUE;
-        RECT r{};if(!PhysicalRect(h,r))return TRUE;
-        if(std::abs((r.right-r.left)-m.width)>8||std::abs((r.bottom-r.top)-m.height)>8)return TRUE;
-        UINT dpi=GetDpiForWindow(h);
-        if(dpi&&std::abs(dpi/96.-m.scale)>.08)return TRUE;
-        m.bar=h;++m.count;
-        if(BarUsesUiThread(h,m.uiThread)){m.threadBar=h;++m.threadCount;}
-        return TRUE;
-    },reinterpret_cast<LPARAM>(&m));
+HWND MatchTaskbar(const wux::XamlRoot& root) {
+    auto size = root.Size();
+    double scale = root.RasterizationScale();
+    struct Match {
+        double width, height, scale;
+        HWND bar{}, threadBar{};
+        int count = 0, threadCount = 0;
+        DWORD uiThread = GetCurrentThreadId();
+    };
+    Match m{size.Width * scale, size.Height * scale, scale};
+    EnumWindows(
+        [](HWND h, LPARAM l) -> BOOL {
+            auto& m = *reinterpret_cast<Match*>(l);
+            if (!TaskbarClass(h))
+                return TRUE;
+            RECT r{};
+            if (!PhysicalRect(h, r))
+                return TRUE;
+            if (std::abs((r.right - r.left) - m.width) > 8 ||
+                std::abs((r.bottom - r.top) - m.height) > 8)
+                return TRUE;
+            UINT dpi = GetDpiForWindow(h);
+            if (dpi && std::abs(dpi / 96. - m.scale) > .08)
+                return TRUE;
+            m.bar = h;
+            ++m.count;
+            if (BarUsesUiThread(h, m.uiThread)) {
+                m.threadBar = h;
+                ++m.threadCount;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&m));
     // Exact geometry wins. Identical monitor geometries are only matched if
     // a single candidate actually owns this XAML UI thread; never guess.
-    if(m.count==1)return m.bar;
-    return m.threadCount==1?m.threadBar:nullptr;
+    if (m.count == 1)
+        return m.bar;
+    return m.threadCount == 1 ? m.threadBar : nullptr;
 }
-bool TransparentHost(const controls::Border& host){
-    auto b=host.Background();if(!b||b.Opacity()<=.005)return true;
-    if(auto solid=b.try_as<media::SolidColorBrush>())return solid.Color().A==0;
+bool TransparentHost(const controls::Border& host) {
+    auto b = host.Background();
+    if (!b || b.Opacity() <= .005)
+        return true;
+    if (auto solid = b.try_as<media::SolidColorBrush>())
+        return solid.Color().A == 0;
     return false;
 }
-std::optional<IInspectable> RestorableTransparentHost(const controls::Border& host){
-    try{
-        if(!host||!TransparentHost(host))return std::nullopt;
-        const auto prop=controls::Border::BackgroundProperty();
-        if(host.GetBindingExpression(prop))return std::nullopt;
-        const auto local=host.ReadLocalValue(prop);
+std::optional<IInspectable> RestorableTransparentHost(
+    const controls::Border& host) {
+    try {
+        if (!host || !TransparentHost(host))
+            return std::nullopt;
+        const auto prop = controls::Border::BackgroundProperty();
+        if (host.GetBindingExpression(prop))
+            return std::nullopt;
+        const auto local = host.ReadLocalValue(prop);
         // TemplateBinding may read as an ambiguous null or BindingExpressionBase;
         // never overwrite it. Only UnsetValue (ClearValue on restore) or a real
         // direct local brush is restorable by documented dependency properties.
-        if(!local||local.try_as<wux::Data::BindingExpressionBase>())return std::nullopt;
-        if(local!=wux::DependencyProperty::UnsetValue()&&!local.try_as<media::Brush>())return std::nullopt;
+        if (!local || local.try_as<wux::Data::BindingExpressionBase>())
+            return std::nullopt;
+        if (local != wux::DependencyProperty::UnsetValue() &&
+            !local.try_as<media::Brush>())
+            return std::nullopt;
         return local;
-    }catch(...){return std::nullopt;}
+    } catch (...) {
+        return std::nullopt;
+    }
 }
-void CreateBrush(Surface& s){
-    if(s.brush)return;
-    s.brush=media::LinearGradientBrush();
-    s.brush.StartPoint(Point{0,0});s.brush.EndPoint(Point{1,0});
-    constexpr float offsets[]={0.f,.14f,.38f,.62f,.86f,1.f};
-    for(size_t i=0;i<6;i++){
-        s.stops[i]=media::GradientStop();s.stops[i].Offset(offsets[i]);
-        s.stops[i].Color(ui::Color{255,30,30,34});s.brush.GradientStops().Append(s.stops[i]);
+void CreateBrush(Surface& s) {
+    if (s.brush)
+        return;
+    s.brush = media::LinearGradientBrush();
+    s.brush.StartPoint(Point{0, 0});
+    s.brush.EndPoint(Point{1, 0});
+    constexpr float offsets[] = {0.f, .14f, .38f, .62f, .86f, 1.f};
+    for (size_t i = 0; i < 6; i++) {
+        s.stops[i] = media::GradientStop();
+        s.stops[i].Offset(offsets[i]);
+        s.stops[i].Color(ui::Color{255, 30, 30, 34});
+        s.brush.GradientStops().Append(s.stops[i]);
     }
     s.brush.Opacity(.95);
 }
-void Paint(Surface& s,const Palette& c){
-    CreateBrush(s);constexpr size_t ix[]={0,0,1,2,3,3};
-    for(size_t i=0;i<6;i++){
-        auto rgb=c[ix[i]];s.stops[i].Color(ui::Color{255,(uint8_t)rgb.r,(uint8_t)rgb.g,(uint8_t)rgb.b});
+void Paint(Surface& s, const Palette& c) {
+    CreateBrush(s);
+    constexpr size_t ix[] = {0, 0, 1, 2, 3, 3};
+    for (size_t i = 0; i < 6; i++) {
+        auto rgb = c[ix[i]];
+        s.stops[i].Color(
+            ui::Color{255, (uint8_t)rgb.r, (uint8_t)rgb.g, (uint8_t)rgb.b});
     }
-    s.lastColors=c;
+    s.lastColors = c;
 }
-void RestoreHost(Surface& s){
-    if(!s.ownsBackground)return;
-    s.ownsBackground=false;
+void RestoreHost(Surface& s) {
+    if (!s.ownsBackground)
+        return;
+    s.ownsBackground = false;
     try {
-        if(auto host=s.backgroundHost.get()){
+        if (auto host = s.backgroundHost.get()) {
             // Never overwrite a replacement made by Windows/another mod.
-            if(host.Background()==s.brush){
-                auto prop=controls::Border::BackgroundProperty();
-                if(s.originalBackgroundLocal==wux::DependencyProperty::UnsetValue())host.ClearValue(prop);
-                else host.SetValue(prop,s.originalBackgroundLocal);
+            if (host.Background() == s.brush) {
+                auto prop = controls::Border::BackgroundProperty();
+                if (s.originalBackgroundLocal ==
+                    wux::DependencyProperty::UnsetValue())
+                    host.ClearValue(prop);
+                else
+                    host.SetValue(prop, s.originalBackgroundLocal);
             }
         }
-    }catch(...){Wh_Log(L"Panel Islands: background restore failed");}
-    s.originalBackgroundLocal=nullptr;
+    } catch (...) {
+        Wh_Log(L"Panel Islands: background restore failed");
+    }
+    s.originalBackgroundLocal = nullptr;
 }
-void ReleaseSurface(Surface& s){
+void ReleaseSurface(Surface& s) {
     RestoreHost(s);
-    if(s.panel){
-        try{
+    if (s.panel) {
+        try {
             // The visual Parent property may temporarily be null in a detached
             // or retemplating XAML subtree. The recorded owner is sufficient
             // to remove our exact child by identity even in that state.
-            bool removed=false;
-            if(auto owner=s.grid.get()){
-                uint32_t index=0;
-                if(owner.Children().IndexOf(s.panel,index)){owner.Children().RemoveAt(index);removed=true;}
+            bool removed = false;
+            if (auto owner = s.grid.get()) {
+                uint32_t index = 0;
+                if (owner.Children().IndexOf(s.panel, index)) {
+                    owner.Children().RemoveAt(index);
+                    removed = true;
+                }
             }
-            if(!removed)if(auto parent=s.panel.Parent().try_as<controls::Grid>()){
-                uint32_t index=0;
-                if(parent.Children().IndexOf(s.panel,index))parent.Children().RemoveAt(index);
-            }
-        }catch(...){Wh_Log(L"Panel Islands: own panel removal failed");}
+            if (!removed)
+                if (auto parent = s.panel.Parent().try_as<controls::Grid>()) {
+                    uint32_t index = 0;
+                    if (parent.Children().IndexOf(s.panel, index))
+                        parent.Children().RemoveAt(index);
+                }
+        } catch (...) {
+            Wh_Log(L"Panel Islands: own panel removal failed");
+        }
     }
-    s.panel=nullptr;s.grid=nullptr;s.backgroundHost=nullptr;
-    s.brush=nullptr;for(auto& stop:s.stops)stop=nullptr;
-    s.taskbar=nullptr;s.lastShown=false;s.lastOpacity=-1.;s.backgroundYielded=false;
+    s.panel = nullptr;
+    s.grid = nullptr;
+    s.backgroundHost = nullptr;
+    s.brush = nullptr;
+    for (auto& stop : s.stops)
+        stop = nullptr;
+    s.taskbar = nullptr;
+    s.lastShown = false;
+    s.lastOpacity = -1.;
+    s.backgroundYielded = false;
 }
-bool AttachSurface(Surface& s,const wux::FrameworkElement& frame,const wux::XamlRoot& root,HWND bar){
+bool AttachSurface(Surface& s,
+                   const wux::FrameworkElement& frame,
+                   const wux::XamlRoot& root,
+                   HWND bar) {
     // Prefer a noninteractive, owned Border behind the native children. No
     // HWND overlay or Z-order tricks. A known full-width DockLike container
     // Border is a fallback only if its original background is transparent.
-    controls::Grid foundGrid{nullptr};controls::Border foundBorder{nullptr};
-    auto cur=media::VisualTreeHelper::GetParent(frame);
-    for(int hop=0;cur&&hop<16;hop++){
-        if(auto grid=cur.try_as<controls::Grid>();grid&&FullWidth(grid,root)){foundGrid=grid;break;}
-        if(auto b=cur.try_as<controls::Border>();b&&FullWidth(b,root)&&RestorableTransparentHost(b)){
-            auto parent=media::VisualTreeHelper::GetParent(b);
-            auto grand=parent?media::VisualTreeHelper::GetParent(parent):nullptr;
-            if(parent&&grand&&parent.try_as<controls::ScrollContentPresenter>()&&grand.try_as<controls::ScrollViewer>())
-                foundBorder=b;
+    controls::Grid foundGrid{nullptr};
+    controls::Border foundBorder{nullptr};
+    auto cur = media::VisualTreeHelper::GetParent(frame);
+    for (int hop = 0; cur && hop < 16; hop++) {
+        if (auto grid = cur.try_as<controls::Grid>();
+            grid && FullWidth(grid, root)) {
+            foundGrid = grid;
+            break;
         }
-        cur=media::VisualTreeHelper::GetParent(cur);
+        if (auto b = cur.try_as<controls::Border>();
+            b && FullWidth(b, root) && RestorableTransparentHost(b)) {
+            auto parent = media::VisualTreeHelper::GetParent(b);
+            auto grand =
+                parent ? media::VisualTreeHelper::GetParent(parent) : nullptr;
+            if (parent && grand &&
+                parent.try_as<controls::ScrollContentPresenter>() &&
+                grand.try_as<controls::ScrollViewer>())
+                foundBorder = b;
+        }
+        cur = media::VisualTreeHelper::GetParent(cur);
     }
-    if(!foundGrid&&!foundBorder){if(!s.reportedMissing){Wh_Log(L"Panel Islands: no validated full-width root host; adaptive background left unchanged");s.reportedMissing=true;}return false;}
+    if (!foundGrid && !foundBorder) {
+        if (!s.reportedMissing) {
+            Wh_Log(
+                L"Panel Islands: no validated full-width root host; adaptive background left unchanged");
+            s.reportedMissing = true;
+        }
+        return false;
+    }
     CreateBrush(s);
-    if(foundGrid){
+    if (foundGrid) {
         controls::Border p;
         p.Name(L"PanelIslandsAdaptiveBehindNative");
-        p.IsHitTestVisible(false);p.HorizontalAlignment(wux::HorizontalAlignment::Stretch);p.VerticalAlignment(wux::VerticalAlignment::Stretch);
-        p.Background(s.brush);p.Opacity(0.);
-        controls::Grid::SetColumnSpan(p,(int32_t)std::max(1u,foundGrid.ColumnDefinitions().Size()));
-        controls::Grid::SetRowSpan(p,(int32_t)std::max(1u,foundGrid.RowDefinitions().Size()));
-        s.panel=p;s.grid=winrt::make_weak(foundGrid);foundGrid.Children().InsertAt(0,p);
-        Wh_Log(L"Panel Islands: noninteractive native XAML gradient host ready");
-    }else{
-        s.backgroundHost=winrt::make_weak(foundBorder);
-        Wh_Log(L"Panel Islands: validated native transparent container background ready");
+        p.IsHitTestVisible(false);
+        p.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        p.VerticalAlignment(wux::VerticalAlignment::Stretch);
+        p.Background(s.brush);
+        p.Opacity(0.);
+        controls::Grid::SetColumnSpan(
+            p, (int32_t)std::max(1u, foundGrid.ColumnDefinitions().Size()));
+        controls::Grid::SetRowSpan(
+            p, (int32_t)std::max(1u, foundGrid.RowDefinitions().Size()));
+        s.panel = p;
+        s.grid = winrt::make_weak(foundGrid);
+        foundGrid.Children().InsertAt(0, p);
+        Wh_Log(
+            L"Panel Islands: noninteractive native XAML gradient host ready");
+    } else {
+        s.backgroundHost = winrt::make_weak(foundBorder);
+        Wh_Log(
+            L"Panel Islands: validated native transparent container background ready");
     }
-    s.taskbar=bar;s.reportedMissing=false;return true;
+    s.taskbar = bar;
+    s.reportedMissing = false;
+    return true;
 }
-void ShowSurface(Surface& s,const MonitorPalette& p,const Options& options=Options{}){
-    const double opacity=(p.gray?options.desktopOpacity:options.gradientOpacity)/100.;
-    if(p.active&&s.brush&&std::abs(s.lastOpacity-opacity)>.001){s.brush.Opacity(opacity);s.lastOpacity=opacity;}
-    if(s.panel){
-        if(p.active&&(s.lastColors!=p.shown||!s.lastShown))Paint(s,p.shown);
-        if(s.lastShown!=p.active)s.panel.Opacity(p.active?1.:0.);
-        s.lastShown=p.active;return;
+void ShowSurface(Surface& s,
+                 const MonitorPalette& p,
+                 const Options& options = Options{}) {
+    const double opacity =
+        (p.gray ? options.desktopOpacity : options.gradientOpacity) / 100.;
+    if (p.active && s.brush && std::abs(s.lastOpacity - opacity) > .001) {
+        s.brush.Opacity(opacity);
+        s.lastOpacity = opacity;
     }
-    auto host=s.backgroundHost.get();if(!host||s.backgroundYielded)return;
-    if(!p.active){RestoreHost(s);s.lastShown=false;return;}
-    if(s.ownsBackground&&host.Background()!=s.brush){
-        // The native host changed its own property; yield rather than fight it.
-        s.ownsBackground=false;s.originalBackgroundLocal=nullptr;s.lastShown=false;s.backgroundYielded=true;
+    if (s.panel) {
+        if (p.active && (s.lastColors != p.shown || !s.lastShown))
+            Paint(s, p.shown);
+        if (s.lastShown != p.active)
+            s.panel.Opacity(p.active ? 1. : 0.);
+        s.lastShown = p.active;
         return;
     }
-    if(!s.ownsBackground){
-        auto original=RestorableTransparentHost(host);
-        if(!original){s.backgroundYielded=true;return;}
-        s.originalBackgroundLocal=*original;
-        Paint(s,p.shown);
-        host.Background(s.brush);s.ownsBackground=true;
-    }else if(s.lastColors!=p.shown)Paint(s,p.shown);
-    s.lastShown=true;
+    auto host = s.backgroundHost.get();
+    if (!host || s.backgroundYielded)
+        return;
+    if (!p.active) {
+        RestoreHost(s);
+        s.lastShown = false;
+        return;
+    }
+    if (s.ownsBackground && host.Background() != s.brush) {
+        // The native host changed its own property; yield rather than fight it.
+        s.ownsBackground = false;
+        s.originalBackgroundLocal = nullptr;
+        s.lastShown = false;
+        s.backgroundYielded = true;
+        return;
+    }
+    if (!s.ownsBackground) {
+        auto original = RestorableTransparentHost(host);
+        if (!original) {
+            s.backgroundYielded = true;
+            return;
+        }
+        s.originalBackgroundLocal = *original;
+        Paint(s, p.shown);
+        host.Background(s.brush);
+        s.ownsBackground = true;
+    } else if (s.lastColors != p.shown)
+        Paint(s, p.shown);
+    s.lastShown = true;
 }
-void MarkDirty(State& st,ULONGLONG delay=kEventDelayMs);
+void MarkDirty(State& st, ULONGLONG delay = kEventDelayMs);
 void MarkLayoutDirty(State& st);
 
-std::optional<IslandRect> ElementBounds(const wux::FrameworkElement& element,const wux::XamlRoot& root){
-    try{
-        if(!element||!root||element.XamlRoot()!=root||!root.Content())return std::nullopt;
-        auto cur=element.as<wux::DependencyObject>();
-        bool attached=false;
-        for(int hop=0;cur&&hop<24;hop++){
-            if(auto ui=cur.try_as<wux::UIElement>();ui&&(ui.Visibility()!=wux::Visibility::Visible||ui.Opacity()<.01))return std::nullopt;
-            if(cur==root.Content()){attached=true;break;}
-            cur=media::VisualTreeHelper::GetParent(cur);
+std::optional<IslandRect> ElementBounds(const wux::FrameworkElement& element,
+                                        const wux::XamlRoot& root) {
+    try {
+        if (!element || !root || element.XamlRoot() != root || !root.Content())
+            return std::nullopt;
+        auto cur = element.as<wux::DependencyObject>();
+        bool attached = false;
+        for (int hop = 0; cur && hop < 24; hop++) {
+            if (auto ui = cur.try_as<wux::UIElement>();
+                ui && (ui.Visibility() != wux::Visibility::Visible ||
+                       ui.Opacity() < .01))
+                return std::nullopt;
+            if (cur == root.Content()) {
+                attached = true;
+                break;
+            }
+            cur = media::VisualTreeHelper::GetParent(cur);
         }
-        if(!attached)return std::nullopt;
-        const auto w=element.ActualWidth(),h=element.ActualHeight();
-        if(w<=2||h<=2)return std::nullopt;
-        auto b=element.TransformToVisual(root.Content()).TransformBounds(winrt::Windows::Foundation::Rect{0,0,(float)w,(float)h});
-        IslandRect r{b.X,b.Y,b.X+b.Width,b.Y+b.Height};
-        if(!r.Valid())return std::nullopt;return r;
-    }catch(...){return std::nullopt;}
+        if (!attached)
+            return std::nullopt;
+        const auto w = element.ActualWidth(), h = element.ActualHeight();
+        if (w <= 2 || h <= 2)
+            return std::nullopt;
+        auto b = element.TransformToVisual(root.Content())
+                     .TransformBounds(winrt::Windows::Foundation::Rect{
+                         0, 0, (float)w, (float)h});
+        IslandRect r{b.X, b.Y, b.X + b.Width, b.Y + b.Height};
+        if (!r.Valid())
+            return std::nullopt;
+        return r;
+    } catch (...) {
+        return std::nullopt;
+    }
 }
-bool HasNativeContent(const wux::FrameworkElement& element,const wux::XamlRoot& root){
-    try{
-        int count=media::VisualTreeHelper::GetChildrenCount(element);
-        for(int i=0;i<std::min(count,32);i++){
-            auto child=media::VisualTreeHelper::GetChild(element,i).try_as<wux::FrameworkElement>();
-            if(child&&ElementBounds(child,root))return true;
+bool HasNativeContent(const wux::FrameworkElement& element,
+                      const wux::XamlRoot& root) {
+    try {
+        int count = media::VisualTreeHelper::GetChildrenCount(element);
+        for (int i = 0; i < std::min(count, 32); i++) {
+            auto child = media::VisualTreeHelper::GetChild(element, i)
+                             .try_as<wux::FrameworkElement>();
+            if (child && ElementBounds(child, root))
+                return true;
         }
-    }catch(...){}
+    } catch (...) {
+    }
     return false;
 }
-LayoutKind ClassifyLayoutPart(const wux::FrameworkElement& element){
-    try{
-        auto type=winrt::get_class_name(element);
-        auto parent=media::VisualTreeHelper::GetParent(element);
-        if(element.Name()==L"SystemTrayFrameGrid"&&(element.try_as<controls::Grid>()||element.try_as<controls::StackPanel>()))
+LayoutKind ClassifyLayoutPart(const wux::FrameworkElement& element) {
+    try {
+        auto type = winrt::get_class_name(element);
+        auto parent = media::VisualTreeHelper::GetParent(element);
+        if (element.Name() == L"SystemTrayFrameGrid" &&
+            (element.try_as<controls::Grid>() ||
+             element.try_as<controls::StackPanel>()))
             return LayoutKind::Tray;
-        if(element.try_as<controls::Grid>()&&parent&&winrt::get_class_name(parent)==L"Taskbar.TaskbarBackground")
+        if (element.try_as<controls::Grid>() && parent &&
+            winrt::get_class_name(parent) == L"Taskbar.TaskbarBackground")
             return LayoutKind::Center;
-        if(type==L"Taskbar.TaskListButtonPanel"&&element.Name()==L"ExperienceToggleButtonRootPanel"&&parent){
-            auto pt=winrt::get_class_name(parent);
-            if(pt==L"Taskbar.AugmentedEntryPointButton")return LayoutKind::OptionalAugmented;
-            if(pt==L"Taskbar.ExperienceToggleButton"){
+        if (type == L"Taskbar.TaskListButtonPanel" &&
+            element.Name() == L"ExperienceToggleButtonRootPanel" && parent) {
+            auto pt = winrt::get_class_name(parent);
+            if (pt == L"Taskbar.AugmentedEntryPointButton")
+                return LayoutKind::OptionalAugmented;
+            if (pt == L"Taskbar.ExperienceToggleButton") {
                 // Never decorate normal Start/Search/TaskView/pinned app
                 // controls inside the existing app ItemsRepeater.
-                auto ancestor=parent;
-                for(int hop=0;ancestor&&hop<12;hop++){
-                    if(auto fe=ancestor.try_as<wux::FrameworkElement>();fe&&fe.Name()==L"TaskbarFrameRepeater")return LayoutKind::None;
-                    ancestor=media::VisualTreeHelper::GetParent(ancestor);
+                auto ancestor = parent;
+                for (int hop = 0; ancestor && hop < 12; hop++) {
+                    if (auto fe = ancestor.try_as<wux::FrameworkElement>();
+                        fe && fe.Name() == L"TaskbarFrameRepeater")
+                        return LayoutKind::None;
+                    ancestor = media::VisualTreeHelper::GetParent(ancestor);
                 }
                 return LayoutKind::OptionalNative;
             }
         }
-    }catch(...){}
+    } catch (...) {
+    }
     return LayoutKind::None;
 }
-void ObserveLayoutPart(State& st,uint64_t id,const wux::FrameworkElement& element,LayoutKind kind){
-    if(kind==LayoutKind::None||st.stopping)return;
-    for(auto& p:st.parts)if(!p->retired&&p->element.get()==element){if(id)p->id=id;return;}
-    auto part=std::make_shared<LayoutPart>();part->id=id;part->kind=kind;part->element=winrt::make_weak(element);
-    std::weak_ptr<LayoutPart> weak=part;
-    part->changed=element.LayoutUpdated(winrt::auto_revoke,[weak](auto const&,auto const&){
-        if(!moduleEnabled.load(std::memory_order_acquire)||!state||state->stopping)return;
-        auto p=weak.lock();if(!p||p->retired)return;
-        const auto now=GetTickCount64();if(p->lastProbe&&now-p->lastProbe<100)return;p->lastProbe=now;
-        try{
-            auto e=p->element.get();auto r=e?ElementBounds(e,e.XamlRoot()):std::nullopt;
-            if(r&&(!p->hasLast||!NearRect(*r,p->last))){
-                p->last=*r;p->hasLast=true;MarkLayoutDirty(*state);
-            }else if(!r&&p->hasLast){p->hasLast=false;MarkLayoutDirty(*state);}
-        }catch(...){}
-    });
+void ObserveLayoutPart(State& st,
+                       uint64_t id,
+                       const wux::FrameworkElement& element,
+                       LayoutKind kind) {
+    if (kind == LayoutKind::None || st.stopping)
+        return;
+    for (auto& p : st.parts)
+        if (!p->retired && p->element.get() == element) {
+            if (id)
+                p->id = id;
+            return;
+        }
+    auto part = std::make_shared<LayoutPart>();
+    part->id = id;
+    part->kind = kind;
+    part->element = winrt::make_weak(element);
+    std::weak_ptr<LayoutPart> weak = part;
+    part->changed = element.LayoutUpdated(
+        winrt::auto_revoke, [weak](auto const&, auto const&) {
+            if (!moduleEnabled.load(std::memory_order_acquire) || !state ||
+                state->stopping)
+                return;
+            auto p = weak.lock();
+            if (!p || p->retired)
+                return;
+            const auto now = GetTickCount64();
+            if (p->lastProbe && now - p->lastProbe < 100)
+                return;
+            p->lastProbe = now;
+            try {
+                auto e = p->element.get();
+                auto r = e ? ElementBounds(e, e.XamlRoot()) : std::nullopt;
+                if (r && (!p->hasLast || !NearRect(*r, p->last))) {
+                    p->last = *r;
+                    p->hasLast = true;
+                    MarkLayoutDirty(*state);
+                } else if (!r && p->hasLast) {
+                    p->hasLast = false;
+                    MarkLayoutDirty(*state);
+                }
+            } catch (...) {
+            }
+        });
     st.parts.push_back(std::move(part));
     MarkLayoutDirty(st);
 }
-void ScanRootParts(State& st,const wux::XamlRoot& root){
+void ScanRootParts(State& st, const wux::XamlRoot& root) {
     // First attach only: bounded traversal of this native XAML root. New
     // elements are subsequently observed through normal diagnostics events.
-    if(!root||!root.Content())return;
-    std::vector<wux::DependencyObject> pending;pending.push_back(root.Content());
-    for(size_t i=0;i<pending.size()&&i<512;i++){
-        auto cur=pending[i];
-        if(auto fe=cur.try_as<wux::FrameworkElement>()){
-            auto kind=ClassifyLayoutPart(fe);if(kind!=LayoutKind::None)ObserveLayoutPart(st,0,fe,kind);
+    if (!root || !root.Content())
+        return;
+    std::vector<wux::DependencyObject> pending;
+    pending.push_back(root.Content());
+    for (size_t i = 0; i < pending.size() && i < 512; i++) {
+        auto cur = pending[i];
+        if (auto fe = cur.try_as<wux::FrameworkElement>()) {
+            auto kind = ClassifyLayoutPart(fe);
+            if (kind != LayoutKind::None)
+                ObserveLayoutPart(st, 0, fe, kind);
         }
-        int n=media::VisualTreeHelper::GetChildrenCount(cur);
-        for(int j=0;j<n&&pending.size()<512;j++)pending.push_back(media::VisualTreeHelper::GetChild(cur,j));
+        int n = media::VisualTreeHelper::GetChildrenCount(cur);
+        for (int j = 0; j < n && pending.size() < 512; j++)
+            pending.push_back(media::VisualTreeHelper::GetChild(cur, j));
     }
 }
-bool PublishRootNumber(const wux::XamlRoot& root,const std::wstring& name,double number){
+bool PublishRootNumber(const wux::XamlRoot& root,
+                       const std::wstring& name,
+                       double number) {
     // Only our reserved root-scope style variable is published. No native
     // Tag, dependency property or subtree is written to carry this value.
-    if(!moduleEnabled.load(std::memory_order_acquire)||!root||!std::isfinite(number))return false;
+    if (!moduleEnabled.load(std::memory_order_acquire) || !root ||
+        !std::isfinite(number))
+        return false;
     StyleVariableStatePin pin;
-    auto* entry=GetStyleVariableState(root);if(!entry)return false;
-    auto hold=entry->shared_from_this();
-    auto& captures=entry->variables[name];
-    constexpr ElementId owner=ElementId::PanelIslandsComputed;
-    StyleVariableValue value{FormatDoubleInvariant(number),number,true};
-    if(captures.empty()){
-        captures.push_back({owner,std::move(value)});
-        PropagateStyleVariableChange(entry,name,std::nullopt);
+    auto* entry = GetStyleVariableState(root);
+    if (!entry)
+        return false;
+    auto hold = entry->shared_from_this();
+    auto& captures = entry->variables[name];
+    constexpr ElementId owner = ElementId::PanelIslandsComputed;
+    StyleVariableValue value{FormatDoubleInvariant(number), number, true};
+    if (captures.empty()) {
+        captures.push_back({owner, std::move(value)});
+        PropagateStyleVariableChange(entry, name, std::nullopt);
         return true;
     }
-    if(captures.size()!=1||captures.front().elementId!=owner)return false;
-    if(captures.front().value.numeric&&std::abs(*captures.front().value.numeric-number)<.1)return true;
-    SetStyleVariableIfChangedAndPropagate(entry,name,owner,std::move(value));return true;
+    if (captures.size() != 1 || captures.front().elementId != owner)
+        return false;
+    if (captures.front().value.numeric &&
+        std::abs(*captures.front().value.numeric - number) < .1)
+        return true;
+    SetStyleVariableIfChangedAndPropagate(entry, name, owner, std::move(value));
+    return true;
 }
-void ReleaseOptionalCanvas(ResponsiveRoot& layout){
-    if(layout.canvas)try{
-        auto owner=layout.grid.get();uint32_t index=0;
-        if(owner&&owner.Children().IndexOf(layout.canvas,index))owner.Children().RemoveAt(index);
-        else if(auto p=layout.canvas.Parent().try_as<controls::Grid>();p&&p.Children().IndexOf(layout.canvas,index))p.Children().RemoveAt(index);
-    }catch(...){}
-    layout.plates.clear();layout.canvas=nullptr;layout.grid=nullptr;
-}
-controls::Grid FindLayoutHost(const wux::FrameworkElement& frame,const wux::XamlRoot& root){
-    if(!frame||!root)return nullptr;
-    auto cur=media::VisualTreeHelper::GetParent(frame);
-    for(int hop=0;cur&&hop<16;hop++){
-        if(auto grid=cur.try_as<controls::Grid>();grid&&FullWidth(grid,root)){
-            auto bounds=ElementBounds(grid,root);auto size=root.Size();
-            if(bounds&&std::abs(bounds->l)<1&&std::abs(bounds->t)<1&&std::abs(bounds->Width()-size.Width)<1&&std::abs(bounds->Height()-size.Height)<1)return grid;
+void ReleaseOptionalCanvas(ResponsiveRoot& layout) {
+    if (layout.canvas)
+        try {
+            auto owner = layout.grid.get();
+            uint32_t index = 0;
+            if (owner && owner.Children().IndexOf(layout.canvas, index))
+                owner.Children().RemoveAt(index);
+            else if (auto p = layout.canvas.Parent().try_as<controls::Grid>();
+                     p && p.Children().IndexOf(layout.canvas, index))
+                p.Children().RemoveAt(index);
+        } catch (...) {
         }
-        cur=media::VisualTreeHelper::GetParent(cur);
+    layout.plates.clear();
+    layout.canvas = nullptr;
+    layout.grid = nullptr;
+}
+controls::Grid FindLayoutHost(const wux::FrameworkElement& frame,
+                              const wux::XamlRoot& root) {
+    if (!frame || !root)
+        return nullptr;
+    auto cur = media::VisualTreeHelper::GetParent(frame);
+    for (int hop = 0; cur && hop < 16; hop++) {
+        if (auto grid = cur.try_as<controls::Grid>();
+            grid && FullWidth(grid, root)) {
+            auto bounds = ElementBounds(grid, root);
+            auto size = root.Size();
+            if (bounds && std::abs(bounds->l) < 1 && std::abs(bounds->t) < 1 &&
+                std::abs(bounds->Width() - size.Width) < 1 &&
+                std::abs(bounds->Height() - size.Height) < 1)
+                return grid;
+        }
+        cur = media::VisualTreeHelper::GetParent(cur);
     }
     return nullptr;
 }
-bool EnsureOptionalCanvas(ResponsiveRoot& layout,const wux::FrameworkElement& frame,const wux::XamlRoot& root){
-    auto grid=FindLayoutHost(frame,root);if(!grid)return false;
-    uint32_t index=0;
-    if(layout.canvas&&layout.grid.get()==grid&&grid.Children().IndexOf(layout.canvas,index))return true;
+bool EnsureOptionalCanvas(ResponsiveRoot& layout,
+                          const wux::FrameworkElement& frame,
+                          const wux::XamlRoot& root) {
+    auto grid = FindLayoutHost(frame, root);
+    if (!grid)
+        return false;
+    uint32_t index = 0;
+    if (layout.canvas && layout.grid.get() == grid &&
+        grid.Children().IndexOf(layout.canvas, index))
+        return true;
     ReleaseOptionalCanvas(layout);
     controls::Canvas canvas;
     canvas.IsHitTestVisible(false);
     canvas.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
     canvas.VerticalAlignment(wux::VerticalAlignment::Stretch);
-    controls::Grid::SetColumnSpan(canvas,(int32_t)std::max(1u,grid.ColumnDefinitions().Size()));
-    controls::Grid::SetRowSpan(canvas,(int32_t)std::max(1u,grid.RowDefinitions().Size()));
+    controls::Grid::SetColumnSpan(
+        canvas, (int32_t)std::max(1u, grid.ColumnDefinitions().Size()));
+    controls::Grid::SetRowSpan(
+        canvas, (int32_t)std::max(1u, grid.RowDefinitions().Size()));
     // Behind all native content; if our gradient exists it remains the
     // bottom layer. Canvas children never feed into the native measure.
-    uint32_t position=0;
-    if(grid.Children().Size()){
-        if(auto fe=grid.Children().GetAt(0).try_as<wux::FrameworkElement>();
-           fe&&fe.Name()==L"PanelIslandsAdaptiveBehindNative")position=1;
+    uint32_t position = 0;
+    if (grid.Children().Size()) {
+        if (auto fe = grid.Children().GetAt(0).try_as<wux::FrameworkElement>();
+            fe && fe.Name() == L"PanelIslandsAdaptiveBehindNative")
+            position = 1;
     }
-    layout.canvas=canvas;layout.grid=winrt::make_weak(grid);
-    grid.Children().InsertAt(position,canvas);return true;
+    layout.canvas = canvas;
+    layout.grid = winrt::make_weak(grid);
+    grid.Children().InsertAt(position, canvas);
+    return true;
 }
-void UpdateOptionalCanvas(ResponsiveRoot& layout,const wux::FrameworkElement& frame,const wux::XamlRoot& root,
-                          const std::vector<IslandRect>& groups,double radius){
-    if(groups.empty()){ReleaseOptionalCanvas(layout);return;}
-    if(!EnsureOptionalCanvas(layout,frame,root)){ReleaseOptionalCanvas(layout);return;}
-    while(layout.plates.size()>groups.size()){
-        auto& plate=layout.plates.back();uint32_t idx=0;
-        if(layout.canvas.Children().IndexOf(plate.border,idx))layout.canvas.Children().RemoveAt(idx);
+void UpdateOptionalCanvas(ResponsiveRoot& layout,
+                          const wux::FrameworkElement& frame,
+                          const wux::XamlRoot& root,
+                          const std::vector<IslandRect>& groups,
+                          double radius) {
+    if (groups.empty()) {
+        ReleaseOptionalCanvas(layout);
+        return;
+    }
+    if (!EnsureOptionalCanvas(layout, frame, root)) {
+        ReleaseOptionalCanvas(layout);
+        return;
+    }
+    while (layout.plates.size() > groups.size()) {
+        auto& plate = layout.plates.back();
+        uint32_t idx = 0;
+        if (layout.canvas.Children().IndexOf(plate.border, idx))
+            layout.canvas.Children().RemoveAt(idx);
         layout.plates.pop_back();
     }
-    while(layout.plates.size()<groups.size()){
-        OptionalPlate plate;plate.border=controls::Border();
+    while (layout.plates.size() < groups.size()) {
+        OptionalPlate plate;
+        plate.border = controls::Border();
         // Tag belongs to our own decorative element; the native weather or
         // other eligible button is never tagged or recolored.
-        plate.border.Tag(winrt::box_value(winrt::hstring(L"PanelIslandsOptionalBackplate")));
-        plate.border.IsHitTestVisible(false);plate.border.BorderThickness(wux::Thickness{1,1,1,1});
-        plate.border.BorderBrush(media::SolidColorBrush(ui::Color{80,122,120,125}));
+        plate.border.Tag(
+            winrt::box_value(winrt::hstring(L"PanelIslandsOptionalBackplate")));
+        plate.border.IsHitTestVisible(false);
+        plate.border.BorderThickness(wux::Thickness{1, 1, 1, 1});
+        plate.border.BorderBrush(
+            media::SolidColorBrush(ui::Color{80, 122, 120, 125}));
         // The theme rule replaces this safe fallback with the same native
         // WindhawkBlur material as the other islands.
-        const bool light=NativeTaskbarLight(frame);const auto alpha=static_cast<uint8_t>((CurrentOptions().islandOpacity*255+50)/100);
-        plate.border.Background(media::SolidColorBrush(light?ui::Color{alpha,194,196,201}:ui::Color{alpha,41,41,45}));
-        plate.border.BackgroundSizing(controls::BackgroundSizing::InnerBorderEdge);
+        const bool light = NativeTaskbarLight(frame);
+        const auto alpha = static_cast<uint8_t>(
+            (CurrentOptions().islandOpacity * 255 + 50) / 100);
+        plate.border.Background(
+            media::SolidColorBrush(light ? ui::Color{alpha, 194, 196, 201}
+                                         : ui::Color{alpha, 41, 41, 45}));
+        plate.border.BackgroundSizing(
+            controls::BackgroundSizing::InnerBorderEdge);
         layout.plates.push_back(std::move(plate));
         layout.canvas.Children().Append(layout.plates.back().border);
     }
-    for(size_t i=0;i<groups.size();i++){
-        auto& plate=layout.plates[i];auto r=groups[i];
-        const double corner=std::min({radius,r.Width()/2.,r.Height()/2.});
-        if(!plate.last.Valid()||!NearRect(plate.last,r,.25)){
-            controls::Canvas::SetLeft(plate.border,r.l);controls::Canvas::SetTop(plate.border,r.t);
-            plate.border.Width(r.Width());plate.border.Height(r.Height());plate.last=r;
+    for (size_t i = 0; i < groups.size(); i++) {
+        auto& plate = layout.plates[i];
+        auto r = groups[i];
+        const double corner =
+            std::min({radius, r.Width() / 2., r.Height() / 2.});
+        if (!plate.last.Valid() || !NearRect(plate.last, r, .25)) {
+            controls::Canvas::SetLeft(plate.border, r.l);
+            controls::Canvas::SetTop(plate.border, r.t);
+            plate.border.Width(r.Width());
+            plate.border.Height(r.Height());
+            plate.last = r;
         }
-        if(std::abs(plate.radius-corner)>.25){
-            plate.border.CornerRadius(wux::CornerRadius{corner,corner,corner,corner});plate.radius=corner;
+        if (std::abs(plate.radius - corner) > .25) {
+            plate.border.CornerRadius(
+                wux::CornerRadius{corner, corner, corner, corner});
+            plate.radius = corner;
         }
     }
 }
-double AppliedTrayPadding(const wux::FrameworkElement& tray){
-    if(auto grid=tray.try_as<controls::Grid>())return grid.Padding().Left;
-    if(auto panel=tray.try_as<controls::StackPanel>())return panel.Padding().Left;
+double AppliedTrayPadding(const wux::FrameworkElement& tray) {
+    if (auto grid = tray.try_as<controls::Grid>())
+        return grid.Padding().Left;
+    if (auto panel = tray.try_as<controls::StackPanel>())
+        return panel.Padding().Left;
     return 0.;
 }
-void UpdateResponsiveLayout(State& st){
-    if(!moduleEnabled.load(std::memory_order_acquire)||st.stopping)return;
-    std::vector<std::pair<wux::XamlRoot,wux::FrameworkElement>> roots;
-    for(auto& surf:st.surfaces){
-        if(surf->retired)continue;
-        auto frame=surf->frame.get();auto root=frame?frame.XamlRoot():nullptr;
-        if(root&&std::none_of(roots.begin(),roots.end(),[&](const auto& item){return item.first==root;}))roots.emplace_back(root,frame);
+void UpdateResponsiveLayout(State& st) {
+    if (!moduleEnabled.load(std::memory_order_acquire) || st.stopping)
+        return;
+    std::vector<std::pair<wux::XamlRoot, wux::FrameworkElement>> roots;
+    for (auto& surf : st.surfaces) {
+        if (surf->retired)
+            continue;
+        auto frame = surf->frame.get();
+        auto root = frame ? frame.XamlRoot() : nullptr;
+        if (root &&
+            std::none_of(roots.begin(), roots.end(),
+                         [&](const auto& item) { return item.first == root; }))
+            roots.emplace_back(root, frame);
     }
-    for(auto it=st.layouts.begin();it!=st.layouts.end();){
-        auto root=(*it)->root.get();
-        if(!root||std::none_of(roots.begin(),roots.end(),[&](const auto& item){return item.first==root;})){
-            (*it)->rootChanged.revoke();ReleaseOptionalCanvas(**it);
-            if(root)PublishRootNumber(root,L"PITrayExtra",0);
-            it=st.layouts.erase(it);
-        }else ++it;
+    for (auto it = st.layouts.begin(); it != st.layouts.end();) {
+        auto root = (*it)->root.get();
+        if (!root ||
+            std::none_of(roots.begin(), roots.end(), [&](const auto& item) {
+                return item.first == root;
+            })) {
+            (*it)->rootChanged.revoke();
+            ReleaseOptionalCanvas(**it);
+            if (root)
+                PublishRootNumber(root, L"PITrayExtra", 0);
+            it = st.layouts.erase(it);
+        } else
+            ++it;
     }
-    for(const auto& [root,frame]:roots){
+    for (const auto& [root, frame] : roots) {
         std::shared_ptr<ResponsiveRoot> layout;
-        for(auto& candidate:st.layouts)if(candidate->root.get()==root){layout=candidate;break;}
-        if(!layout){
-            layout=std::make_shared<ResponsiveRoot>();layout->root=winrt::make_weak(root);
-            layout->rootChanged=root.Changed(winrt::auto_revoke,[](auto const&,auto const&){
-                if(moduleEnabled.load(std::memory_order_acquire)&&state&&!state->stopping){
-                    MarkLayoutDirty(*state);if(state->options.HasSurface())MarkDirty(*state);
-                }
-            });
+        for (auto& candidate : st.layouts)
+            if (candidate->root.get() == root) {
+                layout = candidate;
+                break;
+            }
+        if (!layout) {
+            layout = std::make_shared<ResponsiveRoot>();
+            layout->root = winrt::make_weak(root);
+            layout->rootChanged =
+                root.Changed(winrt::auto_revoke, [](auto const&, auto const&) {
+                    if (moduleEnabled.load(std::memory_order_acquire) &&
+                        state && !state->stopping) {
+                        MarkLayoutDirty(*state);
+                        if (state->options.HasSurface())
+                            MarkDirty(*state);
+                    }
+                });
             st.layouts.push_back(layout);
         }
-        if(!layout->scanned){layout->scanned=true;ScanRootParts(st,root);}
-        IslandRect center{},tray{};wux::FrameworkElement trayElement{nullptr};
-        std::vector<OptionalBounds> optional;
-        for(auto& part:st.parts){
-            if(part->retired)continue;
-            auto element=part->element.get();if(!element||element.XamlRoot()!=root)continue;
-            auto bound=ElementBounds(element,root);
-            if(!bound)continue;
-            if(part->kind==LayoutKind::Center&&(!center.Valid()||bound->Width()>center.Width()))center=*bound;
-            if(part->kind==LayoutKind::Tray&&(!tray.Valid()||bound->Width()>tray.Width())){tray=*bound;trayElement=element;}
-            if((part->kind==LayoutKind::OptionalAugmented||part->kind==LayoutKind::OptionalNative)&&HasNativeContent(element,root))
-                optional.push_back({*bound,part->kind==LayoutKind::OptionalAugmented});
+        if (!layout->scanned) {
+            layout->scanned = true;
+            ScanRootParts(st, root);
         }
-        auto bar=MatchTaskbar(root);
-        MONITORINFO mi{sizeof(mi)};auto mon=bar?MonitorFromWindow(bar,MONITOR_DEFAULTTONULL):nullptr;
-        const auto size=root.Size();int extra=0;layout->widget=nullptr;
-        const bool supported=bar&&mon&&PhysicalMonitorInfo(mon,mi)&&BottomTaskbar(bar,mi);
-        if(supported&&trayElement&&center.Valid()&&st.options.extensionCap>0){
-            if(auto widget=FindBatteryWidget(bar,root.RasterizationScale(),size.Width,size.Height)){
-                layout->widget=widget->hwnd;
-                extra=DesiredTrayExtra(center,tray,AppliedTrayPadding(trayElement),widget->rect,st.options.extensionCap,size.Width);
+        IslandRect center{}, tray{};
+        wux::FrameworkElement trayElement{nullptr};
+        std::vector<OptionalBounds> optional;
+        for (auto& part : st.parts) {
+            if (part->retired)
+                continue;
+            auto element = part->element.get();
+            if (!element || element.XamlRoot() != root)
+                continue;
+            auto bound = ElementBounds(element, root);
+            if (!bound)
+                continue;
+            if (part->kind == LayoutKind::Center &&
+                (!center.Valid() || bound->Width() > center.Width()))
+                center = *bound;
+            if (part->kind == LayoutKind::Tray &&
+                (!tray.Valid() || bound->Width() > tray.Width())) {
+                tray = *bound;
+                trayElement = element;
+            }
+            if ((part->kind == LayoutKind::OptionalAugmented ||
+                 part->kind == LayoutKind::OptionalNative) &&
+                HasNativeContent(element, root))
+                optional.push_back(
+                    {*bound, part->kind == LayoutKind::OptionalAugmented});
+        }
+        auto bar = MatchTaskbar(root);
+        MONITORINFO mi{sizeof(mi)};
+        auto mon =
+            bar ? MonitorFromWindow(bar, MONITOR_DEFAULTTONULL) : nullptr;
+        const auto size = root.Size();
+        int extra = 0;
+        layout->widget = nullptr;
+        const bool supported = bar && mon && PhysicalMonitorInfo(mon, mi) &&
+                               BottomTaskbar(bar, mi);
+        if (supported && trayElement && center.Valid() &&
+            st.options.extensionCap > 0) {
+            if (auto widget = FindBatteryWidget(bar, root.RasterizationScale(),
+                                                size.Width, size.Height)) {
+                layout->widget = widget->hwnd;
+                extra = DesiredTrayExtra(
+                    center, tray, AppliedTrayPadding(trayElement), widget->rect,
+                    st.options.extensionCap, size.Width);
                 // Quantize in DIP; a one-DIP drift caused by fractional scale
                 // must not create a perpetual measure/reapply loop.
-                if(extra>0&&layout->lastExtra>0&&std::abs(extra-layout->lastExtra)<=1&&extra>layout->lastExtra)
-                    extra=layout->lastExtra;
+                if (extra > 0 && layout->lastExtra > 0 &&
+                    std::abs(extra - layout->lastExtra) <= 1 &&
+                    extra > layout->lastExtra)
+                    extra = layout->lastExtra;
             }
         }
-        PublishRootNumber(root,L"PITrayExtra",extra);layout->lastExtra=extra;
+        PublishRootNumber(root, L"PITrayExtra", extra);
+        layout->lastExtra = extra;
         // Read the native theme, never set RequestedTheme or foreground.
-        PublishRootNumber(root,L"PILightTheme",NativeTaskbarLight(frame)?1:0);
-        auto separate=supported&&st.options.optionalLeft?SeparateOptionalGroups(std::move(optional),center,tray,size.Width,size.Height):std::vector<IslandRect>{};
-        UpdateOptionalCanvas(*layout,frame,root,separate,SharedIslandRadius(center,tray,st.options.roundness));
+        PublishRootNumber(root, L"PILightTheme",
+                          NativeTaskbarLight(frame) ? 1 : 0);
+        auto separate =
+            supported && st.options.optionalLeft
+                ? SeparateOptionalGroups(std::move(optional), center, tray,
+                                         size.Width, size.Height)
+                : std::vector<IslandRect>{};
+        UpdateOptionalCanvas(
+            *layout, frame, root, separate,
+            SharedIslandRadius(center, tray, st.options.roundness));
     }
-    for(auto it=st.parts.begin();it!=st.parts.end();){
-        if((*it)->retired||!(*it)->element.get()){(*it)->changed.revoke();it=st.parts.erase(it);}
-        else ++it;
+    for (auto it = st.parts.begin(); it != st.parts.end();) {
+        if ((*it)->retired || !(*it)->element.get()) {
+            (*it)->changed.revoke();
+            it = st.parts.erase(it);
+        } else
+            ++it;
     }
 }
-void StopResponsiveLayout(State& st){
-    for(auto& part:st.parts)try{part->changed.revoke();}catch(...){}
+void StopResponsiveLayout(State& st) {
+    for (auto& part : st.parts)
+        try {
+            part->changed.revoke();
+        } catch (...) {
+        }
     st.parts.clear();
-    for(auto& layout:st.layouts){
-        try{layout->rootChanged.revoke();}catch(...){}
+    for (auto& layout : st.layouts) {
+        try {
+            layout->rootChanged.revoke();
+        } catch (...) {
+        }
         ReleaseOptionalCanvas(*layout);
     }
     st.layouts.clear();
@@ -9768,331 +10965,593 @@ void StopResponsiveLayout(State& st){
 
 void Stop();
 void Tick();
-bool IsTracked(const State& st,HWND h){
-    return std::any_of(st.choices.begin(),st.choices.end(),[&](const auto& item){return item.second.hwnd==h;});
+bool IsTracked(const State& st, HWND h) {
+    return std::any_of(st.choices.begin(), st.choices.end(),
+                       [&](const auto& item) { return item.second.hwnd == h; });
 }
 // Coalesced one-shot dispatcher scheduling. A flood of window events cannot
 // postpone an already-earlier wake or force repeated color sampling.
-ULONGLONG RequestedDeadline(bool armed,ULONGLONG existing,ULONGLONG now,ULONGLONG delay){
-    const ULONGLONG due=now+std::max<ULONGLONG>(20,delay);
-    return armed?std::min(existing,due):due;
+ULONGLONG RequestedDeadline(bool armed,
+                            ULONGLONG existing,
+                            ULONGLONG now,
+                            ULONGLONG delay) {
+    const ULONGLONG due = now + std::max<ULONGLONG>(20, delay);
+    return armed ? std::min(existing, due) : due;
 }
-void Arm(State& st,ULONGLONG delay){
-    if(st.stopping||!st.timer||st.busy)return;
-    const ULONGLONG now=GetTickCount64();
-    const auto due=RequestedDeadline(st.timerArmed,st.timerDue,now,delay);
-    if(st.timerArmed&&due==st.timerDue)return;
+void Arm(State& st, ULONGLONG delay) {
+    if (st.stopping || !st.timer || st.busy)
+        return;
+    const ULONGLONG now = GetTickCount64();
+    const auto due = RequestedDeadline(st.timerArmed, st.timerDue, now, delay);
+    if (st.timerArmed && due == st.timerDue)
+        return;
     st.timer.Stop();
-    st.timerDue=due;st.timerArmed=true;
-    st.timer.Interval(std::chrono::milliseconds(std::max<ULONGLONG>(20,due>now?due-now:20)));
+    st.timerDue = due;
+    st.timerArmed = true;
+    st.timer.Interval(std::chrono::milliseconds(
+        std::max<ULONGLONG>(20, due > now ? due - now : 20)));
     st.timer.Start();
 }
-void MarkDirty(State& st,ULONGLONG delay){
-    if(st.stopping||!st.options.HasSurface())return;
-    st.dirty=true;
-    if(!st.busy)Arm(st,delay);
+void MarkDirty(State& st, ULONGLONG delay) {
+    if (st.stopping || !st.options.HasSurface())
+        return;
+    st.dirty = true;
+    if (!st.busy)
+        Arm(st, delay);
 }
-void MarkLayoutDirty(State& st){
-    if(st.stopping)return;
-    st.layoutDirty=true;
-    if(!st.busy)Arm(st,120);
+void MarkLayoutDirty(State& st) {
+    if (st.stopping)
+        return;
+    st.layoutDirty = true;
+    if (!st.busy)
+        Arm(st, 120);
 }
-bool TrackedWidget(const State& st,HWND hwnd){
-    return std::any_of(st.layouts.begin(),st.layouts.end(),[&](const auto& layout){return layout->widget==hwnd;});
+bool TrackedWidget(const State& st, HWND hwnd) {
+    return std::any_of(
+        st.layouts.begin(), st.layouts.end(),
+        [&](const auto& layout) { return layout->widget == hwnd; });
 }
-bool PossiblyMaximized(HWND h){
-    if(IsZoomed(h))return true;
-    HMONITOR monitor=MonitorFromWindow(h,MONITOR_DEFAULTTONULL);
-    MONITORINFO mi{sizeof(mi)};RECT r{};
-    return monitor&&GetMonitorInfoW(monitor,&mi)&&GetWindowRect(h,&r)&&CoverageFromRects(r,mi,false)!=Coverage::Other;
+bool PossiblyMaximized(HWND h) {
+    if (IsZoomed(h))
+        return true;
+    HMONITOR monitor = MonitorFromWindow(h, MONITOR_DEFAULTTONULL);
+    MONITORINFO mi{sizeof(mi)};
+    RECT r{};
+    return monitor && GetMonitorInfoW(monitor, &mi) && GetWindowRect(h, &r) &&
+           CoverageFromRects(r, mi, false) != Coverage::Other;
 }
-void CALLBACK WindowEvent(HWINEVENTHOOK,DWORD event,HWND hwnd,LONG idObject,LONG idChild,DWORD,DWORD) noexcept{
-    try{
-        auto* st=state;if(!st||st->stopping)return;
-        if(!moduleEnabled.load(std::memory_order_acquire)){Stop();return;}
-        if(event==EVENT_SYSTEM_FOREGROUND||event==EVENT_SYSTEM_DESKTOPSWITCH||
-           event==EVENT_SYSTEM_MINIMIZESTART||event==EVENT_SYSTEM_MINIMIZEEND||event==EVENT_SYSTEM_MOVESIZEEND){
-            if(st->options.HasSurface())NoteColorSelectionEvent(GetTickCount64());
-            MarkDirty(*st,20);return;
+void CALLBACK WindowEvent(HWINEVENTHOOK,
+                          DWORD event,
+                          HWND hwnd,
+                          LONG idObject,
+                          LONG idChild,
+                          DWORD,
+                          DWORD) noexcept {
+    try {
+        auto* st = state;
+        if (!st || st->stopping)
+            return;
+        if (!moduleEnabled.load(std::memory_order_acquire)) {
+            Stop();
+            return;
         }
-        if(idObject!=OBJID_WINDOW||idChild!=CHILDID_SELF||!hwnd)return;
-        const bool tracked=IsTracked(*st,hwnd);
-        if(event==EVENT_OBJECT_DESTROY){
-            const auto key=windowIdentities.Retire(hwnd);
-            if(key){appPalettes.Forget(key);NoteColorSelectionEvent(GetTickCount64());}
-            if(tracked)MarkDirty(*st,20);
-            if(TrackedWidget(*st,hwnd))MarkLayoutDirty(*st);return;
+        if (event == EVENT_SYSTEM_FOREGROUND ||
+            event == EVENT_SYSTEM_DESKTOPSWITCH ||
+            event == EVENT_SYSTEM_MINIMIZESTART ||
+            event == EVENT_SYSTEM_MINIMIZEEND ||
+            event == EVENT_SYSTEM_MOVESIZEEND) {
+            if (st->options.HasSurface())
+                NoteColorSelectionEvent(GetTickCount64());
+            MarkDirty(*st, 20);
+            return;
         }
-        if(TaskbarClass(hwnd)){
-            MarkLayoutDirty(*st);if(st->options.HasSurface()&&event==EVENT_OBJECT_LOCATIONCHANGE)MarkDirty(*st);return;
+        if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd)
+            return;
+        const bool tracked = IsTracked(*st, hwnd);
+        if (event == EVENT_OBJECT_DESTROY) {
+            const auto key = windowIdentities.Retire(hwnd);
+            if (key) {
+                appPalettes.Forget(key);
+                NoteColorSelectionEvent(GetTickCount64());
+            }
+            if (tracked)
+                MarkDirty(*st, 20);
+            if (TrackedWidget(*st, hwnd))
+                MarkLayoutDirty(*st);
+            return;
         }
-        if(TrackedWidget(*st,hwnd)||ExactBatteryClass(hwnd)){MarkLayoutDirty(*st);return;}
-        if(GetAncestor(hwnd,GA_ROOT)!=hwnd)return;
-        if(st->options.HasSurface()){
-            const bool maximized=PossiblyMaximized(hwnd);
-            if(tracked||maximized){
-                if(event==EVENT_OBJECT_SHOW||event==EVENT_OBJECT_HIDE||
-                   ((event==EVENT_OBJECT_LOCATIONCHANGE||event==EVENT_OBJECT_STATECHANGE)&&tracked!=maximized))
+        if (TaskbarClass(hwnd)) {
+            MarkLayoutDirty(*st);
+            if (st->options.HasSurface() &&
+                event == EVENT_OBJECT_LOCATIONCHANGE)
+                MarkDirty(*st);
+            return;
+        }
+        if (TrackedWidget(*st, hwnd) || ExactBatteryClass(hwnd)) {
+            MarkLayoutDirty(*st);
+            return;
+        }
+        if (GetAncestor(hwnd, GA_ROOT) != hwnd)
+            return;
+        if (st->options.HasSurface()) {
+            const bool maximized = PossiblyMaximized(hwnd);
+            if (tracked || maximized) {
+                if (event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_HIDE ||
+                    ((event == EVENT_OBJECT_LOCATIONCHANGE ||
+                      event == EVENT_OBJECT_STATECHANGE) &&
+                     tracked != maximized))
                     NoteColorSelectionEvent(GetTickCount64());
-                MarkDirty(*st,(event==EVENT_OBJECT_SHOW||event==EVENT_OBJECT_HIDE)?20:kEventDelayMs);
+                MarkDirty(*st, (event == EVENT_OBJECT_SHOW ||
+                                event == EVENT_OBJECT_HIDE)
+                                   ? 20
+                                   : kEventDelayMs);
             }
         }
-    }catch(...){}
+    } catch (...) {
+    }
 }
-void RegisterWindowEvents(State& st){
+void RegisterWindowEvents(State& st) {
     // Reserve before registering the first OS event, so a failed allocation
     // cannot leave an unrecorded hook which would outlive the mod.
     st.hooks.reserve(8);
-    auto add=[&](DWORD from,DWORD to){
-        auto hook=SetWinEventHook(from,to,nullptr,WindowEvent,0,0,WINEVENT_OUTOFCONTEXT);
-        if(hook)st.hooks.push_back(hook);
+    auto add = [&](DWORD from, DWORD to) {
+        auto hook = SetWinEventHook(from, to, nullptr, WindowEvent, 0, 0,
+                                    WINEVENT_OUTOFCONTEXT);
+        if (hook)
+            st.hooks.push_back(hook);
     };
-    add(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND);
-    add(EVENT_SYSTEM_MINIMIZESTART,EVENT_SYSTEM_MINIMIZEEND);
-    add(EVENT_SYSTEM_MOVESIZEEND,EVENT_SYSTEM_MOVESIZEEND);
-    add(EVENT_SYSTEM_DESKTOPSWITCH,EVENT_SYSTEM_DESKTOPSWITCH);
-    add(EVENT_OBJECT_SHOW,EVENT_OBJECT_HIDE);
-    add(EVENT_OBJECT_DESTROY,EVENT_OBJECT_DESTROY);
-    add(EVENT_OBJECT_LOCATIONCHANGE,EVENT_OBJECT_LOCATIONCHANGE);
-    add(EVENT_OBJECT_STATECHANGE,EVENT_OBJECT_STATECHANGE);
+    add(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND);
+    add(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND);
+    add(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND);
+    add(EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH);
+    add(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE);
+    add(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY);
+    add(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE);
+    add(EVENT_OBJECT_STATECHANGE, EVENT_OBJECT_STATECHANGE);
     // Out-of-context events are delivered on the registering XAML UI thread.
     // A low-frequency health wake remains if some events are unavailable.
-    if(st.hooks.empty())Wh_Log(L"Panel Islands: event listener unavailable; health checks enabled");
+    if (st.hooks.empty())
+        Wh_Log(
+            L"Panel Islands: event listener unavailable; health checks enabled");
 }
-bool ValidSurface(Surface& s,const wux::XamlRoot& root,HWND bar){
-    auto grid=s.grid.get();auto host=s.backgroundHost.get();uint32_t ownIndex=0;
-    return s.taskbar==bar&&((s.panel&&grid&&grid.Children().IndexOf(s.panel,ownIndex)&&FullWidth(grid,root))||
-                              (host&&FullWidth(host,root)));
+bool ValidSurface(Surface& s, const wux::XamlRoot& root, HWND bar) {
+    auto grid = s.grid.get();
+    auto host = s.backgroundHost.get();
+    uint32_t ownIndex = 0;
+    return s.taskbar == bar &&
+           ((s.panel && grid && grid.Children().IndexOf(s.panel, ownIndex) &&
+             FullWidth(grid, root)) ||
+            (host && FullWidth(host, root)));
 }
-bool RefreshDue(const State& st,ULONGLONG now){
-    if(st.foreground.kind==ForegroundKind::Popup)return false;
-    for(const auto& [bar,p]:st.palettes)if(p.active&&p.foreground&&!p.pending&&p.nextAttempt<=now)return true;
+bool RefreshDue(const State& st, ULONGLONG now) {
+    if (st.foreground.kind == ForegroundKind::Popup)
+        return false;
+    for (const auto& [bar, p] : st.palettes)
+        if (p.active && p.foreground && !p.pending && p.nextAttempt <= now)
+            return true;
     return false;
 }
-bool ResultReady(const MonitorPalette& p,ULONGLONG now){
-    if(!p.pending)return false;
-    auto entry=appPalettes.Lookup(p.key,now);
-    return !entry||!entry->pending||entry->token!=p.pendingToken;
+bool ResultReady(const MonitorPalette& p, ULONGLONG now) {
+    if (!p.pending)
+        return false;
+    auto entry = appPalettes.Lookup(p.key, now);
+    return !entry || !entry->pending || entry->token != p.pendingToken;
 }
-bool PendingChanged(const State& st,ULONGLONG now){
-    if(st.foreground.kind==ForegroundKind::Popup)return false;
-    for(const auto& [bar,p]:st.palettes)if(ResultReady(p,now))return true;
+bool PendingChanged(const State& st, ULONGLONG now) {
+    if (st.foreground.kind == ForegroundKind::Popup)
+        return false;
+    for (const auto& [bar, p] : st.palettes)
+        if (ResultReady(p, now))
+            return true;
     return false;
 }
-ULONGLONG NextDelay(const State& st,ULONGLONG now,bool missing){
-    if(st.dirty&&st.options.HasSurface())return kEventDelayMs;
-    if(st.layoutDirty)return 120;
-    ULONGLONG due=st.nextLayoutHealth?st.nextLayoutHealth:now+kHealthMs;
-    if(st.options.HasSurface())due=std::min(due,st.nextHealth?st.nextHealth:now+kHealthMs);
-    if(missing&&st.options.HasSurface())due=std::min(due,now+2000);
-    if(st.options.HasSurface()&&st.foreground.kind!=ForegroundKind::Popup)for(const auto& [bar,p]:st.palettes){
-        if(p.transitionAt)due=std::min(due,now+kTransitionStepMs);
-        if(p.pending)due=std::min(due,now+40);
-        else if(p.active&&p.foreground&&p.nextAttempt)due=std::min(due,p.nextAttempt);
+ULONGLONG NextDelay(const State& st, ULONGLONG now, bool missing) {
+    if (st.dirty && st.options.HasSurface())
+        return kEventDelayMs;
+    if (st.layoutDirty)
+        return 120;
+    ULONGLONG due = st.nextLayoutHealth ? st.nextLayoutHealth : now + kHealthMs;
+    if (st.options.HasSurface())
+        due = std::min(due, st.nextHealth ? st.nextHealth : now + kHealthMs);
+    if (missing && st.options.HasSurface())
+        due = std::min(due, now + 2000);
+    if (st.options.HasSurface() && st.foreground.kind != ForegroundKind::Popup)
+        for (const auto& [bar, p] : st.palettes) {
+            if (p.transitionAt)
+                due = std::min(due, now + kTransitionStepMs);
+            if (p.pending)
+                due = std::min(due, now + 40);
+            else if (p.active && p.foreground && p.nextAttempt)
+                due = std::min(due, p.nextAttempt);
+        }
+    return due > now ? due - now : 20;
+}
+void Tick() {
+    auto* st = state;
+    if (!st || st->busy)
+        return;
+    if (st->stopping || !moduleEnabled.load(std::memory_order_acquire)) {
+        Stop();
+        return;
     }
-    return due>now?due-now:20;
-}
-void Tick(){
-    auto* st=state;if(!st||st->busy)return;
-    if(st->stopping||!moduleEnabled.load(std::memory_order_acquire)){Stop();return;}
-    st->busy=true;
-    bool missing=false;
-    try{
+    st->busy = true;
+    bool missing = false;
+    try {
         // DispatcherTimer is repeating by default; stop at each callback to
         // make only explicitly requested, coalesced wakes execute.
-        if(st->timer)st->timer.Stop();
-        st->timerArmed=false;
-        ULONGLONG now=GetTickCount64();
-        const bool scan=st->options.HasSurface()&&(st->dirty||now>=st->nextHealth||RefreshDue(*st,now)||PendingChanged(*st,now));
-        const bool layoutUpdate=st->layoutDirty||now>=st->nextLayoutHealth||scan;
-        st->dirty=false;st->layoutDirty=false;
-        if(scan)st->nextHealth=now+kHealthMs;
-        if(layoutUpdate)st->nextLayoutHealth=now+kHealthMs;
-        auto surfaces=st->surfaces;std::unordered_set<HMONITOR> monitors;
+        if (st->timer)
+            st->timer.Stop();
+        st->timerArmed = false;
+        ULONGLONG now = GetTickCount64();
+        const bool scan = st->options.HasSurface() &&
+                          (st->dirty || now >= st->nextHealth ||
+                           RefreshDue(*st, now) || PendingChanged(*st, now));
+        const bool layoutUpdate =
+            st->layoutDirty || now >= st->nextLayoutHealth || scan;
+        st->dirty = false;
+        st->layoutDirty = false;
+        if (scan)
+            st->nextHealth = now + kHealthMs;
+        if (layoutUpdate)
+            st->nextLayoutHealth = now + kHealthMs;
+        auto surfaces = st->surfaces;
+        std::unordered_set<HMONITOR> monitors;
         std::unordered_set<HWND> bars;
-        struct ActiveSurface{std::shared_ptr<Surface> s;HWND bar;HMONITOR monitor;};
+        struct ActiveSurface {
+            std::shared_ptr<Surface> s;
+            HWND bar;
+            HMONITOR monitor;
+        };
         std::vector<ActiveSurface> ready;
-        if(st->options.HasSurface())for(auto& s:surfaces){
-            if(st->stopping||!moduleEnabled.load(std::memory_order_acquire))break;
-            try{
-                if(s->retired){ReleaseSurface(*s);continue;}
-                auto frame=s->frame.get();auto root=frame?frame.XamlRoot():nullptr;
-                if(!frame||!root){ReleaseSurface(*s);missing|=bool(frame);continue;}
-                // Transition-only wakes never repeat taskbar window enumeration.
-                HWND bar=scan||!s->taskbar?MatchTaskbar(root):s->taskbar;
-                if(!bar||!IsWindow(bar)){ReleaseSurface(*s);missing=true;continue;}
-                auto mon=MonitorFromWindow(bar,MONITOR_DEFAULTTONULL);
-                MONITORINFO mi{sizeof(mi)};
-                if(!mon||!PhysicalMonitorInfo(mon,mi)||!BottomTaskbar(bar,mi)){
-                    ReleaseSurface(*s);continue;
-                }
-                if(!ValidSurface(*s,root,bar)){
+        if (st->options.HasSurface())
+            for (auto& s : surfaces) {
+                if (st->stopping ||
+                    !moduleEnabled.load(std::memory_order_acquire))
+                    break;
+                try {
+                    if (s->retired) {
+                        ReleaseSurface(*s);
+                        continue;
+                    }
+                    auto frame = s->frame.get();
+                    auto root = frame ? frame.XamlRoot() : nullptr;
+                    if (!frame || !root) {
+                        ReleaseSurface(*s);
+                        missing |= bool(frame);
+                        continue;
+                    }
+                    // Transition-only wakes never repeat taskbar window enumeration.
+                    HWND bar =
+                        scan || !s->taskbar ? MatchTaskbar(root) : s->taskbar;
+                    if (!bar || !IsWindow(bar)) {
+                        ReleaseSurface(*s);
+                        missing = true;
+                        continue;
+                    }
+                    auto mon = MonitorFromWindow(bar, MONITOR_DEFAULTTONULL);
+                    MONITORINFO mi{sizeof(mi)};
+                    if (!mon || !PhysicalMonitorInfo(mon, mi) ||
+                        !BottomTaskbar(bar, mi)) {
+                        ReleaseSurface(*s);
+                        continue;
+                    }
+                    if (!ValidSurface(*s, root, bar)) {
+                        ReleaseSurface(*s);
+                        if (!AttachSurface(*s, frame, root, bar)) {
+                            missing = true;
+                            continue;
+                        }
+                    }
+                    monitors.insert(mon);
+                    bars.insert(bar);
+                    ready.push_back({s, bar, mon});
+                } catch (...) {
                     ReleaseSurface(*s);
-                    if(!AttachSurface(*s,frame,root,bar)){missing=true;continue;}
+                    missing = true;
                 }
-                monitors.insert(mon);bars.insert(bar);ready.push_back({s,bar,mon});
-            }catch(...){ReleaseSurface(*s);missing=true;}
-        }
-        if(scan&&!st->stopping&&moduleEnabled.load(std::memory_order_acquire)){
-            st->foreground=ReadForeground();
-            if(st->foreground.kind!=ForegroundKind::Popup){
-                bool raced=false;
-                st->choices=FindMaximized(st->foreground,monitors,nullptr,&st->fullscreenBlocked,&st->selectionAmbiguous,&raced);
+            }
+        if (scan && !st->stopping &&
+            moduleEnabled.load(std::memory_order_acquire)) {
+            st->foreground = ReadForeground();
+            if (st->foreground.kind != ForegroundKind::Popup) {
+                bool raced = false;
+                st->choices = FindMaximized(st->foreground, monitors, nullptr,
+                                            &st->fullscreenBlocked,
+                                            &st->selectionAmbiguous, &raced);
                 // Briefly recheck an absent/raced active window without
                 // repeatedly scanning a persistently ambiguous target.
-                const auto epoch=colorSelectionEpoch.load(std::memory_order_acquire);
-                if(st->selectionRetries.Request(epoch,raced||!st->selectionAmbiguous.empty()))st->dirty=true;
-                if(raced){
-                    const auto current=ReadForeground();
-                    if(current.kind==ForegroundKind::Popup)st->foreground=current;
+                const auto epoch =
+                    colorSelectionEpoch.load(std::memory_order_acquire);
+                if (st->selectionRetries.Request(
+                        epoch, raced || !st->selectionAmbiguous.empty()))
+                    st->dirty = true;
+                if (raced) {
+                    const auto current = ReadForeground();
+                    if (current.kind == ForegroundKind::Popup)
+                        st->foreground = current;
                 }
             }
         }
         std::unordered_set<HWND> updated;
-        for(const auto& item:ready){
-            if(st->stopping||!moduleEnabled.load(std::memory_order_acquire))break;
-            auto& p=st->palettes[item.bar];
-            if(updated.insert(item.bar).second){
-                const auto target=st->choices.find(item.monitor);
-                const auto mode=MonitorGapMode(st->foreground.kind,target!=st->choices.end(),
-                                               st->fullscreenBlocked.contains(item.monitor),st->options.adaptive,
-                                               st->selectionAmbiguous.contains(item.monitor));
-                if(mode==GapMode::Freeze){
-                    if(p.pending)CancelSample(item.bar);
+        for (const auto& item : ready) {
+            if (st->stopping || !moduleEnabled.load(std::memory_order_acquire))
+                break;
+            auto& p = st->palettes[item.bar];
+            if (updated.insert(item.bar).second) {
+                const auto target = st->choices.find(item.monitor);
+                const auto mode = MonitorGapMode(
+                    st->foreground.kind, target != st->choices.end(),
+                    st->fullscreenBlocked.contains(item.monitor),
+                    st->options.adaptive,
+                    st->selectionAmbiguous.contains(item.monitor));
+                if (mode == GapMode::Freeze) {
+                    if (p.pending)
+                        CancelSample(item.bar);
                     FreezePalette(p);
-                }else if(mode==GapMode::Adaptive){
-                    if(!scan&&p.pending){
+                } else if (mode == GapMode::Adaptive) {
+                    if (!scan && p.pending) {
                         // A completed result cannot repaint until this monitor's target is revalidated.
-                        if(ResultReady(p,now))st->dirty=true;
-                        AdvancePalette(p,now);
-                    }else{
-                        const Candidate c=target->second;
-                        const bool sameWindow=p.activeWindow==c.hwnd&&p.pid==c.pid&&p.key;
-                        const auto key=(sameWindow&&!scan)?p.key:WindowPaletteKey(c.hwnd,c.pid,now);
-                        if(!sameWindow||p.key!=key||(p.pending&&p.foreground&&!c.foreground))CancelSample(item.bar);
-                        ResolvePalette(p,c,key,now,appPalettes,[&](Palette&,uint64_t token){
-                            return SubmitSample(c,item.bar,key,token)?SampleDisposition::Pending:SampleDisposition::Failed;
-                        });
+                        if (ResultReady(p, now))
+                            st->dirty = true;
+                        AdvancePalette(p, now);
+                    } else {
+                        const Candidate c = target->second;
+                        const bool sameWindow =
+                            p.activeWindow == c.hwnd && p.pid == c.pid && p.key;
+                        const auto key =
+                            (sameWindow && !scan)
+                                ? p.key
+                                : WindowPaletteKey(c.hwnd, c.pid, now);
+                        if (!sameWindow || p.key != key ||
+                            (p.pending && p.foreground && !c.foreground))
+                            CancelSample(item.bar);
+                        ResolvePalette(
+                            p, c, key, now, appPalettes,
+                            [&](Palette&, uint64_t token) {
+                                return SubmitSample(c, item.bar, key, token)
+                                           ? SampleDisposition::Pending
+                                           : SampleDisposition::Failed;
+                            });
                     }
-                }else{
-                    if(p.pending)CancelSample(item.bar);
-                    if(mode==GapMode::Neutral)NeutralPalette(p,now);
-                    else DesktopPalette(p,mode==GapMode::Desktop&&st->options.desktopGray);
+                } else {
+                    if (p.pending)
+                        CancelSample(item.bar);
+                    if (mode == GapMode::Neutral)
+                        NeutralPalette(p, now);
+                    else
+                        DesktopPalette(p, mode == GapMode::Desktop &&
+                                              st->options.desktopGray);
                 }
             }
-            try{ShowSurface(*item.s,p,st->options);}catch(...){ReleaseSurface(*item.s);missing=true;}
+            try {
+                ShowSurface(*item.s, p, st->options);
+            } catch (...) {
+                ReleaseSurface(*item.s);
+                missing = true;
+            }
         }
-        if(layoutUpdate&&!st->stopping&&moduleEnabled.load(std::memory_order_acquire))UpdateResponsiveLayout(*st);
-        st->surfaces.erase(std::remove_if(st->surfaces.begin(),st->surfaces.end(),[](const auto& s){return s->retired||!s->frame.get();}),st->surfaces.end());
-        for(auto i=st->palettes.begin();i!=st->palettes.end();){
-            if(!IsWindow(i->first)){CancelSample(i->first);i=st->palettes.erase(i);}
-            else{
+        if (layoutUpdate && !st->stopping &&
+            moduleEnabled.load(std::memory_order_acquire))
+            UpdateResponsiveLayout(*st);
+        st->surfaces.erase(
+            std::remove_if(
+                st->surfaces.begin(), st->surfaces.end(),
+                [](const auto& s) { return s->retired || !s->frame.get(); }),
+            st->surfaces.end());
+        for (auto i = st->palettes.begin(); i != st->palettes.end();) {
+            if (!IsWindow(i->first)) {
+                CancelSample(i->first);
+                i = st->palettes.erase(i);
+            } else {
                 // A native XAML host that went away must not keep a pending
                 // sampling job alive; retain only its old palette until it
                 // attaches again.
-                if(scan&&!bars.contains(i->first)){if(i->second.pending)CancelSample(i->first);i->second.pending=false;i->second.pendingToken=0;i->second.foreground=false;i->second.lastAttemptForeground=false;i->second.nextAttempt=now;}
+                if (scan && !bars.contains(i->first)) {
+                    if (i->second.pending)
+                        CancelSample(i->first);
+                    i->second.pending = false;
+                    i->second.pendingToken = 0;
+                    i->second.foreground = false;
+                    i->second.lastAttemptForeground = false;
+                    i->second.nextAttempt = now;
+                }
                 ++i;
             }
         }
         // Re-attachment after display changes gets a modest retry, not a
         // permanent fast timer. If a popup freezes, unchanged colors aren't
         // written and no pixel scan occurs.
-        if(missing)st->nextHealth=std::min(st->nextHealth,now+2000);
-    }catch(...){st->nextHealth=GetTickCount64()+2000;st->nextLayoutHealth=GetTickCount64()+2000;st->dirty=false;st->layoutDirty=false;}
-    st->busy=false;
-    if(st->stopping||!moduleEnabled.load(std::memory_order_acquire)||st->surfaces.empty()){Stop();return;}
-    try{Arm(*st,NextDelay(*st,GetTickCount64(),missing));}catch(...){}
+        if (missing)
+            st->nextHealth = std::min(st->nextHealth, now + 2000);
+    } catch (...) {
+        st->nextHealth = GetTickCount64() + 2000;
+        st->nextLayoutHealth = GetTickCount64() + 2000;
+        st->dirty = false;
+        st->layoutDirty = false;
+    }
+    st->busy = false;
+    if (st->stopping || !moduleEnabled.load(std::memory_order_acquire) ||
+        st->surfaces.empty()) {
+        Stop();
+        return;
+    }
+    try {
+        Arm(*st, NextDelay(*st, GetTickCount64(), missing));
+    } catch (...) {
+    }
 }
-void Observe(uint64_t id,const wux::FrameworkElement& element){
-    if(!moduleEnabled.load(std::memory_order_acquire))return;
-    const bool frame=winrt::get_class_name(element)==L"Taskbar.TaskbarFrame";
-    auto kind=frame?LayoutKind::None:ClassifyLayoutPart(element);
-    if(!frame&&kind==LayoutKind::None)return;
-    try{
-        if(!state){
-            state=new State;state->registered=true;activeStates.fetch_add(1,std::memory_order_relaxed);
-            state->options=CurrentOptions();
+void Observe(uint64_t id, const wux::FrameworkElement& element) {
+    if (!moduleEnabled.load(std::memory_order_acquire))
+        return;
+    const bool frame =
+        winrt::get_class_name(element) == L"Taskbar.TaskbarFrame";
+    auto kind = frame ? LayoutKind::None : ClassifyLayoutPart(element);
+    if (!frame && kind == LayoutKind::None)
+        return;
+    try {
+        if (!state) {
+            state = new State;
+            state->registered = true;
+            activeStates.fetch_add(1, std::memory_order_relaxed);
+            state->options = CurrentOptions();
         }
-        if(state->stopping)return;
-        if(frame){
-            for(auto& s:state->surfaces)if(!s->retired&&s->frameId==id)return;
-            auto s=std::make_shared<Surface>();s->frame=winrt::make_weak(element);s->frameId=id;
-            try{s->nativeThemeChanged=element.ActualThemeChanged(winrt::auto_revoke,[](auto const&,auto const&){
-                if(moduleEnabled.load(std::memory_order_acquire)&&state&&!state->stopping)MarkLayoutDirty(*state);
-            });}catch(...){/* Layout health checks still observe the actual theme. */}
+        if (state->stopping)
+            return;
+        if (frame) {
+            for (auto& s : state->surfaces)
+                if (!s->retired && s->frameId == id)
+                    return;
+            auto s = std::make_shared<Surface>();
+            s->frame = winrt::make_weak(element);
+            s->frameId = id;
+            try {
+                s->nativeThemeChanged = element.ActualThemeChanged(
+                    winrt::auto_revoke, [](auto const&, auto const&) {
+                        if (moduleEnabled.load(std::memory_order_acquire) &&
+                            state && !state->stopping)
+                            MarkLayoutDirty(*state);
+                    });
+            } catch (
+                ...) { /* Layout health checks still observe the actual theme. */
+            }
             state->surfaces.push_back(std::move(s));
-        }else ObserveLayoutPart(*state,id,element,kind);
-        if(!state->timer){
-            state->timer=wux::DispatcherTimer();
-            state->tickRevoker=state->timer.Tick(winrt::auto_revoke,[](auto const&,auto const&){Tick();});
+        } else
+            ObserveLayoutPart(*state, id, element, kind);
+        if (!state->timer) {
+            state->timer = wux::DispatcherTimer();
+            state->tickRevoker = state->timer.Tick(
+                winrt::auto_revoke, [](auto const&, auto const&) { Tick(); });
             RegisterWindowEvents(*state);
         }
-        MarkLayoutDirty(*state);if(frame&&state->options.HasSurface())MarkDirty(*state);
-    }catch(...){Wh_Log(L"Panel Islands: native observation skipped");}
+        MarkLayoutDirty(*state);
+        if (frame && state->options.HasSurface())
+            MarkDirty(*state);
+    } catch (...) {
+        Wh_Log(L"Panel Islands: native observation skipped");
+    }
 }
-void Forget(uint64_t id){
-    if(!state||!id||state->stopping)return;
+void Forget(uint64_t id) {
+    if (!state || !id || state->stopping)
+        return;
     // Retire only elements owned/observed by this module; unrelated XAML
     // mutations never trigger foreground work or our geometry timer.
-    bool frame=false,layout=false;
-    for(auto& s:state->surfaces)if(s->frameId==id){s->retired=true;frame=true;}
-    for(auto& p:state->parts)if(p->id==id){p->retired=true;layout=true;}
-    try{if(frame)MarkDirty(*state);if(frame||layout)MarkLayoutDirty(*state);}catch(...){}
+    bool frame = false, layout = false;
+    for (auto& s : state->surfaces)
+        if (s->frameId == id) {
+            s->retired = true;
+            frame = true;
+        }
+    for (auto& p : state->parts)
+        if (p->id == id) {
+            p->retired = true;
+            layout = true;
+        }
+    try {
+        if (frame)
+            MarkDirty(*state);
+        if (frame || layout)
+            MarkLayoutDirty(*state);
+    } catch (...) {
+    }
 }
-void Stop(){
-    auto* st=state;if(!st)return;st->stopping=true;
-    for(auto hook:st->hooks)UnhookWinEvent(hook);
+void Stop() {
+    auto* st = state;
+    if (!st)
+        return;
+    st->stopping = true;
+    for (auto hook : st->hooks)
+        UnhookWinEvent(hook);
     st->hooks.clear();
-    try{if(st->timer)st->timer.Stop();}catch(...){}
-    try{st->tickRevoker.revoke();}catch(...){}
+    try {
+        if (st->timer)
+            st->timer.Stop();
+    } catch (...) {
+    }
+    try {
+        st->tickRevoker.revoke();
+    } catch (...) {
+    }
     // A nested cleanup message can arrive while native XAML is processing
     // a Tick. Stop events/timer immediately but defer destruction to its tail.
-    if(st->busy)return;
-    for(const auto& [bar,p]:st->palettes)CancelSample(bar);
+    if (st->busy)
+        return;
+    for (const auto& [bar, p] : st->palettes)
+        CancelSample(bar);
     StopResponsiveLayout(*st);
-    for(auto& s:st->surfaces)ReleaseSurface(*s);
-    st->surfaces.clear();st->palettes.clear();st->choices.clear();st->timer=nullptr;
-    bool registered=st->registered;state=nullptr;delete st;
-    if(registered)activeStates.fetch_sub(1,std::memory_order_release);
+    for (auto& s : st->surfaces)
+        ReleaseSurface(*s);
+    st->surfaces.clear();
+    st->palettes.clear();
+    st->choices.clear();
+    st->timer = nullptr;
+    bool registered = st->registered;
+    state = nullptr;
+    delete st;
+    if (registered)
+        activeStates.fetch_sub(1, std::memory_order_release);
 }
-void EnsureSafeUnload(){
-    if(!activeStates.load(std::memory_order_acquire))return;
+void EnsureSafeUnload() {
+    if (!activeStates.load(std::memory_order_acquire))
+        return;
     // Exceptional fail-closed only: if upstream teardown couldn't reach a
     // live owner UI thread, don't permit its queued callbacks to execute
     // unmapped code. Disabled callbacks can only stop/remove owned elements.
     // Normal unloading never retains the module. A pinned old DLL remains
     // inert until Explorer naturally exits; never restart it ourselves.
-    HMODULE retained=nullptr;
-    if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
-                         reinterpret_cast<PCWSTR>(&EnsureSafeUnload),&retained))
-        Wh_Log(L"Panel Islands: unacknowledged owner UI thread; disabled module retained until Explorer exits");
-    else Wh_Log(L"Panel Islands: unavailable UI cleanup acknowledgement");
+    HMODULE retained = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           reinterpret_cast<PCWSTR>(&EnsureSafeUnload),
+                           &retained))
+        Wh_Log(
+            L"Panel Islands: unacknowledged owner UI thread; disabled module retained until Explorer exits");
+    else
+        Wh_Log(L"Panel Islands: unavailable UI cleanup acknowledgement");
 }
-} // namespace PanelIslandsAdaptive
-void PanelIslandsObserve(ElementId id,const winrt::Windows::UI::Xaml::FrameworkElement& e){PanelIslandsAdaptive::Observe(static_cast<uint64_t>(id),e);}
-void PanelIslandsForget(ElementId id){PanelIslandsAdaptive::Forget(static_cast<uint64_t>(id));}
-void PanelIslandsStop(){PanelIslandsAdaptive::Stop();}
-void PanelIslandsClearCache(){PanelIslandsAdaptive::appPalettes.Clear();PanelIslandsAdaptive::windowIdentities.Clear();}
+}  // namespace PanelIslandsAdaptive
+void PanelIslandsObserve(ElementId id,
+                         const winrt::Windows::UI::Xaml::FrameworkElement& e) {
+    PanelIslandsAdaptive::Observe(static_cast<uint64_t>(id), e);
+}
+void PanelIslandsForget(ElementId id) {
+    PanelIslandsAdaptive::Forget(static_cast<uint64_t>(id));
+}
+void PanelIslandsStop() {
+    PanelIslandsAdaptive::Stop();
+}
+void PanelIslandsClearCache() {
+    PanelIslandsAdaptive::appPalettes.Clear();
+    PanelIslandsAdaptive::windowIdentities.Clear();
+}
 void PanelIslandsDisableObserversAfterQuarantine() noexcept {
     // Quarantine can be reached from a native XAML callback. Close the two
     // admission flags immediately, but do not join a worker from that thread.
-    PanelIslandsAdaptive::moduleEnabled.store(false,std::memory_order_release);
-    PanelIslandsAdaptive::workerClosing.store(true,std::memory_order_release);
+    PanelIslandsAdaptive::moduleEnabled.store(false, std::memory_order_release);
+    PanelIslandsAdaptive::workerClosing.store(true, std::memory_order_release);
 }
-void PanelIslandsStopWorker(){PanelIslandsAdaptive::moduleEnabled.store(false,std::memory_order_release);PanelIslandsAdaptive::StopAllSamples();}
-void PanelIslandsAllowSamples(){PanelIslandsAdaptive::moduleEnabled.store(true,std::memory_order_release);PanelIslandsAdaptive::workerClosing.store(false,std::memory_order_release);}
-bool PanelIslandsResumeAfterSettings(){
+void PanelIslandsStopWorker() {
+    PanelIslandsAdaptive::moduleEnabled.store(false, std::memory_order_release);
+    PanelIslandsAdaptive::StopAllSamples();
+}
+void PanelIslandsAllowSamples() {
+    PanelIslandsAdaptive::moduleEnabled.store(true, std::memory_order_release);
+    PanelIslandsAdaptive::workerClosing.store(false, std::memory_order_release);
+}
+bool PanelIslandsResumeAfterSettings() {
     // The old UI-thread generation must be completely retired before new
     // observers or RGB jobs can start. Fail closed on exceptional teardown.
-    if(PanelIslandsAdaptive::activeStates.load(std::memory_order_acquire)){
-        Wh_Log(L"Panel Islands: prior native layout observer has not retired; adaptive/optional observers remain disabled until a clean reload");
+    if (PanelIslandsAdaptive::activeStates.load(std::memory_order_acquire)) {
+        Wh_Log(
+            L"Panel Islands: prior native layout observer has not retired; adaptive/optional observers remain disabled until a clean reload");
         return false;
     }
-    PanelIslandsAllowSamples();return true;
+    PanelIslandsAllowSamples();
+    return true;
 }
-void PanelIslandsEnsureSafeUnload(){PanelIslandsAdaptive::EnsureSafeUnload();}
+void PanelIslandsEnsureSafeUnload() {
+    PanelIslandsAdaptive::EnsureSafeUnload();
+}
 // END PANEL ISLANDS LOCAL ADAPTIVE IMPLEMENTATION.
-
 
 void ApplyCustomizations(ElementId elementId,
                          FrameworkElement element,
@@ -10143,8 +11602,8 @@ void ApplyCustomizations(ElementId elementId,
 
     for (const auto& [visualStateGroup, stateIter] :
          elementCustomizationState.perVisualStateGroup) {
-        RestoreCustomizationsForVisualStateGroup(
-            state, elementId, element, visualStateGroup, *stateIter);
+        RestoreCustomizationsForVisualStateGroup(state, elementId, element,
+                                                 visualStateGroup, *stateIter);
     }
 
     elementCustomizationState.element = element;
@@ -10408,8 +11867,8 @@ void CleanupCustomizations(ElementId elementId) {
 
     for (const auto& [visualStateGroup, stateIter] :
          elementCustomizationState.perVisualStateGroup) {
-        RestoreCustomizationsForVisualStateGroup(
-            state, elementId, element, visualStateGroup, *stateIter);
+        RestoreCustomizationsForVisualStateGroup(state, elementId, element,
+                                                 visualStateGroup, *stateIter);
     }
 
     // By elementId, not by `it`: a re-entrant apply above may have rehashed the
@@ -10696,7 +12155,7 @@ std::wstring AdjustTypeName(std::wstring_view type) {
             {L"systemtray:", L"SystemTray."},
             {L"udk:", L"WindowsUdk.UI.Shell."},
             {L"muxc:", L"Microsoft.UI.Xaml.Controls."},
-    };
+        };
 
     for (const auto& adjustment : adjustments) {
         if (type.starts_with(adjustment.first)) {
@@ -11223,59 +12682,82 @@ std::optional<bool> IsOsFeatureEnabled(UINT32 featureId) {
     return std::nullopt;
 }
 
-StyleConstants PanelIslandsStyleConstants(const PanelIslandsAdaptive::Options& o){
-    auto constants=LoadStyleConstants(g_themePanelIslands.styleConstants);
-    const auto opacity=FormatDoubleInvariant(o.islandOpacity/100.);
-    const auto darkLuminosity=FormatDoubleInvariant(std::clamp(o.islandOpacity/100.-.03,.30,.90));
+StyleConstants PanelIslandsStyleConstants(
+    const PanelIslandsAdaptive::Options& o) {
+    auto constants = LoadStyleConstants(g_themePanelIslands.styleConstants);
+    const auto opacity = FormatDoubleInvariant(o.islandOpacity / 100.);
+    const auto darkLuminosity = FormatDoubleInvariant(
+        std::clamp(o.islandOpacity / 100. - .03, .30, .90));
     // Native light-theme black glyphs require a brighter neutral island;
     // dark-theme material remains identical to the previous intended look.
-    const auto lightLuminosity=FormatDoubleInvariant(std::clamp(o.islandOpacity/100.-.03,.60,.90));
-    const bool defaultLight=PanelIslandsAdaptive::SystemPrefersLightTaskbar();
-    auto colorChoice=[&](std::wstring_view light,std::wstring_view dark){
-        const std::wstring l(light),d(dark);
-        return L"{{PILightTheme==``?`"+std::wstring(defaultLight?light:dark)+L"`:PILightTheme==1?`"+l+L"`:`"+d+L"`}}";
+    const auto lightLuminosity = FormatDoubleInvariant(
+        std::clamp(o.islandOpacity / 100. - .03, .60, .90));
+    const bool defaultLight = PanelIslandsAdaptive::SystemPrefersLightTaskbar();
+    auto colorChoice = [&](std::wstring_view light, std::wstring_view dark) {
+        const std::wstring l(light), d(dark);
+        return L"{{PILightTheme==``?`" +
+               std::wstring(defaultLight ? light : dark) +
+               L"`:PILightTheme==1?`" + l + L"`:`" + d + L"`}}";
     };
-    const auto tint=colorChoice(L"#FFB8BBC2",L"#FF28282C");
-    const auto fallback=colorChoice(L"#FFC2C4C9",L"#FF29292D");
-    const auto luminosity=colorChoice(lightLuminosity,darkLuminosity);
-    const auto radiusFactor=FormatDoubleInvariant(o.roundness/200.);
-    for(auto& [name,value]:constants){
-        if(name==L"DockBackground")value=L"<WindhawkBlur BlurAmount=\"14\" TintColor=\""+tint+L"\" TintOpacity=\""+opacity+L"\" TintLuminosityOpacity=\""+luminosity+L"\" FallbackColor=\""+fallback+L"\"/>";
-        if(name==L"PISharedRadius"){
-            size_t i=0;while((i=value.find(L"0.45",i))!=std::wstring::npos){value.replace(i,4,radiusFactor);i+=radiusFactor.size();}
+    const auto tint = colorChoice(L"#FFB8BBC2", L"#FF28282C");
+    const auto fallback = colorChoice(L"#FFC2C4C9", L"#FF29292D");
+    const auto luminosity = colorChoice(lightLuminosity, darkLuminosity);
+    const auto radiusFactor = FormatDoubleInvariant(o.roundness / 200.);
+    for (auto& [name, value] : constants) {
+        if (name == L"DockBackground")
+            value = L"<WindhawkBlur BlurAmount=\"14\" TintColor=\"" + tint +
+                    L"\" TintOpacity=\"" + opacity +
+                    L"\" TintLuminosityOpacity=\"" + luminosity +
+                    L"\" FallbackColor=\"" + fallback + L"\"/>";
+        if (name == L"PISharedRadius") {
+            size_t i = 0;
+            while ((i = value.find(L"0.45", i)) != std::wstring::npos) {
+                value.replace(i, 4, radiusFactor);
+                i += radiusFactor.size();
+            }
         }
     }
     return constants;
 }
-std::vector<std::wstring> PanelIslandsHoverStyles(){
+std::vector<std::wstring> PanelIslandsHoverStyles() {
     // Only the app icon child; all touched dependency properties are state-specific.
     std::vector<std::wstring> styles;
-    for(auto state:{L"InactivePointerOver",L"ActivePointerOver",L"MultiWindowPointerOver",L"RequestingAttentionPointerOver"}){
-        styles.emplace_back(std::wstring(L"RenderTransformOrigin@")+state+L"=0.5,0.5");
-        styles.emplace_back(std::wstring(L"RenderTransform@")+state+L":=<ScaleTransform ScaleX=\"1.08\" ScaleY=\"1.08\"/>");
+    for (auto state :
+         {L"InactivePointerOver", L"ActivePointerOver",
+          L"MultiWindowPointerOver", L"RequestingAttentionPointerOver"}) {
+        styles.emplace_back(std::wstring(L"RenderTransformOrigin@") + state +
+                            L"=0.5,0.5");
+        styles.emplace_back(
+            std::wstring(L"RenderTransform@") + state +
+            L":=<ScaleTransform ScaleX=\"1.08\" ScaleY=\"1.08\"/>");
     }
     return styles;
 }
-void AddPanelIslandsHoverRule(){
-    const std::wstring target=L"Microsoft.UI.Xaml.Controls.ItemsRepeater#TaskbarFrameRepeater > Taskbar.TaskListButton#TaskListButton > Grid#IconPanel@CommonStates > Image#Icon, Microsoft.UI.Xaml.Controls.ItemsRepeater#TaskbarFrameRepeater > Taskbar.TaskListButton#TaskListButton > Taskbar.TaskListLabeledButtonPanel#IconPanel@CommonStates > Image#Icon";
-    AddElementCustomizationRules(target,PanelIslandsHoverStyles());
+void AddPanelIslandsHoverRule() {
+    const std::wstring target =
+        L"Microsoft.UI.Xaml.Controls.ItemsRepeater#TaskbarFrameRepeater > Taskbar.TaskListButton#TaskListButton > Grid#IconPanel@CommonStates > Image#Icon, Microsoft.UI.Xaml.Controls.ItemsRepeater#TaskbarFrameRepeater > Taskbar.TaskListButton#TaskListButton > Taskbar.TaskListLabeledButtonPanel#IconPanel@CommonStates > Image#Icon";
+    AddElementCustomizationRules(target, PanelIslandsHoverStyles());
 }
 void ProcessAllStylesFromSettings() {
     const auto& theme = g_themePanelIslands;
-    const auto options=PanelIslandsAdaptive::CurrentOptions();
+    const auto options = PanelIslandsAdaptive::CurrentOptions();
     StyleConstants styleConstants = PanelIslandsStyleConstants(options);
     for (const auto& rule : theme.targetStyles) {
         try {
             std::vector<std::wstring> styles;
             styles.reserve(rule.styles.size());
-            for (auto style : rule.styles) styles.push_back(ApplyStyleConstants(style, styleConstants));
+            for (auto style : rule.styles)
+                styles.push_back(ApplyStyleConstants(style, styleConstants));
             AddElementCustomizationRules(rule.target, styles);
         } catch (...) {
-            Wh_Log(L"Panel Islands: native theme rule failed: %08X", winrt::to_hresult());
+            Wh_Log(L"Panel Islands: native theme rule failed: %08X",
+                   winrt::to_hresult());
         }
     }
-    if(options.hover)AddPanelIslandsHoverRule();
-    g_resourceVariables = ProcessResourceVariablesFromSettings(styleConstants, theme.themeResourceVariables);
+    if (options.hover)
+        AddPanelIslandsHoverRule();
+    g_resourceVariables = ProcessResourceVariablesFromSettings(
+        styleConstants, theme.themeResourceVariables);
 }
 
 void UninitializeResourceVariables() {
@@ -11313,10 +12795,11 @@ void UninitializeResourceVariables() {
 }
 
 bool OwnerNativeUiMutationActive() noexcept {
-    const auto* adaptive=PanelIslandsAdaptive::state;
-    return g_panelIslandsWatcherCallbackDepth||g_panelIslandsNativeUiOperationDepth||
-           g_elementPropertyModifying||g_styleVariableStatePinDepth||g_styleVariablePropagationDepth||
-           (adaptive&&adaptive->busy);
+    const auto* adaptive = PanelIslandsAdaptive::state;
+    return g_panelIslandsWatcherCallbackDepth ||
+           g_panelIslandsNativeUiOperationDepth || g_elementPropertyModifying ||
+           g_styleVariableStatePinDepth || g_styleVariablePropagationDepth ||
+           (adaptive && adaptive->busy);
 }
 void UninitializeForCurrentThread() {
     PanelIslandsStop();
@@ -11406,16 +12889,23 @@ bool TryCleanupNativeUiThread() noexcept {
     // reenter the actual owner inside a native XAML callback or Tick. Never
     // clear maps in that state. Tracking remains intact; the lifecycle caller
     // can quarantine safely instead of falsely acknowledging cleanup.
-    if(OwnerNativeUiMutationActive())return false;
+    if (OwnerNativeUiMutationActive())
+        return false;
     PanelIslandsNativeUiOperation operation;
-    try{UninitializeForCurrentThread();return !g_nativeThreadTracked;}
-    catch(...){Wh_Log(L"Panel Islands: owner native cleanup failed %08X",winrt::to_hresult());return false;}
+    try {
+        UninitializeForCurrentThread();
+        return !g_nativeThreadTracked;
+    } catch (...) {
+        Wh_Log(L"Panel Islands: owner native cleanup failed %08X",
+               winrt::to_hresult());
+        return false;
+    }
 }
 
 winrt::com_ptr<VisualTreeWatcher> UninitializeSettingsAndTap() {
     // Closing the gate is immediate; a worker still inside Advise is not
     // synchronously waited on until the ordinary UI cleanup has run.
-    return DetachVisualTreeWatcher(0,true);
+    return DetachVisualTreeWatcher(0, true);
 }
 
 // Bounds the wait for a thread which doesn't get to its messages, giving up the
@@ -11453,62 +12943,91 @@ HWND FindThreadWindow(DWORD threadId) {
 // The watcher can hold the last reference to the diagnostics, whose destruction
 // stops XAML from reporting mutations to any diagnostics created before it, so
 // this has to come before the TAP is injected again.
-bool RunFromWindowThread(HWND hWnd, void (WINAPI* proc)(PVOID), PVOID procParam);
+bool RunFromWindowThread(HWND hWnd, void(WINAPI* proc)(PVOID), PVOID procParam);
 
-void ReleaseUnadvisedVisualTreeWatcher(winrt::com_ptr<VisualTreeWatcher> watcher) {
-    if(!watcher)return;
-    if(!watcher->JoinStoppedWorker()) {QuarantineWatcher(std::move(watcher));return;}
-    bool drained=true;
-    try{
+void ReleaseUnadvisedVisualTreeWatcher(
+    winrt::com_ptr<VisualTreeWatcher> watcher) {
+    if (!watcher)
+        return;
+    if (!watcher->JoinStoppedWorker()) {
+        QuarantineWatcher(std::move(watcher));
+        return;
+    }
+    bool drained = true;
+    try {
         // This is a single bounded budget for all prior callback threads.
         // Never send a blocking message from a native UI callback/thread.
-        const ULONGLONG deadline=GetTickCount64()+kPanelIslandsWatcherJoinMs;
-        for(DWORD threadId:watcher->GetCallbackThreadIds()){
-            if(threadId==GetCurrentThreadId()){
-                if(g_panelIslandsWatcherCallbackDepth)drained=false;
+        const ULONGLONG deadline =
+            GetTickCount64() + kPanelIslandsWatcherJoinMs;
+        for (DWORD threadId : watcher->GetCallbackThreadIds()) {
+            if (threadId == GetCurrentThreadId()) {
+                if (g_panelIslandsWatcherCallbackDepth)
+                    drained = false;
                 continue;
             }
-            if(g_panelIslandsWasNativeUiThread||g_initializedForThread||g_panelIslandsWatcherCallbackDepth){drained=false;break;}
-            HWND hWnd=FindThreadWindow(threadId);DWORD pid=0;
-            if(!hWnd||!GetWindowThreadProcessId(hWnd,&pid)||pid!=GetCurrentProcessId()){
+            if (g_panelIslandsWasNativeUiThread || g_initializedForThread ||
+                g_panelIslandsWatcherCallbackDepth) {
+                drained = false;
+                break;
+            }
+            HWND hWnd = FindThreadWindow(threadId);
+            DWORD pid = 0;
+            if (!hWnd || !GetWindowThreadProcessId(hWnd, &pid) ||
+                pid != GetCurrentProcessId()) {
                 // A dead thread is safe; a surviving one with no verifiable
                 // message endpoint is not proof that raw callbacks drained.
-                HANDLE thread=OpenThread(SYNCHRONIZE,FALSE,threadId);
-                const bool exited=thread&&WaitForSingleObject(thread,0)==WAIT_OBJECT_0;
-                if(thread)CloseHandle(thread);
-                if(!exited)drained=false;
+                HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, threadId);
+                const bool exited =
+                    thread && WaitForSingleObject(thread, 0) == WAIT_OBJECT_0;
+                if (thread)
+                    CloseHandle(thread);
+                if (!exited)
+                    drained = false;
                 continue;
             }
-            const auto now=GetTickCount64();
-            if(now>=deadline||!SendMessageTimeout(hWnd,WM_NULL,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,static_cast<UINT>(deadline-now),nullptr)){
-                drained=false;break;
+            const auto now = GetTickCount64();
+            if (now >= deadline ||
+                !SendMessageTimeout(
+                    hWnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                    static_cast<UINT>(deadline - now), nullptr)) {
+                drained = false;
+                break;
             }
         }
-        drained=drained&&watcher->CallbacksDrained();
-    }catch(...){drained=false;}
-    if(!drained){QuarantineWatcher(std::move(watcher));return;}
+        drained = drained && watcher->CallbacksDrained();
+    } catch (...) {
+        drained = false;
+    }
+    if (!drained) {
+        QuarantineWatcher(std::move(watcher));
+        return;
+    }
     // Destruction of old XamlDiagnostics comes before the gate permits the
     // next injection. Do not hold the SRW lock across COM release.
-    watcher=nullptr;
+    watcher = nullptr;
     AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
-    if(!g_tapQuarantined)g_tapRetiring=false;
+    if (!g_tapQuarantined)
+        g_tapRetiring = false;
     ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
 }
 
 void InitializeForCurrentThread() {
-    g_panelIslandsWasNativeUiThread=true;
-    if(g_initializedForThread||g_panelIslandsNativeUiOperationDepth)return;
+    g_panelIslandsWasNativeUiThread = true;
+    if (g_initializedForThread || g_panelIslandsNativeUiOperationDepth)
+        return;
     PanelIslandsNativeUiOperation operation;
     // Track under the same gate used by teardown, before the first mutation.
     // A concurrent retirement snapshots this thread even if initialization is
     // still in progress; the cleanup dispatch runs on that very thread.
-    if(!TrackNativeUiThread())return;
-    try{
+    if (!TrackNativeUiThread())
+        return;
+    try {
         EnsureTaskbarSurfaceSubclasses();
         ProcessAllStylesFromSettings();
-        g_initializedForThread=true;
-    }catch(...){
-        Wh_Log(L"Panel Islands: native UI initialization failed %08X",winrt::to_hresult());
+        g_initializedForThread = true;
+    } catch (...) {
+        Wh_Log(L"Panel Islands: native UI initialization failed %08X",
+               winrt::to_hresult());
         // Leave a partially initialized thread tracked for eventual cleanup.
         QuarantineWatcher();
     }
@@ -11516,16 +13035,25 @@ void InitializeForCurrentThread() {
 
 void InitializeSettingsAndTap() {
     AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
-    const bool allowed=g_nativeInitializationAllowed.load(std::memory_order_acquire)&&!g_initialized.load(std::memory_order_acquire)&&!g_tapRetiring&&!g_tapQuarantined&&!g_tapInjectionInFlight;
-    if(allowed){g_initialized.store(true,std::memory_order_release);g_tapInjectionInFlight=true;}
+    const bool allowed =
+        g_nativeInitializationAllowed.load(std::memory_order_acquire) &&
+        !g_initialized.load(std::memory_order_acquire) && !g_tapRetiring &&
+        !g_tapQuarantined && !g_tapInjectionInFlight;
+    if (allowed) {
+        g_initialized.store(true, std::memory_order_release);
+        g_tapInjectionInFlight = true;
+    }
     ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
-    if(!allowed)return;
-    const HRESULT hr=InjectWindhawkTAP();
+    if (!allowed)
+        return;
+    const HRESULT hr = InjectWindhawkTAP();
     AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
-    g_tapInjectionInFlight=false;
-    if(FAILED(hr)&&!g_visualTreeWatcher)g_initialized.store(false,std::memory_order_release);
+    g_tapInjectionInFlight = false;
+    if (FAILED(hr) && !g_visualTreeWatcher)
+        g_initialized.store(false, std::memory_order_release);
     ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
-    if(FAILED(hr))Wh_Log(L"Panel Islands: TAP initialization failed %08X",hr);
+    if (FAILED(hr))
+        Wh_Log(L"Panel Islands: TAP initialization failed %08X", hr);
 }
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
@@ -11533,78 +13061,159 @@ using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 // indefinitely. Every actual cross-thread call in Panel Islands has nullptr
 // data. Use an opaque token + retained request and a bounded send so a native
 // hung thread cannot keep Windhawk's mod lifecycle waiting forever.
-enum class NativeDispatchPhase : unsigned { Pending, Running, Completed, Failed, Cancelled };
+enum class NativeDispatchPhase : unsigned {
+    Pending,
+    Running,
+    Completed,
+    Failed,
+    Cancelled
+};
 struct NativeDispatchRequest {
-    HWND window{};DWORD thread{};RunFromWindowThreadProc_t proc{};
+    HWND window{};
+    DWORD thread{};
+    RunFromWindowThreadProc_t proc{};
     std::atomic<NativeDispatchPhase> phase{NativeDispatchPhase::Pending};
 };
 [[clang::no_destroy]] std::mutex g_nativeDispatchMutex;
-[[clang::no_destroy]] std::unordered_map<UINT_PTR,std::shared_ptr<NativeDispatchRequest>> g_nativeDispatchRequests;
-UINT_PTR g_nativeDispatchNextToken=1;
-constexpr UINT kNativeDispatchTimeoutMs=2000;
-UINT NativeDispatchMessage(){static const UINT message=RegisterWindowMessageW(L"Windhawk_PanelIslands_RunFromWindowThread_" WH_MOD_ID);return message;}
-LRESULT CALLBACK NativeDispatchHook(int nCode,WPARAM wParam,LPARAM lParam) noexcept {
-    if(nCode==HC_ACTION){
-        const auto* cwp=reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if(cwp&&cwp->message==NativeDispatchMessage())try{
-            std::shared_ptr<NativeDispatchRequest> request;
-            {
-                std::lock_guard lock(g_nativeDispatchMutex);
-                auto found=g_nativeDispatchRequests.find(static_cast<UINT_PTR>(cwp->lParam));
-                if(found!=g_nativeDispatchRequests.end()&&found->second->thread==GetCurrentThreadId()&&found->second->window==cwp->hwnd)
-                    request=found->second;
-            }
-            if(request){
-                auto expected=NativeDispatchPhase::Pending;
-                if(request->phase.compare_exchange_strong(expected,NativeDispatchPhase::Running,std::memory_order_acq_rel)){
-                    try{request->proc(nullptr);request->phase.store(NativeDispatchPhase::Completed,std::memory_order_release);}
-                    catch(...){request->phase.store(NativeDispatchPhase::Failed,std::memory_order_release);}
-                }
-            }
-        }catch(...){}
-    }
-    return CallNextHookEx(nullptr,nCode,wParam,lParam);
+[[clang::no_destroy]] std::unordered_map<UINT_PTR,
+                                         std::shared_ptr<NativeDispatchRequest>>
+    g_nativeDispatchRequests;
+UINT_PTR g_nativeDispatchNextToken = 1;
+constexpr UINT kNativeDispatchTimeoutMs = 2000;
+UINT NativeDispatchMessage() {
+    static const UINT message = RegisterWindowMessageW(
+        L"Windhawk_PanelIslands_RunFromWindowThread_" WH_MOD_ID);
+    return message;
 }
-bool RunFromWindowThread(HWND hWnd,RunFromWindowThreadProc_t proc,PVOID procParam){
-    DWORD process=0;const DWORD thread=GetWindowThreadProcessId(hWnd,&process);
-    if(!thread||process!=GetCurrentProcessId()||!proc)return false;
-    if(thread==GetCurrentThreadId())try{proc(procParam);return true;}catch(...){return false;}
+LRESULT CALLBACK NativeDispatchHook(int nCode,
+                                    WPARAM wParam,
+                                    LPARAM lParam) noexcept {
+    if (nCode == HC_ACTION) {
+        const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp && cwp->message == NativeDispatchMessage())
+            try {
+                std::shared_ptr<NativeDispatchRequest> request;
+                {
+                    std::lock_guard lock(g_nativeDispatchMutex);
+                    auto found = g_nativeDispatchRequests.find(
+                        static_cast<UINT_PTR>(cwp->lParam));
+                    if (found != g_nativeDispatchRequests.end() &&
+                        found->second->thread == GetCurrentThreadId() &&
+                        found->second->window == cwp->hwnd)
+                        request = found->second;
+                }
+                if (request) {
+                    auto expected = NativeDispatchPhase::Pending;
+                    if (request->phase.compare_exchange_strong(
+                            expected, NativeDispatchPhase::Running,
+                            std::memory_order_acq_rel)) {
+                        try {
+                            request->proc(nullptr);
+                            request->phase.store(NativeDispatchPhase::Completed,
+                                                 std::memory_order_release);
+                        } catch (...) {
+                            request->phase.store(NativeDispatchPhase::Failed,
+                                                 std::memory_order_release);
+                        }
+                    }
+                }
+            } catch (...) {
+            }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         PVOID procParam) {
+    DWORD process = 0;
+    const DWORD thread = GetWindowThreadProcessId(hWnd, &process);
+    if (!thread || process != GetCurrentProcessId() || !proc)
+        return false;
+    if (thread == GetCurrentThreadId())
+        try {
+            proc(procParam);
+            return true;
+        } catch (...) {
+            return false;
+        }
     // All current nonlocal call sites use nullptr. A caller-owned pointer
     // cannot be made lifetime-safe after a timed-out dispatch, so refuse it.
-    if(procParam)return false;
-    const UINT message=NativeDispatchMessage();if(!message)return false;
-    UINT_PTR token=0;HHOOK hook=nullptr;std::shared_ptr<NativeDispatchRequest> request;
-    try{
-        request=std::make_shared<NativeDispatchRequest>();request->window=hWnd;request->thread=thread;request->proc=proc;
+    if (procParam)
+        return false;
+    const UINT message = NativeDispatchMessage();
+    if (!message)
+        return false;
+    UINT_PTR token = 0;
+    HHOOK hook = nullptr;
+    std::shared_ptr<NativeDispatchRequest> request;
+    try {
+        request = std::make_shared<NativeDispatchRequest>();
+        request->window = hWnd;
+        request->thread = thread;
+        request->proc = proc;
         {
             std::lock_guard lock(g_nativeDispatchMutex);
-            do{token=g_nativeDispatchNextToken++;}while(!token||g_nativeDispatchRequests.contains(token));
-            g_nativeDispatchRequests.emplace(token,request);
+            do {
+                token = g_nativeDispatchNextToken++;
+            } while (!token || g_nativeDispatchRequests.contains(token));
+            g_nativeDispatchRequests.emplace(token, request);
         }
-        hook=SetWindowsHookExW(WH_CALLWNDPROC,&NativeDispatchHook,nullptr,thread);
-        if(!hook){std::lock_guard lock(g_nativeDispatchMutex);g_nativeDispatchRequests.erase(token);return false;}
-        DWORD_PTR ignored=0;
-        const bool sent=SendMessageTimeoutW(hWnd,message,0,static_cast<LPARAM>(token),SMTO_ABORTIFHUNG|SMTO_BLOCK|SMTO_ERRORONEXIT,kNativeDispatchTimeoutMs,&ignored)!=0;
+        hook = SetWindowsHookExW(WH_CALLWNDPROC, &NativeDispatchHook, nullptr,
+                                 thread);
+        if (!hook) {
+            std::lock_guard lock(g_nativeDispatchMutex);
+            g_nativeDispatchRequests.erase(token);
+            return false;
+        }
+        DWORD_PTR ignored = 0;
+        const bool sent = SendMessageTimeoutW(
+                              hWnd, message, 0, static_cast<LPARAM>(token),
+                              SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT,
+                              kNativeDispatchTimeoutMs, &ignored) != 0;
         {
-            std::lock_guard lock(g_nativeDispatchMutex);g_nativeDispatchRequests.erase(token);
+            std::lock_guard lock(g_nativeDispatchMutex);
+            g_nativeDispatchRequests.erase(token);
         }
         // A message processed after timeout cannot acquire a removed token.
         // If already acquired, cancel a Pending request, or let an in-progress
         // request's shared ownership survive the caller. No stack/user pointer.
-        auto expected=NativeDispatchPhase::Pending;
-        request->phase.compare_exchange_strong(expected,NativeDispatchPhase::Cancelled,std::memory_order_acq_rel);
-        const bool unhooked=UnhookWindowsHookEx(hook)!=FALSE;hook=nullptr;
+        auto expected = NativeDispatchPhase::Pending;
+        request->phase.compare_exchange_strong(expected,
+                                               NativeDispatchPhase::Cancelled,
+                                               std::memory_order_acq_rel);
+        const bool unhooked = UnhookWindowsHookEx(hook) != FALSE;
+        hook = nullptr;
         // Even a successful unhook may overlap a callback already dispatched.
         // Confirm the precise owner thread processed a later message after it.
-        DWORD endProcess=0;const DWORD endThread=GetWindowThreadProcessId(hWnd,&endProcess);
-        const bool drained=sent&&unhooked&&endProcess==process&&endThread==thread&&
-            SendMessageTimeoutW(hWnd,WM_NULL,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK|SMTO_ERRORONEXIT,kNativeDispatchTimeoutMs,nullptr)!=0;
-        if(!drained){QuarantineWatcher();return false;}
-        return request->phase.load(std::memory_order_acquire)==NativeDispatchPhase::Completed;
-    }catch(...){
-        if(token){std::lock_guard lock(g_nativeDispatchMutex);g_nativeDispatchRequests.erase(token);}
-        if(request){auto expected=NativeDispatchPhase::Pending;request->phase.compare_exchange_strong(expected,NativeDispatchPhase::Cancelled,std::memory_order_acq_rel);}
-        if(hook){UnhookWindowsHookEx(hook);QuarantineWatcher();}
+        DWORD endProcess = 0;
+        const DWORD endThread = GetWindowThreadProcessId(hWnd, &endProcess);
+        const bool drained =
+            sent && unhooked && endProcess == process && endThread == thread &&
+            SendMessageTimeoutW(
+                hWnd, WM_NULL, 0, 0,
+                SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT,
+                kNativeDispatchTimeoutMs, nullptr) != 0;
+        if (!drained) {
+            QuarantineWatcher();
+            return false;
+        }
+        return request->phase.load(std::memory_order_acquire) ==
+               NativeDispatchPhase::Completed;
+    } catch (...) {
+        if (token) {
+            std::lock_guard lock(g_nativeDispatchMutex);
+            g_nativeDispatchRequests.erase(token);
+        }
+        if (request) {
+            auto expected = NativeDispatchPhase::Pending;
+            request->phase.compare_exchange_strong(
+                expected, NativeDispatchPhase::Cancelled,
+                std::memory_order_acq_rel);
+        }
+        if (hook) {
+            UnhookWindowsHookEx(hook);
+            QuarantineWatcher();
+        }
         return false;
     }
 }
@@ -11613,13 +13222,15 @@ void OnWindowCreated(HWND hWnd,
                      HWND hWndParent,
                      LPCWSTR lpClassName,
                      PCSTR funcName) {
-    if(!g_nativeInitializationAllowed.load(std::memory_order_acquire))return;
+    if (!g_nativeInitializationAllowed.load(std::memory_order_acquire))
+        return;
     BOOL bTextualClassName = ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0;
 
     // Only on an initialized thread, since teardown only visits those and a
     // subclass left behind would outlive the mod. A taskbar created before its
     // thread is initialized is picked up by the sweep there.
-    if (g_nativeInitializationAllowed.load(std::memory_order_acquire)&&g_initializedForThread && IsTaskbarTopLevelWindow(hWnd)) {
+    if (g_nativeInitializationAllowed.load(std::memory_order_acquire) &&
+        g_initializedForThread && IsTaskbarTopLevelWindow(hWnd)) {
         EnsureTaskbarSurfaceSubclass(hWnd);
     }
 
@@ -12005,48 +13616,72 @@ void LoadSettings() {
 }
 
 bool CleanupTrackedNativeUiThreads() noexcept {
-    bool clean=true;
-    try{
-        for(DWORD threadId:SnapshotNativeUiThreads()){
-            if(threadId==GetCurrentThreadId()){
-                if(!TryCleanupNativeUiThread())clean=false;
+    bool clean = true;
+    try {
+        for (DWORD threadId : SnapshotNativeUiThreads()) {
+            if (threadId == GetCurrentThreadId()) {
+                if (!TryCleanupNativeUiThread())
+                    clean = false;
                 continue;
             }
-            HWND hWnd=FindThreadWindow(threadId);DWORD pid=0;
-            if(!hWnd||GetWindowThreadProcessId(hWnd,&pid)!=threadId||pid!=GetCurrentProcessId()){
-                clean=false;continue;
+            HWND hWnd = FindThreadWindow(threadId);
+            DWORD pid = 0;
+            if (!hWnd || GetWindowThreadProcessId(hWnd, &pid) != threadId ||
+                pid != GetCurrentProcessId()) {
+                clean = false;
+                continue;
             }
-            if(!RunFromWindowThread(hWnd,[](PVOID){
-                // Evaluate TLS on the OWNER, not the requesting worker. A
-                // refused cleanup is a failed dispatch (never Completed).
-                if(!TryCleanupNativeUiThread())throw winrt::hresult_error(E_ABORT);
-            },nullptr))clean=false;
+            if (!RunFromWindowThread(
+                    hWnd,
+                    [](PVOID) {
+                        // Evaluate TLS on the OWNER, not the requesting worker. A
+                        // refused cleanup is a failed dispatch (never Completed).
+                        if (!TryCleanupNativeUiThread())
+                            throw winrt::hresult_error(E_ABORT);
+                    },
+                    nullptr))
+                clean = false;
         }
-        clean=clean&&SnapshotNativeUiThreads().empty();
-    }catch(...){clean=false;}
+        clean = clean && SnapshotNativeUiThreads().empty();
+    } catch (...) {
+        clean = false;
+    }
     return clean;
 }
 bool InitializeKnownNativeTaskbarHosts() noexcept {
-    bool found=false;
-    try{
-        auto windows=GetXamlHostWnds();
-        if(HWND primary=GetTaskbarUiWnd())windows.insert(windows.begin(),primary);
+    bool found = false;
+    try {
+        auto windows = GetXamlHostWnds();
+        if (HWND primary = GetTaskbarUiWnd())
+            windows.insert(windows.begin(), primary);
         std::vector<DWORD> seen;
-        for(HWND hWnd:windows){
-            if(!g_nativeInitializationAllowed.load(std::memory_order_acquire))break;
-            DWORD pid=0;DWORD tid=GetWindowThreadProcessId(hWnd,&pid);
-            if(!tid||pid!=GetCurrentProcessId()||std::find(seen.begin(),seen.end(),tid)!=seen.end())continue;
+        for (HWND hWnd : windows) {
+            if (!g_nativeInitializationAllowed.load(std::memory_order_acquire))
+                break;
+            DWORD pid = 0;
+            DWORD tid = GetWindowThreadProcessId(hWnd, &pid);
+            if (!tid || pid != GetCurrentProcessId() ||
+                std::find(seen.begin(), seen.end(), tid) != seen.end())
+                continue;
             seen.push_back(tid);
-            if(!RunFromWindowThread(hWnd,[](PVOID){InitializeForCurrentThread();},nullptr)){
-                QuarantineWatcher();return false;
+            if (!RunFromWindowThread(
+                    hWnd, [](PVOID) { InitializeForCurrentThread(); },
+                    nullptr)) {
+                QuarantineWatcher();
+                return false;
             }
-            found=true;
+            found = true;
         }
-    }catch(...){QuarantineWatcher();return false;}
-    return found&&g_nativeInitializationAllowed.load(std::memory_order_acquire);
+    } catch (...) {
+        QuarantineWatcher();
+        return false;
+    }
+    return found &&
+           g_nativeInitializationAllowed.load(std::memory_order_acquire);
 }
 BOOL Wh_ModInit() {
-    if(!OpenNativeInitializationGate())return FALSE;
+    if (!OpenNativeInitializationGate())
+        return FALSE;
     PanelIslandsAllowSamples();
     Wh_Log(L">");
 
@@ -12101,7 +13736,8 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     Wh_Log(L">");
-    if(InitializeKnownNativeTaskbarHosts())InitializeSettingsAndTap();
+    if (InitializeKnownNativeTaskbarHosts())
+        InitializeSettingsAndTap();
 }
 
 void Wh_ModUninit() {
@@ -12120,10 +13756,11 @@ void Wh_ModUninit() {
         g_restartExplorerPromptThread = nullptr;
     }
 
-    auto unadvisedWatcher=UninitializeSettingsAndTap();
-    const bool clean=CleanupTrackedNativeUiThreads();
+    auto unadvisedWatcher = UninitializeSettingsAndTap();
+    const bool clean = CleanupTrackedNativeUiThreads();
     ReleaseUnadvisedVisualTreeWatcher(std::move(unadvisedWatcher));
-    if(!clean)QuarantineWatcher();
+    if (!clean)
+        QuarantineWatcher();
     PanelIslandsEnsureSafeUnload();
     PanelIslandsClearCache();
 }
@@ -12132,19 +13769,22 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L">");
     CloseNativeInitializationGate();
     PanelIslandsStopWorker();
-    auto unadvisedWatcher=UninitializeSettingsAndTap();
-    const bool clean=CleanupTrackedNativeUiThreads();
+    auto unadvisedWatcher = UninitializeSettingsAndTap();
+    const bool clean = CleanupTrackedNativeUiThreads();
     ReleaseUnadvisedVisualTreeWatcher(std::move(unadvisedWatcher));
     PanelIslandsClearCache();
     // No new native/adaptive generation until every tracked UI thread and
     // the old diagnostics registration have acknowledged retirement.
-    if(!clean||!CanResumeNativeInitialization()){
-        QuarantineWatcher();return;
+    if (!clean || !CanResumeNativeInitialization()) {
+        QuarantineWatcher();
+        return;
     }
     LoadSettings();
-    if(!PanelIslandsResumeAfterSettings()||!OpenNativeInitializationGate()){
-        PanelIslandsStopWorker();QuarantineWatcher();return;
+    if (!PanelIslandsResumeAfterSettings() || !OpenNativeInitializationGate()) {
+        PanelIslandsStopWorker();
+        QuarantineWatcher();
+        return;
     }
-    if(InitializeKnownNativeTaskbarHosts())InitializeSettingsAndTap();
+    if (InitializeKnownNativeTaskbarHosts())
+        InitializeSettingsAndTap();
 }
-
