@@ -28,13 +28,9 @@ to Never or the connection is metered.
 
 ### Screenshots
 
-| Light theme | Dark theme |
-| --- | --- |
-| ![Light theme](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/light.png) | ![Dark theme](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/dark.png) |
-
-| Acrylic | Results card |
-| --- | --- |
-| ![Acrylic](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/acrylic.png) | ![Results card](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/results.png) |
+| Light and dark theme | History | Results card |
+| --- | --- | --- |
+| ![Light and dark theme](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/dark-light.png) | ![History](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/history.png) | ![Results card](https://raw.githubusercontent.com/Alessandro-Vecchio/windhawk-mods/assets/results-card.png) |
 
 ### Data usage
 
