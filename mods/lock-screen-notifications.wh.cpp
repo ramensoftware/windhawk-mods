@@ -1,4 +1,4 @@
-// ==WindhawkMod==
+﻿// ==WindhawkMod==
 // @id              lock-screen-notifications
 // @name            Lock Screen Notifications
 // @description     Shows Windows notifications on the Windows 11 lock screen as a scrollable iPhone-style glass stack. Styles, accent colors, dismiss/clear, and real app icons.
@@ -8,7 +8,7 @@
 // @license         GPL-3.0-only
 // @include         LockApp.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lpowrprof -ldwrite -ld2d1
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lpowrprof -ldwrite -ld2d1 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -26,16 +26,18 @@ Shows real Windows notifications on the Windows 11 lock screen (LockApp) as a sc
 - Accent colors
 - Blur/tint/border controls
 - Solid banner color
-- Dismiss / Clear all
-- Shows notification time
+- Dismiss / Clear all (hides on lock screen only)
 - Real app icons
 
 ## Companion helper required
-This mod reads notifications from LockApp's package temp folder:
+This mod **does not read notifications by itself**. It reads a UTF-16 tab-separated feed file written by a companion user-session helper:
+
 `%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\ios_notifs.txt`
 
-A companion helper must run in the user session to collect Windows notifications and write that feed.
-The helper source/exe is included in `helper/` (`ios_notify_feed.cpp`, `ios_notify_feed.exe`).
+Helper source/build instructions:
+https://github.com/yxxxxs5/lock-screen-notifications-helper
+
+Run the helper in your user session (keep it running while you want lock-screen notifications).
 
 Feed format (UTF-16, tab-separated, one line per notification):
 `id<TAB>app<TAB>title<TAB>body<TAB>time<TAB>iconFile`
@@ -43,12 +45,20 @@ Feed format (UTF-16, tab-separated, one line per notification):
 - `time`: `DD/MM HH:MM`
 - `iconFile`: icon filename in the same TempState folder (optional)
 
+## Privacy
+For privacy safety, notification content is **hidden by default** on the lock screen (the mod shows app name + "New notification" + time).  
+You can show content with the mod setting **"Privacy / Hide notification content on lock screen (default: on)"**.
+
+Windows' own lock-screen notification/content settings are **not enforced** by this mod/helper. This mod only controls what this mod displays on the lock screen.
+
 ## Files used
-- `ios_notifs.txt` (read): notification feed written by helper
-- `ios_dismissed.txt` (read/write): dismissed notification IDs
+- `%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\ios_notifs.txt` (read): notification feed written by helper
+- `%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\*.png` (read): notification icons written by helper
+- Windhawk mod storage folder: `ios_dismissed_<user-sid>.txt` (read/write): IDs hidden on the lock screen by X / Clear all (does **not** remove notifications from Windows Action Center)
 
 ## Credits
 - Based on [Lock Screen Clock Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/lock-screen-clock-styler.wh.cpp) by ali0zdas (GPL-3.0-only)
+- Mod author: yxxxxs5
 */
 // ==/WindhawkModReadme==
 
@@ -84,8 +94,8 @@ Feed format (UTF-16, tab-separated, one line per notification):
   $name: "Theme / Tint/chromatic intensity (0-100)"
 - borderStrength: 80
   $name: "Theme / Border strength (0-100)"
-- hideNotificationContent: false
-  $name: "Privacy / Hide notification content on lock screen"
+- hideNotificationContent: true
+  $name: "Privacy / Hide notification content on lock screen (default: on)"
 - solidBannerColor: dark
   $name: "Theme / Solid banner color"
   $options:
@@ -103,6 +113,7 @@ Feed format (UTF-16, tab-separated, one line per notification):
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <sddl.h>
 #undef GetCurrentTime
 #include <powrprof.h>
 #include <d2d1.h>
@@ -340,7 +351,16 @@ void LoadSettings() {
     if (g_notifTintIntensity < 0 || g_notifTintIntensity > 100) g_notifTintIntensity = 0;
     g_notifBorderStrength = Wh_GetIntSetting(L"borderStrength");
     if (g_notifBorderStrength < 0 || g_notifBorderStrength > 100) g_notifBorderStrength = 80;
-    g_notifHideContent = Wh_GetIntSetting(L"hideNotificationContent") == 1;
+    // Default ON for privacy-safety. Only disable when explicitly set to 0/false.
+    {
+        PCWSTR hideStr = Wh_GetStringSetting(L"hideNotificationContent");
+        if (hideStr) {
+            g_notifHideContent = !(wcscmp(hideStr, L"0") == 0 || _wcsicmp(hideStr, L"false") == 0);
+            Wh_FreeStringSetting(hideStr);
+        } else {
+            g_notifHideContent = true;
+        }
+    }
 }
 
 // Strong XAML references. These belong to the lock screen UI thread and must
@@ -420,9 +440,6 @@ double g_verticalGlassRowW = 0.0;
 int g_verticalGlassAlign = 0; // 0 = center, -1 = left, 1 = right
 
 // Battery Capsule State
-[[clang::no_destroy]] wuxc::Border g_batteryCapsule{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_batteryIconText{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_batteryStatusText{ nullptr };
 
 // Cyberpunk HUD Pulsing State
 [[clang::no_destroy]] wuxc::TextBlock g_cyberSlash1{ nullptr };
@@ -433,62 +450,7 @@ int g_verticalGlassAlign = 0; // 0 = center, -1 = left, 1 = right
 [[clang::no_destroy]] wuxc::TextBlock g_ansiArtTextBlock{ nullptr };
 [[clang::no_destroy]] wuxc::TextBlock g_ansiShadowTextBlock{ nullptr };
 [[clang::no_destroy]] wuxc::TextBlock g_ansiCursorTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::Grid g_ansiShadowHost{ nullptr };
-[[clang::no_destroy]] wuxm::SolidColorBrush g_ansiPrimaryBrush{ nullptr };
-[[clang::no_destroy]] wuxm::SolidColorBrush g_ansiShadowBrush{ nullptr };
 
-// Elements whose Visibility this mod changed. The original local value is kept
-// so it can be restored without overwriting Windows' own bindings/state.
-struct TrackedElement {
-    wux::FrameworkElement element{ nullptr };
-    winrt::Windows::Foundation::IInspectable originalValue{ nullptr };
-    bool hadLocalValue = false;
-};
-
-// no_destroy: releasing these vectors in a CRT destructor at process exit would
-// release XAML objects off the UI thread. Wrapped in std::optional and reset on
-// the UI thread so their buffers are guaranteed to be freed.
-[[clang::no_destroy]] std::optional<std::vector<TrackedElement>> g_hiddenClockElements;
-[[clang::no_destroy]] std::optional<std::vector<TrackedElement>> g_hiddenWidgetElements;
-
-// Dirty-checking time cache for high-efficiency rendering (eliminates redundant DirectWrite invalidations)
-struct TimeCache {
-    int lastDisplayHour = -1;
-    int lastMinute = -1;
-    int lastSecond = -1;
-    int lastDay = -1;
-    int lastMonth = -1;
-    int lastYear = -1;
-    std::wstring lastAmPm;
-    std::wstring lastDateStr;
-    std::wstring lastMacosTime;
-    std::wstring lastMacosDate;
-    std::wstring lastMacosVectorDate;
-    std::wstring lastVerticalHour;
-    std::wstring lastVerticalMin;
-    std::wstring lastAnsiBanner;
-    int lastBatteryPct = -1;
-    bool lastIsCharging = false;
-
-    void Invalidate() {
-        lastDisplayHour = -1;
-        lastMinute = -1;
-        lastSecond = -1;
-        lastDay = -1;
-        lastMonth = -1;
-        lastYear = -1;
-        lastAmPm.clear();
-        lastDateStr.clear();
-        lastMacosTime.clear();
-        lastMacosDate.clear();
-        lastMacosVectorDate.clear();
-        lastVerticalHour.clear();
-        lastVerticalMin.clear();
-        lastAnsiBanner.clear();
-        lastBatteryPct = -1;
-        lastIsCharging = false;
-    }
-} g_timeCache;
 
 // 7x11 Dot Matrix Font Table for Digits 0 to 9 with 2-Dot Stroke Thickness
 // Each digit consists of 11 rows; each row uses the lower 7 bits (bit 6 = col 0, bit 0 = col 6).
@@ -649,61 +611,6 @@ BatteryInfo GetCurrentBatteryInfo() {
 }
 
 // Build Universal Frosted Battery & Power Status Capsule
-wux::UIElement CreateBatteryCapsule(bool alignLeft, bool isDarkTheme = false) {
-    auto batteryInfo = GetCurrentBatteryInfo();
-    if (!batteryInfo.hasBattery) {
-        return nullptr; // Desktop PC without battery: do not render
-    }
-
-    wuxc::Border capsule;
-    capsule.Name(L"WindhawkBatteryCapsule");
-    if (isDarkTheme) {
-        capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, 14, 14, 14)));
-        capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(40, 255, 255, 255)));
-    } else {
-        capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(32, 255, 255, 255)));
-        capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(55, 255, 255, 255)));
-    }
-    capsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-    capsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(10.0));
-    capsule.Padding(wux::Thickness{ 12.0, 4.0, 14.0, 4.0 });
-    capsule.Margin(wux::Thickness{ alignLeft ? 6.0 : 0.0, 12.0, 0.0, 0.0 });
-    capsule.HorizontalAlignment(alignLeft ? wux::HorizontalAlignment::Left : wux::HorizontalAlignment::Center);
-
-    wuxc::StackPanel panel;
-    panel.Orientation(wuxc::Orientation::Horizontal);
-    panel.VerticalAlignment(wux::VerticalAlignment::Center);
-
-    wuxc::TextBlock iconText;
-    iconText.Name(L"WindhawkBatteryIconText");
-    iconText.Text(batteryInfo.isCharging ? L"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ " : L"ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â°ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¸ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¹ ");
-    iconText.FontSize(12.5);
-    iconText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    iconText.Foreground(batteryInfo.isCharging 
-        ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10)) // Gold / Yellow
-        : wuxm::SolidColorBrush(wu::Colors::White()));
-    iconText.VerticalAlignment(wux::VerticalAlignment::Center);
-    panel.Children().Append(iconText);
-
-    wuxc::TextBlock statusText;
-    statusText.Name(L"WindhawkBatteryStatusText");
-    WCHAR buf[32];
-    swprintf_s(buf, L"%d%%", batteryInfo.percentage);
-    statusText.Text(buf);
-    statusText.FontSize(12.5);
-    statusText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
-    statusText.FontWeight(winrt::Windows::UI::Text::FontWeights::Medium());
-    statusText.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(235, 255, 255, 255)));
-    statusText.VerticalAlignment(wux::VerticalAlignment::Center);
-    panel.Children().Append(statusText);
-
-    capsule.Child(panel);
-    g_batteryCapsule = capsule;
-    g_batteryIconText = iconText;
-    g_batteryStatusText = statusText;
-    return capsule;
-}
-
 
 // Update single pixel digit dots (7x11 matrix) with dirty-checking
 void SetPixelDigitValue(PixelDigitGrid& digitRef, int val) {
@@ -730,7 +637,6 @@ void UpdateMacOSVectorClock(int displayHour, int minute, int second, bool is12h)
 void UpdateMacosGlassClock(int displayHour, int minute, int second, bool is12h);
 void UpdateVerticalVectorClock(int displayHour, int minute, bool hourChanged, bool minuteChanged);
 
-// Update Time and Date with dirty-checking cache (eliminates 95%+ redundant DirectWrite passes)
 struct NotifItem {
     std::wstring id;
     std::wstring app;
@@ -762,10 +668,31 @@ static std::wstring GetModStorageDir() {
     }
 }
 
+static std::wstring GetUserSidString() {
+    std::wstring result;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return result;
+    }
+    alignas(TOKEN_USER) BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD len = 0;
+    if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &len)) {
+        PWSTR sid = nullptr;
+        if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &sid)) {
+            result = sid;
+            LocalFree(sid);
+        }
+    }
+    CloseHandle(token);
+    return result;
+}
+
 static std::wstring GetDismissedFilePath() {
     std::wstring dir = GetModStorageDir();
     if (dir.empty()) return {};
-    return dir + L"ios_dismissed.txt";
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return {};
+    return dir + L"ios_dismissed_" + sid + L".txt";
 }
 
 static void WriteDismissedNotifFile() {
@@ -1773,38 +1700,6 @@ bool IsClockAttached() {
         return false;
     }
 }
-
-// Restores the local Visibility value that existed before this mod hid an
-// element. ClearValue() is used when the element had no local value, which
-// keeps Windows' own bindings and visual states intact.
-void RestoreTrackedElements(std::optional<std::vector<TrackedElement>>& trackedOpt) {
-    if (!trackedOpt) {
-        return;
-    }
-    auto prop = wux::UIElement::VisibilityProperty();
-    for (auto& trackedElement : *trackedOpt) {
-        if (!trackedElement.element) {
-            continue;
-        }
-        try {
-            if (trackedElement.hadLocalValue) {
-                trackedElement.element.SetValue(prop, trackedElement.originalValue);
-            } else {
-                trackedElement.element.ClearValue(prop);
-            }
-        } catch (...) {
-            // If restoring the saved value fails, at least remove our local
-            // value so Windows can re-evaluate its own bindings and states.
-            try {
-                trackedElement.element.ClearValue(prop);
-            } catch (...) {}
-        }
-    }
-    trackedOpt.reset();
-}
-
-// Keeps the tracking list in sync with the current tree and hides only the
-// elements that are actually supposed to be hidden.
 
 // ---------------------------------------------------------------------------
 // Clock element management
