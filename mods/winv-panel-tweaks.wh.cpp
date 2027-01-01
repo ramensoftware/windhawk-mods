@@ -295,10 +295,6 @@ clips one after another: place the cursor, press **Win+V** and choose each clip
 in turn, by click, Enter or Alt+1 to Alt+9. Windows still does each paste. Close
 the panel with **Esc**, its close button, or a click outside it.
 
-Do not turn this option on together with the **Win+V Multi Paste** mod. Both
-change how the panel closes, and running them together is untested. Use one of
-the two.
-
 **Close on a click outside** closes the panel on a click that neither its page
 nor its title row received. It is armed after the first paste, and only on the
 panel page the mod knows. Turn it off to leave closing to Windows.
@@ -308,6 +304,10 @@ and gives it back to the app; click the box to search again.
 
 The mod does not send keys to reopen the panel. If a Windows update stops this
 option from working, the panel closes after a paste as it does without it.
+
+The mod holds the panel open only if Windows asks to close it within a second of
+choosing a clip, so a slower paste, such as a large image or a busy app, can
+still close the panel.
 
 This feature is adapted from
 [Win+V Multi Paste](https://github.com/ramensoftware/windhawk-mods/pull/9565)
@@ -5591,7 +5591,7 @@ void StopOutsideWatch() {
     g_pressHandler = nullptr;
 }
 
-bool IsButtonOrKeyDown(int vk) {
+bool IsKeyDown(int vk) {
     return GetAsyncKeyState(vk) < 0;
 }
 
@@ -5604,8 +5604,8 @@ void CheckOutsideClick() {
         StopOutsideWatch();
         return;
     }
-    bool down = IsButtonOrKeyDown(VK_LBUTTON) || IsButtonOrKeyDown(VK_RBUTTON) ||
-                IsButtonOrKeyDown(VK_MBUTTON);
+    bool down = IsKeyDown(VK_LBUTTON) || IsKeyDown(VK_RBUTTON) ||
+                IsKeyDown(VK_MBUTTON);
     if (!g_outsideClick.Update(down, GetTickCount64(), g_panelPressTime)) {
         return;
     }
@@ -5630,7 +5630,7 @@ void StartOutsideWatch() {
         }
         // The button that chose the clip may still be down; it doesn't count.
         g_outsideClick = {};
-        g_outsideClick.down = IsButtonOrKeyDown(VK_LBUTTON);
+        g_outsideClick.down = IsKeyDown(VK_LBUTTON);
         g_outsideTimer = wux::DispatcherTimer();
         g_outsideTimer.Interval(std::chrono::milliseconds(25));
         g_outsideTickToken = g_outsideTimer.Tick([](auto&&, auto&&) {
@@ -5671,7 +5671,7 @@ RequestCollapse_t RequestCollapse_Original;
 void WINAPI RequestCollapse_Hook(void* pThis) {
     bool dismissing = g_unloading;
     for (int vk : {VK_ESCAPE, VK_RBUTTON, VK_MBUTTON, VK_LWIN, VK_RWIN, VK_TAB}) {
-        dismissing = dismissing || IsButtonOrKeyDown(vk);
+        dismissing = dismissing || IsKeyDown(vk);
     }
     if (t_heldSelections.Collapse(pThis, GetForegroundWindow(), GetTickCount64(), dismissing)) {
         Wh_Log(L"Kept the panel open after a paste");
@@ -6273,7 +6273,8 @@ constexpr wchar_t kSuggestionUIDll[] =
 // Only while the panel is to be kept open after pasting.
 bool HookSuggestionUI(HMODULE module) {
     // clang-format off
-    WindhawkUtils::SYMBOL_HOOK suggestionUIDllHooks[] = {
+    // WindowsInternal.ComposableShell.Experiences.SuggestionUIUndocked.dll
+    WindhawkUtils::SYMBOL_HOOK suggestionUIHooks[] = {
         {
             {LR"(public: virtual struct Windows::Foundation::IAsyncAction ^ __cdecl WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::NativeBridge::[WindowsInternal::ComposableShell::Experiences::SuggestionUIUndocked::INativeBridge_2]::SelectClipboardItemAsync(class Platform::String ^,unsigned int))"},
             &SelectClipboardItem_Original,
@@ -6292,8 +6293,8 @@ bool HookSuggestionUI(HMODULE module) {
         },
     };
     // clang-format on
-    if (!WindhawkUtils::HookSymbols(module, suggestionUIDllHooks,
-                                    ARRAYSIZE(suggestionUIDllHooks))) {
+    if (!WindhawkUtils::HookSymbols(module, suggestionUIHooks,
+                                    ARRAYSIZE(suggestionUIHooks))) {
         Wh_Log(L"Couldn't hook SuggestionUIUndocked.dll, the panel closes after a paste");
         return false;
     }
@@ -6475,10 +6476,6 @@ constexpr UINT kReloadHotkeyMsg = WM_APP + 1;
 std::mutex g_hotkeyThreadMutex;
 HANDLE g_hotkeyThread;
 DWORD g_hotkeyThreadId;
-
-bool IsKeyDown(int vk) {
-    return GetAsyncKeyState(vk) < 0;
-}
 
 void AddKey(std::vector<INPUT>& inputs, WORD vk, bool up) {
     INPUT input = {INPUT_KEYBOARD};
