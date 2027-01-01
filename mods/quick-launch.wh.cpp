@@ -1754,6 +1754,14 @@ static HWND FindTaskbarWindow() {
 static const UINT g_dispatchMessage =
     RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
+// One call of RunFromWindowThread. Calls from two threads can overlap: each
+// installs its hook, and each hook sees both messages, so a call is marked done
+// by the first hook that runs it. The hooks all run on the window's thread.
+struct DispatchCall {
+    std::function<void()> const* proc;
+    bool done = false;
+};
+
 // Runs proc on the window's thread and waits for it.
 static void RunFromWindowThread(HWND window,
                                 std::function<void()> const& proc) {
@@ -1769,11 +1777,14 @@ static void RunFromWindowThread(HWND window,
             if (code == HC_ACTION) {
                 auto call = reinterpret_cast<CWPSTRUCT const*>(lParam);
                 if (call->message == g_dispatchMessage) {
-                    try {
-                        (*reinterpret_cast<std::function<void()> const*>(
-                            call->lParam))();
-                    } catch (...) {
-                        LogCurrentException();
+                    auto dispatch =
+                        reinterpret_cast<DispatchCall*>(call->lParam);
+                    if (!std::exchange(dispatch->done, true)) {
+                        try {
+                            (*dispatch->proc)();
+                        } catch (...) {
+                            LogCurrentException();
+                        }
                     }
                 }
             }
@@ -1783,7 +1794,9 @@ static void RunFromWindowThread(HWND window,
     if (!hook)
         return;
 
-    SendMessageW(window, g_dispatchMessage, 0, reinterpret_cast<LPARAM>(&proc));
+    DispatchCall dispatch{&proc};
+    SendMessageW(window, g_dispatchMessage, 0,
+                 reinterpret_cast<LPARAM>(&dispatch));
     UnhookWindowsHookEx(hook);
 }
 
