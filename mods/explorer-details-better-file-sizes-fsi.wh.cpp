@@ -18,8 +18,9 @@
 // @exclude         msedgewebview2.exe
 // @exclude         windhawk.exe
 // @exclude         windhawk-ui.exe
+// @exclude         fsi-daemon.exe
 // @exclude         *\UI\VSCodium.exe
-// @compilerOptions -lole32 -loleaut32 -lpropsys
+// @compilerOptions -lole32 -loleaut32 -lpropsys -ladvapi32
 // ==/WindhawkMod==
 
 // Source code is published under The GNU General Public License v3.0.
@@ -63,7 +64,10 @@ no voidtools Everything installation required.
 * Set **Show folder sizes** in the mod's settings to **Enabled via
   FolderSizeIndex daemon** (enabled by default).
 * Optionally customize **FolderSizeIndex Named Pipe** if your daemon listens on
-  a non-default pipe path.
+  a non-default local pipe path (`\\.\pipe\...`).
+* If the daemon is not running or is still indexing a volume, folder sizes stay
+  blank without blocking Explorer; you can also switch **Show folder sizes** to
+  manual or Shift-key mode at any time.
 
 ### Calculated manually
 
@@ -165,6 +169,7 @@ using namespace std::string_view_literals;
 
 #include <initguid.h>
 
+#include <aclapi.h>
 #include <comutil.h>
 #include <ntstatus.h>
 #include <propsys.h>
@@ -174,6 +179,8 @@ using namespace std::string_view_literals;
 #include <winrt/base.h>
 
 constexpr WCHAR kDefaultFsiPipeName[] = L"\\\\.\\pipe\\FolderSizeIndex";
+constexpr WCHAR kLocalPipePrefix[] = L"\\\\.\\pipe\\";
+constexpr DWORD kFsiPipeTimeoutMs = 1000;
 
 constexpr uint32_t kFsiCmdGetFolderSize = 18;
 constexpr uint32_t kFsiStatusOk = 200;
@@ -201,7 +208,7 @@ struct {
     bool useIecTerms;
 } g_settings;
 
-std::atomic<uint64_t> g_settingsGeneration;
+HANDLE g_stopEvent;
 HMODULE g_propsysModule;
 std::atomic<int> g_hookRefCount;
 
@@ -401,326 +408,319 @@ std::wstring ResolvePath(PCWSTR path) {
     return result;
 }
 
-class SrwLockExclusiveGuard {
+class ScopedHandle {
    public:
-    explicit SrwLockExclusiveGuard(SRWLOCK* lock) : m_lock(lock) {
-        AcquireSRWLockExclusive(m_lock);
+    explicit ScopedHandle(HANDLE handle = nullptr) : m_handle(handle) {}
+    ScopedHandle(const ScopedHandle&) = delete;
+    ScopedHandle& operator=(const ScopedHandle&) = delete;
+    ScopedHandle(ScopedHandle&& other) noexcept : m_handle(other.m_handle) {
+        other.m_handle = nullptr;
     }
-    SrwLockExclusiveGuard(const SrwLockExclusiveGuard&) = delete;
-    SrwLockExclusiveGuard& operator=(const SrwLockExclusiveGuard&) = delete;
-    ~SrwLockExclusiveGuard() { ReleaseSRWLockExclusive(m_lock); }
+    ScopedHandle& operator=(ScopedHandle&& other) noexcept {
+        if (this != &other) {
+            Reset(other.m_handle);
+            other.m_handle = nullptr;
+        }
+        return *this;
+    }
+    ~ScopedHandle() { Reset(); }
+
+    void Reset(HANDLE handle = nullptr) {
+        if (IsValid()) {
+            CloseHandle(m_handle);
+        }
+        m_handle = handle;
+    }
+
+    HANDLE Get() const { return m_handle; }
+
+    bool IsValid() const {
+        return m_handle != nullptr && m_handle != INVALID_HANDLE_VALUE;
+    }
 
    private:
-    SRWLOCK* m_lock;
+    HANDLE m_handle;
 };
 
-class FsiPipeClient {
-   public:
-    FsiPipeClient() { Register(); }
-    FsiPipeClient(const FsiPipeClient&) = delete;
-    FsiPipeClient& operator=(const FsiPipeClient&) = delete;
+bool IsValidLocalPipeName(PCWSTR pipeName) {
+    if (!pipeName) {
+        return false;
+    }
+    constexpr size_t kPrefixLen =
+        (sizeof(kLocalPipePrefix) / sizeof(kLocalPipePrefix[0])) - 1;
+    if (_wcsnicmp(pipeName, kLocalPipePrefix, kPrefixLen) != 0) {
+        return false;
+    }
+    return pipeName[kPrefixLen] != L'\0';
+}
 
-    ~FsiPipeClient() {
-        Unregister();
-        Close();
+bool IsModStopping() {
+    return g_stopEvent != nullptr &&
+           WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0;
+}
+
+bool IsTrustedPipeServer(HANDLE pipe) {
+    if (GetFileType(pipe) != FILE_TYPE_PIPE) {
+        return false;
     }
 
-    void Close() {
-        SrwLockExclusiveGuard guard(&m_lock);
-        CloseLocked();
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (GetSecurityInfo(pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION,
+                        &owner, nullptr, nullptr, nullptr,
+                        &sd) != ERROR_SUCCESS) {
+        return false;
     }
 
-    static void CloseAll() {
-        SrwLockExclusiveGuard registryGuard(&s_clientsLock);
-        for (FsiPipeClient* client = s_clientsHead; client;
-             client = client->m_next) {
-            client->Close();
+    bool trusted =
+        owner != nullptr &&
+        (IsWellKnownSid(owner, WinLocalSystemSid) ||
+         IsWellKnownSid(owner, WinBuiltinAdministratorsSid));
+    LocalFree(sd);
+    return trusted;
+}
+
+bool EncodeGetFolderSizeRequest(PCWSTR folderPath, std::string* sendBuffer) {
+    if (!folderPath || *folderPath == L'\0') {
+        return false;
+    }
+
+    size_t wideLen = wcslen(folderPath);
+    if (wideLen > static_cast<size_t>(INT_MAX)) {
+        return false;
+    }
+
+    int utf8Len = WideCharToMultiByte(
+        CP_UTF8, 0, folderPath, static_cast<int>(wideLen), nullptr, 0, nullptr,
+        nullptr);
+    if (utf8Len <= 0) {
+        return false;
+    }
+
+    sendBuffer->resize(sizeof(FsiFrameHeader) + static_cast<size_t>(utf8Len));
+
+    FsiFrameHeader header{
+        kFsiCmdGetFolderSize,
+        static_cast<uint32_t>(utf8Len),
+    };
+    memcpy(sendBuffer->data(), &header, sizeof(header));
+
+    int written = WideCharToMultiByte(
+        CP_UTF8, 0, folderPath, static_cast<int>(wideLen),
+        sendBuffer->data() + sizeof(FsiFrameHeader), utf8Len, nullptr, nullptr);
+    if (written != utf8Len) {
+        sendBuffer->clear();
+        return false;
+    }
+
+    return true;
+}
+
+bool WaitOverlappedIo(HANDLE pipe,
+                      OVERLAPPED* ov,
+                      DWORD* bytesTransferred,
+                      DWORD timeoutMs) {
+    HANDLE handles[2] = {ov->hEvent, g_stopEvent};
+    DWORD handleCount = g_stopEvent ? 2 : 1;
+    DWORD waitResult =
+        WaitForMultipleObjects(handleCount, handles, FALSE, timeoutMs);
+    if (waitResult != WAIT_OBJECT_0) {
+        CancelIoEx(pipe, ov);
+        DWORD cancelledBytes = 0;
+        GetOverlappedResult(pipe, ov, &cancelledBytes, TRUE);
+        return false;
+    }
+
+    return GetOverlappedResult(pipe, ov, bytesTransferred, FALSE) != FALSE;
+}
+
+bool WriteAllOverlapped(HANDLE pipe,
+                        HANDLE ioEvent,
+                        const void* data,
+                        size_t size,
+                        DWORD timeoutMs) {
+    const auto* ptr = static_cast<const uint8_t*>(data);
+    size_t remaining = size;
+    while (remaining > 0) {
+        if (IsModStopping()) {
+            return false;
         }
-    }
 
-    FsiQueryStatus GetFolderSize(PCWSTR pipeName,
-                                 uint64_t settingsGeneration,
-                                 PCWSTR folderPath,
-                                 uint64_t* sizeOut) {
-        *sizeOut = 0;
+        DWORD chunk = remaining > 0x7FFFFFFFu
+                          ? 0x7FFFFFFFu
+                          : static_cast<DWORD>(remaining);
+        ResetEvent(ioEvent);
+        OVERLAPPED ov{};
+        ov.hEvent = ioEvent;
 
-        SrwLockExclusiveGuard guard(&m_lock);
-
-        if (!EncodeGetFolderSizeRequest(folderPath)) {
-            return FsiQueryStatus::InvalidPath;
-        }
-
-        bool hadExistingHandle = m_pipe != INVALID_HANDLE_VALUE &&
-                                 m_settingsGeneration == settingsGeneration;
-
-        if (!hadExistingHandle) {
-            if (!ConnectLocked(pipeName, settingsGeneration)) {
-                return FsiQueryStatus::DaemonUnavailable;
+        DWORD written = 0;
+        if (!WriteFile(pipe, ptr, chunk, nullptr, &ov)) {
+            if (GetLastError() != ERROR_IO_PENDING) {
+                return false;
             }
+            if (!WaitOverlappedIo(pipe, &ov, &written, timeoutMs)) {
+                return false;
+            }
+        } else if (!GetOverlappedResult(pipe, &ov, &written, FALSE)) {
+            return false;
         }
 
-        ExchangeOutcome outcome = ExchangeOnceLocked(sizeOut);
-        if (outcome == ExchangeOutcome::IoError) {
-            CloseLocked();
+        if (written == 0) {
+            return false;
+        }
 
-            if (hadExistingHandle &&
-                ConnectLocked(pipeName, settingsGeneration)) {
-                outcome = ExchangeOnceLocked(sizeOut);
-                if (outcome == ExchangeOutcome::IoError) {
-                    CloseLocked();
+        ptr += written;
+        remaining -= written;
+    }
+    return true;
+}
+
+bool ReadExactOverlapped(HANDLE pipe,
+                         HANDLE ioEvent,
+                         void* data,
+                         size_t size,
+                         DWORD timeoutMs) {
+    auto* ptr = static_cast<uint8_t*>(data);
+    size_t remaining = size;
+    while (remaining > 0) {
+        if (IsModStopping()) {
+            return false;
+        }
+
+        DWORD chunk = remaining > 0x7FFFFFFFu
+                          ? 0x7FFFFFFFu
+                          : static_cast<DWORD>(remaining);
+        ResetEvent(ioEvent);
+        OVERLAPPED ov{};
+        ov.hEvent = ioEvent;
+
+        DWORD bytesRead = 0;
+        if (!ReadFile(pipe, ptr, chunk, nullptr, &ov)) {
+            DWORD err = GetLastError();
+            if (err == ERROR_IO_PENDING) {
+                if (!WaitOverlappedIo(pipe, &ov, &bytesRead, timeoutMs)) {
+                    return false;
                 }
+            } else if (err == ERROR_MORE_DATA) {
+                if (!GetOverlappedResult(pipe, &ov, &bytesRead, FALSE) ||
+                    bytesRead == 0) {
+                    return false;
+                }
+            } else {
+                return false;
             }
+        } else if (!GetOverlappedResult(pipe, &ov, &bytesRead, FALSE)) {
+            return false;
         }
 
-        switch (outcome) {
-            case ExchangeOutcome::Ok:
-                return FsiQueryStatus::Ok;
-            case ExchangeOutcome::NotFound:
-                return FsiQueryStatus::NotFound;
-            case ExchangeOutcome::Indexing:
-                return FsiQueryStatus::Indexing;
-            case ExchangeOutcome::ProtocolError:
-                return FsiQueryStatus::ProtocolError;
-            case ExchangeOutcome::IoError:
-                return FsiQueryStatus::DaemonUnavailable;
+        if (bytesRead == 0) {
+            return false;
         }
 
+        ptr += bytesRead;
+        remaining -= bytesRead;
+    }
+    return true;
+}
+
+ScopedHandle OpenVerifiedPipe(PCWSTR pipeName) {
+    if (IsModStopping() || !IsValidLocalPipeName(pipeName)) {
+        return ScopedHandle{};
+    }
+
+    constexpr DWORD kPipeAccess =
+        FILE_READ_DATA | FILE_WRITE_DATA | READ_CONTROL;
+    constexpr DWORD kPipeFlags =
+        FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
+
+    ScopedHandle pipe(CreateFileW(pipeName, kPipeAccess, 0, nullptr,
+                                  OPEN_EXISTING, kPipeFlags, nullptr));
+    if (!pipe.IsValid() && GetLastError() == ERROR_PIPE_BUSY &&
+        !IsModStopping()) {
+        if (WaitNamedPipeW(pipeName, kFsiPipeTimeoutMs) && !IsModStopping()) {
+            pipe.Reset(CreateFileW(pipeName, kPipeAccess, 0, nullptr,
+                                   OPEN_EXISTING, kPipeFlags, nullptr));
+        }
+    }
+
+    if (!pipe.IsValid()) {
+        return ScopedHandle{};
+    }
+
+    if (!IsTrustedPipeServer(pipe.Get())) {
+        Wh_Log(L"Rejected untrusted pipe server for %s", pipeName);
+        return ScopedHandle{};
+    }
+
+    return pipe;
+}
+
+FsiQueryStatus QueryFolderSizeOverPipe(PCWSTR pipeName,
+                                       PCWSTR folderPath,
+                                       uint64_t* sizeOut) {
+    *sizeOut = 0;
+
+    std::string sendBuffer;
+    if (!EncodeGetFolderSizeRequest(folderPath, &sendBuffer)) {
+        return FsiQueryStatus::InvalidPath;
+    }
+
+    ScopedHandle pipe = OpenVerifiedPipe(pipeName);
+    if (!pipe.IsValid()) {
         return FsiQueryStatus::DaemonUnavailable;
     }
 
-   private:
-    enum class ExchangeOutcome {
-        Ok,
-        NotFound,
-        Indexing,
-        ProtocolError,
-        IoError,
-    };
-
-    void Register() {
-        SrwLockExclusiveGuard registryGuard(&s_clientsLock);
-        if (m_registered) {
-            return;
-        }
-        m_prev = nullptr;
-        m_next = s_clientsHead;
-        if (s_clientsHead) {
-            s_clientsHead->m_prev = this;
-        }
-        s_clientsHead = this;
-        m_registered = true;
+    ScopedHandle ioEvent(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!ioEvent.IsValid()) {
+        return FsiQueryStatus::DaemonUnavailable;
     }
 
-    void Unregister() {
-        SrwLockExclusiveGuard registryGuard(&s_clientsLock);
-        if (!m_registered) {
-            return;
-        }
-        if (m_prev) {
-            m_prev->m_next = m_next;
-        } else {
-            s_clientsHead = m_next;
-        }
-        if (m_next) {
-            m_next->m_prev = m_prev;
-        }
-        m_prev = nullptr;
-        m_next = nullptr;
-        m_registered = false;
+    if (!WriteAllOverlapped(pipe.Get(), ioEvent.Get(), sendBuffer.data(),
+                            sendBuffer.size(), kFsiPipeTimeoutMs)) {
+        return FsiQueryStatus::DaemonUnavailable;
     }
 
-    void CloseLocked() {
-        if (m_pipe != INVALID_HANDLE_VALUE) {
-            CloseHandle(m_pipe);
-            m_pipe = INVALID_HANDLE_VALUE;
-        }
+    FsiFrameHeader respHeader{};
+    if (!ReadExactOverlapped(pipe.Get(), ioEvent.Get(), &respHeader,
+                             sizeof(respHeader), kFsiPipeTimeoutMs)) {
+        return FsiQueryStatus::DaemonUnavailable;
     }
 
-    bool EncodeGetFolderSizeRequest(PCWSTR folderPath) {
-        if (!folderPath || *folderPath == L'\0') {
-            return false;
+    if (respHeader.code == kFsiStatusOk) {
+        if (respHeader.size != sizeof(uint64_t)) {
+            return FsiQueryStatus::ProtocolError;
         }
 
-        size_t wideLen = wcslen(folderPath);
-        if (wideLen > static_cast<size_t>(INT_MAX)) {
-            return false;
+        uint64_t value = 0;
+        if (!ReadExactOverlapped(pipe.Get(), ioEvent.Get(), &value,
+                                 sizeof(value), kFsiPipeTimeoutMs)) {
+            return FsiQueryStatus::DaemonUnavailable;
         }
 
-        int utf8Len = WideCharToMultiByte(
-            CP_UTF8, 0, folderPath, static_cast<int>(wideLen), nullptr, 0,
-            nullptr, nullptr);
-        if (utf8Len <= 0) {
-            return false;
-        }
-
-        m_sendBuffer.resize(sizeof(FsiFrameHeader) +
-                            static_cast<size_t>(utf8Len));
-
-        FsiFrameHeader header{
-            kFsiCmdGetFolderSize,
-            static_cast<uint32_t>(utf8Len),
-        };
-        memcpy(m_sendBuffer.data(), &header, sizeof(header));
-
-        int written = WideCharToMultiByte(
-            CP_UTF8, 0, folderPath, static_cast<int>(wideLen),
-            m_sendBuffer.data() + sizeof(FsiFrameHeader), utf8Len, nullptr,
-            nullptr);
-        if (written != utf8Len) {
-            m_sendBuffer.clear();
-            return false;
-        }
-
-        return true;
+        *sizeOut = value;
+        return FsiQueryStatus::Ok;
     }
 
-    bool ConnectLocked(PCWSTR pipeName, uint64_t settingsGeneration) {
-        CloseLocked();
-
-        if (!pipeName || *pipeName == L'\0') {
-            return false;
-        }
-
-        constexpr DWORD kPipeAccess = FILE_READ_DATA | FILE_WRITE_DATA;
-        constexpr DWORD kPipeFlags =
-            SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
-
-        HANDLE pipe = CreateFileW(pipeName, kPipeAccess, 0, nullptr,
-                                  OPEN_EXISTING, kPipeFlags, nullptr);
-        if (pipe == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY) {
-            if (WaitNamedPipeW(pipeName, NMPWAIT_USE_DEFAULT_WAIT)) {
-                pipe = CreateFileW(pipeName, kPipeAccess, 0, nullptr,
-                                   OPEN_EXISTING, kPipeFlags, nullptr);
-            }
-        }
-
-        if (pipe == INVALID_HANDLE_VALUE) {
-            return false;
-        }
-
-        m_pipe = pipe;
-        m_settingsGeneration = settingsGeneration;
-        return true;
+    if (respHeader.size != 0) {
+        return FsiQueryStatus::ProtocolError;
     }
 
-    bool WriteAllLocked(const void* data, size_t size) {
-        const auto* ptr = static_cast<const uint8_t*>(data);
-        size_t remaining = size;
-        while (remaining > 0) {
-            DWORD chunk = remaining > 0x7FFFFFFFu
-                              ? 0x7FFFFFFFu
-                              : static_cast<DWORD>(remaining);
-            DWORD written = 0;
-            if (!WriteFile(m_pipe, ptr, chunk, &written, nullptr) ||
-                written == 0) {
-                return false;
-            }
-            ptr += written;
-            remaining -= written;
-        }
-        return true;
+    if (respHeader.code == kFsiStatusNotFound) {
+        return FsiQueryStatus::NotFound;
     }
 
-    bool ReadExactLocked(void* data, size_t size) {
-        auto* ptr = static_cast<uint8_t*>(data);
-        size_t remaining = size;
-        while (remaining > 0) {
-            DWORD chunk = remaining > 0x7FFFFFFFu
-                              ? 0x7FFFFFFFu
-                              : static_cast<DWORD>(remaining);
-            DWORD bytesRead = 0;
-            if (!ReadFile(m_pipe, ptr, chunk, &bytesRead, nullptr)) {
-                if (GetLastError() == ERROR_MORE_DATA && bytesRead > 0) {
-                    ptr += bytesRead;
-                    remaining -= bytesRead;
-                    continue;
-                }
-                return false;
-            }
-            if (bytesRead == 0) {
-                return false;
-            }
-            ptr += bytesRead;
-            remaining -= bytesRead;
-        }
-        return true;
+    if (respHeader.code == kFsiStatusIndexing) {
+        return FsiQueryStatus::Indexing;
     }
 
-    bool SkipBytesLocked(uint32_t count) {
-        uint8_t discard[4096];
-        uint32_t remaining = count;
-        while (remaining > 0) {
-            size_t chunk =
-                remaining < sizeof(discard) ? remaining : sizeof(discard);
-            if (!ReadExactLocked(discard, chunk)) {
-                return false;
-            }
-            remaining -= static_cast<uint32_t>(chunk);
-        }
-        return true;
-    }
-
-    ExchangeOutcome ExchangeOnceLocked(uint64_t* sizeOut) {
-        if (!WriteAllLocked(m_sendBuffer.data(), m_sendBuffer.size())) {
-            return ExchangeOutcome::IoError;
-        }
-
-        FsiFrameHeader respHeader{};
-        if (!ReadExactLocked(&respHeader, sizeof(respHeader))) {
-            return ExchangeOutcome::IoError;
-        }
-
-        if (respHeader.code == kFsiStatusOk) {
-            if (respHeader.size == sizeof(uint64_t)) {
-                uint64_t value = 0;
-                if (!ReadExactLocked(&value, sizeof(value))) {
-                    return ExchangeOutcome::IoError;
-                }
-                *sizeOut = value;
-                return ExchangeOutcome::Ok;
-            }
-
-            if (!SkipBytesLocked(respHeader.size)) {
-                return ExchangeOutcome::IoError;
-            }
-            return ExchangeOutcome::ProtocolError;
-        }
-
-        if (respHeader.size > 0 && !SkipBytesLocked(respHeader.size)) {
-            return ExchangeOutcome::IoError;
-        }
-
-        if (respHeader.code == kFsiStatusNotFound) {
-            return ExchangeOutcome::NotFound;
-        }
-
-        if (respHeader.code == kFsiStatusIndexing) {
-            return ExchangeOutcome::Indexing;
-        }
-
-        return ExchangeOutcome::ProtocolError;
-    }
-
-    inline static SRWLOCK s_clientsLock = SRWLOCK_INIT;
-    inline static FsiPipeClient* s_clientsHead = nullptr;
-
-    SRWLOCK m_lock = SRWLOCK_INIT;
-    FsiPipeClient* m_prev = nullptr;
-    FsiPipeClient* m_next = nullptr;
-    bool m_registered = false;
-    HANDLE m_pipe = INVALID_HANDLE_VALUE;
-    uint64_t m_settingsGeneration = 0;
-    std::string m_sendBuffer;
-};
-
-thread_local FsiPipeClient g_fsiPipeClient;
+    return FsiQueryStatus::ProtocolError;
+}
 
 FsiQueryStatus FsiGetFolderSize(PCWSTR folderPath, uint64_t* size) {
     *size = 0;
 
-    uint64_t generation = g_settingsGeneration.load(std::memory_order_relaxed);
-    FsiQueryStatus status = g_fsiPipeClient.GetFolderSize(
-        g_settings.pipeName.c_str(), generation, folderPath, size);
+    FsiQueryStatus status = QueryFolderSizeOverPipe(
+        g_settings.pipeName.c_str(), folderPath, size);
     if (status != FsiQueryStatus::Ok) {
         return status;
     }
@@ -2178,41 +2178,43 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpReserved) {
 }
 
 void LoadSettings() {
-    PCWSTR calculateFolderSizes = Wh_GetStringSetting(L"calculateFolderSizes");
+    auto calculateFolderSizes =
+        WindhawkUtils::StringSetting::make(L"calculateFolderSizes");
     g_settings.calculateFolderSizes = CalculateFolderSizes::fsi;
-    if (wcscmp(calculateFolderSizes, L"disabled") == 0) {
+    if (wcscmp(calculateFolderSizes.get(), L"disabled") == 0) {
         g_settings.calculateFolderSizes = CalculateFolderSizes::disabled;
-    } else if (wcscmp(calculateFolderSizes, L"withShiftKey") == 0) {
+    } else if (wcscmp(calculateFolderSizes.get(), L"withShiftKey") == 0) {
         g_settings.calculateFolderSizes = CalculateFolderSizes::withShiftKey;
-    } else if (wcscmp(calculateFolderSizes, L"always") == 0) {
+    } else if (wcscmp(calculateFolderSizes.get(), L"always") == 0) {
         g_settings.calculateFolderSizes = CalculateFolderSizes::always;
-    } else if (wcscmp(calculateFolderSizes, L"fsi") == 0) {
+    } else if (wcscmp(calculateFolderSizes.get(), L"fsi") == 0) {
         g_settings.calculateFolderSizes = CalculateFolderSizes::fsi;
     }
-    Wh_FreeStringSetting(calculateFolderSizes);
 
-    PCWSTR pipeName = Wh_GetStringSetting(L"pipeName");
-    if (pipeName && *pipeName != L'\0') {
-        g_settings.pipeName = pipeName;
+    auto pipeName = WindhawkUtils::StringSetting::make(L"pipeName");
+    if (IsValidLocalPipeName(pipeName.get())) {
+        g_settings.pipeName = pipeName.get();
     } else {
+        if (*pipeName.get() != L'\0') {
+            Wh_Log(L"Ignoring invalid pipeName setting (must start with "
+                   L"\\\\.\\pipe\\): %s",
+                   pipeName.get());
+        }
         g_settings.pipeName = kDefaultFsiPipeName;
     }
-    Wh_FreeStringSetting(pipeName);
 
     g_settings.sortSizesMixFolders = Wh_GetIntSetting(L"sortSizesMixFolders");
 
-    PCWSTR fileSizeUnits = Wh_GetStringSetting(L"disableKbOnlySizes");
+    auto fileSizeUnits =
+        WindhawkUtils::StringSetting::make(L"disableKbOnlySizes");
     g_settings.fileSizeUnits = FileSizeUnits::windowsDefault;
-    if (wcscmp(fileSizeUnits, L"1") == 0) {
+    if (wcscmp(fileSizeUnits.get(), L"1") == 0) {
         g_settings.fileSizeUnits = FileSizeUnits::mbGbForLargeFiles;
-    } else if (wcscmp(fileSizeUnits, L"alwaysKb") == 0) {
+    } else if (wcscmp(fileSizeUnits.get(), L"alwaysKb") == 0) {
         g_settings.fileSizeUnits = FileSizeUnits::alwaysKb;
     }
-    Wh_FreeStringSetting(fileSizeUnits);
 
     g_settings.useIecTerms = Wh_GetIntSetting(L"useIecTerms");
-
-    g_settingsGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 
 BOOL Wh_ModInit() {
@@ -2220,13 +2222,21 @@ BOOL Wh_ModInit() {
 
     ProcessShutdownMessageBoxFix::LogErrorIfAny();
 
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent) {
+        Wh_Log(L"Failed creating stop event");
+        return FALSE;
+    }
+
     LoadSettings();
 
     if (g_settings.calculateFolderSizes != CalculateFolderSizes::disabled ||
         g_settings.fileSizeUnits == FileSizeUnits::alwaysKb) {
         if (!HookWindowsStorageSymbols()) {
             Wh_Log(L"Failed hooking Windows Storage symbols");
-            return false;
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
+            return FALSE;
         }
     }
 
@@ -2258,6 +2268,8 @@ BOOL Wh_ModInit() {
         HMODULE propsysModule = GetModuleHandle(L"propsys.dll");
         if (!propsysModule) {
             Wh_Log(L"Failed getting propsys.dll");
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
             return FALSE;
         }
 
@@ -2302,14 +2314,29 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+void Wh_ModBeforeUninit() {
+    Wh_Log(L">");
+
+    if (g_stopEvent) {
+        SetEvent(g_stopEvent);
+    }
+}
+
 void Wh_ModUninit() {
     Wh_Log(L">");
+
+    if (g_stopEvent) {
+        SetEvent(g_stopEvent);
+    }
 
     while (g_hookRefCount > 0) {
         Sleep(200);
     }
 
-    FsiPipeClient::CloseAll();
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* bReload) {
