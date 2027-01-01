@@ -53,8 +53,7 @@ animation time** to 0 to turn the animation off.
 */
 // ==/WindhawkModReadme==
 
-
- // ==WindhawkModSettings==
+// ==WindhawkModSettings==
 /*
 - dockWidth: 78
   $name: Dock width
