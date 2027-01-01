@@ -1,3 +1,32 @@
+## 2.0.2 ([Jan 1, 2027](https://github.com/ramensoftware/windhawk-mods/blob/4ae4d0ca80f68a8eeb3c7c6ba322fc07ebc69d5b/mods/cursor-scheme-extension.wh.cpp))
+
+### VCL support
+
+* VCL controls in apps like Total Commander and FL Studio now use your scheme for links, dividers, autoscroll and dragging.
+
+### Pointer replacements
+
+* Arrows, help pointers, pens, crosshairs and text cursors now match your scheme, including vertical and slanted variants.
+* Paired arrows point inward to hide page margins and outward to show them. Enable **Special pointers** for plain move and resize arrows.
+* More controls use scheme pointers for links, blocked drops, moving, resizing, autoscroll and margin, cell, row, column and table selection.
+
+### New action indicators
+
+* Three bars mark context menus and a disc indicates optical media access. The pointing hand can show a question mark or prohibition sign.
+* Curved and double arrows indicate rotation. A brush marks Format Painter. An anchor appears when reattaching objects to paragraphs in Word.
+* In Excel, one diamond represents a sheet and two represent a group. A plus means copy.
+
+### Other changes
+
+* Move, copy and link indicators support more apps and animated cursors. Unspecified drags show the move arrow. Backgrounds are circular or off.
+* Source switches apply per component. Exclusions now cover replacements and transparency even when another process supplies the pointer.
+
+### Performance
+
+* The mod recognizes VCL cursor families, reuses matches and limits cached pixels and animation frames per process.
+
+**After updating**, some regrouped switches may reset. Check **Input and selection**, **Move and resize** and **Autoscroll** under **Pointer types**. **Text select** replaces **Vertical text input**. To restore a circle, enable **Action indicators → Parameters → Background**.
+
 ## 1.6.6 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c2bed3fe07b1dd5beded6da741c1074fcc05ddb9/mods/cursor-scheme-extension.wh.cpp))
 
 * Added separate indicators for moving, copying and creating links. Each can be turned off independently.

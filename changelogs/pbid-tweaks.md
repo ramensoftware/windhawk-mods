@@ -1,3 +1,14 @@
+## 1.10.3 ([Jan 1, 2027](https://github.com/ramensoftware/windhawk-mods/blob/25fde607400c2f063f9dfde0f915aedd1ede3196/mods/pbid-tweaks.wh.cpp))
+
+* Settings, Stencil blocks, templates, viewer choices and PC notes are saved in the mod's own storage folder instead of Power BI's browser storage. A repair or reset of Power BI's browser profile keeps them, and large Stencil work no longer hits the browser's storage limit. The first start moves what the older version saved. Each old copy is deleted only after the new file has been written and read back.
+* Several Power BI windows pick up each other's changes within a few seconds.
+* Export my data, at the bottom of the help panel, saves everything as one JSON file, in a place you pick in a Windows Save dialog. Uninstalling the mod removes its storage folder, so export first.
+* A closed Power BI window or dialog no longer keeps a timer of the mod's running.
+* Turning the mod off while a Power BI window or dialog is closing no longer risks a crash.
+* The README lists every key the mod can leave in Power BI's browser storage.
+* An export saved after a long wait in the Save dialog still says "Saved", and an export Windows could not put in place names the file that holds it.
+* Theme check and Header check compare each visual with the style preset it uses (its own choice, else its type's default preset, else Base). The card names where each theme value came from and which preset it compared with.
+
 ## 1.9.2 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0576c18899e5af721cdd44c06a24bd94d3d65955/mods/pbid-tweaks.wh.cpp))
 
 * The readme shows the skins and the tools as they look in the current build: the Analytic Endeavors group on the View ribbon, Bookmarks' page cards and Stencil's scrim bar.

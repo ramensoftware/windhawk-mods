@@ -927,7 +927,7 @@
         "rating": 9,
         "ratingBreakdown": [2, 0, 4, 10, 73],
         "ratingUsers": 89,
-        "reviews": 5,
+        "reviews": 6,
         "trendingSorting": 22.715195784435593,
         "updated": 1798495350000,
         "users": 1115
@@ -4911,7 +4911,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 1.3006155709482647,
-        "updated": 1797289364000,
+        "updated": 1798844707000,
         "users": 156
       },
       "metadata": {
@@ -4921,7 +4921,8 @@
         ],
         "author": "CTravkin",
         "compilerOptions": "-lgdi32 -ladvapi32",
-        "description": "Extends the Windows cursor scheme with missing pointers, action indicators and transparency settings",
+        "description": "Extends the Windows cursor scheme to more system and app pointers, adds action indicators and lets you adjust smoothing and transparency",
+        "donateUrl": "https://hipolink.net/ctravkin",
         "github": "https://github.com/CTravkin",
         "homepage": "https://ctravkin.ru",
         "include": [
@@ -4929,7 +4930,7 @@
         ],
         "license": "MIT",
         "name": "Cursor Scheme Extension",
-        "version": "1.6.6"
+        "version": "2.0.2"
       }
     },
     "cursor-scheme-preservation": {
@@ -10765,7 +10766,7 @@
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0,
         "updated": 1798761652000,
         "users": 0
@@ -14003,7 +14004,7 @@
         "ratingUsers": 57,
         "reviews": 1,
         "trendingSorting": 2.245098687163173,
-        "updated": 1794960085000,
+        "updated": 1798844701000,
         "users": 1510
       },
       "metadata": {
@@ -14016,7 +14017,7 @@
         ],
         "license": "MIT",
         "name": "MMC Dark Mode",
-        "version": "1.1.1"
+        "version": "1.2"
       }
     },
     "mobile-open-animation": {
@@ -16705,7 +16706,7 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797800557000,
+        "updated": 1798844690000,
         "users": 19
       },
       "metadata": {
@@ -16721,7 +16722,7 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins & Tools for Power BI",
-        "version": "1.9.2"
+        "version": "1.10.3"
       }
     },
     "peek-desktop": {
@@ -29761,7 +29762,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797512717000,
+        "updated": 1798844696000,
         "users": 193
       },
       "metadata": {
@@ -29769,15 +29770,15 @@
           "x86-64"
         ],
         "author": "Hoffelhas",
-        "compilerOptions": "-lruntimeobject",
-        "description": "Adds an extra native Windows 11 Snap Layout with four equal vertical columns",
+        "compilerOptions": "-lruntimeobject -lgdi32 -ldwmapi -ladvapi32 -lole32 -loleaut32 -luxtheme -lcomctl32",
+        "description": "Native Custom Snap Layouts with a built-in layout editor",
         "github": "https://github.com/Hoffelhas",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
-        "name": "Windows 11 Native Four Column Snap Layout",
-        "version": "1.2"
+        "name": "Windows 11 Native Custom Snap Layouts",
+        "version": "2.0.0"
       }
     },
     "windows-11-notification-center-styler": {
@@ -29875,7 +29876,7 @@
         "rating": 9,
         "ratingBreakdown": [389, 265, 361, 910, 10445],
         "ratingUsers": 12370,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": -2.0252615935576053,
         "updated": 1793491618000,
         "users": 1063867

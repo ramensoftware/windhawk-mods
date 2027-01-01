@@ -2,12 +2,103 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2027-01-01T13:05:07.000Z</updated>
+    <updated>2027-01-01T23:05:07.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Extension 2.0.2]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-extension#4ae4d0ca80f68a8eeb3c7c6ba322fc07ebc69d5b</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
+        <updated>2027-01-01T23:05:07.000Z</updated>
+        <content type="html"><![CDATA[<h3>VCL support</h3>
+<ul>
+<li>VCL controls in apps like Total Commander and FL Studio now use your scheme for links, dividers, autoscroll and dragging.</li>
+</ul>
+<h3>Pointer replacements</h3>
+<ul>
+<li>Arrows, help pointers, pens, crosshairs and text cursors now match your scheme, including vertical and slanted variants.</li>
+<li>Paired arrows point inward to hide page margins and outward to show them. Enable <strong>Special pointers</strong> for plain move and resize arrows.</li>
+<li>More controls use scheme pointers for links, blocked drops, moving, resizing, autoscroll and margin, cell, row, column and table selection.</li>
+</ul>
+<h3>New action indicators</h3>
+<ul>
+<li>Three bars mark context menus and a disc indicates optical media access. The pointing hand can show a question mark or prohibition sign.</li>
+<li>Curved and double arrows indicate rotation. A brush marks Format Painter. An anchor appears when reattaching objects to paragraphs in Word.</li>
+<li>In Excel, one diamond represents a sheet and two represent a group. A plus means copy.</li>
+</ul>
+<h3>Other changes</h3>
+<ul>
+<li>Move, copy and link indicators support more apps and animated cursors. Unspecified drags show the move arrow. Backgrounds are circular or off.</li>
+<li>Source switches apply per component. Exclusions now cover replacements and transparency even when another process supplies the pointer.</li>
+</ul>
+<h3>Performance</h3>
+<ul>
+<li>The mod recognizes VCL cursor families, reuses matches and limits cached pixels and animation frames per process.</li>
+</ul>
+<p><strong>After updating</strong>, some regrouped switches may reset. Check <strong>Input and selection</strong>, <strong>Move and resize</strong> and <strong>Autoscroll</strong> under <strong>Pointer types</strong>. <strong>Text select</strong> replaces <strong>Vertical text input</strong>. To restore a circle, enable <strong>Action indicators → Parameters → Background</strong>.</p>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[MMC Dark Mode 1.2]]></title>
+        <id>https://windhawk.net/mods/mmc-dark-mode#048749e184ea27beee5c471348f26bfaba93fbb3</id>
+        <link href="https://windhawk.net/mods/mmc-dark-mode"/>
+        <updated>2027-01-01T23:05:01.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a configurable background colour setting with a default of <code>#202020</code>.</li>
+<li>Added hexadecimal RGB parsing with safe fallback for invalid values.</li>
+<li>Applied background colour changes to existing MMC windows without requiring a restart.</li>
+</ul>
+]]></content>
+        <author>
+            <name>metanoid18</name>
+            <uri>https://github.com/Metanoid18</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows 11 Native Custom Snap Layouts 2.0.0]]></title>
+        <id>https://windhawk.net/mods/windows-11-native-four-column-snap-layout#8f3c1fae47b086297c8e00c97f2ae0859442ee7b</id>
+        <link href="https://windhawk.net/mods/windows-11-native-four-column-snap-layout"/>
+        <updated>2027-01-01T23:04:56.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Rebuilt as Windows 11 Native Custom Snap Layouts: any rectangular layout, up to twenty-four at once, with a built-in editor.</li>
+<li>The four-column layout is one of the nine layouts enabled by default, next to Windows' own six.</li>
+<li>Works in Win+Z, the maximize-button hover and the Snap Bar, with Snap Assist and Snap Groups.</li>
+<li>Requires the November 2026 Windows update or later.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Hoffelhas</name>
+            <uri>https://github.com/Hoffelhas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.10.3]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#25fde607400c2f063f9dfde0f915aedd1ede3196</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2027-01-01T23:04:50.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Settings, Stencil blocks, templates, viewer choices and PC notes are saved in the mod's own storage folder instead of Power BI's browser storage. A repair or reset of Power BI's browser profile keeps them, and large Stencil work no longer hits the browser's storage limit. The first start moves what the older version saved. Each old copy is deleted only after the new file has been written and read back.</li>
+<li>Several Power BI windows pick up each other's changes within a few seconds.</li>
+<li>Export my data, at the bottom of the help panel, saves everything as one JSON file, in a place you pick in a Windows Save dialog. Uninstalling the mod removes its storage folder, so export first.</li>
+<li>A closed Power BI window or dialog no longer keeps a timer of the mod's running.</li>
+<li>Turning the mod off while a Power BI window or dialog is closing no longer risks a crash.</li>
+<li>The README lists every key the mod can leave in Power BI's browser storage.</li>
+<li>An export saved after a long wait in the Save dialog still says &quot;Saved&quot;, and an export Windows could not put in place names the file that holds it.</li>
+<li>Theme check and Header check compare each visual with the style preset it uses (its own choice, else its type's default preset, else Base). The card names where each theme value came from and which preset it compared with.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Start Menu with Live Tiles (Metrology) 1.0.12]]></title>
         <id>https://windhawk.net/mods/metrology-start-menu#ec640bbceff3a51ef0b8d6408569b98e4fa24938</id>
@@ -638,80 +729,6 @@ Windows' own.</li>
         <author>
             <name>Momo</name>
             <uri>https://github.com/FreshP-0325</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.4]]></title>
-        <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#d7a4401caf7c69e11a918123c65c01697e8b7376</id>
-        <link href="https://windhawk.net/mods/smart-process-priority-ram-optimizer"/>
-        <updated>2026-12-31T21:00:45.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Verify each active app's identity before boosting its priority so a newly launched program cannot be boosted by mistake</li>
-<li>Prevent audio monitoring glitches and missed audio cleanup when sound-playing apps start or exit</li>
-<li>Prevent resource leaks during background memory cleanup and make mod shutdown more reliable</li>
-<li>General bug fixes and stability improvements</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Edge No Bleed 1.1]]></title>
-        <id>https://windhawk.net/mods/edge-no-bleed#af171290583d18d52109e202493b9e2958e15dc3</id>
-        <link href="https://windhawk.net/mods/edge-no-bleed"/>
-        <updated>2026-12-31T21:00:40.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added safety guards to skip non-resizable and DPI-unaware fixed-canvas windows during edge clamping</li>
-<li>Added optional &quot;Seal Bottom Client Inset&quot; setting to place a click-through, edge-matched cover strip over the 1-4px bottom client inset under maximized windows (hiding automatically on a dedicated low-level mouse hook thread when the cursor approaches the bottom edge)</li>
-<li>Added repository homepage link, manual DWM/PSR2/transparency troubleshooting steps for hardware overlay seams, and comparison notes with Explorer taskbar auto-hide mods</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Split: Running Left, Pinned Right 0.3.24]]></title>
-        <id>https://windhawk.net/mods/taskbar-split#4d65c79d054ccf9a75b6945e80c9278d3d01f8e2</id>
-        <link href="https://windhawk.net/mods/taskbar-split"/>
-        <updated>2026-12-31T21:00:34.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add an optional Running apps on the right setting to swap sections while preserving pinned icon scaling and section order. Thanks to magi44ken.</li>
-<li>Prevent long app lists from corrupting the saved section order in portable Windhawk.</li>
-<li>Log taskbar detection changes for troubleshooting.</li>
-<li>Restore the split layout on Windows 11 build 26300 and keep pinned icons clear of the system tray. Thanks to mgamerszone.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Arkadiusz</name>
-            <uri>https://github.com/artllex</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mouse Trail 3.5.7]]></title>
-        <id>https://windhawk.net/mods/mouse-trail#7a957fe83270d0c0ee2a81453356780c95c8562c</id>
-        <link href="https://windhawk.net/mods/mouse-trail"/>
-        <updated>2026-12-31T18:04:28.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Change: Migrated configuration settings to Windhawk 2.0 (breaking): all 185 settings are reorganized into collapsible nested groups (12 top-level groups, 33 sub-groups) with new hierarchical keys, 2.0 sliders, color picker, conditional visibility and hotkey controls. Saved values under the old keys are reset to defaults (Hotkeys and Debug keep their keys).</li>
-<li>Add: Hotkey toggle for click effects (ripple + starburst), recorded with the Windhawk 2.0 hotkey control; legacy key names and modifier combo remain supported.</li>
-<li>Add: Refresh-rate independent physics using a fixed 60 Hz timestep split into substeps, so particle speed, damping, rotation and spring behavior match at 30/60/144/240 Hz.</li>
-<li>Change: Particle collisions are fixed and use a uniform grid from 150 particles upward, and the Coulomb force uses its own coarse grid instead of O(n²).</li>
-<li>Change: Idle efficiency improvements: fully idle frames skip rendering (including Desktop Only), idle wait backs off up to 50 ms (16 ms while click effects are active), the background color sampler wakes less often, and the swap-chain render target view is cached.</li>
-<li>Change: Cursor Extract / Cursor Mix now apply capture exclusion (WDA_EXCLUDEFROMCAPTURE) on startup as well as on settings changes; the color mode description notes that the trail is excluded from screenshots and recordings.</li>
-<li>Fix: Click effects could remain visible after the mouse stopped (native render path never marked the frame dirty, plus idle fast-path cases for click effects, vortex fade-out and overlay hiding).</li>
-<li>Fix: Holding a hotkey down toggled the action repeatedly; each press now toggles once until release. Hotkey badge values like <code>ctrl+8</code> / <code>ctrl+9</code> now map to virtual-key codes, and bare multi-digit badges ignore the legacy modifier.</li>
-<li>Fix: Bloom downsample viewport, unsigned time underflow in ripples/sparks, music smoothing double normalization, HDR and FFT hot-reload, particle interpolation midpoint, Alt+Shift hotkey fallback, and music capture thread races/shutdown safety. User-provided time/date tag formats are sanitized before reaching <code>wcsftime</code>.</li>
-<li>Fix: Music capture start/stop and COM ownership now happen on the render thread; shutdown no longer calls <code>TerminateThread</code> on the render thread, and overlay shutdown posts <code>WM_QUIT</code> to the thread instead of the window.</li>
-<li>Change: String settings are read through <code>WindhawkUtils::StringSetting</code>, and the tool-mod launcher matches the wiki snippet (designated <code>STARTUPINFO</code> initializer).</li>
-</ul>
-]]></content>
-        <author>
-            <name>MCheng404</name>
-            <uri>https://github.com/MCheng404</uri>
         </author>
     </entry>
 </feed>

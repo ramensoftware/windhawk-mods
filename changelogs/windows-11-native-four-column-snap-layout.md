@@ -1,3 +1,10 @@
+## 2.0.0 ([Jan 1, 2027](https://github.com/ramensoftware/windhawk-mods/blob/8f3c1fae47b086297c8e00c97f2ae0859442ee7b/mods/windows-11-native-four-column-snap-layout.wh.cpp))
+
+* Rebuilt as Windows 11 Native Custom Snap Layouts: any rectangular layout, up to twenty-four at once, with a built-in editor.
+* The four-column layout is one of the nine layouts enabled by default, next to Windows' own six.
+* Works in Win+Z, the maximize-button hover and the Snap Bar, with Snap Assist and Snap Groups.
+* Requires the November 2026 Windows update or later.
+
 ## 1.2 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8bd886907fdbe8ed117f4e2831110d49f1542361/mods/windows-11-native-four-column-snap-layout.wh.cpp))
 
 - Fixed keyboard selection of the tenth Snap Layout item by remapping the shortcut from 10 to 0.
