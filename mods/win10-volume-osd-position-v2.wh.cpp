@@ -2,7 +2,7 @@
 // @id              win10-volume-osd-position-v2
 // @name            Windows 10 Volume OSD Position
 // @description     Customize the position and target monitor of the native Windows 10 volume and media OSD.
-// @version         0.3
+// @version         0.4
 // @author          Jerry
 // @github          https://github.com/Jerry0SS
 // @license         MIT
@@ -223,19 +223,21 @@ void RememberOsdWindow(
         g_hasOriginalPosition = false;
     }
 
-    if (!g_hasOriginalPosition) {
-        if (hasRequestedPosition) {
-            g_originalPosition.x = requestedX;
-            g_originalPosition.y = requestedY;
-            g_hasOriginalPosition = true;
-        } else {
-            RECT rect = {};
+    // Update the original position whenever Windows
+    // explicitly requests a new location.
+    if (hasRequestedPosition) {
+        g_originalPosition.x = requestedX;
+        g_originalPosition.y = requestedY;
+        g_hasOriginalPosition = true;
+    }
+    // Otherwise, capture the current position only once.
+    else if (!g_hasOriginalPosition) {
+        RECT rect = {};
 
-            if (GetWindowRect(hwnd, &rect)) {
-                g_originalPosition.x = rect.left;
-                g_originalPosition.y = rect.top;
-                g_hasOriginalPosition = true;
-            }
+        if (GetWindowRect(hwnd, &rect)) {
+            g_originalPosition.x = rect.left;
+            g_originalPosition.y = rect.top;
+            g_hasOriginalPosition = true;
         }
     }
 
