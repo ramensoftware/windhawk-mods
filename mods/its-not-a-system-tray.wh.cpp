@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              its-not-a-system-tray
-// @name            It's not  a System Tray
+// @name            It's not a System Tray
 // @description     Open a grid of Windows 11 tray apps with large icons, labels and a button beside Start.
-// @version         0.8.2
+// @version         0.8.3
 // @author          HairyOnion
 // @github          https://github.com/HairyOnion
 // @include         windhawk.exe
@@ -15,9 +15,13 @@
 /*
 # It's not a System Tray
 
-Press **Ctrl + Win** to open a large, labelled grid of hidden and pinned tray apps at the bottom centre of your primary display. Hold Ctrl, tap the Windows key and release both. **Ctrl + Alt + T** also works by default.
+Press **Ctrl + Win** to open a large, labelled grid of hidden and pinned tray apps at the bottom centre of your primary display. Hold Ctrl, tap the Windows key and release both. You can enable **Ctrl + Alt + T** as an extra shortcut in Settings.
 
 ![A grid of 21 tray apps with large icons and names](https://raw.githubusercontent.com/HairyOnion/its-not-a-system-tray/main/screenshots/tray-grid.png)
+
+## How this differs from similar mods
+
+[Tray hover expand](https://windhawk.net/mods/tray-hover-expand) and [System Tray Overflow Hotkey](https://windhawk.net/mods/tray-overflow-hotkey) open the Windows overflow popup. [Tray Overflow List](https://windhawk.net/mods/tray-overflow-list) changes its layout. This mod opens a separate grid that combines pinned and hidden apps, with larger icons and optional labels.
 
 ## Using the grid
 
@@ -40,6 +44,8 @@ Off by default. Enable **Show system controls below the apps** to mirror visible
 ## Things to know
 
 - Windows 11 only. The grid reads the primary taskbar and caches icons in memory.
+- Ctrl + Win uses a dedicated keyboard listener. It tracks modifier state locally and passes input through. A standard custom shortcut uses Windows hotkey registration instead.
+- With the grid closed, only the optional launcher checks the Start button position periodically.
 - The Windows tray popup can appear briefly during a scan or when activating a hidden icon. If an app doesn't respond, turn off **Try hidden icons without opening the Windows tray**.
 - Some apps position their own menus. To see original tray badges, turn off **Prefer high resolution application icons** and refresh.
 
@@ -83,7 +89,7 @@ Adapted in part from [Tray hover expand](https://windhawk.net/mods/tray-hover-ex
   $description: "Optional full local path to a square PNG or ICO. Leave blank for the nine-dot icon."
 - shortcut: "Ctrl+Win"
   $name: Keyboard shortcut
-  $description: "Examples include Ctrl+Win, Ctrl+Shift+T, Alt+Space and F8. Use a letter, digit, Space, Enter or F1 to F24 except F12. If unavailable, Ctrl+Win is used."
+  $description: "Use Ctrl+Win or an unused shortcut such as Ctrl+Alt+F9. Global shortcuts can conflict with other apps. If unavailable, Ctrl+Win is used."
 - largeIconSize: 72
   $name: Icon size (40 to 112 pixels before display scaling)
 - preferAppIcons: true
@@ -94,8 +100,9 @@ Adapted in part from [Tray hover expand](https://windhawk.net/mods/tray-hover-ex
   $description: "Uses the first line of each tray button's accessible name."
 - columns: 5
   $name: Columns (3 to 8)
-- fallback: true
+- fallback: false
   $name: Also allow Ctrl+Alt+T when using Ctrl+Win
+  $description: "Off by default to avoid conflicts with other apps and keyboards that use AltGr+T."
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -117,87 +124,69 @@ Adapted in part from [Tray hover expand](https://windhawk.net/mods/tray-hover-ex
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#define NOMINMAX
 #include <dwmapi.h>
-#include <algorithm>
-
+#include <gdiplus.h>
+#include <objidl.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <tlhelp32.h>
 #include <uiautomation.h>
-#include <windows.h>
+#include <windhawk_utils.h>
+#include <wrl/client.h>
+#include <algorithm>
 #include <atomic>
+#include <cwctype>
 #include <string>
 #include <string_view>
 #include <vector>
 
-struct Settings {
-    bool autoClose = true;
-    int pollInterval = 50;
-    int hoverDelay = 0;
-    int grace = 200;
-    int pad = 4;
-    bool hideTooltip = false;
-    bool suppressInFullscreen = true;
-    bool positionalFallback = false;
-    std::wstring flyoutClass = L"TopLevelWindowForOverflowXamlIsland";
-    std::wstring tooltipClass = L"Xaml_WindowedPopupClass";
-    std::wstring trayIconAutomationId = L"SystemTrayIcon";
-    std::wstring chevronClass = L"SystemTray.NormalButton";
-    // Fragments of the chevron's name ("Show hidden icons") as Windows spells
-    // it in the most common display languages. Each entry is a distinctive
-    // part of the name rather than the whole string, so wording differences
-    // between builds still match. Entries marked "unverified" have not been
-    // confirmed against a Windows build in that language; they are kept
-    // because a wrong fragment simply never matches.
-    std::vector<std::wstring> keywords = {
-        L"hidden icons",            // English
-        L"ukryte ikony",            // Polish
-        L"verborgen pictogrammen",  // Dutch
-        L"ausgeblendete symbole",   // German
-        L"icônes cachées",          // French
-        L"iconos ocultos",          // Spanish
-        L"icone nascoste",          // Italian
-        L"ícones ocultos",          // Portuguese (Brazil)
-        L"skryté ikony",            // Czech, Slovak (unverified)
-        L"rejtett ikonok",          // Hungarian (unverified)
-        L"pictograme ascunse",      // Romanian (unverified)
-        L"dolda ikoner",            // Swedish (unverified)
-        L"skjulte ikoner",          // Danish, Norwegian (unverified)
-        L"piilotetut kuvakkeet",    // Finnish (unverified)
-        L"gizli simgeleri",         // Turkish (unverified)
-        L"скрытые значки",          // Russian
-        L"приховані піктограми",    // Ukrainian (unverified)
-        L"κρυφών εικονιδίων",       // Greek (unverified)
-        L"隐藏的图标",              // Chinese (Simplified)
-        L"隱藏的圖示",              // Chinese (Traditional)
-        L"隠れている",              // Japanese
-        L"숨겨진 아이콘"            // Korean
-    };
-    // Lowercased copy of `keywords`, built once in LoadSettings so that name
-    // matching does not lowercase every keyword for every candidate element.
-    std::vector<std::wstring> keywordsLower;
+static constexpr wchar_t kFlyoutClass[] =
+    L"TopLevelWindowForOverflowXamlIsland";
+static constexpr wchar_t kTrayIconId[] = L"SystemTrayIcon";
+static constexpr wchar_t kChevronClass[] = L"SystemTray.NormalButton";
+// Fragments of the chevron's name ("Show hidden icons") as Windows spells
+// it in the most common display languages. Each entry is a distinctive
+// part of the name rather than the whole string, so wording differences
+// between builds still match. Entries marked "unverified" have not been
+// confirmed against a Windows build in that language; they are kept
+// because a wrong fragment simply never matches.
+static constexpr const wchar_t* kChevronKeywords[] = {
+    L"hidden icons",            // English
+    L"ukryte ikony",            // Polish
+    L"verborgen pictogrammen",  // Dutch
+    L"ausgeblendete symbole",   // German
+    L"icônes cachées",          // French
+    L"iconos ocultos",          // Spanish
+    L"icone nascoste",          // Italian
+    L"ícones ocultos",          // Portuguese (Brazil)
+    L"skryté ikony",            // Czech, Slovak (unverified)
+    L"rejtett ikonok",          // Hungarian (unverified)
+    L"pictograme ascunse",      // Romanian (unverified)
+    L"dolda ikoner",            // Swedish (unverified)
+    L"skjulte ikoner",          // Danish, Norwegian (unverified)
+    L"piilotetut kuvakkeet",    // Finnish (unverified)
+    L"gizli simgeleri",         // Turkish (unverified)
+    L"скрытые значки",          // Russian
+    L"приховані піктограми",    // Ukrainian (unverified)
+    L"κρυφών εικονιδίων",       // Greek (unverified)
+    L"隐藏的图标",              // Chinese (Simplified)
+    L"隱藏的圖示",              // Chinese (Traditional)
+    L"隠れている",              // Japanese
+    L"숨겨진 아이콘"            // Korean
 };
-
 // UIA class names of tray elements all share this prefix, which is what makes
 // it possible to exclude the rest of the taskbar from the search.
 // Every tray element's class name starts with this; taskbar buttons do not.
 static constexpr std::wstring_view TRAY_CLASS_PREFIX = L"SystemTray.";
 
-// Some builds are reported to expose the chevron with this AutomationId instead
-// of the configured one. Accepting both costs nothing, because the class name
-// plus AutomationId pair is only used when exactly one element matches it.
-// Deliberately fixed rather than exposed as a setting: the configurable value
-// is the one a user would have to change on a future build, and this one only
-// widens what already matches.
+// Alternate identifier used for the overflow button on some builds.
 static constexpr std::wstring_view CHEVRON_AUTOMATION_ID_ALT = L"ChevronButton";
 
-// g_settings is guarded by g_settingsLock; the worker thread keeps a private
-// snapshot and refreshes it when g_settingsGeneration changes, so it never
-// reads the strings while the settings thread reassigns them.
-static Settings g_settings;
-static SRWLOCK g_settingsLock = SRWLOCK_INIT;
-static std::atomic<int> g_settingsGeneration{0};
-
-static std::atomic<bool> g_running{false};
+static HANDLE settingsChanged = nullptr;
+static HANDLE trackerChanged = nullptr;
+static constexpr int kToggleHotkey = 23;
+static constexpr UINT kToggleGrid = WM_APP + 1;
+static constexpr UINT kLayoutReady = WM_APP + 2;
 static HANDLE g_thread = nullptr;
 static HANDLE g_stopEvent = nullptr;
 
@@ -205,15 +194,8 @@ static HANDLE g_stopEvent = nullptr;
 // the shell's own string table in the user's display language. Written before
 // the worker thread starts and only read afterwards.
 static std::wstring g_systemChevronName;
-
-// Taskbar.dll holds the tray strings of the Windows 11 taskbar, and string 543
-// is the chevron's "Show hidden icons" tooltip. Loading the module as a
-// resource file makes Windows pick the translation for the current display
-// language. The id is not a public contract and can move in another build, so
-// the text is only used once IsKnownChevronName recognises it, it is only
-// ever compared with a button's whole name, preferably among the buttons that
-// carry the chevron's class name and AutomationId (see FindOverflowButton),
-// and a match is accepted only when exactly one button has it.
+// String 543 is an undocumented localised resource. A language outside the
+// keyword list must match a unique tray button's complete accessible name.
 static const UINT TASKBAR_CHEVRON_STRING_ID = 543;
 
 static std::wstring LoadChevronStringFrom(const std::wstring& path) {
@@ -257,13 +239,6 @@ static std::wstring LoadSystemChevronName() {
     return result;
 }
 
-static Settings GetSettingsSnapshot() {
-    AcquireSRWLockShared(&g_settingsLock);
-    Settings s = g_settings;
-    ReleaseSRWLockShared(&g_settingsLock);
-    return s;
-}
-
 // CharLowerBuffW is used instead of towlower because the latter follows the C
 // locale and would leave non-ASCII letters (Cyrillic, Greek, ...) untouched,
 // breaking case-insensitive matching for those locales.
@@ -275,28 +250,20 @@ static std::wstring ToLower(const std::wstring& s) {
     return r;
 }
 
-static bool NameMatches(const std::wstring& name, const Settings& s) {
-    std::wstring low = ToLower(name);
-    for (const auto& k : s.keywordsLower) {
-        if (!k.empty() && low.find(k) != std::wstring::npos)
-            return true;
-    }
-    return false;
-}
-
-// The Taskbar.dll string id is not a public contract and has only been checked
-// on some Windows builds, so the text read there is trusted only when it is
-// recognisably the chevron's tooltip, i.e. when it contains one of the
-// built-in keywords. The built-in list is used rather than the user's, which
-// may be an outdated copy saved by an earlier version of the mod.
+// Normalise the multilingual fallback list once, on first use.
 static bool IsKnownChevronName(const std::wstring& text) {
-    std::wstring low = ToLower(text);
-    for (const auto& k : Settings{}.keywords) {
-        if (!k.empty() && low.find(ToLower(k)) != std::wstring::npos) {
-            return true;
-        }
-    }
-    return false;
+    static const auto keywords = [] {
+        std::vector<std::wstring> result;
+        for (auto word : kChevronKeywords)
+            result.push_back(ToLower(word));
+        return result;
+    }();
+    if (text.empty())
+        return false;
+    const auto low = ToLower(text);
+    return std::any_of(keywords.begin(), keywords.end(), [&](const auto& k) {
+        return !k.empty() && low.find(k) != std::wstring::npos;
+    });
 }
 
 // ---- UIA pattern helpers ----
@@ -344,17 +311,7 @@ static void DoCollapse(IUIAutomationElement* e) {
 
 // ---- Locating the chevron button ----
 
-// logCandidates asks for a one-off diagnostic dump when identification fails;
-// *logged reports whether one was actually emitted, so that the caller only
-// counts a streak as reported when there was something to report. logWeakMatch
-// is a separate opt-in for the "identified, but not by class name" lines, which
-// the caller silences after the first one: on a build where the class match
-// never works, they would otherwise be logged on every acquisition.
-static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
-                                                const Settings& s,
-                                                bool logCandidates,
-                                                bool* logged,
-                                                bool* logWeakMatch) {
+static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto) {
     HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!hTaskbar)
         return nullptr;
@@ -385,37 +342,12 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
     }
     const bool cached = (pCache != nullptr);
 
-    // The Shell_TrayWnd subtree contains every taskbar button: Start, Search,
-    // the task list entries, and only then the tray. Candidates are therefore
-    // restricted to tray elements first, so that neither a name keyword nor the
-    // positional fallback can ever select an application button (whose name is
-    // the window title and can contain anything).
-    //
-    // Detection, most reliable first:
-    //  1) class name + AutomationId, which is language-independent, accepted
-    //     only when exactly one tray element is a `chevronClass` button
-    //     carrying `trayIconAutomationId` and its name agrees with the
-    //     chevron's. The emoji panel, the touch keyboard and the input
-    //     indicator carry the same pair when they are shown, so this step often
-    //     finds several, or a single one of them while the chevron itself is
-    //     not shown. Notification icons share the class but
-    //     use a different AutomationId, and the clock, volume, network, battery
-    //     and "show desktop" buttons share the AutomationId but use other
-    //     classes.
-    //  2) the chevron's tooltip text, read from Windows in the current display
-    //     language and used only once a built-in keyword recognises it,
-    //     whenever step 1 does not single out the chevron.
-    //  3) the keyword list, when that text is unavailable or not recognised.
-    //  4) nothing: when the chevron cannot be identified, no element is
-    //     returned. Invoking an unidentified tray button would open whatever it
-    //     happens to be, which is how the chevron was mistaken for Quick
-    //     Settings in the field, so guessing is opt-in only.
+    // Limit name matching to tray controls so taskbar titles cannot match.
     struct Candidate {
         IUIAutomationElement* el;
         std::wstring className;
         std::wstring automationId;
         std::wstring name;
-        RECT rect;
     };
     std::vector<Candidate> cands;
 
@@ -456,7 +388,7 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
             // this, a task list button (named after its window title) could
             // match a keyword and then be invoked.
             bool isTrayElement = className.starts_with(TRAY_CLASS_PREFIX) ||
-                                 automationId == s.trayIconAutomationId ||
+                                 automationId == kTrayIconId ||
                                  automationId == CHEVRON_AUTOMATION_ID_ALT;
             if (!isTrayElement) {
                 e->Release();
@@ -486,7 +418,7 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
             if (nm)
                 SysFreeString(nm);
 
-            cands.push_back({e, className, automationId, name, r});
+            cands.push_back({e, className, automationId, name});
         }
         pArr->Release();
     }
@@ -502,11 +434,11 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
     // unambiguous. If a future build gives several tray elements this same
     // signature, picking one of them arbitrarily would be a guess.
     auto hasChevronAutomationId = [&](const Candidate& c) {
-        return c.automationId == s.trayIconAutomationId ||
+        return c.automationId == kTrayIconId ||
                c.automationId == CHEVRON_AUTOMATION_ID_ALT;
     };
     auto hasChevronPair = [&](const Candidate& c) {
-        return c.className == s.chevronClass && hasChevronAutomationId(c);
+        return c.className == kChevronClass && hasChevronAutomationId(c);
     };
 
     int classMatches = 0, firstClassMatch = -1;
@@ -518,117 +450,33 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
         }
     }
     if (classMatches == 1) {
-        // The emoji panel, the touch keyboard and the input indicator carry the
-        // same pair, so a single match is one of them whenever the chevron is
-        // not shown (no hidden icons, or right after sign-in). Accepting it
-        // would also keep that button cached after the chevron appears. When
-        // the chevron's tooltip text from Windows was read and recognised,
-        // require the name to agree with it, with a saved keyword or with a
-        // built-in one (the saved list may be an outdated copy); without that
-        // text, keep accepting the pair on its own, as before it was used.
+        // Other controls can share this signature. Validate the name when
+        // Windows supplies its localised tooltip.
         const Candidate& c = cands[firstClassMatch];
-        if (g_systemChevronName.empty() || c.name == g_systemChevronName ||
-            NameMatches(c.name, s) || IsKnownChevronName(c.name)) {
+        if ((!c.name.empty() && c.name == g_systemChevronName) ||
+            IsKnownChevronName(c.name)) {
             chosen = firstClassMatch;
         }
-    } else if (classMatches > 1 && logWeakMatch) {
-        *logWeakMatch = true;
-        Wh_Log(
-            L"%d tray elements share the chevron signature, falling back to "
-            L"name",
-            classMatches);
     }
-
-    // 2) The chevron's tooltip as Windows itself spells it in the current
-    //    display language, compared with whole names. When any tray element
-    //    carries the class pair, only elements with the chevron's AutomationId
-    //    are compared. That excludes notification icons, whose names are
-    //    arbitrary application tooltips, but still lets through a chevron
-    //    whose class alone was renamed in a future build. The clock, volume,
-    //    network, battery and "show desktop" buttons share the AutomationId,
-    //    but the text is only used once a built-in keyword recognises it, so
-    //    it cannot equal one of their names. Accepted only when exactly one
-    //    element has it.
-    if (chosen < 0 && !g_systemChevronName.empty()) {
-        int nameMatches = 0, firstNameMatch = -1;
-        for (size_t i = 0; i < cands.size(); i++) {
-            if (classMatches > 0 && !hasChevronAutomationId(cands[i]))
+    // Prefer an exact match of the Windows tooltip. Only use a keyword
+    // fallback on a unique system button, never on an app's tray tooltip.
+    auto uniqueMatch = [&](auto predicate) {
+        int index = -1;
+        for (size_t i = 0; i < cands.size(); ++i) {
+            const auto& c = cands[i];
+            if (!hasChevronAutomationId(c) || !predicate(c.name))
                 continue;
-            if (cands[i].name == g_systemChevronName) {
-                nameMatches++;
-                if (firstNameMatch < 0)
-                    firstNameMatch = (int)i;
-            }
+            if (index != -1)
+                return -1;
+            index = static_cast<int>(i);
         }
-        if (nameMatches == 1) {
-            chosen = firstNameMatch;
-            if (logWeakMatch) {
-                *logWeakMatch = true;
-                Wh_Log(L"Chevron matched by the tooltip text from Windows: %s",
-                       cands[chosen].name.c_str());
-            }
-        }
-    }
-
-    // 3) Keyword match, for when the tooltip text from Windows is unavailable
-    //    or not recognised. Like step 2, when any element carries the class
-    //    pair it only considers elements with the chevron's AutomationId, so a
-    //    keyword cannot hit a notification icon, whose name is an arbitrary
-    //    application tooltip, while a chevron with a renamed class still
-    //    matches.
-    if (chosen < 0) {
-        for (size_t i = 0; i < cands.size(); i++) {
-            if (classMatches > 0 && !hasChevronAutomationId(cands[i]))
-                continue;
-            if (NameMatches(cands[i].name, s)) {
-                chosen = (int)i;
-                if (logWeakMatch) {
-                    *logWeakMatch = true;
-                    Wh_Log(L"Chevron matched by name, not by class name");
-                }
-                break;
-            }
-        }
-    }
-
-    // 4) Optional positional guess, off by default.
-    if (chosen < 0 && s.positionalFallback) {
-        for (size_t i = 0; i < cands.size(); i++) {
-            // Same admission test as isTrayElement, so a build exposing the
-            // chevron under the alternate id still has candidates here.
-            if (cands[i].automationId != s.trayIconAutomationId &&
-                cands[i].automationId != CHEVRON_AUTOMATION_ID_ALT)
-                continue;
-            if (chosen < 0 || cands[i].rect.left < cands[chosen].rect.left) {
-                chosen = (int)i;
-            }
-        }
-        if (chosen >= 0 && logWeakMatch) {
-            *logWeakMatch = true;
-            Wh_Log(L"Chevron guessed by position: name=%s class=%s x=%d",
-                   cands[chosen].name.c_str(), cands[chosen].className.c_str(),
-                   (int)cands[chosen].rect.left);
-        }
-    }
-
-    // Nothing identified: dump the candidates so that a single log makes the
-    // next unsupported build actionable, and do not touch anything.
-    // Logged once per failure streak: the retry runs every few seconds, and
-    // repeating the whole table would bury the rest of the log. An empty table
-    // just means nothing was rendered (a retracted taskbar), which needs no
-    // diagnosis, so it is not worth a line.
-    if (chosen < 0 && logCandidates && !cands.empty()) {
-        if (logged)
-            *logged = true;
-        Wh_Log(L"Chevron not identified among %d tray candidates:",
-               (int)cands.size());
-        for (size_t i = 0; i < cands.size(); i++) {
-            Wh_Log(L"  [%d] class=%s aid=%s x=%d name=%s", (int)i,
-                   cands[i].className.c_str(), cands[i].automationId.c_str(),
-                   (int)cands[i].rect.left, cands[i].name.c_str());
-        }
-    }
-
+        return index;
+    };
+    if (chosen < 0 && !g_systemChevronName.empty())
+        chosen = uniqueMatch(
+            [](const auto& name) { return name == g_systemChevronName; });
+    if (chosen < 0)
+        chosen = uniqueMatch(IsKnownChevronName);
     IUIAutomationElement* result = nullptr;
     for (size_t i = 0; i < cands.size(); i++) {
         if ((int)i == chosen) {
@@ -640,9 +488,9 @@ static IUIAutomationElement* FindOverflowButton(IUIAutomation* pAuto,
     return result;
 }
 
-static HWND GetVisibleFlyout(const Settings& s, DWORD taskbarPid) {
+static HWND GetVisibleFlyout(DWORD taskbarPid) {
     HWND h = nullptr;
-    while ((h = FindWindowExW(nullptr, h, s.flyoutClass.c_str(), nullptr))) {
+    while ((h = FindWindowExW(nullptr, h, kFlyoutClass, nullptr))) {
         if (!IsWindowVisible(h))
             continue;
         if (taskbarPid) {
@@ -655,11 +503,8 @@ static HWND GetVisibleFlyout(const Settings& s, DWORD taskbarPid) {
     }
     return nullptr;
 }
-#include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
 using Element = ComPtr<IUIAutomationElement>;
-#include <tlhelp32.h>
-#include <cwctype>
 struct Tile {
     Element button;
     std::wstring name;
@@ -692,7 +537,6 @@ static void dispose(List& list) {
 static int columns, rows, firstRow, cellW, cellH, margin, top, pixels,
     hover = -1;
 static HFONT titleFont, labelFont;
-static std::atomic<bool> reload;
 static bool chordEnabled;
 static bool showNames;
 static bool parseShortcut(std::wstring s, UINT& mods, UINT& key) {
@@ -742,22 +586,21 @@ static bool parseShortcut(std::wstring s, UINT& mods, UINT& key) {
                : mods == (MOD_CONTROL | MOD_WIN);
 }
 static void configureKeys() {
-    UnregisterHotKey(panel, 23);
-    auto raw = Wh_GetStringSetting(L"shortcut");
-    std::wstring s = raw ? raw : L"";
-    if (raw)
-        Wh_FreeStringSetting(raw);
+    UnregisterHotKey(panel, kToggleHotkey);
+    std::wstring s = WindhawkUtils::StringSetting::make(L"shortcut").get();
     UINT mods, key;
     bool valid = parseShortcut(s, mods, key);
     chordEnabled = !valid || !key;
-    if (valid && key && !RegisterHotKey(panel, 23, mods | MOD_NOREPEAT, key)) {
+    if (valid && key &&
+        !RegisterHotKey(panel, kToggleHotkey, mods | MOD_NOREPEAT, key)) {
         chordEnabled = true;
         valid = false;
     }
     if (!valid)
         Wh_Log(L"Unavailable or invalid shortcut. Using Ctrl+Win.");
     if (chordEnabled && Wh_GetIntSetting(L"fallback"))
-        RegisterHotKey(panel, 23, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'T');
+        RegisterHotKey(panel, kToggleHotkey,
+                       MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'T');
 }
 
 static int scale(int x) {
@@ -769,7 +612,7 @@ static bool down(int k) {
 static HWND overflow() {
     DWORD pid = 0;
     GetWindowThreadProcessId(FindWindowW(L"Shell_TrayWnd", nullptr), &pid);
-    return pid ? GetVisibleFlyout(g_settings, pid) : nullptr;
+    return pid ? GetVisibleFlyout(pid) : nullptr;
 }
 static HANDLE dispatchThread = nullptr;
 static int activeIndex = -1;
@@ -819,10 +662,8 @@ static void clearPanel(bool) {
     titleFont = labelFont = nullptr;
 }
 static Element findArrow() {
-    bool logged = false, weak = false;
     Element result;
-    result.Attach(FindOverflowButton(automation.Get(), g_settings, false,
-                                     &logged, &weak));
+    result.Attach(FindOverflowButton(automation.Get()));
     return result;
 }
 static HWND expand(bool& owned) {
@@ -1017,8 +858,7 @@ static void improve(List& list) {
             if (GetDriveTypeW(drive) != DRIVE_FIXED)
                 continue;
             HICON icon = nullptr;
-            if (PrivateExtractIconsW(path, 0, 128, 128, &icon, nullptr, 1, 0) ==
-                    1 &&
+            if (SHDefExtractIconW(path, 0, 0, &icon, nullptr, 128) == S_OK &&
                 icon)
                 t.hd = icon;
         }
@@ -1027,7 +867,6 @@ static void improve(List& list) {
 }
 static bool warmup = false;
 static DWORD WINAPI warmChevron(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         return 1;
     scannedBar = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -1086,7 +925,6 @@ static void readPopup(HWND h, List& result) {
     dispose(previous);
 }
 static DWORD WINAPI scan(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         return 1;
     auto start = GetTickCount64();
@@ -1128,8 +966,6 @@ static HFONT font(int h, int weight) {
                        0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 }
 // Optional floating trigger. No Explorer hooks or reparenting of shell windows.
-#include <gdiplus.h>
-#include <objidl.h>
 struct Anchor {
     HWND bar{};
     RECT start{}, slot{}, task{};
@@ -1138,7 +974,6 @@ struct Launcher {
     Anchor pos;
     HWND window{};
     bool hover = false, fired = false, lit = false;
-    ULONGLONG since = 0;
 };
 static std::vector<Launcher> launchers;
 static std::vector<Anchor> measured;
@@ -1275,7 +1110,6 @@ static bool locate(Probe& p, Anchor& a) {
     return p.free;
 }
 static DWORD WINAPI trackStart(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         return 1;
     std::vector<Probe> probes;
@@ -1322,10 +1156,15 @@ static DWORD WINAPI trackStart(LPVOID) {
             if (rev == revision.load())
                 measured.swap(result);
             ReleaseSRWLockExclusive(&anchorLock);
-        } else
+            PostMessageW(panel, kLayoutReady, 0, 0);
+        } else {
             probes.clear();
-        if (WaitForSingleObject(g_stopEvent, wantButtons ? 250 : 700) !=
-            WAIT_TIMEOUT)
+        }
+        // Only track Start while the user has enabled the optional button.
+        HANDLE events[] = {g_stopEvent, trackerChanged};
+        DWORD result = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE,
+                                              wantButtons ? 250 : INFINITE);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
             break;
     }
     probes.clear();
@@ -1349,10 +1188,8 @@ static void loadButtons() {
     destroyButtons();
     hoverOpens = Wh_GetIntSetting(L"hoverOpens") != 0;
     delayMs = std::clamp(Wh_GetIntSetting(L"hoverMs"), 100, 2000);
-    auto choice = Wh_GetStringSetting(L"buttonPosition");
-    std::wstring mode = choice ? choice : L"";
-    if (choice)
-        Wh_FreeStringSetting(choice);
+    std::wstring mode =
+        WindhawkUtils::StringSetting::make(L"buttonPosition").get();
     positionMode = mode == L"centre"    ? 1
                    : mode == L"start"   ? 2
                    : mode == L"pointer" ? 3
@@ -1365,10 +1202,7 @@ static void loadButtons() {
     ReleaseSRWLockExclusive(&anchorLock);
     if (!Wh_GetIntSetting(L"trayButton"))
         return;
-    auto raw = Wh_GetStringSetting(L"buttonIcon");
-    std::wstring path = raw ? raw : L"";
-    if (raw)
-        Wh_FreeStringSetting(raw);
+    std::wstring path = WindhawkUtils::StringSetting::make(L"buttonIcon").get();
     if (path.size() > 2 && path.front() == L'"' && path.back() == L'"')
         path = path.substr(1, path.size() - 2);
     if (path.size() > 6 && path[1] == L':') {
@@ -1549,7 +1383,7 @@ static void readSystemRow(SystemRow& row) {
         std::wstring name = b ? b : L"";
         SysFreeString(b);
         if ((!g_systemChevronName.empty() && name == g_systemChevronName) ||
-            IsKnownChevronName(name) || NameMatches(name, g_settings))
+            IsKnownChevronName(name))
             continue;
         row.controls.push_back(
             {el, name, nullptr, 0, false, nullptr, id, clipped});
@@ -1565,7 +1399,6 @@ static void readSystemRow(SystemRow& row) {
     row.valid = snapshotRow(row);
 }
 static DWORD WINAPI systemScan(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         return 1;
     readSystemRow(nextSystem);
@@ -1835,6 +1668,28 @@ static LRESULT CALLBACK buttonProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     if (!b)
         return DefWindowProcW(w, msg, wp, lp);
     switch (msg) {
+        case WM_MOUSEMOVE:
+            if (!b->hover) {
+                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE | TME_HOVER, w,
+                                      static_cast<DWORD>(delayMs)};
+                if (TrackMouseEvent(&track)) {
+                    b->hover = true;
+                    b->fired = false;
+                    InvalidateRect(w, nullptr, FALSE);
+                }
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            b->hover = b->fired = false;
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_MOUSEHOVER:
+            if (b->hover && hoverOpens && !b->fired &&
+                !IsWindowVisible(panel) && !(wp & (MK_LBUTTON | MK_RBUTTON))) {
+                b->fired = true;
+                launchAt(b->pos, false);
+            }
+            return 0;
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_ERASEBKGND:
@@ -1943,11 +1798,6 @@ static bool canShow(const Anchor& a) {
 static void updateButtons() {
     if (!wantButtons)
         return;
-    static ULONGLONG next = 0;
-    auto now = GetTickCount64();
-    if (now < next)
-        return;
-    next = now + 45;
     std::vector<Anchor> list;
     AcquireSRWLockShared(&anchorLock);
     list = measured;
@@ -1956,8 +1806,6 @@ static void updateButtons() {
         DestroyWindow(launchers.back().window);
         launchers.pop_back();
     }
-    POINT p;
-    GetCursorPos(&p);
     for (size_t i = 0; i < list.size(); ++i) {
         if (i >= launchers.size()) {
             HWND hw = CreateWindowExW(
@@ -1997,22 +1845,10 @@ static void updateButtons() {
             SetWindowPos(b.window, HWND_TOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
-        bool over = PtInRect(&a.slot, p) && WindowFromPoint(p) == b.window;
         bool lit = IsWindowVisible(panel) && a.bar == preferredBar();
-        if (over != b.hover || lit != b.lit) {
-            if (over != b.hover) {
-                b.since = now;
-                b.fired = false;
-            }
-            b.hover = over;
+        if (lit != b.lit) {
             b.lit = lit;
             InvalidateRect(b.window, nullptr, FALSE);
-        }
-        if (over && hoverOpens && !b.fired &&
-            now - b.since >= (ULONGLONG)delayMs && !IsWindowVisible(panel) &&
-            !down(VK_LBUTTON) && !down(VK_RBUTTON)) {
-            b.fired = true;
-            launchAt(a, false);
         }
     }
 }
@@ -2045,7 +1881,7 @@ static void paint() {
     SetTextColor(dc, RGB(245, 248, 255));
     SelectObject(dc, titleFont);
     RECT head{margin + 8, 0, r.right - margin - 8, top};
-    DrawTextW(dc, L"It's not  a System Tray", -1, &head,
+    DrawTextW(dc, L"It's not a System Tray", -1, &head,
               DT_SINGLELINE | DT_VCENTER);
     SelectObject(dc, labelFont);
     SetTextColor(dc, RGB(166, 208, 255));
@@ -2325,7 +2161,7 @@ static void executeAction() {
         if (!t.button || FAILED(t.button->get_CurrentIsOffscreen(&off)) ||
             off || FAILED(t.button->get_CurrentBoundingRectangle(&live)) ||
             IsRectEmpty(&live)) {
-            t.result = UIA_E_ELEMENTNOTAVAILABLE;
+            t.result = static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE);
             return;
         }
         t.result = performAction(t.button);
@@ -2347,10 +2183,12 @@ static void executeAction() {
         // A provider which doesn't expose hidden controls can be retried
         // through the normal popup. Never replay a timeout or ambiguous
         // failure.
-        if (t.result != UIA_E_ELEMENTNOTAVAILABLE &&
-            t.result != UIA_E_ELEMENTNOTENABLED && t.result != E_NOINTERFACE &&
-            t.result != UIA_E_NOTSUPPORTED &&
-            t.result != UIA_E_INVALIDOPERATION && t.result != E_NOTIMPL)
+        if (t.result != static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE) &&
+            t.result != static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED) &&
+            t.result != E_NOINTERFACE &&
+            t.result != static_cast<HRESULT>(UIA_E_NOTSUPPORTED) &&
+            t.result != static_cast<HRESULT>(UIA_E_INVALIDOPERATION) &&
+            t.result != E_NOTIMPL)
             return;
     }
     if (abandon.load()) {
@@ -2365,7 +2203,9 @@ static void executeAction() {
         e = resolveTarget(host);
     if (!e || abandon.load()) {
         collapse(host, owned);
-        t.result = abandon.load() ? E_ABORT : UIA_E_ELEMENTNOTAVAILABLE;
+        t.result = abandon.load()
+                       ? E_ABORT
+                       : static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE);
         return;
     }
     t.source = owned ? host : nullptr;
@@ -2376,7 +2216,6 @@ static void executeAction() {
     }
 }
 static DWORD WINAPI sendAction(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
         action.result = E_FAIL;
         return 1;
@@ -2454,7 +2293,8 @@ static void finishAction() {
         if (FAILED(action.result)) {
             if (action.systemControl)
                 nextSystemRead = 0;
-            else if (action.result == UIA_E_ELEMENTNOTAVAILABLE)
+            else if (action.result ==
+                     static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                 dirty = true;
             activeIndex = -1;
             menuGuard = false;
@@ -2611,23 +2451,120 @@ static LRESULT CALLBACK windowProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     return DefWindowProcW(h, msg, w, l);
 }
+// Ctrl+Win contains only modifiers, so RegisterHotKey cannot express it.
+// Track only the four modifier bits and whether another key interrupted them.
+// The callback never consumes input or sends individual keystrokes to the UI.
 struct TrayChord {
-    bool armed = false, cancel = false;
-    bool step(bool ctrl, bool win, bool other) {
-        if (!ctrl && !win) {
-            bool fire = armed && !cancel && !other;
-            armed = cancel = false;
-            return fire;
+    unsigned held = 0;
+    bool armed = false, cancelled = false;
+    bool step(DWORD key, bool pressed, bool conflicting = false) {
+        unsigned bit;
+        switch (key) {
+            case VK_CONTROL:
+            case VK_LCONTROL:
+                bit = 1;
+                break;
+            case VK_RCONTROL:
+                bit = 2;
+                break;
+            case VK_LWIN:
+                bit = 4;
+                break;
+            case VK_RWIN:
+                bit = 8;
+                break;
+            default:
+                if (pressed && held)
+                    cancelled = true;
+                return false;
         }
-        if (ctrl && win)
-            armed = true;
-        if (other)
-            cancel = true;
-        return false;
+        if (pressed) {
+            held |= bit;
+            if (conflicting)
+                cancelled = true;
+            if ((held & 3) && (held & 12))
+                armed = true;
+            return false;
+        }
+        if (!(held & bit))
+            return false;
+        held &= ~bit;
+        if (held)
+            return false;
+        bool fire = armed && !cancelled && !conflicting;
+        armed = cancelled = false;
+        return fire;
     }
 };
+static TrayChord chordState;  // Accessed only on the shortcut thread.
+static HANDLE shortcutStop = nullptr, shortcutThread = nullptr;
+static UINT_PTR shortcutGeneration = 0;
+
+static LRESULT CALLBACK chordCallback(int code, WPARAM msg, LPARAM data) {
+    if (code == HC_ACTION) {
+        const auto* event = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
+        const bool pressed = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+        const DWORD key = event->vkCode;
+        const bool modifier = key == VK_CONTROL || key == VK_LCONTROL ||
+                              key == VK_RCONTROL || key == VK_LWIN ||
+                              key == VK_RWIN;
+        const bool conflict =
+            modifier && (down(VK_MENU) || down(VK_SHIFT) || down(VK_LBUTTON) ||
+                         down(VK_RBUTTON));
+        if (chordState.step(key, pressed, conflict))
+            PostMessageW(panel, kToggleGrid, shortcutGeneration, 0);
+    }
+    return CallNextHookEx(nullptr, code, msg, data);
+}
+
+static DWORD WINAPI listenForChord(LPVOID) {
+    chordState = {};
+    HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, chordCallback,
+                                   GetModuleHandleW(nullptr), 0);
+    if (!hook) {
+        Wh_Log(L"Ctrl+Win registration failed (%lu). Use a standard shortcut.",
+               GetLastError());
+        return 1;
+    }
+    HANDLE stop[] = {g_stopEvent, shortcutStop};
+    while (MsgWaitForMultipleObjectsEx(ARRAYSIZE(stop), stop, INFINITE,
+                                       QS_ALLINPUT, MWMO_INPUTAVAILABLE) ==
+           WAIT_OBJECT_0 + ARRAYSIZE(stop)) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+            DispatchMessageW(&msg);
+    }
+    UnhookWindowsHookEx(hook);
+    return 0;
+}
+static void stopChord() {
+    if (shortcutThread) {
+        SetEvent(shortcutStop);
+        WaitForSingleObject(shortcutThread, INFINITE);
+        CloseHandle(shortcutThread);
+        shortcutThread = nullptr;
+    }
+    if (shortcutStop) {
+        CloseHandle(shortcutStop);
+        shortcutStop = nullptr;
+    }
+    ++shortcutGeneration;
+}
+static void startChord() {
+    shortcutStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (shortcutStop)
+        shortcutThread =
+            CreateThread(nullptr, 0, listenForChord, nullptr, 0, nullptr);
+    if (!shortcutThread) {
+        Wh_Log(L"Could not start shortcut listener (%lu)", GetLastError());
+        stopChord();
+    }
+}
+static DWORD gridWait(bool visible) {
+    // Only the open panel needs fast outside-click and Escape handling.
+    return visible ? 8 : INFINITE;
+}
 static DWORD WINAPI launch(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
         return 1;
     if (FAILED(CoCreateInstance(__uuidof(CUIAutomation), nullptr,
@@ -2644,23 +2581,23 @@ static DWORD WINAPI launch(LPVOID) {
     RegisterClassW(&wc);
     panel =
         CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
-                        wc.lpszClassName, L"It's not  a System Tray", WS_POPUP,
+                        wc.lpszClassName, L"It's not a System Tray", WS_POPUP,
                         0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
     if (!panel) {
         automation.Reset();
         CoUninitialize();
         return 1;
     }
-    DWORD corner = 2;
-    DwmSetWindowAttribute(panel, 33, &corner, sizeof(corner));
+    DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;
+    DwmSetWindowAttribute(panel, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
+                          sizeof(corner));
     WNDCLASSW trigger{};
     trigger.hInstance = wc.hInstance;
     trigger.lpfnWndProc = buttonProc;
     trigger.lpszClassName = buttonClass;
     trigger.hCursor = LoadCursor(nullptr, IDC_HAND);
     RegisterClassW(&trigger);
-    TrayChord chord;
-    reload = true;
+    SetEvent(settingsChanged);
     dpi = GetDpiForWindow(FindWindowW(L"Shell_TrayWnd", nullptr));
     if (!dpi)
         dpi = 96;
@@ -2669,49 +2606,59 @@ static DWORD WINAPI launch(LPVOID) {
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
         finishAction();
         finishWork();
-        if (reload.exchange(false)) {
+        if (WaitForSingleObject(settingsChanged, 0) == WAIT_OBJECT_0) {
+            ResetEvent(settingsChanged);
             dirty = true;
             if (IsWindowVisible(panel))
                 clearPanel(true);
             showSystem = Wh_GetIntSetting(L"showSystem") != 0;
             systemRow.reset();
+            stopChord();
             configureKeys();
+            if (chordEnabled)
+                startChord();
             loadButtons();
-            chord = {};
+            SetEvent(trackerChanged);
         }
-        updateButtons();
         updateSystem();
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            if (msg.message == WM_HOTKEY && msg.wParam == 23) {
-                chord.cancel = true;
+            if (msg.hwnd == panel && msg.message == WM_HOTKEY &&
+                msg.wParam == kToggleHotkey) {
                 keyboardToggle();
-            } else
+            } else if (msg.hwnd == panel && msg.message == kToggleGrid) {
+                if (chordEnabled && msg.wParam == shortcutGeneration)
+                    keyboardToggle();
+            } else if (msg.hwnd == panel && msg.message == kLayoutReady) {
+                updateButtons();
+            } else {
                 DispatchMessageW(&msg);
-        }
-        bool ctrl = down(VK_CONTROL), win = down(VK_LWIN) || down(VK_RWIN);
-        if (chordEnabled) {
-            bool other = false;
-            if (ctrl || win || chord.armed) {
-                for (int k = 1; k < 255; k++) {
-                    if (k == VK_CONTROL || k == VK_LCONTROL ||
-                        k == VK_RCONTROL || k == VK_LWIN || k == VK_RWIN)
-                        continue;
-                    if (down(k)) {
-                        other = true;
-                        break;
-                    }
-                }
             }
-            if (chord.step(ctrl, win, other))
-                keyboardToggle();
         }
-        processDismissal();
-        MsgWaitForMultipleObjects(
-            1, &g_stopEvent, FALSE,
-            IsWindowVisible(panel) ? 8 : (ctrl || win ? 15 : 32), QS_ALLINPUT);
+        if (IsWindowVisible(panel)) {
+            processDismissal();
+        } else {
+            pressedBefore = escBefore = swallowPress = false;
+        }
+        // Rebuild after dispatch: opening/closing the grid can change workers.
+        HANDLE events[5] = {g_stopEvent, settingsChanged};
+        DWORD count = 2;
+        if (worker)
+            events[count++] = worker;
+        if (dispatchThread)
+            events[count++] = dispatchThread;
+        if (systemWorker)
+            events[count++] = systemWorker;
+        DWORD result = MsgWaitForMultipleObjectsEx(
+            count, events, gridWait(IsWindowVisible(panel)), QS_ALLINPUT,
+            MWMO_INPUTAVAILABLE);
+        if (result == WAIT_FAILED) {
+            Wh_Log(L"Grid wait failed (%lu)", GetLastError());
+            break;
+        }
     }
-    UnregisterHotKey(panel, 23);
+    stopChord();
+    UnregisterHotKey(panel, kToggleHotkey);
     clearPanel(true);
     if (worker) {
         WaitForSingleObject(worker, INFINITE);
@@ -2752,22 +2699,31 @@ static DWORD WINAPI launch(LPVOID) {
     return 0;
 }
 BOOL WhTool_ModInit() {
-    auto name = LoadSystemChevronName();
-    if (IsKnownChevronName(name))
-        g_systemChevronName = name;
+    g_systemChevronName = LoadSystemChevronName();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent)
-        return FALSE;
-    g_thread = CreateThread(nullptr, 0, launch, nullptr, 0, nullptr);
-    return g_thread != nullptr;
+    settingsChanged = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    trackerChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_stopEvent && settingsChanged && trackerChanged)
+        g_thread = CreateThread(nullptr, 0, launch, nullptr, 0, nullptr);
+    if (g_thread)
+        return TRUE;
+    if (g_stopEvent)
+        CloseHandle(g_stopEvent);
+    if (settingsChanged)
+        CloseHandle(settingsChanged);
+    if (trackerChanged)
+        CloseHandle(trackerChanged);
+    return FALSE;
 }
 void WhTool_ModSettingsChanged() {
-    reload = true;
+    SetEvent(settingsChanged);
 }
 void WhTool_ModUninit() {
     SetEvent(g_stopEvent);
     WaitForSingleObject(g_thread, INFINITE);
     CloseHandle(g_thread);
+    CloseHandle(trackerChanged);
+    CloseHandle(settingsChanged);
     CloseHandle(g_stopEvent);
 }
 
