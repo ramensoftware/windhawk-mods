@@ -2,12 +2,127 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-31T23:04:22.000Z</updated>
+    <updated>2027-01-01T00:00:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Clear notifications on middle click 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-clock-clear-notifications#26109b4f7aa73052b1a5acba3f53ed1142341121</id>
+        <link href="https://windhawk.net/mods/taskbar-clock-clear-notifications"/>
+        <updated>2027-01-01T00:00:57.000Z</updated>
+        <content type="html"><![CDATA[<h1>Clear notifications on middle click</h1>
+<p>Middle-click the clock or notification bell in the Windows 11 taskbar to clear
+all notifications immediately (cannot be undone). By default, the Notification
+Center stays closed when closed and closes when open (configurable in settings).</p>
+<p>Requires Windows notification access to be enabled under <strong>Settings → Privacy &amp;
+security → Notifications → Let apps access your notifications</strong>.</p>
+]]></content>
+        <author>
+            <name>Makstuff</name>
+            <uri>https://github.com/Makstuff</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Fluid-Zoom 1.2.0]]></title>
+        <id>https://windhawk.net/mods/fluid-zoom#4821780d15327336aef5b6d8e34a144c8e4952c6</id>
+        <link href="https://windhawk.net/mods/fluid-zoom"/>
+        <updated>2027-01-01T00:00:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Fluid-Zoom</h1>
+<p>A smooth, system-wide screen magnifier for Windows with touchpad pinch gestures and mouse wheel zoom. It brings macOS zoom capabilities to Windows.</p>
+<p><img src="https://raw.githubusercontent.com/gauravrocks009/Windhawk-Fluid-Zoom/main/images/demo.gif" alt="Fluid Zoom Demo"></p>
+<h2>Features</h2>
+<ul>
+<li>System-wide zooming across all Windows applications.</li>
+<li>Native touchpad pinch gesture support.</li>
+<li>Mouse wheel zoom support.</li>
+<li>Hardware-accelerated rendering using the Windows Magnification API.</li>
+<li>Cursor-centered zoom that follows your mouse.</li>
+<li>Fully interactive while zoomed (click, type, drag, scroll normally).</li>
+</ul>
+<h2>Controls</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Shortcut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zoom In</td>
+<td>Hold Modifier Key + Pinch Out (spread fingers) / Mouse Wheel Up</td>
+</tr>
+<tr>
+<td>Zoom Out</td>
+<td>Hold Modifier Key + Pinch In / Mouse Wheel Down</td>
+</tr>
+<tr>
+<td>Reset Zoom</td>
+<td><code>Esc</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Settings Explained</h2>
+<p><strong>Modifier Key</strong>
+The keyboard key required to activate the zoom controls. Options include Alt, Shift, Caps Lock, or Win.</p>
+<p><strong>Zoom Speed (%)</strong>
+Controls how much the zoom level changes with each pinch gesture or mouse wheel step. Lower values provide finer control, while higher values zoom faster.</p>
+<p><strong>Max Zoom Level</strong>
+Limits how far the screen can be magnified.</p>
+<p><strong>Responsiveness</strong>
+Controls how quickly the zoom animation settles. Lower values (e.g., 5) create longer, more cinematic transitions. Higher values (e.g., 100) make zooming feel instantaneous.</p>
+<p><strong>Smooth Edges</strong>
+Uses Windows' built-in anti-aliasing to smooth jagged edges while zoomed.</p>
+<ul>
+<li><strong>Unchecked (Disabled):</strong> Sharper pixels and crisp text. Ideal for coding and reading.</li>
+<li><strong>Checked (Enabled):</strong> Smoother visuals. Better for images, videos, and presentations.</li>
+</ul>
+<p><strong>Integer Zoom Only</strong>
+Restricts the zoom to whole-number magnification levels (e.g., 2x, 3x, 4x) for precise pixel scaling.</p>
+<p><strong>Touchpad Pinch Zoom</strong>
+Enables two-finger pinch zoom on Windows Precision Touchpads while the modifier key is held (requires <strong>Touchpad scroll support</strong>).</p>
+<p><strong>Vendor Touchpad Pinch Without Modifier</strong>
+Disabled by default. Allows vendor-driver touchpads that emit injected <code>Ctrl + Wheel</code> events to zoom the screen even without holding the modifier key. Leave off if you use remote-control, key-remapping, or mouse software that injects <code>Ctrl + Wheel</code>.</p>
+<p><strong>Touchpad Scroll Support</strong>
+Allows modifier + two-finger touchpad scrolling (and Precision Touchpad pinch) to zoom by temporarily placing an invisible overlay over the screen while the modifier is held. Only activates when a Precision Touchpad is detected.</p>
+<h2>Standalone Application</h2>
+<p>I have also converted this mod into a standalone application for Windows. It is extremely lightweight and uses less than 50MBs of RAM!
+Here is the link for it:
+<a href="https://github.com/gauravrocks009/Fluid-Zoom/">Fluid-Zoom Standalone</a></p>
+<p><img src="https://raw.githubusercontent.com/gauravrocks009/Windhawk-Fluid-Zoom/main/images/settings.png" alt="Fluid Zoom Settings"></p>
+<h2>Support the Project</h2>
+<p>If you like this mod, please star it on GitHub!</p>
+<p>If you experience any issues, please open a ticket here: <a href="https://github.com/gauravrocks009/Windhawk-Fluid-Zoom/issues">GitHub Issues</a></p>
+<p>Check out other amazing projects: <a href="https://github.com/gauravrocks009">gauravrocks009 on GitHub</a></p>
+]]></content>
+        <author>
+            <name>Gaurav Nehra</name>
+            <uri>https://github.com/gauravrocks009</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Modern Context Menu Refresh 1.0.1]]></title>
+        <id>https://windhawk.net/mods/modern-context-menu-refresh#fb29fb9257d1c958f658f05a43b0b88652f784a3</id>
+        <link href="https://windhawk.net/mods/modern-context-menu-refresh"/>
+        <updated>2027-01-01T00:00:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>Modern Context Menu Refresh</h1>
+<p>Adds the native <strong>Refresh</strong> option right under <strong>Group by</strong> in the Windows 11 modern File Explorer context menu (This PC and folder backgrounds).</p>
+<p><img src="https://raw.githubusercontent.com/chohaibsoufiane/windhawk-mod-assets/main/modern-context-menu-refresh/comparison.png" alt="Before and After"></p>
+<ul>
+<li>Hooks <code>Windows.UI.FileExplorer.dll</code> inside <code>explorer.exe</code> (<code>ContextMenuPresenter_Old</code> and <code>ContextMenuPresenter</code>).</li>
+<li>Copies the native <code>Refresh</code> entry from the classic menu (the modern presenter maps the native icon).</li>
+<li>Works on any Windows display language and when dynamic command IDs shift (e.g. when <code>Undo</code> is present).</li>
+<li>Only touches background menus missing <code>Refresh</code>. No system files modified.</li>
+</ul>
+]]></content>
+        <author>
+            <name>lufylon</name>
+            <uri>https://github.com/chohaibsoufiane</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Outlook: close to tray 1.0.0]]></title>
         <id>https://windhawk.net/mods/outlook-close-to-tray#9a34998b377a07adf701c526b270ff4cb38495f7</id>
@@ -1481,200 +1596,6 @@ alanlar olarak görüntülenir.</li>
         <author>
             <name>DahaSakinOlamazdim</name>
             <uri>https://github.com/DahaSakinOlamazdim</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Image Watermark 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-image-watermark#33698c260f946aae615545fa27be14777d10cd7c</id>
-        <link href="https://windhawk.net/mods/explorer-image-watermark"/>
-        <updated>2026-12-26T19:03:32.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer Watermark / Marca de agua para el Explorador</h1>
-<p>Shows a PNG or GIF image <strong>behind your files</strong> in File Explorer, keeping the
-image's transparency.</p>
-<p><img src="https://i.imgur.com/GXLD83A.png" alt="Watermark behind the files"></p>
-<h2>Features</h2>
-<ul>
-<li>A general image for every folder, plus rules for specific folders, with or
-without subfolders</li>
-<li>Random image from a folder of PNG and GIF files, picked again when you go to
-another folder or open a new window or tab</li>
-<li>Animated GIFs, paused while the window isn't active</li>
-<li>Opacity, maximum size, position and margins (negative margins push the image
-past the edge)</li>
-<li>Mirror mode</li>
-<li>Shrinks the image when it doesn't fit in the window</li>
-</ul>
-<h2>How to use</h2>
-<ol>
-<li>In <strong>Settings</strong>, choose the general image or a random image folder.</li>
-<li>To use something else in one folder, add a folder rule. The most specific
-rule wins. A rule with no image and no random folder shows nothing there.</li>
-</ol>
-<p>With Windhawk 2.0 the path settings have a Browse button. With older versions,
-use &quot;Copy as path&quot; in Explorer and paste.</p>
-<h2>Limitations</h2>
-<ul>
-<li>The image can't cover the status bar, and it isn't shown in the file dialogs
-of other programs.</li>
-<li>Random images are taken from the chosen folder only, not its subfolders.</li>
-<li>Large GIFs use more memory and may be cut short.</li>
-<li>Other customization tools may affect how the image looks.</li>
-</ul>
-<h2>Tested</h2>
-<ul>
-<li>On a regular PC without glass effects, with this as the only mod.</li>
-<li>With the Translucent Windows mod for Windhawk.</li>
-<li>With <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</li>
-<li>With <a href="https://github.com/Maplespe/ExplorerBlurMica">ExplorerBlurMica</a>.</li>
-</ul>
-<h2>En español</h2>
-<p>Muestra una imagen PNG o GIF detrás de los archivos. Permite una imagen
-general, reglas por carpeta, imágenes al azar, GIF animados, opacidad, tamaño,
-posición, márgenes, modo espejo y ajuste automático al tamaño de la ventana.</p>
-<p>Probado y funcionando en un PC sin efectos Glass con solo este mod, y también
-con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.</p>
-<h2>Support</h2>
-<p>Donations are welcome / Se aceptan donaciones:</p>
-<ul>
-<li><a href="https://ko-fi.com/k3vin79047">Ko-fi</a></li>
-<li><a href="https://www.patreon.com/cw/K3VIN090">Patreon</a></li>
-</ul>
-<h2>Credits</h2>
-<p>The drawing technique is based on
-<a href="https://github.com/Maplespe/explorerTool">explorerTool</a> (MIT) by Maplespe.</p>
-]]></content>
-        <author>
-            <name>K3vin090</name>
-            <uri>https://github.com/K3vin090</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Window Tabs 1.1.2]]></title>
-        <id>https://windhawk.net/mods/window-tabs#3aa9b29afbc04b5d0726ae6e03e27f585952cd22</id>
-        <link href="https://windhawk.net/mods/window-tabs"/>
-        <updated>2026-12-26T19:03:26.000Z</updated>
-        <content type="html"><![CDATA[<h2>Features</h2>
-<ul>
-<li><strong>Window groups</strong> — Keep up to 16 windows in each of 16 groups. Move, resize, snap or minimize them together. Use top tabs, a sidebar or an icon rail.</li>
-<li><strong>Split view</strong> — Keep several independent splits in one group. Arrange two to four panes in a row, column or grid. Resize panes independently, swap them or move a whole split.</li>
-<li><strong>Tab controls</strong> — Pin, rename, duplicate, reopen and search tabs. Preview windows, switch with the mouse wheel, drag files across tabs and mute audio from the strip.</li>
-<li><strong>File Explorer</strong> — Browse native folder tabs from a hover popup. Automatically add new Explorer windows to a group while keeping manually detached tabs separate.</li>
-<li><strong>Workspaces</strong> — Save four named layouts, create desktop shortcuts and restore available windows while missing apps start. Optionally reconnect open windows at startup.</li>
-<li><strong>Customization</strong> — Choose tab dimensions, themes, wallpaper tint, colors and shortcuts. Set rules for grouping new windows by application, title or window class.</li>
-</ul>
-<h3>Planned improvements</h3>
-<p>Workspace import and export, startup profiles and tab multi-selection.</p>
-<h2>How to use</h2>
-<h3>Group and organize windows</h3>
-<ol>
-<li>Drag a window by its title bar over another window. Release when the join hint appears. Alternatively, press <strong>Ctrl+Shift+F6</strong> in each window.</li>
-<li>Right-click a tab or the strip for <strong>Layout</strong>, <strong>Quick settings</strong> and <strong>Workspaces</strong>. Use <strong>+</strong> to open an app or folder and the adjacent arrow to reopen a closed tab.</li>
-<li>Drag past 75% of another tab to reorder. Drag outside the strip, middle-click a tab or choose <strong>Detach tab</strong> to restore its pre-group size. Hover over Explorer and click a folder to switch native tabs. Drag a native Explorer tab out to keep it separate.</li>
-<li>To recover a misplaced group, choose <strong>Layout → Bring group on screen</strong>. The group <strong>×</strong> ungroups windows by default. Closing all windows requires confirmation.</li>
-</ol>
-<h3>Work with split views</h3>
-<ul>
-<li>Hold one tab over the center of another for 350 ms. Release on the check mark. Repeat with another pair for a separate split, or add tabs to the first split up to four panes.</li>
-<li>Choose <strong>Split layout</strong> to change the arrangement. Drag a divider to resize or double-click it to reset proportions. Set the default layout under <strong>Layout and spacing</strong>.</li>
-<li>Drag between pane tabs and release on <strong>Swap panes</strong> or <strong>Move pane</strong>. Drag past the sorting threshold to move an unpinned split together. Drop on empty strip space to remove one pane, or choose <strong>End split view</strong> to separate the split.</li>
-<li>Adjust the hold time and sorting threshold in <strong>Quick settings</strong> or <strong>Dragging and previews</strong>.</li>
-</ul>
-<h3>Save and restore a workspace</h3>
-<ol>
-<li>Choose <strong>Workspaces</strong>, select an empty slot and choose <strong>Save all groups</strong>. Type a name and press Enter. Use <strong>Replace with current groups</strong> to update a saved layout.</li>
-<li>Choose <strong>Restore</strong> or <strong>Create desktop shortcut</strong>. Shortcuts use Windows PowerShell to signal the running mod and follow the same slot after replacement. Press <strong>Ctrl+Shift+F11</strong> to open Workspaces without a group.</li>
-<li>If an app is missing, check <strong>Open missing app</strong> for its status. Select it to retry, open it manually or choose <strong>Stop waiting</strong> to keep the groups already restored.</li>
-</ol>
-<p>Desktop shortcuts are created only on request and remain on the Desktop after the mod is disabled or removed. Delete them manually when no longer needed. Their custom icons may be lost on uninstall.</p>
-<p>Workspace snapshots must be owned by your Windows account and have a protected access list limited to your account and SYSTEM. Older snapshots that do not meet this requirement cannot be restored. Open the desired windows and use <strong>Replace with current groups</strong> to save them again. If Last session is blocked, resume session saving explicitly.</p>
-<p>Named workspaces store Explorer folder paths and the selected tab locally. Existing extra folder tabs stay open. Apps manage their own documents and browser sessions. Startup session recovery reconnects windows that are already open.</p>
-<h3>Default shortcuts</h3>
-<p>Hold <strong>Ctrl+Shift</strong> and press <strong>F6</strong> to join, <strong>F7</strong> to cycle, <strong>F8</strong> to ungroup or cancel a mark, <strong>F9</strong> to merge, <strong>F10</strong> to search or <strong>F11</strong> for workspaces. Set a shortcut to 0 to disable it.</p>
-<h3>Compatibility</h3>
-<p>Windhawk 2.0's UIAccess host supports elevated Task Manager. Other elevated windows are excluded. The active strip can overlap always-on-top windows. Experimental shadow reduction is off by default. Closing windows outside the mod or shutting down can save reduced sizes when it is enabled.</p>
-<h2>Screenshots</h2>
-<p><img src="https://i.imgur.com/ZGE2E18.png" alt="Window Tabs screenshot 1"></p>
-<p><img src="https://i.imgur.com/uVis17j.png" alt="Window Tabs screenshot 2"></p>
-<p><img src="https://i.imgur.com/1YzhmEV.png" alt="Window Tabs screenshot 3"></p>
-]]></content>
-        <author>
-            <name>nami</name>
-            <uri>https://github.com/nakunakumanami-design</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Refractive Glass Cursor 1.0]]></title>
-        <id>https://windhawk.net/mods/refractive-glass-cursor#ab9e4425ffb913f353d0ca978ddd3f1df8160c7a</id>
-        <link href="https://windhawk.net/mods/refractive-glass-cursor"/>
-        <updated>2026-12-25T12:01:09.000Z</updated>
-        <content type="html"><![CDATA[<h1>Refractive Glass Cursor</h1>
-<p><img src="https://raw.githubusercontent.com/janu832/windhawk-mods/refractive-glass-cursor-images/refractive-glass-cursor.gif" alt="The glass cursor over text, code and a wallpaper"></p>
-<p><em>Rendered with the mod's own shader and physics, since the glass can't be
-recorded from the screen.</em></p>
-<p>Turns the Windows cursor into a piece of liquid glass. It isn't a replaced
-cursor image: the mod captures the desktop on the GPU, and a shader refracts
-whatever is really behind the cursor.</p>
-<ul>
-<li><strong>Any size</strong> from 16 to 400 px, applied as soon as the settings are saved.</li>
-<li><strong>Four styles</strong>: an arrow, a classic arrow with a tail, a drop, and a lens
-around the normal cursor.</li>
-<li>Refraction, color dispersion, frosting, tint, highlights and shadow.</li>
-<li>The arrow, hand, text, resize and other cursors flow into each other.</li>
-<li>The glass stretches when it moves and gives way when you click.</li>
-<li><strong>Motion blur</strong>: a fast cursor leaves a streak of glass, which refracts the
-screen too. It can be turned off or adjusted.</li>
-</ul>
-<h2>Requirements</h2>
-<p>Windows 10 version 2004 or newer, and a graphics card with DirectX 11.</p>
-<h2>When the normal cursor is shown</h2>
-<p>The mod gives the normal cursor back on purpose in these cases, so that the
-pointer never disappears:</p>
-<ul>
-<li>over the Start menu, the notification center and other system windows which
-are above all normal windows,</li>
-<li>when an app uses a cursor of its own, such as a brush in a paint program,</li>
-<li>in full-screen games and apps (this can be turned off),</li>
-<li>on the lock screen and in UAC prompts.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>The glass is drawn by the desktop compositor rather than by the hardware
-cursor layer, so it's about 1-2 frames behind a fast mouse. The <strong>Lens</strong> style
-keeps the normal cursor on top, for aiming without a delay.</li>
-<li>The glass isn't visible in screenshots, recordings and shared screens. It has
-to be excluded from screen capture, or it would refract itself. The normal
-cursor is hidden meanwhile, so they may show no cursor at all. Turn the mod off
-or use the <strong>Lens</strong> style if others need to see where you point.</li>
-<li>The mod captures the screen with Desktop Duplication, which Windows allows for
-only a few apps at a time (four by default). If a recording or remote desktop
-tool can't start its capture, turn the mod off while you use it.</li>
-<li>Don't use it together with other mods which hide or draw the cursor.</li>
-<li>If the mod's process is killed and the cursor doesn't come back, disable and
-enable the mod.</li>
-</ul>
-<h2>Similar mods</h2>
-<ul>
-<li><strong>Liquid Glass Style Cursor</strong> draws its glass into the Windows cursor itself.
-Its cursor has no delay and is meant to be visible in recordings, but its size
-is limited by what Windows allows for a cursor. It's a round lens that turns
-into bars and rings. This mod draws an overlay instead, which is a little
-behind the mouse and can't be recorded, but can have any size and draw outside
-of the cursor. That's what the motion blur needs. It also keeps the usual
-outlines, such as the arrow and the hand.</li>
-<li><strong>Animated Dynamic Cursor</strong> swings and stretches the image of your own cursor.
-It doesn't look at what's behind the cursor, so there's no glass.</li>
-<li><strong>Pointer Afterimage Motion Blur</strong> adds a blur to your own cursor. Here, the
-blur is a streak of glass which refracts the screen.</li>
-</ul>
-<h2>Credits</h2>
-<p>The motion blur (how the trail fades, the speed thresholds and the settings) is
-based on <a href="https://github.com/sidlikesgrapess/CursorMotionBlur">Pointer Afterimage Motion
-Blur</a> by sidlikesgrapess
-(Unlicense).</p>
-]]></content>
-        <author>
-            <name>janu832</name>
-            <uri>https://github.com/janu832</uri>
         </author>
     </entry>
 </feed>

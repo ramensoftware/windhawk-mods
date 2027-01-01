@@ -2,12 +2,127 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-31T23:04:22.000Z</updated>
+    <updated>2027-01-01T00:00:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Clear notifications on middle click 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-clock-clear-notifications#26109b4f7aa73052b1a5acba3f53ed1142341121</id>
+        <link href="https://windhawk.net/mods/taskbar-clock-clear-notifications"/>
+        <updated>2027-01-01T00:00:57.000Z</updated>
+        <content type="html"><![CDATA[<h1>Clear notifications on middle click</h1>
+<p>Middle-click the clock or notification bell in the Windows 11 taskbar to clear
+all notifications immediately (cannot be undone). By default, the Notification
+Center stays closed when closed and closes when open (configurable in settings).</p>
+<p>Requires Windows notification access to be enabled under <strong>Settings → Privacy &amp;
+security → Notifications → Let apps access your notifications</strong>.</p>
+]]></content>
+        <author>
+            <name>Makstuff</name>
+            <uri>https://github.com/Makstuff</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Fluid-Zoom 1.2.0]]></title>
+        <id>https://windhawk.net/mods/fluid-zoom#4821780d15327336aef5b6d8e34a144c8e4952c6</id>
+        <link href="https://windhawk.net/mods/fluid-zoom"/>
+        <updated>2027-01-01T00:00:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Fluid-Zoom</h1>
+<p>A smooth, system-wide screen magnifier for Windows with touchpad pinch gestures and mouse wheel zoom. It brings macOS zoom capabilities to Windows.</p>
+<p><img src="https://raw.githubusercontent.com/gauravrocks009/Windhawk-Fluid-Zoom/main/images/demo.gif" alt="Fluid Zoom Demo"></p>
+<h2>Features</h2>
+<ul>
+<li>System-wide zooming across all Windows applications.</li>
+<li>Native touchpad pinch gesture support.</li>
+<li>Mouse wheel zoom support.</li>
+<li>Hardware-accelerated rendering using the Windows Magnification API.</li>
+<li>Cursor-centered zoom that follows your mouse.</li>
+<li>Fully interactive while zoomed (click, type, drag, scroll normally).</li>
+</ul>
+<h2>Controls</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Shortcut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zoom In</td>
+<td>Hold Modifier Key + Pinch Out (spread fingers) / Mouse Wheel Up</td>
+</tr>
+<tr>
+<td>Zoom Out</td>
+<td>Hold Modifier Key + Pinch In / Mouse Wheel Down</td>
+</tr>
+<tr>
+<td>Reset Zoom</td>
+<td><code>Esc</code></td>
+</tr>
+</tbody>
+</table>
+<h2>Settings Explained</h2>
+<p><strong>Modifier Key</strong>
+The keyboard key required to activate the zoom controls. Options include Alt, Shift, Caps Lock, or Win.</p>
+<p><strong>Zoom Speed (%)</strong>
+Controls how much the zoom level changes with each pinch gesture or mouse wheel step. Lower values provide finer control, while higher values zoom faster.</p>
+<p><strong>Max Zoom Level</strong>
+Limits how far the screen can be magnified.</p>
+<p><strong>Responsiveness</strong>
+Controls how quickly the zoom animation settles. Lower values (e.g., 5) create longer, more cinematic transitions. Higher values (e.g., 100) make zooming feel instantaneous.</p>
+<p><strong>Smooth Edges</strong>
+Uses Windows' built-in anti-aliasing to smooth jagged edges while zoomed.</p>
+<ul>
+<li><strong>Unchecked (Disabled):</strong> Sharper pixels and crisp text. Ideal for coding and reading.</li>
+<li><strong>Checked (Enabled):</strong> Smoother visuals. Better for images, videos, and presentations.</li>
+</ul>
+<p><strong>Integer Zoom Only</strong>
+Restricts the zoom to whole-number magnification levels (e.g., 2x, 3x, 4x) for precise pixel scaling.</p>
+<p><strong>Touchpad Pinch Zoom</strong>
+Enables two-finger pinch zoom on Windows Precision Touchpads while the modifier key is held (requires <strong>Touchpad scroll support</strong>).</p>
+<p><strong>Vendor Touchpad Pinch Without Modifier</strong>
+Disabled by default. Allows vendor-driver touchpads that emit injected <code>Ctrl + Wheel</code> events to zoom the screen even without holding the modifier key. Leave off if you use remote-control, key-remapping, or mouse software that injects <code>Ctrl + Wheel</code>.</p>
+<p><strong>Touchpad Scroll Support</strong>
+Allows modifier + two-finger touchpad scrolling (and Precision Touchpad pinch) to zoom by temporarily placing an invisible overlay over the screen while the modifier is held. Only activates when a Precision Touchpad is detected.</p>
+<h2>Standalone Application</h2>
+<p>I have also converted this mod into a standalone application for Windows. It is extremely lightweight and uses less than 50MBs of RAM!
+Here is the link for it:
+<a href="https://github.com/gauravrocks009/Fluid-Zoom/">Fluid-Zoom Standalone</a></p>
+<p><img src="https://raw.githubusercontent.com/gauravrocks009/Windhawk-Fluid-Zoom/main/images/settings.png" alt="Fluid Zoom Settings"></p>
+<h2>Support the Project</h2>
+<p>If you like this mod, please star it on GitHub!</p>
+<p>If you experience any issues, please open a ticket here: <a href="https://github.com/gauravrocks009/Windhawk-Fluid-Zoom/issues">GitHub Issues</a></p>
+<p>Check out other amazing projects: <a href="https://github.com/gauravrocks009">gauravrocks009 on GitHub</a></p>
+]]></content>
+        <author>
+            <name>Gaurav Nehra</name>
+            <uri>https://github.com/gauravrocks009</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Modern Context Menu Refresh 1.0.1]]></title>
+        <id>https://windhawk.net/mods/modern-context-menu-refresh#fb29fb9257d1c958f658f05a43b0b88652f784a3</id>
+        <link href="https://windhawk.net/mods/modern-context-menu-refresh"/>
+        <updated>2027-01-01T00:00:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>Modern Context Menu Refresh</h1>
+<p>Adds the native <strong>Refresh</strong> option right under <strong>Group by</strong> in the Windows 11 modern File Explorer context menu (This PC and folder backgrounds).</p>
+<p><img src="https://raw.githubusercontent.com/chohaibsoufiane/windhawk-mod-assets/main/modern-context-menu-refresh/comparison.png" alt="Before and After"></p>
+<ul>
+<li>Hooks <code>Windows.UI.FileExplorer.dll</code> inside <code>explorer.exe</code> (<code>ContextMenuPresenter_Old</code> and <code>ContextMenuPresenter</code>).</li>
+<li>Copies the native <code>Refresh</code> entry from the classic menu (the modern presenter maps the native icon).</li>
+<li>Works on any Windows display language and when dynamic command IDs shift (e.g. when <code>Undo</code> is present).</li>
+<li>Only touches background menus missing <code>Refresh</code>. No system files modified.</li>
+</ul>
+]]></content>
+        <author>
+            <name>lufylon</name>
+            <uri>https://github.com/chohaibsoufiane</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Outlook: close to tray 1.0.0]]></title>
         <id>https://windhawk.net/mods/outlook-close-to-tray#9a34998b377a07adf701c526b270ff4cb38495f7</id>
@@ -583,90 +698,6 @@ Windows' own.</li>
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[OverhauldedWin Alt+Tab 1.4.0]]></title>
-        <id>https://windhawk.net/mods/overhaulded-alt-tab#18157423b94ee5843401bbf191657e6e3815d7c2</id>
-        <link href="https://windhawk.net/mods/overhaulded-alt-tab"/>
-        <updated>2026-12-31T11:02:19.000Z</updated>
-        <content type="html"><![CDATA[<h3>New: Grid layout</h3>
-<ul>
-<li>Choose between <strong>Carousel</strong> and <strong>Grid</strong> from the new <em>Selector style</em> setting.</li>
-<li>The Grid panel fits its content: arranged automatically in up to 6 columns, leaving the desktop visible around it.</li>
-<li>A selection frame animates between cards instead of enlarging them.</li>
-<li>Hovering a card with the mouse selects it, and the up/down arrows move between rows.</li>
-<li>When a window closes, its card fades out and the others rearrange.</li>
-<li>Card size and spacing are configurable.</li>
-</ul>
-<h3>Removed</h3>
-<ul>
-<li>The Fullscreen background mode. Anyone who had it selected gets Frosted Glass.</li>
-</ul>
-<h3>Visual changes</h3>
-<ul>
-<li>New soft, blurred card shadows. The striped shadow seen during animations is gone.</li>
-<li>The Carousel is smaller (89% of its previous size) and shows up to 5 cards instead of 7.</li>
-<li>New Frosted Glass defaults: blur 10, tint opacity 35 and corner radius 28.</li>
-</ul>
-<h3>Performance</h3>
-<ul>
-<li>Shadows are generated once and reused.</li>
-<li>The interface is presented through DirectComposition, without copying each frame back to system memory.</li>
-<li>The frame rate and visual effects adapt when the system is under load.</li>
-<li>DWM preview updates are spread across frames.</li>
-</ul>
-<h3>Other improvements</h3>
-<ul>
-<li>Holding Tab repeats at the pace of the animation.</li>
-<li>Slightly longer card navigation animation.</li>
-<li>Settings that don’t apply to the selected layout are hidden (Windhawk 2.0).</li>
-<li>Performance summaries (<code>[PERF]</code>) are written to the mod log.</li>
-</ul>
-]]></content>
-        <author>
-            <name>IMiloDev</name>
-            <uri>https://github.com/IMiloDev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Clean Start Menu 1.2.0]]></title>
-        <id>https://windhawk.net/mods/clean-start-menu#69a30a36dd3445e7a3fed1fe26ab7cbf8bbe5b70</id>
-        <link href="https://windhawk.net/mods/clean-start-menu"/>
-        <updated>2026-12-31T11:02:13.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The search now ignores accents in every language, so &quot;cafe&quot; finds &quot;Café&quot;. Before, that only worked for German.</li>
-<li>Windows settings pages now also show up first if Windows isn't set to English or German.</li>
-<li>Some programs never showed up in your most used apps because of a word in their name, like HelpDesk, Inno Setup Compiler or Revo Uninstaller. Now they do if you use them.</li>
-<li>Ctrl+A in the search box selects what you typed, so you can delete or replace it.</li>
-<li>Backspace deletes a whole emoji instead of half of it.</li>
-<li>New effect: the menu can slide up from the taskbar when it opens. It's off by default.</li>
-<li>Removed one of your most used apps from the list? You can get it back now: right-click the list and choose &quot;Bring back&quot;.</li>
-<li>Apps you added from All Programs and then removed don't come back on their own anymore.</li>
-<li>If you have more folders than fit on the right, the ones you added now move into one entry, so nothing gets cut off.</li>
-<li>If a virus scanner or a backup has your list open for a moment, changes are still saved. Before, you got an error message.</li>
-<li>Folders you added keep their place when you switch between the two folder settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Pouyan</name>
-            <uri>https://github.com/Pouyand2</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.8.0]]></title>
-        <id>https://windhawk.net/mods/audio-hardware-volume-preset#52bd315ced99a70507c8171bf5c81f7e8b28c61d</id>
-        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
-        <updated>2026-12-31T10:00:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added two new Mini-HUD notification themes (Midnight Blue and High Contrast) alongside Dark and Light using a unified HudThemePalette table.</li>
-<li>Updated bottom-corner Mini-HUD positioning (ComputeHudPos) so pills sit cleanly above the taskbar when it is shown and align flush to the screen corner when the taskbar is hidden (e.g. auto-hide slid down or hidden).</li>
-<li>Updated README documentation to cover the new Mini-HUD themes and shown/hidden taskbar corner alignment.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>
