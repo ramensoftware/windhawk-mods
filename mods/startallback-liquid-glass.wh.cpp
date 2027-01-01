@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              startallback-liquid-glass-dock
+// @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass Dock
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
 // @version         1.0.4
