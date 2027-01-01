@@ -790,6 +790,7 @@ struct FolderSizeThreadCache {
     std::vector<BYTE> shellFolder;
     std::map<std::vector<BYTE>, std::optional<ULONGLONG>> sizes;
     ULONGLONG lastUsedTickCount = 0;
+    int activeCalls = 0;
 };
 
 class SrwLockExclusiveGuard {
@@ -811,7 +812,8 @@ std::unordered_map<DWORD, FolderSizeThreadCache> g_folderSizeCaches;
 void PruneExpiredFolderSizeCachesLocked(ULONGLONG now) {
     for (auto it = g_folderSizeCaches.begin();
          it != g_folderSizeCaches.end();) {
-        if (now > it->second.lastUsedTickCount &&
+        if (it->second.activeCalls == 0 &&
+            now > it->second.lastUsedTickCount &&
             now - it->second.lastUsedTickCount > kFolderSizeCacheTtlMs) {
             it = g_folderSizeCaches.erase(it);
         } else {
@@ -834,25 +836,26 @@ bool TryGetCachedFolderSize(const std::vector<BYTE>& shellFolder,
     {
         SrwLockExclusiveGuard guard(&g_folderSizeCacheLock);
         ULONGLONG now = GetTickCount64();
+        PruneExpiredFolderSizeCachesLocked(now);
 
-        auto cacheIt = g_folderSizeCaches.find(tid);
-        if (cacheIt != g_folderSizeCaches.end()) {
-            FolderSizeThreadCache& cache = cacheIt->second;
-            if (cache.shellFolder != shellFolder ||
-                (now > cache.lastUsedTickCount &&
-                 now - cache.lastUsedTickCount > kFolderSizeCacheTtlMs)) {
-                cache.sizes.clear();
-                cache.shellFolder = shellFolder;
-                cache.lastUsedTickCount = now;
+        FolderSizeThreadCache& cache = g_folderSizeCaches[tid];
+        if (cache.shellFolder != shellFolder) {
+            if (!cache.sizes.empty()) {
                 cleared = true;
-            } else {
-                cache.lastUsedTickCount = now;
-                auto entryIt = cache.sizes.find(childPidl);
-                if (entryIt != cache.sizes.end()) {
-                    *sizeOut = entryIt->second;
-                    hit = true;
-                }
             }
+            cache.sizes.clear();
+            cache.shellFolder = shellFolder;
+        } else {
+            auto entryIt = cache.sizes.find(childPidl);
+            if (entryIt != cache.sizes.end()) {
+                *sizeOut = entryIt->second;
+                cache.lastUsedTickCount = now;
+                hit = true;
+            }
+        }
+
+        if (!hit) {
+            cache.activeCalls++;
         }
     }
 
@@ -873,19 +876,17 @@ void StoreCachedFolderSize(const std::vector<BYTE>& shellFolder,
     DWORD tid = GetCurrentThreadId();
 
     SrwLockExclusiveGuard guard(&g_folderSizeCacheLock);
-    ULONGLONG now = GetTickCount64();
-    PruneExpiredFolderSizeCachesLocked(now);
-
     FolderSizeThreadCache& cache = g_folderSizeCaches[tid];
-    if (cache.shellFolder != shellFolder ||
-        (now > cache.lastUsedTickCount &&
-         now - cache.lastUsedTickCount > kFolderSizeCacheTtlMs)) {
+    if (cache.activeCalls > 0) {
+        cache.activeCalls--;
+    }
+    if (cache.shellFolder != shellFolder) {
         cache.sizes.clear();
         cache.shellFolder = shellFolder;
     }
 
     cache.sizes[childPidl] = size;
-    cache.lastUsedTickCount = now;
+    cache.lastUsedTickCount = GetTickCount64();
 }
 
 void ClearAllFolderSizeCaches() {
