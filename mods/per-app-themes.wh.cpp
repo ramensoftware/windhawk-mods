@@ -2,13 +2,13 @@
 // @id              per-app-themes
 // @name            Per-App Themes
 // @description     Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused
-// @version         1.0.0
+// @version         1.1.0
 // @author          TomberWolf
 // @github          https://github.com/TomberWolf
 // @include         explorer.exe
 // @license         MIT
 // @architecture    x86-64
-// @compilerOptions -luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid
+// @compilerOptions -luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -18,14 +18,18 @@ The look of apps can be customized individually: corner radius, theme of the
 app (dark / light), title bar including its own color, and, matching that, the
 taskbar as soon as the app is in focus.
 
+Add an app by clicking its window, by choosing it from the running apps or by
+entering its name. Each rule can be switched off temporarily in the list of
+apps, the app then behaves as if it had no rule.
+
 |![App settings](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png) | ![Taskbar follows the focused app](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif) |
 |--|--|
 
 All settings are in the mod's own window, with rules for single apps and global
 defaults. The window opens by itself the first time. After that, press
-Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
-here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
-new app, which can be changed in the settings window.
+`Win+Ctrl+Alt+S` to open it (can be changed in the settings
+here in Windhawk). `Win+Ctrl+Alt+R` adds the window under the mouse pointer as a
+new app (can be changed in the settings window).
 
 * "Inherit" (apps only) uses the global value. The taskbar theme is set per app
   only.
@@ -44,7 +48,18 @@ new app, which can be changed in the settings window.
   mod runs. If the mod doesn't run again, for example because it was disabled or
   removed in the meantime, the changed value stays.
 
-Requires Windows 11 (22H2 or later for the backdrop effect).
+## Compatibility
+
+| | Windows 11 | Windows 10 |
+|--|--|--|
+| Light or dark title bar | ✓ | ✓ |
+| Title bar color | ✓ | ✗ |
+| Corners, backdrop effect | ✓ | ✗ |
+| Taskbar theme | ✓ | ✓ |
+
+Settings which Windows 10 doesn't support are hidden there, their values are
+kept.
+Windows 11 22H2 or later is required for the backdrop effect.
 */
 // ==/WindhawkModReadme==
 
@@ -87,10 +102,12 @@ Requires Windows 11 (22H2 or later for the backdrop effect).
 #include <windows.h>
 #include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <dwmapi.h>
+#include <gdiplus.h>
 #include <objbase.h>
 #include <propsys.h>
 #include <sddl.h>
 #include <shellapi.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <functional>
@@ -98,6 +115,7 @@ Requires Windows 11 (22H2 or later for the backdrop effect).
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 constexpr DWORD kAttrDark = 20;
@@ -124,6 +142,7 @@ struct Rule {
     int values[kFields] = {-1, -1, -1, -1};
     std::wstring color;
     int maxOnly = -1;  // Taskbar theme only while maximized: -1 inherit, 0, 1.
+    bool enabled = true;  // false: kept in the list, but not applied.
 };
 
 // All of this state is only used on the worker thread.
@@ -219,27 +238,38 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
 ////////////////////////////////////////////////////////////////////////////////
 // Storage
 
+// "match|title bar|backdrop|corners|taskbar|color|max only|enabled"
 std::wstring RuleToString(const Rule& r) {
     std::wstring s = r.match;
-    for (int v : r.values) s += L'\t' + std::to_wstring(v);
-    return s + L'\t' + r.color + L'\t' + std::to_wstring(r.maxOnly);
+    for (int v : r.values) s += L'|' + std::to_wstring(v);
+    return s + L'|' + r.color + L'|' + std::to_wstring(r.maxOnly) + L'|' +
+           (r.enabled ? L'1' : L'0');
 }
 
 bool RuleFromString(const std::wstring& s, Rule* r) {
+    // Version 1.0 separated with tabs and had no "enabled".
+    bool old = s.find(L'\t') != std::wstring::npos;
+    wchar_t separator = old ? L'\t' : L'|';
     std::vector<std::wstring> parts(1);
     for (wchar_t c : s) {
-        if (c == L'\t') parts.emplace_back();
+        if (c == separator) parts.emplace_back();
         else parts.back() += c;
     }
-    if (parts.size() != kFields + 3 || parts[0].empty()) return false;
+    size_t tail = kFields + (old ? 2 : 3);
+    if (parts.size() <= tail) return false;
+    // A window class name may contain the separator.
+    size_t first = parts.size() - tail;
     r->match = parts[0];
+    for (size_t i = 1; i < first; i++) r->match += separator + parts[i];
+    if (r->match.empty()) return false;
     for (int i = 0; i < kFields; i++) {
-        int v = _wtoi(parts[i + 1].c_str());
+        int v = _wtoi(parts[first + i].c_str());
         r->values[i] = v >= -1 && v < (int)kOptions[i].size() ? v : -1;
     }
-    r->color = parts[kFields + 1];
-    r->maxOnly = _wtoi(parts[kFields + 2].c_str());
+    r->color = parts[first + kFields];
+    r->maxOnly = _wtoi(parts[first + kFields + 1].c_str());
     if (r->maxOnly < -1 || r->maxOnly > 1) r->maxOnly = -1;
+    r->enabled = old || parts[first + kFields + 2] != L"0";
     return true;
 }
 
@@ -455,6 +485,7 @@ Rule EffectiveStyle(HWND hwnd) {
     std::wstring exe = WindowProcessName(hwnd);
     std::wstring cls = ClassName(hwnd);
     for (const Rule& rule : g_rules) {
+        if (!rule.enabled) continue;
         PCWSTR m = rule.match.c_str();
         if (_wcsicmp(m, exe.c_str()) != 0 && _wcsicmp(m, cls.c_str()) != 0 &&
             _wcsicmp((rule.match + L".exe").c_str(), exe.c_str()) != 0) {
@@ -477,6 +508,29 @@ DWORD ReadTheme(PCWSTR name) {
     RegGetValueW(HKEY_CURRENT_USER, kPersonalize, name, RRF_RT_REG_DWORD,
                  nullptr, &value, &size);
     return value;
+}
+
+DWORD WindowsBuild() {
+    static const DWORD build = [] {
+        using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+        HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+        auto getVersion =
+            ntdll ? (RtlGetVersionFn)GetProcAddress(ntdll, "RtlGetVersion")
+                  : nullptr;
+        OSVERSIONINFOW info = {sizeof(info)};
+        return getVersion && getVersion(&info) == 0 ? info.dwBuildNumber : 0;
+    }();
+    return build;
+}
+
+// Corners, backdrop and colors per window, and XAML Islands in the shell.
+bool IsWindows11() {
+    return WindowsBuild() >= 22000;
+}
+
+// The dark title bar had another number before Windows 10 20H1.
+DWORD DarkAttr() {
+    return WindowsBuild() >= 19041 ? kAttrDark : 19;
 }
 
 // Sets an attribute and remembers the previous value. A null value restores it.
@@ -526,13 +580,34 @@ bool IsStylable(HWND hwnd) {
     return (style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME);
 }
 
+std::unordered_map<HWND, int> g_shownDark;  // Windows 10 only.
+
+// Windows 10 repaints the title bar only when the activation changes.
+void RepaintCaption(HWND hwnd) {
+    bool active = GetForegroundWindow() == hwnd;
+    SendNotifyMessageW(hwnd, WM_NCACTIVATE, !active, 0);
+    SendNotifyMessageW(hwnd, WM_NCACTIVATE, active, 0);
+}
+
 void ApplyWindow(HWND hwnd) {
     if (!IsStylable(hwnd)) return;
     Rule s = EffectiveStyle(hwnd);
 
     int t = s.values[kTitleBar];
     DWORD dark = t == 3 || (t == 1 && !ReadTheme(L"AppsUseLightTheme"));
-    SetAttr(hwnd, kAttrDark, t ? &dark : nullptr, 0);
+    SetAttr(hwnd, DarkAttr(), t ? &dark : nullptr, 0);
+    if (!IsWindows11()) {
+        // Windows 10 repaints the title bar only when the activation changes.
+        // -1: not touched by the mod.
+        int shown = t ? (int)dark : -1;
+        auto it = g_shownDark.find(hwnd);
+        if (shown != (it == g_shownDark.end() ? -1 : it->second)) {
+            if (t) g_shownDark[hwnd] = shown;
+            else g_shownDark.erase(it);
+            RepaintCaption(hwnd);
+        }
+        return;  // Windows 10 has nothing else per window.
+    }
 
     // The option indexes match the DWM values.
     DWORD corner = s.values[kCorners];
@@ -679,6 +754,22 @@ void WatchWindow(HWND hwnd) {
 
 bool g_sessionEnding;  // Apps are closing, focus changes must not write again.
 
+bool IsShellUi(HWND hwnd) {
+    std::wstring cls = ClassName(hwnd);
+    std::wstring exe = WindowProcessName(hwnd);
+    for (PCWSTR shell : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",
+                         L"XamlExplorerHostIslandWindow",
+                         L"TopLevelWindowForOverflowXamlIsland",
+                         L"ForegroundStaging"}) {
+        if (cls == shell) return true;
+    }
+    for (PCWSTR shell : {L"StartMenuExperienceHost.exe", L"SearchHost.exe",
+                         L"ShellExperienceHost.exe", L"ShellHost.exe"}) {
+        if (_wcsicmp(exe.c_str(), shell) == 0) return true;
+    }
+    return false;
+}
+
 void UpdateTaskbar() {
     if (g_sessionEnding) return;
     HWND hwnd = GetForegroundWindow();
@@ -688,18 +779,7 @@ void UpdateTaskbar() {
     if (pid == GetCurrentProcessId()) return;
 
     // Keep the current theme while the shell's own UI has the focus.
-    std::wstring cls = ClassName(hwnd);
-    std::wstring exe = WindowProcessName(hwnd);
-    for (PCWSTR shell : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",
-                         L"XamlExplorerHostIslandWindow",
-                         L"TopLevelWindowForOverflowXamlIsland",
-                         L"ForegroundStaging"}) {
-        if (cls == shell) return;
-    }
-    for (PCWSTR shell : {L"StartMenuExperienceHost.exe", L"SearchHost.exe",
-                         L"ShellExperienceHost.exe", L"ShellHost.exe"}) {
-        if (_wcsicmp(exe.c_str(), shell) == 0) return;
-    }
+    if (IsShellUi(hwnd)) return;
 
     Rule style = EffectiveStyle(hwnd);
     int theme = style.values[kTaskbar];
@@ -745,10 +825,13 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
     }
     if (event == EVENT_OBJECT_DESTROY) {
         g_originals.erase(hwnd);
+        g_shownDark.erase(hwnd);
         return;
     }
     ApplyWindow(hwnd);
-    if (event == EVENT_SYSTEM_FOREGROUND) ScheduleTaskbar();
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        ScheduleTaskbar();
+    }
 }
 
 BOOL CALLBACK EnumApplyProc(HWND hwnd, LPARAM) {
@@ -768,6 +851,8 @@ void RestoreAll() {
         }
     }
     g_originals.clear();
+    for (const auto& [hwnd, dark] : g_shownDark) RepaintCaption(hwnd);
+    g_shownDark.clear();
     RestoreTaskbar(kSyncBroadcast);
 }
 
@@ -790,13 +875,13 @@ using winrt::Windows::UI::Color;
 // Every text in English, German, French, Spanish and Italian.
 enum Str {
     sGlobal, sApps, sAppearance, sShortcuts, sRules, sWindow, sGlobalInfo,
-    sAppsInfo, sYourApps, sNoApps, sAddApp, sPick, sPickInfo, sPicking,
+    sAppsInfo, sYourApps, sNoApps, sAddApp, sPick, sPickInfo,
     sRunning, sRunningInfo, sManual, sManualInfo, sProgram, sMatch, sMatchInfo,
     sLook, sTitleBar, sTitleBarInfo, sColor, sColorInfo, sBackdrop,
     sBackdropInfo, sCorners, sCornersInfo, sTaskbarHead, sTaskbar, sTaskbarInfo, sMaxOnly, sMaxOnlyInfo,
     sRemove, sInherit, sDefault, sSystem, sLight, sDark, sNone, sSquare,
     sRounded, sSmall, sCustom, sTheme, sMaterial, sSolid, sLanguage,
-    sOpenKey, sAddKey, sKeyInfo, sOpenInfo, sOff, sPress, sBehavior, sDelay, sDelayInfo, sAdd, sInUse, sAcrylic, sRecordHelp, sCount
+    sOpenKey, sAddKey, sKeyInfo, sOpenInfo, sOff, sPress, sBehavior, sDelay, sDelayInfo, sAdd, sInUse, sAcrylic, sRecordHelp, sNoColor, sCount
 };
 
 struct Tr {
@@ -815,8 +900,7 @@ constexpr Tr kStrings[sCount] = {
     {L"No app added yet.", L"Noch keine App hinzugefügt.", L"Aucune application ajoutée.", L"Aún no hay aplicaciones.", L"Nessuna app aggiunta."},
     {L"Add app", L"App hinzufügen", L"Ajouter une application", L"Añadir aplicación", L"Aggiungi app"},
     {L"Pick a window", L"Fenster auswählen", L"Choisir une fenêtre", L"Elegir una ventana", L"Scegli una finestra"},
-    {L"Hold the button, release over the window.", L"Maustaste halten, über dem Fenster loslassen.", L"Maintenez le bouton, relâchez sur la fenêtre.", L"Mantén el botón y suelta sobre la ventana.", L"Tieni premuto e rilascia sulla finestra."},
-    {L"Release over the target window …", L"Über dem Zielfenster loslassen …", L"Relâchez sur la fenêtre cible …", L"Suelta sobre la ventana …", L"Rilascia sulla finestra …"},
+    {L"Click the window. Right-click or Esc cancels.", L"Fenster anklicken. Rechtsklick oder Esc bricht ab.", L"Cliquez sur la fenêtre. Clic droit ou Échap annule.", L"Haz clic en la ventana. Clic derecho o Esc cancela.", L"Fai clic sulla finestra. Clic destro o Esc annulla."},
     {L"Running apps", L"Laufende Apps", L"Applications ouvertes", L"Aplicaciones abiertas", L"App in esecuzione"},
     {L"Choose from the open windows.", L"Aus den offenen Fenstern wählen.", L"Choisir parmi les fenêtres ouvertes.", L"Elegir entre las ventanas abiertas.", L"Scegli tra le finestre aperte."},
     {L"Enter manually", L"Manuell eingeben", L"Saisir manuellement", L"Introducir a mano", L"Inserisci a mano"},
@@ -844,7 +928,7 @@ constexpr Tr kStrings[sCount] = {
     {L"System", L"System", L"Système", L"Sistema", L"Sistema"},
     {L"Light", L"Hell", L"Clair", L"Claro", L"Chiaro"},
     {L"Dark", L"Dunkel", L"Sombre", L"Oscuro", L"Scuro"},
-    {L"None", L"Keine", L"Aucun", L"Ninguno", L"Nessuno"},
+    {L"None", L"Keiner", L"Aucun", L"Ninguno", L"Nessuno"},
     {L"Square", L"Eckig", L"Carrés", L"Rectas", L"Squadrati"},
     {L"Rounded", L"Abgerundet", L"Arrondis", L"Redondeadas", L"Arrotondati"},
     {L"Less rounded", L"Weniger abgerundet", L"Moins arrondis", L"Menos redondeadas", L"Meno arrotondati"},
@@ -865,10 +949,10 @@ constexpr Tr kStrings[sCount] = {
     {L"Add", L"Hinzufügen", L"Ajouter", L"Añadir", L"Aggiungi"},
     {L"Already used by another app", L"Bereits von einer anderen App belegt", L"Déjà utilisé par une autre application", L"Ya lo usa otra aplicación", L"Già usato da un’altra app"},
     {L"Acrylic", L"Acryl", L"Acrylique", L"Acrílico", L"Acrilico"},
-    {L"Click, then press the shortcut. Esc cancels, Backspace disables.", L"Anklicken und Kombination drücken. Esc bricht ab, Rücktaste schaltet aus.", L"Cliquez puis appuyez. Échap annule, Retour arrière désactive.", L"Haz clic y pulsa. Esc cancela, Retroceso desactiva.", L"Fai clic e premi. Esc annulla, Backspace disattiva."}};
+    {L"Click, then press the shortcut. Esc cancels, Backspace disables.", L"Anklicken und Kombination drücken. Esc bricht ab, Rücktaste schaltet aus.", L"Cliquez puis appuyez. Échap annule, Retour arrière désactive.", L"Haz clic y pulsa. Esc cancela, Retroceso desactiva.", L"Fai clic e premi. Esc annulla, Backspace disattiva."},
+    {L"None", L"Keine", L"Aucune", L"Ninguno", L"Nessuno"}};
 
 constexpr int kAppearancePage = -2, kAppsPage = -3, kShortcutsPage = -4;
-constexpr UINT_PTR kPickTimer = 7;
 
 wuxh::WindowsXamlManager g_xaml{nullptr};
 wuxh::DesktopWindowXamlSource g_source{nullptr};
@@ -1365,9 +1449,8 @@ Rule& CurrentRule() {
     return g_page < 0 ? g_global : g_rules[g_page];
 }
 
-void CommitMatch() {
-    if (!g_matchBox || g_page < 0 || g_page >= (int)g_rules.size()) return;
-    std::wstring match{g_matchBox.Text()};
+void SetMatch(std::wstring match) {
+    if (g_page < 0 || g_page >= (int)g_rules.size()) return;
     for (wchar_t& c : match) {
         if (c == L'\t') c = L' ';
     }
@@ -1376,6 +1459,10 @@ void CommitMatch() {
     // No rebuild here: it would swallow a click that moved the focus away.
     if (g_pageTitle) g_pageTitle.Text(match);
     Commit();
+}
+
+void CommitMatch() {
+    if (g_matchBox) SetMatch(std::wstring{g_matchBox.Text()});
 }
 
 void SelectPage(int page) {
@@ -1409,6 +1496,59 @@ std::wstring NameUnderCursor() {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     return pid == GetCurrentProcessId() ? L"" : WindowProcessName(hwnd);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Picking a window by clicking it: a see-through overlay over all monitors.
+
+HWND g_pickOverlay;
+
+void FinishPick(bool cancelled) {
+    if (!g_pickOverlay) return;
+    HWND overlay = g_pickOverlay;
+    g_pickOverlay = nullptr;
+    ShowWindow(overlay, SW_HIDE);
+    std::wstring name = cancelled ? L"" : NameUnderCursor();
+    if (g_window) {
+        ShowWindow(g_window, SW_SHOW);
+        SetForegroundWindow(g_window);
+    }
+    DestroyWindow(overlay);
+    if (!name.empty() && g_window) AddRule(name);
+}
+
+LRESULT CALLBACK PickProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_SETCURSOR:
+            SetCursor(LoadCursorW(nullptr, IDC_CROSS));
+            return TRUE;
+        case WM_LBUTTONUP:
+            FinishPick(false);
+            return 0;
+        case WM_RBUTTONUP:
+            FinishPick(true);
+            return 0;
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE) FinishPick(true);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void StartPick() {
+    if (g_pickOverlay || !g_window) return;
+    g_pickOverlay = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, L"PerAppThemes.Pick",
+        nullptr, WS_POPUP, GetSystemMetrics(SM_XVIRTUALSCREEN),
+        GetSystemMetrics(SM_YVIRTUALSCREEN),
+        GetSystemMetrics(SM_CXVIRTUALSCREEN),
+        GetSystemMetrics(SM_CYVIRTUALSCREEN), nullptr, nullptr,
+        GetModuleHandleW(nullptr), nullptr);
+    if (!g_pickOverlay) return;
+    SetLayeredWindowAttributes(g_pickOverlay, 0, 50, LWA_ALPHA);
+    ShowWindow(g_pickOverlay, SW_SHOW);
+    SetForegroundWindow(g_pickOverlay);
+    ShowWindow(g_window, SW_HIDE);
 }
 
 BOOL CALLBACK EnumNamesProc(HWND hwnd, LPARAM param) {
@@ -1605,7 +1745,7 @@ wux::FrameworkElement ColorControl() {
     COLORREF rgb = RGB(0, 120, 212);
     bool custom = ParseColor(color, &rgb);
 
-    std::vector<std::wstring> items = {T(sNone), T(sCustom)};
+    std::vector<std::wstring> items = {T(sNoColor), T(sCustom)};
     if (isRule) items.insert(items.begin(), T(sInherit));
     int selected = (custom ? 1 : 0) + isRule;
     if (color.empty()) selected = 0;
@@ -1656,7 +1796,7 @@ wux::FrameworkElement ColorControl() {
 
 // Windows 11's switch as the Taskbar Fluent Media Player draws it: 40x20 with a
 // 12px knob, which grows under the pointer.
-wuxc::Grid MaxOnlySwitch() {
+wuxc::Grid Switch(bool initial, std::function<void(bool)> change) {
     bool dark = UiDark();
     wuxc::Grid sw;
     sw.Width(40);
@@ -1682,7 +1822,7 @@ wuxc::Grid MaxOnlySwitch() {
     sw.Children().Append(track);
     sw.Children().Append(knob);
 
-    auto state = std::make_shared<bool>(CurrentRule().maxOnly == 1);
+    auto state = std::make_shared<bool>(initial);
     auto paint = [=](bool on) {
         knobX.TranslateX(on ? 20.0 : 0.0);
         if (on) {
@@ -1704,12 +1844,11 @@ wuxc::Grid MaxOnlySwitch() {
         knobX.ScaleX(x);
         knobX.ScaleY(y);
     };
-    sw.Tapped([state, paint](auto&&, auto const& e) {
+    sw.Tapped([state, paint, change](auto&&, auto const& e) {
         e.Handled(true);
         *state = !*state;
         paint(*state);
-        CurrentRule().maxOnly = *state;
-        Commit();
+        change(*state);
     });
     sw.PointerEntered([=](auto&&, auto&&) {
         if (!*state) track.Background(dark ? Brush(18, 255, 255, 255) : Brush(14, 0, 0, 0));
@@ -1725,10 +1864,22 @@ wuxc::Grid MaxOnlySwitch() {
     return sw;
 }
 
-wuxc::Button FieldCombo(int field) {
+wuxc::Grid MaxOnlySwitch() {
+    return Switch(CurrentRule().maxOnly == 1, [](bool on) {
+        CurrentRule().maxOnly = on;
+        Commit();
+    });
+}
+
+struct FieldChoices {
+    std::vector<std::wstring> items;
+    std::vector<int> stored;  // The value of each item, -1 = inherit.
+    int selected = 0;
+};
+
+FieldChoices ChoicesFor(int field) {
     // The taskbar theme has no global value, so there is nothing to inherit.
-    bool isRule = g_page >= 0;
-    int inherit = isRule && field != kTaskbar;
+    bool inherit = g_page >= 0 && field != kTaskbar;
     const std::vector<std::wstring> options[kFields] = {
         {T(sDefault), T(sSystem), T(sLight), T(sDark)},
         {T(sDefault), T(sNone), L"Mica", T(sAcrylic), L"Mica Alt"},
@@ -1737,20 +1888,26 @@ wuxc::Button FieldCombo(int field) {
     // Shown order of the stored values, which map to DWM's own numbers.
     const std::vector<int> order[kFields] = {
         {0, 1, 2, 3}, {0, 2, 4, 3, 1}, {0, 2, 3, 1}, {0, 1, 2}};
-    std::vector<std::wstring> items;
-    if (inherit) items.push_back(T(sInherit));
-    for (int value : order[field]) items.push_back(options[field][value]);
-
-    int value = CurrentRule().values[field];
-    int selected = 0;
-    if (value >= 0 || !inherit) {
-        auto it = std::find(order[field].begin(), order[field].end(),
-                            std::max(value, 0));
-        selected = (int)(it - order[field].begin()) + inherit;
+    FieldChoices choices;
+    if (inherit) {
+        choices.items.push_back(T(sInherit));
+        choices.stored.push_back(-1);
     }
-    std::vector<int> shown = order[field];
-    return Combo(items, selected, [field, inherit, shown](int index) {
-        CurrentRule().values[field] = index < inherit ? -1 : shown[index - inherit];
+    int value = CurrentRule().values[field];
+    if (!inherit) value = std::max(value, 0);
+    for (int option : order[field]) {
+        if (option == value) choices.selected = (int)choices.items.size();
+        choices.items.push_back(options[field][option]);
+        choices.stored.push_back(option);
+    }
+    return choices;
+}
+
+wuxc::Button FieldCombo(int field) {
+    FieldChoices choices = ChoicesFor(field);
+    std::vector<int> stored = choices.stored;
+    return Combo(choices.items, choices.selected, [field, stored](int index) {
+        CurrentRule().values[field] = stored[index];
         Commit();
     });
 }
@@ -1855,22 +2012,38 @@ void ShowManualEntry(wuxc::Button const& anchor) {
     fly.ShowAt(anchor);
 }
 
-void AppsPage(wuxc::StackPanel const& page) {
-    wuxc::StackPanel list = Section(page, T(sYourApps));
-    for (int i = 0; i < (int)g_rules.size(); i++) {
-        ClickRow(list, RuleGlyph(g_rules[i].match), g_rules[i].match, L"")
-            .Click([i](auto&&, auto&&) { SelectPage(i); });
-    }
-    if (g_rules.empty()) Row(list, L"\uE946", T(sNoApps), L"", nullptr);
+// A row which opens the rule, with a switch to turn the rule on and off. The
+// switch lies on top of the button rather than inside it, so using it doesn't
+// open the rule.
+void AppRow(wuxc::StackPanel const& list, int index) {
+    wuxc::Button button =
+        ClickRow(list, RuleGlyph(g_rules[index].match),
+                                   g_rules[index].match, L"");
+    button.Click([index](auto&&, auto&&) { SelectPage(index); });
 
-    wuxc::StackPanel add = Section(page, T(sAddApp));
-    wuxc::Button pick = ClickRow(add, L"pick", T(sPick), T(sPickInfo));
-    pick.ClickMode(wuxc::ClickMode::Press);
-    pick.Click([](auto&& sender, auto&&) {
-        sender.template as<wuxc::Button>().Content(
-            RowContent(L"pick", T(sPicking), L"", nullptr));
-        SetTimer(g_window, kPickTimer, 30, nullptr);
+    wuxc::Grid toggle = Switch(g_rules[index].enabled, [index](bool on) {
+        // No rebuild: the switch paints itself, and the list keeps its place.
+        g_rules[index].enabled = on;
+        Commit();
     });
+    toggle.HorizontalAlignment(wux::HorizontalAlignment::Right);
+    toggle.VerticalAlignment(wux::VerticalAlignment::Center);
+    toggle.Margin({0, 0, 48, 0});
+
+    // ClickRow wrapped the button in the line between the rows.
+    auto line = list.Children()
+                    .GetAt(list.Children().Size() - 1)
+                    .as<wuxc::Border>();
+    wuxc::Grid row;
+    line.Child(row);
+    row.Children().Append(button);
+    row.Children().Append(toggle);
+}
+
+void AppsPage(wuxc::StackPanel const& page) {
+    wuxc::StackPanel add = Section(page, T(sAddApp));
+    ClickRow(add, L"pick", T(sPick), T(sPickInfo))
+        .Click([](auto&&, auto&&) { StartPick(); });
     ClickRow(add, L"\uE71D", T(sRunning), T(sRunningInfo))
         .Click([](auto&& sender, auto&&) {
             ShowRunningApps(sender.template as<wuxc::Button>());
@@ -1879,6 +2052,10 @@ void AppsPage(wuxc::StackPanel const& page) {
         .Click([](auto&& sender, auto&&) {
             ShowManualEntry(sender.template as<wuxc::Button>());
         });
+
+    wuxc::StackPanel list = Section(page, T(sYourApps));
+    for (int i = 0; i < (int)g_rules.size(); i++) AppRow(list, i);
+    if (g_rules.empty()) Row(list, L"\uE946", T(sNoApps), L"", nullptr);
 }
 
 void StoredCombo(wuxc::StackPanel const& card, PCWSTR glyph, int title,
@@ -1901,6 +2078,17 @@ void AppearancePage(wuxc::StackPanel const& page) {
                  L"Italiano"});
 }
 
+void StartRecording(PCWSTR key) {
+    StopRecording();
+    // Registered shortcuts would fire instead of being recorded.
+    UnregisterHotKey(g_control, 1);
+    UnregisterHotKey(g_control, 2);
+    g_recording = key;
+    g_recordMods = 0;
+    g_keyHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardProc,
+                                  GetModuleHandleW(nullptr), 0);
+}
+
 wuxc::Button KeyButton(PCWSTR key, DWORD fallback) {
     wuxc::Button button;
     StyleButton(button);
@@ -1911,14 +2099,7 @@ wuxc::Button KeyButton(PCWSTR key, DWORD fallback) {
     wuxc::ToolTipService::SetToolTip(
         button, winrt::box_value(winrt::hstring(T(sRecordHelp))));
     button.Click([key](auto&& sender, auto&&) {
-        StopRecording();
-        // Registered shortcuts would fire instead of being recorded.
-        UnregisterHotKey(g_control, 1);
-        UnregisterHotKey(g_control, 2);
-        g_recording = key;
-        g_recordMods = 0;
-        g_keyHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardProc,
-                                      GetModuleHandleW(nullptr), 0);
+        StartRecording(key);
         sender.template as<wuxc::Button>().Content(
             winrt::box_value(winrt::hstring(T(sPress))));
     });
@@ -2045,8 +2226,1028 @@ void HideTitleBarIcon(HWND hwnd) {
     set(hwnd, 1 /*WTA_NONCLIENT*/, &options, sizeof(options));
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Settings window for Windows 10: the same layout, drawn with GDI and GDI+.
+
+HICON g_iconBig, g_iconSmall;
+void SetWindowIdentity(HWND hwnd);
+
+namespace classic {
+
+constexpr int kFirstEditId = 1000;
+
+struct Palette {
+    COLORREF back, card, border, hover, control, text, sub, accent;
+};
+
+struct Element {
+    RECT rc;  // In content coordinates (before scrolling).
+    std::function<void(HDC, RECT, bool)> draw;
+    std::function<void(RECT)> click;  // Gets the rectangle on screen.
+    bool fixed;                       // The sidebar doesn't scroll.
+};
+
+struct EditField {
+    HWND hWnd;
+    RECT rc;
+    std::function<void(const std::wstring&)> apply;
+};
+
+struct Card {
+    int x, width, top, y, rows;
+    size_t background;
+};
+
+Palette g_colors;
+std::vector<Element> g_elements;
+std::vector<EditField> g_edits;
+HFONT g_fontBody, g_fontSmall, g_fontBold, g_fontTitle, g_fontIcon;
+HBRUSH g_editBrush;
+int g_scroll;
+int g_contentHeight;
+int g_hover = -1;
+int g_uiDpi = 96;
+int g_shownPage;
+bool g_manualOpen;
+bool g_filling;
+
+HFONT MakeFont(PCWSTR face, int size, int weight) {
+    return CreateFontW(-MulDiv(size, g_uiDpi, 96), 0, 0, 0, weight, FALSE,
+                       FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                       DEFAULT_PITCH | FF_DONTCARE, face);
+}
+
+int Px(int value) {
+    return MulDiv(value, g_uiDpi, 96);
+}
+
+RECT Box(int x, int y, int w, int h) {
+    return {x, y, x + w, y + h};
+}
+
+Gdiplus::Color Gp(COLORREF color) {
+    return Gdiplus::Color(255, GetRValue(color), GetGValue(color),
+                          GetBValue(color));
+}
+
+// An anti-aliased rounded rectangle.
+void FillRound(HDC hdc, RECT rc, int radius, COLORREF fill, COLORREF border) {
+    Gdiplus::Graphics graphics(hdc);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    float x = (float)rc.left + 0.5f;
+    float y = (float)rc.top + 0.5f;
+    float w = (float)(rc.right - rc.left) - 1;
+    float h = (float)(rc.bottom - rc.top) - 1;
+    float d = (float)radius * 2;
+    Gdiplus::GraphicsPath path;
+    path.AddArc(x, y, d, d, 180, 90);
+    path.AddArc(x + w - d, y, d, d, 270, 90);
+    path.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+    path.AddArc(x, y + h - d, d, d, 90, 90);
+    path.CloseFigure();
+    Gdiplus::SolidBrush brush(Gp(fill));
+    graphics.FillPath(&brush, &path);
+    Gdiplus::Pen pen(Gp(border), 1);
+    graphics.DrawPath(&pen, &path);
+}
+
+void DrawString(HDC hdc,
+                const std::wstring& text,
+                RECT rc,
+                HFONT font,
+                COLORREF color,
+                UINT flags = DT_LEFT | DT_VCENTER) {
+    SelectObject(hdc, font);
+    SetTextColor(hdc, color);
+    SetBkMode(hdc, TRANSPARENT);
+    DrawTextW(hdc, text.c_str(), -1, &rc,
+              flags | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+}
+
+void Add(RECT rc,
+         std::function<void(HDC, RECT, bool)> draw,
+         std::function<void(RECT)> click = nullptr,
+         bool fixed = false) {
+    g_elements.push_back({rc, std::move(draw), std::move(click), fixed});
+}
+
+void AddText(RECT rc, const std::wstring& text, HFONT font, COLORREF color) {
+    Add(rc,
+        [=](HDC hdc, RECT r, bool) { DrawString(hdc, text, r, font, color); });
+}
+
+struct DropState {
+    std::vector<std::wstring> items;
+    int current;
+    int hover;
+    int scroll;
+    std::function<void(int)> pick;
+};
+
+HWND g_drop;
+DropState g_dropState;
+
+void CloseDropdown() {
+    if (!g_drop)
+        return;
+    HWND drop = g_drop;
+    g_drop = nullptr;
+    DestroyWindow(drop);
+}
+
+LRESULT CALLBACK DropProc(HWND hWnd,
+                          UINT message,
+                          WPARAM wParam,
+                          LPARAM lParam) {
+    int itemHeight = Px(34);
+    RECT client;
+    GetClientRect(hWnd, &client);
+    int index = (GET_Y_LPARAM(lParam) + g_dropState.scroll - Px(4)) /
+                (itemHeight > 0 ? itemHeight : 1);
+    bool valid = index >= 0 && index < (int)g_dropState.items.size();
+    switch (message) {
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC hdc = BeginPaint(hWnd, &ps);
+            HBRUSH back = CreateSolidBrush(g_colors.card);
+            FillRect(hdc, &client, back);
+            DeleteObject(back);
+            for (int i = 0; i < (int)g_dropState.items.size(); i++) {
+                RECT rc =
+                    Box(Px(4), Px(4) + i * itemHeight - g_dropState.scroll,
+                        client.right - Px(8), itemHeight - Px(2));
+                if (i == g_dropState.hover || i == g_dropState.current) {
+                    FillRound(hdc, rc, Px(4), g_colors.hover, g_colors.hover);
+                }
+                if (i == g_dropState.current) {
+                    RECT pill = Box(rc.left, rc.top + Px(8), Px(3), Px(16));
+                    FillRound(hdc, pill, 1, g_colors.accent, g_colors.accent);
+                }
+                rc.left += Px(12);
+                DrawString(hdc, g_dropState.items[i], rc, g_fontBody,
+                           g_colors.text);
+            }
+            FrameRect(hdc, &client, (HBRUSH)GetStockObject(GRAY_BRUSH));
+            EndPaint(hWnd, &ps);
+            return 0;
+        }
+        case WM_MOUSEMOVE:
+            if (g_dropState.hover != (valid ? index : -1)) {
+                g_dropState.hover = valid ? index : -1;
+                InvalidateRect(hWnd, nullptr, FALSE);
+            }
+            return 0;
+        case WM_MOUSEWHEEL: {
+            int max = (int)g_dropState.items.size() * itemHeight + Px(8) -
+                      client.bottom;
+            int scroll = g_dropState.scroll -
+                         GET_WHEEL_DELTA_WPARAM(wParam) / 120 * itemHeight;
+            scroll = scroll > max ? max : scroll;
+            g_dropState.scroll = scroll < 0 ? 0 : scroll;
+            InvalidateRect(hWnd, nullptr, FALSE);
+            return 0;
+        }
+        case WM_LBUTTONUP:
+            if (valid) {
+                auto pick = g_dropState.pick;
+                CloseDropdown();
+                pick(index);
+            }
+            return 0;
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE)
+                CloseDropdown();
+            return 0;
+        case WM_ACTIVATE:
+            if (LOWORD(wParam) == WA_INACTIVE)
+                CloseDropdown();
+            return 0;
+    }
+    return DefWindowProcW(hWnd, message, wParam, lParam);
+}
+
+void OpenDropdown(RECT anchor,
+                  int width,
+                  std::vector<std::wstring> items,
+                  int current,
+                  std::function<void(int)> pick) {
+    CloseDropdown();
+    g_dropState = {std::move(items), current, -1, 0, std::move(pick)};
+    int height = (int)g_dropState.items.size() * Px(34) + Px(8);
+    if (height > Px(360))
+        height = Px(360);
+
+    MONITORINFO monitor{sizeof(monitor)};
+    GetMonitorInfoW(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST),
+                    &monitor);
+    int y = anchor.bottom + Px(2);
+    if (y + height > monitor.rcWork.bottom)
+        y = anchor.top - height - Px(2);
+    g_drop = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"PerAppThemes.Dropdown",
+                             nullptr, WS_POPUP, anchor.right - width, y, width,
+                             height, g_window, nullptr,
+                             GetModuleHandleW(nullptr), nullptr);
+    if (!g_drop)
+        return;
+    ShowWindow(g_drop, SW_SHOW);
+    SetForegroundWindow(g_drop);
+}
+
+constexpr float kCursorShape[] = {
+    0,      2.00f,  7.75f,  2,      2.00f,  7.39f,  2.07f,  7.03f,  2.21f,
+    6.70f,  2,      2.35f,  6.37f,  2.55f,  6.06f,  2.81f,  5.81f,  2,
+    3.06f,  5.55f,  3.37f,  5.35f,  3.70f,  5.21f,  2,      4.03f,  5.07f,
+    4.39f,  5.00f,  4.75f,  5.00f,  1,      23.25f, 5.00f,  2,      23.61f,
+    5.00f,  23.97f, 5.07f,  24.30f, 5.21f,  2,      24.63f, 5.35f,  24.94f,
+    5.55f,  25.19f, 5.81f,  2,      25.45f, 6.06f,  25.65f, 6.37f,  25.79f,
+    6.70f,  2,      25.93f, 7.03f,  26.00f, 7.39f,  26.00f, 7.75f,  1,
+    26.00f, 19.25f, 2,      26.00f, 19.61f, 25.93f, 19.97f, 25.79f, 20.30f,
+    2,      25.65f, 20.63f, 25.45f, 20.94f, 25.19f, 21.19f, 2,      24.94f,
+    21.45f, 24.63f, 21.65f, 24.30f, 21.79f, 2,      23.97f, 21.93f, 23.61f,
+    22.00f, 23.25f, 22.00f, 1,      23.18f, 22.00f, 2,      23.21f, 21.87f,
+    23.24f, 21.74f, 23.25f, 21.61f, 2,      23.26f, 21.48f, 23.25f, 21.35f,
+    23.23f, 21.22f, 2,      23.21f, 21.09f, 23.17f, 20.97f, 23.12f, 20.84f,
+    2,      23.07f, 20.72f, 23.01f, 20.61f, 22.94f, 20.50f, 1,      23.25f,
+    20.50f, 2,      23.94f, 20.50f, 24.50f, 19.94f, 24.50f, 19.25f, 1,
+    24.50f, 7.75f,  2,      24.50f, 7.06f,  23.94f, 6.50f,  23.25f, 6.50f,
+    1,      4.75f,  6.50f,  2,      4.06f,  6.50f,  3.50f,  7.06f,  3.50f,
+    7.75f,  1,      3.50f,  19.25f, 2,      3.50f,  19.94f, 4.06f,  20.50f,
+    4.75f,  20.50f, 1,      10.75f, 20.50f, 1,      10.75f, 22.00f, 1,
+    4.75f,  22.00f, 2,      4.39f,  22.00f, 4.03f,  21.93f, 3.70f,  21.79f,
+    2,      3.37f,  21.65f, 3.06f,  21.45f, 2.81f,  21.19f, 2,      2.55f,
+    20.94f, 2.35f,  20.63f, 2.21f,  20.30f, 2,      2.07f,  19.97f, 2.00f,
+    19.61f, 2.00f,  19.25f, 3,      0,      13.03f, 11.97f, 2,      12.93f,
+    11.87f, 12.79f, 11.79f, 12.65f, 11.77f, 2,      12.50f, 11.74f, 12.35f,
+    11.75f, 12.21f, 11.81f, 2,      12.08f, 11.86f, 11.96f, 11.96f, 11.88f,
+    12.08f, 2,      11.79f, 12.21f, 11.75f, 12.35f, 11.75f, 12.50f, 1,
+    11.75f, 25.25f, 2,      11.75f, 25.40f, 11.80f, 25.56f, 11.89f, 25.68f,
+    2,      11.97f, 25.81f, 12.10f, 25.90f, 12.24f, 25.95f, 2,      12.39f,
+    26.01f, 12.55f, 26.01f, 12.70f, 25.97f, 2,      12.84f, 25.93f, 12.98f,
+    25.85f, 13.08f, 25.73f, 1,      16.47f, 21.66f, 2,      16.48f, 21.64f,
+    16.50f, 21.63f, 16.52f, 21.62f, 2,      16.53f, 21.60f, 16.55f, 21.59f,
+    16.57f, 21.59f, 2,      16.59f, 21.58f, 16.61f, 21.57f, 16.63f, 21.57f,
+    2,      16.65f, 21.57f, 16.68f, 21.57f, 16.70f, 21.57f, 1,      21.39f,
+    22.24f, 2,      21.55f, 22.26f, 21.71f, 22.24f, 21.85f, 22.16f, 2,
+    21.99f, 22.09f, 22.10f, 21.97f, 22.17f, 21.83f, 2,      22.24f, 21.70f,
+    22.26f, 21.53f, 22.24f, 21.38f, 2,      22.21f, 21.23f, 22.14f, 21.08f,
+    22.03f, 20.97f, 3,      0,      13.25f, 23.18f, 1,      13.25f, 14.31f,
+    1,      19.38f, 20.44f, 1,      16.91f, 20.09f, 2,      16.76f, 20.07f,
+    16.61f, 20.06f, 16.46f, 20.08f, 2,      16.32f, 20.10f, 16.17f, 20.13f,
+    16.03f, 20.19f, 2,      15.89f, 20.24f, 15.76f, 20.31f, 15.64f, 20.40f,
+    2,      15.52f, 20.48f, 15.41f, 20.58f, 15.32f, 20.70f, 3,
+};
+template <size_t N>
+void DrawShape(HDC hdc,
+               RECT box,
+               const float (&shape)[N],
+               float grid,
+               COLORREF color) {
+    Gdiplus::GraphicsPath path(Gdiplus::FillModeWinding);
+    Gdiplus::PointF at, start;
+    for (size_t i = 0; i < N;) {
+        int command = (int)shape[i++];
+        if (command == 0) {
+            path.StartFigure();
+            at = start = {shape[i], shape[i + 1]};
+            i += 2;
+        } else if (command == 1) {
+            Gdiplus::PointF to(shape[i], shape[i + 1]);
+            path.AddLine(at, to);
+            at = to;
+            i += 2;
+        } else if (command == 2) {
+            Gdiplus::PointF to(shape[i + 4], shape[i + 5]);
+            path.AddBezier(at, {shape[i], shape[i + 1]},
+                           {shape[i + 2], shape[i + 3]}, to);
+            at = to;
+            i += 6;
+        } else {
+            path.CloseFigure();
+            at = start;
+        }
+    }
+    Gdiplus::Graphics graphics(hdc);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    float size = (float)Px(18);
+    graphics.TranslateTransform(box.left + (box.right - box.left - size) / 2,
+                                box.top + (box.bottom - box.top - size) / 2);
+    graphics.ScaleTransform(size / grid, size / grid);
+    Gdiplus::SolidBrush brush(Gp(color));
+    graphics.FillPath(&brush, &path);
+}
+
+void DrawIcon(HDC hdc, const std::wstring& icon, RECT box) {
+    if (icon == L"pick") {
+        DrawShape(hdc, box, kCursorShape, 28, g_colors.text);
+        return;
+    }
+    DrawString(hdc, icon == L"brush" ? L"\uE771" : icon.c_str(), box,
+               g_fontIcon, g_colors.text, DT_CENTER | DT_VCENTER);
+}
+
+Card BeginCard(int x, int& y, int width, const std::wstring& title) {
+    AddText(Box(x + Px(2), y + Px(16), width, Px(22)), title, g_fontBold,
+            g_colors.text);
+    y += Px(46);
+    Add({}, nullptr);  // the background, sized when the card is complete
+    return {x, width, y, y, 0, g_elements.size() - 1};
+}
+
+void EndCard(const Card& card, int& y) {
+    g_elements[card.background].rc =
+        Box(card.x, card.top, card.width, card.y - card.top);
+    g_elements[card.background].draw = [](HDC hdc, RECT rc, bool) {
+        FillRound(hdc, rc, Px(8), g_colors.card, g_colors.border);
+    };
+    y = card.y;
+}
+
+RECT Row(Card& card,
+         PCWSTR glyph,
+         const std::wstring& title,
+         std::function<void(RECT)> click = nullptr,
+         const std::wstring& info = L"") {
+    RECT rc = Box(card.x, card.y, card.width, Px(56));
+    bool line = card.rows++ > 0;
+    bool clickable = click != nullptr;
+    std::wstring icon = glyph;
+    Add(
+        rc,
+        [=](HDC hdc, RECT r, bool hover) {
+            if (hover && clickable) {
+                RECT in = r;
+                InflateRect(&in, -1, -1);
+                FillRound(hdc, in, Px(7), g_colors.hover, g_colors.hover);
+            }
+            if (line) {
+                RECT top = {r.left + 1, r.top, r.right - 1, r.top + 1};
+                SetDCBrushColor(hdc, g_colors.border);
+                FillRect(hdc, &top, (HBRUSH)GetStockObject(DC_BRUSH));
+            }
+            DrawIcon(hdc, icon,
+                     Box(r.left + Px(16), r.top, Px(20), r.bottom - r.top));
+            RECT text = {r.left + Px(52), r.top, r.right - Px(220), r.bottom};
+            if (!info.empty()) {
+                text.bottom = r.top + Px(31);
+                text.top = r.top + Px(9);
+                RECT second = {text.left, text.bottom, text.right,
+                               text.bottom + Px(18)};
+                DrawString(hdc, info, second, g_fontSmall, g_colors.sub);
+            }
+            DrawString(hdc, title, text, g_fontBody, g_colors.text);
+            if (clickable) {
+                DrawString(
+                    hdc, L"\uE76C",
+                    Box(r.right - Px(34), r.top, Px(18), r.bottom - r.top),
+                    g_fontIcon, g_colors.sub, DT_CENTER | DT_VCENTER);
+            }
+        },
+        click);
+    card.y = rc.bottom;
+    return rc;
+}
+
+void Button(RECT rc,
+            const std::wstring& text,
+            std::function<void(RECT)> click,
+            bool chevron = false) {
+    Add(
+        rc,
+        [=](HDC hdc, RECT r, bool hover) {
+            FillRound(hdc, r, Px(4), hover ? g_colors.hover : g_colors.control,
+                      g_colors.border);
+            RECT in = {r.left + Px(11), r.top, r.right - Px(11), r.bottom};
+            if (chevron) {
+                in.right -= Px(16);
+                DrawString(
+                    hdc, L"\uE70D",
+                    Box(r.right - Px(26), r.top, Px(16), r.bottom - r.top),
+                    g_fontIcon, g_colors.sub, DT_CENTER | DT_VCENTER);
+            }
+            DrawString(hdc, text, in, g_fontBody, g_colors.text,
+                       (chevron ? DT_LEFT : DT_CENTER) | DT_VCENTER);
+        },
+        std::move(click));
+}
+
+RECT Right(RECT row, int width, int offset = 0) {
+    return Box(row.right - Px(16) - width - offset, row.top + Px(12), width,
+               Px(32));
+}
+
+void Choice(Card& card,
+            PCWSTR glyph,
+            const std::wstring& title,
+            std::vector<std::wstring> items,
+            int selected,
+            std::function<void(int)> change) {
+    RECT row = Row(card, glyph, title);
+    std::wstring value =
+        selected >= 0 && selected < (int)items.size() ? items[selected] : L"";
+    Button(
+        Right(row, Px(190)), value,
+        [=](RECT anchor) {
+            OpenDropdown(anchor, Px(190), items, selected, [=](int i) {
+                change(i);
+                PostRebuild();
+            });
+        },
+        true);
+}
+
+void SwitchElement(RECT rc, bool on, std::function<void(bool)> change) {
+    Add(
+        rc,
+        [on](HDC hdc, RECT r, bool) {
+            FillRound(hdc, r, Px(10), on ? g_colors.accent : g_colors.card,
+                      on ? g_colors.accent : g_colors.sub);
+            RECT knob =
+                Box(r.left + Px(on ? 24 : 4), r.top + Px(4), Px(12), Px(12));
+            COLORREF color = on ? RGB(255, 255, 255) : g_colors.sub;
+            FillRound(hdc, knob, Px(6), color, color);
+        },
+        [=](RECT) {
+            change(!on);
+            PostRebuild();
+        });
+}
+
+void Toggle(Card& card,
+            PCWSTR glyph,
+            const std::wstring& title,
+            bool on,
+            std::function<void(bool)> change) {
+    RECT row = Row(card, glyph, title);
+    SwitchElement(Box(row.right - Px(56), row.top + Px(18), Px(40), Px(20)), on,
+                  std::move(change));
+}
+
+void Field(RECT rc,
+           const std::wstring& value,
+           std::function<void(const std::wstring&)> apply) {
+    Add(rc, [](HDC hdc, RECT r, bool) {
+        FillRound(hdc, r, Px(4), g_colors.control, g_colors.border);
+        RECT line = {r.left + Px(3), r.bottom - 2, r.right - Px(3),
+                     r.bottom - 1};
+        SetDCBrushColor(hdc, g_colors.sub);
+        FillRect(hdc, &line, (HBRUSH)GetStockObject(DC_BRUSH));
+    });
+    RECT inner = {rc.left + Px(10), rc.top + Px(6), rc.right - Px(8),
+                  rc.bottom - Px(6)};
+    HWND edit = CreateWindowExW(
+        0, L"EDIT", value.c_str(),
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 0, 0,
+        g_window, (HMENU)(INT_PTR)(kFirstEditId + (int)g_edits.size()),
+        GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(edit, WM_SETFONT, (WPARAM)g_fontBody, TRUE);
+    g_edits.push_back({edit, inner, std::move(apply)});
+}
+
+void RuleDropdown(Card& card, PCWSTR glyph, int title, int field) {
+    FieldChoices choices = ChoicesFor(field);
+    std::vector<int> stored = choices.stored;
+    Choice(card, glyph, T(title), choices.items, choices.selected,
+           [field, stored](int i) {
+               CurrentRule().values[field] = stored[i];
+               Commit();
+           });
+}
+
+void BuildRulePage(int x, int& y, int width) {
+    bool isRule = g_page >= 0;
+    if (isRule) {
+        Card card = BeginCard(x, y, width, T(sMatch));
+        RECT row = Row(card, RuleGlyph(CurrentRule().match), T(sProgram));
+        Field(Right(row, Px(260)), CurrentRule().match,
+              [](const std::wstring& text) {
+                  SetMatch(text);
+                  InvalidateRect(g_window, nullptr, FALSE);
+              });
+        EndCard(card, y);
+    }
+    Card look = BeginCard(x, y, width, T(sLook));
+    RuleDropdown(look, L"\uE790", sTitleBar, kTitleBar);
+    EndCard(look, y);
+    if (!isRule) return;
+
+    Card taskbar = BeginCard(x, y, width, T(sTaskbarHead));
+    RuleDropdown(taskbar, L"brush", sTaskbar, kTaskbar);
+    Toggle(taskbar, L"\uE740", T(sMaxOnly), CurrentRule().maxOnly == 1,
+           [](bool on) {
+               CurrentRule().maxOnly = on;
+               Commit();
+           });
+    EndCard(taskbar, y);
+
+    y += Px(16);
+    Card remove = BeginCard(x, y, width, L"");
+    Row(remove, L"\uE74D", T(sRemove), [](RECT) {
+        if (g_page < 0 || g_page >= (int)g_rules.size()) return;
+        g_rules.erase(g_rules.begin() + g_page);
+        Commit();
+        SelectPage(kAppsPage);
+    });
+    EndCard(remove, y);
+}
+
+void AddTyped(std::wstring name) {
+    size_t first = name.find_first_not_of(L" \t");
+    if (first == std::wstring::npos) return;
+    name = name.substr(first, name.find_last_not_of(L" \t") - first + 1);
+    g_manualOpen = false;
+    AddRule(name);
+}
+
+void BuildAppsPage(int x, int& y, int width) {
+    Card add = BeginCard(x, y, width, T(sAddApp));
+    Row(add, L"pick", T(sPick), [](RECT) { StartPick(); }, T(sPickInfo));
+    Row(
+        add, L"\uE71D", T(sRunning),
+        [](RECT anchor) {
+            std::set<std::wstring> names;
+            EnumWindows(EnumNamesProc, (LPARAM)&names);
+            std::vector<std::wstring> items(names.begin(), names.end());
+            if (items.empty()) return;
+            OpenDropdown(anchor, Px(300), items, -1,
+                         [items](int i) { AddRule(items[i]); });
+        },
+        T(sRunningInfo));
+    Row(
+        add, L"\uE70F", T(sManual),
+        [](RECT) {
+            g_manualOpen = !g_manualOpen;
+            PostRebuild();
+        },
+        T(sManualInfo));
+    if (g_manualOpen) {
+        RECT row = Box(add.x, add.y, add.width, Px(52));
+        size_t edit = g_edits.size();
+        // Enter or the button adds the name, leaving the field doesn't.
+        Field(Box(row.left + Px(52), row.top + Px(10), add.width - Px(226),
+                  Px(32)),
+              L"", nullptr);
+        Button(Box(row.right - Px(166), row.top + Px(10), Px(150), Px(32)),
+               T(sAdd), [edit](RECT) {
+                   if (edit >= g_edits.size()) return;
+                   WCHAR name[260] = L"";
+                   GetWindowTextW(g_edits[edit].hWnd, name, ARRAYSIZE(name));
+                   AddTyped(name);
+               });
+        add.y = row.bottom;
+    }
+    EndCard(add, y);
+
+    Card list = BeginCard(x, y, width, T(sYourApps));
+    if (g_rules.empty()) Row(list, L"\uE946", T(sNoApps));
+    for (int i = 0; i < (int)g_rules.size(); i++) {
+        RECT row = Row(list, RuleGlyph(g_rules[i].match), g_rules[i].match,
+                       [i](RECT) {
+                           g_scroll = 0;
+                           SelectPage(i);
+                       });
+        // Added after the row, so clicks on it don't open the rule.
+        SwitchElement(Box(row.right - Px(96), row.top + Px(18), Px(40), Px(20)),
+                      g_rules[i].enabled, [i](bool on) {
+                          g_rules[i].enabled = on;
+                          Commit();
+                      });
+    }
+    EndCard(list, y);
+}
+
+void StoredChoice(Card& card, PCWSTR glyph, int title, PCWSTR key,
+                  std::vector<std::wstring> items) {
+    Choice(card, glyph, T(title), std::move(items), Wh_GetIntValue(key, 0),
+           [key](int i) { Wh_SetIntValue(key, i); });
+}
+
+void BuildAppearancePage(int x, int& y, int width) {
+    Card card = BeginCard(x, y, width, T(sWindow));
+    StoredChoice(card, L"brush", sTheme, L"uiTheme",
+                 {T(sSystem), T(sLight), T(sDark)});
+    StoredChoice(card, L"\uF2B7", sLanguage, L"uiLanguage",
+                 {T(sSystem), L"English", L"Deutsch", L"Français", L"Español",
+                  L"Italiano"});
+    EndCard(card, y);
+}
+
+void BuildShortcutsPage(int x, int& y, int width) {
+    Card keys = BeginCard(x, y, width, T(sShortcuts));
+    RECT open = Row(keys, L"\uE765", T(sOpenKey), nullptr,
+                    T(g_shortcutTaken[1] ? sInUse : sOpenInfo));
+    std::wstring openText = ShortcutText(g_openHotkey, T(sOff));
+    Add(Right(open, Px(190)), [openText](HDC hdc, RECT r, bool) {
+        DrawString(hdc, openText, r, g_fontBody, g_colors.sub,
+                   DT_RIGHT | DT_VCENTER);
+    });
+    RECT row = Row(keys, L"pick", T(sAddKey), nullptr,
+                   T(g_shortcutTaken[0] ? sInUse : sKeyInfo));
+    std::wstring text =
+        g_recording ? std::wstring(T(sPress))
+                    : ShortcutText(ReadShortcut(L"addKey", kDefaultAddKey),
+                                   T(sOff));
+    Button(Right(row, Px(190)), text, [](RECT) {
+        StartRecording(L"addKey");
+        PostRebuild();
+    });
+    EndCard(keys, y);
+    Card hint = BeginCard(x, y, width, T(sBehavior));
+    const std::vector<int> delays = {0, 100, 300, 500, 1000};
+    std::vector<std::wstring> items;
+    int selected = 2;
+    for (int i = 0; i < (int)delays.size(); i++) {
+        items.push_back(std::to_wstring(delays[i]) + L" ms");
+        if (delays[i] == g_taskbarDelay) selected = i;
+    }
+    Choice(hint, L"\uE916", T(sDelay), items, selected, [delays](int i) {
+        g_taskbarDelay = delays[i];
+        Wh_SetIntValue(L"taskbarDelay", g_taskbarDelay);
+    });
+    EndCard(hint, y);
+}
+
+void BuildSidebar() {
+    auto heading = [](int text, int y) {
+        Add(
+            Box(Px(22), y, Px(190), Px(20)),
+            [text](HDC hdc, RECT r, bool) {
+                DrawString(hdc, T(text), r, g_fontSmall, g_colors.sub);
+            },
+            nullptr, true);
+    };
+    auto item = [](PCWSTR glyph, int text, int page, int y) {
+        bool selected = g_page == page || (page == kAppsPage && g_page >= 0);
+        std::wstring icon = glyph;
+        Add(
+            Box(Px(8), y, Px(204), Px(36)),
+            [=](HDC hdc, RECT r, bool hover) {
+                if (selected || hover) {
+                    FillRound(hdc, r, Px(4), g_colors.hover, g_colors.hover);
+                }
+                if (selected) {
+                    RECT pill =
+                        Box(r.left + Px(2), r.top + Px(10), Px(3), Px(16));
+                    FillRound(hdc, pill, 1, g_colors.accent, g_colors.accent);
+                }
+                DrawString(hdc, icon,
+                           Box(r.left + Px(15), r.top, Px(18), Px(36)),
+                           g_fontIcon, g_colors.text, DT_CENTER | DT_VCENTER);
+                DrawString(hdc, T(text),
+                           {r.left + Px(47), r.top, r.right, r.bottom},
+                           g_fontBody, g_colors.text);
+            },
+            [page](RECT) {
+                g_manualOpen = false;
+                g_scroll = 0;
+                SelectPage(page);
+            },
+            true);
+    };
+    heading(sRules, Px(14));
+    item(L"\uE70C", sGlobal, -1, Px(38));
+    item(L"\uE71D", sApps, kAppsPage, Px(78));
+    heading(sWindow, Px(132));
+    item(L"\uE790", sAppearance, kAppearancePage, Px(156));
+    item(L"\uE765", sShortcuts, kShortcutsPage, Px(196));
+}
+
+void DestroyPageResources() {
+    for (HFONT* font :
+         {&g_fontBody, &g_fontSmall, &g_fontBold, &g_fontTitle, &g_fontIcon}) {
+        if (*font) DeleteObject(*font);
+        *font = nullptr;
+    }
+    if (g_editBrush) DeleteObject(g_editBrush);
+    g_editBrush = nullptr;
+}
+
+void PositionEdits() {
+    for (const auto& edit : g_edits) {
+        SetWindowPos(edit.hWnd, nullptr, edit.rc.left, edit.rc.top - g_scroll,
+                     edit.rc.right - edit.rc.left, edit.rc.bottom - edit.rc.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+void ScrollTo(int position) {
+    RECT client;
+    GetClientRect(g_window, &client);
+    int max = g_contentHeight - client.bottom;
+    if (position > max)
+        position = max;
+    g_scroll = position < 0 ? 0 : position;
+    PositionEdits();
+    RedrawWindow(g_window, nullptr, nullptr,
+                 RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+RECT ViewRect(const Element& element) {
+    RECT rc = element.rc;
+    if (!element.fixed)
+        OffsetRect(&rc, 0, -g_scroll);
+    return rc;
+}
+
+int ElementAt(POINT point) {
+    for (int i = (int)g_elements.size() - 1; i >= 0; i--) {
+        RECT rc = ViewRect(g_elements[i]);
+        if (g_elements[i].click && PtInRect(&rc, point))
+            return i;
+    }
+    return -1;
+}
+
+void PaintPage(HWND hWnd) {
+    PAINTSTRUCT ps;
+    HDC screen = BeginPaint(hWnd, &ps);
+    RECT client;
+    GetClientRect(hWnd, &client);
+    HDC hdc = CreateCompatibleDC(screen);
+    HBITMAP bitmap =
+        CreateCompatibleBitmap(screen, client.right, client.bottom);
+    HGDIOBJ previous = SelectObject(hdc, bitmap);
+    HBRUSH back = CreateSolidBrush(g_colors.back);
+    FillRect(hdc, &client, back);
+    DeleteObject(back);
+
+    int saved = SaveDC(hdc);
+    for (int i = 0; i < (int)g_elements.size(); i++) {
+        if (g_elements[i].draw) {
+            g_elements[i].draw(hdc, ViewRect(g_elements[i]), i == g_hover);
+        }
+    }
+    RestoreDC(hdc, saved);
+
+    if (g_contentHeight > client.bottom) {
+        int height = client.bottom * client.bottom / g_contentHeight;
+        int top = g_scroll * client.bottom / g_contentHeight;
+        FillRound(hdc, Box(client.right - Px(7), top, Px(4), height), Px(2),
+                  g_colors.sub, g_colors.sub);
+    }
+    BitBlt(screen, 0, 0, client.right, client.bottom, hdc, 0, 0, SRCCOPY);
+    SelectObject(hdc, previous);
+    DeleteObject(bitmap);
+    DeleteDC(hdc);
+    EndPaint(hWnd, &ps);
+}
+
+void ApplyEdit(int index) {
+    if (g_filling || index < 0 || index >= (int)g_edits.size() ||
+        !g_edits[index].apply) {
+        return;
+    }
+    WCHAR text[260] = L"";
+    GetWindowTextW(g_edits[index].hWnd, text, ARRAYSIZE(text));
+    auto apply = g_edits[index].apply;
+    apply(text);
+}
+
+// Builds the current page anew.
+void BuildPage() {
+    if (!g_window) return;
+    g_filling = true;
+    for (const auto& edit : g_edits) DestroyWindow(edit.hWnd);
+    g_filling = false;
+    g_edits.clear();
+    g_elements.clear();
+    DestroyPageResources();
+    g_hover = -1;
+    if (g_page >= (int)g_rules.size()) g_page = kAppsPage;
+    if (g_page != g_shownPage) g_scroll = 0;
+    g_shownPage = g_page;
+
+    g_uiDpi = GetDpiForWindow(g_window);
+    RefreshUiSettings();
+    DWORD colorization = 0;
+    BOOL opaque = FALSE;
+    COLORREF accent = RGB(0, 103, 192);
+    if (SUCCEEDED(DwmGetColorizationColor(&colorization, &opaque))) {
+        accent = RGB((colorization >> 16) & 0xFF, (colorization >> 8) & 0xFF,
+                     colorization & 0xFF);
+    }
+    g_colors = g_uiDark ? Palette{RGB(32, 32, 32),    RGB(43, 43, 43),
+                                  RGB(58, 58, 58),    RGB(52, 52, 52),
+                                  RGB(55, 55, 55),    RGB(255, 255, 255),
+                                  RGB(168, 168, 168), accent}
+                        : Palette{RGB(243, 243, 243), RGB(251, 251, 251),
+                                  RGB(229, 229, 229), RGB(234, 234, 234),
+                                  RGB(255, 255, 255), RGB(26, 26, 26),
+                                  RGB(95, 95, 95),    accent};
+    BOOL dark = g_uiDark;
+    DwmSetWindowAttribute(g_window, DarkAttr(), &dark, sizeof(dark));
+    // Windows 10 repaints the title bar only when the activation changes.
+    static int shownDark = -1;
+    static HWND shownWindow;
+    if (shownDark != dark || shownWindow != g_window) {
+        shownDark = dark;
+        shownWindow = g_window;
+        BOOL active = GetActiveWindow() == g_window;
+        SendMessageW(g_window, WM_NCACTIVATE, !active, 0);
+        SendMessageW(g_window, WM_NCACTIVATE, active, 0);
+    }
+
+    g_fontBody = MakeFont(L"Segoe UI", 14, FW_NORMAL);
+    g_fontSmall = MakeFont(L"Segoe UI", 12, FW_NORMAL);
+    g_fontBold = MakeFont(L"Segoe UI", 14, FW_SEMIBOLD);
+    g_fontTitle = MakeFont(L"Segoe UI", 28, FW_SEMIBOLD);
+    g_fontIcon = MakeFont(L"Segoe MDL2 Assets", 16, FW_NORMAL);
+    g_editBrush = CreateSolidBrush(g_colors.control);
+
+    BuildSidebar();
+
+    RECT client;
+    GetClientRect(g_window, &client);
+    int x = Px(244);
+    int width = std::min((int)client.right - x - Px(24), Px(760));
+    int y = Px(8);
+    if (g_page >= 0) {
+        Button(Box(x, y, Px(120), Px(28)), std::wstring(L"‹  ") + T(sApps),
+               [](RECT) { SelectPage(kAppsPage); });
+        y += Px(32);
+    }
+    // Read while drawing, as the name of an app can be edited.
+    Add(Box(x, y, width, Px(40)), [](HDC hdc, RECT r, bool) {
+        std::wstring title =
+            g_page >= 0 && g_page < (int)g_rules.size() ? g_rules[g_page].match
+            : g_page == kAppsPage       ? std::wstring(T(sApps))
+            : g_page == kAppearancePage ? std::wstring(T(sAppearance))
+            : g_page == kShortcutsPage  ? std::wstring(T(sShortcuts))
+                                        : std::wstring(T(sGlobal));
+        DrawString(hdc, title, r, g_fontTitle, g_colors.text);
+    });
+    y += Px(44);
+    if (g_page == -1 || g_page == kAppsPage) {
+        AddText(Box(x, y, width, Px(18)),
+                T(g_page == -1 ? sGlobalInfo : sAppsInfo), g_fontSmall,
+                g_colors.sub);
+        y += Px(18);
+    }
+
+    if (g_page == kAppsPage) {
+        BuildAppsPage(x, y, width);
+    } else if (g_page == kAppearancePage) {
+        BuildAppearancePage(x, y, width);
+    } else if (g_page == kShortcutsPage) {
+        BuildShortcutsPage(x, y, width);
+    } else {
+        BuildRulePage(x, y, width);
+    }
+    g_contentHeight = y + Px(24);
+    ScrollTo(g_scroll);
+}
+
+void CloseFlyouts() {
+    CloseDropdown();
+}
+
+LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wParam,
+                              LPARAM lParam) {
+    POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+    switch (msg) {
+        case WM_PAINT:
+            PaintPage(hwnd);
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_SIZE:
+            if (wParam != SIZE_MINIMIZED) PostRebuild();
+            return 0;
+        case WM_MOUSEMOVE: {
+            int hover = ElementAt(point);
+            if (hover != g_hover) {
+                g_hover = hover;
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_hover = -1;
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        case WM_LBUTTONDOWN:
+            SetFocus(hwnd);  // Applies the text field which had the focus.
+            return 0;
+        case WM_LBUTTONUP: {
+            int index = ElementAt(point);
+            if (index < 0) return 0;
+            RECT rc = ViewRect(g_elements[index]);
+            MapWindowPoints(hwnd, nullptr, (POINT*)&rc, 2);
+            auto click = g_elements[index].click;
+            click(rc);
+            return 0;
+        }
+        case WM_MOUSEWHEEL:
+            ScrollTo(g_scroll - GET_WHEEL_DELTA_WPARAM(wParam) * Px(56) / 120);
+            return 0;
+        case WM_COMMAND: {
+            int id = LOWORD(wParam);
+            if (id == IDCANCEL) {
+                SendMessageW(hwnd, WM_CLOSE, 0, 0);
+            } else if (id == IDOK) {
+                for (int i = 0; i < (int)g_edits.size(); i++) {
+                    if (g_edits[i].hWnd != GetFocus()) continue;
+                    if (g_edits[i].apply) {
+                        ApplyEdit(i);
+                    } else {
+                        WCHAR name[260] = L"";
+                        GetWindowTextW(g_edits[i].hWnd, name, ARRAYSIZE(name));
+                        AddTyped(name);
+                    }
+                    break;
+                }
+            } else if (HIWORD(wParam) == EN_KILLFOCUS) {
+                ApplyEdit(id - kFirstEditId);
+            }
+            return 0;
+        }
+        case WM_CTLCOLOREDIT:
+            SetTextColor((HDC)wParam, g_colors.text);
+            SetBkColor((HDC)wParam, g_colors.control);
+            return (LRESULT)g_editBrush;
+        case WM_ACTIVATE:
+            if (LOWORD(wParam) == WA_INACTIVE && g_keyHook) {
+                PostMessageW(g_control, kReloadMessageNoShow, 0, 0);
+            }
+            break;
+        case WM_SETTINGCHANGE:
+            // The system switched between light and dark.
+            if (lParam && wcscmp((PCWSTR)lParam, L"ImmersiveColorSet") == 0) {
+                PostRebuild();
+            }
+            break;
+        case WM_GETMINMAXINFO: {
+            int dpi = GetDpiForWindow(hwnd);
+            ((MINMAXINFO*)lParam)->ptMinTrackSize = {MulDiv(760, dpi, 96),
+                                                     MulDiv(520, dpi, 96)};
+            return 0;
+        }
+        case WM_DPICHANGED: {
+            RECT* r = (RECT*)lParam;
+            SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left,
+                         r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+            return 0;
+        }
+        case WM_CLOSE:
+            SetFocus(hwnd);
+            CloseFlyouts();
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            StopRecording();
+            g_filling = true;  // The edits are destroyed with the window.
+            g_edits.clear();
+            g_elements.clear();
+            DestroyPageResources();
+            g_window = nullptr;
+            g_filling = false;
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void RegisterClasses() {
+    WNDCLASSW wc{};
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpfnWndProc = SettingsProc;
+    wc.lpszClassName = L"PerAppThemes.Classic";
+    wc.hIcon = g_iconBig;
+    RegisterClassW(&wc);
+    wc.style = CS_DROPSHADOW;
+    wc.lpfnWndProc = DropProc;
+    wc.lpszClassName = L"PerAppThemes.Dropdown";
+    RegisterClassW(&wc);
+}
+
+void Open() {
+    g_page = -1;
+    g_scroll = 0;
+    g_manualOpen = false;
+    g_window = CreateWindowExW(
+        WS_EX_APPWINDOW, L"PerAppThemes.Classic", L"Per-App Themes",
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+        100, 100, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!g_window) return;
+    SetWindowIdentity(g_window);
+    int dpi = GetDpiForWindow(g_window);
+    SetWindowPos(g_window, nullptr, 0, 0, MulDiv(940, dpi, 96),
+                 MulDiv(700, dpi, 96), SWP_NOMOVE | SWP_NOZORDER);
+    BuildPage();
+    ShowWindow(g_window, SW_SHOWNORMAL);
+    SetForegroundWindow(g_window);
+}
+
+}  // namespace classic
+
 void Rebuild() {
-    if (!g_source) return;
+    if (!g_source) {
+        classic::BuildPage();  // Does nothing without a window.
+        return;
+    }
     RefreshUiSettings();
     try {
         BOOL dark = UiDark();
@@ -2116,6 +3317,22 @@ void Rebuild() {
         }
         wuxc::ScrollViewer scroll;
         scroll.Content(page);
+        // Rebuilding the page which is already shown keeps its position.
+        static int shownPage;
+        double offset = 0;
+        if (auto old = g_source.Content().try_as<wuxc::Grid>();
+            old && shownPage == g_page && old.Children().Size()) {
+            auto last = old.Children().GetAt(old.Children().Size() - 1);
+            if (auto viewer = last.try_as<wuxc::ScrollViewer>())
+                offset = viewer.VerticalOffset();
+        }
+        shownPage = g_page;
+        if (offset > 0) {
+            scroll.Loaded([offset](auto const& sender, auto&&) {
+                sender.template as<wuxc::ScrollViewer>().ChangeView(
+                    nullptr, offset, nullptr, true);
+            });
+        }
         wuxc::Grid::SetColumn(scroll, 1);
         root.Children().Append(scroll);
 
@@ -2144,22 +3361,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
         case WM_SETFOCUS:
             if (g_island) SetFocus(g_island);
-            return 0;
-        case WM_TIMER:
-            if (wParam == kPickTimer) {
-                int button =
-                    GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-                if (GetAsyncKeyState(VK_ESCAPE) < 0) {
-                    KillTimer(hwnd, kPickTimer);
-                    PostRebuild();
-                } else if (GetAsyncKeyState(button) >= 0) {
-                    KillTimer(hwnd, kPickTimer);
-                    AddRule(NameUnderCursor());
-                    PostRebuild();
-                } else {
-                    SetCursor(LoadCursorW(nullptr, IDC_CROSS));
-                }
-            }
             return 0;
         case WM_GETMINMAXINFO: {
             int dpi = GetDpiForWindow(hwnd);
@@ -2227,7 +3428,6 @@ HICON CreateAppIcon(int size) {
     return result;
 }
 
-HICON g_iconBig, g_iconSmall;
 
 // A separate app ID gives the window its own taskbar button instead of being
 // grouped with Windhawk.
@@ -2256,6 +3456,10 @@ void OpenWindow() {
         return;
     }
     RefreshUiSettings();
+    if (!IsWindows11()) {
+        classic::Open();
+        return;
+    }
     try {
         if (!g_xaml) {
             g_xaml = wuxh::WindowsXamlManager::InitializeForCurrentThread();
@@ -2348,6 +3552,9 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT msg, WPARAM wParam,
         RestoreTaskbar(kNoBroadcast);  // The value would stay until next time.
     } else if (msg == WM_CLOSE) {
         EndMenu();
+        if (g_pickOverlay) DestroyWindow(g_pickOverlay);
+        g_pickOverlay = nullptr;
+        classic::CloseFlyouts();
         if (g_window) DestroyWindow(g_window);
         DestroyWindow(hwnd);
         PostQuitMessage(0);
@@ -2374,6 +3581,14 @@ DWORD WINAPI WorkerThread(void*) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = g_iconBig;
     RegisterClassW(&wc);
+    wc.lpfnWndProc = PickProc;
+    wc.lpszClassName = L"PerAppThemes.Pick";
+    wc.hCursor = nullptr;
+    RegisterClassW(&wc);
+    ULONG_PTR gdiplus = 0;
+    Gdiplus::GdiplusStartupInput gdiplusInput;
+    Gdiplus::GdiplusStartup(&gdiplus, &gdiplusInput, nullptr);
+    classic::RegisterClasses();
     g_control = CreateWindowExW(0, L"PerAppThemes.Control", L"", WS_POPUP,
                                 0, 0, 0, 0, nullptr, nullptr, wc.hInstance,
                                 nullptr);
@@ -2408,6 +3623,9 @@ DWORD WINAPI WorkerThread(void*) {
                 native->PreTranslateMessage(&msg, &handled);
             }
         }
+        if (!g_source && g_window && IsDialogMessageW(g_window, &msg)) {
+            continue;
+        }
         if (handled) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
@@ -2424,25 +3642,12 @@ DWORD WINAPI WorkerThread(void*) {
     DestroyIcon(g_iconSmall);
     if (g_xaml) g_xaml.Close();
     g_xaml = nullptr;
+    Gdiplus::GdiplusShutdown(gdiplus);
     CoUninitialize();
     return 0;
 }
 
-// The window attributes and XAML Islands in the shell need Windows 11.
-bool IsWindows11() {
-    using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
-    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
-    auto getVersion =
-        ntdll ? (RtlGetVersionFn)GetProcAddress(ntdll, "RtlGetVersion") : nullptr;
-    OSVERSIONINFOW info = {sizeof(info)};
-    return getVersion && getVersion(&info) == 0 && info.dwBuildNumber >= 22000;
-}
-
 BOOL WhTool_ModInit() {
-    if (!IsWindows11()) {
-        Wh_Log(L"This mod requires Windows 11");
-        return FALSE;
-    }
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_ready) return FALSE;
     g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);

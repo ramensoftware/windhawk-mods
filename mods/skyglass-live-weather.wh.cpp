@@ -30,7 +30,7 @@
 // @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
 // @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
 // @description:hu  A tálca a kinti égbolttá változik: nappal és éjszaka, eső, hó és vihar, kattintásra pedig előrejelzés
-// @version         1.2.0
+// @version         1.2.2
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -65,7 +65,7 @@ Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the setti
 
 * Windows 11, taskbar at the bottom. Tested on build 26300.
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
-* Optional: the weather on the taskbars of all monitors. Turn on "Show on all monitors". It is new and has been tested little: please report problems.
+* Several monitors: the sky continues on every taskbar, and the weather capsule stays on the main one. "Weather capsule on every monitor" puts one on each; "Show on all monitors" turned off keeps to the main taskbar.
 * Optional: the sky and the hourly forecast on the lock screen instead of the Windows widgets. Turn on "Weather on the lock screen" in the settings.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
 * Tap an hour in the forecast to see the weather for that hour: the sky, the temperature and the cards switch to it. Tap it again, or "Now", to go back. Drag along the graph under the hours to play the day forward: the sun moves, clouds roll in, it gets dark. Tap a day of the week to see its hours.
@@ -810,7 +810,7 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $description:ko: 다른 모드가 작업 표시줄 배경을 바꾸는 경우 끄세요
   $description:vi: Tắt nếu một mod khác thay đổi nền thanh tác vụ
   $description:hu: Kapcsold ki, ha egy másik mod módosítja a tálca hátterét
-- allMonitors: false
+- skyAllMonitors: true
   $name: Show on all monitors
   $name:ru-RU: Показывать на всех мониторах
   $name:de: Auf allen Monitoren anzeigen
@@ -826,21 +826,52 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $name:ko: 모든 모니터에 표시
   $name:vi: Hiện trên mọi màn hình
   $name:hu: Megjelenítés minden monitoron
-  $description: The weather appears on the taskbar of every monitor, where Windows shows one
-  $description:ru-RU: Погода появится на панели задач каждого монитора, где Windows её показывает
-  $description:de: Das Wetter erscheint in der Taskleiste jedes Monitors, auf dem Windows eine anzeigt
-  $description:fr: La météo apparaît sur la barre des tâches de chaque écran où Windows en affiche une
-  $description:es: El tiempo aparece en la barra de tareas de cada monitor en el que Windows muestra una
-  $description:pt: O clima aparece na barra de tarefas de cada monitor em que o Windows mostra uma
-  $description:it: Il meteo appare sulla barra delle applicazioni di ogni monitor in cui Windows ne mostra una
-  $description:pl: Pogoda pojawia się na pasku zadań każdego monitora, na którym Windows go wyświetla
-  $description:tr: Hava durumu, Windows’un görev çubuğu gösterdiği her monitörde görünür
-  $description:uk: Погода з’явиться на панелі завдань кожного монітора, де Windows її показує
-  $description:zh-CN: 天气会出现在 Windows 显示任务栏的每个显示器上
-  $description:ja: Windows がタスクバーを表示しているすべてのモニターに天気を表示します
-  $description:ko: Windows가 작업 표시줄을 표시하는 모든 모니터에 날씨가 나타납니다
-  $description:vi: Thời tiết hiện trên thanh tác vụ của mọi màn hình có thanh tác vụ
-  $description:hu: Az időjárás minden olyan monitor tálcáján megjelenik, ahol a Windows tálcát mutat
+  $description: The sky behind the icons is drawn on the taskbar of every monitor, where Windows shows one
+  $description:ru-RU: Небо за значками рисуется на панели задач каждого монитора, где Windows её показывает
+  $description:de: Der Himmel hinter den Symbolen erscheint in der Taskleiste jedes Monitors, auf dem Windows eine anzeigt
+  $description:fr: Le ciel derrière les icônes est dessiné sur la barre des tâches de chaque écran où Windows en affiche une
+  $description:es: El cielo tras los iconos se dibuja en la barra de tareas de cada monitor en el que Windows muestra una
+  $description:pt: O céu atrás dos ícones é desenhado na barra de tarefas de cada monitor em que o Windows mostra uma
+  $description:it: Il cielo dietro le icone è disegnato sulla barra delle applicazioni di ogni monitor in cui Windows ne mostra una
+  $description:pl: Niebo za ikonami jest rysowane na pasku zadań każdego monitora, na którym Windows go wyświetla
+  $description:tr: Simgelerin arkasındaki gökyüzü, Windows’un görev çubuğu gösterdiği her monitöre çizilir
+  $description:uk: Небо за значками малюється на панелі завдань кожного монітора, де Windows її показує
+  $description:zh-CN: 图标后面的天空会绘制在 Windows 显示任务栏的每个显示器上
+  $description:ja: Windows がタスクバーを表示しているすべてのモニターで、アイコンの後ろに空を描きます
+  $description:ko: Windows가 작업 표시줄을 표시하는 모든 모니터에서 아이콘 뒤에 하늘이 그려집니다
+  $description:vi: Bầu trời phía sau biểu tượng được vẽ trên thanh tác vụ của mọi màn hình có thanh tác vụ
+  $description:hu: Az ikonok mögötti égbolt minden olyan monitor tálcáján megjelenik, ahol a Windows tálcát mutat
+- capsuleAllMonitors: false
+  $name: Weather capsule on every monitor
+  $name:ru-RU: Капсула погоды на каждом мониторе
+  $name:de: Wetterkapsel auf jedem Monitor
+  $name:fr: Capsule météo sur chaque écran
+  $name:es: Cápsula del tiempo en cada monitor
+  $name:pt: Cápsula do clima em cada monitor
+  $name:it: Capsula meteo su ogni monitor
+  $name:pl: Kapsułka pogody na każdym monitorze
+  $name:tr: Her monitörde hava durumu kapsülü
+  $name:uk: Капсула погоди на кожному моніторі
+  $name:zh-CN: 在每个显示器上显示天气胶囊
+  $name:ja: すべてのモニターに天気カプセルを表示
+  $name:ko: 모든 모니터에 날씨 캡슐 표시
+  $name:vi: Viên thời tiết trên mọi màn hình
+  $name:hu: Időjárás-kapszula minden monitoron
+  $description: 'Off: the weather capsule is only on the main monitor. Needs "Show on all monitors"'
+  $description:ru-RU: 'Выключено: капсула с погодой только на основном мониторе. Нужна настройка «Показывать на всех мониторах»'
+  $description:de: 'Aus: Die Wetterkapsel ist nur auf dem Hauptmonitor. Benötigt „Auf allen Monitoren anzeigen“'
+  $description:fr: 'Désactivé : la capsule météo reste sur l’écran principal. Nécessite « Afficher sur tous les écrans »'
+  $description:es: 'Desactivado: la cápsula solo está en el monitor principal. Requiere «Mostrar en todos los monitores»'
+  $description:pt: 'Desativado: a cápsula fica só no monitor principal. Requer «Mostrar em todos os monitores»'
+  $description:it: 'Disattivato: la capsula è solo sul monitor principale. Richiede «Mostra su tutti i monitor»'
+  $description:pl: 'Wyłączone: kapsułka jest tylko na monitorze głównym. Wymaga „Pokazuj na wszystkich monitorach”'
+  $description:tr: 'Kapalı: kapsül yalnızca ana monitörde. “Tüm monitörlerde göster” gerekir'
+  $description:uk: 'Вимкнено: капсула лише на головному моніторі. Потрібно «Показувати на всіх моніторах»'
+  $description:zh-CN: '关闭时，天气胶囊只显示在主显示器上。需要开启“在所有显示器上显示”'
+  $description:ja: 'オフの場合、天気カプセルはメインモニターのみに表示されます。「すべてのモニターに表示」が必要です'
+  $description:ko: '끄면 날씨 캡슐은 주 모니터에만 표시됩니다. "모든 모니터에 표시"가 필요합니다'
+  $description:vi: 'Tắt: viên thời tiết chỉ ở màn hình chính. Cần bật "Hiện trên mọi màn hình"'
+  $description:hu: 'Kikapcsolva a kapszula csak a fő monitoron látszik. Ehhez kell a „Megjelenítés minden monitoron”'
 - lockScreen: false
   $name: Weather on the lock screen
   $name:ru-RU: Погода на экране блокировки
@@ -872,6 +903,37 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $description:ko: 잠금 화면에서 모든 Windows 위젯 대신 하늘과 시간별 예보를 표시합니다
   $description:vi: Hiện bầu trời và dự báo theo giờ trên màn hình khóa thay cho mọi tiện ích của Windows
   $description:hu: Az égboltot és az óránkénti előrejelzést mutatja a zárolási képernyőn az összes Windows-widget helyett
+- invertTouchpad: false
+  $name: Invert touchpad scrolling
+  $name:ru-RU: Обратная прокрутка тачпадом
+  $name:de: Touchpad-Bildlauf umkehren
+  $name:fr: Inverser le défilement du pavé tactile
+  $name:es: Invertir el desplazamiento del panel táctil
+  $name:pt: Inverter a rolagem do touchpad
+  $name:it: Inverti lo scorrimento del touchpad
+  $name:pl: Odwróć przewijanie touchpadem
+  $name:tr: Dokunmatik yüzey kaydırmasını ters çevir
+  $name:uk: Зворотне прокручування тачпадом
+  $name:zh-CN: 反转触摸板滚动方向
+  $name:ja: タッチパッドのスクロール方向を反転
+  $name:ko: 터치패드 스크롤 방향 반전
+  $name:vi: Đảo chiều cuộn bàn di chuột
+  $name:hu: Érintőpad görgetésének megfordítása
+  $description: Reverses the direction in which the touchpad scrolls the forecast. The mouse wheel is not affected
+  $description:ru-RU: Меняет направление, в котором тачпад прокручивает прогноз. На колёсико мыши не влияет
+  $description:de: Kehrt die Richtung um, in der das Touchpad die Vorhersage scrollt. Das Mausrad bleibt unverändert
+  $description:fr: Inverse le sens dans lequel le pavé tactile fait défiler les prévisions. La molette de la souris ne change pas
+  $description:es: Invierte la dirección en la que el panel táctil desplaza el pronóstico. La rueda del ratón no cambia
+  $description:pt: Inverte a direção em que o touchpad rola a previsão. A roda do mouse não muda
+  $description:it: Inverte la direzione in cui il touchpad scorre le previsioni. La rotellina del mouse non cambia
+  $description:pl: Odwraca kierunek przewijania prognozy touchpadem. Kółko myszy działa bez zmian
+  $description:tr: Dokunmatik yüzeyin tahmini kaydırma yönünü tersine çevirir. Fare tekerleği değişmez
+  $description:uk: Змінює напрямок, у якому тачпад прокручує прогноз. На коліщатко миші не впливає
+  $description:zh-CN: 反转触摸板滚动预报的方向，不影响鼠标滚轮
+  $description:ja: タッチパッドで予報をスクロールする方向を反転します。マウスホイールには影響しません
+  $description:ko: 터치패드로 예보를 스크롤하는 방향을 반대로 바꿉니다. 마우스 휠에는 영향을 주지 않습니다
+  $description:vi: Đảo chiều cuộn dự báo bằng bàn di chuột. Con lăn chuột không thay đổi
+  $description:hu: Megfordítja, merre görgeti az érintőpad az előrejelzést. Az egérgörgőre nincs hatással
 - capsuleOffset: 6
   $name: Capsule offset from the left edge (px)
   $name:ru-RU: Отступ капсулы от левого края (пикс.)
@@ -1153,8 +1215,10 @@ struct Settings {
     std::wstring windUnit = L"auto";
     std::wstring pressureUnit = L"auto";
     bool skyBehindIcons = true;
-    bool allMonitors = false;
+    bool allMonitors = true;
+    bool capsuleAllMonitors = false;
     bool lockScreen = false;
+    bool invertTouchpad = false;
     int capsuleOffset = 6;
     int frameRate = 0;  // 0 = auto, based on the power source
     bool debugLog = false;
@@ -1208,8 +1272,10 @@ static void LoadSettings() {
     s.windUnit = ReadStr(L"windUnit");
     s.pressureUnit = ReadStr(L"pressureUnit");
     s.skyBehindIcons = Wh_GetIntSetting(L"skyBehindIcons") != 0;
-    s.allMonitors = Wh_GetIntSetting(L"allMonitors") != 0;
+    s.allMonitors = Wh_GetIntSetting(L"skyAllMonitors") != 0;  // new key: on for those who updated, too
+    s.capsuleAllMonitors = Wh_GetIntSetting(L"capsuleAllMonitors") != 0;
     s.lockScreen = Wh_GetIntSetting(L"lockScreen") != 0;
+    s.invertTouchpad = Wh_GetIntSetting(L"invertTouchpad") != 0;
     s.capsuleOffset = std::clamp(Wh_GetIntSetting(L"capsuleOffset"), 0, 400);
     // auto: 60 fps on AC power, 30 on battery; smooth: always 60; economy: always 30.
     auto fr = ReadStr(L"frameRateMode");
@@ -5871,7 +5937,9 @@ static std::vector<HWND> FindTaskbars() {
     HWND main = FindTaskbarWindow();
     if (!main) return r;
     r.push_back(main);
-    if (!CurrentSettings().allMonitors || !CSecondaryTaskBand_GetTaskbarHost_Original || !CSecondaryTaskBand_ITaskListWndSite_vftable) return r;
+    auto set = CurrentSettings();
+    bool others = set.allMonitors && (set.skyBehindIcons || set.capsuleAllMonitors);
+    if (!others || !CSecondaryTaskBand_GetTaskbarHost_Original || !CSecondaryTaskBand_ITaskListWndSite_vftable) return r;
     DWORD tid = GetWindowThreadProcessId(main, nullptr);
     for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr;)
         if (GetWindowThreadProcessId(h, nullptr) == tid) r.push_back(h);
@@ -6485,7 +6553,7 @@ static void UpdateTextColor(double now) {
         s.lightText = s.darkTaskbar;
         return;
     }
-    if (now - s.lastSample < 2000 || s.hover > 0.01) return;
+    if (!s.capShown || now - s.lastSample < 2000 || s.hover > 0.01) return;
     s.lastSample = now;
     RECT r = CapsuleScreenRect();
     int pad = (r.right - r.left) / 10;
@@ -6560,8 +6628,10 @@ static void OnRendering() {
             Guard(L"light", [&] {
                 auto tr = s.cap.grid.TransformToVisual(s.sky.anchor);
                 auto p = tr.TransformPoint({0, 0});
-                s.band.lightAt = D2D1::Point2F((float)p.X + 6 + 33, (float)p.Y + s.cap.h / 2);
-                s.band.rects = {D2D1::RectF((float)p.X, (float)p.Y, (float)p.X + s.cap.w, (float)p.Y + s.cap.h)};
+                // No capsule, no glow from it: the light moves off the band.
+                s.band.lightAt = D2D1::Point2F(s.capShown ? (float)p.X + 6 + 33 : -400.f, (float)p.Y + s.cap.h / 2);
+                s.band.rects.clear();
+                if (s.capShown) s.band.rects.push_back(D2D1::RectF((float)p.X, (float)p.Y, (float)p.X + s.cap.w, (float)p.Y + s.cap.h));
             });
         }
 
@@ -6660,9 +6730,13 @@ static double FindCapsuleX() {
         busy.push_back({p.X, p.X + e.ActualWidth()});
     };
     bool second = IsSecondary(s.taskbar);
-    // On other monitors the clock is part of the taskbar's XAML: look inside containers as wide as the taskbar.
+    // Containers as wide as the taskbar: look inside. On other monitors the clock is part of the taskbar's XAML.
+    // On all of them, other mods lay a transparent panel over the whole taskbar (Taskbar Stacks): only its children take up space.
     std::function<void(FrameworkElement const&, int)> addDeep = [&](FrameworkElement const& e, int depth) {
-        if (!second || depth > 5 || !e || e.ActualWidth() < W * 0.9) return add(e);
+        auto panel = e.try_as<Controls::Panel>();
+        bool open = second || (panel && !panel.Background());
+        if (!e || !open || depth > 5 || e.ActualWidth() < W * 0.9) return add(e);
+        if (e.Visibility() != Visibility::Visible || e.Opacity() < 0.01) return;
         int n = Media::VisualTreeHelper::GetChildrenCount(e);
         for (int j = 0; j < n; j++) addDeep(Media::VisualTreeHelper::GetChild(e, j).try_as<FrameworkElement>(), depth + 1);
     };
@@ -6724,13 +6798,16 @@ static void ApplyCapsuleOffset() {
     SyncTimer();
     if (!s.cap.grid || !s.rootGrid) return;
     double x = NAN;
-    Guard(L"place", [&] { x = FindCapsuleX(); });
+    // Other monitors get the sky only, unless the user wants the weather on each.
+    bool wanted = !IsSecondary(s.taskbar) || CurrentSettings().capsuleAllMonitors;
+    if (wanted) Guard(L"place", [&] { x = FindCapsuleX(); });
     bool show = !std::isnan(x);
     if (show != (s.cap.grid.Visibility() == Visibility::Visible)) {
         s.cap.grid.Visibility(show ? Visibility::Visible : Visibility::Collapsed);
         s.capShown = show;
+        s.lastLightCalc = 0;
         s.hoverT = s.pressT = 0;  // hidden under the cursor: PointerExited won't arrive
-        LOG(L"capsule %s", show ? L"shown" : L"hidden: no free space on the taskbar");
+        LOG(L"capsule %s", show ? L"shown" : wanted ? L"hidden: no free space on the taskbar" : L"off on this monitor");
     }
     if (show && std::abs(x - s.appliedOffset) > 0.5) {
         s.appliedOffset = x;
@@ -7984,11 +8061,22 @@ static std::map<HANDLE, Device> g_devices;
 static bool g_natural = true;  // "down motion scrolls up" (the Windows default): content follows the fingers
 static int g_logged = 0;
 static ULONGLONG g_twoAt = 0;  // when two fingers were last seen on the pad
+static ULONGLONG g_padWheelAt = 0;  // the last wheel message that came from the pad
+static bool g_invert = false;
+
+// Many touchpads scroll with wheel messages. Those come while two fingers are on the pad, and then
+// without a pause while the scrolling glides to a stop. The rest is a mouse wheel.
+static bool WheelFromPad(ULONGLONG now) {
+    if (now - g_twoAt >= 300 && now - g_padWheelAt >= 300) return false;
+    g_padWheelAt = now;
+    return true;
+}
 
 static void LoadDirection() {
     DWORD v = 0xFFFFFFFF, size = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", L"ScrollDirection", RRF_RT_REG_DWORD, nullptr, &v, &size);
-    g_natural = v != 0;
+    g_invert = CurrentSettings().invertTouchpad;
+    g_natural = (v != 0) != g_invert;
 }
 
 static Device& GetDevice(HANDLE h) {
@@ -8128,7 +8216,7 @@ static void PanelUnregisterTouchpad() {
 // WM_INPUT: returns true if the message was a touchpad report that moved the panel.
 static bool PanelTouchpadInput(LPARAM lp) {
     auto& p = g_pn;
-    if (!p.visible || !p.mouseIn || p.wheelSeen) return false;  // wheel messages mean Windows already scrolls the panel
+    if (!p.visible || !p.mouseIn) return false;
     UINT size = 0;
     if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 || !size) return false;
     std::vector<BYTE> buf(size);
@@ -8142,6 +8230,7 @@ static bool PanelTouchpadInput(LPARAM lp) {
         BYTE* report = ri->data.hid.bRawData + (size_t)i * ri->data.hid.dwSizeHid;
         double dx = 0, dy = 0;
         if (!tp::TwoFingerDelta(d, report, ri->data.hid.dwSizeHid, &dx, &dy)) continue;
+        if (p.wheelSeen) continue;  // Windows already scrolls the panel: the fingers are only watched, see WheelFromPad
         // The full height or width of the pad is about 900 px of content.
         double sign = tp::g_natural ? -1 : 1;
         if (std::abs(dx) > std::abs(dy) * 1.2) p.hourScrollT += sign * dx * 900;
@@ -8151,10 +8240,12 @@ static bool PanelTouchpadInput(LPARAM lp) {
     return moved;
 }
 
-// A wheel message while two fingers are on the pad means Windows scrolls the panel for it. One without
-// them is a mouse wheel, and the pad must keep working.
-static void PanelWheelSeen() {
-    if (GetTickCount64() - tp::g_twoAt < 300) g_pn.wheelSeen = true;
+// The direction for a wheel message. One from the pad means Windows scrolls the panel for it, so the raw
+// path stops. After a mouse wheel the pad must keep working.
+static double PanelWheelSign(WPARAM wp) {
+    if ((GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) || !tp::WheelFromPad(GetTickCount64())) return 1;
+    g_pn.wheelSeen = true;
+    return tp::g_invert ? -1 : 1;
 }
 
 
@@ -9357,18 +9448,16 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             p.dragMoved = false;
             return 0;
         case WM_MOUSEWHEEL: {
-            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) PanelWheelSeen();
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
-            double delta = GET_WHEEL_DELTA_WPARAM(wp) / 120.0;
+            double delta = PanelWheelSign(wp) * GET_WHEEL_DELTA_WPARAM(wp) / 120.0;
             if (In(p.hourlyRect, x, y)) p.hourScrollT -= delta * 104;
             else p.scrollYT -= delta * 80;
             return 0;
         }
         case WM_MOUSEHWHEEL: {
-            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) PanelWheelSeen();
-            p.hourScrollT += GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
+            p.hourScrollT += PanelWheelSign(wp) * GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
             return 0;
         }
         case WM_INPUT:
@@ -9542,13 +9631,16 @@ static constexpr float kLockH = kHeroH + kGap + kHourCardH;
 // Used on the lock screen's XAML thread only.
 [[clang::no_destroy]] static struct LockState {
     Controls::Grid card{nullptr};
+    Controls::Border glass{nullptr};  // the blurred wallpaper behind the hours
     wuc::CompositionGraphicsDevice graphics{nullptr};
     wuc::CompositionDrawingSurface surface{nullptr};
     wuc::SpriteVisual visual{nullptr};
     winrt::Windows::UI::Core::CoreWindow window{nullptr};
     winrt::event_token visibility{};
     std::vector<std::pair<FrameworkElement, Visibility>> hidden;  // the Windows widgets and how they were
-    double lastScan = 0, lastRead = 0;
+    double lastScan = 0, lastRead = 0, lastPlace = 0;
+    float bottom = 0, size = 0;  // the card's margin below and its scale, see LockPlace
+    int drawFps = 60;
     int frames = 0, late = 0;  // since the lock screen appeared
     double since = 0;
     bool dumped = false;
@@ -9592,9 +9684,46 @@ static void LockDetach() {
         }
     });
     s.card = nullptr;
+    s.glass = nullptr;
     s.visual = nullptr;
     s.surface = nullptr;
     s.graphics = nullptr;
+}
+
+// Top and bottom of an element inside the root; false if it is not on the screen.
+static bool LockSpan(FrameworkElement const& root, FrameworkElement const& e, float& top, float& bottom) {
+    if (!e || e.ActualHeight() < 8 || e.ActualWidth() < 8) return false;
+    for (DependencyObject o = e; o && !SameObj(o, root); o = Media::VisualTreeHelper::GetParent(o))
+        if (auto u = o.try_as<UIElement>(); u && u.Visibility() == Visibility::Collapsed) return false;
+    top = e.TransformToVisual(root).TransformPoint({0, 0}).Y;
+    bottom = top + (float)e.ActualHeight();
+    return true;
+}
+
+// The card stands at the bottom, above the system player when there is one. If it doesn't fit under
+// the clock then, it gets smaller.
+static void LockPlace() {
+    auto& s = g_lock;
+    auto root = Media::VisualTreeHelper::GetParent(s.card).try_as<FrameworkElement>();
+    if (!root) return;
+    auto named = [&](const wchar_t* n) { return FindChild(root, [&](FrameworkElement const& e) { return e.Name() == n; }); };
+    float h = (float)root.ActualHeight(), below = 72, clock = 0, top = 0, bottom = 0;
+    if (h < 8) return;
+    // The outer containers may be stretched over the whole screen: those say nothing about the player.
+    for (auto n : {L"MediaControlsContainer", L"MediaTransportControlsStackPanel", L"MediaTransportControls"})
+        if (LockSpan(root, named(n), top, bottom) && top > h / 2) below = std::max(below, h - top + kGap);
+    if (LockSpan(root, named(L"TimeAndDatePanel"), top, bottom) && bottom < h / 2) clock = bottom + kGap;
+    float size = std::clamp((h - below - clock) / kLockH, 0.6f, 1.f);
+    if (std::abs(below - s.bottom) < 0.5f && std::abs(size - s.size) < 0.005f) return;
+    s.bottom = below;
+    s.size = size;
+    s.card.Width(kInner * size);
+    s.card.Height(kLockH * size);
+    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, below));
+    s.visual.Size({kInner * size, kLockH * size});
+    s.glass.Height(kHourCardH * size);
+    s.glass.CornerRadius(CornerRadiusHelper::FromUniformRadius(14 * size));
+    LOG(L"lock screen: card %.0f above the bottom, size %.2f", below, size);
 }
 
 // Finds the lock screen's root, puts the card there and hides the Windows widgets.
@@ -9648,22 +9777,37 @@ static bool LockAttach() {
     auto brush = compositor.CreateSurfaceBrush(s.surface);
     brush.Stretch(wuc::CompositionStretch::Fill);
     s.visual = compositor.CreateSpriteVisual();
-    s.visual.Size({kInner, kLockH});
+    s.visual.Size({kInner, kLockH});  // LockPlace corrects both sizes and the margin
     s.visual.Brush(brush);
-    s.visual.Opacity(0);
 
     s.card = Controls::Grid();
     s.card.Name(L"SkyglassLockCard");
     s.card.Width(kInner);
     s.card.Height(kLockH);
+    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, 72));
     s.card.HorizontalAlignment(HorizontalAlignment::Center);
     s.card.VerticalAlignment(VerticalAlignment::Bottom);
-    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, 72));
+    s.card.Opacity(0);
+    // The hours lie on the wallpaper, which can be any color: a dark blur keeps them readable. With
+    // the transparency effects off Windows shows the plain fallback color.
+    Media::AcrylicBrush blur;
+    blur.BackgroundSource(Media::AcrylicBackgroundSource::Backdrop);
+    blur.TintColor({255, 18, 24, 38});
+    blur.TintOpacity(0.5);
+    blur.FallbackColor({158, 18, 24, 38});
+    s.glass = Controls::Border();
+    s.glass.VerticalAlignment(VerticalAlignment::Bottom);
+    s.glass.Height(kHourCardH);
+    s.glass.CornerRadius(CornerRadiusHelper::FromUniformRadius(14));
+    s.glass.Background(blur);
+    s.card.Children().Append(s.glass);
     s.card.IsHitTestVisible(false);  // clicks and swipes still open the sign-in screen
     if (int n = root.ColumnDefinitions().Size(); n > 1) Controls::Grid::SetColumnSpan(s.card, n);
     if (int n = root.RowDefinitions().Size(); n > 1) Controls::Grid::SetRowSpan(s.card, n);
     Hosting::ElementCompositionPreview::SetElementChildVisual(s.card, s.visual);
     root.Children().Append(s.card);
+    s.bottom = s.size = 0;
+    s.lastPlace = 0;
     p.dark = true;
     p.seen = 0;
     p.lastFrame = 0;
@@ -9683,8 +9827,6 @@ static void DrawLockCard(ID2D1DeviceContext* dc, double now, double dt) {
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), rr.get()), nullptr);
     Guard(L"lock hero", [&] { DrawHeroContent(dc, now, dt); });
     dc->PopLayer();
-    // The hours lie on the wallpaper, which can be any color: a dark backing keeps them readable.
-    FillRound(dc, p.b.Get(dc, Col(18, 24, 38, 0.62)), D2D1::RectF(0, kHeroH + kGap, kInner, kLockH), 14);
     dc->SetTransform(D2D1::Matrix3x2F::Translation(-kPad, 0) * base);
     Guard(L"lock hours", [&] { DrawHourly(dc, PanelPalette(true), kHeroH + kGap, now, dt); });
     dc->SetTransform(base);
@@ -9704,7 +9846,12 @@ static void LockFrame() {
         if (!CurrentSettings().lockScreen || !LockHasWeather()) return LockDetach();
         if (!LockAttach()) return;
     }
+    g_paceFps = g_displayOff ? 2 : !s.card ? 15 : s.drawFps;  // nothing to draw: only look around
     if (!s.card || g_displayOff) return;
+    if (nowMs - s.lastPlace > 250 || nowMs < s.lastPlace) {  // music may start or stop at any time
+        s.lastPlace = nowMs;
+        Guard(L"lock place", [] { LockPlace(); });
+    }
     double dt = p.lastFrame ? std::clamp((nowMs - p.lastFrame) / 1000, 0.0, 0.05) : 1 / 30.0;
     if (p.lastFrame && (nowMs - p.lastFrame) * g_paceFps > 1450) s.late++;
     if (!s.frames++) s.since = nowMs;
@@ -9725,7 +9872,7 @@ static void LockFrame() {
     dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     if (p.b.Get(dc.get(), D2D1::ColorF(0, 0, 0, 0))) DrawLockCard(dc.get(), nowMs / 1000, dt);
     interop->EndDraw();
-    s.visual.Opacity((float)Smooth(Clamp01((nowMs / 1000 - p.openT) / 0.4)));
+    s.card.Opacity(Smooth(Clamp01((nowMs / 1000 - p.openT) / 0.4)));
 }
 
 static void LockVisible(bool on) {
@@ -9739,7 +9886,7 @@ static void LockVisible(bool on) {
     LoadSettings();  // they may have changed while the process was suspended
     SYSTEM_POWER_STATUS ps{};
     int fps = CurrentSettings().frameRate;
-    g_paceFps = fps ? fps : GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0 ? 30 : 60;
+    g_paceFps = s.drawFps = fps ? fps : GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0 ? 30 : 60;
     EnsurePaceWindow(LockFrame);
     s.lastScan = s.lastRead = 0;
     g_pn.lastFrame = 0;

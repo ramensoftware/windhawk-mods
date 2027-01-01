@@ -2,7 +2,7 @@
 // @id           better-volume-mixer
 // @name         Better Volume Mixer
 // @description  A customizable volume mixer for master and per-app volume, right from the system tray
-// @version      1.7.0
+// @version      1.7.1
 // @author       0Allu
 // @github       https://github.com/0Allu
 // @homepage     https://github.com/0Allu/better-volume-mixer
@@ -34,7 +34,7 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 * Muted master-volume indicator in the mixer
 * Tray icon that shows the master volume level
 * Optionally show the volume percentage as the tray icon, with adjustable size
-* Use your own .ico, .svg or image file as the tray icon
+* Use your own .ico, .svg or image file as the tray icon, or a folder with one for each volume level
 * Middle-click the tray icon to toggle master mute
 * Scroll over the tray icon to change master volume
 * Mouse-wheel volume adjustment
@@ -61,6 +61,22 @@ You can change most of the mixer's look and behavior in the mod settings.
 
 Some features might not work while an elevated (administrator) program has the
 focus.
+
+## Custom tray icons
+
+Set **Custom tray icon** to a single file to always show that icon, or to a
+folder to change the icon with the volume. In a folder, name the files after the
+levels they are for:
+
+* `muted`
+* `zero`: 0%
+* `low`: 1 to 32%
+* `medium`: 33 to 65%
+* `high`: 66% and up
+
+For example, `low.ico` or `low.svg`. You don't need all of them. If a level has
+no icon, the closest one is used, and without `muted` the default mute icon
+shows. Save the settings again after changing the files.
 
 ## Dismissal behavior
 
@@ -126,16 +142,17 @@ and enable **Hide volume icon** in its settings.
   $description: Show the thin outline Windows draws around the mixer.
 - trayIcon: icon
   $name: Tray icon
-  $description: Show a speaker icon, or the master volume as a number.
+  $description: Show a speaker icon, or the master volume as a number. The thin icon is loaded from Windows (SndVolSSO.dll) and has finer lines at 125% and 150% scaling.
   $options:
   - icon: Volume icon
+  - thin: Thin volume icon
   - percent: Volume percentage
 - trayNumberSize: 100
   $name: Tray percentage size
   $description: From 50 to 100 percent of the largest size that fits in the tray.
 - customTrayIcon: ""
   $name: Custom tray icon
-  $description: Full path to an .ico, .svg or image file to show instead. It doesn't change with the volume. If it's blank or can't be read, the default icon shows.
+  $description: Full path to an .ico, .svg or image file, or to a folder with an icon for each volume level. Name those muted, zero, low, medium and high, like low.ico. Only the icon being shown is kept in memory. If it's blank or can't be read, the default icon shows.
 - outputSwitchMode: playback
   $name: Output switching mode
   $description: Also make the chosen output the communication device, used for calls. Switching back doesn't restore the previous one.
@@ -380,6 +397,7 @@ struct Settings {
     bool closeOnAppSwitch = false;
     bool closeButton = true;
     bool trayPercent = false;
+    bool trayThinIcon = false;
     int trayNumberSize = 100;
     std::wstring customTrayIcon; // A cleaned-up path; empty for none.
     bool moveNotifications = true;
@@ -538,7 +556,7 @@ UINT g_taskbarCreatedMessage;
 
 HICON g_trayIcon;
 HICON g_customTrayIcon;          // The custom tray icon as loaded, or null.
-std::wstring g_customTrayIconKey; // The path and size it was loaded for.
+std::wstring g_customTrayIconKey; // The path, size and level it was loaded for.
 HICON g_masterIcon;
 std::unordered_map<std::wstring, HICON> g_iconCache;
 HFONT g_titleFont;
@@ -762,6 +780,7 @@ void LoadSettings() {
     g_settings.closeButton = Wh_GetIntSetting(L"closeButton") != 0;
     WindhawkUtils::StringSetting tray = WindhawkUtils::StringSetting::make(L"trayIcon");
     g_settings.trayPercent = wcscmp(tray.get(), L"percent") == 0;
+    g_settings.trayThinIcon = wcscmp(tray.get(), L"thin") == 0;
     g_settings.trayNumberSize = ClampInt(Wh_GetIntSetting(L"trayNumberSize"), 50, 100);
     WindhawkUtils::StringSetting customIcon =
         WindhawkUtils::StringSetting::make(L"customTrayIcon");
@@ -941,6 +960,12 @@ bool DrawsOwnCorners() {
 // background, or for corners the mod draws.
 bool LayeredMixer() {
     return (g_settings.backgroundOpacity < 100 || DrawsOwnCorners()) && !g_transparencyFailed;
+}
+
+// Whether the mod draws the window border instead of Windows. Windows' border
+// stays opaque on a see-through flyout, so it stands out from the background.
+bool DrawsOwnBorder() {
+    return g_settings.windowBorder && g_gdiplusToken && LayeredMixer();
 }
 
 // Windows blurs the backdrop of a window only in the window's own shape,
@@ -1231,7 +1256,7 @@ void ApplyWindowFrame(HWND hWnd) {
     DWORD corner = radius == 0 ? 1 : radius == 4 ? 3 : 2;
     DwmSetWindowAttribute(hWnd, 33, &corner, sizeof(corner));
     // DWMWA_BORDER_COLOR: DWMWA_COLOR_DEFAULT or DWMWA_COLOR_NONE.
-    COLORREF color = g_settings.windowBorder && !DrawsOwnCorners() ? 0xFFFFFFFF : 0xFFFFFFFE;
+    COLORREF color = g_settings.windowBorder && !DrawsOwnBorder() ? 0xFFFFFFFF : 0xFFFFFFFE;
     DwmSetWindowAttribute(hWnd, 34, &color, sizeof(color));
 }
 
@@ -3849,6 +3874,10 @@ void DrawSurface(HDC dc, const RECT& rect, int radius, COLORREF color,
 void AddRoundedRect(Gdiplus::GraphicsPath& path, float x, float y, float width,
                     float height, float radius) {
     float diameter = std::min({2.0f * radius, width, height});
+    if (diameter <= 0.0f) {
+        path.AddRectangle(Gdiplus::RectF(x, y, width, height));
+        return;
+    }
     path.AddArc(x, y, diameter, diameter, 180.0f, 90.0f);
     path.AddArc(x + width - diameter, y, diameter, diameter, 270.0f, 90.0f);
     path.AddArc(x + width - diameter, y + height - diameter, diameter, diameter, 0.0f, 90.0f);
@@ -3857,11 +3886,11 @@ void AddRoundedRect(Gdiplus::GraphicsPath& path, float x, float y, float width,
 }
 
 // The background of a window drawn with per-pixel transparency, over the
-// matte, with its corners. Larger corners than Windows draws are smoothed,
-// and get a border like the one Windows draws: Fluent's surface stroke, a
-// 40% overlay of a mid gray. It is as translucent as the background.
+// matte, with its smoothed corners. Its border is like the one Windows draws:
+// Fluent's surface stroke, a 40% overlay of a mid gray. It is as translucent
+// as the background.
 void DrawWindowSurface(HDC dc, const RECT& client) {
-    if (!DrawsOwnCorners()) {
+    if (!g_gdiplusToken) {
         DrawSurface(dc, client, WindowCornerDiameter(), g_theme.background, 0.0f);
         return;
     }
@@ -3876,7 +3905,7 @@ void DrawWindowSurface(HDC dc, const RECT& client) {
     float height = static_cast<float>(client.bottom - client.top);
     float radius = WindowCornerRadius() * g_dpi / 96.0f;
     float inset = 0.0f;
-    if (g_settings.windowBorder) {
+    if (DrawsOwnBorder()) {
         Gdiplus::GraphicsPath outline;
         AddRoundedRect(outline, 0.0f, 0.0f, width, height, radius);
         auto stroke = brush(SurfaceColor(MixColor(g_theme.background, RGB(117, 117, 117), 0.4f),
@@ -4025,12 +4054,17 @@ void DrawSlider(HDC dc, const RECT& rect, float volume, float peak,
             dotDiameter, dotDiameter, activeTrack);
 }
 
-// Same level thresholds as the speaker icon in the Windows volume flyout.
-PCWSTR VolumeGlyph(float volume, bool muted) {
-    if (muted) return L"\uE74F";
+// 0 muted, 1 silent, 2 low, 3 medium, 4 high. Same thresholds as the speaker
+// icon in the Windows volume flyout.
+int VolumeLevel(float volume, bool muted) {
+    if (muted) return 0;
     int percent = static_cast<int>(volume * 100.0f + 0.5f);
-    return percent == 0 ? L"\uE992" : percent < 33 ? L"\uE993" :
-           percent < 66 ? L"\uE994" : L"\uE995";
+    return percent == 0 ? 1 : percent < 33 ? 2 : percent < 66 ? 3 : 4;
+}
+
+PCWSTR VolumeGlyph(float volume, bool muted) {
+    static constexpr PCWSTR GLYPHS[] = {L"\uE74F", L"\uE992", L"\uE993", L"\uE994", L"\uE995"};
+    return GLYPHS[VolumeLevel(volume, muted)];
 }
 
 // rowColor and rowHighlight describe the row surface behind the button.
@@ -4261,6 +4295,11 @@ void RenderMixerContents(HDC dc, const RECT& client) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
         DrawWindowSurface(dc, client);
+        // Rows reach the window's edges in the Windows 10 style. They must
+        // not cover the border.
+        if (DrawsOwnBorder()) {
+            IntersectClipRect(dc, 1, 1, client.right - 1, client.bottom - 1);
+        }
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
@@ -4353,6 +4392,7 @@ void RenderMixerContents(HDC dc, const RECT& client) {
         DrawLabel(dc, text, counter, g_smallFont, g_theme.secondaryText,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
+    SelectClipRgn(dc, nullptr);
 }
 
 struct PixelBuffer {
@@ -5690,8 +5730,10 @@ void DrawIconText(ID2D1RenderTarget* target, IDWriteFactory* dwrite, ID2D1Brush*
 }
 
 // Draws text as an icon the way the taskbar draws its own icons: with
-// DirectWrite and grayscale antialiasing.
-HICON CreateGlyphIcon(int pixels, PCWSTR text, COLORREF color, bool number = false) {
+// DirectWrite and grayscale antialiasing. With `faintWaves`, a volume glyph
+// also gets the sound waves it doesn't use, at the taskbar's 20% opacity.
+HICON CreateGlyphIcon(int pixels, PCWSTR text, COLORREF color, bool number = false,
+                      bool faintWaves = false) {
     // Created once and kept for the life of the process.
     static ID2D1Factory* d2d = [] {
         ID2D1Factory* factory = nullptr;
@@ -5727,8 +5769,10 @@ HICON CreateGlyphIcon(int pixels, PCWSTR text, COLORREF color, bool number = fal
     bool drawn = false;
     ID2D1DCRenderTarget* target = nullptr;
     ID2D1SolidColorBrush* brush = nullptr;
+    // Drawn without the graphics card, which would take tens of megabytes for
+    // the same pixels.
     D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
     RECT area{0, 0, pixels, pixels};
     if (SUCCEEDED(d2d->CreateDCRenderTarget(&properties, &target)) &&
@@ -5737,7 +5781,18 @@ HICON CreateGlyphIcon(int pixels, PCWSTR text, COLORREF color, bool number = fal
         target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         target->BeginDraw();
         target->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f));
-        DrawIconText(target, dwrite, brush, text, number, static_cast<float>(pixels));
+        float side = static_cast<float>(pixels);
+        if (faintWaves) {
+            // The waves are in the right half. The speaker is left out, or its
+            // edges would come out heavier.
+            target->PushAxisAlignedClip(D2D1::RectF(side / 2.0f, 0.0f, side, side),
+                                        D2D1_ANTIALIAS_MODE_ALIASED);
+            brush->SetOpacity(0.2f);
+            DrawIconText(target, dwrite, brush, L"\uE995", false, side);
+            brush->SetOpacity(1.0f);
+            target->PopAxisAlignedClip();
+        }
+        DrawIconText(target, dwrite, brush, text, number, side);
         drawn = SUCCEEDED(target->EndDraw());
     }
     if (brush) brush->Release();
@@ -5774,18 +5829,6 @@ HICON CreateGlyphIcon(int pixels, PCWSTR text, COLORREF color, bool number = fal
 
 int VolumePercent(float volume) {
     return static_cast<int>(volume * 100.0f + 0.5f);
-}
-
-// The tray icon shows the volume level like the Windows volume icon does:
-// muted, silent, low, medium or high. In percentage mode it shows the number
-// instead, and the mute glyph while muted.
-HICON CreateVolumeIcon(int pixels, COLORREF color, float volume, bool muted) {
-    if (g_settings.trayPercent && !muted) {
-        WCHAR number[8];
-        swprintf_s(number, L"%d", VolumePercent(volume));
-        return CreateGlyphIcon(pixels, number, color, true);
-    }
-    return CreateGlyphIcon(pixels, VolumeGlyph(volume, muted), color);
 }
 
 // Removes the spaces and the one pair of quotes around a pasted path, as
@@ -5862,8 +5905,10 @@ HICON LoadSvgIcon(const std::wstring& path, int pixels) {
     ID2D1SvgElement* root = nullptr;
     bool drawn = false;
     float side = static_cast<float>(pixels);
+    // Drawn without the graphics card: starting that up for every icon takes far
+    // longer than the drawing, and tens of megabytes.
     D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     RECT area{0, 0, pixels, pixels};
     if (previous &&
@@ -5976,19 +6021,44 @@ HICON LoadCustomTrayIcon(const std::wstring& path, int pixels) {
     return LoadPictureIcon(path, pixels);
 }
 
-// The custom tray icon at this size, loaded again only when the path or the
-// size changed. A file that can't be used is tried once, not on every update.
-HICON CustomTrayIcon(int pixels) {
+// The icon for a volume level from a folder of them, or null. A level without
+// a usable icon takes the closest one, the louder of two. Muted has no
+// stand-in, as any other icon would look like there is sound; for the same
+// reason, zero only stands for itself.
+HICON LoadTrayIconFromFolder(const std::wstring& folder, int pixels, int level) {
+    static constexpr PCWSTR NAMES[] = {L"muted", L"zero", L"low", L"medium", L"high"};
+    static constexpr PCWSTR EXTENSIONS[] = {L".ico", L".svg", L".png", L".bmp",
+                                            L".gif", L".jpg", L".jpeg"};
+    static constexpr int CHOICES[5][4] = {
+        {0, 0, 0, 0}, {1, 2, 3, 4}, {2, 3, 4, 4}, {3, 4, 2, 2}, {4, 3, 2, 2}};
+    for (int choice : CHOICES[level]) {
+        for (PCWSTR extension : EXTENSIONS) {
+            std::wstring path = folder + L"\\" + NAMES[choice] + extension;
+            if (!PathFileExistsW(path.c_str())) continue;
+            if (HICON icon = LoadCustomTrayIcon(path, pixels)) return icon;
+        }
+    }
+    return nullptr;
+}
+
+// The custom tray icon at this size and volume level, loaded again only when
+// the path, the size or, for a folder, the level changed. A file that can't be
+// used is tried once, not on every update.
+HICON CustomTrayIcon(int pixels, int level) {
     if (g_settings.customTrayIcon.empty()) {
         if (g_customTrayIcon) DestroyIcon(g_customTrayIcon);
         g_customTrayIcon = nullptr;
         g_customTrayIconKey.clear();
         return nullptr;
     }
+    bool folder = PathIsDirectoryW(g_settings.customTrayIcon.c_str());
     std::wstring key = g_settings.customTrayIcon + L"|" + std::to_wstring(pixels);
+    if (folder) key += L"|" + std::to_wstring(level);
     if (key != g_customTrayIconKey) {
         if (g_customTrayIcon) DestroyIcon(g_customTrayIcon);
-        g_customTrayIcon = LoadCustomTrayIcon(g_settings.customTrayIcon, pixels);
+        g_customTrayIcon =
+            folder ? LoadTrayIconFromFolder(g_settings.customTrayIcon, pixels, level)
+                   : LoadCustomTrayIcon(g_settings.customTrayIcon, pixels);
         g_customTrayIconKey = std::move(key);
         if (!g_customTrayIcon) {
             Wh_Log(L"Mixer: custom tray icon '%s' could not be used; showing the volume icon",
@@ -5998,12 +6068,75 @@ HICON CustomTrayIcon(int pixels) {
     return g_customTrayIcon;
 }
 
+// The volume icon in SndVolSSO.dll, in `color`. It is drawn for each size, so
+// its lines stay thin and sharp at 125% and 150% scaling, where the glyph of
+// the icon font turns out heavier. Null when Windows doesn't have the icon.
+HICON LoadThinVolumeIcon(int pixels, COLORREF color, float volume, bool muted) {
+    HMODULE module = LoadLibraryExW(L"SndVolSSO.dll", nullptr,
+                                    LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE |
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) return nullptr;
+    // Icons 120 to 124 are the five levels, in order.
+    HICON original = static_cast<HICON>(
+        LoadImageW(module, MAKEINTRESOURCEW(120 + VolumeLevel(volume, muted)), IMAGE_ICON,
+                   pixels, pixels, 0));
+    FreeLibrary(module);
+    if (!original) return nullptr;
+
+    // The icon is white. Keep its transparency and give every pixel the color,
+    // in straight alpha as icons take it.
+    HICON icon = nullptr;
+    ICONINFO parts{};
+    if (GetIconInfo(original, &parts)) {
+        BITMAP size{};
+        DWORD* bits = nullptr;
+        HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+        HDC dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), pixels, -pixels, 1, 32, BI_RGB};
+        if (bitmap && dc && parts.hbmColor &&
+            GetObjectW(parts.hbmColor, sizeof(size), &size) && size.bmWidth == pixels &&
+            size.bmHeight == pixels && size.bmBitsPixel == 32 &&
+            GetDIBits(dc, parts.hbmColor, 0, pixels, bits, &info, DIB_RGB_COLORS) == pixels) {
+            DWORD ink = (static_cast<DWORD>(GetRValue(color)) << 16) |
+                        (static_cast<DWORD>(GetGValue(color)) << 8) | GetBValue(color);
+            for (size_t i = 0; i < static_cast<size_t>(pixels) * pixels; ++i) {
+                DWORD alpha = bits[i] & 0xFF000000u;
+                bits[i] = alpha ? alpha | ink : 0;
+            }
+            icon = IconFromColorBitmap(bitmap, bits, pixels);
+        }
+        if (dc) DeleteDC(dc);
+        if (bitmap) DeleteObject(bitmap);
+        if (parts.hbmColor) DeleteObject(parts.hbmColor);
+        if (parts.hbmMask) DeleteObject(parts.hbmMask);
+    }
+    DestroyIcon(original);
+    return icon;
+}
+
+// The tray icon shows the volume level like the Windows volume icon does:
+// muted, silent, low, medium or high. By default it is the icon font's glyph,
+// which the Windows 11 taskbar shows too. In percentage mode it shows the
+// number instead, and the mute icon while muted.
+HICON CreateVolumeIcon(int pixels, COLORREF color, float volume, bool muted) {
+    if (g_settings.trayPercent && !muted) {
+        WCHAR number[8];
+        swprintf_s(number, L"%d", VolumePercent(volume));
+        return CreateGlyphIcon(pixels, number, color, true);
+    }
+    if (g_settings.trayThinIcon) {
+        if (HICON icon = LoadThinVolumeIcon(pixels, color, volume, muted)) return icon;
+    }
+    return CreateGlyphIcon(pixels, VolumeGlyph(volume, muted), color, false, !muted);
+}
+
 HICON CreateTrayIcon(float volume, bool muted) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     UINT trayDpi = taskbar ? GetDpiForWindow(taskbar) : 96;
     if (!trayDpi) trayDpi = 96;
     int pixels = std::max(16, GetSystemMetricsForDpi(SM_CXSMICON, trayDpi));
-    if (HICON custom = CustomTrayIcon(pixels)) {
+    if (HICON custom = CustomTrayIcon(pixels, VolumeLevel(volume, muted))) {
         if (HICON copy = CopyIcon(custom)) return copy;
     }
     DWORD light = 0, size = sizeof(light);
@@ -6081,6 +6214,13 @@ void RefreshIconSizes(HWND hWnd) {
     }
 }
 
+// Whether the tray icon has to change for this volume: at another level, or in
+// percentage mode at another number. A custom icon never shows the number.
+bool TrayIconOutdated(PCWSTR glyph, int percent) {
+    return !g_trayIconGlyph || wcscmp(glyph, g_trayIconGlyph) != 0 ||
+           (g_settings.trayPercent && !g_customTrayIcon && percent != g_trayIconPercent);
+}
+
 // Called on every change of master volume, so it redraws only what changed:
 // the tray icon when the volume crosses into another level (or, in percentage
 // mode, changes by a whole percent), the master row icon when mute changes.
@@ -6089,10 +6229,7 @@ void RefreshMasterIcons(HWND hWnd, bool force) {
     float volume = GetMasterVolume();
     PCWSTR glyph = VolumeGlyph(volume, muted);
     int percent = VolumePercent(volume);
-    // A custom tray icon looks the same at any volume.
-    bool changed = !g_customTrayIcon &&
-                   (!g_trayIconGlyph || wcscmp(glyph, g_trayIconGlyph) != 0 ||
-                    (g_settings.trayPercent && percent != g_trayIconPercent));
+    bool changed = TrayIconOutdated(glyph, percent);
     SetTrayIcon(hWnd, force || changed ? CreateTrayIcon(volume, muted) : nullptr,
                 TrayTip(volume, muted));
     g_trayIconGlyph = glyph;

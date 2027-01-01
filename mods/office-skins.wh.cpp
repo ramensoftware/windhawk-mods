@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.6
+// @version         1.2.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -29,9 +29,9 @@ Your documents, workbooks and slides are not changed.
 Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
 our free community tools. If your team needs a hand with its data and reporting work, we'd like to hear from you.
 
-![The Skins tab in PowerPoint while the skin changes](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v1.webp)
+![The Skins tab in PowerPoint while the skin changes](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v2.webp)
 
-![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v1.webp)
+![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v2.webp)
 
 ## The Skins tab
 
@@ -42,12 +42,15 @@ Word, Excel and PowerPoint window.
   - Everyday: Analytic Endeavors, Blue Hills, Classic Gray, Midnight Orchid, Arctic Frost,
     Graph Paper, High Contrast Ink.
   - Vintage: Vintage Blue, Vintage Silver, Vintage Black, 2007-era looks. Picking one also
-    turns on Gradient, unless Just this app is ticked.
+    turns on Gradient, unless Shared with is set to Just this app.
   - Fun: Phosphor Terminal, Neon Grid, and Starship Console, Hazard Suit, Orc Hall and Terran
-    Console from Skins & Tools for Power BI.
+    Console from Skins & Tools for Power BI, plus Eggplant and Noir.
 - **None**: Office's own colors. **Surprise me**: a random skin.
-- **Just this app**: when ticked, picks change only the app you are in; when clear, a pick
-  changes Word, Excel and PowerPoint together.
+- **Shared with**: which apps a pick changes. **Just this app**: only the app you are in.
+  **Word, Excel and PowerPoint**: the three together. **Office and Outlook**: those three and
+  Outlook, with the [Outlook Refined](https://windhawk.net/mods/outlook-refined) mod 0.13.0 or later
+  installed;
+  when the two use different skins, you choose which one both keep.
 - **Gradient**: the area around the page or slide fades from the skin color at the top into
   the skin's accent at the bottom, like Office 2007. Buttons there light up see-through when
   hovered or pressed, so the fade shows through them.
@@ -113,6 +116,8 @@ on again, and go when the mod is removed.
   - hazard: Hazard Suit
   - orc: Orc Hall
   - terran: Terran Console
+  - eggplant: Eggplant
+  - noir: Noir
 - gradient: false
   $name: Gradient background
   $description: Fade the area around the document from the skin color into its accent
@@ -137,6 +142,7 @@ on again, and go when the mod is removed.
 // the same way.
 
 #include <windows.h>
+#include <commctrl.h>
 #include <intrin.h>
 
 #include <algorithm>
@@ -166,22 +172,24 @@ struct Skin {
 
 // BEGIN SKINS
 static const Skin kSkins[] = {
-    {L"ae", L"Analytic Endeavors", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x0a1628, 0x0d0d1a, 0x1a1a2e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff}, 0x009999},
+    {L"ae", L"Analytic Endeavors", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x0a1628, 0x0d121a, 0x1a222e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff}, 0x009999},
     {L"blue", L"Blue Hills", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xece9d8, 0xf1efe2, 0xffffff, 0xd6d2c2, 0xaca899, 0x716f64, 0x1f1f1f, 0x000000}, 0x316ac5},
     {L"classic", L"Classic Gray", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xd4d0c8, 0xd4d0c8, 0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0x000000, 0x000000}, 0x0a246a},
-    {L"orchid", L"Midnight Orchid", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x21222c, 0x282a36, 0x343746, 0x44475a, 0x565a72, 0xa4abcf, 0xe6e6e0, 0xf8f8f2}, 0xbd93f9},
-    {L"frost", L"Arctic Frost", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x272c36, 0x2e3440, 0x3b4252, 0x434c5e, 0x4c566a, 0xaab4c8, 0xd8dee9, 0xeceff4}, 0x88c0d0},
+    {L"orchid", L"Midnight Orchid", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x21222c, 0x2e303d, 0x3b3e4f, 0x494c60, 0x5e627a, 0xa4abcf, 0xe6e6e0, 0xf8f8f2}, 0xbd93f9},
+    {L"frost", L"Arctic Frost", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x272c36, 0x333a48, 0x41485a, 0x4d576b, 0x656f83, 0xaab4c8, 0xd8dee9, 0xeceff4}, 0x88c0d0},
     {L"paper", L"Graph Paper", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xf3eee1, 0xf7f3e8, 0xfffdf7, 0xe4dccb, 0xb5ab98, 0x66625a, 0x45484d, 0x33363a}, 0xc8102e},
     {L"ink", L"High Contrast Ink", 0, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xffffff, 0xffffff, 0xf5f5f5, 0xe0e0e0, 0x6e6e6e, 0x262626, 0x000000, 0x000000}, 0x0033a0},
     {L"vintageblue", L"Vintage Blue", 1, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xbfdbff, 0xd6e8ff, 0xe3efff, 0xa4c3eb, 0x8db2e3, 0x4f7bb3, 0x15428b, 0x0b2a59}, 0xf5a623},
     {L"vintagesilver", L"Vintage Silver", 1, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xd2d7e1, 0xe2e6ee, 0xf0f2f6, 0xc3c8d2, 0xa7acb7, 0x6d727c, 0x3b3b3b, 0x1e1e1e}, 0xf5a623},
-    {L"vintageblack", L"Vintage Black", 1, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x1c1c1c, 0x2a2a2a, 0x3c3c3c, 0x4b4b4b, 0x5f5f5f, 0x9b9b9b, 0xe8e8e8, 0xffffff}, 0xf0a830},
-    {L"phosphor", L"Phosphor Terminal", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x020a04, 0x041208, 0x072010, 0x0c3318, 0x145226, 0x2f9a50, 0x6dff9a, 0xb8ffcc}, 0x33ff77},
-    {L"neon", L"Neon Grid", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x000308, 0x02070f, 0x061224, 0x0b1f3a, 0x123158, 0x4a7fb0, 0xbff4ff, 0xe8fdff}, 0x00e5ff},
-    {L"starship", L"Starship Console", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x000000, 0x05050a, 0x101018, 0x22222e, 0x3a3a4a, 0x9a8fb0, 0xf0d8b0, 0xffe6c8}, 0xff9966},
-    {L"hazard", L"Hazard Suit", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x070604, 0x0f0c07, 0x19140b, 0x2a2111, 0x4a3a1c, 0xc8963c, 0xffb43a, 0xffd27a}, 0xff9d00},
-    {L"orc", L"Orc Hall", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x0e0b09, 0x1b1612, 0x2a221b, 0x40342a, 0x5e4c3b, 0xa08a6a, 0xefdcae, 0xfff1cc}, 0xb3121b},
-    {L"terran", L"Terran Console", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x05090b, 0x0b1419, 0x13212a, 0x1d3240, 0x2e4d5f, 0x7f97a6, 0xd4dee5, 0xf0f5f8}, 0xffb020},
+    {L"vintageblack", L"Vintage Black", 1, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x1c1c1c, 0x2b2b2b, 0x3c3c3c, 0x4b4b4b, 0x626262, 0x9b9b9b, 0xe8e8e8, 0xffffff}, 0xf0a830},
+    {L"phosphor", L"Phosphor Terminal", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x020a04, 0x08220f, 0x0d3c1e, 0x155328, 0x2c6a3e, 0x2f9a50, 0x6dff9a, 0xb8ffcc}, 0x33ff77},
+    {L"neon", L"Neon Grid", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x000308, 0x041022, 0x0a1e3c, 0x102d54, 0x26456c, 0x4a7fb0, 0xbff4ff, 0xe8fdff}, 0x00e5ff},
+    {L"starship", L"Starship Console", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x000000, 0x0a0a14, 0x191925, 0x272735, 0x3d3d4d, 0x9a8fb0, 0xf0d8b0, 0xffe6c8}, 0xff9966},
+    {L"hazard", L"Hazard Suit", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x070604, 0x1c160d, 0x322816, 0x49391e, 0x625234, 0xc8963c, 0xffb43a, 0xffd27a}, 0xff9d00},
+    {L"orc", L"Orc Hall", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x0e0b09, 0x201a15, 0x332a21, 0x45382d, 0x62503f, 0xa08a6a, 0xefdcae, 0xfff1cc}, 0xb3121b},
+    {L"terran", L"Terran Console", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x05090b, 0x0e1a20, 0x182a35, 0x223a4a, 0x355466, 0x7f97a6, 0xd4dee5, 0xf0f5f8}, 0xffb020},
+    {L"eggplant", L"Eggplant", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0xc8dad4, 0xb4cac3, 0x9fbab2, 0x88a69e, 0x668880, 0x304040, 0x000000, 0x000000}, 0x800080},
+    {L"noir", L"Noir", 2, {0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff}, {0x0c0d10, 0x191b21, 0x262a33, 0x343943, 0x4a4e5d, 0x8a93a8, 0xe6ebf2, 0xffffff}, 0x55b24a},
 };
 // END SKINS
 
@@ -259,6 +267,20 @@ inline uint32_t RampAt(const Skin& s, int gray) {
 // A skin turns light when its ramp maps black to something lighter than white maps to.
 inline bool SkinIsLight(const Skin& s) { return Lum(s.ramp[0]) > Lum(s.ramp[7]); }
 
+// WCAG relative luminance and contrast ratio of 0xRRGGBB colors.
+inline double WcagLum(uint32_t rgb) {
+    double c[3];
+    for (int i = 0; i < 3; i++) {
+        double v = ((rgb >> (16 - 8 * i)) & 255) / 255.0;
+        c[i] = v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+inline double Contrast(uint32_t a, uint32_t b) {
+    double la = WcagLum(a), lb = WcagLum(b);
+    return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
 // Recolors one 0xAABBGGRR value. sourceLight: the color comes from a light Office theme
 // (Colorful or White), so lightness is flipped first to match the dark source the ramps expect.
 inline uint32_t Remap(uint32_t v, const Skin& s, bool sourceLight) {
@@ -275,16 +297,55 @@ inline uint32_t Remap(uint32_t v, const Skin& s, bool sourceLight) {
             double ah, al, as;
             RgbToHls(((s.accent >> 16) & 255) / 255.0, ((s.accent >> 8) & 255) / 255.0, (s.accent & 255) / 255.0, ah,
                      al, as);
-            if (sourceLight != SkinIsLight(s)) {
-                l = 1.0 - l;
-                // A light theme's mid colors (the app-colored title bar, links) would come out light and
-                // loud on a dark skin: those brighter than the skin's own accent are pressed toward it, in
-                // order, so a title bar's normal, hover and pressed shades stay apart.
-                if (sourceLight && l > al) l = al + (l - al) * 0.3;
+            bool lightSkin = SkinIsLight(s);
+            auto swapL = [&](double ll) {
+                if (sourceLight != lightSkin) {
+                    ll = 1.0 - ll;
+                    // A light theme's mid colors (the app-colored title bar, links) would come out light and
+                    // loud on a dark skin: those brighter than the skin's own accent are pressed toward it,
+                    // in order, so a title bar's normal, hover and pressed shades stay apart.
+                    if (sourceLight && ll > al) ll = al + (ll - al) * 0.3;
+                }
+                return ll;
+            };
+            auto rgbAt = [&](double ll, double ss) {
+                double rr, gg, bb;
+                HlsToRgb(ah, ll, ss, rr, gg, bb);
+                return (uint32_t(PyRound(rr * 255)) << 16) | (uint32_t(PyRound(gg * 255)) << 8) | uint32_t(PyRound(bb * 255));
+            };
+            l = swapL(l);
+            double ss = std::min({1.0, sat, as});
+            outRgb = rgbAt(l, ss);
+            // A hue swap at the same lightness leaves green, yellow and cyan accents far brighter than
+            // Office's blue was, so accent text could fall under 4.5:1. One shift per skin and theme
+            // kind fixes it: Office's own accent text blue is stepped away from the skin's surface (the
+            // color Office's surface maps to) until it reads there as well as it did on Office's
+            // surface, up to 4.5:1, and every blue on the same side of the surface moves by the same
+            // amount, so hover and pressed shades keep their order and pale tints on the
+            // other side stay put. On a dark skin only colors at lightness 0.5 or more move: darker
+            // blues are fills carrying white text. Outlook Refined 0.12.3 has the same aim.
+            uint32_t surface = RampAt(s, sourceLight ? 0 : 0x29);
+            double sl = WcagLum(surface);
+            uint32_t ref = sourceLight ? 0x0f6cbd : 0x479ef5, host = sourceLight ? 0xffffff : 0x292929;
+            double fh, fl, fs;
+            RgbToHls(((ref >> 16) & 255) / 255.0, ((ref >> 8) & 255) / 255.0, (ref & 255) / 255.0, fh, fl, fs);
+            double rl = swapL(fl), rs = std::min({1.0, fs, as});
+            uint32_t refOut = rgbAt(rl, rs);
+            bool refLighter = WcagLum(refOut) > sl;
+            if (lightSkin || rl >= 0.5) {
+                double target = std::min(4.5, Contrast(ref, host)), ll = rl;
+                while (Contrast(refOut, surface) < target && (refLighter ? ll < 1.0 : ll > 0.0)) {
+                    ll = std::clamp(ll + (refLighter ? 0.02 : -0.02), 0.0, 1.0);
+                    refOut = rgbAt(ll, rs);
+                }
+                // A curve through (0, 0), (rl, ll) and (1, 1): the reference lands exactly, and shades
+                // near black or white are pressed together rather than clipped into one.
+                ll = std::clamp(ll, 0.02, 0.98);
+                if (ll != rl && rl > 0.0 && rl < 1.0 && (lightSkin || l >= 0.5) && (WcagLum(outRgb) > sl) == refLighter) {
+                    l = l <= rl ? l * ll / rl : ll + (l - rl) * (1.0 - ll) / (1.0 - rl);
+                    outRgb = rgbAt(l, ss);
+                }
             }
-            double rr, gg, bb;
-            HlsToRgb(ah, l, std::min({1.0, sat, as}), rr, gg, bb);
-            outRgb = (uint32_t(PyRound(rr * 255)) << 16) | (uint32_t(PyRound(gg * 255)) << 8) | uint32_t(PyRound(bb * 255));
         } else {
             return v;
         }
@@ -545,6 +606,11 @@ static constexpr std::array<GetColor_t, kMaxHooks> kHooks = MakeHooks(std::make_
 
 using UseMica_t = bool (*)();
 static UseMica_t g_origUseMica;
+// UseMica shares its body with NetUI::ScrollBar::IsFluent() (identical-code folding: both are
+// GetVisualStyleForSurface(0) >= 2). Calls from ScrollBar code, found by return address in these
+// RVA ranges of the library, get the real answer, so the scrollbar stays Fluent and keeps its thumb.
+static uintptr_t g_msoBase;
+static std::vector<std::pair<DWORD, DWORD>> g_scrollbarCode;  // [start, end), sorted, set before the hook
 
 // ==== Gradient background
 // The area around the page is a full-size solid-color layer in the document area's composition
@@ -672,7 +738,15 @@ static void HookApplyBrush(void* self, void* brush) {
         }
     g_origApplyBrush(self, brush);
 }
-static bool HookUseMica() { return false; }
+__attribute__((noinline)) static bool HookUseMica() {
+    uintptr_t ra = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    if (ra > g_msoBase && ra - g_msoBase <= 0xFFFFFFFFu) {
+        DWORD rva = DWORD(ra - g_msoBase);
+        auto it = std::upper_bound(g_scrollbarCode.begin(), g_scrollbarCode.end(), std::make_pair(rva, DWORD(0xFFFFFFFFu)));
+        if (it != g_scrollbarCode.begin() && rva < std::prev(it)->second) return g_origUseMica();
+    }
+    return false;
+}
 
 // The start-up splash is white in every Office theme, so its logo picture comes on an opaque white
 // plate. The splash background is that white recolored, so the plate is put on the same color.
@@ -773,7 +847,14 @@ struct Targets {
     DWORD sysColor = 0, refresh = 0, status = 0;  // live repaint (called, never hooked)
     DWORD splashBitmap = 0;                       // CSplashUser::GetBitmap()
     std::vector<ColorFn> getColor;
+    std::vector<std::pair<DWORD, DWORD>> scrollbar;  // NetUI ScrollBar code, [start, end): see HookUseMica
 };
+
+// ScrollBar code that asks UseMica's folded twin IsFluent() (seen 2026-12-23: LayoutChildren,
+// UpdateVerticalState, Initialize, ScrollBarButtonProvider::Init).
+static bool IsScrollbarCodeName(const wchar_t* name) {
+    return wcsstr(name, L"@ScrollBar@NetUI@@") || wcsstr(name, L"@ScrollBarButtonProvider@WinUia@NetUI@@");
+}
 
 static bool StartsWith(const wchar_t* s, const wchar_t* p) { return wcsncmp(s, p, wcslen(p)) == 0; }
 
@@ -866,6 +947,10 @@ static bool ValidateTargets(HMODULE mod, Targets& t) {
         if (tb && !IsData(mod, tb, DWORD(kTableEntries * 4), false)) tb = 0;
     t.getColor.erase(std::remove_if(t.getColor.begin(), t.getColor.end(), [&](const ColorFn& f) { return !IsCode(mod, f.rva, 16); }),
                      t.getColor.end());
+    t.scrollbar.erase(std::remove_if(t.scrollbar.begin(), t.scrollbar.end(),
+                                     [&](const std::pair<DWORD, DWORD>& r) { return r.second <= r.first || !IsCode(mod, r.first, r.second - r.first); }),
+                      t.scrollbar.end());
+    std::sort(t.scrollbar.begin(), t.scrollbar.end());
     return !t.getColor.empty();
 }
 
@@ -884,8 +969,8 @@ static std::wstring StorageFile(const std::wstring& name) {
     return n && n < MAX_PATH ? std::wstring(dir, n) + L"\\" + name : std::wstring();
 }
 
-// Cached as "v9;<module key>;<useMica>;<theme>;<t0>;<t1>;<t2>;<t3>;<clearColor>;<applyBrush>;<sysColor>;<refresh>;
-// <status>;<splashBitmap>;<rva>,<rva>,...|<fnv>", hex. An app's own swatch set carries its letter after the RVA (w Word,
+// Cached as "v10;<module key>;<useMica>;<theme>;<t0>;<t1>;<t2>;<t3>;<clearColor>;<applyBrush>;<sysColor>;<refresh>;
+// <status>;<splashBitmap>;<start>-<end>/<start>-<end>/...;<rva>,<rva>,...|<fnv>", hex. The ranges are ScrollBar code. An app's own swatch set carries its letter after the RVA (w Word,
 // s Excel, p PowerPoint), a set taking the plain Swatch enum a g. Parsed into a local and handed out only
 // when the checksum matches and the whole value reads cleanly.
 static bool LoadCachedTargets(const std::wstring& key, Targets& out) {
@@ -896,7 +981,7 @@ static bool LoadCachedTargets(const std::wstring& key, Targets& out) {
     size_t bar = s.rfind(L'|');
     if (bar == std::wstring::npos || Hex(Fnv(s.substr(0, bar))) != s.substr(bar + 1)) return false;
     s.resize(bar);
-    std::wstring head = L"v9;" + key + L";";
+    std::wstring head = L"v10;" + key + L";";
     if (s.rfind(head, 0) != 0) return false;
     Targets t;
     const wchar_t* p = s.c_str() + head.size();
@@ -908,6 +993,16 @@ static bool LoadCachedTargets(const std::wstring& key, Targets& out) {
         if (end == p || *end != L';') return false;
         p = end + 1;
     }
+    while (*p != L';') {
+        DWORD a = wcstoul(p, &end, 16);
+        if (end == p || *end != L'-') return false;
+        p = end + 1;
+        DWORD b = wcstoul(p, &end, 16);
+        if (end == p || *end != L'/') return false;
+        t.scrollbar.push_back({a, b});
+        p = end + 1;
+    }
+    p++;
     while (*p) {
         DWORD rva = wcstoul(p, &end, 16);
         if (end == p) return false;
@@ -927,10 +1022,12 @@ static bool LoadCachedTargets(const std::wstring& key, Targets& out) {
 }
 
 static void SaveCachedTargets(const std::wstring& key, const Targets& t) {
-    std::wstring s = L"v9;" + key + L";";
+    std::wstring s = L"v10;" + key + L";";
     for (DWORD f : {t.useMica, t.theme, t.tables[0], t.tables[1], t.tables[2], t.tables[3], t.clearColor, t.applyBrush, t.sysColor, t.refresh,
                     t.status, t.splashBitmap})
         s += Hex(f) + L";";
+    for (auto& r : t.scrollbar) s += Hex(r.first) + L"-" + Hex(r.second) + L"/";
+    s += L";";
     for (size_t i = 0; i < t.getColor.size(); i++) {
         s += (i ? L"," : L"") + Hex(t.getColor[i].rva);
         if (t.getColor[i].app) s += kAppCode[t.getColor[i].app];
@@ -951,6 +1048,7 @@ static bool FindTargets(HMODULE mod, Targets& t) {
                        // 32 the splash's GetBitmap()
         uint8_t app;   // for kind 1: the app whose own swatch set it is, or kAppNone
         bool plain;    // for kind 1: takes Mso::UIColor::Swatch
+        bool scroll;   // ScrollBar code (IsScrollbarCodeName)
     };
     std::vector<Sym> syms;
     syms.reserve(160000);
@@ -979,7 +1077,8 @@ static bool FindTargets(HMODULE mod, Targets& t) {
         if (wcscmp(name, kStatusName) == 0) t.status = rva;
         size_t len = wcslen(name), tail = wcslen(kPlainSwatchTail);
         bool plain = !set.empty() && len > tail && wcscmp(name + len - tail, kPlainSwatchTail) == 0;
-        syms.push_back({rva, uint8_t(!set.empty() ? 1 : IsUseMicaFoldName(name) ? 4 : clear ? 8 : brush ? 16 : splash ? 32 : 2), AppOfSet(set), plain});
+        syms.push_back({rva, uint8_t(!set.empty() ? 1 : IsUseMicaFoldName(name) ? 4 : clear ? 8 : brush ? 16 : splash ? 32 : 2), AppOfSet(set), plain,
+                        IsScrollbarCodeName(name) && !IsUseMicaFoldName(name)});
     } while (Wh_FindNextSymbol(h, &fs));
     Wh_FindCloseSymbol(h);
 
@@ -991,10 +1090,11 @@ static bool FindTargets(HMODULE mod, Targets& t) {
     for (size_t i = 0; i < syms.size();) {
         size_t j = i;
         uint8_t kinds = 0, apps = 0;
-        bool plain = true;
+        bool plain = true, scroll = false;
         while (j < syms.size() && syms[j].rva == syms[i].rva) {
             kinds |= syms[j].kind;
             plain &= syms[j].plain;
+            scroll |= syms[j].scroll;
             apps |= uint8_t(1 << syms[j++].app);
         }
         DWORD gap = j < syms.size() ? syms[j].rva - syms[i].rva : 0;
@@ -1003,6 +1103,10 @@ static bool FindTargets(HMODULE mod, Targets& t) {
         for (uint8_t a = kAppWord; a <= kAppPowerPoint; a++)
             if (apps == (1 << a)) app = a;
         if (kinds == 1 && gap >= 16) t.getColor.push_back({syms[i].rva, app, plain});
+        if (scroll && gap > 0 && gap < 0x10000) {
+            if (!t.scrollbar.empty() && t.scrollbar.back().second == syms[i].rva) t.scrollbar.back().second += gap;
+            else t.scrollbar.push_back({syms[i].rva, syms[i].rva + gap});
+        }
         if (kinds == 4 && gap >= 16 && syms[i].rva == t.useMica) useMicaOk = t.useMica;
         if (kinds == 8 && gap >= 160 && syms[i].rva == t.clearColor) clearOk = t.clearColor;
         if (kinds == 16 && gap >= 64 && syms[i].rva == t.applyBrush) brushOk = t.applyBrush;
@@ -1064,14 +1168,19 @@ static void HookMso(HMODULE mod) {
                    Wh_SetFunctionHook(base + t.applyBrush, reinterpret_cast<void*>(HookApplyBrush),
                                       reinterpret_cast<void**>(&g_origApplyBrush));
     }
-    bool mica = t.useMica && Wh_SetFunctionHook(base + t.useMica, reinterpret_cast<void*>(HookUseMica),
+    g_msoBase = reinterpret_cast<uintptr_t>(base);
+    g_scrollbarCode = t.scrollbar;
+    // Without ScrollBar ranges the hook would turn every scroll bar to the old style with no thumb
+    // (see HookUseMica), so the frame keeps Office's Mica instead.
+    bool mica = t.useMica && !t.scrollbar.empty() && Wh_SetFunctionHook(base + t.useMica, reinterpret_cast<void*>(HookUseMica),
                                                 reinterpret_cast<void**>(&g_origUseMica));
     bool splash = t.splashBitmap && Wh_SetFunctionHook(base + t.splashBitmap, reinterpret_cast<void*>(HookSplashBitmap),
                                                        reinterpret_cast<void**>(&g_origSplashBitmap));
     int appSets = int(std::count(g_toBlue, g_toBlue + n, true));
     Wh_Log(L"%s: %d of %d color functions hooked, app %d with %d brand set(s), Mica %s, theme %s, gradient hook %s (%d, %d), "
            L"splash logo %s, symbols %s",
-           key.c_str(), int(ok), int(t.getColor.size()), int(g_app), appSets, mica ? L"off" : L"untouched",
+           key.c_str(), int(ok), int(t.getColor.size()), int(g_app), appSets,
+           mica ? L"off" : t.useMica ? L"untouched (no ScrollBar ranges)" : L"untouched",
            g_theme ? L"found" : L"missing", gradient ? L"on" : L"off", g_clearColorOff, g_spriteOff, splash ? L"on" : L"off",
            cached ? L"from cache" : L"read");
 }
@@ -1115,14 +1224,23 @@ static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags)
 // storage folder (see StorageFile), one file for each Windows user, shared by Word, Excel and PowerPoint.
 // After a pick the app tells the other open apps (NotifyOtherApps), which read the choices again. Values:
 //   Skin                     the shared skin id, or "none"
-//   <App>Skin, <App>Own      one app's own skin while its "Just this app" box is ticked
+//   <App>Skin, <App>Own      one app's own skin while Shared with is set to "Just this app"
 //                            (<App>: Word, Excel, PowerPoint)
+//   SyncOutlook              1 while the shared skin is shared with Outlook too (Shared with > Office and
+//                            Outlook); the Outlook Refined mod reads and writes it as well
 //   Gradient, Paused, AutoLightDark   1 or 0
 //   LightSkin, DarkSkin      the skins Auto light/dark switches between
 //   Accent                   0xRRGGBB replacing the skin's accent; missing for the skin's own
 //   SettingSkin, SettingGradient   the Windhawk settings as last copied in (see AdoptSettings)
 //   <App>TabOff              1 while that app's tab is turned off in its COM Add-ins list
 // Unknown ids and values out of range read as the defaults.
+// The [Outlook] section is written only by the Outlook Refined mod, which finds this file next to its own
+// storage folder: Present=1 while it is turned on (it removes the section when turned off in a running
+// Outlook), Skin=<id> its skin (empty for Outlook's own colors).
+// [Office] Started=<FILETIME, decimal> is written by each Office app at start (see MarkStarted); the Outlook
+// mod uses it to pick the newest of its two possible storage folders.
+// With SyncOutlook on, a pick in Outlook is written here as a shared pick (see PickShared) and Outlook
+// posts kMsgPrefs to the apps' windows, as the apps do for each other.
 static std::wstring g_userRoot;                       // the kernel's name of HKEY_CURRENT_USER, set at start
 static std::wstring g_prefsFile;                      // choices-<SID>.ini in the storage folder, set at start
 static int g_envSkin = kUnknown;  // OFFICE_SKINS_SKIN=<id> in a test app's environment
@@ -1240,15 +1358,25 @@ static void ReadUserRoot() {
 static const wchar_t* AppKeyName(uint8_t app = g_app) {
     return app == kAppWord ? L"Word" : app == kAppExcel ? L"Excel" : app == kAppPowerPoint ? L"PowerPoint" : nullptr;
 }
+
+// [Office] Started: the time (a decimal FILETIME) this app last started with the mod, so the Outlook mod can
+// tell which of its two storage folders holds the file Office is using now. Only in the Office apps.
+static void MarkStarted() {
+    if (!AppKeyName() || g_prefsFile.empty()) return;
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    uint64_t t = (uint64_t(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+    WritePrivateProfileStringW(L"Office", L"Started", std::to_wstring(t).c_str(), g_prefsFile.c_str());
+}
 static std::wstring AppPref(const wchar_t* suffix) { return std::wstring(AppKeyName() ? AppKeyName() : L"Other") + suffix; }
 
-static std::wstring PrefStr(const std::wstring& name) {
+static std::wstring PrefStr(const std::wstring& name, const wchar_t* section = L"Choices") {
     wchar_t buf[64] = {};
-    if (!g_prefsFile.empty()) GetPrivateProfileStringW(L"Choices", name.c_str(), L"", buf, 64, g_prefsFile.c_str());
+    if (!g_prefsFile.empty()) GetPrivateProfileStringW(section, name.c_str(), L"", buf, 64, g_prefsFile.c_str());
     return buf;
 }
-static DWORD PrefDword(const std::wstring& name, DWORD def) {
-    std::wstring s = PrefStr(name);
+static DWORD PrefDword(const std::wstring& name, DWORD def, const wchar_t* section = L"Choices") {
+    std::wstring s = PrefStr(name, section);
     wchar_t* end;
     DWORD v = wcstoul(s.c_str(), &end, 10);
     return s.empty() || *end ? def : v;
@@ -1268,6 +1396,8 @@ struct Prefs {
     int skin = 0, appSkin = 0, lightSkin = 1, darkSkin = 0;
     bool own = false, gradient = false, paused = false, autoLD = false;
     uint32_t accent = kOwnAccent;
+    bool syncOutlook = false, outlookPresent = false;  // SyncOutlook; [Outlook] Present
+    int outlookSkin = kNoSkin;                         // [Outlook] Skin: kNoSkin for Outlook's own colors, kUnknown for an id not known here
     bool operator==(const Prefs&) const = default;
 };
 
@@ -1283,16 +1413,28 @@ static Prefs ReadPrefs() {
     p.darkSkin = KnownOr(SkinIndex(PrefStr(L"DarkSkin")), 0);
     DWORD a = PrefDword(L"Accent", kOwnAccent);
     p.accent = a <= 0xFFFFFF ? a : kOwnAccent;
+    p.outlookPresent = PrefDword(L"Present", 0, L"Outlook") == 1;
+    // Outlook Refined removes its [Outlook] section when it is turned off: sync counts as off until it is back.
+    p.syncOutlook = PrefDword(L"SyncOutlook", 0) != 0 && p.outlookPresent;
+    std::wstring outlook = PrefStr(L"Skin", L"Outlook");
+    p.outlookSkin = outlook.empty() ? kNoSkin : SkinIndex(outlook);
     return p;
 }
+
+// The skin Word, Excel and PowerPoint share (and Outlook too, with SyncOutlook on), whatever this app shows.
+static int SharedSkin(const Prefs& p) { return p.autoLD ? (WindowsIsLight() ? p.lightSkin : p.darkSkin) : p.skin; }
 
 // The skin this app shows when not paused.
 static int ChosenSkin(const Prefs& p) {
     if (g_envSkin != kUnknown) return g_envSkin;
     if (p.own) return p.appSkin;
-    if (p.autoLD) return WindowsIsLight() ? p.lightSkin : p.darkSkin;
-    return p.skin;
+    return SharedSkin(p);
 }
+
+// Turning on Office and Outlook asks which skin both should use only when they differ. An Outlook skin id not
+// known here is left to Outlook, which takes the shared skin once sync is on.
+// With Just this app on, "this app's skin" is the app's own, so that is what Outlook's is compared with.
+static bool SyncNeedsAsk(const Prefs& p) { return !p.syncOutlook && p.outlookSkin != kUnknown && p.outlookSkin != ChosenSkin(p); }
 static int EffectiveSkin(const Prefs& p) { return p.paused ? kNoSkin : ChosenSkin(p); }
 static bool EffectiveGradient(const Prefs& p) { return g_envGradient >= 0 ? g_envGradient == 1 : p.gradient; }
 
@@ -1602,7 +1744,7 @@ static IDispatch* SwatchPicture(uint32_t rgb) {
     return c.Picture();
 }
 
-enum class Icon { None, Surprise, Gradient, Pause, Accent, CheckOn, CheckOff, Brand, MoreTools };
+enum class Icon { None, Surprise, Gradient, Pause, Accent, CheckOn, CheckOff, Brand, MoreTools, Share };
 
 static IDispatch* IconPicture(Icon icon) {
     uint32_t ink = IconInk(), acc = IconAccent();
@@ -1654,6 +1796,11 @@ static IDispatch* IconPicture(Icon icon) {
             c.Polygon({{P(15.17), P(13.9)}, {P(17.71), P(15.17)}, {P(15.17), P(16.44)}}, navy);
             break;
         }
+        case Icon::Share:  // three linked dots: shared with
+            c.Line({{5, 10}, {15, 4.5}}, 1.2, ink);
+            c.Line({{5, 10}, {15, 15.5}}, 1.2, ink);
+            for (auto [x, y] : {std::pair{5.0, 10.0}, {15.0, 4.5}, {15.0, 15.5}}) c.Disc(x, y, 2.3, acc);
+            break;
         case Icon::MoreTools:  // four tiles, one in the accent: more tools
             for (auto [x, y] : {std::pair{3.0, 3.0}, {3.0, 11.0}, {11.0, 11.0}}) c.RoundStroke(x + 0.6, y + 0.6, 4.8, 4.8, 1.2, 1.2, ink);
             c.Round(11, 3, 6, 6, 1.5, acc);
@@ -2329,6 +2476,10 @@ static void Repaint(bool pickedHere) {
     }
 }
 
+// Set by a click in the Shared with menu: its items act as one choice, so a click on the item already chosen
+// still needs the menu's ticks read again, although nothing in the choices changed.
+static bool g_shareClicked = false;
+
 // Reads the choices again and shows them: a new look is painted, and the tab is refreshed so its
 // pictures and ticks match, but only when something changed (Windows' settings broadcasts also wake it
 // for unrelated changes).
@@ -2343,7 +2494,8 @@ static void ApplyPrefs(bool pickedHere, bool repaint = false) {
     static bool shownAeGroup = true;
     int chosen = ChosenSkin(g_prefs);
     bool aeGroup = AeGroupShown();
-    if (changed || !(g_prefs == was) || chosen != shownChoice || aeGroup != shownAeGroup) RibbonCall(L"Invalidate");
+    if (changed || !(g_prefs == was) || chosen != shownChoice || aeGroup != shownAeGroup || g_shareClicked) RibbonCall(L"Invalidate");
+    g_shareClicked = false;
     shownChoice = chosen;
     shownAeGroup = aeGroup;
     DebugLog(L"applied %s, accent %06x, gradient %d%s%s", SkinId(skin), g_prefs.accent & 0xFFFFFF, int(g_gradient.load()),
@@ -2355,10 +2507,30 @@ static void ApplyPrefs(bool pickedHere, bool repaint = false) {
 // pick the app posts kMsgPrefs to the others' windows, and they read the choices again. The window is a
 // top-level one (never shown), so Windows' WM_SETTINGCHANGE broadcast also reaches it when the light or
 // dark mode changes. The UI thread waits 150 ms so the several values of one pick arrive as one change.
-enum : UINT { kMsgPrefs = WM_APP + 1, kMsgUnload, kMsgPicked, kMsgTestSet };
+enum : UINT { kMsgPrefs = WM_APP + 1, kMsgUnload, kMsgPicked, kMsgTestSet, kMsgShareOutlook };
 static const wchar_t kWndClass[] = L"OfficeSkinsChoices";
 static const int g_unloadCookie = 0;  // its address marks kMsgUnload as the mod's own
 static std::atomic<bool> g_classRegistered{false};
+// The Office and Outlook question: set while ShareWithOutlookNow runs (the question's own message loop can
+// run the turn-off), so the turn-off waits for it. The dialog's window and its thread are kept to close it.
+static std::atomic<int> g_shareBusy{0};
+static std::atomic<HWND> g_askDlg{nullptr};
+static std::atomic<DWORD> g_askThread{0};
+static const wchar_t kAskBoxTitle[] = L"Sync skins with Outlook?";  // the message box fallback's title
+
+static BOOL CALLBACK CloseAskBox(HWND w, LPARAM) {
+    // The class first: the title is read (a WM_GETTEXT sent to Office's UI thread) only for a dialog window.
+    wchar_t cls[16] = {}, title[64] = {};
+    if (!GetClassNameW(w, cls, 16) || wcscmp(cls, L"#32770") != 0) return TRUE;
+    GetWindowTextW(w, title, 64);
+    if (wcscmp(title, kAskBoxTitle) == 0) PostMessageW(w, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+// Closes the open question as Cancel. Called again until the question is gone, as it may not exist yet.
+static void CloseAskDialog() {
+    if (HWND d = g_askDlg.load()) PostMessageW(d, TDM_CLICK_BUTTON, IDCANCEL, 0);
+    else if (DWORD t = g_askThread.load()) EnumThreadWindows(t, CloseAskBox, 0);
+}
 
 static void NotifyOtherApps() {
     HWND own = g_wnd.load();
@@ -2403,12 +2575,20 @@ static void TestSet(WPARAM which, LPARAM value) {
 }
 #endif
 
+static void ShareWithOutlookNow();
+
 static LRESULT CALLBACK MsgWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case kMsgPrefs:
         case WM_SETTINGCHANGE:  // Windows' light or dark mode, for Auto light/dark, among other settings
             SetTimer(h, kTimerPrefs, 150, nullptr);
             break;
+        case kMsgShareOutlook:  // Office and Outlook was clicked: asked here, never inside the ribbon's click handling
+            KillTimer(h, kTimerPrefs);
+            // A click in another window of this app while the question is open changes nothing (g_shareClicked
+            // still has the ticks read again).
+            if (!g_unloaded && !g_shareBusy.load()) ShareWithOutlookNow();
+            return 0;
         case kMsgPicked:  // a click on the tab, applied once the click has returned
             KillTimer(h, kTimerPrefs);
             if (!g_unloaded) ApplyPrefs(true);
@@ -2416,6 +2596,10 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_TIMER:
             KillTimer(h, w);
             if (w == kTimerTakeTab) {  // the mod is turning off and Office has repainted: the tab goes
+                if (g_shareBusy.load()) {  // the question is still closing (its loop ran this): the window stays until it is gone
+                    SetTimer(h, kTimerTakeTab, 50, nullptr);
+                    return 0;
+                }
                 TakeTabAway();
                 DropUi();
                 return 0;
@@ -2504,7 +2688,7 @@ static int RandomSkinExcept(int skin) {
     return skin >= 0 && r >= skin ? r + 1 : r;
 }
 
-// A skin picked on the tab: this app only while "Just this app" is ticked, else all three. A pick ends
+// A skin picked on the tab: this app only while Shared with is "Just this app", else all three. A pick ends
 // a pause; a shared vintage pick brings the gradient with it (the gradient is shared, so a pick for
 // this app alone leaves it to the Gradient box).
 static void PickSkin(int skin) {
@@ -2516,10 +2700,124 @@ static void PickSkin(int skin) {
     if (skin >= 0 && kSkins[skin].family == kFamilyVintage && !g_prefs.own) SetPrefDword(L"Gradient", 1);
 }
 
+// A skin as named in the Outlook question: Office's own colors (None) and Outlook's Default are both no skin.
+static std::wstring SkinLabel(int skin) { return skin >= 0 ? kSkins[skin].name : L"no skin"; }
+
+// Asked when Office and Outlook is picked while the two use different skins: which one both should use.
+// True when sync goes on; the second answer first makes Outlook's skin the shared one. Cancel changes nothing.
+#ifdef OFFICE_SKINS_TESTING
+static void (*g_testAfterCapture)() = nullptr;  // for tests: runs while the question is open, as another app's pick would
+static int g_testAskAnswer = 0;  // for tests: the answer (101 this app's skin, 102 Outlook's, IDCANCEL) without showing the question
+#endif
+static HRESULT CALLBACK AskCallback(HWND h, UINT msg, WPARAM, LPARAM, LONG_PTR) {
+    if (msg == TDN_CREATED) {
+        g_askDlg = h;
+        if (g_unloaded) PostMessageW(h, TDM_CLICK_BUTTON, IDCANCEL, 0);  // the turn-off began while it was opening
+    } else if (msg == TDN_DESTROYED) {
+        g_askDlg = nullptr;
+    }
+    return S_OK;
+}
+static bool AskSyncOutlook() {
+    if (g_unloaded) return false;
+    int office = ChosenSkin(g_prefs), outlook = g_prefs.outlookSkin;
+    std::wstring app = AppKeyName() ? AppKeyName() : L"This app";
+    std::wstring content = app + L" and Outlook use different skins. Which one should both use?";
+    std::wstring useOffice = L"Use this app's skin (" + SkinLabel(office) + L")\nOutlook " +
+                             (office >= 0 ? L"switches to " + SkinLabel(office) : std::wstring(L"goes back to its own colors")) + L".";
+    std::wstring useOutlook = L"Use Outlook's skin (" + SkinLabel(outlook) + L")\nWord, Excel and PowerPoint " +
+                              (outlook >= 0 ? L"switch to " + SkinLabel(outlook) : std::wstring(L"go back to their own colors")) + L".";
+    enum { kUseOffice = 101, kUseOutlook = 102 };
+    const TASKDIALOG_BUTTON buttons[] = {{kUseOffice, useOffice.c_str()}, {kUseOutlook, useOutlook.c_str()}};
+    TASKDIALOGCONFIG tdc = {};
+    tdc.cbSize = sizeof(tdc);
+    tdc.hwndParent = GetActiveWindow();
+    tdc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    tdc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tdc.pszWindowTitle = L"Skins for Office";
+    tdc.pszMainInstruction = L"Sync skins with Outlook?";
+    tdc.pszContent = content.c_str();
+    tdc.cButtons = UINT(std::size(buttons));
+    tdc.pButtons = buttons;
+    tdc.pfCallback = AskCallback;
+    // Task dialogs live in version 6 of the common controls, which Office's own manifest asks for. Loaded by
+    // name so the mod links nothing new; should only an older version answer, a message box asks instead.
+    using TaskDialogIndirectFn = HRESULT(WINAPI*)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);
+    int pick = IDCANCEL;
+    bool shown = true;
+#ifdef OFFICE_SKINS_TESTING
+    if (g_testAskAnswer) pick = g_testAskAnswer, shown = false;
+    if (g_testAfterCapture) g_testAfterCapture();
+#endif
+    // Office has comctl32 (version 6, which has TaskDialogIndirect) loaded already; loaded here only if not, from System32.
+    HMODULE cc = shown ? GetModuleHandleW(L"comctl32.dll") : nullptr;
+    bool ccLoaded = false;
+    if (shown && !cc) ccLoaded = (cc = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) != nullptr;
+    auto taskDialog = cc ? reinterpret_cast<TaskDialogIndirectFn>(GetProcAddress(cc, "TaskDialogIndirect")) : nullptr;
+    g_askThread = GetCurrentThreadId();
+    if (shown && (!taskDialog || FAILED(taskDialog(&tdc, &pick, nullptr, nullptr)))) {
+        std::wstring msg = content + L"\n\nYes: " + useOffice + L"\nNo: " + useOutlook;
+        int r = MessageBoxW(tdc.hwndParent, msg.c_str(), kAskBoxTitle, MB_YESNOCANCEL | MB_ICONQUESTION);
+        pick = r == IDYES ? kUseOffice : r == IDNO ? kUseOutlook : IDCANCEL;
+    }
+    g_askThread = 0;
+    g_askDlg = nullptr;
+    if (ccLoaded) FreeLibrary(cc);
+    if (g_unloaded) pick = IDCANCEL;  // the turn-off closed it (or came meanwhile): nothing changes
+    DebugLog(L"sync with Outlook asked: %d (this app %s, Outlook %s)", pick, SkinId(office), SkinId(outlook));
+    if (pick == kUseOffice) PickShared(office);  // the skin the question named becomes the shared one, whatever was picked elsewhere meanwhile
+    if (pick == kUseOutlook) {
+        SetPrefDword(AppPref(L"Own"), 0);  // a shared pick, as on the tab (ends a pause, vintage brings the gradient)
+        g_prefs.own = false;
+        PickSkin(outlook);
+    }
+    return pick == kUseOffice || pick == kUseOutlook;
+}
+
+// Turns on Office and Outlook: re-reads the choices (Outlook posts nothing while sync is off), asks when the
+// skins differ, writes the answer. False when nothing was turned on.
+static bool ShareWithOutlook() {
+    g_prefs = ReadPrefs();
+    if (!g_prefs.outlookPresent) return false;
+    if (SyncNeedsAsk(g_prefs)) {
+        if (!AskSyncOutlook()) return false;
+    } else if (g_prefs.own) {
+        PickShared(ChosenSkin(g_prefs));  // Own is cleared below, so this app's skin becomes the shared one rather than losing it
+    }
+    SetPrefDword(AppPref(L"Own"), 0);
+    SetPrefDword(L"SyncOutlook", 1);
+    return true;
+}
+
+static void ShareWithOutlookNow() {
+    struct Busy {  // the turn-off waits for this, as the question's message loop can run it
+        Busy() { g_shareBusy++; }
+        ~Busy() { g_shareBusy--; }
+    } busy;
+    g_shareClicked = true;  // the menu's ticks are read again, also after Cancel
+    ShareWithOutlook();
+    if (g_unloaded) return;
+    NotifyOtherApps();
+    ApplyPrefs(true);
+}
+
 static void Toggle(const std::wstring& id, bool on) {
-    if (id == L"osJustThisApp") {
-        if (on) SetPrefStr(AppPref(L"Skin"), SkinId(ChosenSkin(g_prefs)));
-        SetPrefDword(AppPref(L"Own"), on);
+    if (id == L"osShareApp" || id == L"osShareOffice" || id == L"osShareOutlook") {
+        // A click picks the item, whatever state Office reports for it. Office and Outlook needs the Outlook
+        // mod, and asks first when the skins differ (from the window, see ShareWithOutlookNow); Cancel changes nothing.
+        bool outlook = id == L"osShareOutlook";
+        if (id == L"osShareApp") {
+            if (!g_prefs.own) SetPrefStr(AppPref(L"Skin"), SkinId(ChosenSkin(g_prefs)));
+            SetPrefDword(AppPref(L"Own"), 1);
+        } else if (outlook) {
+            // The question is not asked inside the click: the window handles it once the click has returned.
+            // If posting fails nothing changes and the user can click again.
+            if (HWND w = g_wnd; w) PostMessageW(w, kMsgShareOutlook, 0, 0);
+        } else {
+            SetPrefDword(AppPref(L"Own"), 0);
+            SetPrefDword(L"SyncOutlook", 0);
+        }
+        g_shareClicked = true;
     } else if (id == L"osGradient") {
         SetPrefDword(L"Gradient", on);
     } else if (id == L"osAuto") {
@@ -2536,11 +2834,13 @@ static void Toggle(const std::wstring& id, bool on) {
 }
 
 static bool Pressed(const std::wstring& id) {
-    return id == L"osJustThisApp" ? g_prefs.own
-           : id == L"osGradient"  ? g_prefs.gradient
-           : id == L"osAuto"      ? g_prefs.autoLD
-           : id == L"osPause"     ? g_prefs.paused
-                                  : false;
+    return id == L"osShareApp"       ? g_prefs.own
+           : id == L"osShareOffice"  ? !g_prefs.own && !g_prefs.syncOutlook
+           : id == L"osShareOutlook" ? !g_prefs.own && g_prefs.syncOutlook
+           : id == L"osGradient"     ? g_prefs.gradient
+           : id == L"osAuto"         ? g_prefs.autoLD
+           : id == L"osPause"        ? g_prefs.paused
+                                     : false;
 }
 
 static int FamilyOf(const std::wstring& id) {
@@ -2554,6 +2854,7 @@ static IDispatch* ControlImage(const std::wstring& id) {
     }
     if (id == L"osNone") return IconPicture(Icon::None);
     if (id == L"osSurprise") return IconPicture(Icon::Surprise);
+    if (id == L"osShare") return IconPicture(Icon::Share);
     if (id == L"osGradient") return IconPicture(Icon::Gradient);
     if (id == L"osAccent") return IconPicture(Icon::Accent);
     if (id == L"osOwnAccent") return IconPicture(g_prefs.accent == kOwnAccent ? Icon::CheckOn : Icon::CheckOff);
@@ -2599,14 +2900,22 @@ static const wchar_t kCustomUi[] =
     L"<tab id=\"osSkins\" label=\"Skins\" insertAfterMso=\"TabView\" getVisible=\"GetVisible\">"
     L"<group id=\"osSkinGroup\" label=\"Skin\">"
     OS_FAMILY("0", "Everyday", "Skins for the whole day. A pick colors the window of Word, Excel and PowerPoint; your documents stay as they are.")
-    OS_FAMILY("1", "Vintage", "2007-era looks. Picking one also turns on Gradient, unless Just this app is ticked.")
+    OS_FAMILY("1", "Vintage", "2007-era looks. Picking one also turns on Gradient, unless Shared with is set to Just this app.")
     OS_FAMILY("2", "Fun", "Bold skins, including the fun skins from Skins &amp; Tools for Power BI.")
     L"<button id=\"osNone\" label=\"None\" getImage=\"GetImage\" onAction=\"OnButton\" screentip=\"No skin\" "
     L"supertip=\"Office's own colors, until you pick a skin again.\"/>"
     L"<button id=\"osSurprise\" label=\"Surprise me\" getImage=\"GetImage\" onAction=\"OnButton\" screentip=\"Surprise me\" "
     L"supertip=\"Pick a random skin.\"/>"
-    L"<checkBox id=\"osJustThisApp\" label=\"Just this app\" getPressed=\"GetPressed\" onAction=\"OnToggle\" screentip=\"Just this app\" "
-    L"supertip=\"Ticked: picks change only this app. Clear: a pick changes Word, Excel and PowerPoint together.\"/>"
+    L"<menu id=\"osShare\" label=\"Shared with\" getImage=\"GetImage\" screentip=\"Shared with\" "
+    L"supertip=\"Which apps a skin pick changes: this app alone, Word, Excel and PowerPoint, or those and Outlook.\">"
+    L"<toggleButton id=\"osShareApp\" label=\"Just this app\" getPressed=\"GetPressed\" onAction=\"OnToggle\" screentip=\"Just this app\" "
+    L"supertip=\"Picks change only this app.\"/>"
+    L"<toggleButton id=\"osShareOffice\" label=\"Word, Excel and PowerPoint\" getPressed=\"GetPressed\" onAction=\"OnToggle\" "
+    L"screentip=\"Word, Excel and PowerPoint\" supertip=\"A pick changes Word, Excel and PowerPoint together.\"/>"
+    L"<toggleButton id=\"osShareOutlook\" label=\"Office and Outlook\" getPressed=\"GetPressed\" getEnabled=\"GetEnabled\" "
+    L"onAction=\"OnToggle\" screentip=\"Office and Outlook\" supertip=\"A pick in Word, Excel, PowerPoint or Outlook changes all four. "
+    L"Needs the Outlook Refined mod 0.13.0 or later in Windhawk.\"/>"
+    L"</menu>"
     L"</group><group id=\"osLookGroup\" label=\"Look\">"
     L"<toggleButton id=\"osGradient\" label=\"Gradient\" size=\"large\" getImage=\"GetImage\" getPressed=\"GetPressed\" onAction=\"OnToggle\" "
     L"screentip=\"Gradient\" supertip=\"Fade the area around the page or slide from the skin color into its accent.\"/>"
@@ -2638,7 +2947,8 @@ enum : DISPID {
     kOnGallery,
     kOnButton,
     kGetPressed,
-    kOnToggle
+    kOnToggle,
+    kGetEnabled
 };
 
 struct SkinsAddin final : OsIDTExtensibility2, OsIRibbonExtensibility {
@@ -2682,7 +2992,8 @@ struct SkinsAddin final : OsIDTExtensibility2, OsIRibbonExtensibility {
             {L"OnGallery", kOnGallery},
             {L"OnButton", kOnButton},
             {L"GetPressed", kGetPressed},
-            {L"OnToggle", kOnToggle}};
+            {L"OnToggle", kOnToggle},
+            {L"GetEnabled", kGetEnabled}};
         HRESULT hr = S_OK;
         for (UINT i = 0; i < count; i++) {
             ids[i] = DISPID_UNKNOWN;
@@ -2757,6 +3068,9 @@ struct SkinsAddin final : OsIDTExtensibility2, OsIRibbonExtensibility {
             }
             case kGetPressed:
                 setBool(Pressed(ctl));
+                return S_OK;
+            case kGetEnabled:  // Office and Outlook needs the Outlook Refined mod
+                setBool(ctl != L"osShareOutlook" || g_prefs.outlookPresent);
                 return S_OK;
         }
         if (g_unloaded) return S_OK;  // a tab still on screen after the mod was turned off does nothing
@@ -2959,6 +3273,7 @@ BOOL Wh_ModInit() {
     g_app = AppOfProcess();
     ReadEnvironment();
     ReadUserRoot();
+    MarkStarted();
     if (AppKeyName()) {
         g_addinsPath = g_userRoot + L"\\Software\\Microsoft\\Office\\" + AppKeyName() + L"\\Addins";
         g_dataPath = g_addinsPath + L"Data\\" + kAddinProgId;
@@ -3025,7 +3340,7 @@ void Wh_ModBeforeUninit() {
         if (!SendMessageTimeoutW(w, kMsgUnload, 0, reinterpret_cast<LPARAM>(&g_unloadCookie), SMTO_NORMAL, 10000, &result))
             Wh_Log(L"Office did not answer within 10 s while the Skins tab was taken away");
     }
-    while (g_wnd.load()) Sleep(50);
+    while (g_wnd.load() || g_shareBusy.load()) CloseAskDialog(), Sleep(50);  // the open question closes as Cancel first
     for (int i = 0; g_live.load() > 0 && i < 100; i++) Sleep(50);
 }
 
@@ -3033,10 +3348,10 @@ void Wh_ModBeforeUninit() {
 // Wh_ModBeforeUninit's 5 s were not enough. A process on its way out is not waited for.
 static void WaitForOfficeToLetGo() {
     if (ProcessExiting()) return;
-    if (int live = g_live.load(); live > 0 || g_wnd.load()) {
+    if (int live = g_live.load(); live > 0 || g_wnd.load() || g_shareBusy.load()) {
         Wh_Log(L"Office still holds the Skins tab add-in (%d); the turn-off waits until it lets go", live);
         DebugLog(L"turning off: add-in still held (%d) or window left (%p), waiting", live, g_wnd.load());
-        while (g_live.load() > 0 || g_wnd.load()) Sleep(100);
+        while (g_live.load() > 0 || g_wnd.load() || g_shareBusy.load()) CloseAskDialog(), Sleep(100);
     }
     if (g_classRegistered) g_classRegistered = !UnregisterClassW(kWndClass, SelfModule());
     DebugLog(L"turning off: add-in let go, window class %s", g_classRegistered ? L"STILL REGISTERED" : L"removed");

@@ -4,7 +4,7 @@
 // @name:uk         Мова біля курсора
 // @description     Shows the current keyboard layout as a small badge next to the mouse pointer, with a color, image or custom pointer for each language.
 // @description:uk  Показує поточну розкладку клавіатури маленькою позначкою біля курсора миші, з кольором, зображенням або власним курсором для кожної мови.
-// @version         1.1.0
+// @version         1.1.1
 // @author          Sanekx Arcs
 // @github          https://github.com/SanekxArcs
 // @include         windhawk.exe
@@ -88,6 +88,9 @@ the pointer 60 times a second only while the badge is visible and the pointer
 is moving, and slows down to about 8 checks a second when nothing is happening.
 While the badge sits at the text caret, the mod also asks the app you are typing
 in for its caret position 8 to 20 times a second.
+With **Only over text fields**, while the pointer is over the top bars of File
+Explorer, the mod asks Explorer what is under the
+pointer up to 10 times a second.
 
 ## Limitations
 
@@ -98,7 +101,8 @@ in for its caret position 8 to 20 times a second.
   report the caret position, and there the badge stays with the mouse pointer.
 * **Only over text fields** and the text-cursor mode work with the standard
   Windows I-beam pointer. Apps that draw their own text pointer are not
-  detected.
+  detected. File Explorer is an exception: the badge recognizes its search box,
+  and its address bar while you edit the path, without the I-beam pointer.
 * The label I-beam in text-cursor mode is always black and white. It does not
   follow a custom pointer color or scheme.
 */
@@ -207,6 +211,7 @@ in for its caret position 8 to 20 times a second.
 #include <gdiplus.h>
 #include <oleacc.h>
 #include <shellscalingapi.h>
+#include <uiautomation.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -803,6 +808,109 @@ public:
 
 namespace {
 
+// The address bar and search box of File Explorer live in a WinUI island, where
+// the system pointer keeps switching between the arrow and the I-beam, or stays
+// an arrow. The pointer shape is no use there.
+bool IsExplorerIsland(POINT point) {
+    HWND window = WindowFromPoint(point);
+    if (!window) { return false; }
+    wchar_t name[128]{};
+    HWND root = GetAncestor(window, GA_ROOT);
+    if (!root || !GetClassNameW(root, name, ARRAYSIZE(name)) || wcscmp(name, L"CabinetWClass")) { return false; }
+    for (; window && window != root; window = GetAncestor(window, GA_PARENT)) {
+        if (GetClassNameW(window, name, ARRAYSIZE(name)) &&
+            !wcscmp(name, L"Microsoft.UI.Content.DesktopChildSiteBridge")) { return true; }
+    }
+    return false;
+}
+
+// Asks UI Automation whether a text field is under the pointer. The answer comes
+// from the other app and can be slow, so it is fetched on a separate thread and
+// the badge never waits for it.
+class TextFieldProbe {
+    HANDLE thread_ = nullptr, wake_ = nullptr;
+    std::mutex mutex_;
+    bool stop_ = false, isText_ = false;
+    POINT point_{};
+    RECT field_{};
+    ULONGLONG answeredAt_ = 0, askedAt_ = 0;
+    POINT asked_{LONG_MIN, LONG_MIN};
+
+    static bool Query(IUIAutomation* automation, POINT point, RECT& field) {
+        IUIAutomationElement* element = nullptr;
+        if (FAILED(automation->ElementFromPoint(point, &element)) || !element) { return false; }
+        CONTROLTYPEID type = 0;
+        bool isText = SUCCEEDED(element->get_CurrentControlType(&type)) && type == UIA_EditControlTypeId &&
+            SUCCEEDED(element->get_CurrentBoundingRectangle(&field));
+        element->Release();
+        return isText;
+    }
+    void Run() {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) { return; }
+        IUIAutomation2* automation = nullptr;
+        if (SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER,
+                                       __uuidof(IUIAutomation2), reinterpret_cast<void**>(&automation)))) {
+            // A hung app must not hold up unloading the mod.
+            automation->put_ConnectionTimeout(500);
+            automation->put_TransactionTimeout(500);
+            while (WaitForSingleObject(wake_, INFINITE) == WAIT_OBJECT_0) {
+                POINT point;
+                {
+                    std::lock_guard lock(mutex_);
+                    if (stop_) { break; }
+                    point = point_;
+                }
+                RECT field{};
+                bool isText = Query(automation, point, field);
+                std::lock_guard lock(mutex_);
+                isText_ = isText;
+                field_ = field;
+                answeredAt_ = GetTickCount64();
+            }
+            automation->Release();
+        } else {
+            Wh_Log(L"UI Automation is not available");
+        }
+        CoUninitialize();
+    }
+    static DWORD WINAPI Entry(void* self) {
+        static_cast<TextFieldProbe*>(self)->Run();
+        return 0;
+    }
+    bool Start() {
+        if (thread_) { return true; }
+        if (!wake_) { wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr); }
+        if (wake_) { thread_ = CreateThread(nullptr, 0, Entry, this, 0, nullptr); }
+        return thread_ != nullptr;
+    }
+
+public:
+    ~TextFieldProbe() {
+        if (thread_) {
+            { std::lock_guard lock(mutex_); stop_ = true; }
+            SetEvent(wake_);
+            WaitForSingleObject(thread_, INFINITE);
+            CloseHandle(thread_);
+        }
+        if (wake_) { CloseHandle(wake_); }
+    }
+    // The last known answer. Asks again when the pointer has moved, and now and
+    // then while it rests, because the field under it can appear or go away.
+    bool IsOverText(POINT point, ULONGLONG now) {
+        if (!Start()) { return false; }
+        bool moved = point.x != asked_.x || point.y != asked_.y;
+        std::lock_guard lock(mutex_);
+        if (now - askedAt_ >= (moved ? 100 : 500)) {
+            askedAt_ = now;
+            asked_ = point;
+            point_ = point;
+            SetEvent(wake_);
+        }
+        return isText_ && PtInRect(&field_, point) && GetTickCount64() - answeredAt_ < 1500;
+    }
+};
+
 constexpr PCWSTR kWindowClass = L"Windhawk.LanguageCursor.Overlay.0.1";
 
 LRESULT CALLBACK OverlayProcedure(HWND window, UINT message, WPARAM parameter, LPARAM data) {
@@ -826,6 +934,7 @@ class Runtime {
     Badge badge_;
     Surface surface_;
     CursorManager cursors_;
+    TextFieldProbe textField_;
     HMONITOR monitor_ = nullptr;
     RECT bounds_{};
     double dpiScale_ = 1;
@@ -989,6 +1098,10 @@ public:
             }
         }
         bool overText = gotCursor && cursor.hCursor && cursor.hCursor == LoadCursorW(nullptr, IDC_IBEAM);
+        if (!overText && pointerVisible && settings_.mode == Mode::FollowPointer &&
+            settings_.visibility == Visibility::OverText && IsExplorerIsland(cursor.ptScreenPos)) {
+            overText = textField_.IsOverText(cursor.ptScreenPos, now);
+        }
         bool visible = gotCursor && language_.layout && !badge_.pixels.empty() &&
             ShouldShow(settings_, pointerVisible || atCaret_, overText || atCaret_, fullscreen_, now, switched_);
         BYTE target = visible ? static_cast<BYTE>(std::lround(settings_.opacity * 255)) : 0;

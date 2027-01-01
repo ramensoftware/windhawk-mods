@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              mac-text-keys
 // @name            Mac-style Text Navigation
-// @description     Ctrl+Arrows jump to line start/end and Alt+Arrows jump by word, like Cmd/Option on macOS
-// @version         0.1
+// @description     Ctrl/Alt + Arrows and Backspace move and delete by line/word, like Cmd/Option on macOS
+// @version         0.3
 // @author          Caio Lemos
 // @github          https://github.com/lemoscaio
 // @include         windhawk.exe
@@ -14,7 +14,8 @@
 /*
 # Mac-style Text Navigation
 
-Makes the modifier keys behave like on macOS when moving the text cursor:
+Makes the modifier keys behave like on macOS when moving the text cursor
+and deleting text:
 **Ctrl acts like Cmd** and **Alt acts like Option**.
 
 | Shortcut         | Does the same as (Windows) | macOS equivalent |
@@ -23,8 +24,11 @@ Makes the modifier keys behave like on macOS when moving the text cursor:
 | Ctrl + →         | End (end of line)          | Cmd + →          |
 | Alt + ←          | Ctrl + ← (previous word)   | Option + ←       |
 | Alt + →          | Ctrl + → (next word)       | Option + →       |
+| Ctrl + Backspace | Shift + Home, Backspace (delete to start of line) | Cmd + Delete |
+| Alt + Backspace  | Ctrl + Backspace (delete previous word) | Option + Delete |
 
-Holding **Shift** as well extends the selection, as expected.
+Holding **Shift** with the arrows extends the selection, as expected.
+Backspace combinations that include Shift are left untouched.
 
 ## Notes
 - The mod runs in a dedicated background `windhawk.exe` process and uses a
@@ -36,6 +40,24 @@ Holding **Shift** as well extends the selection, as expected.
   apps where you want the original behavior.
 - Windows running as administrator are not affected unless Windhawk itself
   runs elevated (a Windows security restriction).
+- Ctrl+Backspace works by selecting with Shift+Home and then pressing Backspace.
+  At the start of a line it deletes the preceding line break. If text is already
+  selected, the selection can change before the deletion, so use plain Backspace
+  to delete a selection.
+- Outside text fields, Ctrl+Backspace can trigger what Shift+Home and Backspace
+  do in that app, such as deleting the selected object or going back. Use the
+  "Excluded programs" setting where that's a problem.
+- In programs listed in the "Terminal programs" setting, Ctrl+Backspace sends
+  Ctrl+U and Alt+Backspace sends Ctrl+W, which work in shells such as bash and
+  zsh. PowerShell supports Ctrl+W, but needs this line in its profile for Ctrl+U:
+  `Set-PSReadLineKeyHandler -Chord Ctrl+u -Function BackwardDeleteLine`.
+  The Command Prompt (cmd.exe) supports neither.
+  The mod can't tell the terminal itself from other text fields in the same
+  program, such as a settings search box. There, these shortcuts may do nothing
+  or trigger the program's own Ctrl+U and Ctrl+W shortcuts.
+- Some classic text fields don't support Ctrl+Backspace and insert a box
+  character instead, so Alt+Backspace does the same there.
+- Alt+Backspace no longer triggers the legacy Undo shortcut.
 - Ctrl+Alt combinations (including AltGr) and combinations with the Win key
   are left untouched.
 - Modifiers produced by remapping tools that inject input (e.g. PowerToys
@@ -52,6 +74,24 @@ Holding **Shift** as well extends the selection, as expected.
 - wordNavigation: true
   $name: Alt + Left/Right → Ctrl + Left/Right
   $description: Move by word, like Option + Left/Right on macOS.
+- lineDeletion: true
+  $name: Ctrl + Backspace → Delete to start of line
+  $description: Like Cmd + Delete on macOS.
+- wordDeletion: true
+  $name: Alt + Backspace → Ctrl + Backspace
+  $description: Delete the previous word, like Option + Delete on macOS.
+- terminalPrograms:
+  - rexapp.exe
+  - WindowsTerminal.exe
+  - mintty.exe
+  - alacritty.exe
+  - wezterm-gui.exe
+  $name: Terminal programs
+  $description: >-
+    Executable names where Ctrl + Backspace sends Ctrl + U and Alt + Backspace
+    sends Ctrl + W, the usual terminal shortcuts for deleting to the start of
+    the line and deleting the previous word. Only add dedicated terminal
+    programs, because Ctrl + W closes tabs in many other programs.
 - excludedPrograms:
   - ""
   $name: Excluded programs
@@ -74,6 +114,9 @@ Holding **Shift** as well extends the selection, as expected.
 struct {
     bool lineNavigation;
     bool wordNavigation;
+    bool lineDeletion;
+    bool wordDeletion;
+    std::vector<std::wstring> terminalPrograms;
     std::vector<std::wstring> excludedPrograms;
 } g_settings;
 
@@ -84,6 +127,18 @@ void LoadSettings() {
 
     g_settings.lineNavigation = Wh_GetIntSetting(L"lineNavigation");
     g_settings.wordNavigation = Wh_GetIntSetting(L"wordNavigation");
+    g_settings.lineDeletion = Wh_GetIntSetting(L"lineDeletion");
+    g_settings.wordDeletion = Wh_GetIntSetting(L"wordDeletion");
+
+    g_settings.terminalPrograms.clear();
+    for (int i = 0;; i++) {
+        auto program =
+            WindhawkUtils::StringSetting::make(L"terminalPrograms[%d]", i);
+        if (!*program.get()) {
+            break;
+        }
+        g_settings.terminalPrograms.push_back(program.get());
+    }
 
     g_settings.excludedPrograms.clear();
     for (int i = 0;; i++) {
@@ -115,7 +170,7 @@ struct {
     bool lctrl, rctrl, lalt, ralt, lwin, rwin;
 } g_phys;
 
-// Per arrow key: whether a key-down was swallowed / passed through since the
+// Per remapped key: whether a key-down was swallowed / passed through since the
 // last key-up. The key-up is swallowed only if no key-down was passed through,
 // so that the key never stays logically pressed.
 bool g_keyDownSwallowed[256];
@@ -172,24 +227,19 @@ void Send(std::vector<INPUT>& inputs) {
     }
 }
 
-bool IsForegroundProgramExcluded() {
-    AcquireSRWLockShared(&g_settingsLock);
-    bool hasExclusions = !g_settings.excludedPrograms.empty();
-    ReleaseSRWLockShared(&g_settingsLock);
-    if (!hasExclusions) {
-        return false;
-    }
-
+// Returns the executable name of the foreground window's process, or an empty
+// string on failure.
+std::wstring GetForegroundProgramName() {
     HWND hWnd = GetForegroundWindow();
     DWORD pid = 0;
     if (!hWnd || !GetWindowThreadProcessId(hWnd, &pid) || !pid) {
-        return false;
+        return {};
     }
 
     HANDLE process =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) {
-        return false;
+        return {};
     }
 
     WCHAR path[MAX_PATH];
@@ -197,23 +247,21 @@ bool IsForegroundProgramExcluded() {
     bool ok = QueryFullProcessImageNameW(process, 0, path, &size);
     CloseHandle(process);
     if (!ok) {
-        return false;
+        return {};
     }
 
     PCWSTR name = wcsrchr(path, L'\\');
-    name = name ? name + 1 : path;
+    return name ? name + 1 : path;
+}
 
-    bool excluded = false;
-    AcquireSRWLockShared(&g_settingsLock);
-    for (const auto& program : g_settings.excludedPrograms) {
-        if (_wcsicmp(program.c_str(), name) == 0) {
-            excluded = true;
-            break;
+bool IsProgramInList(const std::wstring& name,
+                     const std::vector<std::wstring>& programs) {
+    for (const auto& program : programs) {
+        if (_wcsicmp(program.c_str(), name.c_str()) == 0) {
+            return true;
         }
     }
-    ReleaseSRWLockShared(&g_settingsLock);
-
-    return excluded;
+    return false;
 }
 
 // Ctrl + Left/Right -> Home/End (Shift, if held, stays held).
@@ -232,15 +280,43 @@ void SendLineNavigation(WORD arrowVk) {
     Send(inputs);
 }
 
-// Alt + Left/Right -> Ctrl + Left/Right (Shift, if held, stays held).
-void SendWordNavigation(WORD arrowVk) {
+// Ctrl + Backspace -> Shift + Home, Backspace, or Ctrl + U in terminals. Only
+// used while Shift isn't held.
+void SendLineDeletion(bool isTerminal) {
+    if (isTerminal) {
+        // Ctrl is already held.
+        std::vector<INPUT> inputs;
+        AddKey(inputs, 'U', true);
+        AddKey(inputs, 'U', false);
+        Send(inputs);
+        return;
+    }
+
+    std::vector<INPUT> inputs;
+    AddMask(inputs);
+    if (g_phys.lctrl) AddKey(inputs, VK_LCONTROL, false);
+    if (g_phys.rctrl) AddKey(inputs, VK_RCONTROL, false);
+    AddKey(inputs, VK_LSHIFT, true);
+    AddKey(inputs, VK_HOME, true);
+    AddKey(inputs, VK_HOME, false);
+    AddKey(inputs, VK_LSHIFT, false);
+    AddKey(inputs, VK_BACK, true);
+    AddKey(inputs, VK_BACK, false);
+    if (g_phys.lctrl) AddKey(inputs, VK_LCONTROL, true);
+    if (g_phys.rctrl) AddKey(inputs, VK_RCONTROL, true);
+    AddMask(inputs);
+    Send(inputs);
+}
+
+// Alt -> Ctrl, together with the given key (Shift, if held, stays held).
+void SendWordAction(WORD vk) {
     std::vector<INPUT> inputs;
     AddMask(inputs);
     if (g_phys.lalt) AddKey(inputs, VK_LMENU, false);
     if (g_phys.ralt) AddKey(inputs, VK_RMENU, false);
     AddKey(inputs, VK_LCONTROL, true);
-    AddKey(inputs, arrowVk, true);
-    AddKey(inputs, arrowVk, false);
+    AddKey(inputs, vk, true);
+    AddKey(inputs, vk, false);
     AddKey(inputs, VK_LCONTROL, false);
     if (g_phys.lalt) AddKey(inputs, VK_LMENU, true);
     if (g_phys.ralt) AddKey(inputs, VK_RMENU, true);
@@ -274,7 +350,8 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
         case VK_RWIN:     g_phys.rwin = isDown;  break;
 
         case VK_LEFT:
-        case VK_RIGHT: {
+        case VK_RIGHT:
+        case VK_BACK: {
             if (!isDown) {
                 bool swallow =
                     g_keyDownSwallowed[vk] && !g_keyDownPassed[vk];
@@ -292,17 +369,38 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
             bool alt = g_phys.lalt || g_phys.ralt;
             bool win = g_phys.lwin || g_phys.rwin;
 
-            bool remap = false;
+            bool isBackspace = vk == VK_BACK;
+            bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
-            // Leave Win combos and Ctrl+Alt (incl. AltGr) untouched.
-            if (!win && ctrl != alt) {
+            bool remap = false;
+            bool isTerminal = false;
+            bool needsProgram = false;
+
+            // Leave Win combos, Ctrl+Alt (incl. AltGr) and Shift+Backspace combos
+            // untouched.
+            if (!win && ctrl != alt && !(isBackspace && shift)) {
                 AcquireSRWLockShared(&g_settingsLock);
-                remap = ctrl ? g_settings.lineNavigation
-                             : g_settings.wordNavigation;
+                if (isBackspace) {
+                    remap = ctrl ? g_settings.lineDeletion
+                                 : g_settings.wordDeletion;
+                } else {
+                    remap = ctrl ? g_settings.lineNavigation
+                                 : g_settings.wordNavigation;
+                }
+                // The terminal list only matters for Backspace.
+                needsProgram =
+                    !g_settings.excludedPrograms.empty() ||
+                    (isBackspace && !g_settings.terminalPrograms.empty());
                 ReleaseSRWLockShared(&g_settingsLock);
 
-                if (remap && IsForegroundProgramExcluded()) {
-                    remap = false;
+                if (remap && needsProgram) {
+                    std::wstring program = GetForegroundProgramName();
+                    AcquireSRWLockShared(&g_settingsLock);
+                    remap =
+                        !IsProgramInList(program, g_settings.excludedPrograms);
+                    isTerminal =
+                        IsProgramInList(program, g_settings.terminalPrograms);
+                    ReleaseSRWLockShared(&g_settingsLock);
                 }
             }
 
@@ -311,10 +409,13 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                 break;
             }
 
-            if (ctrl) {
-                SendLineNavigation((WORD)vk);
+            if (!ctrl) {
+                // Shells such as bash treat Ctrl + Backspace as a plain Backspace.
+                SendWordAction(isBackspace && isTerminal ? 'W' : (WORD)vk);
+            } else if (isBackspace) {
+                SendLineDeletion(isTerminal);
             } else {
-                SendWordNavigation((WORD)vk);
+                SendLineNavigation((WORD)vk);
             }
 
             g_keyDownSwallowed[vk] = true;

@@ -2,7 +2,7 @@
 // @id              wireless-quick-settings
 // @name            Wireless Quick Settings
 // @description     Control Wi-Fi and Bluetooth from a system tray flyout
-// @version         1.1.0
+// @version         1.2.0
 // @author          0Allu
 // @github          https://github.com/0Allu
 // @homepage        https://github.com/0Allu/wireless-quick-settings
@@ -20,7 +20,7 @@ Wi-Fi and Bluetooth quick settings for Windows 11, in a system tray flyout. Turn
 either radio on or off, join a network, and connect or disconnect Bluetooth
 headphones and speakers without opening Settings.
 
-![Wireless Quick Settings demo](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo.png)
+![Wireless Quick Settings demo](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/wireless-quick-settings-demo-1.2.0-2.png)
 
 Click the tray icon to open or close the flyout. If the icon is hidden, open the
 tray overflow menu and drag it onto the taskbar. Middle-click it to open Windows
@@ -40,7 +40,7 @@ Quick Settings.
 * One-click Connect and Disconnect buttons on each row
 * Cancel a connection or pairing before it finishes
 * Airplane mode, Wi-Fi, Bluetooth and mobile hotspot switches in the tray icon's menu, along with Cast and Project
-* Tray icon that shows Wi-Fi signal strength
+* Tray icon that shows Wi-Fi signal strength, or your own icons
 * Compact mode
 * Moves notifications out of the way while the flyout is open
 * Light, dark and system themes, and an optional accent-colored background
@@ -49,6 +49,16 @@ Quick Settings.
 Networks that need a sign-in, such as work or school networks, open the Windows
 network list instead. Non-audio Bluetooth devices connect by themselves or from
 Bluetooth settings.
+
+## Custom tray icons
+
+Set **Custom tray icon** to an icon file, or to a folder with an icon for each
+state. Name the files like this:
+
+![Tray icons and their file names](https://raw.githubusercontent.com/0Allu/wireless-quick-settings/main/assets/custom-tray-icon-names-1.2.0.png)
+
+`.ico`, `.svg`, `.png`, `.jpg`, `.bmp` and `.gif` files work. If a signal strength
+is missing, the closest one is used.
 
 ## Hide the Windows network icon
 
@@ -62,13 +72,19 @@ and enable **Hide network icon** in its settings.
 /*
 - compactMode: false
   $name: Compact mode
-  $description: Shorter rows and a narrower window with no title.
+  $description: Shorter rows, narrower margins and a narrower window, with no title or footer.
 - theme: system
   $name: Theme
   $options:
   - system: Follow Windows
   - dark: Dark
   - light: Light
+- visualStyle: windows11
+  $name: Visual style
+  $description: Windows 11 has rounded corners and sits a little above the taskbar. Windows 10 has square corners and gray colors, sits on the taskbar and fades in. Both work with any theme. Window corners can override either style's corners.
+  $options:
+  - windows11: Windows 11
+  - windows10: Windows 10
 - accentBackground: false
   $name: Accent color background
   $description: Match the taskbar's accent color when "Show accent color on Start and taskbar" is on in Windows. Otherwise the theme colors are used.
@@ -82,6 +98,16 @@ and enable **Hide network icon** in its settings.
   - glass: Frosted glass
   - blur: Blur
   - none: No blur
+- cornerRadius: auto
+  $name: Window corners
+  $description: How rounded the corners of the flyout, its buttons and its highlights are. "Match the visual style" gives the Windows 11 style 8-pixel corners and the Windows 10 style square ones. Any other choice applies to both visual styles. Corners above 8 pixels keep Windows' 8-pixel shadow.
+  $options:
+  - auto: Match the visual style
+  - "0": Square
+  - "4": Small (4 px)
+  - "8": Windows 11 (8 px)
+  - "12": Large (12 px)
+  - "16": Larger (16 px)
 - accentTiles: true
   $name: Accent color on Wi-Fi and Bluetooth buttons
   $description: Fill buttons that are on with the accent color. Otherwise only the icon, outline and underline use it.
@@ -126,6 +152,9 @@ and enable **Hide network icon** in its settings.
   $options:
   - status: Network status, like the Windows network icon
   - bluetooth: Bluetooth
+- customTrayIcon: ""
+  $name: Custom tray icon
+  $description: Full path to an .ico, .svg or image file, or to a folder with an icon for each state. Name those wifi-1 (weakest signal) to wifi-4, wired, connecting, offline and bluetooth, like wifi-4.ico. Only the icon being shown is kept in memory. If it's blank or can't be read, the default icon shows.
 - maxVisibleItems: "6"
   $name: List height
   $description: Rows shown before the list scrolls, limited by screen space.
@@ -158,6 +187,7 @@ and enable **Hide network icon** in its settings.
 #include <dwmapi.h>
 #include <gdiplus.h>
 #include <d2d1.h>
+#include <d2d1_3.h>
 #include <dwrite.h>
 #include <wlanapi.h>
 #include <netlistmgr.h>
@@ -168,6 +198,7 @@ and enable **Hide network icon** in its settings.
 #include <tlhelp32.h>
 #include <setupapi.h>
 #include <devpropdef.h>
+#include <dispatcherqueue.h>
 
 #include <algorithm>
 #include <atomic>
@@ -192,6 +223,9 @@ and enable **Hide network icon** in its settings.
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Networking.Connectivity.h>
 #include <winrt/Windows.Networking.NetworkOperators.h>
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
 
 namespace {
 
@@ -335,7 +369,9 @@ struct Settings {
     bool compactMode = false;
     bool windowBorder = true;
     bool accentTiles = true;
-    bool closeWhenFocusIsLost = true;
+    bool closeWhenFocusIsLost = false;
+    int cornerRadius = -1; // In pixels at 100% scaling; -1 follows the visual style.
+    bool windows10Style = false;
     bool closeOnOutsideClick = true;
     bool closeOnAppSwitch = false;
     bool closeButton = true;
@@ -349,6 +385,7 @@ struct Settings {
     std::wstring backgroundEffect = L"blur";
     std::wstring openList = L"last";
     bool bluetoothTrayIcon = false;
+    std::wstring customTrayIcon; // A cleaned-up path; empty for none.
     int maxVisibleItems = 6;
     std::vector<std::wstring> hiddenNetworks;
     std::vector<std::wstring> hiddenDevices;
@@ -504,6 +541,24 @@ std::wstring TrimSetting(const wchar_t* value) {
     return text.substr(first, text.find_last_not_of(L" \t\r\n") - first + 1);
 }
 
+// Removes the spaces and the one pair of quotes around a pasted path, as
+// "Copy as path" adds, and expands variables such as %USERPROFILE%.
+std::wstring CustomTrayIconPath(const std::wstring& setting) {
+    std::wstring path = TrimSetting(setting.c_str());
+    if (path.size() >= 2 && path.front() == L'"' && path.back() == L'"') {
+        path = TrimSetting(path.substr(1, path.size() - 2).c_str());
+    }
+    if (path.find(L'%') != std::wstring::npos) {
+        DWORD length = ExpandEnvironmentStringsW(path.c_str(), nullptr, 0);
+        std::wstring expanded(length, L'\0');
+        if (length && ExpandEnvironmentStringsW(path.c_str(), expanded.data(), length) == length) {
+            expanded.resize(length - 1);
+            path = std::move(expanded);
+        }
+    }
+    return path;
+}
+
 void LoadSettings() {
     WindhawkUtils::StringSetting theme = WindhawkUtils::StringSetting::make(L"theme");
     g_settings.theme = theme.get();
@@ -512,6 +567,17 @@ void LoadSettings() {
     }
     g_settings.compactMode = Wh_GetIntSetting(L"compactMode") != 0;
     g_settings.windowBorder = Wh_GetIntSetting(L"windowBorder") != 0;
+    // Windows rounds windows by 4 or 8 pixels; the mod draws larger corners.
+    WindhawkUtils::StringSetting corners = WindhawkUtils::StringSetting::make(L"cornerRadius");
+    if (!corners.get()[0] || wcscmp(corners.get(), L"auto") == 0) {
+        g_settings.cornerRadius = -1;
+    } else {
+        int radius = _wtoi(corners.get());
+        g_settings.cornerRadius = radius <= 0 ? 0 : radius <= 4 ? 4 : radius <= 8 ? 8
+                                : radius <= 12 ? 12 : 16;
+    }
+    WindhawkUtils::StringSetting style = WindhawkUtils::StringSetting::make(L"visualStyle");
+    g_settings.windows10Style = wcscmp(style.get(), L"windows10") == 0;
     g_settings.closeWhenFocusIsLost = Wh_GetIntSetting(L"closeWhenFocusIsLost") != 0;
     g_settings.closeOnOutsideClick = Wh_GetIntSetting(L"closeOnOutsideClick") != 0;
     g_settings.closeOnAppSwitch = Wh_GetIntSetting(L"closeOnAppSwitch") != 0;
@@ -537,6 +603,9 @@ void LoadSettings() {
     }
     WindhawkUtils::StringSetting trayIcon = WindhawkUtils::StringSetting::make(L"trayIcon");
     g_settings.bluetoothTrayIcon = wcscmp(trayIcon.get(), L"bluetooth") == 0;
+    WindhawkUtils::StringSetting customIcon =
+        WindhawkUtils::StringSetting::make(L"customTrayIcon");
+    g_settings.customTrayIcon = CustomTrayIconPath(customIcon.get());
     WindhawkUtils::StringSetting pageSize =
         WindhawkUtils::StringSetting::make(L"maxVisibleItems");
     g_settings.maxVisibleItems = ClampInt(_wtoi(pageSize.get()), 3, 12);
@@ -2439,6 +2508,7 @@ ULONGLONG g_trayPressTime;
 bool g_showingFlyout;
 bool g_menuOpen;
 bool g_transparencyFailed;
+bool g_cornerBackdropFailed; // The blur behind larger corners; see CornerBackdrop.
 
 HWND g_entry;
 HWND g_entryEdit;
@@ -2460,6 +2530,9 @@ RECT g_slideClip{};
 int g_slideTravel;
 bool g_slideFromAbove;
 float g_slideStart;
+// Where the fade started, and how far it has come. Only the Windows 10 style fades.
+float g_fadeStart = 1.0f;
+float g_fadeOpacity = 1.0f;
 float g_slideOffset;
 int g_paintMatte = -1; // -1: opaque, 0/1: black/white alpha-recovery pass.
 bool g_frameAnimating;
@@ -2612,6 +2685,307 @@ bool Translucent() {
     return g_settings.backgroundOpacity < 100 && !g_transparencyFailed;
 }
 
+// Whether Windows blurs what is behind the flyout.
+bool BackdropBlurred() {
+    return Translucent() && g_settings.backgroundEffect != L"none";
+}
+
+// The radius of the window corners, in pixels at 100% scaling. Windows blurs
+// a window's backdrop in the window's own shape, rounded by at most 8 pixels,
+// so larger corners get their blur from a CornerBackdrop. Without one, the
+// blur would show past them, so they stop at 8 pixels.
+int WindowCornerRadius() {
+    if (g_settings.cornerRadius < 0) return g_settings.windows10Style ? 0 : 8;
+    return BackdropBlurred() && g_cornerBackdropFailed ? std::min(g_settings.cornerRadius, 8)
+                                                       : g_settings.cornerRadius;
+}
+
+// Corner radius for the surfaces inside the window that light up: rows,
+// buttons and tiles. `value` is their radius at 8-pixel window corners, as in
+// Windows 11. Smaller window corners shrink them in proportion, down to
+// square; larger ones round them only half as fast, so they don't turn into
+// pills: 1.5 times as round at 16 pixels.
+int SurfaceRadius(int value) {
+    int corners = WindowCornerRadius();
+    return MulDiv(Scale(value), corners <= 8 ? 2 * corners : 8 + corners, 16);
+}
+
+// Windows rounds windows by at most 8 pixels. Larger corners are drawn by the
+// mod, smoothed, which needs a window with per-pixel transparency. Windows
+// still rounds the window by 8 pixels, for its shadow, but the mod draws the
+// border, so that it follows the corners.
+bool DrawsOwnCorners() {
+    return WindowCornerRadius() > 8 && g_gdiplusToken && !g_transparencyFailed;
+}
+
+// Whether the flyout is drawn with per-pixel transparency: for a translucent
+// background, or for corners the mod draws.
+bool LayeredFlyout() {
+    return (g_settings.backgroundOpacity < 100 || DrawsOwnCorners()) && !g_transparencyFailed;
+}
+
+// Whether the mod draws the window border instead of Windows. Windows' border
+// stays opaque on a see-through flyout, so it stands out from the background.
+bool DrawsOwnBorder() {
+    return g_settings.windowBorder && g_gdiplusToken && LayeredFlyout();
+}
+
+// Windows blurs the backdrop of a window only in the window's own shape,
+// rounded by at most 8 pixels, and ignores a window region. For larger
+// corners, the blur comes from a separate window just below the flyout
+// instead. It holds a composition visual of the blurred backdrop, clipped to
+// the flyout's corners and smoothed, which Windows draws on the GPU, as it
+// does Acrylic. It lets clicks through, to whatever is behind the flyout's
+// transparent corners.
+bool UsesCornerBackdrop() {
+    return DrawsOwnCorners() && BackdropBlurred() && !g_cornerBackdropFailed;
+}
+
+// Missing from MinGW's headers.
+struct ICompositorDesktopInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(
+        HWND window, BOOL topmost, void** target) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnsureOnThread(DWORD threadId) = 0;
+};
+
+constexpr PCWSTR CORNER_BACKDROP_CLASS = L"WindhawkWirelessQuickSettingsBackdrop";
+
+struct CornerBackdrop {
+    HWND window = nullptr;
+    winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget target{nullptr};
+    winrt::Windows::UI::Composition::SpriteVisual visual{nullptr};
+    winrt::Windows::UI::Composition::CompositionRoundedRectangleGeometry shape{nullptr};
+    // Frosted glass: a layer of the theme's background over the blur.
+    winrt::Windows::UI::Composition::SpriteVisual tint{nullptr};
+    winrt::Windows::UI::Composition::CompositionColorBrush tintBrush{nullptr};
+    // What it last showed, so that a frame that changes nothing costs nothing.
+    RECT bounds{};
+    POINT origin{};
+    SIZE size{};
+    float radius = -1.0f;
+    float opacity = -1.0f;
+    COLORREF tintColor = CLR_INVALID;
+    float tintAmount = -1.0f;
+};
+
+// Allocated, and freed by the UI thread when it ends: composition objects must
+// never be released by a process-exit destructor.
+struct CornerBackdropHost {
+    ABI::Windows::System::IDispatcherQueueController* queue = nullptr;
+    winrt::Windows::UI::Composition::Compositor compositor{nullptr};
+    CornerBackdrop flyout;
+};
+CornerBackdropHost* g_cornerBackdrop;
+
+void HideCornerBackdrop() {
+    if (g_cornerBackdrop && g_cornerBackdrop->flyout.window &&
+        IsWindowVisible(g_cornerBackdrop->flyout.window)) {
+        ShowWindow(g_cornerBackdrop->flyout.window, SW_HIDE);
+    }
+}
+
+void DestroyCornerBackdrop(CornerBackdrop& backdrop) {
+    backdrop.target = nullptr;
+    backdrop.tint = nullptr;
+    backdrop.tintBrush = nullptr;
+    backdrop.visual = nullptr;
+    backdrop.shape = nullptr;
+    if (backdrop.window) DestroyWindow(backdrop.window);
+    backdrop = {};
+}
+
+// Composition needs a dispatcher queue on the thread that uses it.
+bool EnsureCompositor() {
+    if (g_cornerBackdropFailed) return false;
+    if (g_cornerBackdrop) return true;
+    using CreateQueue = HRESULT(WINAPI*)(DispatcherQueueOptions,
+                                          ABI::Windows::System::IDispatcherQueueController**);
+    HMODULE messaging = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto createQueue = messaging ? reinterpret_cast<CreateQueue>(
+        GetProcAddress(messaging, "CreateDispatcherQueueController")) : nullptr;
+    if (!createQueue) return false;
+    auto host = std::make_unique<CornerBackdropHost>();
+    DispatcherQueueOptions options{sizeof(options), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+    if (FAILED(createQueue(options, &host->queue))) return false;
+    try {
+        host->compositor = winrt::Windows::UI::Composition::Compositor();
+    } catch (...) {
+        host->queue->Release();
+        return false;
+    }
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = DefWindowProcW;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.lpszClassName = CORNER_BACKDROP_CLASS;
+    if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        host->compositor = nullptr;
+        host->queue->Release();
+        return false;
+    }
+    g_cornerBackdrop = host.release();
+    return true;
+}
+
+bool CreateCornerBackdrop(CornerBackdrop& backdrop) {
+    namespace wuc = winrt::Windows::UI::Composition;
+    backdrop.window = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED |
+            WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP,
+        CORNER_BACKDROP_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+        GetModuleHandleW(nullptr), nullptr);
+    if (!backdrop.window) return false;
+    SetLayeredWindowAttributes(backdrop.window, 0, 255, LWA_ALPHA);
+    // Square, without a border or a shadow of its own: the flyout has those.
+    DWORD square = 1; // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(backdrop.window, 33, &square, sizeof(square));
+    COLORREF noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(backdrop.window, 34, &noBorder, sizeof(noBorder));
+    DWMNCRENDERINGPOLICY policy = DWMNCRP_DISABLED;
+    DwmSetWindowAttribute(backdrop.window, DWMWA_NCRENDERING_POLICY, &policy, sizeof(policy));
+    BOOL hostBackdrop = TRUE; // DWMWA_USE_HOSTBACKDROPBRUSH
+    DwmSetWindowAttribute(backdrop.window, 17, &hostBackdrop, sizeof(hostBackdrop));
+    try {
+        wuc::Compositor compositor = g_cornerBackdrop->compositor;
+        static const GUID interopId = {0x29E691FA, 0x4567, 0x4DCA,
+                                       {0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07}};
+        ICompositorDesktopInterop* interop = nullptr;
+        winrt::check_hresult(static_cast<IUnknown*>(winrt::get_abi(compositor))
+                                 ->QueryInterface(interopId, reinterpret_cast<void**>(&interop)));
+        HRESULT result = interop->CreateDesktopWindowTarget(
+            backdrop.window, FALSE, winrt::put_abi(backdrop.target));
+        interop->Release();
+        winrt::check_hresult(result);
+        backdrop.visual = compositor.CreateSpriteVisual();
+        backdrop.visual.Brush(compositor.CreateHostBackdropBrush());
+        backdrop.shape = compositor.CreateRoundedRectangleGeometry();
+        backdrop.visual.Clip(compositor.CreateGeometricClip(backdrop.shape));
+        backdrop.tintBrush = compositor.CreateColorBrush();
+        backdrop.tint = compositor.CreateSpriteVisual();
+        backdrop.tint.RelativeSizeAdjustment({1.0f, 1.0f});
+        backdrop.tint.Brush(backdrop.tintBrush);
+        backdrop.visual.Children().InsertAtTop(backdrop.tint);
+        backdrop.target.Root(backdrop.visual);
+    } catch (...) {
+        DestroyCornerBackdrop(backdrop);
+        return false;
+    }
+    return true;
+}
+
+void ApplyWindowFrame(HWND hWnd);
+void ApplyTransparencyStyle(HWND hWnd);
+
+// Without the blur for larger corners, the corners stop at 8 pixels, and
+// Windows blurs the flyout again.
+void FailCornerBackdrop(HWND flyout) {
+    Wh_Log(L"WirelessQuickSettings: blur for large corners unavailable; corners stop at 8 pixels");
+    g_cornerBackdropFailed = true;
+    ApplyTransparencyStyle(flyout);
+    ApplyWindowFrame(flyout);
+    InvalidateRect(flyout, nullptr, FALSE);
+}
+
+// The backdrop, made the first time the flyout needs one. Null when there is
+// none, nor should be.
+CornerBackdrop* FlyoutCornerBackdrop(HWND flyout) {
+    if (!g_cornerBackdrop) {
+        if (!UsesCornerBackdrop() || !IsWindowVisible(flyout)) return nullptr;
+        if (!EnsureCompositor()) {
+            FailCornerBackdrop(flyout);
+            return nullptr;
+        }
+    }
+    return &g_cornerBackdrop->flyout;
+}
+
+// Puts the blur right below `flyout`, whose window shows `bounds` on screen.
+// Those are the part of the whole flyout, `size` large, that starts at
+// `origin` within it: a flyout sliding in from the taskbar shows only part.
+void PlaceCornerBackdrop(HWND flyout, const RECT& bounds, POINT origin, SIZE size,
+                         float opacity) {
+    CornerBackdrop* found = FlyoutCornerBackdrop(flyout);
+    if (!found) return;
+    CornerBackdrop& backdrop = *found;
+    if (!UsesCornerBackdrop() || !IsWindowVisible(flyout) || IsRectEmpty(&bounds)) {
+        HideCornerBackdrop();
+        return;
+    }
+    if (!backdrop.window && !CreateCornerBackdrop(backdrop)) {
+        FailCornerBackdrop(flyout);
+        return;
+    }
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    try {
+        if (size.cx != backdrop.size.cx || size.cy != backdrop.size.cy ||
+            radius != backdrop.radius) {
+            winrt::Windows::Foundation::Numerics::float2 extent{
+                static_cast<float>(size.cx), static_cast<float>(size.cy)};
+            backdrop.visual.Size(extent);
+            backdrop.shape.Size(extent);
+            backdrop.shape.CornerRadius({radius, radius});
+            backdrop.size = size;
+            backdrop.radius = radius;
+        }
+        if (origin.x != backdrop.origin.x || origin.y != backdrop.origin.y) {
+            backdrop.visual.Offset({static_cast<float>(-origin.x),
+                                    static_cast<float>(-origin.y), 0.0f});
+            backdrop.origin = origin;
+        }
+        if (opacity != backdrop.opacity) {
+            backdrop.visual.Opacity(opacity);
+            backdrop.opacity = opacity;
+        }
+        // Plain blur shows the blurred backdrop as it is. Frosted glass, like
+        // Acrylic, lays the theme's background over it too, so that a bright
+        // or busy background can't wash out the text. The flyout paints its
+        // own translucent background on top.
+        COLORREF tintColor = g_theme.background;
+        float tintAmount = g_settings.backgroundEffect == L"glass" ? 0.5f : 0.0f;
+        if (tintColor != backdrop.tintColor) {
+            backdrop.tintBrush.Color({255, GetRValue(tintColor), GetGValue(tintColor),
+                                      GetBValue(tintColor)});
+            backdrop.tintColor = tintColor;
+        }
+        if (tintAmount != backdrop.tintAmount) {
+            backdrop.tint.Opacity(tintAmount);
+            backdrop.tintAmount = tintAmount;
+        }
+    } catch (...) {
+    }
+    // Directly below the flyout, so that nothing comes between the two.
+    bool placed = IsWindowVisible(backdrop.window) && EqualRect(&bounds, &backdrop.bounds) &&
+                  GetWindow(flyout, GW_HWNDNEXT) == backdrop.window;
+    if (!placed) {
+        SetWindowPos(backdrop.window, flyout, bounds.left, bounds.top,
+                     bounds.right - bounds.left, bounds.bottom - bounds.top,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+        backdrop.bounds = bounds;
+    }
+}
+
+// For the flyout shown whole, where its window is.
+void SyncCornerBackdrop(HWND flyout) {
+    RECT bounds{};
+    if (!GetWindowRect(flyout, &bounds)) {
+        HideCornerBackdrop();
+        return;
+    }
+    PlaceCornerBackdrop(flyout, bounds, {},
+                        {bounds.right - bounds.left, bounds.bottom - bounds.top}, 1.0f);
+}
+
+void FreeCornerBackdrop() {
+    if (!g_cornerBackdrop) return;
+    DestroyCornerBackdrop(g_cornerBackdrop->flyout);
+    g_cornerBackdrop->compositor = nullptr;
+    if (g_cornerBackdrop->queue) g_cornerBackdrop->queue->Release();
+    delete g_cornerBackdrop;
+    g_cornerBackdrop = nullptr;
+    UnregisterClassW(CORNER_BACKDROP_CLASS, GetModuleHandleW(nullptr));
+}
+
 void ApplyBackdropBlur(HWND hWnd) {
     using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(
         HWND, const WindowCompositionAttributeData*);
@@ -2620,7 +2994,8 @@ void ApplyBackdropBlur(HWND hWnd) {
             GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
     if (!setWindowCompositionAttribute) return;
 
-    bool blur = Translucent() && g_settings.backgroundEffect != L"none";
+    // A CornerBackdrop blurs the backdrop instead.
+    bool blur = BackdropBlurred() && !UsesCornerBackdrop();
     AccentPolicy policy{};
     WindowCompositionAttributeData data{19, &policy, sizeof(policy)};  // WCA_ACCENT_POLICY.
     if (blur && g_settings.backgroundEffect == L"glass") {
@@ -2639,22 +3014,28 @@ void ApplyBackdropBlur(HWND hWnd) {
     }
 }
 
+// Windows 11 rounds the window on request and outlines it with a thin border
+// unless told not to.
 void ApplyWindowFrame(HWND hWnd) {
-    DWORD corner = 2;  // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_ROUND.
+    // DWMWA_WINDOW_CORNER_PREFERENCE: DWMWCP_DONOTROUND, DWMWCP_ROUNDSMALL or
+    // DWMWCP_ROUND.
+    int radius = WindowCornerRadius();
+    DWORD corner = radius == 0 ? 1 : radius == 4 ? 3 : 2;
     DwmSetWindowAttribute(hWnd, 33, &corner, sizeof(corner));
     // DWMWA_BORDER_COLOR: DWMWA_COLOR_DEFAULT or DWMWA_COLOR_NONE.
-    COLORREF color = g_settings.windowBorder ? 0xFFFFFFFF : 0xFFFFFFFE;
+    COLORREF color = g_settings.windowBorder && !DrawsOwnBorder() ? 0xFFFFFFFF : 0xFFFFFFFE;
     DwmSetWindowAttribute(hWnd, 34, &color, sizeof(color));
 }
 
 void ApplyTransparencyStyle(HWND hWnd) {
     LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    LONG_PTR next = Translucent() ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED;
+    LONG_PTR next = LayeredFlyout() ? style | WS_EX_LAYERED : style & ~WS_EX_LAYERED;
     if (style != next) {
         SetLastError(0);
         if (!SetWindowLongPtrW(hWnd, GWL_EXSTYLE, next) && GetLastError()) {
             g_transparencyFailed = true;
             Wh_Log(L"WirelessQuickSettings: could not enable background transparency");
+            ApplyWindowFrame(hWnd); // Windows draws the border again.
         }
         SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -2745,10 +3126,20 @@ void UpdateTheme() {
         accent = RGB((colorization >> 16) & 0xFF, (colorization >> 8) & 0xFF,
                      colorization & 0xFF);
     }
-    ReadAccentShade(light ? 4 : 1, &accent);
+    // Windows 10 controls use the base accent color in both themes.
+    ReadAccentShade(g_settings.windows10Style ? 3 : light ? 4 : 1, &accent);
     COLORREF accentText = ColorLuma(accent) > 150 ? RGB(0, 0, 0) : RGB(255, 255, 255);
 
-    if (light) {
+    if (g_settings.windows10Style) {
+        // The neutral grays of the Windows 10 flyouts.
+        if (light) {
+            g_theme = {RGB(230, 230, 230), RGB(242, 242, 242), RGB(0, 0, 0),
+                       RGB(95, 95, 95), accent, accentText, RGB(196, 43, 28)};
+        } else {
+            g_theme = {RGB(31, 31, 31), RGB(43, 43, 43), RGB(255, 255, 255),
+                       RGB(170, 170, 170), accent, accentText, RGB(255, 153, 164)};
+        }
+    } else if (light) {
         g_theme = {RGB(247, 248, 250), RGB(255, 255, 255), RGB(27, 31, 38),
                    RGB(98, 105, 117), accent, accentText, RGB(196, 43, 28)};
     } else {
@@ -2822,9 +3213,12 @@ void CreateFonts(HWND hWnd) {
 
     // Windows 10 does not come with the Windows 11 icon font. Its own has the
     // same icons at the same code points.
-    g_symbolFace = FontInstalled(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons"
-                                                        : L"Segoe MDL2 Assets";
-    bool variableText = FontInstalled(L"Segoe UI Variable Text");
+    // The Windows 10 style uses that font, and Segoe UI, on Windows 11 too.
+    bool windows10 = g_settings.windows10Style;
+    g_symbolFace = !windows10 && FontInstalled(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons"
+                                                                      : L"Segoe MDL2 Assets";
+    bool variableText = !windows10 && FontInstalled(L"Segoe UI Variable Text");
+    PCWSTR textFamily = windows10 ? L"Segoe UI" : L"Segoe UI Variable Text";
     g_titleFont = CreateUiFont(MulDiv(15, g_dpi, 72), FW_SEMIBOLD, L"Segoe UI");
     g_bodyFont = CreateUiFont(MulDiv(10, g_dpi, 72), FW_NORMAL, L"Segoe UI");
     g_smallFont = CreateUiFont(MulDiv(9, g_dpi, 72), FW_NORMAL, L"Segoe UI");
@@ -2838,8 +3232,8 @@ void CreateFonts(HWND hWnd) {
     if (g_gdiplusToken) {
         float density = g_dpi / 96.0f;
         g_titleTypography = CreateTypographyFont(L"Segoe UI Semibold", 20.0f * density);
-        g_bodyTypography = CreateTypographyFont(L"Segoe UI Variable Text", 14.0f * density);
-        g_smallTypography = CreateTypographyFont(L"Segoe UI Variable Text", 12.0f * density);
+        g_bodyTypography = CreateTypographyFont(textFamily, 14.0f * density);
+        g_smallTypography = CreateTypographyFont(textFamily, 12.0f * density);
     }
 }
 
@@ -2902,6 +3296,10 @@ void AddRoundedRect(Gdiplus::GraphicsPath& path, const RECT& rect, float radius,
     float w = static_cast<float>(rect.right - rect.left);
     float h = static_cast<float>(rect.bottom - rect.top);
     float d = std::min({radius * 2.0f, w, h});
+    if (d <= 0.0f) {
+        path.AddRectangle(Gdiplus::RectF(x, y, w, h));
+        return;
+    }
     if (roundLeft) path.AddArc(x, y, d, d, 180.0f, 90.0f);
     else path.AddLine(x, y, x, y);
     if (roundRight) {
@@ -2919,6 +3317,10 @@ void AddRoundedRect(Gdiplus::GraphicsPath& path, const RECT& rect, float radius,
 void FillRounded(HDC dc, const RECT& rect, int radius, COLORREF color,
                  bool roundLeft = true, bool roundRight = true, BYTE alpha = 255) {
     if (rect.right <= rect.left || rect.bottom <= rect.top) return;
+    if (radius <= 0 && alpha == 255) {
+        FillSolidRect(dc, rect, color);
+        return;
+    }
     if (g_gdiplusToken) {
         Gdiplus::Graphics graphics(dc);
         if (graphics.GetLastStatus() == Gdiplus::Ok) {
@@ -2934,7 +3336,8 @@ void FillRounded(HDC dc, const RECT& rect, int radius, COLORREF color,
     DrawRoundedRect(dc, rect, radius * 2, color);
 }
 
-void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float width) {
+void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float width,
+                   bool roundLeft = true, bool roundRight = true, BYTE alpha = 255) {
     if (!g_gdiplusToken) return;
     Gdiplus::Graphics graphics(dc);
     if (graphics.GetLastStatus() != Gdiplus::Ok) return;
@@ -2944,15 +3347,42 @@ void StrokeRounded(HDC dc, const RECT& rect, int radius, COLORREF color, float w
     int inset = static_cast<int>(width / 2.0f + 0.5f);
     InflateRect(&inner, -inset, -inset);
     Gdiplus::GraphicsPath path;
-    AddRoundedRect(path, inner, static_cast<float>(radius), true, true);
-    Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(color), GetGValue(color), GetBValue(color)),
+    AddRoundedRect(path, inner, static_cast<float>(radius), roundLeft, roundRight);
+    Gdiplus::Pen pen(Gdiplus::Color(alpha, GetRValue(color), GetGValue(color), GetBValue(color)),
                      width);
     graphics.DrawPath(&pen, &path);
+}
+
+// Windows 10 buttons, tiles and checkboxes get a 2-pixel border, 40% of the
+// text color, while the pointer is on them, and lose it again while pressed.
+void DrawHoverBorder(HDC dc, const RECT& rect, int radius, float hover, bool pressed,
+                     bool roundLeft = true, bool roundRight = true) {
+    if (!g_settings.windows10Style || hover <= 0.0f || pressed || IsRectEmpty(&rect)) return;
+    StrokeRounded(dc, rect, radius, MixColor(g_theme.background, g_theme.text, 0.4f),
+                  std::max(1.0f, 2.0f * g_dpi / 96.0f), roundLeft, roundRight,
+                  static_cast<BYTE>(255.0f * Clamp01(hover)));
 }
 
 void DrawSurface(HDC dc, const RECT& rect, int radius, COLORREF color, float highlight = 0.0f,
                  bool roundLeft = true, bool roundRight = true) {
     FillRounded(dc, rect, radius, SurfaceColor(color, highlight), roundLeft, roundRight);
+}
+
+// The background of a window drawn with per-pixel transparency, over the
+// matte, with its corners. Larger corners than Windows draws are smoothed,
+// and get a border like the one Windows draws: Fluent's surface stroke, a
+// 40% overlay of a mid gray. It is as translucent as the background.
+void DrawWindowSurface(HDC dc, const RECT& client) {
+    float radius = WindowCornerRadius() * g_dpi / 96.0f;
+    RECT surface = client;
+    if (DrawsOwnBorder()) {
+        FillRounded(dc, client, static_cast<int>(std::lround(radius)),
+                    SurfaceColor(MixColor(g_theme.background, RGB(117, 117, 117), 0.4f), 0.0f));
+        InflateRect(&surface, -1, -1);
+        radius -= 1.0f;
+    }
+    FillRounded(dc, surface, static_cast<int>(std::lround(radius)),
+                SurfaceColor(g_theme.background, 0.0f));
 }
 
 struct CachedLabel {
@@ -3117,6 +3547,8 @@ float EaseTowards(float current, float target, float speed) {
 // The animated hover amount of one element, from 0 to 1. Updated once per
 // frame, on the first of the two transparency passes.
 float HoverAmount(const std::wstring& id, bool hovered) {
+    // Windows 10 switches hover on and off at once.
+    if (g_settings.windows10Style) return hovered ? 1.0f : 0.0f;
     float& amount = g_hoverAmounts[id];
     if (g_paintMatte != 1) {
         float target = hovered ? 1.0f : 0.0f;
@@ -3153,8 +3585,33 @@ int VisibleRows() {
     return std::max(1, std::min(g_settings.maxVisibleItems, g_availableRows));
 }
 
+// The margin around the tiles and the rows. Compact mode keeps it tight.
+int Edge() {
+    return Scale(IsCompact() ? 6 : 12);
+}
+
 int HeaderHeight() {
-    return Scale(IsCompact() ? 12 : 56);
+    return Scale(IsCompact() ? 6 : 44);
+}
+
+int TileHeight() {
+    return Scale(IsCompact() ? 52 : 62);
+}
+
+int TileGap() {
+    return Scale(IsCompact() ? 6 : 8);
+}
+
+// Below the list: the settings link, or in compact mode, a margin that leaves
+// as much room under the last row as beside it, with the 2 a row ends short.
+// The space under the list. Windows 10 rows run edge to edge, so its list
+// reaches the bottom, or the footer, with none.
+int ListGap() {
+    return g_settings.windows10Style ? 0 : Scale(4);
+}
+
+int FooterHeight() {
+    return IsCompact() ? ListGap() : ListGap() + Scale(44);
 }
 
 int ExpandedHeight(const std::wstring& key) {
@@ -3177,8 +3634,8 @@ int ListHeight() {
 
 // How many rows fit on screen with the rest of the flyout.
 int RowsForHeight(int available) {
-    int fixed = HeaderHeight() + Scale(IsCompact() ? 58 : 70) + SectionHeight() + SectionGap() +
-                Scale(IsCompact() ? 4 : 8) + Scale(IsCompact() ? 44 : 52);
+    int fixed = HeaderHeight() + TileHeight() + TileGap() + SectionHeight() + SectionGap() +
+                FooterHeight();
     return ClampInt((available - fixed) / RowHeight(), 1, 12);
 }
 
@@ -3196,8 +3653,10 @@ bool HandledByWindows(const WifiNetwork& network) {
 }
 
 void LayoutExpansion(RowLayout& row, const std::wstring& key, int top) {
-    int left = row.rect.left + Scale(16);
-    int right = row.rect.right - Scale(12);
+    // From the flyout's margin, so full-width Windows 10 rows move nothing.
+    // The buttons line up with the ones on the rows.
+    int left = Edge() + Scale(16);
+    int right = PopupWidth() - Edge() - Scale(8);
     int buttonHeight = Scale(IsCompact() ? 28 : 32);
     int buttonWidth = Scale(IsCompact() ? 96 : 112);
     int gap = Scale(8);
@@ -3374,6 +3833,7 @@ void ScrollLayout(Layout& layout, const std::vector<std::wstring>& keys, int con
                        &layout.message}) {
         OffsetRect(rect, 0, dy);
     }
+    if (IsCompact()) OffsetRect(&layout.settings, 0, dy);
     for (auto& row : layout.rows) {
         for (RECT* rect : {&row.rect, &row.icon, &row.name, &row.status, &row.quick, &row.note,
                            &row.checkbox, &row.checkboxLabel, &row.edit, &row.primary,
@@ -3383,7 +3843,8 @@ void ScrollLayout(Layout& layout, const std::vector<std::wstring>& keys, int con
     }
     if (layout.scrollMax > 0) {
         // To the right of the rows, so showing it moves nothing.
-        layout.scrollTrack = {list.right - Scale(11), list.top, list.right, list.bottom};
+        layout.scrollTrack = {list.right - Scale(IsCompact() ? 8 : 11), list.top, list.right,
+                              list.bottom};
         int thumb = std::max(Scale(24), MulDiv(view, view, content));
         int top = list.top + MulDiv(view - thumb, g_scrollY, layout.scrollMax);
         layout.scrollThumb = {layout.scrollTrack.left, top, layout.scrollTrack.right, top + thumb};
@@ -3399,24 +3860,25 @@ Layout BuildLayout() {
 
     // Compact mode has no title, and its close button goes next to the tiles.
     if (!compact) {
-        layout.title = {Scale(24), Scale(13), width - Scale(60), Scale(43)};
+        layout.title = {Scale(16), Scale(7), width - Scale(60), Scale(35)};
         if (g_settings.closeButton) {
-            layout.close = {width - Scale(52), Scale(12), width - Scale(20), Scale(44)};
+            layout.close = {width - Scale(52), Scale(6), width - Scale(20), Scale(38)};
         }
     }
     y = HeaderHeight();
 
-    int tileHeight = Scale(compact ? 52 : 62);
-    int tilesRight = width - Scale(12);
+    int edge = Edge();
+    int tileHeight = TileHeight();
+    int tilesRight = width - edge;
     if (compact && g_settings.closeButton) {
         int closeWidth = Scale(28), closeHeight = Scale(32);
         int top = y + (tileHeight - closeHeight) / 2;
-        layout.close = {width - Scale(6) - closeWidth, top, width - Scale(6), top + closeHeight};
+        layout.close = {width - edge - closeWidth, top, width - edge, top + closeHeight};
         tilesRight = layout.close.left - Scale(4);
     }
     int middle = width / 2;
-    int tilesMiddle = (Scale(12) + tilesRight) / 2;
-    layout.tiles[0] = {Scale(12), y, tilesMiddle - Scale(4), y + tileHeight};
+    int tilesMiddle = (edge + tilesRight) / 2;
+    layout.tiles[0] = {edge, y, tilesMiddle - Scale(4), y + tileHeight};
     layout.tiles[1] = {tilesMiddle + Scale(4), y, tilesRight, y + tileHeight};
     for (int i = 0; i < 2; ++i) {
         RECT tile = layout.tiles[i];
@@ -3424,15 +3886,23 @@ Layout BuildLayout() {
         layout.toggles[i] = {tile.left, tile.top, tile.right - chevron, tile.bottom};
         layout.chevrons[i] = {tile.right - chevron, tile.top, tile.right, tile.bottom};
     }
-    y += tileHeight + Scale(compact ? 6 : 8);
+    y += tileHeight + TileGap();
 
     layout.list = {0, y, width, y + ListHeight()};
     int sectionHeight = SectionHeight();
+    // Text and buttons line up with the row icons and the row buttons.
+    int inset = compact ? Scale(16) : Scale(24);
+    int buttonsRight = width - (compact ? Scale(14) : Scale(20));
+    // In compact mode, the settings button replaces the footer. It goes on the
+    // first heading, left of the refresh button if that heading has one.
     auto heading = [&](RECT* rect, bool scan) {
-        *rect = {Scale(24), y, width - Scale(24), y + sectionHeight};
-        if (scan) {
-            layout.scan = {width - Scale(52), y + (sectionHeight - Scale(28)) / 2,
-                           width - Scale(20), y + (sectionHeight + Scale(28)) / 2};
+        *rect = {inset, y, width - inset, y + sectionHeight};
+        RECT button = {buttonsRight - Scale(32), y + (sectionHeight - Scale(28)) / 2,
+                       buttonsRight, y + (sectionHeight + Scale(28)) / 2};
+        if (scan) layout.scan = button;
+        if (compact && IsRectEmpty(&layout.settings)) {
+            if (scan) OffsetRect(&button, -(Scale(32) + Scale(4)), 0);
+            layout.settings = button;
         }
         y += sectionHeight + SectionGap();
     };
@@ -3461,7 +3931,7 @@ Layout BuildLayout() {
         heading(&layout.section, otherOnTop || wifiPage);
     }
     if (count == 0) {
-        layout.message = {Scale(24), y, width - Scale(24), layout.list.bottom};
+        layout.message = {inset, y, width - inset, layout.list.bottom};
         y = layout.message.bottom;
     }
     for (int i = 0; i < count; ++i) {
@@ -3473,17 +3943,22 @@ Layout BuildLayout() {
         row.item = i;
         row.expanded = keys[i] == g_expandedKey;
         int height = RowHeight() + (row.expanded ? ExpandedHeight(keys[i]) : 0);
-        row.rect = {Scale(12), y, width - Scale(12), y + height - Scale(2)};
+        // In the Windows 10 style, rows reach from edge to edge and touch, as
+        // in its lists.
+        int rowInset = g_settings.windows10Style ? 0 : edge;
+        int rowGap = g_settings.windows10Style ? 0 : Scale(2);
+        row.rect = {rowInset, y, width - rowInset, y + height - rowGap};
         int line = RowHeight();
         int iconSize = Scale(compact ? 32 : 36);
-        row.icon = {Scale(20), y + (line - iconSize) / 2, Scale(20) + iconSize,
+        int iconLeft = compact ? Scale(14) : Scale(20);
+        row.icon = {iconLeft, y + (line - iconSize) / 2, iconLeft + iconSize,
                     y + (line + iconSize) / 2};
         int textLeft = row.icon.right + Scale(compact ? 10 : 12);
         int nameHeight = Scale(compact ? 20 : 22);
         int statusHeight = Scale(compact ? 17 : 19);
         int textTop = y + (line - nameHeight - statusHeight) / 2 - Scale(1);
-        row.name = {textLeft, textTop, width - Scale(24), textTop + nameHeight};
-        row.status = {textLeft, textTop + nameHeight, width - Scale(24),
+        row.name = {textLeft, textTop, width - inset, textTop + nameHeight};
+        row.status = {textLeft, textTop + nameHeight, width - inset,
                       textTop + nameHeight + statusHeight};
         if (row.expanded) {
             LayoutExpansion(row, keys[i], y + line);
@@ -3494,7 +3969,7 @@ Layout BuildLayout() {
             int buttonWidth = Scale(compact ? 92 : 100);
             int buttonHeight = Scale(compact ? 28 : 30);
             int buttonTop = y + (line - buttonHeight) / 2;
-            row.quick = {width - Scale(20) - buttonWidth, buttonTop, width - Scale(20),
+            row.quick = {buttonsRight - buttonWidth, buttonTop, buttonsRight,
                          buttonTop + buttonHeight};
             row.name.right = row.status.right = row.quick.left - Scale(10);
         }
@@ -3514,10 +3989,14 @@ Layout BuildLayout() {
     }
 
     ScrollLayout(layout, keys, y);
-    y = layout.list.bottom + Scale(compact ? 4 : 8);
+    if (compact) {
+        layout.height = layout.list.bottom + FooterHeight();
+        return layout;
+    }
+    y = layout.list.bottom + ListGap();
     layout.footerLine = {0, y, width, y + std::max(1, Scale(1))};
-    int footer = Scale(compact ? 44 : 52);
-    int linkHeight = Scale(compact ? 30 : 34);
+    int footer = Scale(44);
+    int linkHeight = Scale(34);
     int linkTop = y + (footer - linkHeight) / 2;
     // Each link's highlight fits its label, with the label's own padding.
     int padding = Scale(12) * 2 + Scale(2);
@@ -3555,7 +4034,7 @@ HitArea HitTest(const Layout& layout, POINT point) {
         if (in(row.quick)) return {Hit::Quick, row.item};
         return {Hit::Row, row.item};
     }
-    if (in(layout.settings)) return {Hit::Settings};
+    if ((inList || !IsCompact()) && in(layout.settings)) return {Hit::Settings};
     return {};
 }
 
@@ -3618,7 +4097,7 @@ void DrawTile(HDC dc, const Layout& layout, int tile) {
     bool on = status == RadioStatus::On;
     if (g_radioBusy[tile].active) on = g_radioBusy[tile].target;
     bool selected = (g_page == Page::Wifi) == wifi;
-    int radius = Scale(6);
+    int radius = SurfaceRadius(6);
     float toggleHover = HoverAmount(L"toggle" + std::to_wstring(tile),
                                     available && Hovered(Hit::Toggle, tile));
     float chevronHover = HoverAmount(L"chevron" + std::to_wstring(tile),
@@ -3679,6 +4158,8 @@ void DrawTile(HDC dc, const Layout& layout, int tile) {
         base = g_theme.panel;
         iconInk = text;
     }
+    DrawHoverBorder(dc, toggle, radius, toggleHover, Pressed(Hit::Toggle, tile), true, false);
+    DrawHoverBorder(dc, chevron, radius, chevronHover, Pressed(Hit::Chevron, tile), false, true);
 
     bool compact = IsCompact();
     // Compact tiles keep the glyph's size but trim the space around it.
@@ -3730,7 +4211,7 @@ void DrawButton(HDC dc, const RECT& rect, const std::wstring& text, bool accent,
     float hover = HoverAmount(L"button" + std::to_wstring(static_cast<int>(kind)) + L":" +
                               std::to_wstring(item), enabled && Hovered(kind, item));
     bool pressed = enabled && Pressed(kind, item);
-    int radius = Scale(4);
+    int radius = SurfaceRadius(4);
     COLORREF ink;
     if (accent) {
         COLORREF hoverInk = g_lightTheme ? RGB(255, 255, 255) : RGB(0, 0, 0);
@@ -3743,12 +4224,13 @@ void DrawButton(HDC dc, const RECT& rect, const std::wstring& text, bool accent,
         DrawSurface(dc, rect, radius, g_theme.panel, 1.2f + hover - (pressed ? 0.6f : 0.0f));
         ink = enabled ? g_theme.text : g_theme.secondaryText;
     }
+    DrawHoverBorder(dc, rect, radius, hover, pressed);
     DrawLabel(dc, text, rect, g_bodyFont, ink, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 void DrawCheckbox(HDC dc, const RowLayout& row, bool checked) {
     float hover = HoverAmount(L"checkbox", Hovered(Hit::Checkbox, row.item));
-    int radius = Scale(4);
+    int radius = SurfaceRadius(4);
     if (checked) {
         COLORREF hoverInk = g_lightTheme ? RGB(255, 255, 255) : RGB(0, 0, 0);
         FillRounded(dc, row.checkbox, radius, MixColor(g_theme.accent, hoverInk, 0.1f * hover));
@@ -3758,6 +4240,7 @@ void DrawCheckbox(HDC dc, const RowLayout& row, bool checked) {
         StrokeRounded(dc, row.checkbox, radius, g_theme.secondaryText,
                       std::max(1.0f, g_dpi / 96.0f));
     }
+    DrawHoverBorder(dc, row.checkbox, radius, hover, Pressed(Hit::Checkbox, row.item));
     DrawLabel(dc, L"Connect automatically", row.checkboxLabel, g_bodyFont, g_theme.text,
               DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
@@ -3765,8 +4248,8 @@ void DrawCheckbox(HDC dc, const RowLayout& row, bool checked) {
 // The frame for the entry box, which is a separate window on top.
 void DrawEntryFrame(HDC dc, const RowLayout& row) {
     if (IsRectEmpty(&row.edit)) return;
-    FillRounded(dc, row.edit, Scale(4), g_lightTheme ? RGB(255, 255, 255) : RGB(31, 33, 38));
-    StrokeRounded(dc, row.edit, Scale(4), MixColor(g_theme.secondaryText, g_theme.panel, 0.45f),
+    FillRounded(dc, row.edit, SurfaceRadius(4), g_lightTheme ? RGB(255, 255, 255) : RGB(31, 33, 38));
+    StrokeRounded(dc, row.edit, SurfaceRadius(4), MixColor(g_theme.secondaryText, g_theme.panel, 0.45f),
                   std::max(1.0f, g_dpi / 96.0f));
     RECT underline = {row.edit.left + Scale(2), row.edit.bottom - Scale(2),
                       row.edit.right - Scale(2), row.edit.bottom};
@@ -3784,7 +4267,7 @@ COLORREF DrawRowBase(HDC dc, const RowLayout& row, const std::wstring& key) {
     float pressed = clickable && Pressed(Hit::Row, row.item) ? 0.6f : 0.0f;
     COLORREF base = row.expanded ? g_theme.panel : g_theme.background;
     float highlight = (row.expanded ? hover * 0.6f : hover) + pressed;
-    DrawSurface(dc, row.rect, Scale(8), base, highlight);
+    DrawSurface(dc, row.rect, SurfaceRadius(8), base, highlight);
     return SurfaceColor(base, highlight);
 }
 
@@ -3990,8 +4473,9 @@ std::wstring EmptyListMessage() {
 void DrawFooterLink(HDC dc, const RECT& rect, const std::wstring& text, Hit kind,
                     UINT alignment) {
     float hover = HoverAmount(L"footer" + std::to_wstring(static_cast<int>(kind)), Hovered(kind));
-    DrawSurface(dc, rect, Scale(4), g_theme.background,
+    DrawSurface(dc, rect, SurfaceRadius(4), g_theme.background,
                 hover + (Pressed(kind) ? 0.6f : 0.0f));
+    DrawHoverBorder(dc, rect, SurfaceRadius(4), hover, Pressed(kind));
     RECT label = rect;
     InflateRect(&label, -Scale(12), 0);
     DrawLabel(dc, text, label, g_bodyFont, g_theme.text,
@@ -4001,7 +4485,7 @@ void DrawFooterLink(HDC dc, const RECT& rect, const std::wstring& text, Hit kind
 void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
     if (g_paintMatte >= 0) {
         FillSolidRect(dc, client, g_paintMatte ? RGB(255, 255, 255) : RGB(0, 0, 0));
-        DrawSurface(dc, client, Scale(8), g_theme.background);
+        DrawWindowSurface(dc, client);
     } else {
         FillSolidRect(dc, client, g_theme.background);
     }
@@ -4012,8 +4496,9 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
     }
     if (!IsRectEmpty(&layout.close)) {
         float closeHover = HoverAmount(L"close", Hovered(Hit::Close));
-        DrawSurface(dc, layout.close, Scale(4), g_theme.background,
+        DrawSurface(dc, layout.close, SurfaceRadius(4), g_theme.background,
                     closeHover + (Pressed(Hit::Close) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.close, SurfaceRadius(4), closeHover, Pressed(Hit::Close));
         DrawGlyph(dc, L"\uE8BB", layout.close, IconColor());
     }
 
@@ -4050,15 +4535,25 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
             status = WaitingForRefresh() ? L"Refresh" : L"No devices found";
         }
         if (!status.empty()) {
-            RECT text = {Scale(24), layout.scan.top, layout.scan.left - Scale(4),
+            int right = layout.scan.left;
+            if (IsCompact() && !IsRectEmpty(&layout.settings)) right = layout.settings.left;
+            RECT text = {layout.section.left, layout.scan.top, right - Scale(4),
                          layout.scan.bottom};
             DrawLabel(dc, status, text, g_smallFont, g_theme.secondaryText,
                       DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
         float hover = HoverAmount(L"scan", Hovered(Hit::Scan));
-        DrawSurface(dc, layout.scan, Scale(4), g_theme.background,
+        DrawSurface(dc, layout.scan, SurfaceRadius(4), g_theme.background,
                     hover + (Pressed(Hit::Scan) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.scan, SurfaceRadius(4), hover, Pressed(Hit::Scan));
         DrawGlyph(dc, L"\uE72C", layout.scan, IconColor());
+    }
+    if (IsCompact() && !IsRectEmpty(&layout.settings)) {
+        float hover = HoverAmount(L"settings", Hovered(Hit::Settings));
+        DrawSurface(dc, layout.settings, SurfaceRadius(4), g_theme.background,
+                    hover + (Pressed(Hit::Settings) ? 0.6f : 0.0f));
+        DrawHoverBorder(dc, layout.settings, SurfaceRadius(4), hover, Pressed(Hit::Settings));
+        DrawGlyph(dc, L"\uE713", layout.settings, IconColor());
     }
 
     if (!IsRectEmpty(&layout.message)) {
@@ -4090,6 +4585,7 @@ void RenderContents(HDC dc, const RECT& client, const Layout& layout) {
                                                   held ? 0.1f : 0.35f));
     }
 
+    if (IsCompact()) return;
     FillSolidRect(dc, layout.footerLine, SurfaceColor(g_theme.background, 2.0f));
     DrawFooterLink(dc, layout.settings, SettingsLinkText(), Hit::Settings, DT_LEFT);
 }
@@ -4215,20 +4711,26 @@ float EntranceEase(float progress) {
 
 struct FlyoutFrame {
     float offset; // Distance from the resting place, towards the taskbar.
+    float opacity;
     bool finished;
 };
 
-// Windows 11 taskbar flyouts slide all the way out from the taskbar's edge
-// and back again, without fading.
+// The taskbar flyouts of Windows 11 slide all the way out from the taskbar's
+// edge and back again, without fading. Those of Windows 10 fade in while they
+// slide a short distance, and close without an animation (see HideFlyout).
 FlyoutFrame FlyoutFrameAt(ULONGLONG now) {
     bool closing = g_closeTime != 0;
+    bool windows10 = g_settings.windows10Style;
     ULONGLONG start = closing ? g_closeTime : g_openTime;
     float offset = closing ? static_cast<float>(g_slideTravel) : 0.0f;
-    if (!start || !g_motionEnabled) return {offset, true};
-    float duration = closing ? 167000.0f : 250000.0f;
+    if (!start || !g_motionEnabled) return {offset, 1.0f, true};
+    float duration = closing ? 167000.0f : windows10 ? 370000.0f : 250000.0f;
     float progress = now > start ? Clamp01(static_cast<float>(now - start) / duration) : 0.0f;
-    float eased = closing ? 1.0f - EntranceEase(1.0f - progress) : EntranceEase(progress);
-    return {g_slideStart + (offset - g_slideStart) * eased, progress >= 1.0f};
+    float eased = closing ? 1.0f - EntranceEase(1.0f - progress)
+        : windows10 ? 1.0f - std::pow(1.0f - progress, 5.0f)
+        : EntranceEase(progress);
+    return {g_slideStart + (offset - g_slideStart) * eased,
+            g_fadeStart + (1.0f - g_fadeStart) * eased, progress >= 1.0f};
 }
 
 // The part of the flyout that shows when it is `offset` pixels away from its
@@ -4249,6 +4751,7 @@ POINT PlaceFlyoutFrame(HWND hWnd, const FlyoutFrame& frame) {
     SetWindowPos(hWnd, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
                  bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
     g_slideOffset = frame.offset;
+    g_fadeOpacity = frame.opacity;
     return origin;
 }
 
@@ -4265,6 +4768,7 @@ void SettleFlyout(HWND hWnd) {
     g_openTime = 0;
     g_openWarmup = false;
     g_slideOffset = 0.0f;
+    g_fadeOpacity = 1.0f;
     RestFlyoutWindow(hWnd);
     PositionEntry(hWnd);
     InvalidateRect(hWnd, nullptr, FALSE);
@@ -4339,18 +4843,23 @@ bool PaintTransparentFlyout(HWND window, const RECT& client, ULONGLONG now, bool
     SIZE size{client.right, client.bottom};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!g_openTime && !g_closeTime) {
-        return UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc, &origin, 0,
-                                   &blend, ULW_ALPHA) != FALSE;
+        BOOL drawn = UpdateLayeredWindow(window, nullptr, nullptr, &size, g_blackFrame.dc,
+                                         &origin, 0, &blend, ULW_ALPHA);
+        SyncCornerBackdrop(window);
+        return drawn != FALSE;
     }
     FlyoutFrame frame = FlyoutFrameAt(now);
     RECT bounds = FlyoutBounds(frame.offset, &origin);
     POINT position{bounds.left, bounds.top};
     size = {bounds.right - bounds.left, bounds.bottom - bounds.top};
     // The first frame after opening stays invisible; see PaceAnimation.
-    blend.SourceConstantAlpha = g_openWarmup ? 0 : 255;
+    blend.SourceConstantAlpha = g_openWarmup ? 0 : static_cast<BYTE>(255.0f * Clamp01(frame.opacity));
     BOOL result = UpdateLayeredWindow(window, nullptr, &position, &size, g_blackFrame.dc,
                                      &origin, 0, &blend, ULW_ALPHA);
+    PlaceCornerBackdrop(window, bounds, origin, {client.right, client.bottom},
+                        blend.SourceConstantAlpha / 255.0f);
     g_slideOffset = frame.offset;
+    g_fadeOpacity = frame.opacity;
     if (g_openTime && frame.finished && !g_openWarmup) SettleFlyout(window);
     return result != FALSE;
 }
@@ -4382,7 +4891,7 @@ void PaintFlyout(HWND hWnd) {
         CompleteHide(hWnd);
         return;
     }
-    bool transparent = Translucent();
+    bool transparent = LayeredFlyout();
     if (transparent && g_closeTime && g_frameRenderTime && g_blackFrame.dc) {
         // A closing flyout reuses its last frame, which is cheap to move.
         RECT content = FlyoutContentRect(hWnd);
@@ -4421,7 +4930,9 @@ void PaintFlyout(HWND hWnd) {
         Wh_Log(L"WirelessQuickSettings: transparent rendering failed, error %lu", GetLastError());
         g_transparencyFailed = true;
         ApplyTransparencyStyle(hWnd);
+        ApplyWindowFrame(hWnd);
     }
+    HideCornerBackdrop();
     g_paintMatte = -1;
     HDC dc = CreateCompatibleDC(windowDc);
     HBITMAP bitmap = CreateCompatibleBitmap(windowDc, client.right, client.bottom);
@@ -4465,9 +4976,9 @@ void PositionFlyout(HWND hWnd) {
     MONITORINFO info = {sizeof(info)};
     GetMonitorInfoW(monitor, &info);
 
-    // Windows 11 flyouts keep the same gap from the screen's edge as from
-    // the taskbar.
-    int gap = Scale(12);
+    // The taskbar flyouts of Windows 10 sit directly on the taskbar. Those of
+    // Windows 11 keep the same gap from the screen's edge as from the taskbar.
+    int gap = g_settings.windows10Style ? 0 : Scale(12);
     g_availableRows = RowsForHeight(info.rcWork.bottom - info.rcWork.top - 2 * gap);
     Layout layout = BuildLayout();
     int width = layout.width;
@@ -4489,8 +5000,11 @@ void PositionFlyout(HWND hWnd) {
     (g_slideFromAbove ? g_slideClip.top : g_slideClip.bottom) = edge;
     // Windows cannot round the corners of a window only a few pixels tall,
     // so a strip of the flyout stays put.
+    // A closed flyout is past that edge: all of it in the Windows 11 style, a
+    // short way in the Windows 10 style.
     int hidden = g_slideFromAbove ? y + height - edge : edge - y;
-    g_slideTravel = std::max(hidden - Scale(20), 0);
+    int travel = g_settings.windows10Style ? Scale(50) : hidden;
+    g_slideTravel = std::max(std::min(travel, hidden - Scale(20)), 0);
     if (g_openTime || g_closeTime) return;
 
     RECT current = {};
@@ -5397,8 +5911,10 @@ HICON CreateGlyphIcon(int pixels, const std::vector<GlyphLayer>& layers, COLORRE
     ID2D1DCRenderTarget* target = nullptr;
     IDWriteTextFormat* format = nullptr;
     ID2D1SolidColorBrush* brush = nullptr;
+    // Drawn without the graphics card, which would take tens of megabytes for
+    // the same pixels.
     D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
     RECT area{0, 0, pixels, pixels};
     if (SUCCEEDED(d2d->CreateDCRenderTarget(&properties, &target)) &&
@@ -5458,8 +5974,214 @@ HICON CreateGlyphIcon(int pixels, const std::vector<GlyphLayer>& layers, COLORRE
     return icon;
 }
 
+// A square 32-bit top-down bitmap to draw an icon into, and its pixels.
+HBITMAP CreateIconBitmap(int pixels, DWORD** bits) {
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), pixels, -pixels, 1, 32, BI_RGB};
+    void* memory = nullptr;
+    HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &memory, nullptr, 0);
+    *bits = static_cast<DWORD*>(memory);
+    if (bitmap && !memory) {
+        DeleteObject(bitmap);
+        return nullptr;
+    }
+    return bitmap;
+}
+
+// An icon of a bitmap from CreateIconBitmap, in straight (not premultiplied)
+// alpha as icons take it. Null when every pixel is transparent. The bitmap
+// stays the caller's.
+HICON IconFromColorBitmap(HBITMAP bitmap, const DWORD* bits, int pixels) {
+    GdiFlush();
+    if (std::none_of(bits, bits + static_cast<size_t>(pixels) * pixels,
+                     [](DWORD value) { return (value >> 24) != 0; })) {
+        return nullptr;
+    }
+    std::vector<BYTE> maskBits(((pixels + 15) / 16) * 2 * pixels, 0);
+    HBITMAP mask = CreateBitmap(pixels, pixels, 1, 1, maskBits.data());
+    if (!mask) return nullptr;
+    ICONINFO iconInfo{};
+    iconInfo.fIcon = TRUE;
+    iconInfo.hbmColor = bitmap;
+    iconInfo.hbmMask = mask;
+    HICON icon = CreateIconIndirect(&iconInfo);
+    DeleteObject(mask);
+    return icon;
+}
+
+// Draws an SVG with Direct2D, which Windows 10 1703 and later have, scaled
+// to fit the square and centered. The SVG is laid out at its own size, or
+// the icon's when it gives none, and then scaled: Direct2D does not change
+// the attributes of a loaded SVG reliably, so the file is left as it is.
+HICON LoadSvgIcon(const std::wstring& path, int pixels) {
+    IStream* stream = nullptr;
+    if (FAILED(SHCreateStreamOnFileEx(path.c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
+                                      FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &stream))) {
+        return nullptr;
+    }
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    HDC dc = CreateCompatibleDC(nullptr);
+    HGDIOBJ previous = dc && bitmap ? SelectObject(dc, bitmap) : nullptr;
+    ID2D1Factory* factory = nullptr;
+    ID2D1DCRenderTarget* target = nullptr;
+    ID2D1DeviceContext5* context = nullptr;
+    ID2D1SvgDocument* document = nullptr;
+    ID2D1SvgElement* root = nullptr;
+    bool drawn = false;
+    float side = static_cast<float>(pixels);
+    // Drawn without the graphics card: starting that up for every icon takes far
+    // longer than the drawing, and tens of megabytes.
+    D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    RECT area{0, 0, pixels, pixels};
+    if (previous &&
+        SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &factory)) &&
+        SUCCEEDED(factory->CreateDCRenderTarget(&properties, &target)) &&
+        SUCCEEDED(target->BindDC(dc, &area)) &&
+        SUCCEEDED(target->QueryInterface(__uuidof(ID2D1DeviceContext5),
+                                         reinterpret_cast<void**>(&context))) &&
+        SUCCEEDED(context->CreateSvgDocument(stream, D2D1::SizeF(side, side), &document))) {
+        // The size the SVG asks for, in pixels. A viewBox maps into it.
+        float width = side, height = side;
+        document->GetRoot(&root);
+        D2D1_SVG_LENGTH length{};
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"width", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            width = length.value;
+        }
+        if (root &&
+            SUCCEEDED(root->GetAttributeValue(L"height", D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH,
+                                              &length, sizeof(length))) &&
+            length.units == D2D1_SVG_LENGTH_UNITS_NUMBER && length.value > 0.0f) {
+            height = length.value;
+        }
+        float scale = std::min(side / width, side / height);
+        document->SetViewportSize(D2D1::SizeF(width, height));
+        target->BeginDraw();
+        target->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+        target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) *
+                             D2D1::Matrix3x2F::Translation((side - width * scale) / 2.0f,
+                                                           (side - height * scale) / 2.0f));
+        context->DrawSvgDocument(document);
+        drawn = SUCCEEDED(target->EndDraw());
+    }
+    if (root) root->Release();
+    if (document) document->Release();
+    if (context) context->Release();
+    if (target) target->Release();
+    if (factory) factory->Release();
+    stream->Release();
+    if (previous) SelectObject(dc, previous);
+    if (dc) DeleteDC(dc);
+    HICON icon = nullptr;
+    if (drawn) {
+        // Direct2D draws premultiplied colors; icons take straight ones.
+        GdiFlush();
+        for (size_t i = 0; i < static_cast<size_t>(pixels) * pixels; ++i) {
+            DWORD alpha = bits[i] >> 24;
+            if (!alpha || alpha == 255) continue;
+            auto straight = [&](int shift) {
+                return std::min<DWORD>(255, (((bits[i] >> shift) & 255) * 255 + alpha / 2) /
+                                                alpha) << shift;
+            };
+            bits[i] = (alpha << 24) | straight(16) | straight(8) | straight(0);
+        }
+        icon = IconFromColorBitmap(bitmap, bits, pixels);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    return icon;
+}
+
+// Any other image GDI+ reads, such as PNG, JPEG, BMP or GIF, scaled to fit
+// the square and centered.
+HICON LoadPictureIcon(const std::wstring& path, int pixels) {
+    if (!g_gdiplusToken) return nullptr;
+    Gdiplus::Bitmap source(path.c_str());
+    UINT width = source.GetWidth(), height = source.GetHeight();
+    if (source.GetLastStatus() != Gdiplus::Ok || !width || !height) return nullptr;
+    DWORD* bits = nullptr;
+    HBITMAP bitmap = CreateIconBitmap(pixels, &bits);
+    if (!bitmap) return nullptr;
+    bool drawn = false;
+    {
+        // GDI+ draws into the bitmap's own pixels, in straight alpha.
+        Gdiplus::Bitmap square(pixels, pixels, pixels * 4, PixelFormat32bppARGB,
+                               reinterpret_cast<BYTE*>(bits));
+        Gdiplus::Graphics graphics(&square);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        float scale = std::min(static_cast<float>(pixels) / width,
+                               static_cast<float>(pixels) / height);
+        float drawnWidth = width * scale, drawnHeight = height * scale;
+        // Without this, the scaling fades the picture's edges.
+        Gdiplus::ImageAttributes edges;
+        edges.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+        drawn = graphics.DrawImage(&source,
+                    Gdiplus::RectF((pixels - drawnWidth) / 2.0f, (pixels - drawnHeight) / 2.0f,
+                                   drawnWidth, drawnHeight),
+                    0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height),
+                    Gdiplus::UnitPixel, &edges) == Gdiplus::Ok;
+        graphics.Flush(Gdiplus::FlushIntentionSync);
+    }
+    HICON icon = drawn ? IconFromColorBitmap(bitmap, bits, pixels) : nullptr;
+    DeleteObject(bitmap);
+    return icon;
+}
+
+// The user's own tray icon, `pixels` square, or null when the file can't be
+// used. Icon files hold sizes of their own; Windows picks the closest.
+HICON LoadCustomTrayIcon(const std::wstring& path, int pixels) {
+    if (path.empty()) return nullptr;
+    PCWSTR extension = PathFindExtensionW(path.c_str());
+    if (_wcsicmp(extension, L".ico") == 0) {
+        return static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, pixels, pixels,
+                                             LR_LOADFROMFILE));
+    }
+    if (_wcsicmp(extension, L".svg") == 0) return LoadSvgIcon(path, pixels);
+    return LoadPictureIcon(path, pixels);
+}
+
+// The custom icon for a state named by TrayGlyphs, or null. A folder has a file
+// for each state. A missing signal strength takes the closest one, the
+// stronger of two, and "connecting" takes "offline". The others have no
+// stand-in, as any other icon would show the wrong state.
+HICON CustomTrayIcon(int pixels, const std::wstring& state) {
+    static constexpr PCWSTR EXTENSIONS[] = {L".ico", L".svg", L".png", L".bmp",
+                                            L".gif", L".jpg", L".jpeg"};
+    const std::wstring& path = g_settings.customTrayIcon;
+    if (path.empty()) return nullptr;
+    HICON icon = nullptr;
+    if (PathIsDirectoryW(path.c_str())) {
+        std::vector<std::wstring> names{state};
+        if (state == L"wifi-1") names = {state, L"wifi-2", L"wifi-3", L"wifi-4"};
+        if (state == L"wifi-2") names = {state, L"wifi-3", L"wifi-1", L"wifi-4"};
+        if (state == L"wifi-3") names = {state, L"wifi-4", L"wifi-2", L"wifi-1"};
+        if (state == L"wifi-4") names = {state, L"wifi-3", L"wifi-2", L"wifi-1"};
+        if (state == L"connecting") names.push_back(L"offline");
+        for (const auto& name : names) {
+            for (PCWSTR extension : EXTENSIONS) {
+                std::wstring file = path + L"\\" + name + extension;
+                if (!icon && PathFileExistsW(file.c_str())) icon = LoadCustomTrayIcon(file, pixels);
+            }
+        }
+    } else {
+        icon = LoadCustomTrayIcon(path, pixels);
+    }
+    if (!icon) {
+        Wh_Log(L"WirelessQuickSettings: no usable custom tray icon for '%s' in '%s'",
+               state.c_str(), path.c_str());
+    }
+    return icon;
+}
+
 // What the tray icon shows, like the Windows network icon: Wi-Fi signal
-// strength, a wired connection, or no connection.
+// strength, a wired connection, or no connection. The key names the state, and
+// the files in a folder of custom icons.
 std::vector<GlyphLayer> TrayGlyphs(std::wstring* key) {
     if (g_settings.bluetoothTrayIcon) {
         *key = L"bluetooth";
@@ -5467,7 +6189,8 @@ std::vector<GlyphLayer> TrayGlyphs(std::wstring* key) {
     }
     if (g_state.wifi == RadioStatus::On && !g_state.wifiNetwork.empty()) {
         PCWSTR bars = SignalGlyph(g_state.wifiSignal);
-        *key = std::wstring(L"wifi:") + bars;
+        *key = bars[0] == L'\uE701' ? L"wifi-4" : bars[0] == L'\uE874' ? L"wifi-3"
+             : bars[0] == L'\uE873' ? L"wifi-2" : L"wifi-1";
         if (bars[0] == L'\uE701') return {{L"\uE701", 1.0f}};
         return {{L"\uE701", 0.35f}, {bars, 1.0f}};
     }
@@ -5509,9 +6232,12 @@ std::wstring TrayTip() {
     return tip;
 }
 
-// In the colors of the taskbar's own icons: white on a dark taskbar, and on a
-// light one, black at the opacity of Windows' primary text.
-HICON CreateTrayIcon(int pixels, const std::vector<GlyphLayer>& layers) {
+// The user's own icon for the state, or else the glyphs in the colors of the
+// taskbar's own icons: white on a dark taskbar, and on a light one, black at
+// the opacity of Windows' primary text.
+HICON CreateTrayIcon(int pixels, const std::wstring& state,
+                     const std::vector<GlyphLayer>& layers) {
+    if (HICON custom = CustomTrayIcon(pixels, state)) return custom;
     return TaskbarUsesLightTheme() ? CreateGlyphIcon(pixels, layers, RGB(0, 0, 0), 0.894f)
                                    : CreateGlyphIcon(pixels, layers, RGB(255, 255, 255), 1.0f);
 }
@@ -5519,6 +6245,7 @@ HICON CreateTrayIcon(int pixels, const std::vector<GlyphLayer>& layers) {
 void UpdateTrayIcon(HWND hWnd, bool force) {
     std::wstring key;
     std::vector<GlyphLayer> layers = TrayGlyphs(&key);
+    const std::wstring state = key;
     std::wstring tip = g_state.loaded ? TrayTip() : L"Wireless Quick Settings";
     key += TaskbarUsesLightTheme() ? L":light" : L":dark";
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -5538,7 +6265,7 @@ void UpdateTrayIcon(HWND hWnd, bool force) {
     wcscpy_s(data.szTip, tip.c_str());
     HICON icon = nullptr;
     if (iconChanged) {
-        icon = CreateTrayIcon(pixels, layers);
+        icon = CreateTrayIcon(pixels, state, layers);
         if (icon) {
             data.uFlags |= NIF_ICON;
             data.hIcon = icon;
@@ -5586,7 +6313,8 @@ void AddTrayIcon(HWND hWnd) {
     g_trayUsesGuid = true;
     if (!g_trayIcon) {
         std::wstring key;
-        g_trayIcon = CreateTrayIcon(16, TrayGlyphs(&key));
+        std::vector<GlyphLayer> layers = TrayGlyphs(&key);
+        g_trayIcon = CreateTrayIcon(16, key, layers);
     }
     NOTIFYICONDATAW data = {};
     data.cbSize = sizeof(data);
@@ -6115,8 +6843,9 @@ void ShowFlyout(HWND hWnd) {
     KeepNotificationsAway();
     if (opening && g_openTime) {
         g_slideStart = turning ? g_slideOffset : static_cast<float>(g_slideTravel);
+        g_fadeStart = turning ? g_fadeOpacity : g_settings.windows10Style ? 0.8f : 1.0f;
     }
-    if (opening && Translucent()) {
+    if (opening && LayeredFlyout()) {
         // A hidden layered window keeps its last frame, and its backdrop
         // effect appears the moment the window is shown. Present the first
         // frame before showing the window, so neither can flash.
@@ -6195,6 +6924,7 @@ void CompleteHide(HWND hWnd) {
     g_openWarmup = false;
     g_closeQueued = false;
     ShowWindow(hWnd, SW_HIDE);
+    HideCornerBackdrop();
     RestFlyoutWindow(hWnd);
     ReturnNotifications();
     g_flyoutVisible.store(false);
@@ -6220,7 +6950,9 @@ void HideFlyout(HWND hWnd) {
     g_listHeld = false;
     if (GetCapture() == hWnd) ReleaseCapture();
     if (g_closeTime) return;
-    if (!g_motionEnabled || !IsWindowVisible(hWnd) || g_openWarmup) {
+    // The taskbar flyouts of Windows 10 close without an animation.
+    if (!g_motionEnabled || !IsWindowVisible(hWnd) || g_openWarmup ||
+        g_settings.windows10Style) {
         CompleteHide(hWnd);
         return;
     }
@@ -6230,6 +6962,7 @@ void HideFlyout(HWND hWnd) {
         return;
     }
     g_slideStart = 0.0f;
+    g_fadeStart = 1.0f;
     g_closeTime = AnimationClock();
     g_pacedSince = 0;
     SetPaintTimer(hWnd, 16);
@@ -6411,6 +7144,10 @@ void HandlePointerMove(HWND hWnd, POINT point) {
 }
 
 LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    // While the flyout opens or closes, painting places its backdrop.
+    if (message == WM_WINDOWPOSCHANGED && !g_openTime && !g_closeTime) {
+        SyncCornerBackdrop(hWnd);
+    }
     if (message == g_taskbarCreatedMessage && g_taskbarCreatedMessage) {
         AddTrayIcon(hWnd);
         return 0;
@@ -6833,6 +7570,7 @@ DWORD WINAPI ThreadProc(LPVOID) {
     if (powerNotification) UnregisterSuspendResumeNotification(powerNotification);
     if (IsWindow(hWnd)) DestroyWindow(hWnd);
     g_hWnd.store(nullptr);
+    FreeCornerBackdrop();
     UnregisterClassW(ENTRY_CLASS, windowClass.hInstance);
     UnregisterClassW(WINDOW_CLASS_NAME, windowClass.hInstance);
     if (g_trayIcon) {

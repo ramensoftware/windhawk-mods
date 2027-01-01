@@ -2,19 +2,28 @@
 // @id              simple-wallpaper-switcher
 // @name            Simple Wallpaper Switcher
 // @description     Browse, preview and switch wallpapers with customizable pickers, themes and animated transitions.
-// @version         0.4.0
+// @version         0.5.0
 // @author          HHeitlager
 // @github          https://github.com/hheitlager
 // @include         windhawk.exe
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -lcomctl32 -lshlwapi -luuid -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwindowscodecs -lgdiplus -ladvapi32 -lshcore
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -lcomctl32 -lshlwapi -luuid -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwindowscodecs -lgdiplus -ladvapi32 -lshcore -lmfuuid -ld3d11 -ldxgi
 // @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-![Simple Wallpaper Switcher — six picker views, 20+ layouts and animated wallpaper changes](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/windhawk/hero.gif)
+![Simple Wallpaper Switcher — six picker views, 40 layouts and animated wallpaper changes](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/windhawk/hero.gif)
 
-Browse your wallpaper collection without leaving your desktop. Open a picker from the system tray or with a shortcut, find the image you want, and apply it with a smooth animated transition.
+Browse your wallpaper collection without leaving your desktop. Open a picker from the system tray or with a shortcut, find the wallpaper you want, and apply it with a smooth animated transition. Choose from six picker views, 40 layouts, flexible themes and 20 wallpaper transition effects.
+
+## What's new in 0.5.0
+
+- **Live wallpapers:** play local MP4 loops on your desktop and preview them in Projection and Film Fan.
+- **A smarter collection:** Favorites, recently added wallpapers, color search, wallpaper type filters and reversible name and date sorting.
+- **Automatically updated sources:** add folders more easily and discover new wallpapers without restarting the mod.
+- **11 additional layouts:** five for Strip and six for Sidebar, with animated layout changes.
+- **Refined controls:** themed badges, descriptive tooltips, consistent menus and a remembered show/hide shortcut for picker controls.
+- **A smoother experience:** improved thumbnail reuse, faster picker reopening, better layout switching and more efficient live playback.
 
 ## Find your perfect view
 
@@ -45,9 +54,9 @@ Browse a regular thumbnail grid, explore Honeycomb, or turn your screen into a c
 | Picker view | Layouts and display modes |
 |---|---|
 | Panel | Grid, Album, List |
-| Strip | Cards, Straight Cards, Slanted Cards, Cover Flow, Cards (two rows), Honeycomb (two rows) |
-| Sidebar | Grid, Large Previews, Details List, Honeycomb |
-| Fullscreen | Thumbnails, Honeycomb, Justified, Masonry, Bento, Projection, Film Fan |
+| Strip | Cards, Mosaic Ribbon, Staggered Cards, Straight Cards, Slanted Cards, Cover Flow, Curved Flow, Deck, Cards (two rows), Slanted Cards (two rows), Honeycomb (two rows) |
+| Sidebar | Grid, Large Previews, Straight Cards, Slanted Cards, Vertical Cover Flow, Cascade, Waterfall, Vertical Bento, Honeycomb, Details List |
+| Fullscreen | Thumbnails, Justified, Masonry, Bento, Honeycomb, Projection, Film Fan |
 | Carousel | Deck, Cover Flow, Curved Flow, Fan, Strip, Straight Cards, Slanted Cards |
 | Terminal | Windowed, Fullscreen |
 
@@ -55,7 +64,7 @@ Choose a default view and layout in Settings, then switch between views or layou
 
 ## Smooth by design
 
-Layouts have their own opening and navigation animations. Explore your collection with continuous browsing, and switch between Mosaic layouts with animated card movement and resizing.
+Layouts have their own opening and navigation animations. Browse continuously and watch cards move and resize as you switch layouts in Carousel, Strip, Sidebar and Mosaic. Thumbnails load progressively, and cached image data is reused wherever possible when switching layouts or reopening the picker.
 
 | Carousel navigation | Mosaic layouts | Wallpaper transitions |
 |:---:|:---:|:---:|
@@ -72,30 +81,79 @@ Choose from **20 wallpaper transition effects**, including Blur Fade, Slide, Wip
 - **Themes:** choose Windows / System, Emberveil, Catppuccin, Dracula, Nord, Tokyo Night and more. Automatically switch between matching light and dark variants where available.
 - **Materials:** choose from Solid, Mica, Acrylic, Smoked-Out and Cards only where supported. Customize picker surfaces and separate controls independently.
 - **Control styles:** Full, Search only, Search + Layout, or None in supported layouts. Projection, Film Fan and Terminal retain their own interface styles.
+- **Picker controls:** press F8 to show or hide the controls in supported views. Your visibility choice is remembered across sessions. Typing to search can temporarily display the search controls even when the regular control panel is hidden.
 - **Quick Edit:** reposition supported pickers and remember their placement.
 - **Desktop frame:** optionally add a rounded desktop frame, with configurable gap, radius, backdrop color and display selection.
 
 ## Your wallpaper collection
 
-- Add multiple local wallpaper folders and browse their subfolders using the breadcrumb.
+### Sources and browsing
+
+- Add multiple local wallpaper folders and browse their subfolders using the breadcrumbs. In Settings, choosing a folder with **Browse** adds it directly to the sources list; **Add** remains available for typed or pasted paths.
+- SWS automatically detects additions, changes and removals in configured sources.
 - Exclude specific folders and filenames, including filename patterns such as `%preview%`.
-- Search across your collection by filename.
+- Use the picker context menu to **Show in File Explorer** or **Go to current wallpaper** on the monitor hosting the picker. If the currently applied wallpaper is filtered out, the menu offers to clear filters first.
+- Supported files: **JPEG / JFIF, PNG, BMP, WebP and MP4** (live wallpaper support requires the media components to be available).
+
+### Search, favorites and filters
+
+Type to search by filename, or use the magnifier. Open the filter menu to combine any of the following with your search:
+
+| Filter | Description |
+|---|---|
+| Favorites only | Show wallpapers you have marked as favorites. |
+| Recently added | Show wallpapers first discovered in the last seven days. |
+| Search by color | Find wallpapers matching a selected color. |
+| Wallpaper type | Show all wallpapers, static images only or live videos only. |
+
+Use **F9**, the star in the picker controls or the wallpaper context menu to add or remove a favorite without applying it. Click a favorite badge on a card to remove it directly.
+
+The first successful collection scan establishes a baseline: existing wallpapers are not automatically considered new. Date added means when SWS first discovered a file, not its download or modification date. Favorites and first-seen dates are remembered by full file path in the mod's Windhawk storage, separately for each Windows user.
+
+Color search uses thumbnail-based color profiles cached for subsequent searches. The first color search may take a little longer while profiles are built in the background. Results are approximate color matches rather than exact pixel-color selections.
+
+### Sort your collection
+
+- **Automatic order:** natural filename browsing, recent discoveries newest first, or strongest color matches first when searching by color.
+- **Sort by name:** A–Z or Z–A.
+- **Sort by date added:** newest or oldest first. Baseline wallpapers have no individual first-seen date and sort before dated entries in oldest-first order.
+
+Select the active sort again to reverse its direction. Your sort choice is remembered. Explicit name or date sorting takes precedence over color relevance.
+
+Closing the search field or clearing its text keeps your selected filters active. **Clear filters** clears the text and filters while retaining your chosen sort.
+
+## Wallpaper playback and placement
+
 - Apply the next, previous or a random wallpaper from the tray or a global shortcut.
 - Use **Picture** mode for manual switching or **Slideshow** for automatic changes, with optional Shuffle and intervals from one minute to one day.
 - Choose the monitor under the pointer, all monitors, or a wallpaper spanning the desktop. Fullscreen browsing also supports portrait monitors.
-- Keep the current Windows wallpaper fit, or select Fill, Fit, Stretch, Tile or Center. Windows applies the chosen fit system-wide; Span requires Windows' Span positioning.
+- Keep the current Windows wallpaper fit, or select Fill, Fit, Stretch, Tile or Center. Windows applies static wallpaper fit system-wide; Span requires Windows' Span positioning.
 
-Supported image formats: **JPEG / JFIF, PNG, BMP and WebP**.
+### Live wallpapers (experimental)
+
+Local MP4 files appear in the picker with a representative still frame and a live-video badge. They can be searched, filtered and marked as favorites just like static images.
+
+- Apply a video to play a muted loop behind the desktop icons. Use the same or different live wallpapers on multiple monitors.
+- Preview a selected video in **Projection** or **Film Fan** after the selection settles. Preview playback is independent of the desktop video.
+- Use the existing wallpaper transition effects when switching between static and live wallpapers. Applying a static image stops video playback on the affected target.
+- Live playback pauses for fullscreen foreground apps and resumes when appropriate. Live assignments are restored per monitor after restarting the mod, and SWS attempts to recover playback if Explorer recreates the desktop background.
+- Live video supports Fill, Fit and Stretch. Center uses Fit and Tile uses Fill.
+
+Under **Settings → Wallpaper → Live wallpapers**, choose **Native**, **60 FPS**, **30 FPS** or **15 FPS** for the GPU live wallpaper renderer. Lower limits can reduce rendering work without slowing the video or changing the display refresh rate. Videos below the selected limit are not sped up; the compatibility player runs at its normal rate.
+
+Live wallpaper support is experimental. Playback compatibility, quality and resource usage depend on the video, graphics hardware and display configuration.
 
 ## Get started
 
 1. Install and enable Simple Wallpaper Switcher through Windhawk.
 2. Right-click the wallpaper switcher icon in the notification area and choose **Settings**.
-3. Open **Sources** and add one or more wallpaper folders. Alternatively, set the initial folder in Windhawk.
+3. Open **Sources**, click **Browse** and choose one or more wallpaper folders. Alternatively, set the initial folder in Windhawk.
 4. In **General**, choose your preferred picker view and layout, then select **Save to Windhawk**.
 5. Press **Ctrl+Alt+W** or use the tray icon to open the picker.
 
-Browse with the mouse wheel or arrow keys. Click a wallpaper to apply it in the card-based views; Projection and Film Fan let you preview a selection before applying it. Press **Enter** or **Space** to apply the selection, or **Esc** to clear an active search or close the picker.
+Browse with the mouse wheel or arrow keys. Hover over picker buttons to see their purpose and available keyboard shortcut. The themed badges identify favorites, the currently applied wallpaper and live videos.
+
+Click a wallpaper to apply it in the card-based views; Projection and Film Fan let you preview a selection before applying it. Press **Enter** or **Space** to apply the selection, or **Esc** to dismiss a menu, clear an active text search or close the picker.
 
 ## Default shortcuts
 
@@ -110,22 +168,29 @@ Browse with the mouse wheel or arrow keys. Click a wallpaper to apply it in the 
 | Ctrl+Shift+F | Open the wallpaper sources browser |
 | Ctrl+Shift+O | Open the active wallpaper's folder |
 | Ctrl+Alt+S | Open SWS Settings while the picker is active |
+| Ctrl+S (or just type) | Search by filename while the picker is active |
+| Enter / Space | Apply the selected wallpaper |
+| Esc | Dismiss a menu, close search or close the picker |
 | F1 | Show keyboard shortcuts while the picker is active |
+| F6 | Toggle Recently added (last seven days) |
+| F7 | Toggle Favorites only |
+| F8 | Toggle picker controls (remembers visibility) |
+| F9 | Add or remove the selected wallpaper from Favorites |
 | F11 | Toggle Terminal fullscreen while Terminal is active |
 
 Customize shortcuts using the built-in recorder under **Settings → Hotkeys**. The General page also allows you to lock view and layout shortcuts without disabling their mouse controls.
 
-## Upgrading to 0.4.0
+## Settings and upgrading from 0.4.0
 
-Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. Changes in the SWS Settings window apply live. Save to Windhawk writes them permanently and may ask for administrator approval.
+Existing settings keys and layout choices remain supported. If a migration notice appears, choose **Review settings** to check your preferences. Review any customized shortcuts or imported settings backups, especially the new F6–F9 collection and control shortcuts.
 
-Existing settings are migrated where supported. If you see a migration notice on first launch, choose **Review settings** to check your preferences.
-
-- Closing Settings without saving discards the live changes.
+- Changes in SWS Settings apply live. Select **Save to Windhawk** to keep them permanently; saving may request administrator approval.
+- Closing Settings without saving discards unsaved changes.
 - **Settings → Advanced → Copy settings** exports your complete configuration as JSON for backup or import through Windhawk's advanced settings.
-- A successful save takes over any previously saved local settings.
+- A successful save transfers previously saved local settings to Windhawk.
+- Saving directly from SWS in portable Windhawk requires windhawk-cli. If it is unavailable, use **Copy settings** and import the configuration manually through Windhawk.
 
-The last applied wallpaper and any fit applied by the mod remain in Windows after disabling or removing the mod.
+The last static wallpaper and any fit applied by the mod remain in Windows after disabling or removing the mod. Live playback requires SWS to be running.
 
 ## Feedback and support
 
@@ -189,7 +254,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
   - toggleHotkey: "ctrl+alt+w"
     $name: "Open picker hotkey"
     $description: "Shortcut such as ctrl+alt+w, ctrl+shift+f1, or alt+space. Leave empty to disable it."
-  - SettingsSchema: "4"
+  - SettingsSchema: "5"
     $name: "Settings format version"
     $description: "Used to identify exported settings."
 - Appearance:
@@ -227,7 +292,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
     $description: "Switch matching theme variants when Windows changes between light and dark mode."
   - PickerMaterial: "solid"
     $name: "Picker material"
-    $description: "Surface behind the wallpapers in Panel, Sidebar, and Strip. Cards only works with Control style set to None in Strip and Sidebar Grid, Large Previews, or Honeycomb. Other layouts use Solid."
+    $description: "Surface behind the wallpapers in Panel, Sidebar, and Strip. Cards only works in Strip with any control style, and in Sidebar card layouts when controls are hidden. Sidebar Honeycomb always exposes the desktop. Other layouts use Solid."
     $options:
     - "solid": "Solid"
     - "mica": "Mica"
@@ -318,10 +383,15 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
     $name: "Layout"
     $options:
     - "cards": "Cards"
+    - "mosaic-ribbon": "Mosaic Ribbon"
+    - "staggered-cards": "Staggered Cards"
     - "straight-cards": "Straight Cards"
     - "slanted-cards": "Slanted Cards"
     - "cover-flow": "Cover Flow"
+    - "curved-flow": "Curved Flow"
+    - "deck": "Deck"
     - "two-row-cards": "Cards (two rows)"
+    - "two-row-slanted": "Slanted Cards (two rows)"
     - "two-row-honeycomb": "Honeycomb (two rows)"
   - Position: "bottom"
     $name: "Position"
@@ -335,8 +405,14 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
     $options:
     - "grid": "Grid"
     - "previews": "Large Previews"
-    - "details": "Details List"
+    - "straight-cards": "Straight Cards"
+    - "slanted-cards": "Slanted Cards"
+    - "vertical-cover-flow": "Vertical Cover Flow"
+    - "cascade": "Cascade"
+    - "waterfall": "Waterfall"
+    - "vertical-bento": "Vertical Bento"
     - "honeycomb": "Honeycomb"
+    - "details": "Details List"
   - Edge: "right"
     $name: "Position"
     $options:
@@ -351,10 +427,10 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
     $description: "Choose a fullscreen layout, including Mosaic, Projection and Film Fan."
     $options:
     - "grid": "Thumbnails"
-    - "hexagons": "Honeycomb"
     - "justified": "Justified"
     - "masonry": "Masonry"
     - "bento": "Bento"
+    - "hexagons": "Honeycomb"
     - "projection": "Projection"
     - "film-fan": "Film Fan"
   - FullscreenDensity: "4x3"
@@ -448,6 +524,14 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
     - "stretch": "Stretch"
     - "tile": "Tile"
     - "center": "Center"
+  - LiveFrameRate: "native"
+    $name: "Live wallpaper frame rate"
+    $description: "Limit new video frames rendered by the GPU live wallpaper renderer. Native follows the video; lower rates reduce rendering work without slowing playback. The compatibility player always uses Native."
+    $options:
+    - "native": "Native"
+    - "60": "60 FPS"
+    - "30": "30 FPS"
+    - "15": "15 FPS"
   - BackgroundMode: "picture"
     $name: "Wallpaper mode"
     $description: "Slideshow follows Wallpaper target. With Monitor under cursor, each timed change applies to the monitor under the pointer at that moment."
@@ -533,6 +617,18 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
   - Help: "f1"
     $name: "Keyboard shortcuts"
     $description: "Open or close the picker shortcut help popup. Leave empty to disable it."
+  - ToggleRecentlyAdded: "f6"
+    $name: "Toggle Recently added"
+    $description: "Show wallpapers first discovered in the last seven days, newest first in Automatic order. Combine with other collection filters. Leave empty to disable it."
+  - ToggleFavoritesOnly: "f7"
+    $name: "Toggle Favorites only"
+    $description: "Filter to favorite wallpapers while the picker is active. Combine with filename search. Leave empty to disable it."
+  - ToggleFavorite: "f9"
+    $name: "Add / remove favorite wallpaper"
+    $description: "Add or remove the selected wallpaper from Favorites while the picker is active. Leave empty to disable it."
+  - ToggleControlPanel: "f8"
+    $name: "Toggle picker controls"
+    $description: "Show or hide picker controls. Visibility is remembered per Windows user. Leave empty to disable it."
   - QuickEdit: "ctrl+shift+e"
     $name: "Quick Edit shortcut"
     $description: "Works while the picker is active. Ctrl+E remains available as a legacy shortcut."
@@ -567,6 +663,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <winioctl.h>
 #include <ctime>
 #include <winreg.h>
 #include <sddl.h>
@@ -577,8 +674,19 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 #include <d2d1.h>
 #include <dwrite.h>
 #include <dxgi.h>
+#include <dxgi1_2.h>
+#include <d3d11.h>
+#include <d3d11_1.h>
+#include <d3dcompiler.h>
+#include <d3d10.h>
 #include <propsys.h>
 #include <wincodec.h>
+#undef GetCurrentTime
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <evr.h>
+#include <mfmediaengine.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <shlwapi.h>
@@ -610,12 +718,15 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 #include <unordered_map>
 #include <atomic>
 #include <cmath>
+#include <chrono>
 #include <cstdint>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
 #include <memory>
+#include <new>
 #include <optional>
 #include <limits>
 #include <random>
@@ -628,6 +739,7 @@ Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/si
 #include <map>
 #include <mutex>
 #include <vector>
+#include <utility>
 
 namespace {
 
@@ -711,6 +823,17 @@ constexpr UINT kTraySidebarPreviews = 2086;
 constexpr UINT kTraySidebarDetails = 2087;
 constexpr UINT kTrayStripLayoutSlanted = 2100;
 constexpr UINT kTraySidebarHoneycomb = 2101;
+constexpr UINT kTraySidebarStraight = 2150;
+constexpr UINT kTraySidebarSlanted = 2151;
+constexpr UINT kTraySidebarVerticalFlow = 2152;
+constexpr UINT kTraySidebarWaterfall = 2153;
+constexpr UINT kTraySidebarCascade = 2154;
+constexpr UINT kTraySidebarVerticalBento = 2155;
+constexpr UINT kTrayStripRibbon = 2160;
+constexpr UINT kTrayStripCurve = 2161;
+constexpr UINT kTrayStripDeck = 2162;
+constexpr UINT kTrayStripStaggered = 2163;
+constexpr UINT kTrayStripTwoSlanted = 2164;
 constexpr UINT kPanelShortcuts = 2102;
 constexpr UINT kTrayViewProjection = 2103;
 constexpr UINT kTrayViewFilmFan = 2104;
@@ -722,6 +845,22 @@ constexpr UINT kTrayMosaicJustified = 2109;
 constexpr UINT kTrayMosaicSizeFirst = 2110;
 constexpr UINT kTrayMosaicMasonry = 2113;
 constexpr UINT kTrayMosaicBento = 2114;
+constexpr UINT kPickerToggleFavorite = 2115;
+constexpr UINT kPickerFavoritesOnly = 2116;
+constexpr UINT kPickerRecentlyAdded = 2117;
+constexpr UINT kPickerClearFilters = 2118;
+constexpr UINT kPickerColorMenu = 2119;
+constexpr UINT kPickerAnyColor = 2120;
+constexpr UINT kPickerColorFirst = 2121;
+constexpr UINT kPickerSortAutomatic = 2140;
+constexpr UINT kPickerSortName = 2141;
+constexpr UINT kPickerSortDate = 2142;
+constexpr UINT kPickerTypeMenu = 2143;
+constexpr UINT kPickerTypeAll = 2144;
+constexpr UINT kPickerTypeStatic = 2145;
+constexpr UINT kPickerTypeLive = 2146;
+constexpr UINT kPickerShowInExplorer = 2147;
+constexpr UINT kPickerGoToCurrent = 2148;
 
 constexpr UINT kTraySetCarouselCards = 2037;
 constexpr UINT kTrayTransitionWave = 2039;
@@ -765,6 +904,8 @@ const GUID kTrayIconGuid = {
 constexpr UINT kGalleryClick = WM_APP + 16;
 constexpr UINT kTrayXamlMenuClosed = WM_APP + 17;
 constexpr UINT kDismissTrayXamlMenu = WM_APP + 18;
+constexpr UINT kCollectionXamlMenuClosed = WM_APP + 33;
+constexpr UINT kDismissCollectionXamlMenu = WM_APP + 34;
 constexpr UINT kPickerWheel = WM_APP + 19;
 constexpr UINT_PTR kTrayFlyoutThemeTimer = 0xB74B;
 constexpr int kNoGalleryTarget = -1;
@@ -772,10 +913,24 @@ constexpr int kGalleryDismiss = -3;
 int g_pressedGalleryTarget = kNoGalleryTarget;
 constexpr UINT kReloadSettings = WM_APP + 10;
 constexpr UINT kTerminalSourcesSaved = WM_APP + 24;
+constexpr UINT kWallpaperSourcesChanged = WM_APP + 25;
+constexpr UINT kWallpaperSourceWatchesReady = WM_APP + 35;
+constexpr UINT kColorProfilesReady = WM_APP + 26;
+constexpr UINT kLiveMediaEvent = WM_APP + 27;
+constexpr UINT kMixedWallpaperCommit = WM_APP + 28;
+constexpr UINT kMixedWallpaperPrepare = WM_APP + 29;
+constexpr UINT kMixedWallpaperFreeze = WM_APP + 30;
+constexpr UINT_PTR kLiveWallpaperTimer = 0xB761;
+constexpr UINT_PTR kLiveFrameTimer = 0xB762;
+constexpr UINT_PTR kWallpaperSourceRefreshTimer = 0xB75F;
+constexpr UINT_PTR kColorCacheSaveTimer = 0xB76F;
+constexpr UINT kWallpaperSourceQuietMs = 400;
 constexpr UINT kWallpaperChangeDone = WM_APP + 11;
 constexpr UINT kWallpaperTransitionVisible = WM_APP + 20;
 constexpr UINT kRestoreDesktopFrame = WM_APP + 21;
 constexpr UINT kSharedPickerPreviewReady = WM_APP + 22;
+constexpr UINT kResolveWarmPickerPages = WM_APP + 50;
+bool g_resolveWarmPagesPosted = false;
 constexpr UINT kImageListReady = WM_APP + 12;
 constexpr UINT kThumbnailPageReady = WM_APP + 13;
 constexpr UINT kApplyTrayMenuCorners = WM_APP + 14;
@@ -783,12 +938,14 @@ constexpr UINT kRefreshTrayMenuChevron = WM_APP + 15;
 constexpr UINT_PTR kTrayMenuSubclassId = 0xB747;
 constexpr UINT_PTR kSearchFilterTimer = 0xB743;
 constexpr UINT_PTR kPanelControlMotionTimer = 0xB74C;
+constexpr UINT_PTR kControlVisibilityMotionTimer = 0xB74D;
 constexpr UINT_PTR kTrayRetryTimer = 0xB744;
 constexpr UINT_PTR kWallpaperSlideshowTimer = 0xB758;
 constexpr UINT_PTR kFullscreenGridHoverTimer = 0xB75A;
 constexpr UINT_PTR kGalleryBadgeTimer = 0xB759;
 constexpr UINT_PTR kCarouselAnimationTimer = 0xB746;
 constexpr UINT_PTR kProjectionPreviewTimer = 0xB75B;
+constexpr UINT_PTR kPickerVideoPreviewTimer = 0xB76E;
 constexpr UINT_PTR kProjectionStripTimer = 0xB75C;
 constexpr UINT_PTR kProjectionFadeTimer = 0xB75D;
 constexpr UINT_PTR kTerminalBlinkTimer = 0xB75E;
@@ -819,7 +976,10 @@ constexpr UINT kCompactThumbnailHeight = 76;
 constexpr int kThumbnailCornerDiameter = kPickerSurfaceCornerDiameter;
 constexpr int kCompactInterfaceBorderWidth = 2;
 constexpr int kFullscreenInterfaceBorderWidth = 4;
-constexpr int kBreadcrumbSearchButtonWidth = 30;
+constexpr int kPickerSearchIconWidth = 30;
+constexpr int kPickerFavoriteButtonWidth = 28;
+constexpr int kPickerFavoriteControlsWidth = 2 * kPickerFavoriteButtonWidth;
+constexpr int kBreadcrumbSearchButtonWidth = kPickerSearchIconWidth + kPickerFavoriteControlsWidth;
 constexpr int kMiniFolderIconWidth = 32;
 constexpr int kMiniFolderPillWidth = 56;
 constexpr UINT kMiniFolderBack = 0x10000;
@@ -939,7 +1099,30 @@ std::optional<int> g_trayPanelSizeOverride;
 bool g_applyingTrayPickerOption = false;
 bool g_albumPreview = true;
 
+std::wstring g_configuredControlStyle = L"full";
 std::wstring g_floatingPanelStyle = L"full";
+// No override until the user actually toggles visibility. Store the absolute
+// visibility, not an inversion of the configured style, so a settings reload
+// or mod restart cannot accidentally reverse the user's last choice.
+std::optional<bool> g_controlPanelVisibilityOverride;
+
+// Temporary Search only is presentation state, never a Windhawk setting
+// or a persisted visibility override.
+bool g_temporarySearchControls = false;
+
+std::wstring BaseControlStyle() {
+    if (g_controlPanelVisibilityOverride.has_value()) {
+        if (!*g_controlPanelVisibilityOverride) return L"none";
+        if (g_configuredControlStyle == L"none") return L"full";
+    }
+    return g_configuredControlStyle;
+}
+
+void UpdateEffectiveControlStyle() {
+    g_floatingPanelStyle = BaseControlStyle();
+    if (g_floatingPanelStyle != L"none") g_temporarySearchControls = false;
+    else if (g_temporarySearchControls) g_floatingPanelStyle = L"search-only";
+}
 
 bool UsesFlexiblePanelGrid() {
     return !UsesFullscreenCanvas() && !IsSidebarPicker() &&
@@ -952,10 +1135,24 @@ bool UsesAlbumPreview() {
            g_albumPreview;
 }
 
-enum class SidebarLayout { Grid, LargePreviews, DetailsList, Honeycomb };
+enum class SidebarLayout { Grid, LargePreviews, DetailsList, Honeycomb, Straight, Slanted, VerticalFlow, Waterfall, Cascade, VerticalBento };
 SidebarLayout g_sidebarLayout = SidebarLayout::Grid;
 std::optional<SidebarLayout> g_traySidebarLayoutOverride;
 
+bool SidebarStack() {
+    return IsSidebarPicker() && (g_sidebarLayout == SidebarLayout::Straight ||
+        g_sidebarLayout == SidebarLayout::Slanted || g_sidebarLayout == SidebarLayout::VerticalFlow ||
+        g_sidebarLayout == SidebarLayout::Cascade);
+}
+bool SidebarMosaic() {
+    return SidebarStack() || (IsSidebarPicker() && (g_sidebarLayout == SidebarLayout::Waterfall ||
+        g_sidebarLayout == SidebarLayout::VerticalBento));
+}
+bool UsesMosaicGeometry() { return IsMosaicPicker() || SidebarMosaic(); }
+MosaicLayout EffectiveMosaicLayout() {
+    if (!SidebarMosaic()) return g_mosaicLayout;
+    return g_sidebarLayout == SidebarLayout::VerticalBento ? MosaicLayout::Bento : MosaicLayout::Masonry;
+}
 bool UsesDetailsRows() {
     return (IsSidebarPicker() && g_sidebarLayout == SidebarLayout::DetailsList) ||
            (UsesFlexiblePanelGrid() && g_panelLayout == PanelLayout::List);
@@ -999,15 +1196,18 @@ enum class CarouselStyle {
     StripCoverFlow,
     StripTwoRowCards,
     StripHoneycomb,
+    StripRibbon, StripCurve, StripDeck, StripStaggered, StripTwoSlanted,
 };
 
 bool IsTwoRowStrip(CarouselStyle style) {
-    return style == CarouselStyle::StripTwoRowCards ||
+    return style == CarouselStyle::StripTwoRowCards || style == CarouselStyle::StripTwoSlanted ||
            style == CarouselStyle::StripHoneycomb;
 }
 
 bool IsStripStyle(CarouselStyle style) {
-    return style == CarouselStyle::StripCards ||
+    return style == CarouselStyle::StripRibbon || style == CarouselStyle::StripCurve ||
+           style == CarouselStyle::StripDeck || style == CarouselStyle::StripStaggered ||
+           style == CarouselStyle::StripCards ||
            style == CarouselStyle::StripStraightCards ||
            style == CarouselStyle::StripSlantedCards ||
            style == CarouselStyle::StripCoverFlow || IsTwoRowStrip(style);
@@ -1015,6 +1215,10 @@ bool IsStripStyle(CarouselStyle style) {
 
 std::optional<CarouselStyle> g_trayStripLayoutOverride;
 CarouselStyle g_carouselStyle = CarouselStyle::CoverFlow;
+bool UsesNaturalPickerCrop() {
+    return UsesMosaicGeometry() || IsSidebarPicker() || g_pickerView == PickerView::Strip;
+}
+
 // One register drives the native settings choices, menu, footer, status
 // and cycling. Renderer-specific enums are kept as typed geometry inputs.
 struct PickerLayoutDescriptor {
@@ -1029,20 +1233,31 @@ constexpr PickerLayoutDescriptor kPickerLayouts[] = {
     {PickerView::Panel, L"album", L"Album", kTrayPanelAlbum, 0xECA5, static_cast<int>(PanelLayout::Album)},
     {PickerView::Panel, L"list", L"List", kTrayPanelList, 0xE8FD, static_cast<int>(PanelLayout::List)},
     {PickerView::Strip, L"cards", L"Cards", kTrayStripLayoutCards, 0xECAF, static_cast<int>(CarouselStyle::StripCards)},
+    {PickerView::Strip, L"mosaic-ribbon", L"Mosaic Ribbon", kTrayStripRibbon, 0xECA5, static_cast<int>(CarouselStyle::StripRibbon)},
+    {PickerView::Strip, L"staggered-cards", L"Staggered Cards", kTrayStripStaggered, 0xE8FD, static_cast<int>(CarouselStyle::StripStaggered)},
     {PickerView::Strip, L"straight-cards", L"Straight Cards", kTrayStripLayoutStraight, 0xF58B, static_cast<int>(CarouselStyle::StripStraightCards)},
     {PickerView::Strip, L"slanted-cards", L"Slanted Cards", kTrayStripLayoutSlanted, 0xE7AD, static_cast<int>(CarouselStyle::StripSlantedCards)},
     {PickerView::Strip, L"cover-flow", L"Cover Flow", kTrayStripLayoutCoverFlow, 0xE7F4, static_cast<int>(CarouselStyle::StripCoverFlow)},
+    {PickerView::Strip, L"curved-flow", L"Curved Flow", kTrayStripCurve, 0xECA5, static_cast<int>(CarouselStyle::StripCurve)},
+    {PickerView::Strip, L"deck", L"Deck", kTrayStripDeck, 0xE8A9, static_cast<int>(CarouselStyle::StripDeck)},
     {PickerView::Strip, L"two-row-cards", L"Cards (two rows)", kTrayStripLayoutTwoRowCards, 0xF0E2, static_cast<int>(CarouselStyle::StripTwoRowCards)},
+    {PickerView::Strip, L"two-row-slanted", L"Slanted Cards (two rows)", kTrayStripTwoSlanted, 0xE7AD, static_cast<int>(CarouselStyle::StripTwoSlanted)},
     {PickerView::Strip, L"two-row-honeycomb", L"Honeycomb (two rows)", kTrayStripLayoutHoneycomb, 0xF207, static_cast<int>(CarouselStyle::StripHoneycomb)},
     {PickerView::Sidebar, L"grid", L"Grid", kTraySidebarGrid, 0xF0E2, static_cast<int>(SidebarLayout::Grid)},
     {PickerView::Sidebar, L"previews", L"Large Previews", kTraySidebarPreviews, 0xEB9F, static_cast<int>(SidebarLayout::LargePreviews)},
-    {PickerView::Sidebar, L"details", L"Details List", kTraySidebarDetails, 0xE8FD, static_cast<int>(SidebarLayout::DetailsList)},
+    {PickerView::Sidebar, L"straight-cards", L"Straight Cards", kTraySidebarStraight, 0xF58B, static_cast<int>(SidebarLayout::Straight)},
+    {PickerView::Sidebar, L"slanted-cards", L"Slanted Cards", kTraySidebarSlanted, 0xE7AD, static_cast<int>(SidebarLayout::Slanted)},
+    {PickerView::Sidebar, L"vertical-cover-flow", L"Vertical Cover Flow", kTraySidebarVerticalFlow, 0xE7F4, static_cast<int>(SidebarLayout::VerticalFlow)},
+    {PickerView::Sidebar, L"cascade", L"Cascade", kTraySidebarCascade, 0xE8F1, static_cast<int>(SidebarLayout::Cascade)},
+    {PickerView::Sidebar, L"waterfall", L"Waterfall", kTraySidebarWaterfall, 0xE8A9, static_cast<int>(SidebarLayout::Waterfall)},
+    {PickerView::Sidebar, L"vertical-bento", L"Vertical Bento", kTraySidebarVerticalBento, 0xE8A5, static_cast<int>(SidebarLayout::VerticalBento)},
     {PickerView::Sidebar, L"honeycomb", L"Honeycomb", kTraySidebarHoneycomb, 0xF207, static_cast<int>(SidebarLayout::Honeycomb)},
+    {PickerView::Sidebar, L"details", L"Details List", kTraySidebarDetails, 0xE8FD, static_cast<int>(SidebarLayout::DetailsList)},
     {PickerView::Fullscreen, L"grid", L"Thumbnails", kTraySetFullscreenGrid, 0xF0E2, static_cast<int>(FullscreenLayout::Thumbnails)},
-    {PickerView::Fullscreen, L"hexagons", L"Honeycomb", kTraySetHoneycomb, 0xF207, static_cast<int>(FullscreenLayout::Honeycomb)},
     {PickerView::Mosaic, L"justified", L"Justified", kTrayMosaicJustified, 0xECA5, static_cast<int>(MosaicLayout::Justified)},
     {PickerView::Mosaic, L"masonry", L"Masonry", kTrayMosaicMasonry, 0xE8A9, static_cast<int>(MosaicLayout::Masonry)},
     {PickerView::Mosaic, L"bento", L"Bento", kTrayMosaicBento, 0xE8A5, static_cast<int>(MosaicLayout::Bento)},
+    {PickerView::Fullscreen, L"hexagons", L"Honeycomb", kTraySetHoneycomb, 0xF207, static_cast<int>(FullscreenLayout::Honeycomb)},
     {PickerView::Projection, L"projection", L"Projection", kTrayViewProjection, 0xE70A, -1},
     {PickerView::FilmFan, L"film-fan", L"Film Fan", kTrayViewFilmFan, 0xE8F1, -1},
     {PickerView::Carousel, L"deck", L"Deck", kTraySetCarouselDeck, 0xE8A9, static_cast<int>(CarouselStyle::Deck)},
@@ -1198,10 +1413,21 @@ ULONGLONG g_carouselGeometryAnimationStarted = 0;
 constexpr ULONGLONG kCarouselGeometryAnimationDurationMs = 300;
 bool g_suppressPickerLayoutRepaint = false;
 bool g_floatingPanelEntranceActive = false;
+// A separate short motion for explicit visibility and transient search.
+// A hide commits the new effective style only after the last visible frame.
+enum class ControlVisibilityHide { None, Explicit, TemporarySearch };
+ControlVisibilityHide g_controlVisibilityHide = ControlVisibilityHide::None;
+ULONGLONG g_controlVisibilityMotionStarted = 0;
+int g_controlVisibilityMotionOffset = 0;
+int g_controlVisibilityMotionTravel = 0;
+constexpr ULONGLONG kControlVisibilityMotionMs = 125;
 int g_floatingPanelEntranceStartOffsetY = 0;
 int g_floatingPanelEntranceCurrentOffsetY = 0;
 ULONGLONG g_floatingPanelEntranceStarted = 0;
 float g_pickerCanvasOpacity = 1.0f;
+ULONGLONG g_pickerDismissStarted = 0;
+float g_pickerDismissFrom = 1.0f;
+constexpr ULONGLONG kPickerDismissDuration = 150;
 constexpr ULONGLONG kPickerSwitchFadeMs = 180;
 constexpr ULONGLONG kPickerResizeMs = 220;
 ULONGLONG g_pickerSwitchStarted = 0;
@@ -1276,6 +1502,24 @@ winrt::Windows::UI::Xaml::FrameworkElement g_trayXamlAnchor{nullptr};
 winrt::Windows::UI::Xaml::Controls::MenuFlyout g_trayXamlFlyout{nullptr};
 std::vector<const void*> g_trayThemedPopupIdentities;
 HHOOK g_trayXamlMouseHook = nullptr;
+HHOOK g_trayXamlKeyboardHook = nullptr;
+bool g_trayXamlEscapeHeld = false;
+// The collection filter borrows the existing tray island, but owns its
+// picker focus, pending command and dismissal state independently.
+bool g_collectionXamlMenuActive = false;
+UINT_PTR g_collectionXamlGeneration = 0;
+UINT g_collectionXamlCommand = 0;
+HWND g_collectionXamlPreviousFocus = nullptr;
+struct PickerWallpaperMenuContext {
+    std::wstring path;
+    std::wstring currentCaption;
+    POINT anchor{};
+    bool favorite = false;
+    bool currentAvailable = false;
+    bool currentFiltered = false;
+    bool showLayouts = false;
+};
+std::optional<PickerWallpaperMenuContext> g_collectionXamlContext;
 HWND g_pickerWindow;
 HWND g_tiles[kMaxPageSize];
 HWND g_folderLabel;
@@ -1306,13 +1550,21 @@ float g_breadcrumbChevronTargetAngle = 0.0f;
 constexpr UINT_PTR kBreadcrumbMenuDismissTimer = 0xB741;
 constexpr UINT_PTR kBreadcrumbChevronAnimationTimer = 0xB742;
 bool g_breadcrumbMenuDismissActive = false;
-bool g_breadcrumbMenuCursorEntered = false;
 POINT g_breadcrumbMenuDismissAnchor{};
 HHOOK g_breadcrumbMenuMouseHook = nullptr;
 ULONGLONG g_breadcrumbMenuOutsideSince = 0;
 int g_suppressedBreadcrumbClickSegment = -1;
 ULONGLONG g_suppressBreadcrumbClickUntil = 0;
 bool g_pickerCloseAfterBreadcrumbMenu = false;
+
+void RequestDismissCollectionXamlMenu(bool closePicker) {
+    if (!g_collectionXamlMenuActive) return;
+    if (closePicker) g_pickerCloseAfterBreadcrumbMenu = true;
+    if (g_hostWindow) {
+        PostMessageW(g_hostWindow, kDismissCollectionXamlMenu,
+                     g_collectionXamlGeneration, 0);
+    }
+}
 HANDLE g_uiThread;
 DWORD g_uiThreadId;
 HANDLE g_readyEvent;
@@ -1327,6 +1579,10 @@ HotkeyBinding g_previousWallpaperHotkey;
 HotkeyBinding g_randomWallpaperHotkey;
 HotkeyBinding g_openSettingsHotkey;
 HotkeyBinding g_pickerHelpHotkey;
+HotkeyBinding g_toggleControlPanelHotkey;
+HotkeyBinding g_toggleFavoriteHotkey;
+HotkeyBinding g_toggleFavoritesOnlyHotkey;
+HotkeyBinding g_toggleRecentlyAddedHotkey;
 std::atomic<unsigned> g_failedGlobalHotkeys{0};
 HWND g_migrationNoticeWindow = nullptr;
 HotkeyBinding g_pickerQuickEditHotkey;
@@ -1344,20 +1600,221 @@ std::vector<std::wstring> g_images;
 std::vector<size_t> g_visibleImageIndices;
 std::wstring g_searchQuery;
 std::wstring g_pendingSearchQuery;
+bool g_favoritesOnly = false;
+bool g_recentlyAddedOnly = false;
+
+enum class CollectionSort { Automatic, NameAscending, NameDescending, DateNewest, DateOldest };
+enum class WallpaperTypeFilter { All, StaticOnly, LiveOnly };
+CollectionSort g_collectionSort = CollectionSort::Automatic;
+WallpaperTypeFilter g_wallpaperTypeFilter = WallpaperTypeFilter::All;
+
+// Color families are deliberately independent of the current UI theme.
+// Values represent the actual image palette, not Windows accent colors.
+struct ColorSwatch { PCWSTR label; PCWSTR prompt; COLORREF color; };
+constexpr ColorSwatch kColorSwatches[] = {
+    {L"Red", L"Search red wallpapers", RGB(220, 57, 67)},
+    {L"Orange", L"Search orange wallpapers", RGB(239, 137, 52)},
+    {L"Yellow", L"Search yellow wallpapers", RGB(236, 206, 74)},
+    {L"Green", L"Search green wallpapers", RGB(76, 172, 87)},
+    {L"Teal", L"Search teal wallpapers", RGB(42, 168, 142)},
+    {L"Cyan", L"Search cyan wallpapers", RGB(62, 181, 222)},
+    {L"Blue", L"Search blue wallpapers", RGB(74, 112, 224)},
+    {L"Purple", L"Search purple wallpapers", RGB(156, 94, 210)},
+    {L"Pink", L"Search pink wallpapers", RGB(226, 98, 167)},
+    {L"Black", L"Search black wallpapers", RGB(23, 24, 28)},
+    {L"Gray", L"Search gray wallpapers", RGB(139, 143, 151)},
+    {L"White", L"Search white wallpapers", RGB(239, 241, 245)},
+};
+constexpr size_t kColorCount = std::size(kColorSwatches);
+constexpr unsigned kMinimumColorCoverage = 80; // 8% of the weighted thumbnail
+int g_colorFilter = -1;
+bool g_colorIndexing = false;
+size_t g_colorIndexTotal = 0;
+size_t g_colorIndexCompleted = 0;
+std::wstring g_colorIndexStatus = L"Analyzing wallpaper colors…";
+std::atomic<std::uint64_t> g_colorIndexGeneration{0};
+struct ColorFileStamp {
+    std::uint64_t modified = 0;
+    std::uint64_t size = 0;
+    bool operator==(const ColorFileStamp&) const = default;
+};
+using ColorFileStamps = std::unordered_map<std::wstring, ColorFileStamp>;
+ColorFileStamps g_colorFileStamps;
+
+ColorFileStamp MakeColorFileStamp(FILETIME modified, DWORD sizeHigh, DWORD sizeLow) {
+    return {(static_cast<std::uint64_t>(modified.dwHighDateTime) << 32) | modified.dwLowDateTime,
+            (static_cast<std::uint64_t>(sizeHigh) << 32) | sizeLow};
+}
+bool IsColorCommand(UINT command) {
+    return command == kPickerAnyColor ||
+        (command >= kPickerColorFirst && command < kPickerColorFirst + kColorCount);
+}
+
+bool IsCollectionSortCommand(UINT command) {
+    return command == kPickerSortAutomatic || command == kPickerSortName || command == kPickerSortDate;
+}
+bool IsWallpaperTypeCommand(UINT command) {
+    return command == kPickerTypeAll || command == kPickerTypeStatic || command == kPickerTypeLive;
+}
+bool IsSortChecked(UINT command, CollectionSort sort) {
+    if (command == kPickerSortAutomatic) return sort == CollectionSort::Automatic;
+    if (command == kPickerSortName)
+        return sort == CollectionSort::NameAscending || sort == CollectionSort::NameDescending;
+    if (command == kPickerSortDate)
+        return sort == CollectionSort::DateNewest || sort == CollectionSort::DateOldest;
+    return false;
+}
+bool SortIsDescending(CollectionSort sort) {
+    return sort == CollectionSort::NameDescending || sort == CollectionSort::DateNewest;
+}
+CollectionSort SortAfterCommand(CollectionSort current, UINT command) {
+    if (command == kPickerSortAutomatic) return CollectionSort::Automatic;
+    if (command == kPickerSortName)
+        return current == CollectionSort::NameAscending ? CollectionSort::NameDescending : CollectionSort::NameAscending;
+    if (command == kPickerSortDate)
+        return current == CollectionSort::DateNewest ? CollectionSort::DateOldest : CollectionSort::DateNewest;
+    return current;
+}
+PCWSTR SortStorageValue(CollectionSort sort) {
+    switch (sort) {
+        case CollectionSort::NameAscending: return L"name-asc";
+        case CollectionSort::NameDescending: return L"name-desc";
+        case CollectionSort::DateNewest: return L"date-desc";
+        case CollectionSort::DateOldest: return L"date-asc";
+        default: return L"automatic";
+    }
+}
+CollectionSort SortFromStorage(std::wstring_view value) {
+    if (value == L"name-asc") return CollectionSort::NameAscending;
+    if (value == L"name-desc") return CollectionSort::NameDescending;
+    if (value == L"date-desc") return CollectionSort::DateNewest;
+    if (value == L"date-asc") return CollectionSort::DateOldest;
+    return CollectionSort::Automatic;
+}
+
+bool HasPickerFilter() {
+    return g_favoritesOnly || g_recentlyAddedOnly || g_colorFilter >= 0 ||
+        g_wallpaperTypeFilter != WallpaperTypeFilter::All;
+}
+
+void ResetCollectionFilterFlags() {
+    g_favoritesOnly = false;
+    g_recentlyAddedOnly = false;
+    g_colorFilter = -1;
+    g_wallpaperTypeFilter = WallpaperTypeFilter::All;
+}
+
+bool HasCollectionFilter() {
+    return HasPickerFilter() || !g_searchQuery.empty();
+}
+
+PCWSTR CollectionSearchPrompt() {
+    if (g_colorFilter >= 0) {
+        if (g_colorIndexing) return g_colorIndexStatus.c_str();
+        return kColorSwatches[g_colorFilter].prompt;
+    }
+    if (g_favoritesOnly && g_recentlyAddedOnly) return L"Search recent favorites";
+    if (g_recentlyAddedOnly) return L"Search recent wallpapers";
+    if (g_favoritesOnly) return L"Search favorites";
+    if (g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly) return L"Search static wallpapers";
+    if (g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly) return L"Search live wallpapers";
+    return L"Type to search";
+}
+
+PCWSTR NoCollectionMatches() {
+    if (g_colorFilter >= 0) return g_colorIndexing
+        ? g_colorIndexStatus.c_str() : L"No matching wallpapers by color";
+    if (g_favoritesOnly && g_recentlyAddedOnly) return L"No matching recent favorites";
+    if (g_recentlyAddedOnly)
+        return g_searchQuery.empty() ? L"No recently added wallpapers" : L"No matching recent wallpapers";
+    if (g_favoritesOnly) return L"No matching favorites";
+    if (g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly) return L"No matching static wallpapers";
+    if (g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly) return L"No matching live wallpapers";
+    return L"No matching wallpapers";
+}
+
+std::wstring CollectionListHeading() {
+    std::wstring heading;
+    if (g_colorFilter >= 0) {
+        if (g_colorIndexing) return L"Analyzing colors…";
+        heading = kColorSwatches[g_colorFilter].label;
+    } else if (g_recentlyAddedOnly) {
+        heading = g_favoritesOnly ? L"Recent favorites" : L"Recently added";
+    } else if (g_favoritesOnly) {
+        heading = L"Favorites";
+    } else if (!g_searchQuery.empty()) {
+        heading = L"Matches";
+    } else if (g_wallpaperTypeFilter == WallpaperTypeFilter::All) {
+        heading = L"All";
+    }
+    if (g_wallpaperTypeFilter != WallpaperTypeFilter::All) {
+        if (!heading.empty()) heading += L" · ";
+        heading += g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly ? L"Live" : L"Static";
+    }
+    switch (g_collectionSort) {
+        case CollectionSort::NameAscending: heading += L" [Name ↑]"; break;
+        case CollectionSort::NameDescending: heading += L" [Name ↓]"; break;
+        case CollectionSort::DateNewest: heading += L" [Date ↓]"; break;
+        case CollectionSort::DateOldest: heading += L" [Date ↑]"; break;
+        default:
+            if (g_colorFilter < 0 && !g_recentlyAddedOnly) heading += L" [Name]";
+            break;
+    }
+    return heading;
+}
 RECT g_breadcrumbSearchButtonRect{};
 RECT g_panelBreadcrumbOverflowRect{};
 RECT g_pickerFolderIconRect{};
 size_t g_panelHiddenFolderCount = 0;
 bool g_searchExpanded = false;
 bool g_searchButtonHovered = false;
+bool g_searchMagnifierHovered = false;
 bool g_searchButtonClickHandled = false;
 bool g_folderUnavailable;
 bool g_imageScanInProgress;
+// Refresh scans keep the published thumbnail generation.
+bool g_imageScanReplacesCollection = false;
 std::atomic<std::uint64_t> g_folderGeneration{0};
+
+// Hit targets use actual rendered canvas coordinates, including animated
+// card positions. The same circle is used for painting and pointer input.
+struct FavoriteBadgeHit {
+    size_t image;
+    D2D1_POINT_2F center;
+    float radius;
+};
+std::vector<FavoriteBadgeHit> g_favoriteBadgeHits;
+enum class StatusBadgeKind { Favorite, Applied, Video };
+struct StatusBadgeHit {
+    size_t image;
+    D2D1_POINT_2F center;
+    float radius;
+    StatusBadgeKind kind;
+};
+std::vector<StatusBadgeHit> g_statusBadgeHits;
+int g_hoveredFavoriteBadge = -1;
+void DismissPickerTooltip();
+std::uint64_t g_favoriteBadgeGeneration = 0;
+PickerView g_favoriteBadgeView = PickerView::Panel;
+CarouselStyle g_favoriteBadgeCarouselStyle = CarouselStyle::CoverFlow;
+SIZE g_favoriteBadgeCanvasSize{};
+HWND g_favoriteBadgeCanvas = nullptr;
+std::wstring g_pressedGalleryFavoritePath;
+ULONGLONG g_lastFavoriteBadgeRemoval = 0;
+POINT g_lastFavoriteBadgeClick{};
+
+
 std::atomic<std::uint64_t> g_scanGeneration{0};
+// One worker-produced, top-down premultiplied BGRA image. Page membership
+// and target-specific uploads can change independently of the pixel lifetime.
+struct PickerPixels {
+    UINT width = 0, height = 0;
+    std::vector<BYTE> bytes;
+};
+using PickerPixelsPtr = std::shared_ptr<const PickerPixels>;
 struct CachedThumbnailPage {
     size_t page;
-    std::vector<HBITMAP> bitmaps;
+    std::vector<PickerPixelsPtr> bitmaps;
     struct ImageMetadata {
         UINT width = 0;
         UINT height = 0;
@@ -1366,10 +1823,46 @@ struct CachedThumbnailPage {
     std::vector<ImageMetadata> metadata;
     std::vector<winrt::com_ptr<ID2D1Bitmap>> d2dBitmaps;
     std::vector<ULONGLONG> carouselFadeStartedAt;
+    bool complete = false;
 };
+struct WarmPickerImage {
+    ColorFileStamp stamp;
+    PickerPixelsPtr pixels;
+    CachedThumbnailPage::ImageMetadata metadata;
+    ULONGLONG used;
+};
+// UI thread only. Active pages share the allocation, not an extra copy.
+constexpr size_t kPickerWarmBudget = 48u * 1024u * 1024u;
+std::unordered_map<std::wstring, WarmPickerImage> g_pickerWarm;
+size_t g_pickerWarmBytes = 0;
+ULONGLONG g_pickerUseSerial = 0;
+struct PickerCacheStats {
+    unsigned hits = 0, decoded = 0, failed = 0, uploads = 0, cancelled = 0, evictions = 0;
+} g_pickerCacheStats;
+
+void RememberPickerImage(const std::wstring& path, const ColorFileStamp& stamp,
+                         const PickerPixelsPtr& pixels, const CachedThumbnailPage::ImageMetadata& meta) {
+    if (!pixels || pixels->bytes.empty() || pixels->bytes.size() > kPickerWarmBudget) return;
+    auto old = g_pickerWarm.find(path);
+    if (old != g_pickerWarm.end()) {
+        g_pickerWarmBytes -= old->second.pixels->bytes.size();
+        g_pickerWarm.erase(old);
+    }
+    while (!g_pickerWarm.empty() && (g_pickerWarmBytes + pixels->bytes.size() > kPickerWarmBudget ||
+                                     g_pickerWarm.size() >= 128)) {
+        auto victim = std::min_element(g_pickerWarm.begin(), g_pickerWarm.end(),
+            [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
+        g_pickerWarmBytes -= victim->second.pixels->bytes.size();
+        g_pickerWarm.erase(victim);
+        ++g_pickerCacheStats.evictions;
+    }
+    g_pickerWarm.emplace(path, WarmPickerImage{stamp, pixels, meta, ++g_pickerUseSerial});
+    g_pickerWarmBytes += pixels->bytes.size();
+}
 struct PendingThumbnailPage {
     std::uint64_t generation;
     size_t page;
+    std::shared_ptr<std::atomic<bool>> cancel;
 };
 std::vector<CachedThumbnailPage> g_thumbnailCache;
 std::vector<PendingThumbnailPage> g_pendingThumbnailPages;
@@ -1414,6 +1907,12 @@ void PositionPickerBackdrop(const RECT* solidResizeBounds = nullptr);
 void PositionControlPanelShadow();
 void RepaintPickerLayout(HWND hwnd, bool synchronous = true);
 void StartFloatingPanelEntrance();
+void TogglePickerControlVisibility();
+void RefreshControlVisibilityLayout(bool temporary);
+bool StopControlVisibilityMotion(bool commitHide);
+bool StartControlVisibilityMotion(ControlVisibilityHide hide);
+void TickControlVisibilityMotion();
+void OffsetFloatingPanelChildren(int dy);
 void UpdateFloatingPanelEntrance(ULONGLONG now);
 bool GetCarouselLayoutScreenRect(RECT* rect) {
     if (!g_carouselView) return false;
@@ -1471,7 +1970,10 @@ bool IsBackdropMaterial(const std::wstring& material);
 bool NeedsPickerBackdrop(const std::wstring& material);
 bool DrawCarouselView(const DRAWITEMSTRUCT* item);
 void MoveCarouselSelection(int delta);
+void MoveSelection(int delta);
 void ClearProjectionPreview();
+void StopPickerVideoPreview(bool retainFrame = false);
+void TickPickerVideoPreview();
 void ResetProjectionStrip();
 void ResetProjectionFade();
 bool StartProjectionFade(bool closing);
@@ -1490,7 +1992,6 @@ void PositionGridCanvasFromTiles();
 bool UsesHoneycombCanvas();
 bool UsesGridCanvas();
 bool GridCanvasTileRect(size_t slot, RECT* tile);
-int HitTestHoneycombGrid(POINT point);
 void SetPickerRoundRegion(HWND window, bool rounded, int diameter);
 HFONT g_pickerFont;
 HFONT g_loadingFont;
@@ -1512,6 +2013,7 @@ winrt::com_ptr<IDWriteTextFormat> g_terminalTextFormat;
 winrt::com_ptr<IDWriteTextFormat> g_projectionIconFormat;
 UINT g_projectionTextDpi;
 winrt::com_ptr<IDWriteTextFormat> g_pickerControlTextFormat;
+winrt::com_ptr<IDWriteTextFormat> g_pickerControlSmallTextFormat;
 winrt::com_ptr<IDWriteTextFormat> g_pickerControlIconFormat;
 winrt::com_ptr<IDWriteInlineObject> g_pickerControlEllipsis;
 UINT g_pickerControlTextDpi;
@@ -1519,8 +2021,7 @@ HDC g_pickerLayerDc;
 HBITMAP g_pickerLayerBitmap;
 HGDIOBJ g_pickerLayerOldBitmap;
 SIZE g_pickerLayerSize{};
-winrt::com_ptr<IWICImagingFactory> g_carouselWicFactory;
-bool g_carouselComInitialized = false;
+
 HICON g_trayIcon;
 HWND g_desktopFrameWindow = nullptr;
 HANDLE g_wallpaperThread;
@@ -1593,6 +2094,22 @@ enum class WallpaperFit {
 
 WallpaperTarget g_wallpaperTarget = WallpaperTarget::MonitorUnderCursor;
 WallpaperFit g_wallpaperFit = WallpaperFit::Keep;
+// Owned by the host UI thread after initialization; zero means uncapped.
+std::atomic<unsigned> g_liveWallpaperMaxFps{0};
+static unsigned ParseLiveFrameRate(std::wstring_view value) {
+    if (value == L"60") return 60;
+    if (value == L"30") return 30;
+    if (value == L"15") return 15;
+    return 0;
+}
+static const wchar_t* LiveFrameRateLabel(unsigned limit) {
+    switch (limit) {
+        case 60: return L"60";
+        case 30: return L"30";
+        case 15: return L"15";
+        default: return L"native";
+    }
+}
 int g_trayWallpaperTargetOverride = -1;
 int g_trayWallpaperFitOverride = -1;
 struct SlideshowInterval {
@@ -1653,12 +2170,15 @@ struct ImageScanJob {
     std::vector<std::wstring> roots;
     WallpaperSourceRules rules;
     std::uint64_t generation;
+    bool keepPickerState;
 };
 
 struct ImageScanResult {
     std::uint64_t generation;
     bool folderUnavailable;
     std::vector<std::wstring> images;
+    bool keepPickerState = false;
+    ColorFileStamps colorStamps;
 };
 
 struct ThumbnailPageJob {
@@ -1666,14 +2186,18 @@ struct ThumbnailPageJob {
     std::uint64_t generation;
     size_t page;
     std::vector<std::wstring> paths;
-    bool preserveAspect = false;
+    std::shared_ptr<std::atomic<bool>> cancel;
+    size_t firstSlot;
 };
 
 struct ThumbnailPageResult {
     std::uint64_t generation;
     size_t page;
-    std::vector<HBITMAP> bitmaps;
+    std::vector<PickerPixelsPtr> bitmaps;
     std::vector<CachedThumbnailPage::ImageMetadata> metadata;
+    bool final = false, cancelled = false;
+    ULONGLONG elapsed = 0;
+    unsigned failed = 0;
 };
 
 void StartImageScan();
@@ -1690,7 +2214,7 @@ void ClearThumbnailCache();
 void SetViewAnchor(size_t image);
 void ApplyImageIndex(int image, HMONITOR withoutTransitionOn = nullptr);
 bool HandlePickerKey(UINT key, bool repeated);
-bool HandlePickerUiHotkey(UINT key);
+bool HandlePickerUiHotkey(UINT key, LPARAM keyFlags);
 void ScrollCollectionByWheel(double wheelSteps);
 void SetGridScrollTarget(double target, int direction);
 void EnsureHoneycombFocusAnimation();
@@ -1710,6 +2234,13 @@ size_t DisplayImageCount();
 void RebuildSearchResults(bool invalidateThumbnailGeneration = true,
                           bool selectFirstResult = false);
 void SetSearchExpanded(bool expanded, WCHAR initialCharacter = L'\0');
+void ToggleFavoriteImage(int image);
+void ToggleFavoritesOnly();
+void ToggleRecentlyAdded();
+void ShowCollectionFilterMenu(POINT anchor);
+bool ShowCollectionFilterMenuXaml(POINT anchor);
+void ClearPickerFilters();
+void RefreshFavoriteControls();
 void UpdateSearchFromEdit();
 void ApplyPendingSearch();
 void FocusSelectedResult();
@@ -1790,6 +2321,604 @@ std::wstring UserStorageName(PCWSTR name) {
         return {};
     }
     return std::wstring(name) + L"_" + g_userStorageSuffix;
+}
+
+void LoadCollectionSort() {
+    const auto key = UserStorageName(L"pickerCollectionSort");
+    g_collectionSort = SortFromStorage(ReadStringSetting(key.c_str()));
+}
+
+void PersistCollectionSort() {
+    const auto key = UserStorageName(L"pickerCollectionSort");
+    if (!key.empty() && !Wh_SetStringValue(key.c_str(), SortStorageValue(g_collectionSort)))
+        Wh_Log(L"Unable to persist collection sort order");
+}
+
+void LoadControlPanelVisibility() {
+    const auto key = UserStorageName(L"pickerControlsVisibility");
+    const auto saved = ReadStringSetting(key.c_str());
+    g_controlPanelVisibilityOverride.reset();
+    if (saved == L"shown") {
+        g_controlPanelVisibilityOverride = true;
+    } else if (saved == L"hidden") {
+        g_controlPanelVisibilityOverride = false;
+    }
+}
+
+void PersistControlPanelVisibility() {
+    if (!g_controlPanelVisibilityOverride.has_value()) return;
+    const auto key = UserStorageName(L"pickerControlsVisibility");
+    if (key.empty()) return;
+    if (!Wh_SetStringValue(key.c_str(),
+                           *g_controlPanelVisibilityOverride ? L"shown" : L"hidden")) {
+        Wh_Log(L"Unable to persist picker control visibility");
+    }
+}
+
+// Collection metadata belongs to the Windhawk mod storage directory, with
+// a SID-qualified filename because the tool can be used by different Windows
+// users. All operations run on the picker UI thread. Never prune entries just
+// because a file is excluded, offline, or absent from the current scan.
+namespace collection_metadata {
+struct PathLess {
+    bool operator()(const std::wstring& left, const std::wstring& right) const {
+        return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE)
+            == CSTR_LESS_THAN;
+    }
+};
+struct Entry {
+    bool favorite = false;
+    std::uint64_t firstSeen = 0; // UTC epoch seconds; 0 = part of the baseline
+};
+using Entries = std::map<std::wstring, Entry, PathLess>;
+struct State {
+    Entries entries;
+    bool baselineEstablished = false;
+};
+static State state;
+static std::wstring storagePath;
+static bool storageReady = false;
+static constexpr std::wstring_view kHeader = L"\uFEFFSWS-COLLECTION-2\n";
+static constexpr std::wstring_view kLegacyHeader = L"\uFEFFSWS-COLLECTION-1\n";
+static constexpr DWORD kMaxBytes = 64 * 1024 * 1024;
+static constexpr std::uint64_t kRecentSeconds = 7ULL * 24 * 60 * 60;
+
+static std::wstring NormalizePath(std::wstring path) {
+    std::replace(path.begin(), path.end(), L'/', L'\\');
+    return path;
+}
+
+static const Entry* Find(const std::wstring& path) {
+    // All scanned paths already use backslashes; no allocations during paint.
+    const auto it = path.find(L'/') == std::wstring::npos
+        ? state.entries.find(path) : state.entries.find(NormalizePath(path));
+    return it != state.entries.end() ? &it->second : nullptr;
+}
+
+static bool IsFavorite(const std::wstring& path) {
+    const auto* entry = Find(path);
+    return entry && entry->favorite;
+}
+
+static std::uint64_t FirstSeen(const std::wstring& path) {
+    const auto* entry = Find(path);
+    return entry ? entry->firstSeen : 0;
+}
+
+static std::uint64_t Now() {
+    const auto value = std::time(nullptr);
+    return value > 0 ? static_cast<std::uint64_t>(value) : 0;
+}
+
+static bool IsRecent(std::uint64_t firstSeen, std::uint64_t now) {
+    // Keep discoveries visible if the system clock was moved backwards.
+    return firstSeen && now &&
+        (firstSeen >= now || now - firstSeen < kRecentSeconds);
+}
+
+static bool ValidPath(std::wstring_view path) {
+    return !path.empty() && path.find_first_of(L"\t\r\n") == path.npos &&
+           path.find(L'\0') == path.npos;
+}
+
+static bool ReadUnsigned(std::wstring_view text, std::uint64_t& value) {
+    if (text.empty()) return false;
+    value = 0;
+    for (wchar_t c : text) {
+        if (c < L'0' || c > L'9') return false;
+        const unsigned digit = static_cast<unsigned>(c - L'0');
+        if (value > (std::numeric_limits<std::uint64_t>::max() - digit) / 10)
+            return false;
+        value = value * 10 + digit;
+    }
+    return true;
+}
+
+static bool Decode(std::wstring_view data, State& output, bool legacy = false) {
+    const auto header = legacy ? kLegacyHeader : kHeader;
+    if (data.substr(0, header.size()) != header) return false;
+    State loaded;
+    size_t start = header.size();
+    if (!legacy) {
+        if (data.substr(start, 4) == L"B\t1\n") loaded.baselineEstablished = true;
+        else if (data.substr(start, 4) != L"B\t0\n") return false;
+        start += 4;
+    }
+    while (start < data.size()) {
+        const size_t end = data.find(L'\n', start);
+        if (end == data.npos) return false;
+        const auto line = data.substr(start, end - start);
+        if (legacy) {
+            if (line.substr(0, 2) != L"F\t" || !ValidPath(line.substr(2))) return false;
+            loaded.entries[NormalizePath(std::wstring(line.substr(2)))].favorite = true;
+        } else {
+            if (line.size() < 5 || line[1] != L'\t' ||
+                (line[0] != L'0' && line[0] != L'1')) return false;
+            const size_t separator = line.find(L'\t', 2);
+            if (separator == line.npos || !ValidPath(line.substr(separator + 1))) return false;
+            std::uint64_t seen = 0;
+            if (!ReadUnsigned(line.substr(2, separator - 2), seen)) return false;
+            if (!loaded.entries.emplace(NormalizePath(std::wstring(line.substr(separator + 1))),
+                                        Entry{line[0] == L'1', seen}).second) return false;
+        }
+        start = end + 1;
+    }
+    output = std::move(loaded);
+    return true;
+}
+
+static std::wstring Encode(const State& data) {
+    std::wstring encoded(kHeader);
+    encoded += data.baselineEstablished ? L"B\t1\n" : L"B\t0\n";
+    for (const auto& [path, entry] : data.entries) {
+        encoded += entry.favorite ? L"1\t" : L"0\t";
+        encoded += std::to_wstring(entry.firstSeen);
+        encoded += L'\t';
+        encoded += path;
+        encoded += L'\n';
+    }
+    return encoded;
+}
+
+enum class ReadResult { Missing, Valid, Invalid };
+static ReadResult ReadFileState(const std::wstring& path, State& output, bool legacy = false) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        const DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND
+            ? ReadResult::Missing : ReadResult::Invalid;
+    }
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+              size.QuadPart <= kMaxBytes && size.QuadPart % sizeof(wchar_t) == 0;
+    std::wstring data;
+    if (ok) {
+        data.resize(static_cast<size_t>(size.QuadPart) / sizeof(wchar_t));
+        DWORD read = 0;
+        ok = ReadFile(file, data.data(), static_cast<DWORD>(size.QuadPart), &read, nullptr) &&
+             read == static_cast<DWORD>(size.QuadPart);
+    }
+    CloseHandle(file);
+    return ok && Decode(data, output, legacy) ? ReadResult::Valid : ReadResult::Invalid;
+}
+
+static bool Save(const State& data) {
+    if (!storageReady || storagePath.empty()) return false;
+    const auto encoded = Encode(data);
+    if (encoded.size() > kMaxBytes / sizeof(wchar_t)) {
+        Wh_Log(L"[Collection] Metadata exceeds the supported storage size");
+        return false;
+    }
+    const DWORD bytes = static_cast<DWORD>(encoded.size() * sizeof(wchar_t));
+    const auto temporary = storagePath + L".tmp." + std::to_wstring(GetCurrentProcessId());
+    HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    const bool ok = WriteFile(file, encoded.data(), bytes, &written, nullptr) &&
+                    written == bytes && FlushFileBuffers(file);
+    CloseHandle(file);
+    if (ok && MoveFileExW(temporary.c_str(), storagePath.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(temporary.c_str());
+    return false;
+}
+
+static void Load() {
+    state = {};
+    storagePath.clear();
+    storageReady = false;
+    // Do not assume Windhawk's installation path or write to LocalAppData.
+    std::wstring directory(32768, L'\0');
+    const size_t length = Wh_GetModStoragePath(directory.data(), directory.size());
+    const auto filename = UserStorageName(L"collection-metadata-v2");
+    if (!length || length >= directory.size() || filename.empty()) {
+        Wh_Log(L"[Collection] Windhawk storage path or user SID unavailable");
+        return;
+    }
+    directory.resize(length);
+    // Windhawk normally creates this directory. Handle a missing directory
+    // without assuming the installation location or creating any external path.
+    const DWORD attributes = GetFileAttributesW(directory.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        if (!CreateDirectoryW(directory.c_str(), nullptr) &&
+            GetLastError() != ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"[Collection] Could not initialize Windhawk storage directory (%lu)", GetLastError());
+            return;
+        }
+    } else if (!(attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        Wh_Log(L"[Collection] Windhawk storage path is not a directory");
+        return;
+    }
+    if (directory.back() != L'\\' && directory.back() != L'/') directory += L'\\';
+    storagePath = directory + filename + L".tsv";
+    Wh_Log(L"[Collection] Windhawk metadata: %ls", storagePath.c_str());
+
+    const auto result = ReadFileState(storagePath, state);
+    if (result == ReadResult::Valid) {
+        storageReady = true;
+        return;
+    }
+    if (result == ReadResult::Invalid) {
+        Wh_Log(L"[Collection] Windhawk metadata unreadable; preserving the existing file");
+        return;
+    }
+
+    // Catalog versions never wrote the pre-release LocalAppData file.
+    // Do not probe or modify anything outside Windhawk storage.
+    storageReady = true;
+}
+
+// Mark newly discovered paths once, in one transactional write per scan.
+// The first complete/usable scan is the baseline; timestamps never change on
+// rescan, removal from Favorites, or temporarily disappearing from a source.
+static bool Observe(const std::vector<std::wstring>& paths, bool readable) {
+    if (!storageReady || !readable) return false;
+    const bool initial = !state.baselineEstablished;
+    std::vector<std::wstring> unknown;
+    for (const auto& path : paths) {
+        if (!Find(path)) unknown.push_back(NormalizePath(path));
+    }
+    if (!initial && unknown.empty()) return true;
+    const std::uint64_t stamp = initial ? 0 : Now();
+    if (!initial && !stamp) return false;
+    auto next = state;
+    next.baselineEstablished = true;
+    for (auto& path : unknown)
+        next.entries.try_emplace(std::move(path), Entry{false, stamp});
+    if (!Save(next)) {
+        Wh_Log(L"[Collection] Could not save first-seen metadata");
+        return false;
+    }
+    state = std::move(next);
+    return true;
+}
+
+static bool Toggle(const std::wstring& rawPath) {
+    if (!storageReady || !ValidPath(rawPath)) return false;
+    auto next = state;
+    auto& entry = next.entries.try_emplace(NormalizePath(rawPath),
+        Entry{false, next.baselineEstablished ? Now() : 0}).first->second;
+    entry.favorite = !entry.favorite;
+    // Do not erase an unstarred entry; its first-seen date must survive.
+    if (!Save(next)) return false;
+    state = std::move(next);
+    return true;
+}
+} // namespace collection_metadata
+
+// SWS's own compact, multi-color fingerprint. This cache is separate from
+// favorites and first-seen timestamps: deletion/corruption can only require
+// re-indexing colors, never damage collection metadata.
+namespace collection_color {
+using Coverage = std::array<std::uint16_t, kColorCount>;
+struct Profile {
+    ColorFileStamp stamp;
+    Coverage coverage{};
+    bool usable = false;
+};
+using Profiles = std::map<std::wstring, Profile, collection_metadata::PathLess>;
+static Profiles profiles; // UI thread only
+static std::wstring storagePath;
+static constexpr std::wstring_view kHeader = L"\uFEFFSWS-COLORS-1\n";
+static constexpr DWORD kMaxBytes = 64 * 1024 * 1024;
+
+// Alpha-weighted coverage with soft membership between neighboring hue
+// anchors. Very dark pixels and low-chroma pixels vote for the neutral
+// families instead of assigning arbitrary hues to gray.
+struct Accumulator {
+    std::array<double, kColorCount> weights{};
+    double total = 0;
+    static double Ramp(double value, double low, double high) {
+        return std::clamp((value - low) / (high - low), 0.0, 1.0);
+    }
+    void Add(unsigned red, unsigned green, unsigned blue, unsigned alpha) {
+        const double a = alpha / 255.0;
+        if (a <= 0.0) return;
+        const double r = red / 255.0, g = green / 255.0, b = blue / 255.0;
+        const double high = std::max({r, g, b}), low = std::min({r, g, b});
+        const double delta = high - low;
+        const double saturation = high > 0.0 ? delta / high : 0.0;
+        const double black = 1.0 - Ramp(high, 0.09, 0.25);
+        const double chromatic = (1.0 - black) *
+            Ramp(saturation, 0.10, 0.38) * Ramp(delta, 0.035, 0.16);
+        const double neutral = std::max(0.0, 1.0 - black - chromatic);
+        const double white = Ramp((r + g + b) / 3.0, 0.72, 0.90);
+        weights[9] += black * a;
+        weights[10] += neutral * (1.0 - white) * a;
+        weights[11] += neutral * white * a;
+        if (chromatic > 0.0 && delta > 0.0) {
+            double hue;
+            if (high == r) hue = 60.0 * (g - b) / delta;
+            else if (high == g) hue = 60.0 * ((b - r) / delta + 2.0);
+            else hue = 60.0 * ((r - g) / delta + 4.0);
+            if (hue < 0.0) hue += 360.0;
+            constexpr double anchors[] = {0, 30, 60, 120, 165, 190, 240, 285, 330, 360};
+            for (size_t i = 0; i < 9; ++i) {
+                if (hue <= anchors[i + 1]) {
+                    const double mix = (hue - anchors[i]) / (anchors[i + 1] - anchors[i]);
+                    weights[i] += chromatic * (1.0 - mix) * a;
+                    weights[(i + 1) % 9] += chromatic * mix * a;
+                    break;
+                }
+            }
+        }
+        total += a;
+    }
+    Coverage Finish() const {
+        Coverage result{};
+        if (total > 0.0) {
+            for (size_t i = 0; i < result.size(); ++i)
+                result[i] = static_cast<std::uint16_t>(
+                    std::clamp(std::lround(1000.0 * weights[i] / total), 0L, 1000L));
+        }
+        return result;
+    }
+};
+
+static const Profile* Find(const std::wstring& path, const ColorFileStamp& stamp) {
+    const auto it = profiles.find(path);
+    return it != profiles.end() && it->second.stamp == stamp ? &it->second : nullptr;
+}
+
+static unsigned Score(const std::wstring& path, size_t color) {
+    const auto stamp = g_colorFileStamps.find(path);
+    if (stamp == g_colorFileStamps.end() || color >= kColorCount) return 0;
+    const auto* profile = Find(path, stamp->second);
+    return profile && profile->usable ? profile->coverage[color] : 0;
+}
+
+static std::wstring Encode(const Profiles& records) {
+    std::wstring data(kHeader);
+    for (const auto& [path, profile] : records) {
+        if (!profile.usable || !collection_metadata::ValidPath(path)) continue;
+        data += std::to_wstring(profile.stamp.modified) + L'\t' +
+                std::to_wstring(profile.stamp.size) + L'\t';
+        for (auto score : profile.coverage) data += std::to_wstring(score) + L'\t';
+        data += path;
+        data += L'\n';
+    }
+    return data;
+}
+static bool Decode(std::wstring_view data, Profiles& output) {
+    if (data.substr(0, kHeader.size()) != kHeader) return false;
+    Profiles decoded;
+    size_t begin = kHeader.size();
+    while (begin < data.size()) {
+        const auto end = data.find(L'\n', begin);
+        if (end == data.npos) return false;
+        auto line = data.substr(begin, end - begin);
+        auto number = [&](std::uint64_t& value) {
+            const auto tab = line.find(L'\t');
+            if (tab == line.npos ||
+                !collection_metadata::ReadUnsigned(line.substr(0, tab), value)) return false;
+            line.remove_prefix(tab + 1);
+            return true;
+        };
+        Profile profile;
+        if (!number(profile.stamp.modified) || !number(profile.stamp.size)) return false;
+        unsigned total = 0;
+        for (auto& score : profile.coverage) {
+            std::uint64_t value = 0;
+            if (!number(value) || value > 1000) return false;
+            score = static_cast<std::uint16_t>(value);
+            total += score;
+        }
+        if (total < 990 || total > 1010 || !collection_metadata::ValidPath(line)) return false;
+        profile.usable = true;
+        if (!decoded.emplace(std::wstring(line), profile).second) return false;
+        begin = end + 1;
+    }
+    output = std::move(decoded);
+    return true;
+}
+
+static void Load() {
+    profiles.clear();
+    storagePath.clear();
+    // The collection loader already resolved and initialized Windhawk storage.
+    const auto& metadataPath = collection_metadata::storagePath;
+    const auto slash = metadataPath.find_last_of(L"\\/");
+    const auto name = UserStorageName(L"color-profiles-v1");
+    if (slash == std::wstring::npos || name.empty()) return;
+    storagePath = metadataPath.substr(0, slash + 1) + name + L".tsv";
+    HANDLE file = CreateFileW(storagePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+              size.QuadPart <= kMaxBytes && size.QuadPart % sizeof(wchar_t) == 0;
+    std::wstring data;
+    if (ok) {
+        data.resize(static_cast<size_t>(size.QuadPart) / sizeof(wchar_t));
+        DWORD read = 0;
+        ok = ReadFile(file, data.data(), static_cast<DWORD>(size.QuadPart), &read, nullptr) &&
+             read == static_cast<DWORD>(size.QuadPart);
+    }
+    CloseHandle(file);
+    if (!ok || !Decode(data, profiles)) {
+        profiles.clear();
+        Wh_Log(L"[Color] Cache invalid; profiles will be rebuilt");
+    }
+}
+
+static bool Save(const Profiles& snapshot, const std::wstring& path) {
+    if (path.empty()) return false;
+    const auto data = Encode(snapshot);
+    if (data.size() > kMaxBytes / sizeof(wchar_t)) {
+        Wh_Log(L"[Color] Cache exceeds storage limit; using in-memory profiles");
+        return false;
+    }
+    const DWORD bytes = static_cast<DWORD>(data.size() * sizeof(wchar_t));
+    const auto temporary = path + L".tmp." + std::to_wstring(GetCurrentProcessId());
+    HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"[Color] Could not create cache file");
+        return false;
+    }
+    DWORD written = 0;
+    const bool ok = WriteFile(file, data.data(), bytes, &written, nullptr) &&
+                    written == bytes && FlushFileBuffers(file);
+    CloseHandle(file);
+    if (ok && MoveFileExW(temporary.c_str(), path.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileW(temporary.c_str());
+    Wh_Log(L"[Color] Could not save cache; using in-memory profiles");
+    return false;
+}
+
+// Single serial writer owns an immutable snapshot, never the UI's map.
+struct SaveJob {
+    Profiles snapshot;
+    std::wstring path;
+};
+static HANDLE saveThread = nullptr;
+static bool dirty = false;
+static constexpr UINT kSaveIntervalMs = 5000;
+static constexpr UINT kSaveRetryMs = 30000;
+
+static DWORD WINAPI SaveThreadProc(void* parameter) {
+    std::unique_ptr<SaveJob> job(static_cast<SaveJob*>(parameter));
+    try {
+        return Save(job->snapshot, job->path) ? 0 : 1;
+    } catch (...) {
+        Wh_Log(L"[Color] Cache save failed");
+        return 1;
+    }
+}
+
+static bool ReapSave(bool wait) {
+    if (!saveThread) return true;
+    if (WaitForSingleObject(saveThread, wait ? INFINITE : 0) != WAIT_OBJECT_0)
+        return false;
+    DWORD result = 1;
+    GetExitCodeThread(saveThread, &result);
+    CloseHandle(saveThread);
+    saveThread = nullptr;
+    if (result) dirty = true;
+    return true;
+}
+
+static void SavePending(HWND host) {
+    KillTimer(host, kColorCacheSaveTimer);
+    if (!ReapSave(false)) {
+        SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+        return;
+    }
+    if (!dirty || storagePath.empty() || g_shuttingDown.load()) return;
+    try {
+        auto job = std::make_unique<SaveJob>(SaveJob{profiles, storagePath});
+        saveThread = CreateThread(nullptr, 0, SaveThreadProc, job.get(), 0, nullptr);
+        if (saveThread) {
+            job.release();
+            dirty = false;
+            SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+            return;
+        }
+    } catch (...) {
+        Wh_Log(L"[Color] Could not snapshot cache for saving");
+    }
+    SetTimer(host, kColorCacheSaveTimer, kSaveRetryMs, nullptr);
+}
+
+static void ScheduleSave(HWND host, bool changed, bool finished) {
+    const bool wasDirty = dirty;
+    dirty |= changed;
+    if (storagePath.empty()) return;
+    if (finished && dirty) {
+        SavePending(host);
+    } else if (dirty && !wasDirty && !saveThread) {
+        // Checkpoint at a bounded interval, rather than once per batch.
+        SetTimer(host, kColorCacheSaveTimer, kSaveIntervalMs, nullptr);
+    }
+}
+
+static void FinishSaving() {
+    // At shutdown there are no more UI batches. Join the serial writer
+    // and flush newer published profiles even if its timer never fired.
+    ReapSave(true);
+    if (!dirty || storagePath.empty()) return;
+    try {
+        if (Save(profiles, storagePath)) dirty = false;
+    } catch (...) {
+        Wh_Log(L"[Color] Final cache save failed");
+    }
+}
+
+static void NewScan() {
+    ++g_colorIndexGeneration;
+    g_colorIndexing = false;
+    g_colorIndexTotal = g_colorIndexCompleted = 0;
+    // Unreadable files are retried on the next source scan, not at every color
+    // change. Successful profiles remain valid by path, size and write time.
+    for (auto it = profiles.begin(); it != profiles.end();) {
+        if (!it->second.usable) it = profiles.erase(it);
+        else ++it;
+    }
+}
+} // namespace collection_color
+
+bool IsFavoriteImage(size_t image) {
+    return image < g_images.size() && collection_metadata::IsFavorite(g_images[image]);
+}
+
+bool FavoriteBadgeFrameMatches(int width, int height) {
+    return g_favoriteBadgeCanvas == g_carouselView &&
+        g_favoriteBadgeGeneration == g_folderGeneration.load() &&
+        g_favoriteBadgeView == g_pickerView &&
+        (!UsesCarouselCanvas() || g_favoriteBadgeCarouselStyle == g_carouselStyle) &&
+        g_favoriteBadgeCanvasSize.cx == width && g_favoriteBadgeCanvasSize.cy == height;
+}
+
+int FavoriteBadgeImageAt(POINT canvasPoint, int ownerImage = -1) {
+    if (!g_carouselView || !IsWindowVisible(g_carouselView) ||
+        g_quickEditActive || g_terminalSourcesActive || g_projectionClosing ||
+        (g_pickerDismissStarted || g_pickerCanvasOpacity < 0.05f)) return -1;
+    RECT rect{};
+    if (!GetClientRect(g_carouselView, &rect) || !PtInRect(&rect, canvasPoint) ||
+        !FavoriteBadgeFrameMatches(rect.right, rect.bottom)) return -1;
+    // Later entries were painted above earlier ones.
+    for (auto it = g_favoriteBadgeHits.rbegin(); it != g_favoriteBadgeHits.rend(); ++it) {
+        if (ownerImage >= 0 && it->image != static_cast<size_t>(ownerImage)) continue;
+        const float dx = canvasPoint.x - it->center.x;
+        const float dy = canvasPoint.y - it->center.y;
+        if (dx * dx + dy * dy <= it->radius * it->radius &&
+            IsFavoriteImage(it->image) &&
+            std::find(g_visibleImageIndices.begin(), g_visibleImageIndices.end(), it->image) !=
+                g_visibleImageIndices.end()) return static_cast<int>(it->image);
+    }
+    return -1;
+}
+
+int GalleryFavoriteBadgeImageAt(POINT pickerPoint, int ownerImage) {
+    if (ownerImage < 0 || !g_carouselView) return -1;
+    MapWindowPoints(g_pickerWindow, g_carouselView, &pickerPoint, 1);
+    return FavoriteBadgeImageAt(pickerPoint, ownerImage);
+}
+bool IsSelectedFavorite() {
+    return g_selectedImage >= 0 && IsFavoriteImage(static_cast<size_t>(g_selectedImage));
 }
 
 std::wstring ReadWindhawkStringSetting(PCWSTR name) {
@@ -2079,6 +3208,7 @@ unsigned ColorToThemeHex(COLORREF color) {
 
 COLORREF MixThemeColors(COLORREF first, COLORREF second,
                         unsigned secondPercent) {
+    secondPercent = std::min(secondPercent, 100u);
     const unsigned firstPercent = 100 - secondPercent;
     return RGB((GetRValue(first) * firstPercent +
                 GetRValue(second) * secondPercent + 50) / 100,
@@ -2122,6 +3252,10 @@ double PickerCompositedContrast(COLORREF candidate, COLORREF background,
 COLORREF ContrastAwarePickerColor(COLORREF preferred, COLORREF background,
                                   unsigned backgroundOpacity, unsigned textOpacity,
                                   unsigned tintOpacity, double minimumContrast) {
+    // All opacity/tint arguments use percentages, never byte alpha.
+    backgroundOpacity = std::min(backgroundOpacity, 100u);
+    textOpacity = std::min(textOpacity, 100u);
+    tintOpacity = std::min(tintOpacity, 100u);
     // Small bounded memoization: avoid repeated luminance calculations on
     // every card during navigation and hover animations.
     struct Entry {
@@ -2442,6 +3576,14 @@ void LoadHotkeySetting() {
     g_openSettingsHotkey = ReadHotkeySetting(
         L"Hotkeys.OpenSettings", L"ctrl+alt+s", L"Open settings");
     g_pickerHelpHotkey = ReadHotkeySetting(L"Hotkeys.Help", L"f1", L"Picker help");
+    g_toggleFavoriteHotkey = ReadHotkeySetting(
+        L"Hotkeys.ToggleFavorite", L"f9", L"Add / remove favorite wallpaper");
+    g_toggleFavoritesOnlyHotkey = ReadHotkeySetting(
+        L"Hotkeys.ToggleFavoritesOnly", L"f7", L"Toggle Favorites only");
+    g_toggleRecentlyAddedHotkey = ReadHotkeySetting(
+        L"Hotkeys.ToggleRecentlyAdded", L"f6", L"Toggle Recently added");
+    g_toggleControlPanelHotkey = ReadHotkeySetting(
+        L"Hotkeys.ToggleControlPanel", L"f8", L"Toggle picker controls");
     g_pickerQuickEditHotkey = ReadHotkeySetting(
         L"Hotkeys.QuickEdit",
         L"ctrl+shift+e", L"Quick Edit");
@@ -2573,6 +3715,7 @@ void SelectPickerView(PickerView view, bool rememberCurrentSubview) {
 void SetMosaicLayout(MosaicLayout layout, bool rememberCurrentSubview);
 
 void ApplyPickerLayout(const PickerLayoutDescriptor& layout, bool rememberCurrentSubview) {
+    DismissPickerTooltip();
     switch (layout.view) {
         case PickerView::Panel:
             SetPanelLayout(static_cast<PanelLayout>(layout.rendererValue));
@@ -2628,7 +3771,7 @@ ULONGLONG PickerSubviewEntranceDuration() {
         return IsStripStyle(g_carouselStyle)
             ? kStripCardEntranceDuration + kStripCardEntranceMaxDelay : 420;
     }
-    if (IsMosaicPicker()) return 520;
+    if (UsesMosaicGeometry()) return 520;
     if (IsFullscreenHoneycomb()) return 600;
     if (UsesFullscreenCanvas()) {
         const size_t columns = (size_t)std::max(1, g_fullscreenGridColumns);
@@ -2698,7 +3841,7 @@ void StartPickerSwitch(bool animateControls = false) {
     }
 }
 
-bool HandlePickerUiHotkey(UINT key) {
+bool HandlePickerUiHotkey(UINT key, LPARAM keyFlags) {
     if (!g_pickerWindow || !IsWindowVisible(g_pickerWindow) ||
         GetForegroundWindow() != g_pickerWindow) {
         return false;
@@ -2714,6 +3857,27 @@ bool HandlePickerUiHotkey(UINT key) {
         if (!g_pageLabel || !IsWindowVisible(g_pageLabel) || !GetWindowRect(g_pageLabel, &anchor))
             GetWindowRect(g_pickerWindow, &anchor);
         ShowPanelShortcuts(g_pickerWindow, POINT{anchor.right, anchor.bottom}, true);
+        return true;
+    }
+    if (!g_quickEditActive && !g_terminalSourcesActive && !g_projectionClosing) {
+        if (HotkeyMatches(g_toggleFavoriteHotkey, key)) {
+            if (!(keyFlags & (1L << 30))) ToggleFavoriteImage(g_selectedImage);
+            return true;
+        }
+        if (HotkeyMatches(g_toggleFavoritesOnlyHotkey, key)) {
+            if (!(keyFlags & (1L << 30))) ToggleFavoritesOnly();
+            return true;
+        }
+        if (HotkeyMatches(g_toggleRecentlyAddedHotkey, key)) {
+            if (!(keyFlags & (1L << 30))) ToggleRecentlyAdded();
+            return true;
+        }
+    }
+    if (!g_quickEditActive && !UsesProjectionCanvas() &&
+        HotkeyMatches(g_toggleControlPanelHotkey, key)) {
+        if (keyFlags & (1L << 30)) return true;
+
+        TogglePickerControlVisibility();
         return true;
     }
     // Keep Ctrl+E as a compatibility shortcut while allowing the configured
@@ -2815,6 +3979,7 @@ void PersistRememberedPickerPosition(PCWSTR storage, const std::wstring& positio
 }
 
 void LoadSettings() {
+    StopControlVisibilityMotion(true);
     g_showNavigationHelpers = ReadConfiguredIntSetting(L"Appearance.ShowNavigationHelpers") != 0;
     const auto pickerInterface = ReadConfiguredStringSetting(L"General.Interface");
     const auto* configuredFullscreen = ConfiguredFullscreenLayout(pickerInterface,
@@ -2824,6 +3989,7 @@ void LoadSettings() {
         PickerCategory(configuredView) == PickerView::Fullscreen ? configuredFullscreen->view : configuredView);
     const bool strip = requested == PickerView::Strip;
     const bool projection = PickerViewInfo(requested).renderer == PickerRenderer::Projection;
+    if (UsesProjectionCanvas() && requested != g_pickerView) StopPickerVideoPreview();
     if (UsesProjectionCanvas() && !projection) {
         ResetProjectionFade();
         ResetProjectionStrip();
@@ -2889,13 +4055,15 @@ void LoadSettings() {
         // the fullscreen control-layout or floating-panel settings.
         g_floatingControlPanel = false;
     }
-    g_floatingPanelStyle = ReadConfiguredStringSetting(L"Appearance.ControlStyle");
-    if (g_floatingPanelStyle != L"full" &&
-        g_floatingPanelStyle != L"search-only" &&
-        g_floatingPanelStyle != L"search-layout" &&
-        g_floatingPanelStyle != L"none") {
-        g_floatingPanelStyle = L"full";
+    g_configuredControlStyle = ReadConfiguredStringSetting(L"Appearance.ControlStyle");
+    if (g_configuredControlStyle != L"full" &&
+        g_configuredControlStyle != L"search-only" &&
+        g_configuredControlStyle != L"search-layout" &&
+        g_configuredControlStyle != L"none") {
+        g_configuredControlStyle = L"full";
     }
+    if (UsesProjectionCanvas()) g_temporarySearchControls = false;
+    UpdateEffectiveControlStyle();
     g_configuredTheme = ReadConfiguredStringSetting(L"Appearance.Theme");
     if (g_configuredTheme.empty()) {
         g_configuredTheme = L"system";
@@ -3125,6 +4293,8 @@ void LoadSettings() {
         : g_trayWallpaperFitOverride;
     g_wallpaperFit = (WallpaperFit)wallpaperFitValue;
 
+    g_liveWallpaperMaxFps = ParseLiveFrameRate(readWallpaperSetting(L"LiveFrameRate"));
+
     g_slideshowEnabled = g_trayBackgroundModeOverride < 0
         ? readWallpaperSetting(L"BackgroundMode") == L"slideshow"
         : g_trayBackgroundModeOverride != 0;
@@ -3148,7 +4318,54 @@ void LoadSettings() {
 
 // Folder indexing and navigation
 
+bool IsVideoFile(PCWSTR filename) {
+    return filename && _wcsicmp(PathFindExtensionW(filename), L".mp4") == 0;
+}
+
+// Load the optional Windows multimedia components at runtime. A system
+// without Media Foundation can still use every ordinary static wallpaper.
+namespace media_runtime {
+static HMODULE plat = nullptr, readwrite = nullptr;
+static decltype(&MFStartup) startup = nullptr;
+static decltype(&MFShutdown) shutdown = nullptr;
+static decltype(&MFCreateAttributes) createAttributes = nullptr;
+static decltype(&MFCreateMediaType) createMediaType = nullptr;
+static decltype(&MFCreateDXGIDeviceManager) createDxgiManager = nullptr;
+static decltype(&MFCreateSourceReaderFromURL) createReader = nullptr;
+static bool ready = false; // initialized before workers start, shut down after joining
+static void Stop() {
+    if (ready && shutdown) shutdown();
+    ready = false;
+    startup = nullptr; shutdown = nullptr; createAttributes = nullptr;
+    createMediaType = nullptr; createReader = nullptr; createDxgiManager = nullptr;
+    if (readwrite) FreeLibrary(readwrite);
+    if (plat) FreeLibrary(plat);
+    readwrite = plat = nullptr;
+}
+static void Start() {
+    plat = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    readwrite = LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (plat && readwrite) {
+        startup = reinterpret_cast<decltype(startup)>(GetProcAddress(plat, "MFStartup"));
+        shutdown = reinterpret_cast<decltype(shutdown)>(GetProcAddress(plat, "MFShutdown"));
+        createAttributes = reinterpret_cast<decltype(createAttributes)>(GetProcAddress(plat, "MFCreateAttributes"));
+        createMediaType = reinterpret_cast<decltype(createMediaType)>(GetProcAddress(plat, "MFCreateMediaType"));
+        createDxgiManager = reinterpret_cast<decltype(createDxgiManager)>(GetProcAddress(plat, "MFCreateDXGIDeviceManager"));
+        createReader = reinterpret_cast<decltype(createReader)>(GetProcAddress(readwrite, "MFCreateSourceReaderFromURL"));
+        ready = startup && shutdown && createAttributes && createMediaType && createReader &&
+            SUCCEEDED(startup(MF_VERSION, MFSTARTUP_FULL));
+    }
+    if (!ready) {
+        Wh_Log(L"[Live] Media Foundation unavailable; static wallpapers remain enabled");
+        Stop();
+    }
+}
+} // namespace media_runtime
+
 bool IsImageFile(PCWSTR filename) {
+    // All existing collection, watcher, metadata and filter paths continue to
+    // use image indices; an MP4 simply supplies a representative still.
+    if (IsVideoFile(filename)) return media_runtime::ready;
     static constexpr PCWSTR extensions[] = {
         L".jpg", L".jpeg", L".jfif", L".png", L".bmp", L".webp"};
     PCWSTR extension = PathFindExtension(filename);
@@ -3206,14 +4423,7 @@ void WaitForBackgroundThreads() {
     g_backgroundThreads.clear();
 }
 
-void FreeThumbnailPageResult(ThumbnailPageResult* result) {
-    for (HBITMAP bitmap : result->bitmaps) {
-        if (bitmap) {
-            DeleteObject(bitmap);
-        }
-    }
-    delete result;
-}
+void FreeThumbnailPageResult(ThumbnailPageResult* result) { delete result; }
 
 bool MatchesWallpaperFilenameRule(std::wstring_view filename, std::wstring_view rule) {
     const bool allowPrefix = !rule.empty() && rule.front() == L'%';
@@ -3233,10 +4443,108 @@ bool MatchesWallpaperFilenameRule(std::wstring_view filename, std::wstring_view 
     return false;
 }
 
+// Source enumeration stays on the scan worker. UNC and mapped drives use
+// the compatibility call rather than assuming SMB supports the local fast path.
+static bool IsNetworkScanRoot(const std::wstring& path) {
+    if (PathIsUNCW(path.c_str())) return true;
+    if (path.size() < 3 || path[1] != L':' ||
+        (path[2] != L'\\' && path[2] != L'/')) return false;
+    wchar_t drive[] = L"X:\\";
+    drive[0] = path[0];
+    return GetDriveTypeW(drive) == DRIVE_REMOTE;
+}
+
+static bool RetryDirectoryEnumeration(DWORD error) {
+    return error == ERROR_INVALID_PARAMETER || error == ERROR_NOT_SUPPORTED ||
+           error == ERROR_INVALID_FUNCTION;
+}
+
+static HANDLE OpenScanDirectory(const std::wstring& pattern, bool network,
+                                WIN32_FIND_DATAW& data, size_t& fallbacks) {
+    if (network) return FindFirstFileW(pattern.c_str(), &data);
+    HANDLE find = FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &data,
+        FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE && RetryDirectoryEnumeration(GetLastError())) {
+        ++fallbacks;
+        find = FindFirstFileW(pattern.c_str(), &data);
+    }
+    return find;
+}
+
+// An SMB provider can report a reparse attribute for a directory which is
+// traversable. Never follow explicit name-surrogate links; for other flagged
+// remote directories, require an identity and compare against every ancestor.
+// Identities exist only during this scan, not in persistent collection data.
+struct ScanDirectoryIdentity {
+    DWORD volume;
+    UINT64 file;
+    bool operator==(const ScanDirectoryIdentity&) const = default;
+};
+
+static std::optional<ScanDirectoryIdentity> ReadScanDirectoryIdentity(const std::wstring& path) {
+    HANDLE directory = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (directory == INVALID_HANDLE_VALUE) return {};
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool success = GetFileInformationByHandle(directory, &info) != FALSE;
+    CloseHandle(directory);
+    if (!success || !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return {};
+    const UINT64 file = (static_cast<UINT64>(info.nFileIndexHigh) << 32) | info.nFileIndexLow;
+    if (!file) return {}; // Provider did not return a useful directory ID.
+    return ScanDirectoryIdentity{info.dwVolumeSerialNumber, file};
+}
+
+struct ScanDirectoryNode {
+    std::wstring path;
+    std::shared_ptr<ScanDirectoryNode> parent;
+    bool network = false;
+    bool reparse = false;
+    size_t depth = 0;
+    bool identityRead = false;
+    std::optional<ScanDirectoryIdentity> identity;
+
+    const std::optional<ScanDirectoryIdentity>& Identity() {
+        if (!identityRead) {
+            identity = ReadScanDirectoryIdentity(path);
+            identityRead = true;
+        }
+        return identity;
+    }
+};
+
+enum class ScanDirectoryGuard { Allow, Link, IdentityUnavailable, Cycle, Depth };
+static constexpr size_t kMaxNetworkScanDepth = 128;
+// Bit 29 indicates that the tag represents another named entity. Keep the
+// existing rule against following symbolic links and mount-point junctions.
+static bool IsNameSurrogateTag(DWORD tag) {
+    return (tag & 0x20000000u) != 0;
+}
+
+static ScanDirectoryGuard ChildScanDirectoryGuard(bool network, DWORD attributes,
+                                                   DWORD tag, size_t depth) {
+    if (network && depth > kMaxNetworkScanDepth) return ScanDirectoryGuard::Depth;
+    if (!(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return ScanDirectoryGuard::Allow;
+    if (!network || IsNameSurrogateTag(tag)) return ScanDirectoryGuard::Link;
+    return ScanDirectoryGuard::Allow;
+}
+
+static ScanDirectoryGuard CheckRemoteReparseDirectory(ScanDirectoryNode& directory) {
+    if (!directory.reparse) return ScanDirectoryGuard::Allow;
+    const auto& identity = directory.Identity();
+    if (!identity) return ScanDirectoryGuard::IdentityUnavailable;
+    for (auto ancestor = directory.parent; ancestor; ancestor = ancestor->parent) {
+        const auto& previous = ancestor->Identity();
+        if (!previous) return ScanDirectoryGuard::IdentityUnavailable;
+        if (*previous == *identity) return ScanDirectoryGuard::Cycle;
+    }
+    return ScanDirectoryGuard::Allow;
+}
+
 DWORD WINAPI ImageListThreadProc(void* parameter) {
     std::unique_ptr<ImageScanJob> job((ImageScanJob*)parameter);
     std::unique_ptr<ImageScanResult> result(new ImageScanResult{
-        job->generation, false, {}});
+        job->generation, false, {}, job->keepPickerState, {}});
 
     const auto excludedFolder = [&](const std::wstring& folder) {
         for (const auto& excluded : job->rules.excludedFolders) {
@@ -3252,7 +4560,19 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
         return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
     };
     std::set<std::wstring, decltype(less)> visited(less);
-    std::vector<std::wstring> pendingFolders = std::move(job->roots);
+    std::vector<std::shared_ptr<ScanDirectoryNode>> pendingFolders;
+    size_t networkRoots = 0, directories = 0, fallbacks = 0, errors = 0;
+    size_t remoteReparse = 0, skippedLinks = 0, skippedIdentity = 0, skippedCycles = 0, skippedDepth = 0;
+    DWORD firstError = ERROR_SUCCESS;
+    for (auto& root : job->roots) {
+        if (root.empty()) continue;
+        const bool remote = IsNetworkScanRoot(root);
+        if (remote) ++networkRoots;
+        auto node = std::make_shared<ScanDirectoryNode>();
+        node->path = std::move(root);
+        node->network = remote;
+        pendingFolders.push_back(std::move(node));
+    }
     bool readable = false;
     bool excludedSource = false;
     const auto cancelled = [&] {
@@ -3260,27 +4580,39 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
     };
     while (!pendingFolders.empty()) {
         if (cancelled()) return 0;
-        auto folder = std::move(pendingFolders.back());
+        auto node = std::move(pendingFolders.back());
         pendingFolders.pop_back();
+        const auto& folder = node->path;
         if (excludedFolder(folder)) {
             excludedSource = true;
             continue;
         }
-        if (!visited.insert(folder).second) continue;
+        if (visited.contains(folder)) continue;
+        if (node->reparse) {
+            const auto guard = CheckRemoteReparseDirectory(*node);
+            if (guard == ScanDirectoryGuard::IdentityUnavailable) { ++skippedIdentity; continue; }
+            if (guard == ScanDirectoryGuard::Cycle) { ++skippedCycles; continue; }
+            ++remoteReparse;
+        }
+        visited.insert(folder);
         std::wstring prefix = folder;
         if (prefix.back() != L'\\') prefix += L'\\';
         WIN32_FIND_DATAW data{};
-        HANDLE find = FindFirstFileExW((prefix + L"*").c_str(), FindExInfoBasic, &data,
-            FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        HANDLE find = OpenScanDirectory(prefix + L"*", node->network, data, fallbacks);
         if (find == INVALID_HANDLE_VALUE) {
-            if (GetLastError() == ERROR_FILE_NOT_FOUND) {
+            const DWORD error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND) {
                 const DWORD attributes = GetFileAttributesW(folder.c_str());
                 readable |= attributes != INVALID_FILE_ATTRIBUTES &&
                             (attributes & FILE_ATTRIBUTE_DIRECTORY);
+            } else {
+                if (!errors) firstError = error;
+                ++errors;
             }
             continue;
         }
         readable = true;
+        ++directories;
         do {
             if (cancelled()) {
                 FindClose(find);
@@ -3289,17 +4621,40 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
             const std::wstring filename = data.cFileName;
             if (filename == L"." || filename == L"..") continue;
             if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                if (!(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
-                    pendingFolders.push_back(prefix + filename);
-                }
+                const auto guard = ChildScanDirectoryGuard(node->network, data.dwFileAttributes,
+                                                           data.dwReserved0, node->depth + 1);
+                if (guard == ScanDirectoryGuard::Link) { ++skippedLinks; continue; }
+                if (guard == ScanDirectoryGuard::Depth) { ++skippedDepth; continue; }
+                auto child = std::make_shared<ScanDirectoryNode>();
+                child->path = prefix + filename;
+                child->network = node->network;
+                child->reparse = (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                child->depth = node->depth + 1;
+                // Local reparse directories are still excluded. Only network
+                // traversal needs the ancestry chain for identity checking.
+                if (node->network) child->parent = node;
+                pendingFolders.push_back(std::move(child));
             } else if (IsImageFile(filename.c_str()) &&
                        std::none_of(job->rules.excludedFilenames.begin(),
                                     job->rules.excludedFilenames.end(),
                                     [&](const auto& excluded) { return MatchesWallpaperFilenameRule(filename, excluded); })) {
-                result->images.push_back(prefix + filename);
+                auto path = prefix + filename;
+                result->colorStamps.insert_or_assign(path,
+                    MakeColorFileStamp(data.ftLastWriteTime, data.nFileSizeHigh, data.nFileSizeLow));
+                result->images.push_back(std::move(path));
             }
         } while (FindNextFileW(find, &data));
+        const DWORD endError = GetLastError();
         FindClose(find);
+        if (endError != ERROR_NO_MORE_FILES) {
+            if (!errors) firstError = endError;
+            ++errors;
+        }
+    }
+    if (!cancelled() && (networkRoots || fallbacks || errors)) {
+        Wh_Log(L"[Sources scan] network=%zu dirs=%zu images=%zu fallback=%zu errors=%zu first-error=%lu remote-reparse=%zu skipped-links=%zu skipped-id=%zu skipped-cycles=%zu skipped-depth=%zu",
+            networkRoots, directories, result->images.size(), fallbacks, errors, firstError,
+            remoteReparse, skippedLinks, skippedIdentity, skippedCycles, skippedDepth);
     }
     result->folderUnavailable = !readable && !excludedSource;
     std::sort(result->images.begin(), result->images.end(), ImagePathLess);
@@ -3316,9 +4671,9 @@ DWORD WINAPI ImageListThreadProc(void* parameter) {
     }
     return 0;
 }
-HBITMAP CreateThumbnailBitmap(
+PickerPixelsPtr CreateThumbnailBitmap(
     IWICImagingFactory* factory, PCWSTR path,
-    CachedThumbnailPage::ImageMetadata* metadata, bool preserveAspect);
+    CachedThumbnailPage::ImageMetadata* metadata);
 
 DWORD WINAPI ThumbnailPageThreadProc(void* parameter) {
     std::unique_ptr<ThumbnailPageJob> job((ThumbnailPageJob*)parameter);
@@ -3330,41 +4685,161 @@ DWORD WINAPI ThumbnailPageThreadProc(void* parameter) {
                          IID_PPV_ARGS(factory.put()));
     }
 
-    std::vector<HBITMAP> bitmaps(job->paths.size(), nullptr);
-    std::vector<CachedThumbnailPage::ImageMetadata> metadata(
-        job->paths.size());
-    for (size_t slot = 0; factory && slot < job->paths.size(); ++slot) {
-        if (g_shuttingDown.load() ||
-            job->generation != g_folderGeneration.load()) {
-            break;
+    const auto started = GetTickCount64();
+    auto lastPost = started;
+    const auto n = job->paths.size();
+    auto send = [&](bool final, bool cancelled, std::unique_ptr<ThumbnailPageResult>& batch) {
+        batch->final = final;
+        batch->cancelled = cancelled;
+        batch->elapsed = GetTickCount64() - started;
+        if (PostBackgroundMessage(job->notifyWindow, kThumbnailPageReady, 0,
+                                  reinterpret_cast<LPARAM>(batch.get()))) batch.release();
+    };
+    auto makeBatch = [&]() {
+        auto batch = std::make_unique<ThumbnailPageResult>();
+        batch->generation = job->generation;
+        batch->page = job->page;
+        batch->bitmaps.resize(n);
+        batch->metadata.resize(n);
+        return batch;
+    };
+    auto batch = makeBatch();
+    if (!factory) {
+        for (const auto& path : job->paths) if (!path.empty()) ++batch->failed;
+    }
+    unsigned ready = 0;
+    const auto cancelled = [&]() {
+        return g_shuttingDown.load() || job->cancel->load() ||
+               job->generation != g_folderGeneration.load();
+    };
+    for (size_t i = 0; factory && i < n && !cancelled(); ++i) {
+        const size_t slot = (job->firstSlot + i) % n;
+        if (job->paths[slot].empty()) continue;
+        try {
+            batch->bitmaps[slot] = CreateThumbnailBitmap(factory.get(),
+                job->paths[slot].c_str(), &batch->metadata[slot]);
+        } catch (...) { batch->bitmaps[slot].reset(); }
+        if (batch->bitmaps[slot]) ++ready;
+        else ++batch->failed;
+        const auto now = GetTickCount64();
+        if (i + 1 < n && ready && (ready >= 4 || now - lastPost >= 55 || slot == job->firstSlot)) {
+            send(false, false, batch);
+            batch = makeBatch();
+            ready = 0;
+            lastPost = now;
         }
-        if (job->paths[slot].empty()) {
-            continue;
-        }
-        WIN32_FILE_ATTRIBUTE_DATA fileData{};
-        if (GetFileAttributesExW(job->paths[slot].c_str(),
-                                 GetFileExInfoStandard, &fileData)) {
-            metadata[slot].fileSize =
-                ((ULONGLONG)fileData.nFileSizeHigh << 32) |
-                fileData.nFileSizeLow;
-        }
-        bitmaps[slot] = CreateThumbnailBitmap(factory.get(),
-                                               job->paths[slot].c_str(),
-                                               &metadata[slot], job->preserveAspect);
     }
     factory = nullptr;
-    if (SUCCEEDED(com)) {
-        CoUninitialize();
-    }
-
-    ThumbnailPageResult* result = new ThumbnailPageResult{
-        job->generation, job->page, std::move(bitmaps), std::move(metadata)};
-    if (!PostBackgroundMessage(job->notifyWindow, kThumbnailPageReady, 0,
-                               (LPARAM)result)) {
-        FreeThumbnailPageResult(result);
-    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    send(true, cancelled(), batch);
     return 0;
 }
+struct ColorIndexTask { std::wstring path; ColorFileStamp stamp; };
+struct ColorIndexJob {
+    HWND window;
+    std::uint64_t generation;
+    std::vector<ColorIndexTask> tasks;
+};
+struct ColorIndexResult {
+    std::uint64_t generation;
+    collection_color::Profiles profiles;
+    bool finished = false;
+};
+
+winrt::com_ptr<IWICBitmapSource> ReadOrientedFrame(IWICImagingFactory* factory, PCWSTR path);
+
+bool ReadCurrentColorStamp(const std::wstring& path, ColorFileStamp& stamp) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ||
+        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    stamp = MakeColorFileStamp(data.ftLastWriteTime, data.nFileSizeHigh, data.nFileSizeLow);
+    return true;
+}
+
+collection_color::Profile AnalyzeWallpaperColor(IWICImagingFactory* factory,
+                                                  const ColorIndexTask& task) {
+    collection_color::Profile profile;
+    profile.stamp = task.stamp;
+    ColorFileStamp before{}, after{};
+    if (!factory || !ReadCurrentColorStamp(task.path, before) || !(before == task.stamp))
+        return profile;
+    auto frame = ReadOrientedFrame(factory, task.path.c_str());
+    if (!frame) return profile;
+    constexpr UINT edge = 48;
+    winrt::com_ptr<IWICBitmapScaler> scaler;
+    winrt::com_ptr<IWICFormatConverter> converter;
+    if (FAILED(factory->CreateBitmapScaler(scaler.put())) ||
+        FAILED(scaler->Initialize(frame.get(), edge, edge, WICBitmapInterpolationModeFant)) ||
+        FAILED(factory->CreateFormatConverter(converter.put())) ||
+        FAILED(converter->Initialize(scaler.get(), GUID_WICPixelFormat32bppBGRA,
+            WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeMedianCut))) return profile;
+    std::array<BYTE, edge * edge * 4> pixels{};
+    if (FAILED(converter->CopyPixels(nullptr, edge * 4, static_cast<UINT>(pixels.size()), pixels.data())) ||
+        !ReadCurrentColorStamp(task.path, after) || !(after == task.stamp)) return profile;
+    collection_color::Accumulator accumulator;
+    for (size_t i = 0; i < pixels.size(); i += 4)
+        accumulator.Add(pixels[i + 2], pixels[i + 1], pixels[i], pixels[i + 3]);
+    profile.coverage = accumulator.Finish();
+    profile.usable = accumulator.total > 0.0;
+    return profile;
+}
+
+DWORD WINAPI ColorIndexThreadProc(void* parameter) {
+    std::unique_ptr<ColorIndexJob> job(static_cast<ColorIndexJob*>(parameter));
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    winrt::com_ptr<IWICImagingFactory> factory;
+    if (SUCCEEDED(com)) CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.put()));
+    auto batch = std::make_unique<ColorIndexResult>();
+    batch->generation = job->generation;
+    auto cancelled = [&] {
+        return g_shuttingDown.load() || job->generation != g_colorIndexGeneration.load();
+    };
+    auto publish = [&](bool finished) {
+        batch->finished = finished;
+        if (PostBackgroundMessage(job->window, kColorProfilesReady, 0,
+                                  reinterpret_cast<LPARAM>(batch.get()))) batch.release();
+        batch = std::make_unique<ColorIndexResult>();
+        batch->generation = job->generation;
+    };
+    if (!factory) Wh_Log(L"[Color] Could not initialize WIC for thumbnail analysis");
+    if (factory) {
+        for (const auto& task : job->tasks) {
+            if (cancelled()) break;
+            auto profile = AnalyzeWallpaperColor(factory.get(), task);
+            batch->profiles.emplace(task.path, std::move(profile));
+            if (batch->profiles.size() >= 24 && !cancelled()) publish(false);
+        }
+    }
+    factory = nullptr;
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!cancelled()) publish(true);
+    return 0;
+}
+
+void StartColorIndex() {
+    if (g_colorFilter < 0 || g_colorIndexing || g_images.empty() ||
+        !g_hostWindow || g_shuttingDown.load()) return;
+    auto job = std::make_unique<ColorIndexJob>();
+    job->window = g_hostWindow;
+    job->generation = ++g_colorIndexGeneration;
+    for (const auto& path : g_images) {
+        const auto stamp = g_colorFileStamps.find(path);
+        if (stamp != g_colorFileStamps.end() && !collection_color::Find(path, stamp->second))
+            job->tasks.push_back({path, stamp->second});
+    }
+    if (job->tasks.empty()) return;
+    g_colorIndexTotal = job->tasks.size();
+    g_colorIndexCompleted = 0;
+    g_colorIndexStatus = L"Analyzing colors (0/" + std::to_wstring(g_colorIndexTotal) + L")…";
+    Wh_Log(L"[Color] Indexing %zu missing or changed wallpaper profiles", job->tasks.size());
+    if (StartBackgroundThread(ColorIndexThreadProc, job.get())) {
+        job.release();
+        g_colorIndexing = true;
+    } else Wh_Log(L"[Color] Could not start color indexing worker");
+}
+
 void PersistFolder() {
     const std::wstring key = UserStorageName(L"wallpaperFolder");
     if (!key.empty()) {
@@ -3372,17 +4847,33 @@ void PersistFolder() {
     }
 }
 
-void PersistSelectedImage(int image) {
+// This storage entry remembers the wallpaper independently of the card the
+// user is currently browsing. A late playback/transition acknowledgement
+// must never move the picker selection, page, or animation target.
+void PersistWallpaperPath(int image) {
     if (image < 0 || image >= (int)g_images.size()) {
         return;
     }
-    g_selectedImage = image;
-    EnsureHoneycombFocusAnimation();
     g_lastSelectedPath = g_images[(size_t)image];
     const std::wstring key = UserStorageName(L"lastSelectedWallpaper");
     if (!key.empty()) {
         Wh_SetStringValue(key.c_str(), g_lastSelectedPath.c_str());
     }
+}
+
+// For synchronous user requests only. Asynchronous handoffs use the
+// storage-only helper above, leaving all browsing state under user control.
+void SelectAndPersistWallpaperImage(int image) {
+    if (image < 0 || image >= (int)g_images.size()) {
+        return;
+    }
+    if (!HasCollectionFilter() ||
+        std::find(g_visibleImageIndices.begin(), g_visibleImageIndices.end(),
+                  static_cast<size_t>(image)) != g_visibleImageIndices.end()) {
+        g_selectedImage = image;
+        EnsureHoneycombFocusAnimation();
+    }
+    PersistWallpaperPath(image);
 }
 
 std::wstring FolderDisplayName(std::wstring path) {
@@ -3536,7 +5027,12 @@ int FirstImageInFolder(const std::wstring& folderPath) {
 
 void NavigateToFolder(const std::wstring& folderPath) {
     if (folderPath.empty()) return;
-    if (!g_searchQuery.empty() || !g_pendingSearchQuery.empty()) SetSearchExpanded(false);
+    // Folder navigation intentionally leaves the filtered collection so the
+    // requested folder's first wallpaper can be reached.
+    if (HasCollectionFilter() || !g_pendingSearchQuery.empty()) {
+        ClearPickerFilters();
+        SetSearchExpanded(false);
+    }
     const int image = FirstImageInFolder(folderPath);
     if (image < 0) {
         return;
@@ -3668,6 +5164,19 @@ WCHAR BreadcrumbMenuItemGlyph(UINT itemId) {
     for (const auto& view : kPickerViews) if (view.command == itemId) return view.glyph;
     if (itemId == kMiniFolderBack) return 0xE72B;
     if (itemId == kMiniFolderBrowse) return 0xF89A;
+    if (itemId == kPickerFavoritesOnly || itemId == kPickerToggleFavorite) return 0xE734;
+    if (itemId == kPickerShowInExplorer) return 0xED25; // OpenFolderHorizontal
+    if (itemId == kPickerGoToCurrent) return 0xE7F4; // Monitor
+    if (itemId == kPanelShortcuts) return 0xE897; // Help
+    if (itemId == kPickerRecentlyAdded) return 0xE823;
+    if (itemId == kPickerClearFilters) return 0xE711;
+    if (itemId == kPickerColorMenu) return 0xE790;
+    if (itemId == kPickerAnyColor) return 0xE711;
+    if (itemId == kPickerSortAutomatic || itemId == kPickerSortName) return 0xE8CB;
+    if (itemId == kPickerSortDate) return 0xE787;
+    if (itemId == kPickerTypeMenu || itemId == kPickerTypeStatic) return 0xE91B;
+    if (itemId == kPickerTypeAll) return 0xE8B9;
+    if (itemId == kPickerTypeLive) return 0xE714;
     if ((itemId >= kTrayMosaicSizeFirst && itemId < kTrayMosaicSizeFirst + 3) ||
         (itemId >= kTrayGalleryDensityFirst &&
          itemId < kTrayGalleryDensityFirst + std::size(kGalleryDensities)) ||
@@ -3807,6 +5316,8 @@ struct PickerD2DTextCommand {
     bool keycap = false;
     bool activeKeycap = false;
     bool centerInk = false;
+    bool hoveredKeycap = false;
+    bool smallText = false;
 };
 bool DrawPickerD2DTextBatch(HDC dc, const RECT& bounds,
                             const std::vector<PickerD2DTextCommand>& commands);
@@ -3845,7 +5356,9 @@ bool DrawBreadcrumbMenuItem(const DRAWITEMSTRUCT* item) {
         return false;
     }
 
-    const bool highlighted =
+    const bool disabledClear = item->itemID == kPickerClearFilters &&
+        (item->itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
+    const bool highlighted = !disabledClear &&
         (item->itemState & (ODS_SELECTED | ODS_HOTLIGHT)) != 0;
     if (item->itemID == kTrayLayoutMenu ||
         item->itemID == kTrayPickerViewMenu ||
@@ -3877,7 +5390,9 @@ bool DrawBreadcrumbMenuItem(const DRAWITEMSTRUCT* item) {
                                     neutral ? PickerInteractiveSurfaceColor(true) : g_surface, 255, 0, 0, 0.0f);
     }
 
-    const bool hasSubmenu = item->itemID == kTrayLayoutMenu ||
+    const bool hasSubmenu = item->itemID == kPickerColorMenu ||
+        item->itemID == kPickerTypeMenu ||
+        item->itemID == kTrayLayoutMenu ||
         item->itemID == kTrayPickerViewMenu ||
                             item->itemID == kTrayTransitionMenu ||
                             item->itemID == kTrayWallpaperTargetMenu ||
@@ -3896,15 +5411,24 @@ bool DrawBreadcrumbMenuItem(const DRAWITEMSTRUCT* item) {
         selectedMiniFolder ? static_cast<WCHAR>(0xE838)
                            : BreadcrumbMenuItemGlyph(item->itemID),
         L'\0'};
-    if (item->itemID == kTraySlideshowShuffle) {
+    if (item->itemID >= kPickerColorFirst && item->itemID < kPickerColorFirst + kColorCount) {
+        RECT swatch{iconRect.left + 1, (iconRect.top + iconRect.bottom) / 2 - 7,
+                    iconRect.right - 1, (iconRect.top + iconRect.bottom) / 2 + 7};
+        DrawPickerD2DRoundedSurface(item->hDC, swatch, 4.0f,
+            kColorSwatches[item->itemID - kPickerColorFirst].color, 255,
+            menuText, 150, 1.0f);
+    } else if (item->itemID == kTraySlideshowShuffle) {
         const WCHAR checkbox[] = {static_cast<WCHAR>(checked ? 0xE73A : 0xE739), L'\0'};
         textCommands.push_back({checkbox, iconRect, menuText, true, false});
     } else {
         textCommands.push_back({itemGlyph, iconRect, menuText, true, false});
     }
-    textCommands.push_back({label, textRect, menuText, false, false, true});
+    textCommands.push_back({label, textRect,
+        disabledClear ? MixThemeColors(menuText, menuBackground, 60) : menuText, false, false, true});
     if (checked && !selectedMiniFolder && item->itemID != kTraySlideshowShuffle) {
-        const WCHAR checkGlyph[] = {0xE73E, L'\0'};
+        const bool direction = item->itemID == kPickerSortName || item->itemID == kPickerSortDate;
+        const WCHAR checkGlyph[] = {static_cast<WCHAR>(direction
+            ? (SortIsDescending(g_collectionSort) ? 0xE70D : 0xE70E) : 0xE73E), L'\0'};
         const RECT checkRect{item->rcItem.right - 26, item->rcItem.top,
                              item->rcItem.right - 8, item->rcItem.bottom};
         textCommands.push_back(
@@ -4146,7 +5670,6 @@ void ShowBreadcrumbFolderMenu(size_t segmentIndex, POINT anchor) {
     g_openBreadcrumbMenuSegment = (int)segmentIndex;
     g_animatedBreadcrumbMenuSegment = (int)segmentIndex;
     g_breadcrumbChevronTargetAngle = 90.0f;
-    g_breadcrumbMenuCursorEntered = false;
     SetTimer(g_pickerWindow, kBreadcrumbChevronAnimationTimer, 16, nullptr);
     InvalidateBreadcrumbSegment(g_folderLabel, (int)segmentIndex);
     UpdateWindow(g_folderLabel);
@@ -4172,7 +5695,6 @@ void ShowBreadcrumbFolderMenu(size_t segmentIndex, POINT anchor) {
     KillTimer(g_pickerWindow, kBreadcrumbMenuDismissTimer);
     g_breadcrumbMenuDismissActive = false;
     g_breadcrumbMenuOutsideSince = 0;
-    g_breadcrumbMenuCursorEntered = false;
 
     DestroyMenu(menu);
     if (neutralBrush) DeleteObject(neutralBrush);
@@ -4269,9 +5791,6 @@ void ShowMiniFolderBrowser(POINT anchor) {
         g_pickerCloseAfterBreadcrumbMenu = false;
         HidePickerWindow(owner);
     } else if (!selectedFolder.empty() && IsWindowVisible(owner)) {
-        if (!g_searchQuery.empty() || !g_pendingSearchQuery.empty()) {
-            SetSearchExpanded(false);
-        }
         NavigateToFolder(selectedFolder);
     }
 }
@@ -4388,7 +5907,7 @@ size_t DisplayImageCount() {
     return g_visibleImageIndices.size();
 }
 
-bool WrapCarouselRendering() { return g_searchQuery.empty(); }
+bool WrapCarouselRendering() { return !HasCollectionFilter(); }
 
 template<typename Visitor>
 void VisitCarouselSlots(double center, double reach, Visitor&& visit) {
@@ -4437,7 +5956,7 @@ int g_mosaicBuiltSelection = -1;
 std::map<size_t, double> g_mosaicRatios;
 int g_mosaicWidth = 0, g_mosaicHeight = 0, g_mosaicRowHeight = 240;
 double g_mosaicContentHeight = 0, g_mosaicScroll = 0, g_mosaicTarget = 0;
-bool g_mosaicThumbnailMode = false;
+
 bool g_mosaicGeometryDirty = true;
 
 // Identity-based layout morph: the source is the actual presented card
@@ -4445,14 +5964,16 @@ bool g_mosaicGeometryDirty = true;
 constexpr ULONGLONG kMosaicMorphDuration = 360;
 ULONGLONG g_mosaicMorphStarted = 0;
 std::map<size_t, RECT> g_mosaicMorphFrom;
+bool g_sidebarLayoutMorph = false;
 void ClearMosaicMorph() {
+    g_sidebarLayoutMorph = false;
     g_mosaicMorphStarted = 0;
     g_mosaicMorphFrom.clear();
 }
 float MosaicMorphProgress(ULONGLONG now) {
     if (!g_mosaicMorphStarted) return 1.0f;
     const ULONGLONG elapsed = now > g_mosaicMorphStarted ? now - g_mosaicMorphStarted : 0;
-    const float t = std::clamp(static_cast<float>(elapsed) / kMosaicMorphDuration, 0.0f, 1.0f);
+    const float t = std::clamp(static_cast<float>(elapsed) / (SidebarStack() && !g_sidebarLayoutMorph ? 175.0f : static_cast<float>(kMosaicMorphDuration)), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
 RECT MosaicTargetRect(const MosaicCard& card) {
@@ -4483,9 +6004,11 @@ RECT MosaicVisualRect(const MosaicCard& card, ULONGLONG now, float* opacity = nu
         const auto from = g_mosaicMorphFrom.find(card.image);
         if (from != g_mosaicMorphFrom.end())
             rect = MosaicInterpolateRect(from->second, rect, MosaicMorphProgress(now));
+        else if (SidebarMosaic() && opacity)
+            *opacity = MosaicMorphProgress(now);
     } else if (g_pickerSubviewEntranceActive) {
         const double cx = (rect.left + rect.right) / 2.0;
-        const double cy = (rect.top + rect.bottom) / 2.0;
+        double cy = (rect.top + rect.bottom) / 2.0;
         const double maxDistance = std::max(1.0, std::hypot(g_mosaicWidth / 2.0, g_mosaicHeight / 2.0));
         const auto delay = static_cast<ULONGLONG>(220.0 * std::clamp(
             std::hypot(cx - g_mosaicWidth / 2.0, cy - g_mosaicHeight / 2.0) / maxDistance, 0.0, 1.0));
@@ -4493,6 +6016,7 @@ RECT MosaicVisualRect(const MosaicCard& card, ULONGLONG now, float* opacity = nu
         if (progress >= 1.0f) return rect;
         // Honeycomb's center-out timing, with a gentler pop for rectangles.
         const float scale = 0.70f + 0.30f * PickerSubviewEntrancePopScale(delay, 280);
+        if (SidebarStack()) cy = g_mosaicHeight * 0.5 + (cy - g_mosaicHeight * 0.5) * progress;
         const LONG halfW = std::max<LONG>(1, static_cast<LONG>(std::lround((rect.right - rect.left) * scale / 2)));
         const LONG halfH = std::max<LONG>(1, static_cast<LONG>(std::lround((rect.bottom - rect.top) * scale / 2)));
         rect = {static_cast<LONG>(std::lround(cx)) - halfW, static_cast<LONG>(std::lround(cy)) - halfH,
@@ -4505,10 +6029,14 @@ std::vector<MosaicCard> MosaicViewportCards(bool morphing);
 void StartMosaicMorph() {
     const ULONGLONG now = GetTickCount64();
     std::map<size_t, RECT> poses;
-    for (const auto& card : MosaicViewportCards(true))
-        poses.emplace(card.image, MosaicVisualRect(card, now));
+    for (const auto& card : MosaicViewportCards(!SidebarMosaic() || g_mosaicMorphStarted != 0)) {
+        const RECT pose = MosaicVisualRect(card, now);
+        if (!SidebarMosaic() || MosaicRectVisible(pose))
+            poses.emplace(card.image, pose);
+    }
     g_mosaicMorphFrom = std::move(poses);
     g_mosaicMorphStarted = now;
+    g_sidebarLayoutMorph = false;
     g_pickerSubviewEntranceActive = false;
     g_pickerSwitchStarted = 0;
     g_pickerCanvasOpacity = 1.0f;
@@ -4543,9 +6071,14 @@ std::vector<MosaicCard> MosaicViewportCards(bool morphing=false) {
     const double bottom=g_mosaicScroll+g_mosaicHeight;
     if(morphing){
         visible=g_mosaicCards;
-        if(loop)for(auto& card:visible)
-            if(card.rect.bottom<=g_mosaicScroll && card.rect.top+period<bottom)
+        if(loop)for(auto& card:visible) {
+            if (SidebarMosaic()) {
+                const double midpoint = (card.rect.top + card.rect.bottom) * 0.5;
+                const auto shift = std::llround((g_mosaicScroll + g_mosaicHeight * 0.5 - midpoint) / period);
+                OffsetRect(&card.rect, 0, static_cast<int>(shift * period));
+            } else if(card.rect.bottom<=g_mosaicScroll && card.rect.top+period<bottom)
                 OffsetRect(&card.rect,0,period);
+        }
         return visible;
     }
     for(size_t i=MosaicFirstVisible();i<g_mosaicCards.size();++i){
@@ -4562,12 +6095,31 @@ std::vector<MosaicCard> MosaicViewportCards(bool morphing=false) {
     }
     return visible;
 }
+bool PanelControlMotionEnabled();
+void ResetMosaicGeometry();
 void BuildMosaicGeometry(bool preserveAnchor = true) {
-    const bool selectionChanged = g_mosaicLayout == MosaicLayout::Bento &&
+    static bool leftEdge = false;
+    if (SidebarStack() && leftEdge != (g_sidebarEdge == L"left")) {
+        leftEdge = !leftEdge;
+        g_mosaicGeometryDirty = true;
+    }
+    static int builtSidebar = -1;
+    const int sidebar = SidebarMosaic() ? static_cast<int>(g_sidebarLayout) : -1;
+    if (builtSidebar != sidebar && UsesMosaicGeometry()) {
+        if (SidebarMosaic() && g_mosaicMorphStarted) {
+            g_mosaicGeometryDirty = true;
+        } else ResetMosaicGeometry();
+        builtSidebar = sidebar;
+    }
+    const bool selectionChanged = (SidebarStack() || EffectiveMosaicLayout() == MosaicLayout::Bento) &&
         g_mosaicBuiltSelection != g_selectedImage;
-    if (!IsMosaicPicker() || g_mosaicWidth <= 24 || g_mosaicHeight <= 0 ||
-        (!g_mosaicGeometryDirty && g_mosaicBuiltLayout == g_mosaicLayout && !selectionChanged)) return;
-    g_mosaicBuiltLayout = g_mosaicLayout;
+    if (!UsesMosaicGeometry() || g_mosaicWidth <= 24 || g_mosaicHeight <= 0 ||
+        (!g_mosaicGeometryDirty && g_mosaicBuiltLayout == EffectiveMosaicLayout() && !selectionChanged)) return;
+    if (selectionChanged && SidebarMosaic() && !g_sidebarLayoutMorph && !g_mosaicGeometryDirty &&
+        !g_mosaicCards.empty() && g_pickerWindow && IsWindowVisible(g_pickerWindow) &&
+        !g_pickerResizeActive && !g_pickerSubviewEntranceActive && PanelControlMotionEnabled())
+        StartMosaicMorph();
+    g_mosaicBuiltLayout = EffectiveMosaicLayout();
     g_mosaicBuiltSelection = g_selectedImage;
     g_mosaicGeometryDirty = false;
     size_t anchor = std::numeric_limits<size_t>::max();
@@ -4582,7 +6134,7 @@ void BuildMosaicGeometry(bool preserveAnchor = true) {
     g_mosaicCards.clear();
     const size_t count = DisplayImageCount();
     const int dpi = g_pickerWindow ? GetDpiForWindow(g_pickerWindow) : 96;
-    const int gap = std::max(4, MulDiv(12, dpi, 96));
+    const int gap = std::max(4, MulDiv(SidebarMosaic() ? 6 : 12, dpi, 96));
     const int available = std::max(1, g_mosaicWidth - gap * 2);
     const int ideal = std::max(1, g_mosaicRowHeight);
     int y = gap;
@@ -4601,25 +6153,46 @@ void BuildMosaicGeometry(bool preserveAnchor = true) {
         ? (g_mosaicSize == 0 ? 4 : g_mosaicSize == 2 ? 2 : 3)
         : (g_mosaicSize == 0 ? 6 : g_mosaicSize == 2 ? 3 : 4);
     const double wideFactor = std::max(1.0, g_mosaicWidth / (std::max(1, g_mosaicHeight) * 2.0));
-    const int columns = std::clamp(static_cast<int>(std::lround(baseColumns * wideFactor)), 2, 12);
+    const int columns = SidebarMosaic() ? 2 : std::clamp(static_cast<int>(std::lround(baseColumns * wideFactor)), 2, 12);
     const double cellWidth = std::max(1.0, (available - (columns - 1) * gap) / static_cast<double>(columns));
     const auto columnX = [&](int col) {
         return static_cast<LONG>(std::lround(gap + col * (cellWidth + gap)));
     };
-    if (g_mosaicLayout == MosaicLayout::Masonry) {
+    if (SidebarStack()) {
+        const int full = std::max(1, std::min(available * 9 / 16, g_mosaicHeight - gap * 2));
+        const int compact = std::min(full, std::max(MulDiv(58, dpi, 96), full * 42 / 100));
+        const bool cascade = g_sidebarLayout == SidebarLayout::Cascade;
+        const bool flow = g_sidebarLayout == SidebarLayout::VerticalFlow;
+        for (size_t i = 0; i < count; ++i) {
+            const size_t image = imageAt(i);
+            const bool active = static_cast<int>(image) == g_selectedImage;
+            const int inset = !active && cascade ? available * (1 + static_cast<int>(i % 3)) / 22 : 0;
+            const int left = gap + (g_sidebarEdge == L"right" ? inset : 0);
+            const int h = active ? full : flow ? std::max(compact, full * 52 / 100) :
+                cascade ? std::max(compact, full * 67 / 100) : compact;
+            g_mosaicCards.push_back({i, image, i, {left, y, left + available - inset, y + h}});
+            y += h + gap;
+            // Rectangular bounds include the slant's triangular empty space.
+            // Subtract the common cut, leaving the intended gap between
+            // parallel edges even when the focus card grows.
+            if (g_sidebarLayout == SidebarLayout::Slanted && i + 1 < count)
+                y -= static_cast<int>(std::floor(std::min(available * 0.083f, compact * 0.24f)));
+            if (cascade && i + 1 < count) y -= std::min(h / 3, compact / 3) + gap;
+        }
+    } else if (EffectiveMosaicLayout() == MosaicLayout::Masonry) {
         std::vector<LONG> bottoms(columns, gap);
         for (size_t i = 0; i < count; ++i) {
             const size_t image = imageAt(i);
             const int col = static_cast<int>(std::min_element(bottoms.begin(), bottoms.end()) - bottoms.begin());
             const LONG x = columnX(col);
             const LONG right = columnX(col + 1) - gap;
-            const LONG height = std::max<LONG>(1, static_cast<LONG>(std::lround((right - x) / aspectAt(image))));
+            const LONG height = std::max<LONG>(1, static_cast<LONG>(std::lround((right - x) / (SidebarMosaic() ? std::clamp(aspectAt(image), 0.45, 2.45) : aspectAt(image)))));
             const LONG top = bottoms[col];
             g_mosaicCards.push_back({i, image, static_cast<size_t>(col), {x, top, right, top + height}});
             bottoms[col] = top + height + gap;
         }
         y = static_cast<int>(*std::max_element(bottoms.begin(), bottoms.end()));
-    } else if (g_mosaicLayout == MosaicLayout::Bento) {
+    } else if (EffectiveMosaicLayout() == MosaicLayout::Bento) {
         const LONG cellHeight = std::max<LONG>(1, static_cast<LONG>(std::lround(cellWidth * 9.0 / 16.0)));
         std::vector<unsigned int> occupied;
         const unsigned int full = (1u << columns) - 1u;
@@ -4629,7 +6202,7 @@ void BuildMosaicGeometry(bool preserveAnchor = true) {
             const size_t image = imageAt(i);
             const double aspect = aspectAt(image);
             const bool selected = static_cast<int>(image) == g_selectedImage;
-            const int spanX = selected || aspect >= 2.1 ? 2 : 1;
+            const int spanX = selected || aspect >= 2.1 || (SidebarMosaic() && i % 7 == 3) ? 2 : 1;
             const int spanY = selected || aspect < 0.9 ? 2 : 1;
             size_t& cursor = shapeCursor[spanX - 1][spanY - 1];
             size_t rowIndex = std::max(firstOpen, cursor);
@@ -4736,7 +6309,8 @@ bool MosaicEnsureVisible(size_t image) {
             OffsetRect(&rect,0,static_cast<int>(std::lround(shift*period)));
         }
         double next = g_mosaicScroll;
-        if (rect.top < next) next = rect.top;
+        if (SidebarStack()) next = (rect.top + rect.bottom - g_mosaicHeight) * 0.5;
+        else if (rect.top < next) next = rect.top;
         else if (rect.bottom > next + g_mosaicHeight)
             next = std::min<double>(rect.top, rect.bottom - g_mosaicHeight);
         if(!MosaicLoopEnabled())next = std::clamp(next, 0.0, MosaicMaxScroll());
@@ -4750,7 +6324,7 @@ bool MosaicEnsureVisible(size_t image) {
     return false;
 }
 size_t GridImageIndexForSlot(size_t slot) {
-    if (IsMosaicPicker()) {
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         for(const auto& card:MosaicViewportCards())
             if(slot--==0)return card.image;
@@ -4761,7 +6335,7 @@ size_t GridImageIndexForSlot(size_t slot) {
         return g_images.size();
     }
     const size_t rawPosition = g_gridScrollOffset + slot;
-    if ((!g_searchQuery.empty() || count <= g_pageSize) && rawPosition >= count) {
+    if ((HasCollectionFilter() || count <= g_pageSize) && rawPosition >= count) {
         return g_images.size();
     }
     const size_t displayPosition = rawPosition % count;
@@ -4776,7 +6350,7 @@ double GridScrollFraction() {
 }
 
 size_t GridVisibleSlotForImageIndex(size_t image) {
-    if (IsMosaicPicker()) {
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         for(const auto& card:MosaicViewportCards())
             if(card.image==image)return 0;
@@ -4787,7 +6361,7 @@ size_t GridVisibleSlotForImageIndex(size_t image) {
     if (!count || position >= count) {
         return g_pageSize;
     }
-    if (!g_searchQuery.empty() && position < g_gridScrollOffset) return g_pageSize;
+    if (HasCollectionFilter() && position < g_gridScrollOffset) return g_pageSize;
     const size_t distance =
         (position + count - g_gridScrollOffset % count) % count;
     return distance < g_pageSize ? distance : g_pageSize;
@@ -4850,7 +6424,7 @@ void SetGridScrollOffset(long long offset) {
 }
 
 bool EnsureGridImageVisible(size_t image) {
-    if (IsMosaicPicker()) return MosaicEnsureVisible(image);
+    if (UsesMosaicGeometry()) return MosaicEnsureVisible(image);
     if (UsesCarouselCanvas() || !DisplayImageCount()) {
         return false;
     }
@@ -4874,18 +6448,83 @@ bool EnsureGridImageVisible(size_t image) {
     return true;
 }
 
-void RebuildSearchResults(bool invalidateThumbnailGeneration,
-                          bool selectFirstResult) {
-    g_visibleImageIndices.clear();
-    g_visibleImageIndices.reserve(g_images.size());
+struct CollectionMatch {
+    size_t index;
+    std::uint64_t firstSeen;
+    unsigned colorScore;
+};
+
+bool MatchesWallpaperType(const std::wstring& path, WallpaperTypeFilter filter) {
+    if (filter == WallpaperTypeFilter::All) return true;
+    const bool video = IsVideoFile(path.c_str());
+    return filter == WallpaperTypeFilter::LiveOnly ? video : !video;
+}
+
+int CompareCollectionNames(size_t left, size_t right) {
+    // Honor filenames across sources, not the alphabet of their parent
+    // folders. The scanner's natural full-path order remains the tie-break.
+    return StrCmpLogicalW(PathFindFileNameW(g_images[left].c_str()),
+                          PathFindFileNameW(g_images[right].c_str()));
+}
+
+std::vector<size_t> BuildCollectionResults() {
+    const bool dateSort = g_collectionSort == CollectionSort::DateNewest ||
+        g_collectionSort == CollectionSort::DateOldest;
+    const bool readDate = dateSort || g_recentlyAddedOnly;
+    const auto now = g_recentlyAddedOnly ? collection_metadata::Now() : 0;
+    std::vector<CollectionMatch> matches;
+    matches.reserve(g_images.size());
     for (size_t i = 0; i < g_images.size(); ++i) {
-        const WCHAR* filename = PathFindFileNameW(g_images[i].c_str());
-        if (g_searchQuery.empty() ||
-            StrStrIW(filename, g_searchQuery.c_str())) {
-            g_visibleImageIndices.push_back(i);
-        }
+        const auto& path = g_images[i];
+        if (!MatchesWallpaperType(path, g_wallpaperTypeFilter) ||
+            (g_favoritesOnly && !IsFavoriteImage(i)) ||
+            (!g_searchQuery.empty() && !StrStrIW(PathFindFileNameW(path.c_str()), g_searchQuery.c_str())))
+            continue;
+        const auto firstSeen = readDate ? collection_metadata::FirstSeen(path) : 0;
+        if (g_recentlyAddedOnly && !collection_metadata::IsRecent(firstSeen, now)) continue;
+        const unsigned score = g_colorFilter >= 0 ? collection_color::Score(path, g_colorFilter) : 0;
+        if (g_colorFilter >= 0 && score < kMinimumColorCoverage) continue;
+        matches.push_back({i, firstSeen, score});
     }
 
+    // Explicit user sorting takes precedence over relevance and recency.
+    // Automatic retains the original scan order except when a color/recent
+    // filter provides a better ranking. Baseline firstSeen=0 is oldest, not
+    // an invented download/modification date. Equal dates use natural names.
+    if (g_collectionSort != CollectionSort::Automatic ||
+        g_colorFilter >= 0 || g_recentlyAddedOnly) {
+        std::stable_sort(matches.begin(), matches.end(), [&](const CollectionMatch& a, const CollectionMatch& b) {
+            switch (g_collectionSort) {
+                case CollectionSort::Automatic:
+                    if (g_colorFilter >= 0 && a.colorScore != b.colorScore)
+                        return a.colorScore > b.colorScore;
+                    if (g_recentlyAddedOnly && a.firstSeen != b.firstSeen)
+                        return a.firstSeen > b.firstSeen;
+                    break;
+                case CollectionSort::DateNewest:
+                case CollectionSort::DateOldest:
+                    if (a.firstSeen != b.firstSeen)
+                        return g_collectionSort == CollectionSort::DateNewest
+                            ? a.firstSeen > b.firstSeen : a.firstSeen < b.firstSeen;
+                    [[fallthrough]];
+                case CollectionSort::NameAscending:
+                case CollectionSort::NameDescending:
+                    if (const int name = CompareCollectionNames(a.index, b.index); name != 0)
+                        return g_collectionSort == CollectionSort::NameDescending ? name > 0 : name < 0;
+                    break;
+            }
+            return a.index < b.index;
+        });
+    }
+    std::vector<size_t> visible;
+    visible.reserve(matches.size());
+    for (const auto& match : matches) visible.push_back(match.index);
+    return visible;
+}
+
+void RebuildSearchResults(bool invalidateThumbnailGeneration,
+                          bool selectFirstResult) {
+    g_visibleImageIndices = BuildCollectionResults();
     if (selectFirstResult) {
         // Start a new search at its first match instead of retaining the
         // previous wallpaper selection, which may be far into the result set.
@@ -4901,7 +6540,10 @@ void RebuildSearchResults(bool invalidateThumbnailGeneration,
     }
     g_viewAnchor = 0;
     ResetMosaicGeometry();
-    g_gridScrollOffset = 0;
+    ResetProjectionStrip();
+    g_hoveredGridImage = -1;
+    g_hoveredCarouselImage = -1;
+    SetGridScrollOffset(0);
     g_page = 0;
     if (g_selectedImage >= 0) {
         EnsureGridImageVisible((size_t)g_selectedImage);
@@ -4909,7 +6551,7 @@ void RebuildSearchResults(bool invalidateThumbnailGeneration,
     if (UsesCarouselCanvas()) {
         ResetCarouselPosition();
     }
-    if (invalidateThumbnailGeneration && !g_imageScanInProgress) {
+    if (invalidateThumbnailGeneration) {
         ++g_folderGeneration;
     }
     ClearThumbnailCache();
@@ -4981,6 +6623,39 @@ void UpdatePanelSearchEditClip() {
 }
 
 // Both the owner-drawn surface and the native edit fit this same field.
+std::array<RECT, 2> FavoriteHeaderRects(const RECT& header) {
+    const LONG left = header.right - kBreadcrumbSearchButtonWidth;
+    return {{
+        {left, header.top, left + kPickerFavoriteButtonWidth, header.bottom},
+        {left + kPickerFavoriteButtonWidth, header.top,
+         left + kPickerFavoriteControlsWidth, header.bottom}
+    }};
+}
+
+UINT FavoriteHeaderButtonAt(HWND hwnd, POINT point) {
+    RECT bounds{};
+    if (!GetClientRect(hwnd, &bounds)) return 0;
+    const auto buttons = FavoriteHeaderRects(bounds);
+    if (PtInRect(&buttons[0], point)) return kPickerToggleFavorite;
+    if (PtInRect(&buttons[1], point)) return kPickerFavoritesOnly;
+    return 0;
+}
+
+RECT BreadcrumbSearchIconRect(const RECT& bounds) {
+    return {std::max(bounds.left, bounds.right - kPickerSearchIconWidth),
+            bounds.top, bounds.right, bounds.bottom};
+}
+
+bool BreadcrumbSearchIconAt(HWND hwnd, POINT point) {
+    RECT bounds{};
+    if (!GetClientRect(hwnd, &bounds) ||
+        !PtInRect(&g_breadcrumbSearchButtonRect, point)) return false;
+    // The full Search hit area includes its text surface and the two
+    // favorite controls. Only the trailing magnifier is the toggle.
+    const RECT icon = BreadcrumbSearchIconRect(bounds);
+    return PtInRect(&icon, point) != FALSE;
+}
+
 RECT PanelSearchHitRect(const RECT& header) {
     return {g_searchExpanded ? header.left :
                 std::max(header.left, header.right - kBreadcrumbSearchButtonWidth),
@@ -5001,16 +6676,56 @@ void SyncPanelHeaderSearch() {
     ShowWindow(g_searchEdit, g_searchExpanded ? SW_SHOWNOACTIVATE : SW_HIDE);
 }
 
+bool PickerSearchControlAvailable() {
+    return UsesProjectionCanvas() || (!g_floatingControlPanel &&
+        g_floatingPanelStyle != L"none") || HasFloatingControlPanel();
+}
+
+void RestorePickerBrowsingFocus() {
+    if (!g_pickerWindow || !IsWindowVisible(g_pickerWindow)) return;
+    const auto focusWindow = [](HWND window) {
+        if (!window || !IsWindowVisible(window) || !IsWindowEnabled(window)) return false;
+        SetFocus(window);
+        return GetFocus() == window;
+    };
+    // All current views render through the shared canvas. The legacy tile
+    // HWNDs are normally hidden, so focusing tile zero after closing Search
+    // used to send keyboard input to the top-level window instead.
+    if (focusWindow(g_carouselView)) return;
+    if (g_selectedImage >= 0) {
+        const size_t slot = GridVisibleSlotForImageIndex(static_cast<size_t>(g_selectedImage));
+        if (slot < g_pageSize && focusWindow(g_tiles[slot])) return;
+    }
+    if (!focusWindow(g_tiles[0])) focusWindow(g_pickerWindow);
+}
+
 void SetSearchExpanded(bool expanded, WCHAR initialCharacter) {
     if (!g_searchEdit) {
         return;
     }
-    const bool searchControlAvailable = UsesProjectionCanvas() || (!g_floatingControlPanel &&
-        g_floatingPanelStyle != L"none") ||
-                                        HasFloatingControlPanel();
-    if (expanded && !searchControlAvailable) {
-        return;
+    if (expanded && g_controlVisibilityHide == ControlVisibilityHide::TemporarySearch) {
+        // Typing again during the short exit reverses it immediately.
+        StopControlVisibilityMotion(false);
+    } else if (expanded && g_controlVisibilityHide == ControlVisibilityHide::Explicit) {
+        StopControlVisibilityMotion(true);
+        RefreshControlVisibilityLayout(false);
     }
+    const bool openingTemporary = expanded && !UsesProjectionCanvas() &&
+        BaseControlStyle() == L"none" && !g_temporarySearchControls &&
+        g_pickerWindow && IsWindowVisible(g_pickerWindow);
+    if (openingTemporary) {
+        if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing ||
+            g_breadcrumbMenuDismissActive || g_collectionXamlMenuActive || g_trayXamlFlyout) return;
+        StopControlVisibilityMotion(true);
+        g_temporarySearchControls = true;
+        UpdateEffectiveControlStyle();
+        g_searchExpanded = true;
+        RefreshControlVisibilityLayout(true);
+        StartControlVisibilityMotion(ControlVisibilityHide::None);
+    }
+    const bool searchControlAvailable = PickerSearchControlAvailable();
+    if (expanded && !searchControlAvailable) return;
+    const bool closingTemporary = !expanded && g_temporarySearchControls;
     if (UsesPickerPathHeader() && expanded != g_searchExpanded) {
         const float previous = PanelSearchReveal();
         g_panelSearchMotionStarted = 0;
@@ -5043,20 +6758,22 @@ void SetSearchExpanded(bool expanded, WCHAR initialCharacter) {
         SetFocus(g_searchEdit);
         SendMessageW(g_searchEdit, EM_SETSEL, MAXLONG, MAXLONG);
     } else {
+        // Closing Search clears only the text query. Collection filters and
+        // sort order remain independent of the search control's visibility.
+        // Clear both query states before EN_CHANGE so a queued debounce
+        // cannot restore a search that was just dismissed.
+        const bool changed = !g_searchQuery.empty();
+        g_searchQuery.clear();
+        g_pendingSearchQuery.clear();
         SetWindowTextW(g_searchEdit, L"");
         if (g_pickerWindow) {
             KillTimer(g_pickerWindow, kSearchFilterTimer);
         }
-        g_pendingSearchQuery.clear();
-        if (!g_searchQuery.empty()) {
-            g_searchQuery.clear();
+        if (changed) {
             RebuildSearchResults();
+            RefreshFavoriteControls();
         }
-        if (g_tiles[0] && IsWindowVisible(g_tiles[0])) {
-            SetFocus(g_tiles[0]);
-        } else if (g_pickerWindow) {
-            SetFocus(g_pickerWindow);
-        }
+        RestorePickerBrowsingFocus();
     }
     for (HWND tile : g_tiles) {
         if (tile) {
@@ -5067,6 +6784,51 @@ void SetSearchExpanded(bool expanded, WCHAR initialCharacter) {
         InvalidateRect(g_folderLabel, nullptr, FALSE);
     }
     if (UsesProjectionCanvas() && g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+    if (closingTemporary && g_controlVisibilityHide != ControlVisibilityHide::TemporarySearch) {
+        if (!StartControlVisibilityMotion(ControlVisibilityHide::TemporarySearch)) {
+            g_temporarySearchControls = false;
+            UpdateEffectiveControlStyle();
+            RefreshControlVisibilityLayout(true);
+        }
+    }
+}
+
+bool HasActivePickerSearch() {
+    // Mini headers can keep the edit visible with no expanded search.
+    // Include pending input so Escape and the magnifier behave identically
+    // even before the text debounce fires.
+    return g_searchExpanded || !g_searchQuery.empty() || !g_pendingSearchQuery.empty() ||
+        (g_searchEdit && GetWindowTextLengthW(g_searchEdit) > 0);
+}
+
+void TogglePickerSearchFromButton() {
+    if (!g_searchEdit || !PickerSearchControlAvailable() ||
+        g_quickEditActive || g_terminalSourcesActive || g_projectionClosing ||
+        g_breadcrumbMenuDismissActive) return;
+    SetSearchExpanded(!HasActivePickerSearch());
+}
+
+// Shared type-to-search handling for the gallery, picker and its chrome.
+// Never steal characters from the search EDIT or a menu/quick-edit session.
+bool HandlePickerTypeToSearch(WPARAM character, LPARAM keyFlags) {
+    if (character < 0x20 || character == 0x7F || character > 0xFFFF ||
+        !g_pickerWindow || !IsWindowVisible(g_pickerWindow) || !g_searchEdit ||
+        g_quickEditActive || g_terminalSourcesActive || g_projectionClosing ||
+        g_breadcrumbMenuDismissActive || g_trayXamlFlyout) {
+        return false;
+    }
+    if (g_searchExpanded) {
+        // Fast typing can queue another WM_CHAR for the old browsing HWND
+        // before the first character moves focus into the EDIT. Deliver
+        // that character to its new owner rather than dropping it.
+        if (GetFocus() != g_searchEdit || !IsWindowVisible(g_searchEdit)) return false;
+        SendMessageW(g_searchEdit, WM_CHAR, character, keyFlags);
+        return true;
+    }
+    // Space remains the gallery's Apply shortcut and cannot start a search.
+    if (character == L' ') return false;
+    SetSearchExpanded(true, static_cast<WCHAR>(character));
+    return g_searchExpanded;
 }
 
 void UpdateSearchFromEdit() {
@@ -5109,13 +6871,297 @@ void ApplyPendingSearch() {
     }
 }
 
+// Do not apply a wallpaper, touch the slideshow, or write Windhawk settings.
+void RefreshFavoriteControls() {
+    if (g_folderLabel) InvalidateRect(g_folderLabel, nullptr, FALSE);
+    if (g_pageLabel) InvalidateRect(g_pageLabel, nullptr, FALSE);
+    if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+    if (g_searchEdit && !g_terminalSourcesActive) {
+        const bool nativeCue = UsesProjectionCanvas() || IsSidebarPicker() || HasFloatingControlPanel();
+        SendMessageW(g_searchEdit, EM_SETCUEBANNER, TRUE,
+            reinterpret_cast<LPARAM>(nativeCue
+                ? CollectionSearchPrompt() : L""));
+        InvalidateRect(g_searchEdit, nullptr, TRUE);
+    }
+}
+
+void ToggleFavoritePath(const std::wstring& path) {
+    if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing || path.empty()) return;
+    if (!collection_metadata::Toggle(path)) {
+        Wh_Log(L"[Favorites] Could not save collection metadata");
+        MessageBoxW(g_pickerWindow,
+            L"Favorites could not be saved. Your existing favorites have not been changed. "
+            L"Check access to the mod's Windhawk storage directory and review the mod log.",
+            L"Simple Wallpaper Switcher", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    // A remove in Favorites only must immediately remove that item from view.
+    if (g_favoritesOnly) RebuildSearchResults();
+    RefreshFavoriteControls();
+}
+
+// Removing from a badge is deliberately one-way. If a keyboard action or
+// a rescan changed the favorite while the pointer was down, never re-add it.
+void RemoveFavoriteBadgePath(const std::wstring& path) {
+    if (!collection_metadata::IsFavorite(path)) return;
+    if (GetCursorPos(&g_lastFavoriteBadgeClick)) g_lastFavoriteBadgeRemoval = GetTickCount64();
+    ToggleFavoritePath(path);
+}
+
+bool IsFavoriteBadgeDoubleClick(UINT message) {
+    if (message != WM_LBUTTONDBLCLK || !g_lastFavoriteBadgeRemoval ||
+        GetTickCount64() - g_lastFavoriteBadgeRemoval > GetDoubleClickTime()) return false;
+    POINT cursor{};
+    return GetCursorPos(&cursor) &&
+        std::abs(cursor.x - g_lastFavoriteBadgeClick.x) <= GetSystemMetrics(SM_CXDOUBLECLK) &&
+        std::abs(cursor.y - g_lastFavoriteBadgeClick.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+}
+
+void ToggleFavoriteImage(int image) {
+    if (image < 0 || static_cast<size_t>(image) >= g_images.size()) return;
+    // Keep an owned path even if a nested window message triggers a source scan.
+    const std::wstring path = g_images[static_cast<size_t>(image)];
+    ToggleFavoritePath(path);
+}
+
+void ToggleFavoritesOnly() {
+    if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing) return;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    g_searchQuery = g_pendingSearchQuery;
+    g_favoritesOnly = !g_favoritesOnly;
+    RebuildSearchResults();
+    RefreshFavoriteControls();
+}
+
+void ToggleRecentlyAdded() {
+    if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing) return;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    g_searchQuery = g_pendingSearchQuery;
+    g_recentlyAddedOnly = !g_recentlyAddedOnly;
+    // Start at the first result in the current sort order.
+    RebuildSearchResults(true, g_recentlyAddedOnly);
+    RefreshFavoriteControls();
+}
+
+void ClearPickerFilters() {
+    if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing) return;
+    const bool changed = HasCollectionFilter() || !g_pendingSearchQuery.empty() ||
+        (g_searchEdit && GetWindowTextLengthW(g_searchEdit) > 0);
+    // Clear the pending debounce value before changing the edit control, so
+    // EN_CHANGE cannot restore text that the user just removed.
+    g_searchQuery.clear();
+    g_pendingSearchQuery.clear();
+    ResetCollectionFilterFlags();
+    if (g_searchEdit) SetWindowTextW(g_searchEdit, L"");
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    if (changed) RebuildSearchResults();
+    RefreshFavoriteControls();
+}
+
+void SelectCollectionSort(UINT command) {
+    if (!IsCollectionSortCommand(command) || g_quickEditActive ||
+        g_terminalSourcesActive || g_projectionClosing) return;
+    const auto next = SortAfterCommand(g_collectionSort, command);
+    if (next == g_collectionSort && g_pendingSearchQuery == g_searchQuery) return;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    g_searchQuery = g_pendingSearchQuery;
+    if (next != g_collectionSort) {
+        g_collectionSort = next;
+        PersistCollectionSort();
+    }
+    RebuildSearchResults(true, true);
+    RefreshFavoriteControls();
+}
+
+void SelectWallpaperType(UINT command) {
+    if (!IsWallpaperTypeCommand(command) || g_quickEditActive ||
+        g_terminalSourcesActive || g_projectionClosing) return;
+    const auto next = command == kPickerTypeStatic ? WallpaperTypeFilter::StaticOnly :
+        command == kPickerTypeLive ? WallpaperTypeFilter::LiveOnly : WallpaperTypeFilter::All;
+    if (next == g_wallpaperTypeFilter && g_pendingSearchQuery == g_searchQuery) return;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    g_searchQuery = g_pendingSearchQuery;
+    g_wallpaperTypeFilter = next;
+    RebuildSearchResults(true, true);
+    RefreshFavoriteControls();
+}
+
+void SelectColorFilter(UINT command) {
+    if (!IsColorCommand(command) || g_quickEditActive || g_terminalSourcesActive ||
+        g_projectionClosing) return;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kSearchFilterTimer);
+    g_searchQuery = g_pendingSearchQuery;
+    g_colorFilter = command == kPickerAnyColor ? -1 : static_cast<int>(command - kPickerColorFirst);
+    StartColorIndex();
+    RebuildSearchResults(true, g_colorFilter >= 0);
+    RefreshFavoriteControls();
+}
+
+void AppendCollectionSubmenu(HMENU parent, HMENU child, UINT command,
+                             PCWSTR label, bool themed, bool active) {
+    if (themed) {
+        MENUITEMINFOW item{sizeof(item)};
+        item.fMask = MIIM_FTYPE | MIIM_ID | MIIM_DATA | MIIM_SUBMENU | MIIM_STATE;
+        item.fType = MFT_OWNERDRAW;
+        item.wID = command;
+        item.dwItemData = reinterpret_cast<ULONG_PTR>(label);
+        item.hSubMenu = child;
+        // Only child rows show checks; keep the parent's chevron unobstructed.
+        item.fState = MFS_UNCHECKED;
+        if (!InsertMenuItemW(parent, GetMenuItemCount(parent), TRUE, &item)) DestroyMenu(child);
+        else {
+            MENUINFO info{sizeof(info)};
+            info.fMask = MIM_BACKGROUND;
+            info.hbrBack = g_backgroundBrush;
+            SetMenuInfo(child, &info);
+        }
+    } else if (!AppendMenuW(parent, MF_POPUP | (active ? MF_CHECKED : 0),
+                            reinterpret_cast<UINT_PTR>(child), label)) {
+        DestroyMenu(child);
+    }
+}
+
+std::wstring CollectionColorMenuCaption() {
+    std::wstring label = L"Search by color";
+    if (g_colorFilter >= 0 && static_cast<size_t>(g_colorFilter) < kColorCount) {
+        label += L" · ";
+        label += kColorSwatches[g_colorFilter].label;
+    }
+    return label;
+}
+
+std::wstring CollectionTypeMenuCaption() {
+    switch (g_wallpaperTypeFilter) {
+        case WallpaperTypeFilter::StaticOnly: return L"Wallpaper type · Static only";
+        case WallpaperTypeFilter::LiveOnly: return L"Wallpaper type · Live only";
+        default: return L"Wallpaper type";
+    }
+}
+
+void AppendColorFilterMenu(HMENU parent, bool themed) {
+    HMENU colors = CreatePopupMenu();
+    if (!colors) return;
+    const UINT type = themed ? MF_OWNERDRAW : MF_STRING;
+    AppendMenuW(colors, type | (g_colorFilter < 0 ? MF_CHECKED : 0),
+                kPickerAnyColor, L"Any color");
+    for (size_t i = 0; i < kColorCount; ++i)
+        AppendMenuW(colors, type | (g_colorFilter == static_cast<int>(i) ? MF_CHECKED : 0),
+                    kPickerColorFirst + static_cast<UINT>(i), kColorSwatches[i].label);
+    // The owner-drawn fallback retains the item's label pointer until the
+    // popup closes; keep this storage alive across TrackPopupMenuEx.
+    static std::wstring caption;
+    caption = CollectionColorMenuCaption();
+    AppendCollectionSubmenu(parent, colors, kPickerColorMenu, caption.c_str(), themed, g_colorFilter >= 0);
+}
+
+void AppendWallpaperTypeMenu(HMENU parent, bool themed) {
+    HMENU types = CreatePopupMenu();
+    if (!types) return;
+    const UINT type = themed ? MF_OWNERDRAW : MF_STRING;
+    AppendMenuW(types, type | (g_wallpaperTypeFilter == WallpaperTypeFilter::All ? MF_CHECKED : 0),
+                kPickerTypeAll, L"All wallpapers");
+    AppendMenuW(types, type | (g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly ? MF_CHECKED : 0),
+                kPickerTypeStatic, L"Static only");
+    AppendMenuW(types, type | (g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly ? MF_CHECKED : 0),
+                kPickerTypeLive, L"Live only");
+    static std::wstring caption;
+    caption = CollectionTypeMenuCaption();
+    AppendCollectionSubmenu(parent, types, kPickerTypeMenu, caption.c_str(), themed,
+                            g_wallpaperTypeFilter != WallpaperTypeFilter::All);
+}
+
+void AppendCollectionFilterItems(HMENU menu, bool themed) {
+    const UINT type = themed ? MF_OWNERDRAW : MF_STRING;
+    const auto divider = [&] {
+        if (themed) AppendMenuW(menu, MF_OWNERDRAW | MF_DISABLED, kTrayDivider, nullptr);
+        else AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    };
+    AppendMenuW(menu, type | (g_favoritesOnly ? MF_CHECKED : 0),
+                kPickerFavoritesOnly, L"Favorites only");
+    AppendMenuW(menu, type | (g_recentlyAddedOnly ? MF_CHECKED : 0),
+                kPickerRecentlyAdded, L"Recently added (last 7 days)");
+    divider();
+    const auto appendSort = [&](UINT command, PCWSTR label) {
+        const bool checked = IsSortChecked(command, g_collectionSort);
+        if (!themed && checked && command != kPickerSortAutomatic) {
+            // Standard native menu rows cannot draw our Fluent chevron.
+            // Use an explicit directional arrow in that row's text.
+            std::wstring caption(label);
+            caption += SortIsDescending(g_collectionSort) ? L"    ↓" : L"    ↑";
+            AppendMenuW(menu, type | MF_CHECKED, command, caption.c_str());
+        } else {
+            AppendMenuW(menu, type | (checked ? MF_CHECKED : 0), command, label);
+        }
+    };
+    appendSort(kPickerSortAutomatic, L"Automatic order");
+    appendSort(kPickerSortName, L"Sort by name");
+    appendSort(kPickerSortDate, L"Sort by date added");
+    divider();
+    AppendColorFilterMenu(menu, themed);
+    AppendWallpaperTypeMenu(menu, themed);
+    divider();
+    const bool canClear = HasCollectionFilter() || !g_pendingSearchQuery.empty() ||
+        (g_searchEdit && GetWindowTextLengthW(g_searchEdit) > 0);
+    AppendMenuW(menu, type | (canClear ? MF_ENABLED : MF_GRAYED),
+                kPickerClearFilters, L"Clear filters");
+}
+
+bool HandleCollectionFilterCommand(UINT command) {
+    if (command == kPickerFavoritesOnly) ToggleFavoritesOnly();
+    else if (command == kPickerRecentlyAdded) ToggleRecentlyAdded();
+    else if (command == kPickerClearFilters) ClearPickerFilters();
+    else if (IsCollectionSortCommand(command)) SelectCollectionSort(command);
+    else if (IsColorCommand(command)) SelectColorFilter(command);
+    else if (IsWallpaperTypeCommand(command)) SelectWallpaperType(command);
+    else return false;
+    return true;
+}
+
+void ShowCollectionFilterMenu(POINT anchor) {
+    DismissPickerTooltip();
+    const HWND owner = g_pickerWindow;
+    if (!owner || !IsWindowVisible(owner) || g_quickEditActive || g_terminalSourcesActive ||
+        g_projectionClosing || g_breadcrumbMenuDismissActive ||
+        g_trayXamlFlyout) return;
+    if (ShowCollectionFilterMenuXaml(anchor)) return;
+    if (!IsWindowVisible(owner) || g_projectionClosing) return;
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    // Keep the original native menu as a fallback if XAML is unavailable.
+    // In that case use the system arrow rather than repainting over it.
+    AppendCollectionFilterItems(menu, true);
+    MENUINFO menuInfo{};
+    menuInfo.cbSize = sizeof(menuInfo);
+    menuInfo.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
+    HBRUSH neutralBrush = UsesNeutralPickerChrome()
+        ? CreateSolidBrush(PickerInteractiveSurfaceColor()) : nullptr;
+    menuInfo.hbrBack = neutralBrush ? neutralBrush : g_backgroundBrush;
+    SetMenuInfo(menu, &menuInfo);
+    g_breadcrumbMenuDismissActive = true;
+    SetForegroundWindow(owner);
+    const UINT command = TrackPopupMenuEx(menu,
+        TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
+        anchor.x, anchor.y, owner, nullptr);
+    g_breadcrumbMenuDismissActive = false;
+    DestroyMenu(menu);
+    if (neutralBrush) DeleteObject(neutralBrush);
+    if (g_pickerCloseAfterBreadcrumbMenu) {
+        g_pickerCloseAfterBreadcrumbMenu = false;
+        HidePickerWindow(owner);
+        return;
+    }
+    HandleCollectionFilterCommand(command);
+}
+
 void UpdateSearchBoxHoverFromCursor() {
     POINT cursor{};
     bool hovered = false;
+    bool magnifierHovered = false;
     if (g_folderLabel && IsWindowVisible(g_folderLabel) && GetCursorPos(&cursor)) {
         POINT headerPoint = cursor;
         if (ScreenToClient(g_folderLabel, &headerPoint)) {
             hovered = PtInRect(&g_breadcrumbSearchButtonRect, headerPoint);
+            magnifierHovered = BreadcrumbSearchIconAt(g_folderLabel, headerPoint);
         }
         RECT edit{};
         if (!hovered && g_searchEdit && IsWindowVisible(g_searchEdit) &&
@@ -5123,8 +7169,18 @@ void UpdateSearchBoxHoverFromCursor() {
             hovered = PtInRect(&edit, cursor);
         }
     }
-    if (g_searchButtonHovered == hovered) return;
+    static UINT previousFavoriteButton = 0;
+    UINT favoriteButton = 0;
+    if (g_folderLabel && IsWindowVisible(g_folderLabel) && hovered) {
+        POINT local = cursor;
+        if (ScreenToClient(g_folderLabel, &local))
+            favoriteButton = FavoriteHeaderButtonAt(g_folderLabel, local);
+    }
+    if (g_searchButtonHovered == hovered && g_searchMagnifierHovered == magnifierHovered &&
+        previousFavoriteButton == favoriteButton) return;
     g_searchButtonHovered = hovered;
+    g_searchMagnifierHovered = magnifierHovered;
+    previousFavoriteButton = favoriteButton;
     InvalidateRect(g_folderLabel, nullptr, FALSE);
     if (g_searchEdit && IsWindowVisible(g_searchEdit)) {
         InvalidateRect(g_searchEdit, nullptr, TRUE);
@@ -5203,7 +7259,7 @@ LRESULT CALLBACK SearchEditSubclassProc(HWND hwnd, UINT message,
         }
     }
     if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
-        HandlePickerUiHotkey((UINT)wParam)) {
+        HandlePickerUiHotkey((UINT)wParam, lParam)) {
         return 0;
     }
     if (message == WM_KEYDOWN) {
@@ -5224,7 +7280,7 @@ LRESULT CALLBACK SearchEditSubclassProc(HWND hwnd, UINT message,
         if (wParam == VK_RETURN) {
             // Enter only hands off to the results when the edit has a query.
             // With an empty field, don't apply the previously selected image.
-            if (GetWindowTextLengthW(hwnd) > 0) {
+            if (GetWindowTextLengthW(hwnd) > 0 || HasPickerFilter()) {
                 FocusSelectedResult();
             }
             return 0;
@@ -5270,7 +7326,7 @@ LRESULT CALLBACK SearchEditSubclassProc(HWND hwnd, UINT message,
             HGDIOBJ previousFont = editFont
                 ? SelectObject(dc, editFont) : nullptr;
             const int left = client.left + LOWORD(margins);
-            const WCHAR prompt[] = L"Search wallpapers";
+            const WCHAR* prompt = CollectionSearchPrompt();
             // The edit is lowered for typed text. Align the custom hint to
             // the field instead, using the same baseline for both renderers.
             RECT promptRect{left, client.top, client.right, client.bottom};
@@ -5334,16 +7390,62 @@ PickerFooterCount g_pickerFooterCount;
 
 LONG PickerFooterCountWidth(const RECT& bounds) {
     if (!UsesDetachedSidebarHoneycomb()) return 104;
-    return bounds.right - bounds.left < 215 ? 66 : 77;
+    return bounds.right - bounds.left >= 294 ? 77 : 0;
 }
 
 RECT PickerFooterCountRect(const RECT& bounds) {
     if (IsSearchLayoutControls() || bounds.right - bounds.left < 106) return {};
     const LONG width = PickerFooterCountWidth(bounds);
+    if (width <= 3) return {};
     const LONG top = bounds.top +
         (HasFloatingControlPanel() && !UsesCompactFloatingSearch() ? 4 : 2);
     return {bounds.left + 3, top, bounds.left + width,
             top + kPickerStatusRowHeight};
+}
+
+enum class CollectionEmptyState {
+    None, Scanning, AnalyzingColors, NoSources, Unavailable, EmptyFolder, NoMatches
+};
+enum class CollectionEmptyAction { None, ClearFilters, ChooseFolder };
+
+CollectionEmptyState GetCollectionEmptyState() {
+    if (!g_visibleImageIndices.empty()) return CollectionEmptyState::None;
+    if (g_imageScanInProgress) return CollectionEmptyState::Scanning;
+    if (!g_images.empty() && g_colorFilter >= 0 && g_colorIndexing)
+        return CollectionEmptyState::AnalyzingColors;
+    if (!HasWallpaperSources()) return CollectionEmptyState::NoSources;
+    if (g_images.empty()) return g_folderUnavailable
+        ? CollectionEmptyState::Unavailable : CollectionEmptyState::EmptyFolder;
+    if (HasCollectionFilter()) return CollectionEmptyState::NoMatches;
+    return CollectionEmptyState::None;
+}
+
+PCWSTR CollectionEmptyMessage(CollectionEmptyState state) {
+    switch (state) {
+        case CollectionEmptyState::Scanning: return L"Scanning wallpaper sources…";
+        case CollectionEmptyState::AnalyzingColors: return g_colorIndexStatus.c_str();
+        case CollectionEmptyState::NoSources: return L"No wallpaper sources configured";
+        case CollectionEmptyState::Unavailable: return L"Wallpaper sources unavailable";
+        case CollectionEmptyState::EmptyFolder: return L"No supported wallpapers found";
+        case CollectionEmptyState::NoMatches: return NoCollectionMatches();
+        default: return L"";
+    }
+}
+
+CollectionEmptyAction EmptyStateAction(CollectionEmptyState state) {
+    switch (state) {
+        case CollectionEmptyState::NoMatches: return CollectionEmptyAction::ClearFilters;
+        case CollectionEmptyState::NoSources:
+        case CollectionEmptyState::Unavailable:
+        case CollectionEmptyState::EmptyFolder: return CollectionEmptyAction::ChooseFolder;
+        default: return CollectionEmptyAction::None;
+    }
+}
+
+std::wstring ProjectionEmptyMessage() {
+    const auto state = GetCollectionEmptyState();
+    if (state == CollectionEmptyState::NoMatches) return L"No matches · Clear filters in menu";
+    return CollectionEmptyMessage(state);
 }
 
 void UpdatePageLabel() {
@@ -5351,20 +7453,7 @@ void UpdatePageLabel() {
         return;
     }
     const size_t count = DisplayImageCount();
-    std::wstring label;
-    if (g_images.empty()) {
-        if (g_folder.empty()) {
-            label = L"Choose a wallpaper folder to get started.";
-        } else if (g_imageScanInProgress) {
-            label = L"Scanning wallpaper folder...";
-        } else if (g_folderUnavailable) {
-            label = L"Folder unavailable or unreadable.";
-        } else {
-            label = L"No supported images found.";
-        }
-    } else if (count == 0 && !g_searchQuery.empty()) {
-        label = L"No matching wallpapers.";
-    }
+    std::wstring label = CollectionEmptyMessage(GetCollectionEmptyState());
     const size_t position = g_breadcrumbImageIndex >= 0
         ? DisplayPositionForImageIndex(static_cast<size_t>(g_breadcrumbImageIndex))
         : count;
@@ -5386,7 +7475,8 @@ void UpdatePageLabel() {
 constexpr float kCardHoverBorderOpacity = 0.65f;
 
 bool UsesAnimatedCarouselBadges(CarouselStyle style) {
-    return IsTwoRowStrip(style) || style == CarouselStyle::StripCards ||
+    return IsTwoRowStrip(style) || style == CarouselStyle::StripRibbon ||
+           style == CarouselStyle::StripStaggered || style == CarouselStyle::StripCards ||
            style == CarouselStyle::StripStraightCards ||
            style == CarouselStyle::StripSlantedCards ||
            style == CarouselStyle::Strip;
@@ -5504,7 +7594,7 @@ std::vector<size_t> DesiredThumbnailPages() {
         return pages;
     }
 
-    if (IsMosaicPicker()) {
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         const auto add = [&](size_t page) {
             if (page < pageCount && !IsPageInList(pages, page)) pages.push_back(page);
@@ -5521,6 +7611,15 @@ std::vector<size_t> DesiredThumbnailPages() {
                 const auto from = g_mosaicMorphFrom.find(card.image);
                 if (from != g_mosaicMorphFrom.end() && MosaicRectVisible(from->second))
                     add(card.position / kThumbnailPageSize);
+            }
+        }
+        if (SidebarMosaic() && !pages.empty()) {
+            const auto visiblePages = pages;
+            for (size_t page : visiblePages) {
+                if (page > 0) add(page - 1);
+                else if (MosaicLoopEnabled()) add(pageCount - 1);
+                if (page + 1 < pageCount) add(page + 1);
+                else if (MosaicLoopEnabled()) add(0);
             }
         }
         if (!pages.empty() && firstPage < pageCount) {
@@ -5563,7 +7662,7 @@ std::vector<size_t> DesiredThumbnailPages() {
         }
     };
     for (size_t slot = 0; slot < visibleSpan; ++slot) {
-        if (!g_searchQuery.empty() && offset + slot >= count) break;
+        if (HasCollectionFilter() && offset + slot >= count) break;
         addPage((offset + slot) % count);
     }
     for (size_t distance = 0;
@@ -5579,15 +7678,28 @@ std::vector<size_t> DesiredThumbnailPages() {
 
 void DestroyCachedPage(CachedThumbnailPage& page) {
     page.d2dBitmaps.clear();
-    for (HBITMAP bitmap : page.bitmaps) {
-        if (bitmap) {
-            DeleteObject(bitmap);
-        }
-    }
     page.bitmaps.clear();
 }
 
+void LogPickerCache(PCWSTR reason) {
+    // Rapid scrolling can settle repeatedly. Keep summaries useful without
+    // flooding the log; open, hide, switch and reset events still log immediately.
+    if (wcscmp(reason, L"settled") == 0) {
+        static ULONGLONG lastSettledLog = 0;
+        const auto now = GetTickCount64();
+        if (lastSettledLog && now - lastSettledLog < 2000) return;
+        lastSettledLog = now;
+    }
+    const auto& d = g_pickerCacheStats;
+    Wh_Log(L"[SWS cache] %ls view=%ls layout=%d gen=%llu pages=%zu pending=%zu warm=%zu/%zuKiB hits=%u decoded=%u uploads=%u failed=%u cancelled=%u evictions=%u",
+        reason, PickerViewInfo(g_pickerView).key, ActivePickerLayoutValue(),
+        static_cast<unsigned long long>(g_folderGeneration.load()), g_thumbnailCache.size(),
+        g_pendingThumbnailPages.size(), g_pickerWarm.size(), g_pickerWarmBytes / 1024,
+        d.hits, d.decoded, d.uploads, d.failed, d.cancelled, d.evictions);
+}
 void ClearThumbnailCache() {
+    if (!g_thumbnailCache.empty()) LogPickerCache(L"page reset");
+    for (auto& pending : g_pendingThumbnailPages) pending.cancel->store(true);
     for (CachedThumbnailPage& page : g_thumbnailCache) {
         DestroyCachedPage(page);
     }
@@ -5646,7 +7758,7 @@ const CachedThumbnailPage::ImageMetadata* CachedImageMetadata(
 bool HasCachedPage(size_t page) {
     return std::any_of(g_thumbnailCache.begin(), g_thumbnailCache.end(),
                        [page](const CachedThumbnailPage& cached) {
-                           return cached.page == page;
+                           return cached.page == page && cached.complete;
                        });
 }
 
@@ -5731,14 +7843,6 @@ void SetViewAnchor(size_t image) {
     if (g_pickerWindow) KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
 }
 
-size_t CurrentGenerationPendingCount() {
-    return (size_t)std::count_if(
-        g_pendingThumbnailPages.begin(), g_pendingThumbnailPages.end(),
-        [](const PendingThumbnailPage& pending) {
-            return pending.generation == g_folderGeneration.load();
-        });
-}
-
 void PruneThumbnailCache(const std::vector<size_t>& desiredPages) {
     for (auto it = g_thumbnailCache.begin(); it != g_thumbnailCache.end();) {
         if (!IsPageInList(desiredPages, it->page)) {
@@ -5750,20 +7854,53 @@ void PruneThumbnailCache(const std::vector<size_t>& desiredPages) {
     }
 }
 
-bool StartThumbnailPageLoad(size_t page) {
-    if (g_visibleImageIndices.empty()) {
-        return false;
-    }
-    std::vector<std::wstring> paths;
-    paths.reserve(kThumbnailPageSize);
+CachedThumbnailPage& PreparePickerPage(size_t page) {
+    for (auto& entry : g_thumbnailCache) if (entry.page == page) return entry;
+    auto& entry = g_thumbnailCache.emplace_back();
+    entry.page = page;
+    entry.bitmaps.resize(kThumbnailPageSize);
+    entry.metadata.resize(kThumbnailPageSize);
+    entry.carouselFadeStartedAt.resize(kThumbnailPageSize);
+    entry.complete = true;
     for (size_t slot = 0; slot < kThumbnailPageSize; ++slot) {
         const size_t image = ImageIndexForPageSlot(page, slot);
-        paths.push_back(image < g_images.size() ? g_images[image]
-                                                : std::wstring());
+        if (image >= g_images.size()) continue;
+        const auto& path = g_images[image];
+        auto found = g_pickerWarm.find(path);
+        const auto stamp = g_colorFileStamps.find(path);
+        if (found == g_pickerWarm.end() || stamp == g_colorFileStamps.end() ||
+            !(found->second.stamp == stamp->second)) {
+            entry.complete = false;
+            continue;
+        }
+        auto& hit = found->second;
+        hit.used = ++g_pickerUseSerial;
+        entry.bitmaps[slot] = hit.pixels;
+        entry.metadata[slot] = hit.metadata;
+        entry.carouselFadeStartedAt[slot] = 1;
+        if (hit.metadata.height && !g_mosaicRatios.count(image)) {
+            g_mosaicRatios[image] = static_cast<double>(hit.metadata.width) / hit.metadata.height;
+            g_mosaicGeometryDirty = true;
+        }
+        ++g_pickerCacheStats.hits;
     }
+    return entry;
+}
+
+bool StartThumbnailPageLoad(CachedThumbnailPage& entry) {
+    const auto page = entry.page;
+    std::vector<std::wstring> paths(kThumbnailPageSize);
+    size_t first = 0;
+    for (size_t slot = 0; slot < kThumbnailPageSize; ++slot) {
+        const size_t image = ImageIndexForPageSlot(page, slot);
+        if (image >= g_images.size() || entry.bitmaps[slot]) continue;
+        paths[slot] = g_images[image];
+        if (static_cast<int>(image) == g_selectedImage) first = slot;
+    }
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
     auto* job = new ThumbnailPageJob{g_hostWindow, g_folderGeneration.load(), page,
-                                     std::move(paths), IsMosaicPicker()};
-    g_pendingThumbnailPages.push_back({g_folderGeneration.load(), page});
+                                     std::move(paths), cancel, first};
+    g_pendingThumbnailPages.push_back({job->generation, page, cancel});
     if (!StartBackgroundThread(ThumbnailPageThreadProc, job)) {
         g_pendingThumbnailPages.pop_back();
         delete job;
@@ -5773,38 +7910,56 @@ bool StartThumbnailPageLoad(size_t page) {
 }
 
 void ScheduleThumbnailWindow() {
-    if (g_mosaicThumbnailMode != IsMosaicPicker()) {
-        g_mosaicThumbnailMode = IsMosaicPicker();
+    // Drop old scroll momentum when switching crop families, independently of pixel reuse.
+    static bool previousNaturalCrop = false;
+    const bool naturalCrop = UsesNaturalPickerCrop();
+    if (previousNaturalCrop != naturalCrop) {
+        previousNaturalCrop = naturalCrop;
         g_gridScrollLastTick = 0;
         if (g_pickerWindow) KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
         g_mosaicTarget = g_mosaicScroll;
-        ++g_folderGeneration;
-        ClearThumbnailCache();
     }
-    if (g_imageScanInProgress || g_visibleImageIndices.empty() || !g_hostWindow) {
-        return;
+    if ((g_imageScanInProgress && g_imageScanReplacesCollection) ||
+        g_visibleImageIndices.empty() || !g_hostWindow ||
+        g_shuttingDown.load()) return;
+    static int previousView = -1, previousLayout = -100;
+    if (previousView != static_cast<int>(g_pickerView) || previousLayout != ActivePickerLayoutValue()) {
+        previousView = static_cast<int>(g_pickerView);
+        previousLayout = ActivePickerLayoutValue();
+        LogPickerCache(L"switch");
     }
-    const std::vector<size_t> desiredPages = DesiredThumbnailPages();
-    PruneThumbnailCache(desiredPages);
-    size_t pending = CurrentGenerationPendingCount();
-    for (size_t page : desiredPages) {
-        if (HasCachedPage(page) || HasPendingPage(page)) {
-            continue;
-        }
-        if (pending >= kMaxThumbnailWorkers) {
-            break;
-        }
-        if (StartThumbnailPageLoad(page)) {
-            ++pending;
+    auto desired = DesiredThumbnailPages();
+    if (g_selectedImage >= 0) {
+        const auto focus = PageForImageIndex(static_cast<size_t>(g_selectedImage));
+        auto it = std::find(desired.begin(), desired.end(), focus);
+        if (it != desired.end()) std::rotate(desired.begin(), it, it + 1);
+    }
+    for (auto& pending : g_pendingThumbnailPages)
+        if (pending.generation != g_folderGeneration.load() || !IsPageInList(desired, pending.page))
+            pending.cancel->store(true);
+    PruneThumbnailCache(desired);
+    const auto hits = g_pickerCacheStats.hits;
+    for (size_t page : desired) {
+        if (HasCachedPage(page) || HasPendingPage(page)) continue;
+        auto& entry = PreparePickerPage(page);
+        // Count retiring generations too. The final message schedules the next job.
+        if (!entry.complete && g_pendingThumbnailPages.size() < kMaxThumbnailWorkers)
+            StartThumbnailPageLoad(entry);
+    }
+    if (g_pickerCacheStats.hits != hits && g_carouselView) {
+        InvalidateRect(g_carouselView, nullptr, FALSE);
+        if (UsesMosaicGeometry() && g_mosaicGeometryDirty) {
+            BuildMosaicGeometry();
+            if (!g_resolveWarmPagesPosted)
+                g_resolveWarmPagesPosted = PostMessageW(g_hostWindow, kResolveWarmPickerPages, 0, 0) != FALSE;
         }
     }
 }
-
 void RefreshList() {
     if (!g_tiles[0]) {
         return;
     }
-    if (IsMosaicPicker()) {
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         ScheduleThumbnailWindow();
         UpdateFolderLabel();
@@ -5851,25 +8006,6 @@ void RefreshList() {
     UpdatePageLabel();
 }
 
-void InvalidateVisibleThumbnailPage(size_t page) {
-    if (UsesCarouselCanvas()) {
-        if (g_carouselView &&
-            IsPageInList(DesiredThumbnailPages(), page)) {
-            InvalidateRect(g_carouselView, nullptr, FALSE);
-        }
-        return;
-    }
-    if (UsesGridCanvas()) {
-        if (IsPageInList(DesiredThumbnailPages(), page) && g_carouselView) {
-            InvalidateRect(g_carouselView, nullptr, FALSE);
-        }
-        return;
-    }
-    if (g_carouselView && IsPageInList(DesiredThumbnailPages(), page)) {
-        InvalidateRect(g_carouselView, nullptr, FALSE);
-    }
-}
-
 void RestartSlideshowCountdown() {
     if (!g_hostWindow) return;
     KillTimer(g_hostWindow, kWallpaperSlideshowTimer);
@@ -5884,10 +8020,276 @@ void RestartSlideshowCountdown() {
     }
 }
 
+// Only the host UI thread owns the watch list and scan scheduling state.
+std::atomic<bool> g_sourceChangePosted{false};
+bool g_sourceRefreshNeeded = false;
+
+struct WallpaperSourceWatch {
+    HWND window;
+    HANDLE notification = INVALID_HANDLE_VALUE;
+    PTP_WAIT wait = nullptr;
+    std::mutex mutex;
+    std::atomic<bool> active{false};
+
+    explicit WallpaperSourceWatch(HWND owner, const std::wstring& root)
+        : window(owner) {
+        notification = FindFirstChangeNotificationW(root.c_str(), TRUE,
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
+            FILE_NOTIFY_CHANGE_LAST_WRITE);
+        if (notification == INVALID_HANDLE_VALUE) return;
+        wait = CreateThreadpoolWait(OnChange, this, nullptr);
+        if (!wait) return;
+        active = true;
+        SetThreadpoolWait(wait, notification, nullptr);
+    }
+
+    ~WallpaperSourceWatch() {
+        if (wait) {
+            {
+                const std::lock_guard lock(mutex);
+                active = false;
+                SetThreadpoolWait(wait, nullptr, nullptr);
+            }
+            WaitForThreadpoolWaitCallbacks(wait, TRUE);
+            CloseThreadpoolWait(wait);
+        }
+        if (notification != INVALID_HANDLE_VALUE) {
+            FindCloseChangeNotification(notification);
+        }
+    }
+
+    static void CALLBACK OnChange(PTP_CALLBACK_INSTANCE, void* context,
+                                  PTP_WAIT wait, TP_WAIT_RESULT) {
+        auto& watch = *static_cast<WallpaperSourceWatch*>(context);
+        const std::lock_guard lock(watch.mutex);
+        if (!watch.active.load()) return;
+        watch.active = FindNextChangeNotification(watch.notification) != FALSE;
+        if (watch.active.load()) SetThreadpoolWait(wait, watch.notification, nullptr);
+        if (!g_sourceChangePosted.exchange(true) &&
+            !PostBackgroundMessage(watch.window, kWallpaperSourcesChanged, 0, 0)) {
+            g_sourceChangePosted = false;
+        }
+    }
+};
+
+// UI owns active watches; a worker owns uncommitted watches until accepted.
+struct SourceWatchEntry {
+    std::unique_ptr<WallpaperSourceWatch> watch;
+    ULONGLONG retryAfter = 0;
+};
+struct SourceWatchJob {
+    HWND owner;
+    std::vector<std::wstring> roots;
+};
+struct SourceWatchResult {
+    std::map<std::wstring, std::unique_ptr<WallpaperSourceWatch>> watches;
+};
+std::map<std::wstring, SourceWatchEntry> g_sourceWatches;
+bool g_sourceWatchJobActive = false;
+constexpr ULONGLONG kSourceWatchRetryMs = 30000;
+
+std::vector<std::wstring> WallpaperScanRoots() {
+    auto roots = g_wallpaperSources.additionalFolders;
+    if (!g_folder.empty()) roots.push_back(NormalizeWallpaperSource(g_folder));
+    return roots;
+}
+
+// Only retain directory notifications on positively identified internal storage.
+// DRIVE_FIXED alone also covers many USB enclosures. Unknown storage remains
+// usable via the normal scan-on-open fallback.
+static bool IsWatchableStorageBus(STORAGE_BUS_TYPE bus) {
+    switch (bus) {
+        case BusTypeAta:
+        case BusTypeSata:
+        case BusTypeNvme:
+        case BusTypeScsi:
+        case BusTypeSas:
+        case BusTypeRAID:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsWatchableVolumeStorage(const wchar_t* mountPoint) {
+    wchar_t volumeName[MAX_PATH]{};
+    if (!GetVolumeNameForVolumeMountPointW(mountPoint, volumeName, ARRAYSIZE(volumeName)))
+        return false;
+    const size_t length = wcslen(volumeName);
+    if (!length || volumeName[length - 1] != L'\\') return false;
+    volumeName[length - 1] = L'\0';
+
+    // Query metadata only. The handle is closed on every return (also if
+    // allocating the descriptor throws) before a directory watch is opened.
+    struct VolumeProbe {
+        HANDLE handle;
+        ~VolumeProbe() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
+    } volume{CreateFileW(volumeName, 0,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, 0, nullptr)};
+    if (volume.handle == INVALID_HANDLE_VALUE) return false;
+
+    STORAGE_PROPERTY_QUERY query{};
+    query.PropertyId = StorageDeviceProperty;
+    query.QueryType = PropertyStandardQuery;
+    STORAGE_DESCRIPTOR_HEADER header{};
+    DWORD returned = 0;
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_QUERY_PROPERTY,
+            &query, sizeof(query), &header, sizeof(header), &returned, nullptr) ||
+        returned < sizeof(header) || header.Size < sizeof(STORAGE_DEVICE_DESCRIPTOR) ||
+        header.Size > 65536) return false;
+
+    // Storage descriptors have variable-length trailing fields.
+    std::vector<BYTE> bytes(header.Size);
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_QUERY_PROPERTY,
+            &query, sizeof(query), bytes.data(), static_cast<DWORD>(bytes.size()),
+            &returned, nullptr) || returned < sizeof(STORAGE_DEVICE_DESCRIPTOR) ||
+        returned > bytes.size()) return false;
+    STORAGE_DEVICE_DESCRIPTOR descriptor{};
+    memcpy(&descriptor, bytes.data(), sizeof(descriptor));
+    if (descriptor.Version < sizeof(descriptor) || descriptor.Size < sizeof(descriptor) ||
+        descriptor.Size > returned || descriptor.RemovableMedia ||
+        !IsWatchableStorageBus(descriptor.BusType)) return false;
+
+    // Also cover hot-removable devices using an otherwise internal bus,
+    // such as an eSATA disk or an externally attached PCIe/NVMe enclosure.
+    STORAGE_HOTPLUG_INFO hotplug{};
+    hotplug.Size = sizeof(hotplug);
+    if (!DeviceIoControl(volume.handle, IOCTL_STORAGE_GET_HOTPLUG_INFO,
+            nullptr, 0, &hotplug, sizeof(hotplug), &returned, nullptr) ||
+        returned < sizeof(hotplug) || hotplug.Size < sizeof(hotplug)) return false;
+    return !hotplug.MediaRemovable && !hotplug.MediaHotplug && !hotplug.DeviceHotplug;
+}
+
+// Avoid retained handles on removable volumes and shares, including mounted
+// volumes. All probing happens on the worker, not the picker UI.
+bool CanWatchWallpaperSource(const std::wstring& root) {
+    if (PathIsUNCW(root.c_str())) return false;
+    wchar_t driveRoot[] = L"X:\\";
+    if (root.size() < 3 || root[1] != L':' ||
+        (root[2] != L'\\' && root[2] != L'/')) return false;
+    driveRoot[0] = root[0];
+    if (GetDriveTypeW(driveRoot) != DRIVE_FIXED) return false;
+    std::wstring volume(32768, L'\0');
+    return GetVolumePathNameW(root.c_str(), volume.data(),
+                              static_cast<DWORD>(volume.size())) &&
+           GetDriveTypeW(volume.c_str()) == DRIVE_FIXED &&
+           IsWatchableVolumeStorage(volume.c_str());
+}
+
+DWORD WINAPI SourceWatchThreadProc(void* parameter) {
+    std::unique_ptr<SourceWatchJob> job(static_cast<SourceWatchJob*>(parameter));
+    auto result = std::make_unique<SourceWatchResult>();
+    for (const auto& root : job->roots) {
+        if (g_shuttingDown.load()) break;
+        try {
+            auto& watch = result->watches[root];
+            if (CanWatchWallpaperSource(root)) {
+                auto candidate = std::make_unique<WallpaperSourceWatch>(job->owner, root);
+                if (candidate->active.load()) watch = std::move(candidate);
+            } else {
+                Wh_Log(L"[Sources] Using scan-on-open for source: %ls", root.c_str());
+            }
+        } catch (...) {
+            Wh_Log(L"[Sources] Could not initialize source watch");
+        }
+    }
+    if (PostBackgroundMessage(job->owner, kWallpaperSourceWatchesReady, 0,
+                              reinterpret_cast<LPARAM>(result.get()))) result.release();
+    return 0;
+}
+
+bool UpdateWallpaperSourceWatches(const std::vector<std::wstring>& roots) {
+    for (auto it = g_sourceWatches.begin(); it != g_sourceWatches.end();) {
+        if (std::find(roots.begin(), roots.end(), it->first) == roots.end())
+            it = g_sourceWatches.erase(it);
+        else ++it;
+    }
+    bool needsFallback = false;
+    const auto now = GetTickCount64();
+    auto job = std::make_unique<SourceWatchJob>();
+    job->owner = g_hostWindow;
+    for (const auto& root : roots) {
+        auto& entry = g_sourceWatches[root];
+        if (entry.watch && entry.watch->active.load()) continue;
+        needsFallback = true;
+        entry.watch.reset();
+        if (!g_sourceWatchJobActive && now >= entry.retryAfter) {
+            entry.retryAfter = now + kSourceWatchRetryMs;
+            if (std::find(job->roots.begin(), job->roots.end(), root) == job->roots.end())
+                job->roots.push_back(root);
+        }
+    }
+    if (!job->roots.empty() && !g_shuttingDown.load() && g_hostWindow) {
+        if (StartBackgroundThread(SourceWatchThreadProc, job.get())) {
+            job.release();
+            g_sourceWatchJobActive = true;
+        }
+    }
+    return needsFallback;
+}
+
+void AcceptWallpaperSourceWatches(SourceWatchResult& result) {
+    g_sourceWatchJobActive = false;
+    const auto now = GetTickCount64();
+    for (auto& [root, watch] : result.watches) {
+        auto it = g_sourceWatches.find(root);
+        if (it == g_sourceWatches.end()) continue; // removed during setup
+        auto& entry = it->second;
+        if (watch && watch->active.load()) {
+            entry.watch = std::move(watch);
+            entry.retryAfter = 0;
+            // Close the scan/watch installation gap with one catch-up scan.
+            g_sourceRefreshNeeded = true;
+        } else entry.retryAfter = now + kSourceWatchRetryMs;
+    }
+    // A settings change may have added roots during the previous job.
+    UpdateWallpaperSourceWatches(WallpaperScanRoots());
+}
+
+void QueueImageScan(std::vector<std::wstring> roots, bool keepPickerState) {
+    const auto generation = ++g_scanGeneration;
+    auto job = std::make_unique<ImageScanJob>(
+        ImageScanJob{g_hostWindow, std::move(roots), g_wallpaperSources,
+                     generation, keepPickerState});
+    g_imageScanInProgress = StartBackgroundThread(ImageListThreadProc, job.get());
+    g_imageScanReplacesCollection = g_imageScanInProgress && !keepPickerState;
+    if (g_imageScanInProgress) {
+        job.release();
+        // An automatic refresh can start while an empty collection is
+        // visible. Publish the scanning state even with controls hidden.
+        if (g_visibleImageIndices.empty()) {
+            UpdatePageLabel();
+            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+        }
+    } else {
+        g_sourceRefreshNeeded = true;
+        Wh_Log(L"Could not start wallpaper scan for '%ls'", g_folder.c_str());
+    }
+}
+
+void TryRefreshWallpaperSources() {
+    if (!g_sourceRefreshNeeded || g_imageScanInProgress || g_transitionActive ||
+        !HasWallpaperSources() || g_shuttingDown.load()) return;
+    g_sourceRefreshNeeded = false;
+    QueueImageScan(WallpaperScanRoots(), true);
+}
+
+void ScheduleWallpaperSourceRefresh(HWND host) {
+    if (!g_sourceRefreshNeeded || g_imageScanInProgress || g_transitionActive ||
+        !g_pickerWindow || !IsWindowVisible(g_pickerWindow)) return;
+    if (!SetTimer(host, kWallpaperSourceRefreshTimer, kWallpaperSourceQuietMs, nullptr)) {
+        TryRefreshWallpaperSources();
+    }
+}
+
 void StartImageScan() {
     RestartSlideshowCountdown();
     ++g_folderGeneration;
-    const std::uint64_t generation = ++g_scanGeneration;
+    ++g_scanGeneration;
+    auto roots = WallpaperScanRoots();
+    UpdateWallpaperSourceWatches(roots);
+    g_sourceRefreshNeeded = false;
     if (g_pickerWindow) {
         KillTimer(g_pickerWindow, kSearchFilterTimer);
         KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
@@ -5899,11 +8301,19 @@ void StartImageScan() {
     g_visibleImageIndices.clear();
     g_searchQuery.clear();
     g_pendingSearchQuery.clear();
+    ResetCollectionFilterFlags();
+    collection_color::NewScan();
+    g_colorFileStamps.clear();
+    const bool hadTemporaryControls = g_temporarySearchControls;
+    const bool committedVisibility = StopControlVisibilityMotion(true);
+    g_temporarySearchControls = false;
+    UpdateEffectiveControlStyle();
     g_searchExpanded = false;
     if (g_searchEdit) {
         SetWindowTextW(g_searchEdit, L"");
         ShowWindow(g_searchEdit, SW_HIDE);
     }
+    RefreshFavoriteControls();
     g_viewAnchor = 0;
     g_page = 0;
     g_gridScrollOffset = 0;
@@ -5916,29 +8326,22 @@ void StartImageScan() {
     g_currentImage = -1;
     g_folderUnavailable = false;
     g_imageScanInProgress = false;
+    g_imageScanReplacesCollection = false;
     ClearThumbnailCache();
+    if ((hadTemporaryControls || committedVisibility) &&
+        g_pickerWindow && IsWindowVisible(g_pickerWindow))
+        RefreshControlVisibilityLayout(hadTemporaryControls);
 
     if (!HasWallpaperSources()) {
         RefreshList();
         return;
     }
 
-    g_imageScanInProgress = true;
+    QueueImageScan(std::move(roots), false);
+    g_folderUnavailable = !g_imageScanInProgress;
     UpdateFolderLabel();
     UpdatePageLabel();
     RefreshList();
-
-    auto roots = g_wallpaperSources.additionalFolders;
-    if (!g_folder.empty()) roots.push_back(NormalizeWallpaperSource(g_folder));
-    auto* job = new ImageScanJob{g_hostWindow, std::move(roots), g_wallpaperSources, generation};
-    if (!StartBackgroundThread(ImageListThreadProc, job)) {
-        delete job;
-        g_imageScanInProgress = false;
-        g_folderUnavailable = true;
-        Wh_Log(L"Could not start wallpaper scan for '%ls'",
-               g_folder.c_str());
-        UpdatePageLabel();
-    }
 }
 
 // Folder selection, image decoding, and thumbnail loading
@@ -5978,9 +8381,264 @@ struct WallpaperRenderPlan {
     D2D1_RECT_F destination;
 };
 
+// Video decoders can return padded storage dimensions (e.g. 1920x1088)
+// although the visible frame is smaller. Work in the valid image area before
+// applying fit/crop; never interpret padding as part of the picture.
+struct VideoStillHints {
+    SIZE player{};
+    const std::atomic<UINT64>* stagedPlayer = nullptr;
+};
+static bool ValidVideoArea(const RECT& area, SIZE storage) {
+    return area.left >= 0 && area.top >= 0 && area.right > area.left &&
+        area.bottom > area.top && area.right <= storage.cx && area.bottom <= storage.cy;
+}
+static bool FullVideoArea(const RECT& area, SIZE storage) {
+    return area.left == 0 && area.top == 0 &&
+        area.right == storage.cx && area.bottom == storage.cy;
+}
+static bool CompatibleVideoStorage(SIZE storage, SIZE content) {
+    const auto compatible = [](LONG decoded, LONG visible) {
+        return visible > 0 && (decoded == visible ||
+            (decoded > visible && decoded - visible < 16 && decoded % 16 == 0));
+    };
+    return compatible(storage.cx, content.cx) && compatible(storage.cy, content.cy);
+}
+static RECT ChooseVideoArea(SIZE storage, std::optional<RECT> outputArea,
+    SIZE nativeStorage, std::optional<RECT> nativeArea, SIZE player, bool squarePixels,
+    const wchar_t** reason) {
+    const RECT full{0, 0, storage.cx, storage.cy};
+    if (outputArea && ValidVideoArea(*outputArea, storage) && !FullVideoArea(*outputArea, storage)) {
+        *reason = L"output aperture";
+        return *outputArea;
+    }
+    // Only borrow a source aperture if the native frame and output storage
+    // are dimensionally compatible; don't reapply a source crop after scaling
+    // or rotation by the source reader.
+    if (CompatibleVideoStorage(storage, nativeStorage)) {
+        if (nativeArea && ValidVideoArea(*nativeArea, nativeStorage) &&
+            ValidVideoArea(*nativeArea, storage) && !FullVideoArea(*nativeArea, storage)) {
+            *reason = L"source aperture";
+            return *nativeArea;
+        }
+        // Some decoders report the coded size but omit the display aperture.
+        // An explicitly smaller source frame is evidence of aligned padding.
+        if (nativeStorage.cx != storage.cx || nativeStorage.cy != storage.cy) {
+            *reason = L"source dimensions";
+            return {0, 0, nativeStorage.cx, nativeStorage.cy};
+        }
+    }
+    // GetNativeVideoSize reports aspect-corrected dimensions, so it must
+    // never be used as a pixel crop for non-square-pixel media.
+    if (squarePixels && CompatibleVideoStorage(storage, player) &&
+        (player.cx != storage.cx || player.cy != storage.cy)) {
+        *reason = L"player-confirmed padding";
+        return {0, 0, player.cx, player.cy};
+    }
+    *reason = L"full frame";
+    return full;
+}
+static std::optional<RECT> ReadVideoAperture(IMFMediaType* type, SIZE storage) {
+    if (!type) return {};
+    MFVideoArea area{};
+    for (const GUID* key : {&MF_MT_MINIMUM_DISPLAY_APERTURE, &MF_MT_GEOMETRIC_APERTURE}) {
+        UINT32 written = 0;
+        if (FAILED(type->GetBlob(*key, reinterpret_cast<UINT8*>(&area), sizeof(area), &written)) ||
+            written != sizeof(area)) continue;
+        const double x = area.OffsetX.value + area.OffsetX.fract / 65536.0;
+        const double y = area.OffsetY.value + area.OffsetY.fract / 65536.0;
+        if (x < 0 || y < 0 || area.Area.cx <= 0 || area.Area.cy <= 0 ||
+            x + area.Area.cx > storage.cx || y + area.Area.cy > storage.cy) continue;
+        const LONG left = static_cast<LONG>(std::lround(x));
+        const LONG top = static_cast<LONG>(std::lround(y));
+        const RECT valid{left, top, left + area.Area.cx, top + area.Area.cy};
+        if (ValidVideoArea(valid, storage) && !FullVideoArea(valid, storage)) return valid;
+    }
+    return {};
+}
+static void CopyVideoVisibleRows(BYTE* destination, UINT destinationStride,
+    const BYTE* logicalTop, std::ptrdiff_t pitch, const RECT& area) {
+    const UINT bytes = static_cast<UINT>(area.right - area.left) * 4;
+    for (LONG y = 0; y < area.bottom - area.top; ++y)
+        std::memcpy(destination + static_cast<size_t>(y) * destinationStride,
+            logicalTop + static_cast<std::ptrdiff_t>(y + area.top) * pitch +
+                static_cast<size_t>(area.left) * 4, bytes);
+}
+static bool SameVideoStillTime(double a, double b) {
+    // The independently running monitor players can report slightly
+    // different timestamps for the same frame. Keep the tolerance narrow;
+    // the initial frame remains distinct from an outgoing seek.
+    return a == b || (a > 0.0 && b > 0.0 && std::abs(a - b) <= 0.010);
+}
+winrt::com_ptr<IMFSourceReader> OpenPickerRgbVideoReader(PCWSTR path) {
+    if (!media_runtime::ready) return {};
+    winrt::com_ptr<IMFSourceReader> reader;
+    winrt::com_ptr<IMFAttributes> attrs;
+    winrt::com_ptr<IMFMediaType> output;
+    if (FAILED(media_runtime::createAttributes(attrs.put(), 1)) ||
+        FAILED(attrs->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE)) ||
+        FAILED(media_runtime::createReader(path, attrs.get(), reader.put())) ||
+        FAILED(reader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE)) ||
+        FAILED(reader->SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM, TRUE)) ||
+        FAILED(media_runtime::createMediaType(output.put())) ||
+        FAILED(output->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video)) ||
+        FAILED(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32)) ||
+        FAILED(reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, output.get()))) return {};
+    return reader;
+}
+
+winrt::com_ptr<IWICBitmapSource> VideoSampleToWic(IWICImagingFactory* factory,
+    IMFSourceReader* reader, IMFSample* sample, SIZE* presentationSize = nullptr,
+    VideoStillHints hints = {}) {
+    if (!factory || !reader || !sample) return {};
+    winrt::com_ptr<IMFMediaType> actual;
+    UINT64 frameSize = 0;
+    if (FAILED(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, actual.put())) ||
+        FAILED(actual->GetUINT64(MF_MT_FRAME_SIZE, &frameSize))) return {};
+    const UINT width = static_cast<UINT>(frameSize >> 32);
+    const UINT height = static_cast<UINT>(frameSize);
+    if (!width || !height || width > 8192 || height > 8192 ||
+        static_cast<std::uint64_t>(width) * height > 40000000ULL) return {};
+    const UINT stride = width * 4;
+    const SIZE storage{static_cast<LONG>(width), static_cast<LONG>(height)};
+    // Keep both the source and converted-output media types: the decoder's
+    // RGB32 type need not retain the compressed stream's aperture metadata.
+    winrt::com_ptr<IMFMediaType> native;
+    SIZE nativeStorage{};
+    UINT64 nativeFrame = 0;
+    if (SUCCEEDED(reader->GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READER_CURRENT_TYPE_INDEX, native.put())) &&
+        SUCCEEDED(native->GetUINT64(MF_MT_FRAME_SIZE, &nativeFrame))) {
+        const UINT64 nw = nativeFrame >> 32, nh = nativeFrame & 0xFFFFFFFFULL;
+        if (nw && nh && nw <= 8192 && nh <= 8192)
+            nativeStorage = {static_cast<LONG>(nw), static_cast<LONG>(nh)};
+    }
+    UINT64 aspect = 0;
+    if (FAILED(actual->GetUINT64(MF_MT_PIXEL_ASPECT_RATIO, &aspect)) &&
+        native && CompatibleVideoStorage(storage, nativeStorage))
+        native->GetUINT64(MF_MT_PIXEL_ASPECT_RATIO, &aspect);
+    const UINT32 num = static_cast<UINT32>(aspect >> 32);
+    const UINT32 den = static_cast<UINT32>(aspect);
+    const bool squarePixels = !num || !den || num == den;
+    SIZE player = hints.player;
+    if (hints.stagedPlayer) {
+        const UINT64 packed = hints.stagedPlayer->load();
+        if (packed) player = {static_cast<LONG>(packed >> 32), static_cast<LONG>(packed & 0xFFFFFFFFULL)};
+    }
+    const wchar_t* reason = nullptr;
+    const RECT visible = ChooseVideoArea(storage, ReadVideoAperture(actual.get(), storage),
+        nativeStorage, ReadVideoAperture(native.get(), nativeStorage), player, squarePixels, &reason);
+    const UINT visibleWidth = static_cast<UINT>(visible.right - visible.left);
+    const UINT visibleHeight = static_cast<UINT>(visible.bottom - visible.top);
+    const UINT copyStride = visibleWidth * 4;
+    if (presentationSize) {
+        *presentationSize = {static_cast<LONG>(visibleWidth), static_cast<LONG>(visibleHeight)};
+        const double adjusted = den ? static_cast<double>(visibleWidth) * num / den : 0.0;
+        if (adjusted >= 1.0 && adjusted <= 65536.0)
+            presentationSize->cx = static_cast<LONG>(std::lround(adjusted));
+        Wh_Log(L"[Live transition] Frame aperture: storage=%ux%u source=%ldx%ld player=%ldx%ld visible=%ld,%ld-%ld,%ld (%ls)",
+            width, height, nativeStorage.cx, nativeStorage.cy, player.cx, player.cy,
+            visible.left, visible.top, visible.right, visible.bottom, reason);
+    }
+    // Copy directly into WIC's locked bitmap; avoid a second full decoded
+    // frame allocation and memcpy (especially expensive for 4K videos).
+    winrt::com_ptr<IWICBitmap> bitmap;
+    winrt::com_ptr<IWICBitmapLock> lock;
+    const WICRect lockRect{0, 0, static_cast<INT>(visibleWidth), static_cast<INT>(visibleHeight)};
+    if (FAILED(factory->CreateBitmap(visibleWidth, visibleHeight, GUID_WICPixelFormat32bppBGR,
+                                     WICBitmapCacheOnLoad, bitmap.put())) ||
+        FAILED(bitmap->Lock(&lockRect, WICBitmapLockWrite, lock.put()))) return {};
+    UINT destinationStride = 0, destinationSize = 0;
+    BYTE* destination = nullptr;
+    if (FAILED(lock->GetStride(&destinationStride)) ||
+        FAILED(lock->GetDataPointer(&destinationSize, &destination)) ||
+        !destination || destinationStride < copyStride ||
+        static_cast<std::uint64_t>(destinationStride) * (visibleHeight - 1ULL) + copyStride > destinationSize)
+        return {};
+    winrt::com_ptr<IMFMediaBuffer> buffer;
+    if (FAILED(sample->ConvertToContiguousBuffer(buffer.put()))) return {};
+    // 2D buffers expose the first logical scanline, including a signed stride.
+    winrt::com_ptr<IMF2DBuffer> twoD;
+    if (SUCCEEDED(buffer->QueryInterface(IID_PPV_ARGS(twoD.put())))) {
+        BYTE* top = nullptr;
+        LONG pitch = 0;
+        if (FAILED(twoD->Lock2D(&top, &pitch))) return {};
+        const bool ok = top && std::abs(static_cast<long long>(pitch)) >= stride;
+        if (ok) CopyVideoVisibleRows(destination, destinationStride, top, pitch, visible);
+        twoD->Unlock2D();
+        if (!ok) return {};
+    } else {
+        BYTE* data = nullptr;
+        DWORD bytes = 0;
+        UINT32 signedStride = 0;
+        LONG pitch = -static_cast<LONG>(stride); // RGB32 DIB default is bottom-up
+        if (SUCCEEDED(actual->GetUINT32(MF_MT_DEFAULT_STRIDE, &signedStride)))
+            pitch = static_cast<LONG>(signedStride);
+        if (FAILED(buffer->Lock(&data, nullptr, &bytes))) return {};
+        const auto rowBytes = static_cast<std::uint64_t>(std::abs(static_cast<long long>(pitch)));
+        const bool ok = data && rowBytes >= stride &&
+            rowBytes * (height - 1ULL) + stride <= bytes;
+        if (ok) {
+            const BYTE* logicalTop = pitch < 0 ? data + static_cast<size_t>(height - 1) * rowBytes : data;
+            CopyVideoVisibleRows(destination, destinationStride, logicalTop, pitch, visible);
+        }
+        buffer->Unlock();
+        if (!ok) return {};
+    }
+    lock = nullptr;
+    return bitmap.as<IWICBitmapSource>();
+}
+
+winrt::com_ptr<IWICBitmapSource> ReadVideoStill(IWICImagingFactory* factory, PCWSTR path,
+    double seconds = 0.0, SIZE* presentationSize = nullptr, VideoStillHints hints = {}) {
+    if (!factory || !media_runtime::ready) return {};
+    auto reader = OpenPickerRgbVideoReader(path);
+    if (!reader) return {};
+    LONGLONG requestedTime = 0;
+    if (std::isfinite(seconds) && seconds > 0.0 && seconds < 86400.0) {
+        PROPVARIANT seek;
+        PropVariantInit(&seek);
+        seek.vt = VT_I8;
+        seek.hVal.QuadPart = static_cast<LONGLONG>(seconds * 10000000.0);
+        if (SUCCEEDED(reader->SetCurrentPosition(GUID_NULL, seek)))
+            requestedTime = seek.hVal.QuadPart;
+        PropVariantClear(&seek);
+        // If seeking is unavailable don't pretend the first frame matches.
+        if (!requestedTime) return {};
+    }
+    winrt::com_ptr<IMFSample> sample;
+    LONGLONG sampleTime = 0;
+    const auto readStart = GetTickCount64();
+    const unsigned limit = requestedTime ? 240u : 30u;
+    for (unsigned attempt = 0; attempt < limit && !g_shuttingDown.load(); ++attempt) {
+        DWORD flags = 0;
+        LONGLONG timestamp = 0;
+        winrt::com_ptr<IMFSample> next;
+        if (FAILED(reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0,
+            nullptr, &flags, &timestamp, next.put())) ||
+            (flags & MF_SOURCE_READERF_ERROR)) return {};
+        if (next) {
+            sample = std::move(next);
+            sampleTime = timestamp;
+            // Readers may seek to a preceding keyframe; decode towards the
+            // requested presentation time rather than always using frame zero.
+            if (timestamp >= requestedTime - 200000) break;
+        }
+        if ((flags & MF_SOURCE_READERF_ENDOFSTREAM) ||
+            (requestedTime && GetTickCount64() - readStart > 1000)) break;
+    }
+    if (!sample || (requestedTime &&
+        std::abs(static_cast<double>(sampleTime) - requestedTime) > 5000000.0)) {
+        if (presentationSize)
+            Wh_Log(L"[Live transition] Still seek unavailable: wanted=%.3fs decoded=%.3fs read=%llums",
+                seconds, sampleTime / 10000000.0, GetTickCount64() - readStart);
+        return {};
+    }
+    return VideoSampleToWic(factory, reader.get(), sample.get(), presentationSize, hints);
+}
+
 winrt::com_ptr<IWICBitmapSource> ReadOrientedFrame(
     IWICImagingFactory* factory,
     PCWSTR path) {
+    if (IsVideoFile(path)) return ReadVideoStill(factory, path);
     winrt::com_ptr<IWICBitmapDecoder> decoder;
     winrt::com_ptr<IWICBitmapFrameDecode> frame;
     if (FAILED(factory->CreateDecoderFromFilename(
@@ -6105,9 +8763,9 @@ winrt::com_ptr<IWICBitmapSource> CreateDisplayBitmap(
     return premultiplied.as<IWICBitmapSource>();
 }
 
-HBITMAP CreateThumbnailBitmap(
+PickerPixelsPtr CreateThumbnailBitmap(
     IWICImagingFactory* factory, PCWSTR path,
-    CachedThumbnailPage::ImageMetadata* metadata, bool preserveAspect) {
+    CachedThumbnailPage::ImageMetadata* metadata) {
     auto oriented = ReadOrientedFrame(factory, path);
     if (!oriented) {
         return nullptr;
@@ -6126,68 +8784,23 @@ HBITMAP CreateThumbnailBitmap(
         metadata->height = sourceHeight;
     }
 
-    const double targetAspect = (double)kThumbnailWidth / kThumbnailHeight;
-    const double sourceAspect = (double)sourceWidth / sourceHeight;
-    WICRect crop{0, 0, (INT)sourceWidth, (INT)sourceHeight};
-    if (!preserveAspect && sourceAspect > targetAspect) {
-        crop.Width = std::max<INT>(
-            1, (INT)std::floor(sourceHeight * targetAspect));
-        crop.X = ((INT)sourceWidth - crop.Width) / 2;
-    } else if (!preserveAspect && sourceAspect < targetAspect) {
-        crop.Height = std::max<INT>(
-            1, (INT)std::floor(sourceWidth / targetAspect));
-        crop.Y = ((INT)sourceHeight - crop.Height) / 2;
-    }
-
-    UINT thumbWidth = kThumbnailWidth, thumbHeight = kThumbnailHeight;
-    if (preserveAspect) {
-        constexpr double limit = 640.0;
-        const double scale = std::min(1.0, limit / std::max(sourceWidth, sourceHeight));
-        thumbWidth = std::max(1u, static_cast<UINT>(std::lround(sourceWidth * scale)));
-        thumbHeight = std::max(1u, static_cast<UINT>(std::lround(sourceHeight * scale)));
-    }
-    winrt::com_ptr<IWICBitmapClipper> clipper;
+    constexpr double limit = 640.0;
+    const double scale = std::min(1.0, limit / std::max(sourceWidth, sourceHeight));
+    const UINT thumbWidth = std::max(1u, static_cast<UINT>(std::lround(sourceWidth * scale)));
+    const UINT thumbHeight = std::max(1u, static_cast<UINT>(std::lround(sourceHeight * scale)));
     winrt::com_ptr<IWICBitmapScaler> scaler;
     winrt::com_ptr<IWICFormatConverter> converter;
-    if (FAILED(factory->CreateBitmapClipper(clipper.put())) ||
-        FAILED(clipper->Initialize(oriented.get(), &crop)) ||
-        FAILED(factory->CreateBitmapScaler(scaler.put())) ||
-        FAILED(scaler->Initialize(clipper.get(), thumbWidth,
-                                 thumbHeight,
-                                 WICBitmapInterpolationModeFant)) ||
+    if (FAILED(factory->CreateBitmapScaler(scaler.put())) ||
+        FAILED(scaler->Initialize(oriented.get(), thumbWidth, thumbHeight, WICBitmapInterpolationModeFant)) ||
         FAILED(factory->CreateFormatConverter(converter.put())) ||
-        FAILED(converter->Initialize(
-            scaler.get(), GUID_WICPixelFormat32bppPBGRA,
-            WICBitmapDitherTypeNone, nullptr, 0,
-            WICBitmapPaletteTypeMedianCut))) {
-        return nullptr;
-    }
-
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof(info.bmiHeader);
-    info.bmiHeader.biWidth = (LONG)thumbWidth;
-    info.bmiHeader.biHeight = -(LONG)thumbHeight;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-    void* pixels = nullptr;
-    HDC screen = GetDC(nullptr);
-    HBITMAP bitmap = screen
-        ? CreateDIBSection(screen, &info, DIB_RGB_COLORS, &pixels, nullptr, 0)
-        : nullptr;
-    if (screen) {
-        ReleaseDC(nullptr, screen);
-    }
-    if (!bitmap || !pixels ||
-        FAILED(converter->CopyPixels(
-            nullptr, thumbWidth * 4,
-            thumbWidth * thumbHeight * 4,
-            (BYTE*)pixels))) {
-        if (bitmap) {
-            DeleteObject(bitmap);
-        }
-        return nullptr;
-    }
+        FAILED(converter->Initialize(scaler.get(), GUID_WICPixelFormat32bppPBGRA,
+            WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeMedianCut))) return {};
+    auto bitmap = std::make_shared<PickerPixels>();
+    bitmap->width = thumbWidth;
+    bitmap->height = thumbHeight;
+    bitmap->bytes.resize(static_cast<size_t>(thumbWidth) * thumbHeight * 4);
+    if (FAILED(converter->CopyPixels(nullptr, thumbWidth * 4,
+        static_cast<UINT>(bitmap->bytes.size()), bitmap->bytes.data()))) return {};
     return bitmap;
 }
 
@@ -6533,8 +9146,13 @@ class WallpaperCanvas {
         if (FAILED(target->EndDraw())) {
             return false;
         }
+        return PresentLastFrame(window, position, 255);
+    }
+
+    // Reuse the already painted final frame for a short compositor handoff.
+    bool PresentLastFrame(HWND window, POINT position, BYTE opacity) {
         POINT source{0, 0};
-        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, opacity, AC_SRC_ALPHA};
         return UpdateLayeredWindow(window, nullptr, &position, &drawSize,
                                    dc, &source, 0, &blend, ULW_ALPHA) != FALSE;
     }
@@ -6608,6 +9226,55 @@ struct WallpaperChange {
     int pixelizeBlockSize;
 };
 
+// Rendered BGRA pixels are the only GPU-frame data sent to the transition
+// worker. D3D resources, immediate context and MediaEngine stay on the UI thread.
+struct LiveFramePixels {
+    RECT bounds{};
+    UINT stride = 0;
+    double seconds = 0.0;
+    std::vector<BYTE> pixels;
+};
+static void CopyOpaqueGpuRows(BYTE* dest, UINT destStride, const BYTE* source,
+    UINT sourceStride, UINT width, UINT height) {
+    for (UINT y = 0; y < height; ++y) {
+        BYTE* row = dest + static_cast<size_t>(y) * destStride;
+        std::memcpy(row, source + static_cast<size_t>(y) * sourceStride, static_cast<size_t>(width) * 4);
+        for (UINT x = 0; x < width; ++x) row[static_cast<size_t>(x) * 4 + 3] = 255;
+    }
+}
+struct LiveTransitionSnapshot {
+    std::wstring path;
+    RECT bounds{};
+    WallpaperFit fit = WallpaperFit::Fill;
+    double seconds = 0.0;
+    SIZE playerSize{};
+    std::shared_ptr<const LiveFramePixels> frame;
+};
+
+// One mixed transaction at a time. The playback thread owns desktop video HWNDs and engines;
+// the animation worker owns the still images and the temporary overlay.
+struct MixedWallpaperChange {
+    HWND playbackWindow = nullptr;
+    WallpaperChange request;
+    UINT_PTR id = 0;
+    std::vector<RECT> monitors;
+    std::vector<LiveTransitionSnapshot> outgoing;
+    std::vector<std::shared_ptr<const LiveFramePixels>> incomingFrames;
+    std::atomic<bool> incomingFramesPublished{false};
+    WallpaperFit incomingVideoFit = WallpaperFit::Fill;
+    bool incomingVideo = false;
+    bool captureOutgoing = false;
+    ULONGLONG requestedAt = 0;
+    std::atomic<bool> outgoingCaptured{false};
+    std::atomic<UINT64> incomingPlayerSize{0};
+    std::atomic<bool> commitArmed{false};
+    std::atomic<bool> stagingClean{true};
+    std::atomic<int> result{0}; // 0 pending, 2 committing, 1 success, -1 failed
+};
+std::shared_ptr<MixedWallpaperChange> g_mixedWallpaperChange;
+std::optional<WallpaperChange> g_queuedWallpaperChange;
+UINT_PTR g_nextMixedWallpaperId = 0;
+
 void PublishWallpaperRequest(const WallpaperChange& change) {
     AcquireSRWLockExclusive(&g_wallpaperRequestLock);
     g_latestWallpaperRequest.imageIndex = change.imageIndex;
@@ -6672,7 +9339,8 @@ void DrawWallpaperTransitionFrame(ID2D1Factory* geometryFactory,
                                   const D2D1_RECT_F* basePictureRect = nullptr,
                                   D2D1_MATRIX_3X2_F renderTransform =
                                       D2D1::Matrix3x2F::Identity(),
-                                  int pixelizeBlockSize = 36) {
+                                  int pixelizeBlockSize = 36,
+                                  bool opaquePictures = false) {
     const float width = (float)monitorSize.cx;
     const float height = (float)monitorSize.cy;
     const D2D1_RECT_F viewport{0, 0, width, height};
@@ -6696,7 +9364,9 @@ void DrawWallpaperTransitionFrame(ID2D1Factory* geometryFactory,
     }
 
     auto paint = [&](float x, float opacity, float y = 0.0f) {
-        if (backgroundBrush) {
+        // Mixed transitions already contain their background in each opaque
+        // still. Do not blend a second background over the old image.
+        if (backgroundBrush && !opaquePictures) {
             backgroundBrush->SetOpacity(opacity);
             target->FillRectangle({x, y, x + width, y + height},
                                   backgroundBrush.get());
@@ -8412,7 +11082,7 @@ void DrawWallpaperTransitionFrame(ID2D1Factory* geometryFactory,
                 paint(0, progress);
                 return;
             }
-            if (backgroundBrush) {
+            if (backgroundBrush && !opaquePictures) {
                 backgroundBrush->SetOpacity(progress);
                 target->FillRectangle(viewport, backgroundBrush.get());
             }
@@ -8731,12 +11401,13 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
         bool wallpaperCommitted = false;
         bool finished = false;
 
-        while (!finished) {
+        while (!finished && !g_shuttingDown.load()) {
             // Keep one overlay alive and retarget it in place. Before the
             // wallpaper is committed, preserve the current reveal progress;
             // after a commit, use the last destination as the visual base.
             float progress = progressBase;
             for (;;) {
+                if (g_shuttingDown.load()) break;
                 WallpaperTargetRequest latest = ReadWallpaperRequest();
                 if (latest.generation != target.generation &&
                     !latest.path.empty()) {
@@ -8865,7 +11536,7 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
                 SleepPumpingMessages(16);
             }
 
-            if (!shown || !bitmap) {
+            if (!shown || !bitmap || g_shuttingDown.load()) {
                 break;
             }
 
@@ -9087,6 +11758,3345 @@ class ScopedDpiAwarenessContext {
     DPI_AWARENESS_CONTEXT previous_;
 };
 
+// Live wallpapers use our D3D11 frame-server renderer when available and
+// retain the earlier HWND backend as a compatibility fallback. Both use a
+// desktop child window, never an opaque top-level window above the icon host.
+namespace live_wallpaper {
+constexpr UINT kStatusChanged = WM_APP + 51;
+constexpr UINT kTopology = WM_APP + 52;
+constexpr UINT kPower = WM_APP + 53;
+constexpr UINT kFinish = WM_APP + 54;
+static HWND playbackHost = nullptr; // Playback owner only.
+static HWND pickerHostCopy = nullptr; // Immutable from launch through join.
+static std::atomic<HWND> endpoint{nullptr};
+static HANDLE playbackThread = nullptr, initialized = nullptr, stopEvent = nullptr;
+static HANDLE finishEvent = nullptr;
+static std::atomic<UINT_PTR> deferredFinish{0};
+static std::mutex inboxMutex;
+static std::shared_ptr<MixedWallpaperChange> inbox, transaction;
+
+constexpr WCHAR kClass[] = L"SWS.LiveWallpaper";
+struct GpuSurface {
+    UINT width = 0, height = 0;
+    winrt::com_ptr<IDXGISwapChain1> swap;
+    std::array<winrt::com_ptr<ID3D11Texture2D>, 2> frames;
+    std::array<winrt::com_ptr<ID3D11RenderTargetView>, 2> views;
+    unsigned front = 0;
+    bool hasFrame = false;
+    bool presented = false;
+    LONGLONG pts = 0;
+    ULONGLONG lastFrameAt = 0, playStarted = 0;
+    unsigned failures = 0;
+};
+// Own the frame-server engine independently of any one desktop surface.
+// All calls and membership changes take place on the desktop playback thread.
+// Frame polling is a scheduling optimization, not a playback/FPS limit.
+// Only slow down after a stable sequence of actual PTS deltas. Known source
+// rates guard against interpreting dropped high-FPS frames as a slow video.
+static constexpr UINT kGpuBasePollMs = 16;
+// Observe actual host pulses, not just the requested WM_TIMER interval.
+// The window is reset when the timer is replaced or stopped. No additional
+// timer or worker thread is needed.
+struct GpuHostTimerTiming {
+    double lastAt = 0.0;
+    double gapMs = 0.0;
+    double meanGapMs = 0.0;
+    double peakGapMs = 0.0;
+    UINT intervalMs = 0;
+    unsigned samples = 0;
+    bool haveLast = false;
+
+    void Reset() { *this = {}; }
+    void Tick(double now, UINT requested) {
+        const double gap = now - lastAt;
+        if (!haveLast || !requested || requested != intervalMs || gap <= 0.0 || gap > 1000.0) {
+            Reset();
+            haveLast = requested != 0;
+            lastAt = now;
+            intervalMs = requested;
+            return;
+        }
+        lastAt = now;
+        gapMs = gap;
+        meanGapMs = samples ? meanGapMs * 0.875 + gap * 0.125 : gap;
+        peakGapMs = std::max(gap, peakGapMs * 0.95);
+        if (samples < 255) ++samples;
+    }
+};
+struct GpuCadenceDecision {
+    const wchar_t* reason = L"none";
+    double expectedMs = 0.0;
+    double observedMs = 0.0;
+    UINT beforeMs = kGpuBasePollMs;
+    UINT afterMs = kGpuBasePollMs;
+    bool exposed = false;
+    bool reduced = false;
+};
+struct GpuFrameCadence {
+    double nominalMs = 0.0;
+    double measuredMs = 0.0;
+    double lastFrameAt = 0.0;
+    double nextPollAt = 0.0;
+    double earliestPhase = 0.0;
+    double retryAt = 0.0;
+    LONGLONG lastPts = 0;
+    unsigned stableSamples = 0;
+    unsigned emptySamples = 0;
+    unsigned backoffs = 0;
+    unsigned tier = 0; // 0: normal, 1: guarded, 2: fixed
+    unsigned timerPressureSamples = 0;
+    bool havePts = false;
+    bool adaptive = false;
+    bool probe = false;
+    bool disabled = false;
+    bool exposedSinceFrame = false;
+    GpuCadenceDecision lastDecision;
+
+    void ResetLearning() {
+        measuredMs = 0.0;
+        lastFrameAt = nextPollAt = earliestPhase = 0.0;
+        lastPts = 0;
+        stableSamples = emptySamples = timerPressureSamples = 0;
+        havePts = adaptive = probe = exposedSinceFrame = false;
+        // Keep the learned safety tier, stream metadata and previous
+        // decisions while a monitor pauses/resumes or the video loops.
+    }
+    double SafePeriod() const {
+        return nominalMs > 0.0 ? std::min(nominalMs, measuredMs) : measuredMs;
+    }
+    static UINT TargetForPeriod(double period, unsigned level) {
+        const UINT normal = static_cast<UINT>(std::clamp(period - 12.0,
+            static_cast<double>(kGpuBasePollMs), 48.0));
+        if (level >= 2) return kGpuBasePollMs;
+        if (level == 1) return kGpuBasePollMs + (normal - kGpuBasePollMs) / 2;
+        return normal;
+    }
+    UINT TargetMs() const {
+        return disabled ? kGpuBasePollMs : TargetForPeriod(SafePeriod(), tier);
+    }
+    UINT IntervalMs() const {
+        return adaptive && !probe ? TargetMs() : kGpuBasePollMs;
+    }
+    const wchar_t* TierName() const {
+        return disabled || tier >= 2 ? L"fixed" : tier == 1 ? L"guarded" : L"normal";
+    }
+    bool BackOff(double now, const wchar_t* reason = L"poll-error", double observedMs = 0.0) {
+        const bool wasAdaptive = adaptive;
+        if (wasAdaptive) {
+            const double expected = SafePeriod();
+            const UINT before = TargetMs();
+            const bool exposed = exposedSinceFrame;
+            if (exposed && tier < 2) ++tier;
+            // Do not repeatedly try the same unsafe interval. If the
+            // common host timer was already at baseline and no poll was
+            // skipped, relearn without blaming this decoder's policy.
+            if (tier >= 2 || (tier > 0 && TargetForPeriod(expected, tier) <= kGpuBasePollMs)) {
+                tier = 2;
+                disabled = true;
+            }
+            const UINT after = disabled ? kGpuBasePollMs : TargetForPeriod(expected, tier);
+            lastDecision = {reason, expected, observedMs, before, after, exposed, after < before};
+            ++backoffs;
+            // Immediately probe at 16ms and require a fresh stable run
+            // before trying the guarded tier (or retrying an unexposed one).
+            retryAt = now + (exposed ? 2500.0 : 1500.0);
+        }
+        ResetLearning();
+        return wasAdaptive;
+    }
+    bool NotePulse(const GpuHostTimerTiming& timing, double now) {
+        if (!adaptive) { timerPressureSamples = 0; return false; }
+        if (timing.intervalMs > kGpuBasePollMs) exposedSinceFrame = true;
+        // Act on repeated evidence, not a single UI/decoder delay. A
+        // sustained measured pulse interval approaching the video's frame
+        // period leaves too little room for a new frame to arrive.
+        const bool pressure = !probe && timing.intervalMs > kGpuBasePollMs &&
+            timing.samples >= 8 && timing.meanGapMs + 1.0 > SafePeriod();
+        if (pressure) {
+            if (++timerPressureSamples >= 5)
+                return BackOff(now, L"timer-pressure", timing.meanGapMs);
+        } else timerPressureSamples = 0;
+        return false;
+    }
+    bool ShouldSkip(double now) const {
+        // Guarded mode reduces the timer interval and also stops skipping
+        // early queries; a faster independent decoder can wake the host.
+        return adaptive && tier == 0 && !probe && now < nextPollAt;
+    }
+    void NoteSkipped() { exposedSinceFrame = true; }
+    bool OnFrame(LONGLONG pts, double now) {
+        // MF can offer the same unconsumed frame more than once.
+        // Count that as no new PTS, not as a change of source cadence.
+        if (havePts && pts == lastPts) return OnEmpty(now);
+        bool backedOff = false;
+        if (havePts && pts < lastPts) {
+            // Normal MP4 loops / backwards seeks start a new clock epoch,
+            // without treating the wrap as a dropped frame.
+            ResetLearning();
+        } else if (havePts) {
+            const double delta = (static_cast<double>(pts) - static_cast<double>(lastPts)) / 10000.0;
+            const double expected = SafePeriod();
+            const bool valid = std::isfinite(delta) && delta >= 5.0 && delta <= 250.0;
+            const bool matchesNominal = nominalMs <= 0.0 ||
+                std::abs(delta - nominalMs) <= std::max(0.75, nominalMs * 0.05);
+            const bool matchesObserved = measuredMs <= 0.0 ||
+                std::abs(delta - measuredMs) <= std::max(0.75, measuredMs * 0.06);
+            if (!valid || !matchesNominal || !matchesObserved) {
+                // Classify a likely multiple of the previous cadence
+                // separately from general VFR/timestamp irregularities.
+                const double multiple = expected > 0.0 && std::isfinite(delta) ? std::round(delta / expected) : 0.0;
+                const bool gap = multiple >= 2.0 &&
+                    std::abs(delta - multiple * expected) <= std::max(1.0, expected * 0.06);
+                const wchar_t* reason = gap ? L"pts-gap" :
+                    !valid ? L"timestamp-discontinuity" : L"cadence-change";
+                backedOff = BackOff(now, reason, delta);
+                if (valid && matchesNominal && !gap) {
+                    measuredMs = delta;
+                    stableSamples = 1;
+                }
+            } else {
+                measuredMs = stableSamples ? measuredMs * 0.875 + delta * 0.125 : delta;
+                if (stableSamples < 255) ++stableSamples;
+            }
+        }
+        // Keep the earliest observed phase so a late poll cannot shift all
+        // future deadlines later.
+        const double phase = now - static_cast<double>(pts) / 10000.0;
+        earliestPhase = havePts ? std::min(earliestPhase, phase) : phase;
+        lastPts = pts;
+        lastFrameAt = now;
+        havePts = true;
+        probe = false;
+        exposedSinceFrame = false;
+        // Metadata and real empty polls guard against mistaking a poorly
+        // sampled fast stream for a slow one.
+        if (!adaptive && !disabled && now >= retryAt &&
+            stableSamples >= 12 && SafePeriod() >= 28.0 && TargetMs() > kGpuBasePollMs &&
+            (nominalMs > 0.0 || emptySamples >= 4))
+            adaptive = true;
+        nextPollAt = adaptive && tier == 0 ? earliestPhase + static_cast<double>(pts) / 10000.0 +
+            std::max(0.0, SafePeriod() - 18.0) : 0.0;
+        return backedOff;
+    }
+    bool OnEmpty(double now) {
+        if (havePts && emptySamples < 255) ++emptySamples;
+        if (adaptive) {
+            const double elapsed = now - lastFrameAt;
+            if (elapsed > SafePeriod() + 8.0) probe = true;
+            nextPollAt = 0.0;
+            if (elapsed > std::max(80.0, SafePeriod() * 2.25))
+                return BackOff(now, L"empty-timeout", elapsed);
+        } else if (havePts && now - lastFrameAt > 600.0) {
+            ResetLearning();
+        }
+        return false;
+    }
+};
+static double FrameClockMs() {
+    return std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+// Select a subset of real source frames using the media timestamps (100 ns).
+// Keep a phase-aligned deadline rather than comparing each frame with the
+// last rendered frame: e.g. 29.97/30 fps must not accidentally halve to 15.
+struct GpuFrameLimiter {
+    unsigned limit = 0;
+    bool havePts = false;
+    LONGLONG lastPts = 0;
+    double nextDuePts = 0.0;
+
+    void Reset() { havePts = false; }
+
+    bool ShouldPresent(LONGLONG pts, unsigned requestedLimit) {
+        if (limit != requestedLimit) {
+            limit = requestedLimit;
+            Reset();
+        }
+        if (!limit) return true;
+        constexpr double kPtsPerSecond = 10000000.0;
+        constexpr double kTolerance = 1000.0; // 0.1 ms for rounded timestamps
+        const double period = kPtsPerSecond / static_cast<double>(limit);
+        const double sample = static_cast<double>(pts);
+        if (!havePts || pts < lastPts) {
+            havePts = true;
+            lastPts = pts;
+            nextDuePts = sample + period;
+            return true;
+        }
+        if (pts == lastPts) return false;
+        lastPts = pts;
+        const double edge = sample + kTolerance;
+        if (edge < nextDuePts) return false;
+        // Advance over missed deadlines in O(1), including after a long gap.
+        // Do not generate extra frames to catch up with the deadline.
+        nextDuePts += (std::floor((edge - nextDuePts) / period) + 1.0) * period;
+        return true;
+    }
+};
+// The 15 FPS limiter can afford fewer source queries for known faster
+// streams. Do not feed the deliberately sparse samples to the full-rate
+// cadence learner: missing intermediate PTS values here is intentional.
+// Use the existing host timer, and retain a faster route for hidden priming,
+// unknown/slower sources, timer failures and insufficient selected FPS.
+struct GpuCapPolling {
+    UINT preferredMs = 0; // 0 = full-rate source polling policy
+    UINT intervalMs = 0;
+    double lastPollAt = 0.0;
+    double windowAt = 0.0;
+    double lastWindowFps = 0.0;
+    unsigned windowSelected = 0;
+    bool havePoll = false;
+    bool haveWindow = false;
+
+    bool Active() const { return preferredMs != 0; }
+    void ResetPoll() { havePoll = false; }
+    void ResetTiming() {
+        ResetPoll();
+        haveWindow = false;
+        windowSelected = 0;
+        lastWindowFps = 0.0;
+    }
+    bool Configure(unsigned rate, double nominalMs, bool timerAvailable) {
+        const UINT preferred = rate == 15 && timerAvailable && nominalMs > 0.0 &&
+            nominalMs <= 44.0 ? (nominalMs <= 36.0 ? 32u : 24u) : 0u;
+        if (preferred == preferredMs) return false;
+        preferredMs = intervalMs = preferred;
+        ResetTiming();
+        return true;
+    }
+    // When another stream requires a faster common timer, give this decoder
+    // its own minimum query interval. Allow small timer rounding errors.
+    bool ShouldSkip(double now, UINT hostInterval) const {
+        return intervalMs > kGpuBasePollMs && hostInterval < intervalMs && havePoll &&
+            now >= lastPollAt && now - lastPollAt < static_cast<double>(intervalMs) - 2.0;
+    }
+    void NotePoll(double now) {
+        lastPollAt = now;
+        havePoll = true;
+    }
+    bool Observe(double now, bool selected) {
+        if (intervalMs <= kGpuBasePollMs) return false;
+        if (!haveWindow || now < windowAt || now - windowAt > 10000.0) {
+            haveWindow = true;
+            windowAt = now;
+            windowSelected = 0;
+        }
+        if (selected) ++windowSelected;
+        const double elapsed = now - windowAt;
+        if (elapsed < 2500.0) return false;
+        lastWindowFps = 1000.0 * windowSelected / elapsed;
+        windowAt = now;
+        windowSelected = 0;
+        if (lastWindowFps >= 13.5) return false;
+        // One-way safety fallback for this source/setting. A 24ms or 16ms
+        // request leaves more opportunities to catch the next eligible PTS.
+        intervalMs = intervalMs > 24 ? 24 : kGpuBasePollMs;
+        ResetPoll();
+        return true;
+    }
+};
+struct GpuFrameStats {
+    ULONGLONG since = 0;
+    unsigned polls = 0, frames = 0, directTransfers = 0, nativeTransfers = 0;
+    unsigned copies = 0, blits = 0, presents = 0, busy = 0;
+    unsigned skippedPolls = 0, cadenceBackoffs = 0, limitedFrames = 0;
+    unsigned mfSamples = 0, repeatedFrames = 0, selectedFrames = 0, emptyPolls = 0;
+    unsigned capSkippedPolls = 0, capBackoffs = 0;
+    unsigned hostSamples = 0, realPollSamples = 0;
+    double hostGapSum = 0.0, hostGapMax = 0.0;
+    double realPollGapSum = 0.0, realPollGapMax = 0.0, lastRealPollAt = 0.0;
+};
+struct GpuDecoder {
+    winrt::com_ptr<IMFMediaEngine> engine;
+    UINT_PTR token = 0;
+    bool ready = false;
+    bool playing = false;
+    bool failed = false;
+    UINT64 pollSerial = 0;
+    HRESULT pollResult = S_FALSE;
+    LONGLONG pts = 0;
+    // The shared texture is produced once per successful source poll, not
+    // once per monitor. The original direct transfer remains the single
+    // output fast path, and the fallback if this optional path cannot run.
+    bool fanoutDisabled = false;
+    bool useFanout = false;
+    UINT64 sourceSerial = 0;
+    HRESULT sourceResult = S_FALSE;
+    DWORD sourceWidth = 0, sourceHeight = 0;
+    unsigned sourceFailures = 0;
+    winrt::com_ptr<ID3D11Texture2D> sourceFrame;
+    winrt::com_ptr<ID3D11ShaderResourceView> sourceView;
+    GpuFrameStats stats;
+    GpuFrameCadence cadence;
+    GpuFrameLimiter limiter;
+    GpuCapPolling capPolling;
+    bool haveObservedPts = false;
+    LONGLONG lastObservedPts = 0;
+    bool lastObservedSelected = false;
+    bool frameRepeated = false; // Cached for all outputs of this host tick.
+    bool frameLimited = false;
+    ~GpuDecoder() {
+        if (engine) {
+            engine->Shutdown();
+            Wh_Log(L"[Live GPU] Released decoder #%llu", static_cast<unsigned long long>(token));
+        }
+    }
+};
+struct Slot {
+    std::wstring path;
+    RECT bounds{};
+    WallpaperFit fit = WallpaperFit::Fill;
+    bool span = false;
+    // Desired assignment survives the lifetime of the playback window.
+    std::wstring monitorId;
+    bool confirmed = false;
+    bool transitionHeld = false;
+    ULONGLONG retryAfter = 0;
+    ULONGLONG primeStarted = 0;
+    HWND window = nullptr;
+    HWND parent = nullptr;
+    UINT_PTR token = 0;
+    winrt::com_ptr<IMFMediaEngine> engine;
+    std::shared_ptr<GpuSurface> gpu;
+    std::shared_ptr<GpuDecoder> decoder;
+    bool forceLegacy = false;
+    bool ready = false;
+    bool paused = true;
+    ULONGLONG started = 0;
+};
+static std::vector<Slot> slots;
+static std::vector<Slot> stagedSlots;
+static std::shared_ptr<MixedWallpaperChange> staging;
+static ULONGLONG stagingStarted = 0;
+static ULONGLONG stagingArmedAt = 0;
+static bool stagingReadyLogged = false;
+static UINT_PTR nextToken = 0;
+static ULONGLONG lastShellRequest = 0;
+static bool suspended = false;
+struct MonitorIdentity {
+    std::wstring id;
+    RECT bounds{};
+};
+static std::vector<MonitorIdentity> monitorIdentities;
+static ULONGLONG nextTopologyCheck = 0;
+static constexpr std::wstring_view kAssignmentHeader = L"SWS-LIVE-1\n";
+static constexpr size_t kMaxAssignmentChars = 32765;
+static constexpr size_t kMaxAssignments = 64;
+static std::wstring lastSavedAssignments;
+static bool assignmentsLoaded = false;
+
+static bool SameId(const std::wstring& left, const std::wstring& right) {
+    return _wcsicmp(left.c_str(), right.c_str()) == 0;
+}
+// Never join a hidden candidate to a currently visible decoder: priming
+// a transition must not rewind or pause an unaffected monitor.
+static std::shared_ptr<GpuDecoder> FindShareableDecoder(
+        const Slot& slot, const std::vector<Slot>& pool) {
+    if (slot.span) return {};
+    for (const auto& peer : pool) {
+        if (&peer != &slot && !peer.span && peer.gpu && peer.decoder &&
+            peer.decoder->engine && !peer.decoder->failed && !peer.decoder->fanoutDisabled &&
+            SameId(slot.path, peer.path))
+            return peer.decoder;
+    }
+    return {};
+}
+static size_t DecoderRunningOutputs(const std::shared_ptr<GpuDecoder>& decoder) {
+    const auto running = [&](const Slot& s) {
+        return s.decoder == decoder && s.gpu && s.ready && s.engine &&
+               !s.paused && !s.transitionHeld;
+    };
+    return static_cast<size_t>(std::count_if(slots.begin(), slots.end(), running) +
+                               std::count_if(stagedSlots.begin(), stagedSlots.end(), running));
+}
+static bool DecoderWantsPlayback(const std::shared_ptr<GpuDecoder>& decoder) {
+    const auto running = [&](const Slot& s) {
+        return s.decoder == decoder && s.ready && s.engine && !s.paused && !s.transitionHeld;
+    };
+    return std::any_of(slots.begin(), slots.end(), running) ||
+           std::any_of(stagedSlots.begin(), stagedSlots.end(), running);
+}
+static HRESULT SetSlotPlayback(Slot& slot, bool running) {
+    if (!slot.engine) return E_FAIL;
+    if (!slot.decoder) {
+        const HRESULT hr = running ? slot.engine->Play() : slot.engine->Pause();
+        if (SUCCEEDED(hr)) slot.paused = !running;
+        return hr;
+    }
+    auto& decoder = *slot.decoder;
+    if (running) {
+        if (decoder.failed) return E_FAIL;
+        const bool restarting = !decoder.playing;
+        if (restarting) {
+            const HRESULT hr = decoder.engine->Play();
+            if (FAILED(hr)) return hr;
+            decoder.playing = true;
+        }
+        if (restarting || slot.paused) decoder.cadence.ResetLearning();
+        if (restarting) {
+            decoder.limiter.Reset();
+            decoder.haveObservedPts = false;
+            decoder.capPolling.ResetTiming();
+        }
+        slot.paused = false;
+    } else {
+        const bool wasPaused = slot.paused;
+        slot.paused = true;
+        if (decoder.playing && !DecoderWantsPlayback(slot.decoder)) {
+            const HRESULT hr = decoder.engine->Pause();
+            if (FAILED(hr)) { slot.paused = wasPaused; return hr; }
+            decoder.playing = false;
+            decoder.cadence.ResetLearning();
+            decoder.limiter.Reset();
+            decoder.haveObservedPts = false;
+            decoder.capPolling.ResetTiming();
+        }
+    }
+    return S_OK;
+}
+static bool ValidVideoPath(const std::wstring& path) {
+    return collection_metadata::ValidPath(path) &&
+           !PathIsRelativeW(path.c_str()) && !PathIsURLW(path.c_str()) &&
+           IsVideoFile(path.c_str());
+}
+static bool VideoAvailable(const std::wstring& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+// The serialized state contains no HWNDs, rectangles, or other transient data.
+// Only assignments that reached CANPLAY (or were restored from storage) count.
+static std::wstring EncodeAssignmentRecords(const std::vector<Slot>& assignments) {
+    std::wstring data(kAssignmentHeader);
+    for (const auto& slot : assignments) {
+        if (!slot.confirmed) continue;
+        data += slot.span ? L"S\t" : L"M\t";
+        data += slot.span ? L"" : slot.monitorId;
+        data += L'\t';
+        data += slot.fit == WallpaperFit::Fit ? L"fit" : slot.fit == WallpaperFit::Stretch ? L"stretch" : L"fill";
+        data += L'\t';
+        data += slot.path;
+        data += L'\n';
+    }
+    return data;
+}
+static bool DecodeAssignmentRecords(std::wstring_view data, std::vector<Slot>& output) {
+    if (data.size() > kMaxAssignmentChars ||
+        data.substr(0, kAssignmentHeader.size()) != kAssignmentHeader) return false;
+    data.remove_prefix(kAssignmentHeader.size());
+    std::vector<Slot> decoded;
+    while (!data.empty()) {
+        auto end = data.find(L'\n');
+        if (end == data.npos || decoded.size() >= kMaxAssignments) return false;
+        auto line = data.substr(0, end);
+        data.remove_prefix(end + 1);
+        auto a = line.find(L'\t'), b = line.find(L'\t', a == line.npos ? a : a + 1);
+        auto c = line.find(L'\t', b == line.npos ? b : b + 1);
+        if (a != 1 || b == line.npos || c == line.npos ||
+            (line[0] != L'S' && line[0] != L'M')) return false;
+        Slot slot;
+        slot.span = line[0] == L'S';
+        slot.monitorId = line.substr(a + 1, b - a - 1);
+        slot.path = line.substr(c + 1);
+        const auto fit = line.substr(b + 1, c - b - 1);
+        if (fit == L"fill") slot.fit = WallpaperFit::Fill;
+        else if (fit == L"fit") slot.fit = WallpaperFit::Fit;
+        else if (fit == L"stretch") slot.fit = WallpaperFit::Stretch;
+        else return false;
+        if (!ValidVideoPath(slot.path) ||
+            (slot.span ? !slot.monitorId.empty() : !collection_metadata::ValidPath(slot.monitorId)))
+            return false;
+        for (const auto& existing : decoded)
+            if (existing.span || slot.span || SameId(existing.monitorId, slot.monitorId)) return false;
+        slot.confirmed = true;
+        decoded.push_back(std::move(slot));
+    }
+    output = std::move(decoded);
+    return true;
+}
+// Portable Windhawk uses INI-backed storage. Escape separators and the
+// escape character itself, while preserving the original per-user key.
+static constexpr std::wstring_view kAssignmentWireHeader = L"SWS-LIVE-2:";
+static std::wstring EncodeAssignments(const std::vector<Slot>& assignments) {
+    const auto records = EncodeAssignmentRecords(assignments);
+    std::wstring wire(kAssignmentWireHeader);
+    for (wchar_t ch : records) {
+        switch (ch) {
+            case L'%': wire += L"%%"; break;
+            case L'\r': wire += L"%r"; break;
+            case L'\n': wire += L"%n"; break;
+            case L'\t': wire += L"%t"; break;
+            default: wire += ch; break;
+        }
+    }
+    return wire;
+}
+
+static bool DecodeAssignments(std::wstring_view wire, std::vector<Slot>& output) {
+    if (wire.size() > kMaxAssignmentChars) return false;
+    if (!wire.starts_with(kAssignmentWireHeader))
+        return DecodeAssignmentRecords(wire, output); // installed dev builds
+    wire.remove_prefix(kAssignmentWireHeader.size());
+    std::wstring records;
+    records.reserve(wire.size());
+    for (size_t i = 0; i < wire.size(); ++i) {
+        wchar_t ch = wire[i];
+        if (ch == L'%') {
+            if (++i == wire.size()) return false;
+            switch (wire[i]) {
+                case L'%': ch = L'%'; break;
+                case L'r': ch = L'\r'; break;
+                case L'n': ch = L'\n'; break;
+                case L't': ch = L'\t'; break;
+                default: return false;
+            }
+        } else if (ch == L'\r' || ch == L'\n' || ch == L'\t' || ch == L'\0') {
+            return false;
+        }
+        records += ch;
+    }
+    return DecodeAssignmentRecords(records, output);
+}
+
+static void SaveAssignments() {
+    if (!assignmentsLoaded) return;
+    const auto key = UserStorageName(L"liveWallpaperAssignmentsV1");
+    if (key.empty()) return;
+    const auto data = EncodeAssignments(slots);
+    if (data == lastSavedAssignments) return;
+    if (data.size() > kMaxAssignmentChars ||
+        !Wh_SetStringValue(key.c_str(), data.c_str())) {
+        Wh_Log(L"[Live] Could not store wallpaper assignments");
+        return;
+    }
+    lastSavedAssignments = data;
+}
+static void LoadAssignments(HWND host) {
+    assignmentsLoaded = true;
+    const auto key = UserStorageName(L"liveWallpaperAssignmentsV1");
+    if (key.empty() || !media_runtime::ready) return;
+    auto data = ReadStringSetting(key.c_str(), kMaxAssignmentChars + 2);
+    if (data.empty()) {
+        lastSavedAssignments = EncodeAssignments({});
+        return;
+    }
+    if (!DecodeAssignments(data, slots)) {
+        Wh_Log(L"[Live] Invalid saved wallpaper assignments; ignoring them");
+        return;
+    }
+    lastSavedAssignments = std::move(data);
+    // Rewrite valid legacy records only after completely decoding them.
+    if (!lastSavedAssignments.starts_with(kAssignmentWireHeader)) SaveAssignments();
+    if (!slots.empty()) {
+        Wh_Log(L"[Live] Restoring %u saved wallpaper assignment(s)", static_cast<unsigned>(slots.size()));
+        // Start after the message loop; Explorer may not be ready yet.
+        SetTimer(host, kLiveWallpaperTimer, 500, nullptr);
+    }
+}
+// The desktop wallpaper API supplies persistent monitor device paths, unlike
+// rectangles or DISPLAY1/DISPLAY2 numbering. Match only currently attached rects.
+static void RefreshMonitorIdentities(const std::vector<RECT>& physical, bool force = false) {
+    if (!force && nextTopologyCheck) {
+        const bool changed = std::any_of(monitorIdentities.begin(), monitorIdentities.end(),
+            [&](const MonitorIdentity& item) {
+                return std::none_of(physical.begin(), physical.end(),
+                    [&](const RECT& r) { return EqualRect(&r, &item.bounds) != FALSE; });
+            });
+        // With a complete, unchanged topology, don't poll Explorer via COM.
+        // WM_DISPLAYCHANGE/TaskbarCreated invalidate the cache; an incomplete
+        // map is retried at a bounded rate until the shell is available.
+        if (!changed && (monitorIdentities.size() == physical.size() ||
+                         GetTickCount64() < nextTopologyCheck)) return;
+    }
+    nextTopologyCheck = GetTickCount64() + 5000;
+    std::vector<MonitorIdentity> current;
+    winrt::com_ptr<IDesktopWallpaper> desktop;
+    UINT count = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
+                                  IID_PPV_ARGS(desktop.put()))) &&
+        SUCCEEDED(desktop->GetMonitorDevicePathCount(&count))) {
+        for (UINT i = 0; i < count; ++i) {
+            PWSTR id = nullptr;
+            RECT bounds{};
+            if (SUCCEEDED(desktop->GetMonitorDevicePathAt(i, &id)) && id &&
+                desktop->GetMonitorRECT(id, &bounds) == S_OK &&
+                std::any_of(physical.begin(), physical.end(),
+                    [&](const RECT& r) { return EqualRect(&r, &bounds) != FALSE; }) &&
+                collection_metadata::ValidPath(id) &&
+                std::none_of(current.begin(), current.end(),
+                    [&](const MonitorIdentity& item) { return EqualRect(&item.bounds, &bounds) != FALSE; }))
+                current.push_back({id, bounds});
+            CoTaskMemFree(id);
+        }
+    }
+    monitorIdentities = std::move(current);
+}
+static const MonitorIdentity* IdentityAt(const RECT& bounds) {
+    for (const auto& item : monitorIdentities)
+        if (EqualRect(&item.bounds, &bounds)) return &item;
+    return nullptr;
+}
+static const MonitorIdentity* IdentityFor(const std::wstring& id) {
+    for (const auto& item : monitorIdentities)
+        if (SameId(item.id, id)) return &item;
+    return nullptr;
+}
+
+static bool Overlaps(const RECT& a, const RECT& b) {
+    return a.left < b.right && b.left < a.right &&
+           a.top < b.bottom && b.top < a.bottom;
+}
+static bool Contains(const RECT& outer, const RECT& inner) {
+    return outer.left <= inner.left && outer.top <= inner.top &&
+           outer.right >= inner.right && outer.bottom >= inner.bottom;
+}
+static bool OwnWindow(HWND hwnd) {
+    DWORD process = 0;
+    return hwnd && IsWindow(hwnd) &&
+        GetWindowThreadProcessId(hwnd, &process) && process == GetCurrentProcessId();
+}
+static bool OwnLiveWindow(HWND hwnd) {
+    wchar_t cls[64]{};
+    return OwnWindow(hwnd) && GetClassNameW(hwnd, cls, 64) && wcscmp(cls, kClass) == 0;
+}
+static bool ClientCovers(HWND hwnd, const RECT& bounds) {
+    RECT rect{};
+    if (!GetClientRect(hwnd, &rect)) return false;
+    MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&rect), 2);
+    return Contains(rect, bounds);
+}
+static bool SafeWorker(HWND worker, DWORD shellPid, const RECT& bounds) {
+    wchar_t cls[32]{};
+    DWORD pid = 0;
+    DWORD cloaked = 0;
+    if (worker) DwmGetWindowAttribute(worker, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    return worker && IsWindowVisible(worker) && !cloaked && GetClassNameW(worker, cls, 32) &&
+        wcscmp(cls, L"WorkerW") == 0 && GetWindowThreadProcessId(worker, &pid) &&
+        pid == shellPid && !FindWindowExW(worker, nullptr, L"SHELLDLL_DefView", nullptr) &&
+        ClientCovers(worker, bounds);
+}
+struct ShellHostQuery { RECT bounds; DWORD pid; HWND host = nullptr; HWND fallback = nullptr; };
+static BOOL CALLBACK FindIconHost(HWND window, LPARAM parameter) {
+    auto& query = *reinterpret_cast<ShellHostQuery*>(parameter);
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(window, &pid) || pid != query.pid ||
+        !IsWindowVisible(window)) return TRUE;
+    HWND icons = FindWindowExW(window, nullptr, L"SHELLDLL_DefView", nullptr);
+    if (!icons) return TRUE;
+    wchar_t cls[32]{};
+    if (GetClassNameW(window, cls, 32) &&
+        (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) &&
+        ClientCovers(window, query.bounds)) query.fallback = window;
+    // Some newer shells put the background worker and icon view in one
+    // container. Accept only WorkerW siblings BELOW the actual icon view.
+    for (HWND below = GetWindow(icons, GW_HWNDNEXT); below; below = GetWindow(below, GW_HWNDNEXT)) {
+        if (SafeWorker(below, query.pid, query.bounds)) {
+            query.host = below; return FALSE;
+        }
+    }
+    // Other shell layouts use a separate top-level background WorkerW.
+    for (HWND below = GetWindow(window, GW_HWNDNEXT); below; below = GetWindow(below, GW_HWNDNEXT)) {
+        if (SafeWorker(below, query.pid, query.bounds)) {
+            query.host = below; return FALSE;
+        }
+    }
+    return TRUE;
+}
+static HWND FindDesktopHost(const RECT& bounds, bool requestWorker) {
+    HWND shell = GetShellWindow();
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    DWORD pid = 0;
+    if (!shell || !GetWindowThreadProcessId(shell, &pid)) return nullptr;
+    ShellHostQuery query{bounds, pid};
+    EnumWindows(FindIconHost, reinterpret_cast<LPARAM>(&query));
+    if (query.host) return query.host;
+    if (!requestWorker || !progman) return query.fallback;
+    DWORD progmanPid = 0;
+    if (!GetWindowThreadProcessId(progman, &progmanPid) || progmanPid != pid) return query.fallback;
+    const auto now = GetTickCount64();
+    if (lastShellRequest && now - lastShellRequest < 5000) return query.fallback;
+    lastShellRequest = now;
+    // Explorer's desktop-worker request is undocumented and may differ by
+    // build. Treat it as best effort, then revalidate actual icon/worker order.
+    DWORD_PTR ignored = 0;
+    SendMessageTimeoutW(progman, 0x052C, 0xD, 1, SMTO_ABORTIFHUNG, 250, &ignored);
+    query = ShellHostQuery{bounds, pid};
+    EnumWindows(FindIconHost, reinterpret_cast<LPARAM>(&query));
+    if (!query.host) {
+        SendMessageTimeoutW(progman, 0x052C, 0, 0, SMTO_ABORTIFHUNG, 250, &ignored);
+        query = ShellHostQuery{bounds, pid};
+        EnumWindows(FindIconHost, reinterpret_cast<LPARAM>(&query));
+    }
+    return query.host ? query.host : query.fallback;
+}
+static bool KeepBelowIcons(HWND window, HWND parent) {
+    // When no separate background WorkerW exists, the verified icon
+    // container may host our child as a sibling directly BELOW DefView.
+    const HWND icons = FindWindowExW(parent, nullptr, L"SHELLDLL_DefView", nullptr);
+    if (!icons) return true;
+    for (HWND below = GetWindow(icons, GW_HWNDNEXT); below; below = GetWindow(below, GW_HWNDNEXT))
+        if (below == window) return true;
+    ShowWindow(window, SW_HIDE);
+    if (!SetWindowPos(window, icons, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)) return false;
+    for (HWND below = GetWindow(icons, GW_HWNDNEXT); below; below = GetWindow(below, GW_HWNDNEXT))
+        if (below == window) return true;
+    return false;
+}
+static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_NCHITTEST) return HTTRANSPARENT;
+    if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (message == WM_ERASEBKGND) return 1;
+    if (message == WM_PAINT) {
+        PAINTSTRUCT paint{};
+        BeginPaint(hwnd, &paint);
+        EndPaint(hwnd, &paint);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+class Notify final : public IMFMediaEngineNotify {
+    std::atomic<ULONG> references{1};
+    HWND host;
+    UINT_PTR token;
+public:
+    Notify(HWND window, UINT_PTR id) : host(window), token(id) {}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** result) override {
+        if (!result) return E_POINTER;
+        *result = nullptr;
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IMFMediaEngineNotify)) {
+            *result = static_cast<IMFMediaEngineNotify*>(this);
+            AddRef();
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++references; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const auto left = --references;
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD) override {
+        if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY || event == MF_MEDIA_ENGINE_EVENT_ERROR ||
+            event == MF_MEDIA_ENGINE_EVENT_ENDED)
+            PostBackgroundMessage(host, kLiveMediaEvent, token, static_cast<LPARAM>(event));
+        return S_OK;
+    }
+};
+
+static WallpaperFit ResolveFit(WallpaperFit fit) {
+    if (fit == WallpaperFit::Keep) {
+        winrt::com_ptr<IDesktopWallpaper> desktop;
+        DESKTOP_WALLPAPER_POSITION position = DWPOS_FILL;
+        if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
+                                      IID_PPV_ARGS(desktop.put()))) && SUCCEEDED(desktop->GetPosition(&position))) {
+            if (position == DWPOS_FIT || position == DWPOS_CENTER) return WallpaperFit::Fit;
+            if (position == DWPOS_STRETCH) return WallpaperFit::Stretch;
+        }
+        return WallpaperFit::Fill;
+    }
+    if (fit == WallpaperFit::Center) return WallpaperFit::Fit;
+    if (fit == WallpaperFit::Tile) return WallpaperFit::Fill;
+    return fit;
+}
+struct VideoPlacement {
+    MFVideoNormalizedRect source{0, 0, 1, 1};
+    RECT destination{};
+};
+static VideoPlacement CalculateVideoPlacement(DWORD videoWidth, DWORD videoHeight,
+                                               LONG width, LONG height, WallpaperFit fit) {
+    VideoPlacement p;
+    p.destination = {0, 0, width, height};
+    if (!videoWidth || !videoHeight || width <= 0 || height <= 0 || fit == WallpaperFit::Stretch)
+        return p;
+    const double videoAspect = static_cast<double>(videoWidth) / videoHeight;
+    const double targetAspect = static_cast<double>(width) / height;
+    if (fit == WallpaperFit::Fit) {
+        if (videoAspect > targetAspect) {
+            const LONG h = std::max<LONG>(1, static_cast<LONG>(std::lround(width / videoAspect)));
+            p.destination.top = (height - h) / 2;
+            p.destination.bottom = p.destination.top + h;
+        } else {
+            const LONG w = std::max<LONG>(1, static_cast<LONG>(std::lround(height * videoAspect)));
+            p.destination.left = (width - w) / 2;
+            p.destination.right = p.destination.left + w;
+        }
+    } else if (videoAspect > targetAspect) {
+        const float fraction = static_cast<float>(targetAspect / videoAspect);
+        p.source.left = (1.0f - fraction) * 0.5f;
+        p.source.right = 1.0f - p.source.left;
+    } else {
+        const float fraction = static_cast<float>(videoAspect / targetAspect);
+        p.source.top = (1.0f - fraction) * 0.5f;
+        p.source.bottom = 1.0f - p.source.top;
+    }
+    return p;
+}
+// GPU resources are owned exclusively by the desktop playback thread.
+// Media Foundation may use the D3D device internally on a decoder thread;
+// enable runtime multithread protection before binding the device manager.
+static winrt::com_ptr<ID3D11Device> gpuDevice;
+static winrt::com_ptr<ID3D11DeviceContext> gpuContext;
+static winrt::com_ptr<IMFDXGIDeviceManager> gpuManager;
+static winrt::com_ptr<IDXGIFactory2> gpuFactory;
+static winrt::com_ptr<ID3D10Multithread> gpuProtection;
+// One small optional D3D11 pipeline for all shared decoder surfaces. Keep
+// its graphics state isolated from Media Foundation's immediate context.
+struct GpuFanoutPipeline {
+    bool attempted = false;
+    bool ready = false;
+    winrt::com_ptr<ID3D11DeviceContext1> context;
+    winrt::com_ptr<ID3DDeviceContextState> state;
+    winrt::com_ptr<ID3D11VertexShader> vertex;
+    winrt::com_ptr<ID3D11PixelShader> pixel;
+    winrt::com_ptr<ID3D11SamplerState> sampler;
+    winrt::com_ptr<ID3D11RasterizerState> rasterizer;
+    winrt::com_ptr<ID3D11Buffer> crop;
+};
+static GpuFanoutPipeline gpuFanout;
+static bool gpuSessionDisabled = false;
+static bool gpuPreferLegacyForNewSlots = false;
+static bool gpuTimerRunning = false;
+static UINT gpuTimerInterval = 0;
+static GpuHostTimerTiming gpuHostTiming;
+static GpuHostTimerTiming gpuPulseTiming;
+static bool gpuAdaptiveTimerUnavailable = false;
+
+static void ReleaseGpuDevice() {
+    if (gpuContext) { gpuContext->ClearState(); gpuContext->Flush(); }
+    gpuFanout = {};
+    gpuProtection = nullptr;
+    gpuFactory = nullptr;
+    gpuManager = nullptr;
+    gpuContext = nullptr;
+    gpuDevice = nullptr;
+}
+static bool EnsureGpuDevice() {
+    if (gpuSessionDisabled) return false;
+    if (gpuDevice && gpuManager && gpuContext && gpuFactory) return true;
+    if (!media_runtime::createDxgiManager) {
+        gpuSessionDisabled = true;
+        return false;
+    }
+    const D3D_FEATURE_LEVEL levels[]{D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
+    D3D_FEATURE_LEVEL level{};
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
+        levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, gpuDevice.put(), &level, gpuContext.put());
+    if (hr == E_INVALIDARG) {
+        gpuDevice = nullptr;
+        gpuContext = nullptr;
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
+            levels + 1, 1, D3D11_SDK_VERSION, gpuDevice.put(), &level, gpuContext.put());
+    }
+    winrt::com_ptr<ID3D10Multithread> protection;
+    winrt::com_ptr<IDXGIDevice> dxgiDevice;
+    winrt::com_ptr<IDXGIAdapter> adapter;
+    UINT resetToken = 0;
+    if (SUCCEEDED(hr)) hr = gpuDevice->QueryInterface(IID_PPV_ARGS(protection.put()));
+    if (SUCCEEDED(hr)) {
+        protection->SetMultithreadProtected(TRUE);
+        gpuProtection = protection;
+    }
+    if (SUCCEEDED(hr)) hr = gpuDevice->QueryInterface(IID_PPV_ARGS(dxgiDevice.put()));
+    if (SUCCEEDED(hr)) hr = dxgiDevice->GetAdapter(adapter.put());
+    if (SUCCEEDED(hr)) hr = adapter->GetParent(IID_PPV_ARGS(gpuFactory.put()));
+    if (SUCCEEDED(hr)) hr = media_runtime::createDxgiManager(&resetToken, gpuManager.put());
+    if (SUCCEEDED(hr)) hr = gpuManager->ResetDevice(gpuDevice.get(), resetToken);
+    if (FAILED(hr)) {
+        Wh_Log(L"[Live GPU] Device unavailable (0x%08X); using HWND playback", static_cast<unsigned>(hr));
+        ReleaseGpuDevice();
+        gpuSessionDisabled = true;
+        return false;
+    }
+    DXGI_ADAPTER_DESC desc{};
+    if (SUCCEEDED(adapter->GetDesc(&desc)))
+        Wh_Log(L"[Live GPU] Direct3D device ready: %ls, feature level 0x%X", desc.Description, static_cast<unsigned>(level));
+    else Wh_Log(L"[Live GPU] Direct3D device ready");
+    return true;
+}
+
+// Fullscreen triangle with a viewport matching VideoPlacement::destination.
+// The interpolated texture coordinates match the existing normalized crop.
+// No CPU readback, per-frame shader compilation, or vertex-buffer uploads.
+static constexpr char kFanoutShader[] = R"SWSHLSL(
+cbuffer Crop : register(b0) { float4 sourceRect; };
+Texture2D videoFrame : register(t0);
+SamplerState videoSampler : register(s0);
+struct Vertex { float4 position : SV_Position; float2 uv : TEXCOORD0; };
+Vertex VS(uint id : SV_VertexID) {
+    Vertex v;
+    float2 corner = float2((id << 1) & 2, id & 2);
+    v.position = float4(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
+    v.uv = lerp(sourceRect.xy, sourceRect.zw, corner);
+    return v;
+}
+float4 PS(Vertex v) : SV_Target {
+    return float4(videoFrame.Sample(videoSampler, v.uv).rgb, 1.0);
+}
+)SWSHLSL";
+static bool EnsureGpuFanout() {
+    if (gpuFanout.attempted) return gpuFanout.ready;
+    gpuFanout.attempted = true;
+    if (!gpuDevice || !gpuContext || !gpuProtection) return false;
+    winrt::com_ptr<ID3D11Device1> device1;
+    HRESULT hr = gpuDevice->QueryInterface(IID_PPV_ARGS(device1.put()));
+    if (SUCCEEDED(hr)) hr = gpuContext->QueryInterface(IID_PPV_ARGS(gpuFanout.context.put()));
+    const D3D_FEATURE_LEVEL level = gpuDevice->GetFeatureLevel();
+    if (SUCCEEDED(hr)) hr = device1->CreateDeviceContextState(0, &level, 1,
+        D3D11_SDK_VERSION, __uuidof(ID3D11Device), nullptr, gpuFanout.state.put());
+
+    // D3DCompiler_47 is an optional inbox component; do not make mod loading
+    // depend on it. Load only from System32 and compile our two fixed shaders.
+    HMODULE compiler = nullptr;
+    if (SUCCEEDED(hr)) {
+        compiler = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!compiler) hr = HRESULT_FROM_WIN32(GetLastError());
+    }
+    if (SUCCEEDED(hr)) {
+        const auto compile = reinterpret_cast<decltype(&D3DCompile)>(
+            GetProcAddress(compiler, "D3DCompile"));
+        winrt::com_ptr<ID3DBlob> vs, ps;
+        hr = compile ? compile(kFanoutShader, sizeof(kFanoutShader) - 1, nullptr, nullptr, nullptr,
+            "VS", "vs_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, vs.put(), nullptr) : E_FAIL;
+        if (SUCCEEDED(hr)) hr = compile(kFanoutShader, sizeof(kFanoutShader) - 1, nullptr, nullptr, nullptr,
+            "PS", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, ps.put(), nullptr);
+        if (SUCCEEDED(hr)) hr = gpuDevice->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(),
+            nullptr, gpuFanout.vertex.put());
+        if (SUCCEEDED(hr)) hr = gpuDevice->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(),
+            nullptr, gpuFanout.pixel.put());
+    } // shader blobs release before unloading the compiler
+    if (compiler) FreeLibrary(compiler);
+
+    D3D11_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.MaxAnisotropy = 1;
+    sampler.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    sampler.MaxLOD = D3D11_FLOAT32_MAX;
+    if (SUCCEEDED(hr)) hr = gpuDevice->CreateSamplerState(&sampler, gpuFanout.sampler.put());
+    D3D11_RASTERIZER_DESC raster{};
+    raster.FillMode = D3D11_FILL_SOLID;
+    raster.CullMode = D3D11_CULL_NONE;
+    raster.DepthClipEnable = TRUE;
+    if (SUCCEEDED(hr)) hr = gpuDevice->CreateRasterizerState(&raster, gpuFanout.rasterizer.put());
+    D3D11_BUFFER_DESC cb{};
+    cb.ByteWidth = 4 * sizeof(FLOAT);
+    cb.Usage = D3D11_USAGE_DEFAULT;
+    cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    if (SUCCEEDED(hr)) hr = gpuDevice->CreateBuffer(&cb, nullptr, gpuFanout.crop.put());
+    if (FAILED(hr)) {
+        Wh_Log(L"[Live GPU] Shared frame pipeline unavailable 0x%08X; using independent GPU decoders",
+            static_cast<unsigned>(hr));
+        gpuFanout = {};
+        gpuFanout.attempted = true;
+        return false;
+    }
+    gpuFanout.ready = true;
+    Wh_Log(L"[Live GPU] Shared frame pipeline ready");
+    return true;
+}
+static bool StartGpuTimer(UINT interval = kGpuBasePollMs) {
+    if (gpuAdaptiveTimerUnavailable) interval = kGpuBasePollMs;
+    if (gpuTimerRunning && gpuTimerInterval == interval) return true;
+    if (!playbackHost) return false;
+    gpuHostTiming.Reset();
+    // Replace the existing host timer only when its requested interval
+    // changes. No background thread, global timer-resolution change or
+    // high-priority message stream is needed.
+    if (!SetTimer(playbackHost, kLiveFrameTimer, interval, nullptr)) {
+        if (interval == kGpuBasePollMs) {
+            KillTimer(playbackHost, kLiveFrameTimer);
+            gpuTimerRunning = false;
+            gpuTimerInterval = 0;
+            return false;
+        }
+        gpuAdaptiveTimerUnavailable = true;
+        Wh_Log(L"[Live GPU] Adaptive timer unavailable; using baseline polling");
+        if (!SetTimer(playbackHost, kLiveFrameTimer, kGpuBasePollMs, nullptr)) {
+            KillTimer(playbackHost, kLiveFrameTimer);
+            gpuTimerRunning = false;
+            gpuTimerInterval = 0;
+            return false;
+        }
+        interval = kGpuBasePollMs;
+    }
+    gpuTimerRunning = true;
+    gpuTimerInterval = interval;
+    return true;
+}
+static void StopGpuTimer() {
+    if (gpuTimerRunning && playbackHost) KillTimer(playbackHost, kLiveFrameTimer);
+    gpuTimerRunning = false;
+    gpuTimerInterval = 0;
+    gpuHostTiming.Reset();
+}
+static bool CreateGpuSurface(Slot& slot) {
+    if (!EnsureGpuDevice()) return false;
+    RECT client{};
+    if (!GetClientRect(slot.window, &client)) return false;
+    const LONG width = client.right - client.left, height = client.bottom - client.top;
+    // Keep an explicit allocation ceiling; very large span surfaces retain
+    // the existing HWND backend rather than exhausting the graphics adapter.
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192 ||
+        static_cast<UINT64>(width) * height > 16000000ULL) return false;
+    auto surface = std::make_shared<GpuSurface>();
+    surface->width = static_cast<UINT>(width);
+    surface->height = static_cast<UINT>(height);
+    DXGI_SWAP_CHAIN_DESC1 desc{};
+    desc.Width = surface->width;
+    desc.Height = surface->height;
+    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.BufferCount = 2;
+    desc.Scaling = DXGI_SCALING_STRETCH;
+    desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    HRESULT hr = gpuFactory->CreateSwapChainForHwnd(gpuDevice.get(), slot.window, &desc,
+        nullptr, nullptr, surface->swap.put());
+    if (FAILED(hr)) {
+        // Some window/driver combinations reject flip-model child surfaces.
+        surface->swap = nullptr;
+        desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+        desc.BufferCount = 1;
+        desc.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
+        hr = gpuFactory->CreateSwapChainForHwnd(gpuDevice.get(), slot.window, &desc,
+            nullptr, nullptr, surface->swap.put());
+    }
+    D3D11_TEXTURE2D_DESC texture{};
+    texture.Width = surface->width;
+    texture.Height = surface->height;
+    texture.MipLevels = texture.ArraySize = 1;
+    texture.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    texture.SampleDesc.Count = 1;
+    texture.Usage = D3D11_USAGE_DEFAULT;
+    texture.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    for (unsigned i = 0; i < 2 && SUCCEEDED(hr); ++i) {
+        hr = gpuDevice->CreateTexture2D(&texture, nullptr, surface->frames[i].put());
+        if (SUCCEEDED(hr))
+            hr = gpuDevice->CreateRenderTargetView(surface->frames[i].get(), nullptr, surface->views[i].put());
+    }
+    if (FAILED(hr)) {
+        Wh_Log(L"[Live GPU] Surface creation failed 0x%08X (%ldx%ld)", static_cast<unsigned>(hr), width, height);
+        return false;
+    }
+    // Never use Alt+Enter to change a desktop background child to exclusive mode.
+    gpuFactory->MakeWindowAssociation(slot.window, DXGI_MWA_NO_ALT_ENTER);
+    slot.gpu = std::move(surface);
+    return true;
+}
+static bool GpuDeviceLost(HRESULT hr) {
+    return hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET ||
+        hr == DXGI_ERROR_DEVICE_HUNG || hr == DXGI_ERROR_DRIVER_INTERNAL_ERROR;
+}
+static HRESULT PresentGpuBuffer(Slot& slot, unsigned index) {
+    if (!slot.gpu || !slot.gpu->swap || !OwnLiveWindow(slot.window) || !gpuContext)
+        return E_FAIL;
+    winrt::com_ptr<ID3D11Texture2D> back;
+    HRESULT hr = slot.gpu->swap->GetBuffer(0, IID_PPV_ARGS(back.put()));
+    if (FAILED(hr)) return hr;
+    gpuContext->CopyResource(back.get(), slot.gpu->frames[index].get());
+    back = nullptr;
+    return slot.gpu->swap->Present(0, DXGI_PRESENT_DO_NOT_WAIT);
+}
+
+// Read the selected video stream's optional nominal frame-rate ratio once.
+// This is a hint, never a request to change IMFMediaEngine's playback rate.
+static double ReadNominalFrameMs(IMFMediaEngine* engine) {
+    if (!engine) return 0.0;
+    winrt::com_ptr<IMFMediaEngineEx> extended;
+    if (FAILED(engine->QueryInterface(IID_PPV_ARGS(extended.put())))) return 0.0;
+    DWORD count = 0;
+    if (FAILED(extended->GetNumberOfStreams(&count))) return 0.0;
+    for (DWORD i = 0; i < std::min<DWORD>(count, 64); ++i) {
+        BOOL selected = FALSE;
+        if (FAILED(extended->GetStreamSelection(i, &selected)) || !selected) continue;
+        PROPVARIANT major{};
+        const HRESULT majorHr = extended->GetStreamAttribute(i, MF_MT_MAJOR_TYPE, &major);
+        const bool video = SUCCEEDED(majorHr) && major.vt == VT_CLSID && major.puuid &&
+            IsEqualGUID(*major.puuid, MFMediaType_Video);
+        PropVariantClear(&major);
+        if (!video) continue;
+        PROPVARIANT value{};
+        const HRESULT hr = extended->GetStreamAttribute(i, MF_MT_FRAME_RATE, &value);
+        const UINT64 packed = SUCCEEDED(hr) && value.vt == VT_UI8 ? value.uhVal.QuadPart : 0;
+        PropVariantClear(&value);
+        const UINT64 numerator = packed >> 32;
+        const UINT64 denominator = packed & 0xFFFFFFFFULL;
+        if (!numerator || !denominator) continue;
+        const double ms = 1000.0 * static_cast<double>(denominator) / static_cast<double>(numerator);
+        if (std::isfinite(ms) && ms >= 1000.0 / 240.0 && ms <= 250.0) return ms;
+    }
+    return 0.0;
+}
+static void LogGpuFrameStats(GpuDecoder& decoder) {
+    const ULONGLONG now = GetTickCount64();
+    auto& stats = decoder.stats;
+    if (!stats.since) stats.since = now ? now : 1;
+    // These counters are diagnostic only. Cadence learning and FPS cap
+    // decisions use their own timing windows and are unaffected.
+    constexpr ULONGLONG kGpuStatsLogIntervalMs = 60000;
+    if (now < stats.since || now - stats.since < kGpuStatsLogIntervalMs) return;
+    const auto& cadence = decoder.cadence;
+    Wh_Log(L"[Live GPU] Decoder #%llu perf %llums: polls=%u frames=%u MF native=%u direct=%u GPU copies=%u blits=%u presents=%u busy=%u skipped=%u nominal=%.2ffps cadence=%.2ffps poll=%ums timer=%ums mode=%ls backoffs=%u tier=%ls host-gap=%.1f/%.1fms poll-gap=%.1f/%.1fms total-backoffs=%u fps-limit=%ls limited=%u mf-samples=%u duplicates=%u selected=%u empty=%u cap-skipped=%u cap-backoffs=%u cap-window=%.2ffps",
+        static_cast<unsigned long long>(decoder.token), now - stats.since, stats.polls, stats.frames,
+        stats.nativeTransfers, stats.directTransfers, stats.copies, stats.blits, stats.presents, stats.busy,
+        stats.skippedPolls, cadence.nominalMs > 0.0 ? 1000.0 / cadence.nominalMs : 0.0,
+        cadence.measuredMs > 0.0 ? 1000.0 / cadence.measuredMs : 0.0,
+        gpuAdaptiveTimerUnavailable ? kGpuBasePollMs :
+            decoder.capPolling.Active() ? decoder.capPolling.intervalMs : cadence.IntervalMs(), gpuTimerInterval,
+        gpuAdaptiveTimerUnavailable ? L"safe-fixed" :
+            decoder.capPolling.Active() ? (decoder.capPolling.intervalMs > kGpuBasePollMs ? L"cap-aware" : L"cap-safe-fixed") :
+            cadence.disabled ? L"safe-fixed" :
+            cadence.adaptive ? (cadence.probe ? L"probe" : L"adaptive") : L"learning/fixed",
+        stats.cadenceBackoffs, cadence.TierName(),
+        stats.hostSamples ? stats.hostGapSum / stats.hostSamples : 0.0, stats.hostGapMax,
+        stats.realPollSamples ? stats.realPollGapSum / stats.realPollSamples : 0.0, stats.realPollGapMax,
+        cadence.backoffs, LiveFrameRateLabel(decoder.limiter.limit), stats.limitedFrames,
+        stats.mfSamples, stats.repeatedFrames, stats.selectedFrames, stats.emptyPolls,
+        stats.capSkippedPolls, stats.capBackoffs, decoder.capPolling.lastWindowFps);
+    stats = {};
+    stats.since = now;
+}
+static void LogCadenceBackoff(GpuDecoder& decoder, HRESULT hr = S_OK) {
+    ++decoder.stats.cadenceBackoffs;
+    const auto& d = decoder.cadence.lastDecision;
+    Wh_Log(L"[Live GPU] Decoder #%llu cadence backoff reason=%ls expected=%.2fms observed=%.2fms target=%u->%ums effective-timer=%ums actual-host=%.2fms mean-host=%.2fms exposed=%d action=%ls tier=%ls HRESULT=0x%08X",
+        static_cast<unsigned long long>(decoder.token), d.reason, d.expectedMs, d.observedMs,
+        d.beforeMs, d.afterMs, gpuPulseTiming.intervalMs, gpuPulseTiming.gapMs, gpuPulseTiming.meanGapMs,
+        d.exposed ? 1 : 0, d.reduced ? L"step-down" : L"relearn",
+        decoder.cadence.TierName(), static_cast<unsigned>(hr));
+}
+// Poll once, and decide the transfer route for the entire host tick before
+// any surface draws. A single running output uses the direct transfer path.
+static HRESULT PollGpuDecoder(Slot& slot, UINT64 serial, LONGLONG* pts, bool prime = false) {
+    if (!slot.decoder || !slot.decoder->engine || slot.decoder->failed) return E_FAIL;
+    auto& decoder = *slot.decoder;
+    if (decoder.pollSerial != serial) {
+        decoder.pollSerial = serial;
+        const unsigned frameLimit = g_liveWallpaperMaxFps.load();
+        LogGpuFrameStats(decoder);
+        decoder.frameLimited = false;
+        decoder.frameRepeated = false;
+        if (!prime && decoder.capPolling.Configure(frameLimit, decoder.cadence.nominalMs,
+                                                   !gpuAdaptiveTimerUnavailable)) {
+            decoder.cadence.ResetLearning();
+            Wh_Log(L"[Live GPU] Decoder #%llu cap polling: %ls (%ums, nominal=%.2ffps)",
+                static_cast<unsigned long long>(decoder.token),
+                decoder.capPolling.Active() ? L"enabled" : L"disabled",
+                decoder.capPolling.Active() ? decoder.capPolling.intervalMs : kGpuBasePollMs,
+                decoder.cadence.nominalMs > 0.0 ? 1000.0 / decoder.cadence.nominalMs : 0.0);
+        }
+        const bool capAware = !prime && decoder.capPolling.Active() && !gpuAdaptiveTimerUnavailable;
+        const bool adapt = !prime && !gpuAdaptiveTimerUnavailable && !capAware;
+        const double wall = !prime ? FrameClockMs() : 0.0;
+        if (!prime) {
+            if (gpuPulseTiming.samples && gpuPulseTiming.gapMs > 0.0) {
+                ++decoder.stats.hostSamples;
+                decoder.stats.hostGapSum += gpuPulseTiming.gapMs;
+                decoder.stats.hostGapMax = std::max(decoder.stats.hostGapMax, gpuPulseTiming.gapMs);
+            }
+            if (adapt && decoder.cadence.NotePulse(gpuPulseTiming, wall)) LogCadenceBackoff(decoder);
+        }
+        if (capAware && decoder.capPolling.ShouldSkip(wall, gpuTimerInterval)) {
+            ++decoder.stats.capSkippedPolls;
+            decoder.pollResult = S_FALSE;
+        } else if (adapt && decoder.cadence.ShouldSkip(wall)) {
+            decoder.cadence.NoteSkipped();
+            ++decoder.stats.skippedPolls;
+            decoder.pollResult = S_FALSE;
+        } else {
+            ++decoder.stats.polls;
+            if (!prime) {
+                const double gap = wall - decoder.stats.lastRealPollAt;
+                if (decoder.stats.lastRealPollAt > 0.0 && gap > 0.0 && gap <= 1000.0) {
+                    ++decoder.stats.realPollSamples;
+                    decoder.stats.realPollGapSum += gap;
+                    decoder.stats.realPollGapMax = std::max(decoder.stats.realPollGapMax, gap);
+                }
+                decoder.stats.lastRealPollAt = wall;
+            }
+            if (capAware) decoder.capPolling.NotePoll(wall);
+            decoder.pollResult = decoder.engine->OnVideoStreamTick(&decoder.pts);
+            bool newlySelected = false;
+            if (decoder.pollResult == S_OK) {
+                ++decoder.stats.mfSamples;
+                const bool repeated = decoder.haveObservedPts && decoder.pts == decoder.lastObservedPts;
+                decoder.frameRepeated = repeated;
+                if (repeated) {
+                    ++decoder.stats.repeatedFrames;
+                    if (adapt && decoder.cadence.OnEmpty(wall)) LogCadenceBackoff(decoder);
+                    // Do not reconsider an already discarded sample. Treat
+                    // a repeat as no progress so normal stall recovery still
+                    // works. If it was selected, an output which missed it
+                    // may retry; outputs already showing it need not draw.
+                    if (!prime && !decoder.lastObservedSelected) decoder.pollResult = S_FALSE;
+                } else {
+                    ++decoder.stats.frames;
+                    decoder.haveObservedPts = true;
+                    decoder.lastObservedPts = decoder.pts;
+                    if (adapt && decoder.cadence.OnFrame(decoder.pts, wall))
+                        LogCadenceBackoff(decoder);
+                    // Priming the hidden transition frame is never limited.
+                    decoder.lastObservedSelected = true;
+                    if (!prime) {
+                        if (decoder.limiter.limit != frameLimit)
+                            Wh_Log(L"[Live GPU] Decoder #%llu frame rate limit: %ls",
+                                static_cast<unsigned long long>(decoder.token),
+                                LiveFrameRateLabel(frameLimit));
+                        decoder.lastObservedSelected = decoder.limiter.ShouldPresent(
+                            decoder.pts, frameLimit);
+                        decoder.frameLimited = !decoder.lastObservedSelected;
+                        if (decoder.frameLimited) ++decoder.stats.limitedFrames;
+                    }
+                    newlySelected = decoder.lastObservedSelected;
+                    if (newlySelected) ++decoder.stats.selectedFrames;
+                }
+            } else {
+                if (decoder.pollResult == S_FALSE) ++decoder.stats.emptyPolls;
+                if (adapt) {
+                    const bool backoff = decoder.pollResult == S_FALSE ?
+                        decoder.cadence.OnEmpty(wall) : decoder.cadence.BackOff(wall, L"poll-error");
+                    if (backoff) LogCadenceBackoff(decoder, decoder.pollResult);
+                }
+            }
+            if (capAware && decoder.capPolling.Observe(wall, newlySelected)) {
+                ++decoder.stats.capBackoffs;
+                Wh_Log(L"[Live GPU] Decoder #%llu cap polling backoff: selected=%.2ffps target=15fps interval=%ums",
+                    static_cast<unsigned long long>(decoder.token), decoder.capPolling.lastWindowFps,
+                    decoder.capPolling.intervalMs);
+            }
+        }
+        if (decoder.fanoutDisabled && decoder.sourceFrame) {
+            decoder.sourceView = nullptr;
+            decoder.sourceFrame = nullptr;
+            decoder.sourceWidth = decoder.sourceHeight = 0;
+        }
+        decoder.useFanout = !decoder.fanoutDisabled && DecoderRunningOutputs(slot.decoder) > 1;
+    }
+    *pts = decoder.pts;
+    return decoder.pollResult;
+}
+static HRESULT EnsureNativeFrame(GpuDecoder& decoder, DWORD w, DWORD h) {
+    if (!gpuDevice || !w || !h || w > 8192 || h > 8192 ||
+        static_cast<UINT64>(w) * h > 16000000ULL) return E_INVALIDARG;
+    if (decoder.sourceFrame && decoder.sourceView &&
+        decoder.sourceWidth == w && decoder.sourceHeight == h) return S_OK;
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = w; desc.Height = h;
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    winrt::com_ptr<ID3D11Texture2D> frame;
+    winrt::com_ptr<ID3D11ShaderResourceView> view;
+    HRESULT hr = gpuDevice->CreateTexture2D(&desc, nullptr, frame.put());
+    if (SUCCEEDED(hr)) hr = gpuDevice->CreateShaderResourceView(frame.get(), nullptr, view.put());
+    if (FAILED(hr)) return hr;
+    decoder.sourceView = std::move(view);
+    decoder.sourceFrame = std::move(frame);
+    decoder.sourceWidth = w;
+    decoder.sourceHeight = h;
+    Wh_Log(L"[Live GPU] Decoder #%llu shared native frame %lux%lu",
+        static_cast<unsigned long long>(decoder.token), w, h);
+    return S_OK;
+}
+static void DisableGpuFanout(GpuDecoder& decoder, HRESULT hr) {
+    if (decoder.fanoutDisabled) return;
+    decoder.fanoutDisabled = true;
+    Wh_Log(L"[Live GPU] Decoder #%llu shared frame unavailable 0x%08X; using direct per-output transfers",
+        static_cast<unsigned long long>(decoder.token), static_cast<unsigned>(hr));
+}
+static HRESULT PrepareSharedFrame(GpuDecoder& decoder) {
+    if (decoder.sourceSerial == decoder.pollSerial) return decoder.sourceResult;
+    decoder.sourceSerial = decoder.pollSerial;
+    DWORD w = 0, h = 0;
+    if (FAILED(decoder.engine->GetNativeVideoSize(&w, &h)) || !w || !h)
+        return decoder.sourceResult = S_FALSE;
+    HRESULT hr = EnsureNativeFrame(decoder, w, h);
+    if (FAILED(hr)) {
+        // No MF transfer was submitted, so switching the whole current poll
+        // to the direct renderer is safe. Device removal follows old recovery.
+        if (!GpuDeviceLost(hr)) {
+            DisableGpuFanout(decoder, hr);
+            decoder.useFanout = false;
+            decoder.sourceView = nullptr;
+            decoder.sourceFrame = nullptr;
+        }
+        return decoder.sourceResult = hr;
+    }
+    const MFVideoNormalizedRect source{0, 0, 1, 1};
+    const RECT destination{0, 0, static_cast<LONG>(w), static_cast<LONG>(h)};
+    const MFARGB border{0, 0, 0, 255};
+    ++decoder.stats.nativeTransfers;
+    hr = decoder.engine->TransferVideoFrame(decoder.sourceFrame.get(), &source, &destination, &border);
+    // Keep an identical result for every member, including errors. Avoid
+    // any second transfer after a native-frame failure in this host tick.
+    if (hr == S_OK) decoder.sourceFailures = 0;
+    else if (FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING && !GpuDeviceLost(hr) &&
+             ++decoder.sourceFailures >= 3)
+        DisableGpuFanout(decoder, hr);
+    return decoder.sourceResult = hr;
+}
+static bool FullVideoPlacement(const VideoPlacement& placement, UINT width, UINT height) {
+    const auto& s = placement.source;
+    const auto& d = placement.destination;
+    return s.left == 0.0f && s.top == 0.0f && s.right == 1.0f && s.bottom == 1.0f &&
+        d.left == 0 && d.top == 0 && d.right == static_cast<LONG>(width) &&
+        d.bottom == static_cast<LONG>(height);
+}
+static HRESULT RenderSharedFrame(GpuDecoder& decoder, GpuSurface& surface,
+                                 unsigned write, WallpaperFit fit) {
+    if (!decoder.sourceFrame || !decoder.sourceView || !gpuFanout.ready || !gpuProtection)
+        return E_FAIL;
+    const auto placement = CalculateVideoPlacement(decoder.sourceWidth, decoder.sourceHeight,
+        static_cast<LONG>(surface.width), static_cast<LONG>(surface.height), fit);
+    if (surface.width == decoder.sourceWidth && surface.height == decoder.sourceHeight &&
+        FullVideoPlacement(placement, surface.width, surface.height)) {
+        // Exact size and crop: bypass the pixel shader entirely.
+        gpuContext->CopyResource(surface.frames[write].get(), decoder.sourceFrame.get());
+        ++decoder.stats.copies;
+        return S_OK;
+    }
+    const auto& d = placement.destination;
+    const auto& s = placement.source;
+    if (d.right <= d.left || d.bottom <= d.top) return E_INVALIDARG;
+    const FLOAT crop[]{s.left, s.top, s.right, s.bottom};
+    const D3D11_VIEWPORT viewport{static_cast<FLOAT>(d.left), static_cast<FLOAT>(d.top),
+        static_cast<FLOAT>(d.right - d.left), static_cast<FLOAT>(d.bottom - d.top), 0.0f, 1.0f};
+    const FLOAT black[]{0.0f, 0.0f, 0.0f, 1.0f};
+    // Keep the state swap + draw together. Do not hold this lock while
+    // calling Media Foundation (its decoder thread may need the device).
+    gpuProtection->Enter();
+    auto* context = gpuFanout.context.get();
+    winrt::com_ptr<ID3DDeviceContextState> previous;
+    context->SwapDeviceContextState(gpuFanout.state.get(), previous.put());
+    // Clear only the letterbox bars' target (the draw overwrites the image).
+    if (d.left != 0 || d.top != 0 || d.right != static_cast<LONG>(surface.width) ||
+        d.bottom != static_cast<LONG>(surface.height))
+        context->ClearRenderTargetView(surface.views[write].get(), black);
+    context->UpdateSubresource(gpuFanout.crop.get(), 0, nullptr, crop, 0, 0);
+    auto* rtv = surface.views[write].get();
+    auto* srv = decoder.sourceView.get();
+    auto* cb = gpuFanout.crop.get();
+    auto* sampler = gpuFanout.sampler.get();
+    context->OMSetRenderTargets(1, &rtv, nullptr);
+    context->OMSetBlendState(nullptr, nullptr, 0xffffffffu);
+    context->OMSetDepthStencilState(nullptr, 0);
+    context->RSSetState(gpuFanout.rasterizer.get());
+    context->RSSetViewports(1, &viewport);
+    context->IASetInputLayout(nullptr);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->VSSetShader(gpuFanout.vertex.get(), nullptr, 0);
+    context->VSSetConstantBuffers(0, 1, &cb);
+    context->GSSetShader(nullptr, nullptr, 0);
+    context->HSSetShader(nullptr, nullptr, 0);
+    context->DSSetShader(nullptr, nullptr, 0);
+    context->PSSetShader(gpuFanout.pixel.get(), nullptr, 0);
+    context->PSSetShaderResources(0, 1, &srv);
+    context->PSSetSamplers(0, 1, &sampler);
+    context->Draw(3, 0);
+    // No retained output/source bindings when that texture is used by MF or
+    // a desktop window disappears. Restore the original context state.
+    ID3D11ShaderResourceView* empty = nullptr;
+    context->PSSetShaderResources(0, 1, &empty);
+    context->OMSetRenderTargets(0, nullptr, nullptr);
+    context->SwapDeviceContextState(previous.get(), nullptr);
+    gpuProtection->Leave();
+    ++decoder.stats.blits;
+    return S_OK;
+}
+static HRESULT TransferDirectFrame(Slot& slot, unsigned write) {
+    auto& surface = *slot.gpu;
+    DWORD w = 0, h = 0;
+    if (FAILED(slot.engine->GetNativeVideoSize(&w, &h)) || !w || !h) return S_FALSE;
+    const auto placement = CalculateVideoPlacement(w, h,
+        static_cast<LONG>(surface.width), static_cast<LONG>(surface.height), slot.fit);
+    const FLOAT black[]{0.0f, 0.0f, 0.0f, 1.0f};
+    gpuContext->ClearRenderTargetView(surface.views[write].get(), black);
+    const MFARGB border{0, 0, 0, 255};
+    ++slot.decoder->stats.directTransfers;
+    return slot.engine->TransferVideoFrame(surface.frames[write].get(),
+        &placement.source, &placement.destination, &border);
+}
+// A completed transfer isn't necessarily the last visible frame. Advance
+// the front texture only after a successful presentation or hidden capture.
+static HRESULT TransferGpuFrame(Slot& slot, bool hidden, LONGLONG pts) {
+    if (!slot.engine || !slot.gpu || !gpuContext || !slot.decoder) return E_FAIL;
+    auto& surface = *slot.gpu;
+    auto& decoder = *slot.decoder;
+    const unsigned write = 1u - surface.front;
+    HRESULT hr = S_FALSE;
+    if (decoder.useFanout) {
+        hr = PrepareSharedFrame(decoder);
+        if (hr == S_OK) hr = RenderSharedFrame(decoder, surface, write, slot.fit);
+    }
+    // A native texture allocation failure may select direct mode for the
+    // entire poll; never do this after a submitted native frame transfer.
+    if (!decoder.useFanout) hr = TransferDirectFrame(slot, write);
+    if (hr != S_OK) return hr;
+    if (!hidden) {
+        if (!IsWindowVisible(slot.window)) ShowWindow(slot.window, SW_SHOWNOACTIVATE);
+        hr = PresentGpuBuffer(slot, write);
+        if (hr != S_OK) {
+            if (hr == DXGI_ERROR_WAS_STILL_DRAWING || hr == DXGI_STATUS_OCCLUDED) ++decoder.stats.busy;
+            return hr;
+        }
+        ++decoder.stats.presents;
+    }
+    const bool first = !surface.hasFrame;
+    surface.front = write;
+    surface.hasFrame = true;
+    surface.presented = !hidden;
+    surface.pts = pts;
+    surface.lastFrameAt = GetTickCount64();
+    if (first) Wh_Log(L"[Live GPU] First %ls frame %ux%u pts=%.3fs",
+        hidden ? L"hidden" : L"presented", surface.width, surface.height, pts / 10000000.0);
+    return S_OK;
+}
+static std::shared_ptr<const LiveFramePixels> CaptureGpuFrame(const Slot& slot) {
+    if (!slot.gpu || !slot.gpu->hasFrame || !gpuContext || !gpuDevice) return {};
+    const auto& surface = *slot.gpu;
+    const auto start = GetTickCount64();
+    // Read back once per switch. No continuous CPU readback or screenshot of
+    // Explorer, icons, applications or the old Windows wallpaper is involved.
+    try {
+        auto frame = std::make_shared<LiveFramePixels>();
+        frame->bounds = slot.bounds;
+        frame->stride = surface.width * 4;
+        if (slot.bounds.right - slot.bounds.left != static_cast<LONG>(surface.width) ||
+            slot.bounds.bottom - slot.bounds.top != static_cast<LONG>(surface.height)) return {};
+        frame->pixels.resize(static_cast<size_t>(frame->stride) * surface.height);
+        frame->seconds = surface.pts / 10000000.0;
+        D3D11_TEXTURE2D_DESC desc{};
+        surface.frames[surface.front]->GetDesc(&desc);
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        desc.MiscFlags = 0;
+        winrt::com_ptr<ID3D11Texture2D> readback;
+        HRESULT hr = gpuDevice->CreateTexture2D(&desc, nullptr, readback.put());
+        if (FAILED(hr)) return {};
+        gpuContext->CopyResource(readback.get(), surface.frames[surface.front].get());
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        hr = gpuContext->Map(readback.get(), 0, D3D11_MAP_READ, 0, &mapped);
+        if (FAILED(hr)) return {};
+        const bool valid = mapped.pData && mapped.RowPitch >= frame->stride;
+        if (valid) CopyOpaqueGpuRows(frame->pixels.data(), frame->stride,
+            static_cast<const BYTE*>(mapped.pData), mapped.RowPitch, surface.width, surface.height);
+        gpuContext->Unmap(readback.get(), 0);
+        if (!valid) return {};
+        Wh_Log(L"[Live GPU] Captured %ux%u frame at %.3fs in %llums",
+            surface.width, surface.height, frame->seconds, GetTickCount64() - start);
+        return frame;
+    } catch (const std::bad_alloc&) {
+        return {};
+    }
+}
+
+static void UpdateVideoPlacement(Slot& slot) {
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (!slot.engine || !OwnLiveWindow(slot.window)) return;
+    if (slot.gpu) return; // the frame-server applies CalculateVideoPlacement on transfer
+    DWORD w = 0, h = 0;
+    RECT rect{};
+    winrt::com_ptr<IMFMediaEngineEx> extended;
+    if (FAILED(slot.engine->GetNativeVideoSize(&w, &h)) || !w || !h ||
+        !GetClientRect(slot.window, &rect) ||
+        FAILED(slot.engine->QueryInterface(IID_PPV_ARGS(extended.put())))) return;
+    const auto placement = CalculateVideoPlacement(w, h, rect.right, rect.bottom, slot.fit);
+    const MFARGB border{0, 0, 0, 255};
+    const HRESULT hr = extended->UpdateVideoStream(&placement.source, &placement.destination, &border);
+    if (FAILED(hr)) Wh_Log(L"[Live] Video placement failed: 0x%08X", static_cast<unsigned>(hr));
+    else if (!slot.confirmed)
+        Wh_Log(L"[Live transition] Player geometry: native=%lux%lu client=%ldx%ld fit=%d crop=%.4f,%.4f,%.4f,%.4f dst=%ld,%ld-%ld,%ld",
+            w, h, rect.right, rect.bottom, static_cast<int>(slot.fit),
+            placement.source.left, placement.source.top, placement.source.right, placement.source.bottom,
+            placement.destination.left, placement.destination.top, placement.destination.right, placement.destination.bottom);
+}
+static void Dispose(Slot& slot) {
+    slot.token = 0; // this output no longer receives decoder events
+    auto decoder = std::move(slot.decoder);
+    if (slot.engine && !decoder) slot.engine->Shutdown();
+    slot.engine = nullptr;
+    slot.paused = true;
+    if (decoder && decoder->playing && !DecoderWantsPlayback(decoder)) {
+        if (SUCCEEDED(decoder->engine->Pause())) decoder->playing = false;
+    }
+    decoder.reset(); // the last owner shuts down the shared engine
+    slot.gpu.reset();
+    if (gpuContext) gpuContext->Flush();
+    if (OwnLiveWindow(slot.window)) DestroyWindow(slot.window);
+    slot.window = slot.parent = nullptr;
+    slot.ready = false;
+    slot.paused = true;
+    slot.started = 0;
+    slot.primeStarted = 0;
+}
+static bool StartSlotBackend(Slot& slot, HWND parent, bool useGpu,
+                             std::shared_ptr<GpuDecoder> shared = {}) {
+    RECT rect = slot.bounds;
+    MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&rect), 2);
+    slot.window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+        kClass, L"", WS_CHILD | WS_DISABLED | WS_CLIPSIBLINGS,
+        rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+        parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!slot.window) return false;
+    slot.parent = parent;
+    if (!KeepBelowIcons(slot.window, parent)) {
+        Dispose(slot);
+        return false;
+    }
+    Wh_Log(L"[Live] Desktop host %p, target %ld,%ld-%ld,%ld", parent,
+           slot.bounds.left, slot.bounds.top, slot.bounds.right, slot.bounds.bottom);
+    if (useGpu && (!CreateGpuSurface(slot) || !StartGpuTimer())) {
+        Dispose(slot);
+        return false;
+    }
+    if (useGpu && shared && shared->engine && !shared->failed &&
+        !shared->fanoutDisabled && EnsureGpuFanout()) {
+        slot.decoder = std::move(shared);
+        slot.engine = slot.decoder->engine;
+        slot.token = slot.decoder->token;
+        slot.ready = slot.decoder->ready;
+        slot.started = GetTickCount64();
+        Wh_Log(L"[Live GPU] Joined shared decoder #%llu, target=%ld,%ld-%ld,%ld",
+            static_cast<unsigned long long>(slot.token),
+            slot.bounds.left, slot.bounds.top, slot.bounds.right, slot.bounds.bottom);
+        return true;
+    }
+    slot.token = ++nextToken;
+    winrt::com_ptr<IMFMediaEngineNotify> notify;
+    notify.attach(new Notify(playbackHost, slot.token));
+    winrt::com_ptr<IMFAttributes> attrs;
+    winrt::com_ptr<IMFMediaEngineClassFactory> mediaFactory;
+    HRESULT hr = media_runtime::createAttributes(attrs.put(), 3);
+    if (SUCCEEDED(hr)) hr = attrs->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.get());
+    if (useGpu) {
+        if (SUCCEEDED(hr)) hr = attrs->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, gpuManager.get());
+        if (SUCCEEDED(hr)) hr = attrs->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM);
+    } else if (SUCCEEDED(hr)) {
+        hr = attrs->SetUINT64(MF_MEDIA_ENGINE_PLAYBACK_HWND, reinterpret_cast<UINT_PTR>(slot.window));
+    }
+    if (SUCCEEDED(hr)) hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr,
+        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(mediaFactory.put()));
+    if (SUCCEEDED(hr)) hr = mediaFactory->CreateInstance(MF_MEDIA_ENGINE_FORCEMUTE,
+                                                        attrs.get(), slot.engine.put());
+    if (SUCCEEDED(hr)) hr = slot.engine->SetMuted(TRUE);
+    if (SUCCEEDED(hr)) hr = slot.engine->SetLoop(TRUE);
+    if (SUCCEEDED(hr)) hr = slot.engine->SetAutoPlay(FALSE);
+    if (SUCCEEDED(hr)) hr = slot.engine->SetPreload(MF_MEDIA_ENGINE_PRELOAD_AUTOMATIC);
+    // Only scan-discovered local file paths can reach this function.
+    std::wstring url(32768, L'\0');
+    DWORD urlLength = static_cast<DWORD>(url.size());
+    if (SUCCEEDED(hr)) hr = UrlCreateFromPathW(slot.path.c_str(), url.data(), &urlLength, 0);
+    if (SUCCEEDED(hr)) {
+        BSTR source = SysAllocString(url.c_str());
+        hr = source ? slot.engine->SetSource(source) : E_OUTOFMEMORY;
+        SysFreeString(source);
+    }
+    if (FAILED(hr)) {
+        Wh_Log(L"[Live] Could not initialize playback 0x%08X for '%ls'", static_cast<unsigned>(hr), slot.path.c_str());
+        Dispose(slot);
+        return false;
+    }
+    if (useGpu) {
+        slot.decoder = std::make_shared<GpuDecoder>();
+        slot.decoder->engine = slot.engine;
+        slot.decoder->token = slot.token;
+        Wh_Log(L"[Live GPU] Created decoder #%llu for '%ls'",
+            static_cast<unsigned long long>(slot.token), slot.path.c_str());
+    }
+    slot.started = GetTickCount64();
+    Wh_Log(L"[Live GPU] Backend: %ls, target=%ld,%ld-%ld,%ld",
+        useGpu ? L"D3D11 frame-server" : L"HWND compatibility",
+        slot.bounds.left, slot.bounds.top, slot.bounds.right, slot.bounds.bottom);
+    return true;
+}
+static bool StartSlot(Slot& slot, HWND parent,
+                      std::shared_ptr<GpuDecoder> shared = {}) {
+    if (!slot.forceLegacy && !gpuSessionDisabled && !gpuPreferLegacyForNewSlots) {
+        try {
+            if (StartSlotBackend(slot, parent, true, std::move(shared))) return true;
+        } catch (const std::bad_alloc&) {
+            Dispose(slot);
+        }
+        slot.forceLegacy = true;
+        Wh_Log(L"[Live GPU] Falling back to HWND initialization");
+    }
+    return StartSlotBackend(slot, parent, false);
+}
+static bool RetryLegacySlot(Slot& slot) {
+    if (!slot.gpu) return false;
+    HWND parent = slot.parent;
+    Dispose(slot);
+    slot.forceLegacy = true;
+    Wh_Log(L"[Live GPU] Retrying with HWND compatibility backend");
+    return parent && IsWindow(parent) && StartSlotBackend(slot, parent, false);
+}
+
+static bool ForegroundFullscreen(const RECT& bounds, const std::vector<RECT>& monitors) {
+    HWND foreground = GetForegroundWindow();
+    if (!foreground || IsIconic(foreground) || !IsWindowVisible(foreground) || OwnWindow(foreground)) return false;
+    wchar_t cls[64]{};
+    GetClassNameW(foreground, cls, 64);
+    if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+        wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) return false;
+    RECT window{};
+    if (FAILED(DwmGetWindowAttribute(foreground, DWMWA_EXTENDED_FRAME_BOUNDS, &window, sizeof(window))) &&
+        !GetWindowRect(foreground, &window)) return false;
+    // Require screen coverage, not just an intersection with a normal window.
+    for (const auto& monitor : monitors) {
+        if (!Overlaps(bounds, monitor)) continue;
+        RECT inner = monitor;
+        InflateRect(&inner, -2, -2);
+        if (Contains(window, inner)) return true;
+    }
+    return false;
+}
+// Only values cross back to the picker. Never hold this lock across Win32,
+// storage, COM, GPU calls or notifications.
+struct Status {
+    std::wstring path;
+    RECT bounds;
+    bool span, ready, visible;
+};
+static std::mutex statusMutex;
+static std::vector<Status> published;
+static void PublishStatus() {
+    std::vector<Status> next;
+    next.reserve(slots.size());
+    for (const auto& slot : slots) {
+        const bool ready = slot.ready && OwnLiveWindow(slot.window);
+        next.push_back({slot.path, slot.bounds, slot.span, ready,
+                        ready && slot.engine && IsWindowVisible(slot.window)});
+    }
+    {
+        std::lock_guard lock(statusMutex);
+        if (std::equal(next.begin(), next.end(), published.begin(), published.end(),
+            [](const Status& x, const Status& y) {
+                return x.path == y.path && EqualRect(&x.bounds, &y.bounds) &&
+                    x.span == y.span && x.ready == y.ready && x.visible == y.visible;
+            })) return;
+        published.swap(next);
+    }
+    PostBackgroundMessage(pickerHostCopy, kStatusChanged, 0, 0);
+}
+static bool IsActive(const std::wstring& path) {
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.ready && SameId(slot.path, path)) return true;
+    return false;
+}
+static std::wstring ActivePath(const RECT& rect) {
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.ready && Overlaps(slot.bounds, rect)) return slot.path;
+    return {};
+}
+// Picker thread only. Actual apply and persistence still use kWallpaperChangeDone.
+static void SyncBadge() {
+    if (g_currentImage >= 0 && static_cast<size_t>(g_currentImage) < g_images.size()) {
+        const auto& path = g_images[g_currentImage];
+        if (!IsVideoFile(path.c_str()) || IsActive(path)) return;
+        g_currentImage = -1;
+    }
+    if (!g_lastSelectedPath.empty() && IsActive(g_lastSelectedPath)) {
+        auto image = std::find_if(g_images.begin(), g_images.end(),
+            [](const std::wstring& item) { return SameId(item, g_lastSelectedPath); });
+        if (image != g_images.end()) g_currentImage = static_cast<int>(image - g_images.begin());
+    }
+    if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+}
+static bool MatchesTarget(const Slot& slot, const RECT& bounds, WallpaperTarget target) {
+    if (target != WallpaperTarget::MonitorUnderCursor || slot.span) return true;
+    const auto* match = IdentityAt(bounds);
+    if (match) return SameId(slot.monitorId, match->id);
+    // If the shell cannot identify a device, only remove a running surface
+    // actually covering this target, never a dormant assignment by coordinates.
+    return slot.engine && Overlaps(slot.bounds, bounds);
+}
+static void UpdateTargetIdentities(WallpaperTarget target) {
+    if (target != WallpaperTarget::MonitorUnderCursor) return;
+    std::vector<RECT> physical;
+    if (GetWallpaperMonitorRects(&physical)) RefreshMonitorIdentities(physical, true);
+}
+static bool HasOverlap(const RECT& bounds, WallpaperTarget target) {
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (target != WallpaperTarget::MonitorUnderCursor || slot.span ||
+            IsRectEmpty(&slot.bounds) || Overlaps(slot.bounds, bounds)) return true;
+    return false;
+}
+static void RemoveOverlap(const RECT& bounds, WallpaperTarget target, bool persist = true) {
+    for (auto it = slots.begin(); it != slots.end();) {
+        if (MatchesTarget(*it, bounds, target)) {
+            Dispose(*it);
+            it = slots.erase(it);
+        } else ++it;
+    }
+    if (persist) SaveAssignments();
+    if (slots.empty() && stagedSlots.empty()) KillTimer(playbackHost, kLiveWallpaperTimer);
+}
+static void CancelStaging() {
+    for (auto& slot : stagedSlots) Dispose(slot);
+    stagedSlots.clear();
+    if (staging) {
+        int pending = 0;
+        staging->result.compare_exchange_strong(pending, -1);
+        staging->stagingClean.store(true);
+        staging.reset();
+        if (slots.empty()) KillTimer(playbackHost, kLiveWallpaperTimer);
+        else SetTimer(playbackHost, kLiveWallpaperTimer, 500, nullptr);
+    }
+}
+static void Clear(HWND host) {
+    CancelStaging();
+    // Disabling/reloading the mod is runtime cleanup, not unapplying videos.
+    for (auto& slot : slots) Dispose(slot);
+    slots.clear();
+    KillTimer(host, kLiveWallpaperTimer);
+    StopGpuTimer();
+    ReleaseGpuDevice();
+}
+static void RefreshStaging(HWND host);
+static void RefreshGpuTimer() {
+    if (suspended || g_shuttingDown.load()) { StopGpuTimer(); return; }
+    UINT interval = 48;
+    bool needs = false;
+    const auto collect = [&](const std::vector<Slot>& pool, bool prime) {
+        for (const auto& slot : pool) {
+            if (!slot.gpu || !slot.engine || !slot.ready || slot.paused || slot.transitionHeld) continue;
+            needs = true;
+            const UINT desired = prime || !slot.decoder ? kGpuBasePollMs :
+                slot.decoder->capPolling.Active() ? slot.decoder->capPolling.intervalMs : slot.decoder->cadence.IntervalMs();
+            interval = std::min(interval, desired);
+        }
+    };
+    collect(slots, false);
+    collect(stagedSlots, true); // hidden frame preload always wins with the baseline interval
+    if (needs) {
+        if (!StartGpuTimer(interval)) gpuSessionDisabled = true;
+    } else StopGpuTimer();
+}
+static void Refresh(HWND host) {
+    if (g_shuttingDown.load() || !media_runtime::ready) return;
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    RefreshStaging(host);
+    if (slots.empty()) {
+        if (stagedSlots.empty()) KillTimer(host, kLiveWallpaperTimer);
+        RefreshGpuTimer();
+        return;
+    }
+    std::vector<RECT> monitors;
+    if (!GetWallpaperMonitorRects(&monitors)) return;
+    if (std::any_of(slots.begin(), slots.end(), [](const Slot& s) { return !s.span; }))
+        RefreshMonitorIdentities(monitors);
+    bool assignmentsChanged = false;
+    const auto now = GetTickCount64();
+    for (auto it = slots.begin(); it != slots.end();) {
+        auto& slot = *it;
+        RECT bounds{};
+        const auto* identity = slot.span ? nullptr : IdentityFor(slot.monitorId);
+        if (!slot.span && !identity) {
+            // A disconnected or temporarily unavailable monitor is dormant.
+            // Never play its video on a different physical device.
+            if (slot.engine || slot.window) Dispose(slot);
+            slot.bounds = {};
+            ++it;
+            continue;
+        }
+        if (slot.span) {
+            if (!GetVirtualDesktopBounds(&bounds)) { ++it; continue; }
+        } else bounds = identity->bounds;
+        if (!EqualRect(&bounds, &slot.bounds)) {
+            Dispose(slot);
+            slot.bounds = bounds;
+            slot.retryAfter = 0;
+        }
+        HWND parent = FindDesktopHost(slot.bounds, !slot.engine);
+        if (!parent || slot.parent != parent || !OwnLiveWindow(slot.window)) {
+            if (slot.engine || slot.window) Dispose(slot);
+            if (!parent || now < slot.retryAfter) { ++it; continue; }
+            if (!VideoAvailable(slot.path)) {
+                if (!slot.confirmed) {
+                    it = slots.erase(it);
+                    assignmentsChanged = true;
+                    continue;
+                }
+                // Files on a removable/OneDrive source may not be ready at logon.
+                slot.retryAfter = now + 5000;
+                ++it;
+                continue;
+            }
+            if (!StartSlot(slot, parent, FindShareableDecoder(slot, slots))) {
+                if (slot.confirmed) { slot.retryAfter = now + 5000; ++it; continue; }
+                it = slots.erase(it);
+                assignmentsChanged = true;
+                continue;
+            }
+        }
+        if (slot.gpu && gpuSessionDisabled) {
+            if (!RetryLegacySlot(slot)) slot.retryAfter = now + 1000;
+            ++it;
+            continue;
+        }
+        if (!slot.ready && slot.started && now >= slot.started && now - slot.started > 20000) {
+            if (slot.gpu && RetryLegacySlot(slot)) { ++it; continue; }
+            Wh_Log(L"[Live] Video did not become ready: '%ls'", slot.path.c_str());
+            Dispose(slot);
+            it = slots.erase(it);
+            assignmentsChanged = true;
+            continue;
+        }
+        if (!KeepBelowIcons(slot.window, slot.parent)) {
+            Dispose(slot);
+            if (slot.confirmed) { slot.retryAfter = now + 5000; ++it; continue; }
+            it = slots.erase(it);
+            assignmentsChanged = true;
+            continue;
+        }
+        if (slot.ready && slot.engine) {
+            const bool pause = slot.transitionHeld || suspended || ForegroundFullscreen(slot.bounds, monitors);
+            if (pause != slot.paused) {
+                if (pause) {
+                    if (SUCCEEDED(SetSlotPlayback(slot, false))) {
+                        Wh_Log(L"[Live] Paused video for fullscreen/suspend");
+                    }
+                } else {
+                    if (!slot.gpu || slot.gpu->presented)
+                        ShowWindow(slot.window, SW_SHOWNOACTIVATE);
+                    UpdateVideoPlacement(slot);
+                    const HRESULT result = SetSlotPlayback(slot, true);
+                    if (SUCCEEDED(result)) {
+                        if (slot.gpu) slot.gpu->playStarted = now;
+                        Wh_Log(L"[Live] Playback started/resumed");
+                    } else {
+                        if (slot.gpu) {
+                            if (!RetryLegacySlot(slot)) slot.retryAfter = now + 1000;
+                            ++it;
+                            continue;
+                        }
+                        Wh_Log(L"[Live] Play failed: 0x%08X", static_cast<unsigned>(result));
+                        ShowWindow(slot.window, SW_HIDE);
+                        Dispose(slot);
+                        it = slots.erase(it);
+                        assignmentsChanged = true;
+                        continue;
+                    }
+                }
+            } else if (!slot.paused && !IsWindowVisible(slot.window) &&
+                       (!slot.gpu || slot.gpu->presented)) {
+                ShowWindow(slot.window, SW_SHOWNOACTIVATE);
+            }
+        }
+        ++it;
+    }
+    if (assignmentsChanged) SaveAssignments();
+    RefreshGpuTimer();
+    if (slots.empty() && stagedSlots.empty()) KillTimer(host, kLiveWallpaperTimer);
+}
+// One notification belongs to a decoder generation, not to an arbitrary
+// monitor. Fan readiness/error out to all members before refreshing the UI.
+static bool HandleGpuDecoderEvent(HWND host, UINT_PTR token, DWORD event) {
+    std::shared_ptr<GpuDecoder> decoder;
+    const auto find = [&](const std::vector<Slot>& pool) {
+        for (const auto& s : pool)
+            if (s.token == token && s.decoder) return s.decoder;
+        return std::shared_ptr<GpuDecoder>{};
+    };
+    decoder = find(stagedSlots);
+    const bool incoming = !!decoder;
+    if (!decoder) decoder = find(slots);
+    if (!decoder) return false;
+    if (decoder->failed || !decoder->engine) return true;
+    auto& pool = incoming ? stagedSlots : slots;
+    if (event == MF_MEDIA_ENGINE_EVENT_ERROR ||
+        (event == MF_MEDIA_ENGINE_EVENT_CANPLAY && !decoder->engine->HasVideo())) {
+        decoder->failed = true;
+        Wh_Log(L"[Live GPU] Decoder #%llu failed; falling back for attached outputs",
+            static_cast<unsigned long long>(token));
+        if (incoming && (!staging || staging->incomingFramesPublished.load())) {
+            gpuPreferLegacyForNewSlots = true;
+            CancelStaging();
+            return true;
+        }
+        for (auto& s : pool) {
+            if (s.decoder != decoder) continue;
+            if (!RetryLegacySlot(s)) {
+                if (incoming) { CancelStaging(); return true; }
+                s.retryAfter = GetTickCount64() + (VideoAvailable(s.path) ? 1000 : 5000);
+            }
+        }
+        RefreshGpuTimer();
+        return true;
+    }
+    if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY && !decoder->ready) {
+        decoder->ready = true;
+        decoder->cadence.nominalMs = ReadNominalFrameMs(decoder->engine.get());
+        Wh_Log(L"[Live GPU] Decoder #%llu nominal video rate %.2ffps%ls",
+            static_cast<unsigned long long>(token),
+            decoder->cadence.nominalMs > 0.0 ? 1000.0 / decoder->cadence.nominalMs : 0.0,
+            decoder->cadence.nominalMs > 0.0 ? L"" : L" (learn from PTS)");
+        decoder->engine->SetMuted(TRUE);
+        size_t members = 0;
+        std::wstring path;
+        bool newlyApplied = false;
+        for (auto& s : pool) {
+            if (s.decoder != decoder) continue;
+            s.ready = true;
+            path = s.path;
+            ++members;
+            if (!incoming && !s.confirmed) {
+                s.confirmed = true;
+                newlyApplied = true;
+            }
+        }
+        DWORD w = 0, h = 0;
+        if (incoming && staging && SUCCEEDED(decoder->engine->GetNativeVideoSize(&w, &h)) &&
+            w && h && w <= 65536 && h <= 65536)
+            staging->incomingPlayerSize.store((static_cast<UINT64>(w) << 32) | h);
+        if (!incoming) {
+            if (newlyApplied) SaveAssignments();
+        }
+        Wh_Log(L"[Live GPU] Decoder #%llu ready for %u output(s): '%ls'",
+            static_cast<unsigned long long>(token), static_cast<unsigned>(members), path.c_str());
+        Refresh(host);
+    } else if (event == MF_MEDIA_ENGINE_EVENT_ENDED && decoder->ready && decoder->playing) {
+        decoder->cadence.ResetLearning();
+        decoder->limiter.Reset();
+        decoder->haveObservedPts = false;
+        decoder->capPolling.ResetPoll();
+        if (SUCCEEDED(decoder->engine->SetCurrentTime(0.0))) decoder->engine->Play();
+        RefreshGpuTimer();
+    }
+    return true;
+}
+static void Event(HWND host, UINT_PTR token, DWORD event) {
+    if (HandleGpuDecoderEvent(host, token, event)) return;
+    auto candidate = std::find_if(stagedSlots.begin(), stagedSlots.end(),
+        [token](const Slot& s) { return s.token == token && s.engine; });
+    if (candidate != stagedSlots.end()) {
+        if (event == MF_MEDIA_ENGINE_EVENT_ERROR ||
+            (event == MF_MEDIA_ENGINE_EVENT_CANPLAY && !candidate->engine->HasVideo())) {
+            if (candidate->gpu && staging && !staging->incomingFramesPublished.load() &&
+                RetryLegacySlot(*candidate)) return;
+            if (candidate->gpu) gpuPreferLegacyForNewSlots = true;
+            Wh_Log(L"[Live transition] Incoming video failed; retaining previous wallpaper");
+            CancelStaging();
+        } else if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY) {
+            candidate->ready = true;
+            candidate->engine->SetMuted(TRUE);
+            DWORD w = 0, h = 0;
+            if (staging && SUCCEEDED(candidate->engine->GetNativeVideoSize(&w, &h)) &&
+                w && h && w <= 65536 && h <= 65536)
+                staging->incomingPlayerSize.store((static_cast<UINT64>(w) << 32) | h);
+            UpdateVideoPlacement(*candidate);
+            Refresh(host);
+        }
+        return;
+    }
+    auto it = std::find_if(slots.begin(), slots.end(),
+        [token](const Slot& s) { return s.token == token && s.engine; });
+    if (it == slots.end()) return;
+    if (event == MF_MEDIA_ENGINE_EVENT_ERROR ||
+        (event == MF_MEDIA_ENGINE_EVENT_CANPLAY && !it->engine->HasVideo())) {
+        if (it->gpu) {
+            if (RetryLegacySlot(*it)) return;
+            if (it->confirmed && VideoAvailable(it->path)) {
+                it->retryAfter = GetTickCount64() + 1000;
+                RefreshGpuTimer();
+                return;
+            }
+        }
+        Wh_Log(L"[Live] Playback error or no video stream: '%ls'", it->path.c_str());
+        const bool temporarilyMissing = it->confirmed && !VideoAvailable(it->path);
+        Dispose(*it);
+        if (temporarilyMissing) it->retryAfter = GetTickCount64() + 5000;
+        else {
+            slots.erase(it);
+            SaveAssignments();
+        }
+        if (slots.empty() && stagedSlots.empty()) KillTimer(host, kLiveWallpaperTimer);
+        return;
+    }
+    if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY && !it->ready) {
+        if (!OwnLiveWindow(it->window)) return;
+        it->ready = true;
+        // Never start sound, even with embedded audio in a local MP4.
+        it->engine->SetMuted(TRUE);
+        UpdateVideoPlacement(*it);
+        const auto path = it->path;
+        Refresh(host);
+        // Refresh can remove an unsuccessful slot or recreate its window.
+        // Confirm this exact generation, not a different monitor with the same MP4.
+        it = std::find_if(slots.begin(), slots.end(),
+            [token](const Slot& slot) { return slot.token == token && slot.engine && slot.ready; });
+        if (it != slots.end()) {
+            it->confirmed = true;
+            SaveAssignments();
+            Wh_Log(L"[Live] Video ready: '%ls'", path.c_str());
+        }
+    } else if (event == MF_MEDIA_ENGINE_EVENT_ENDED && it->ready && !it->paused) {
+        // SetLoop normally handles this without intervention.
+        if (SUCCEEDED(it->engine->SetCurrentTime(0.0))) it->engine->Play();
+    }
+}
+static bool SameTopology(const std::vector<RECT>& expected) {
+    std::vector<RECT> actual;
+    if (!GetWallpaperMonitorRects(&actual) || actual.size() != expected.size()) return false;
+    for (const auto& bounds : expected)
+        if (std::none_of(actual.begin(), actual.end(),
+            [&](const RECT& item) { return EqualRect(&bounds, &item) != FALSE; })) return false;
+    return true;
+}
+static bool HasVisibleOutgoing(const RECT& bounds) {
+    std::lock_guard lock(statusMutex);
+    for (const auto& slot : published)
+        if (slot.visible && Overlaps(slot.bounds, bounds)) return true;
+    return false;
+}
+static void FreezeOutgoing(MixedWallpaperChange& change) {
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    for (auto& slot : slots) {
+        if (!slot.ready || !slot.engine || !OwnLiveWindow(slot.window) ||
+            !IsWindowVisible(slot.window) || !Overlaps(slot.bounds, change.request.monitor)) continue;
+        // A span surface may be larger than the requested monitor. Keep its
+        // original bounds so the worker crops the correct portion.
+        slot.transitionHeld = true;
+        if (!slot.paused) SetSlotPlayback(slot, false);
+        const double seconds = slot.engine->GetCurrentTime();
+        DWORD w = 0, h = 0;
+        SIZE player{};
+        if (SUCCEEDED(slot.engine->GetNativeVideoSize(&w, &h)) &&
+            w && h && w <= 65536 && h <= 65536)
+            player = {static_cast<LONG>(w), static_cast<LONG>(h)};
+        auto snapshot = CaptureGpuFrame(slot);
+        change.outgoing.push_back({slot.path, slot.bounds, slot.fit,
+            snapshot ? snapshot->seconds : (std::isfinite(seconds) && seconds >= 0.0 ? seconds : 0.0),
+            player, std::move(snapshot)});
+    }
+}
+static void ReleaseOutgoing(HWND host) {
+    for (auto& slot : slots) slot.transitionHeld = false;
+    Refresh(host);
+}
+static void BeginStaging(const std::shared_ptr<MixedWallpaperChange>& change) {
+    const auto& request = change->request;
+    if (!media_runtime::ready || !ValidVideoPath(request.path) || !VideoAvailable(request.path) ||
+        !SameTopology(change->monitors) || change->result.load() != 0) {
+        change->result.store(-1);
+        return;
+    }
+    std::vector<MonitorIdentity> targets;
+    if (request.target == WallpaperTarget::Span) {
+        targets.push_back({L"", request.monitor});
+    } else {
+        RefreshMonitorIdentities(change->monitors, true);
+        for (const auto& bounds : change->monitors) {
+            if (request.target == WallpaperTarget::MonitorUnderCursor &&
+                !EqualRect(&bounds, &request.monitor)) continue;
+            const auto* identity = IdentityAt(bounds);
+            if (!identity) { change->result.store(-1); return; }
+            targets.push_back(*identity);
+        }
+    }
+    const size_t retained = std::count_if(slots.begin(), slots.end(),
+        [&](const Slot& slot) { return !MatchesTarget(slot, request.monitor, request.target); });
+    if (targets.empty() || retained + targets.size() > kMaxAssignments) {
+        change->result.store(-1);
+        return;
+    }
+    CancelStaging();
+    try {
+        stagedSlots.reserve(targets.size());
+        slots.reserve(slots.size() + targets.size());
+    } catch (const std::bad_alloc&) {
+        change->result.store(-1);
+        return;
+    }
+    staging = change;
+    staging->stagingClean.store(false);
+    stagingStarted = GetTickCount64();
+    stagingArmedAt = 0;
+    stagingReadyLogged = false;
+    for (const auto& target : targets) {
+        HWND parent = FindDesktopHost(target.bounds, true);
+        if (!parent) { CancelStaging(); return; }
+        Slot slot;
+        slot.path = request.path;
+        slot.bounds = target.bounds;
+        slot.monitorId = target.id;
+        slot.fit = change->incomingVideoFit;
+        slot.span = request.target == WallpaperTarget::Span;
+        if (!StartSlot(slot, parent, FindShareableDecoder(slot, stagedSlots))) {
+            CancelStaging();
+            return;
+        }
+        stagedSlots.push_back(std::move(slot));
+    }
+    // Old confirmed slots remain intact until every new display is primed.
+    if (std::none_of(stagedSlots.begin(), stagedSlots.end(), [](const Slot& slot) { return !!slot.gpu; }))
+        change->incomingFramesPublished.store(true);
+    if (!SetTimer(playbackHost, kLiveWallpaperTimer, 80, nullptr)) CancelStaging();
+}
+static void PublishIncomingFrames() {
+    if (!staging || staging->incomingFramesPublished.load()) return;
+    for (const auto& slot : stagedSlots)
+        if (slot.gpu && (!slot.gpu->hasFrame || !slot.paused)) return;
+    try {
+        std::vector<std::shared_ptr<const LiveFramePixels>> frames;
+        for (const auto& slot : stagedSlots)
+            if (auto frame = CaptureGpuFrame(slot)) frames.push_back(std::move(frame));
+        staging->incomingFrames = std::move(frames);
+        staging->incomingFramesPublished.store(true);
+        Wh_Log(L"[Live GPU] Published %u hidden frame(s) for transition",
+            static_cast<unsigned>(staging->incomingFrames.size()));
+    } catch (const std::bad_alloc&) {
+        // No partial snapshot vector ever becomes visible to the worker.
+        staging->incomingFramesPublished.store(true);
+    }
+}
+static void RefreshStaging(HWND host) {
+    if (!staging) return;
+    const auto now = GetTickCount64();
+    const bool armed = staging->commitArmed.load();
+    const bool allReady = !stagedSlots.empty() && std::all_of(stagedSlots.begin(), stagedSlots.end(),
+        [](const Slot& slot) { return slot.ready; });
+    if (staging->result.load() != 0 || suspended ||
+        (!allReady && now - stagingStarted >= 10000) ||
+        (armed && now - stagingArmedAt >= 10000) || !SameTopology(staging->monitors)) {
+        Wh_Log(L"[Live transition] Incoming playback cancelled or timed out");
+        CancelStaging();
+        return;
+    }
+    if (allReady && !stagingReadyLogged) {
+        stagingReadyLogged = true;
+        Wh_Log(L"[Live transition] Hidden video preload ready in %llums", now - stagingStarted);
+    }
+    bool allPrimed = !stagedSlots.empty();
+    for (auto& slot : stagedSlots) {
+        if (!OwnLiveWindow(slot.window) || !slot.engine ||
+            FindDesktopHost(slot.bounds, false) != slot.parent ||
+            !KeepBelowIcons(slot.window, slot.parent)) {
+            CancelStaging();
+            return;
+        }
+        if (slot.gpu) {
+            if (gpuSessionDisabled) {
+                if (!staging->incomingFramesPublished.load() && RetryLegacySlot(slot)) {
+                    allPrimed = false;
+                    continue;
+                }
+                CancelStaging();
+                return;
+            }
+            // Decode just one hidden frame. Pause its clock before revealing
+            // it, so the exact texture used by the final still is presented.
+            if (slot.ready && !slot.gpu->hasFrame && slot.paused) {
+                if (FAILED(SetSlotPlayback(slot, true))) {
+                    if (!staging->incomingFramesPublished.load() && RetryLegacySlot(slot)) {
+                        allPrimed = false;
+                        continue;
+                    }
+                    CancelStaging();
+                    return;
+                }
+                slot.gpu->playStarted = now;
+            }
+            if (!armed || !allReady || !slot.gpu->hasFrame || !slot.paused) { allPrimed = false; continue; }
+            if (!slot.gpu->presented) {
+                if (!slot.primeStarted) slot.primeStarted = now ? now : 1;
+                ShowWindow(slot.window, SW_SHOWNOACTIVATE);
+                const HRESULT hr = PresentGpuBuffer(slot, slot.gpu->front);
+                if (hr == S_OK) {
+                    slot.gpu->presented = true;
+                    Wh_Log(L"[Live GPU] Presented held first frame at %.3fs", slot.gpu->pts / 10000000.0);
+                } else {
+                    if (GpuDeviceLost(hr)) gpuSessionDisabled = true;
+                    if ((FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING) ||
+                        now - slot.primeStarted > 1000) {
+                        gpuPreferLegacyForNewSlots = true;
+                        Wh_Log(L"[Live GPU] Candidate present failed 0x%08X; keeping previous wallpaper",
+                            static_cast<unsigned>(hr));
+                        CancelStaging();
+                        return;
+                    }
+                    allPrimed = false;
+                }
+            }
+            if (!IsWindowVisible(slot.window)) allPrimed = false;
+            continue;
+        }
+        // HWND compatibility mode keeps the original covered prime.
+        if (!armed || !allReady) { allPrimed = false; continue; }
+        if (!slot.primeStarted) {
+            // The opaque last transition frame is now covering the desktop.
+            // Start the video beneath it and wait for actual presentation time
+            // to advance, not just for the CANPLAY notification.
+            ShowWindow(slot.window, SW_SHOWNOACTIVATE);
+            UpdateVideoPlacement(slot);
+            if (FAILED(SetSlotPlayback(slot, true))) { CancelStaging(); return; }
+            slot.primeStarted = now ? now : 1;
+        }
+        const double seconds = slot.engine->GetCurrentTime();
+        if (!IsWindowVisible(slot.window) || !std::isfinite(seconds) ||
+            seconds < 0.015 || now < slot.primeStarted ||
+            now - slot.primeStarted < 50) allPrimed = false;
+    }
+    PublishIncomingFrames();
+    RefreshGpuTimer();
+    if (!allPrimed) return;
+    int pending = 0;
+    if (!staging->result.compare_exchange_strong(pending, 2)) {
+        CancelStaging();
+        return;
+    }
+    auto change = staging;
+    RemoveOverlap(change->request.monitor, change->request.target, false);
+    for (auto& slot : stagedSlots) {
+        // Hold the just-primed frame until the final opaque overlay is gone.
+        // Otherwise playback advances invisibly throughout commit/composition,
+        // making moving subjects jump when the first still is replaced.
+        if (!slot.paused) SetSlotPlayback(slot, false);
+        slot.confirmed = true;
+        slot.transitionHeld = true; // ReleaseOutgoing resumes after overlay teardown.
+        Wh_Log(L"[Live transition] Handoff held at %.3fs", slot.engine->GetCurrentTime());
+        slots.push_back(std::move(slot));
+    }
+    stagedSlots.clear();
+    staging.reset();
+    SaveAssignments();
+    SetTimer(host, kLiveWallpaperTimer, 500, nullptr);
+    Wh_Log(L"[Live transition] Incoming playback primed; committing live assignment");
+    change->stagingClean.store(true);
+    PublishStatus();
+    change->result.store(1);
+}
+// A hidden group must prime and hold every GPU output from the same
+// poll before the worker can use those pixels as transition stills.
+static bool HoldStagedFrames() {
+    for (auto& slot : stagedSlots) {
+        if (!slot.gpu || slot.paused || !slot.gpu->hasFrame) continue;
+        const bool complete = std::all_of(stagedSlots.begin(), stagedSlots.end(),
+            [&](const Slot& peer) {
+                return peer.decoder != slot.decoder ||
+                       (peer.gpu && peer.gpu->hasFrame && peer.gpu->pts == slot.gpu->pts);
+            });
+        if (complete) {
+            if (FAILED(SetSlotPlayback(slot, false))) return false;
+        } else {
+            // Retry the entire group on its next frame, never publish a
+            // mixture of timestamps after one surface failed to transfer.
+            slot.gpu->hasFrame = false;
+            slot.gpu->presented = false;
+        }
+    }
+    return true;
+}
+static UINT64 gpuFrameTickSerial = 0;
+static void TickGpuFrames(HWND host) {
+    if (g_shuttingDown.load() || suspended) { StopGpuTimer(); return; }
+    gpuHostTiming.Tick(FrameClockMs(), gpuTimerInterval);
+    gpuPulseTiming = gpuHostTiming;
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const auto now = GetTickCount64();
+    const UINT64 serial = ++gpuFrameTickSerial;
+    bool stagedChanged = false;
+    for (auto& slot : stagedSlots) {
+        if (!slot.gpu || !slot.engine || !slot.ready || slot.paused || slot.gpu->hasFrame) continue;
+        if (!OwnLiveWindow(slot.window)) { CancelStaging(); return; }
+        LONGLONG pts = 0;
+        const HRESULT poll = PollGpuDecoder(slot, serial, &pts, true);
+        const HRESULT hr = poll == S_OK ? TransferGpuFrame(slot, true, pts) : poll;
+        if (hr == S_OK) {
+            slot.gpu->failures = 0;
+            stagedChanged = true;
+        } else {
+            if (GpuDeviceLost(hr)) gpuSessionDisabled = true;
+            if (FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING) ++slot.gpu->failures;
+            if (gpuSessionDisabled || slot.gpu->failures >= 8 ||
+                (slot.gpu->playStarted && now - slot.gpu->playStarted > 1400)) {
+                Wh_Log(L"[Live GPU] Hidden first frame unavailable 0x%08X; using compatibility",
+                    static_cast<unsigned>(hr));
+                if (!staging || staging->incomingFramesPublished.load() || !RetryLegacySlot(slot)) {
+                    CancelStaging(); return;
+                }
+                stagedChanged = true;
+            }
+        }
+    }
+    if (stagedChanged && staging) {
+        if (!HoldStagedFrames()) { CancelStaging(); return; }
+        RefreshStaging(host);
+    }
+    for (auto& slot : slots) {
+        if (!slot.gpu || !slot.engine || !slot.ready || slot.paused || slot.transitionHeld) continue;
+        if (!OwnLiveWindow(slot.window)) continue; // maintenance recreates the desktop host
+        LONGLONG pts = 0;
+        const HRESULT poll = PollGpuDecoder(slot, serial, &pts);
+        // Intentional omissions are not transfer failures or empty source polls.
+        // All monitors attached to this decoder make the same decision.
+        if (poll == S_OK && slot.decoder->frameLimited) continue;
+        // Preserve the usual no-progress/stall path for repeats already
+        // displayed. A monitor that missed a selected sample may still draw.
+        const bool alreadyShown = poll == S_OK && slot.decoder->frameRepeated &&
+            slot.gpu->hasFrame && slot.gpu->presented && slot.gpu->pts == pts;
+        const HRESULT hr = alreadyShown ? S_FALSE :
+            poll == S_OK ? TransferGpuFrame(slot, false, pts) : poll;
+        if (hr == S_OK) slot.gpu->failures = 0;
+        else if (hr == DXGI_STATUS_OCCLUDED || hr == DXGI_ERROR_WAS_STILL_DRAWING) {
+            // Legitimate occlusion/backpressure is not a decoder failure.
+            slot.gpu->lastFrameAt = now;
+            slot.gpu->failures = 0;
+        } else {
+            if (GpuDeviceLost(hr)) gpuSessionDisabled = true;
+            if (FAILED(hr) && hr != DXGI_ERROR_WAS_STILL_DRAWING) ++slot.gpu->failures;
+            const auto reference = slot.gpu->lastFrameAt > slot.gpu->playStarted
+                ? slot.gpu->lastFrameAt : slot.gpu->playStarted;
+            if (gpuSessionDisabled || slot.gpu->failures >= 12 ||
+                (reference && now > reference && now - reference > 5000)) {
+                Wh_Log(L"[Live GPU] Playback transfer failed/stalled; HRESULT=0x%08X",
+                    static_cast<unsigned>(hr));
+                if (!RetryLegacySlot(slot)) slot.retryAfter = now + 1000;
+            }
+        }
+    }
+    RefreshGpuTimer();
+}
+static void PrepareMixed(UINT_PTR id) {
+    auto change = transaction;
+    if (!change || change->id != id || !change->incomingVideo ||
+        change->result.load() != 0 || g_shuttingDown.load()) return;
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (!staging) BeginStaging(change);
+}
+static void CaptureMixedOutgoing(UINT_PTR id) {
+    auto change = transaction;
+    if (!change || change->id != id || change->outgoingCaptured.load() ||
+        change->result.load() != 0 || g_shuttingDown.load()) return;
+    try {
+        FreezeOutgoing(*change);
+        change->outgoingCaptured.store(true);
+    } catch (const std::bad_alloc&) {
+        change->result.store(-1);
+    }
+}
+static void CommitMixed(HWND host, UINT_PTR id) {
+    auto change = transaction;
+    if (!change || change->id != id || change->result.load() != 0 || g_shuttingDown.load()) return;
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (!SameTopology(change->monitors)) {
+        change->result.store(-1);
+        return;
+    }
+    if (change->incomingVideo) {
+        if (!staging) BeginStaging(change);
+        if (!staging || staging->id != id) return;
+        stagingArmedAt = GetTickCount64();
+        change->commitArmed.store(true);
+        if (!SetTimer(host, kLiveWallpaperTimer, 40, nullptr)) { CancelStaging(); return; }
+        RefreshStaging(host);
+    } else {
+        // The worker has already committed Windows' new static image and
+        // kept the final animation frame opaque through its settling period.
+        int pending = 0;
+        if (!change->result.compare_exchange_strong(pending, 2)) return;
+        UpdateTargetIdentities(change->request.target);
+        RemoveOverlap(change->request.monitor, change->request.target);
+        Wh_Log(L"[Live transition] Static wallpaper settled; removing old video");
+        PublishStatus();
+        change->result.store(1);
+    }
+}
+
+// Only the picker submits requests. The animation worker posts freeze/commit
+// by id after Begin has queued prepare. No owning pointer travels in a message.
+static bool Post(UINT message, WPARAM value) {
+    HWND window = endpoint.load();
+    return window && !g_shuttingDown.load() && PostMessageW(window, message, value, 0);
+}
+static bool Begin(const std::shared_ptr<MixedWallpaperChange>& change) {
+    change->playbackWindow = endpoint.load();
+    if (!change->playbackWindow || g_shuttingDown.load()) return false;
+    std::lock_guard lock(inboxMutex);
+    if (inbox) return false;
+    inbox = change;
+    if (PostMessageW(change->playbackWindow, kMixedWallpaperPrepare, change->id, 0)) return true;
+    inbox.reset();
+    return false;
+}
+static void Finish(UINT_PTR id) {
+    {
+        std::lock_guard lock(inboxMutex);
+        if (inbox && inbox->id == id) inbox.reset();
+    }
+    if (!Post(kFinish, id) && !g_shuttingDown.load()) {
+        deferredFinish.store(id);
+        SetEvent(finishEvent);
+    }
+}
+static void EndTransaction() {
+    CancelStaging();
+    transaction.reset();
+    ReleaseOutgoing(playbackHost);
+}
+static void HandlePlaybackMessage(const MSG& msg) {
+    const auto value = msg.wParam;
+    switch (msg.message) {
+        case kMixedWallpaperPrepare: {
+            std::shared_ptr<MixedWallpaperChange> next;
+            {
+                std::lock_guard lock(inboxMutex);
+                if (!inbox || inbox->id != value) return;
+                next = std::move(inbox);
+            }
+            if (transaction) EndTransaction();
+            transaction = std::move(next);
+            PrepareMixed(value);
+            break;
+        }
+        case kMixedWallpaperFreeze: CaptureMixedOutgoing(value); return;
+        case kMixedWallpaperCommit: CommitMixed(playbackHost, value); break;
+        case kFinish:
+            if (!transaction || transaction->id != value) return;
+            EndTransaction();
+            break;
+        case kLiveMediaEvent:
+            Event(playbackHost, value, static_cast<DWORD>(msg.lParam));
+            break;
+        case kTopology:
+            if (value) lastShellRequest = 0;
+            nextTopologyCheck = 0;
+            Refresh(playbackHost);
+            break;
+        case kPower:
+            if (value == PBT_APMSUSPEND) suspended = true;
+            else if (value == PBT_APMRESUMEAUTOMATIC || value == PBT_APMRESUMESUSPEND)
+                suspended = false;
+            Refresh(playbackHost);
+            break;
+        case WM_TIMER:
+            if (value == kLiveFrameTimer) { TickGpuFrames(playbackHost); return; }
+            if (value != kLiveWallpaperTimer) return;
+            Refresh(playbackHost);
+            break;
+        default: return;
+    }
+    PublishStatus();
+}
+static DWORD WINAPI PlaybackMain(void*) {
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return 1;
+    playbackHost = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0,
+                                    HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (playbackHost) {
+        LoadAssignments(playbackHost);
+        PublishStatus();
+        endpoint.store(playbackHost);
+        SetEvent(initialized);
+        Wh_Log(L"[Live] Desktop playback thread started");
+        // Stop is independent of posted-message quota. Drain one message per
+        // wake so a busy decoder cannot starve the shutdown event.
+        HANDLE events[] = {stopEvent, finishEvent};
+        for (;;) {
+            const DWORD wake = MsgWaitForMultipleObjectsEx(2, events, INFINITE, QS_ALLINPUT,
+                                                           MWMO_INPUTAVAILABLE);
+            if (wake == WAIT_OBJECT_0 + 1) {
+                if (!g_shuttingDown.load() && transaction && transaction->id == deferredFinish.load()) {
+                    EndTransaction();
+                    PublishStatus();
+                }
+                continue;
+            }
+            if (wake != WAIT_OBJECT_0 + 2) break;
+            MSG msg{};
+            if (!PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) continue;
+            if (msg.message == WM_QUIT) break;
+            if (msg.hwnd == playbackHost) {
+                if (!g_shuttingDown.load()) HandlePlaybackMessage(msg);
+            } else {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        endpoint.store(nullptr);
+        Clear(playbackHost);
+        transaction.reset();
+        DestroyWindow(playbackHost);
+        playbackHost = nullptr;
+        Wh_Log(L"[Live] Desktop playback thread stopped");
+    }
+    CoUninitialize();
+    return 0;
+}
+static void Stop() {
+    if (playbackThread) {
+        SetEvent(stopEvent);
+        WaitForSingleObject(playbackThread, INFINITE);
+        CloseHandle(playbackThread);
+        playbackThread = nullptr;
+    }
+    if (initialized) CloseHandle(initialized);
+    if (stopEvent) CloseHandle(stopEvent);
+    if (finishEvent) CloseHandle(finishEvent);
+    initialized = stopEvent = finishEvent = nullptr;
+    pickerHostCopy = nullptr;
+    inbox.reset();
+    published.clear();
+}
+static void Start(HWND host) {
+    if (!media_runtime::ready || playbackThread || g_shuttingDown.load()) return;
+    pickerHostCopy = host;
+    initialized = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    finishEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (initialized && stopEvent && finishEvent)
+        playbackThread = CreateThread(nullptr, 0, PlaybackMain, nullptr, 0, nullptr);
+    if (playbackThread) {
+        HANDLE waits[] = {initialized, playbackThread};
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0) return;
+    }
+    Stop();
+    Wh_Log(L"[Live] Could not initialize playback thread");
+}
+} // namespace live_wallpaper
+
+// Build independent opaque stills for the existing transition renderer. No
+// screen capture (icons, other apps, or the remembered static image underneath
+// a live surface would otherwise leak into the effect).
+namespace mixed_wallpaper {
+struct DecodedStill {
+    std::wstring path;
+    double seconds = 0.0;
+    winrt::com_ptr<IWICBitmapSource> source;
+    SIZE presentationSize{};
+};
+struct StillCache {
+    IWICImagingFactory* factory;
+    std::vector<DecodedStill> decoded;
+    IWICBitmapSource* Get(const std::wstring& path, double seconds,
+        SIZE& presentationSize, VideoStillHints hints) {
+        for (const auto& entry : decoded)
+            if (SameVideoStillTime(entry.seconds, seconds) && _wcsicmp(entry.path.c_str(), path.c_str()) == 0) {
+                presentationSize = entry.presentationSize;
+                Wh_Log(L"[Live transition] Reusing still at %.3fs for %.3fs", entry.seconds, seconds);
+                return entry.source.get();
+            }
+        const auto started = GetTickCount64();
+        auto source = IsVideoFile(path.c_str()) ? ReadVideoStill(factory, path.c_str(), seconds, &presentationSize, hints)
+                                               : ReadOrientedFrame(factory, path.c_str());
+        if (source)
+            Wh_Log(L"[Live transition] Still decoded in %llums at %.3fs", GetTickCount64() - started, seconds);
+        decoded.push_back({path, seconds, std::move(source), presentationSize});
+        return decoded.back().source.get();
+    }
+};
+static RECT Intersect(const RECT& a, const RECT& b) {
+    return {std::max(a.left, b.left), std::max(a.top, b.top),
+            std::min(a.right, b.right), std::min(a.bottom, b.bottom)};
+}
+static bool ValidRect(const RECT& rect) {
+    return rect.right > rect.left && rect.bottom > rect.top;
+}
+static RECT VirtualBounds(const std::vector<RECT>& monitors) {
+    if (monitors.empty()) return {};
+    RECT result = monitors.front();
+    for (const auto& monitor : monitors) {
+        result.left = std::min(result.left, monitor.left);
+        result.top = std::min(result.top, monitor.top);
+        result.right = std::max(result.right, monitor.right);
+        result.bottom = std::max(result.bottom, monitor.bottom);
+    }
+    return result;
+}
+static winrt::com_ptr<IWICBitmapSource> RenderVideoStill(
+    IWICImagingFactory* factory, IWICBitmapSource* source, SIZE size, WallpaperFit fit,
+    SIZE presentationSize, D2D1_RECT_F* destination) {
+    UINT width = 0, height = 0;
+    if (!source || FAILED(source->GetSize(&width, &height)) || !width || !height) return {};
+    // Exactly the same centered crop and black letterbox as the MediaEngine
+    // window, rather than Windows' slightly offset Fill crop for photographs.
+    const DWORD displayWidth = presentationSize.cx > 0 ? static_cast<DWORD>(presentationSize.cx) : width;
+    const DWORD displayHeight = presentationSize.cy > 0 ? static_cast<DWORD>(presentationSize.cy) : height;
+    const auto placement = live_wallpaper::CalculateVideoPlacement(displayWidth, displayHeight, size.cx, size.cy, fit);
+    const auto& d = placement.destination;
+    const auto& n = placement.source;
+    const INT left = std::clamp<INT>(static_cast<INT>(std::lround(n.left * width)), 0, static_cast<INT>(width) - 1);
+    const INT top = std::clamp<INT>(static_cast<INT>(std::lround(n.top * height)), 0, static_cast<INT>(height) - 1);
+    const INT right = std::clamp<INT>(static_cast<INT>(std::lround(n.right * width)), left + 1, static_cast<INT>(width));
+    const INT bottom = std::clamp<INT>(static_cast<INT>(std::lround(n.bottom * height)), top + 1, static_cast<INT>(height));
+    const WICRect crop{left, top, right - left, bottom - top};
+    winrt::com_ptr<IWICBitmapClipper> clip;
+    winrt::com_ptr<IWICBitmapScaler> scale;
+    winrt::com_ptr<IWICFormatConverter> convert;
+    if (FAILED(factory->CreateBitmapClipper(clip.put())) ||
+        FAILED(clip->Initialize(source, &crop)) ||
+        FAILED(factory->CreateBitmapScaler(scale.put())) ||
+        FAILED(scale->Initialize(clip.get(), static_cast<UINT>(d.right - d.left),
+                                 static_cast<UINT>(d.bottom - d.top), WICBitmapInterpolationModeLinear)) ||
+        FAILED(factory->CreateFormatConverter(convert.put())) ||
+        FAILED(convert->Initialize(scale.get(), GUID_WICPixelFormat32bppPBGRA,
+            WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeMedianCut))) return {};
+    Wh_Log(L"[Live transition] Video still geometry: decoded=%ux%u display=%lux%lu target=%ldx%ld fit=%d crop=%.4f,%.4f,%.4f,%.4f dst=%ld,%ld-%ld,%ld",
+        width, height, displayWidth, displayHeight, size.cx, size.cy, static_cast<int>(fit),
+        n.left, n.top, n.right, n.bottom, d.left, d.top, d.right, d.bottom);
+    *destination = D2D1::RectF(static_cast<float>(d.left), static_cast<float>(d.top),
+                               static_cast<float>(d.right), static_cast<float>(d.bottom));
+    return convert.as<IWICBitmapSource>();
+}
+static bool MonitorWallpaper(IDesktopWallpaper* wallpaper, const RECT& bounds, std::wstring& path) {
+    if (!wallpaper) return false;
+    UINT count = 0;
+    if (FAILED(wallpaper->GetMonitorDevicePathCount(&count))) return false;
+    for (UINT i = 0; i < count; ++i) {
+        PWSTR id = nullptr;
+        RECT monitor{};
+        bool found = SUCCEEDED(wallpaper->GetMonitorDevicePathAt(i, &id)) && id &&
+            wallpaper->GetMonitorRECT(id, &monitor) == S_OK && EqualRect(&monitor, &bounds);
+        if (found) {
+            PWSTR current = nullptr;
+            const HRESULT result = wallpaper->GetWallpaper(id, &current);
+            if (SUCCEEDED(result) && current) path = current;
+            CoTaskMemFree(current);
+            CoTaskMemFree(id);
+            return SUCCEEDED(result);
+        }
+        CoTaskMemFree(id);
+    }
+    return false;
+}
+struct OpaqueStill {
+    RECT bounds;
+    UINT stride;
+    std::vector<BYTE> pixels;
+    void Fill(const RECT& region, COLORREF color) {
+        const RECT clipped = Intersect(bounds, region);
+        if (!ValidRect(clipped)) return;
+        BYTE* first = pixels.data() + static_cast<size_t>(clipped.top - bounds.top) * stride +
+                      static_cast<size_t>(clipped.left - bounds.left) * 4;
+        BYTE* row = first;
+        for (LONG x = clipped.left; x < clipped.right; ++x, row += 4) {
+            row[0] = GetBValue(color); row[1] = GetGValue(color);
+            row[2] = GetRValue(color); row[3] = 255;
+        }
+        const size_t rowBytes = static_cast<size_t>(clipped.right - clipped.left) * 4;
+        for (LONG y = clipped.top + 1; y < clipped.bottom; ++y)
+            std::memcpy(first + static_cast<size_t>(y - clipped.top) * stride, first, rowBytes);
+    }
+    bool BlitGpu(const LiveFramePixels& frame, const RECT& region) {
+        const RECT clipped = Intersect(Intersect(bounds, region), frame.bounds);
+        if (!ValidRect(clipped)) return true;
+        const LONG width = frame.bounds.right - frame.bounds.left;
+        const LONG height = frame.bounds.bottom - frame.bounds.top;
+        if (width <= 0 || height <= 0 || frame.stride < static_cast<UINT64>(width) * 4 ||
+            static_cast<UINT64>(frame.stride) * height > frame.pixels.size()) return false;
+        const size_t bytes = static_cast<size_t>(clipped.right - clipped.left) * 4;
+        for (LONG y = clipped.top; y < clipped.bottom; ++y) {
+            const BYTE* in = frame.pixels.data() + static_cast<size_t>(y - frame.bounds.top) * frame.stride +
+                static_cast<size_t>(clipped.left - frame.bounds.left) * 4;
+            BYTE* out = pixels.data() + static_cast<size_t>(y - bounds.top) * stride +
+                static_cast<size_t>(clipped.left - bounds.left) * 4;
+            std::memcpy(out, in, bytes);
+        }
+        return true;
+    }
+    bool Blit(IWICBitmapSource* image, const RECT& destination, const RECT& region, bool opaque = false) {
+        const RECT clipped = Intersect(Intersect(bounds, region), destination);
+        if (!ValidRect(clipped)) return true;
+        const WICRect crop{clipped.left - destination.left, clipped.top - destination.top,
+            clipped.right - clipped.left, clipped.bottom - clipped.top};
+        const UINT copyStride = static_cast<UINT>(crop.Width) * 4;
+        std::vector<BYTE> copy(static_cast<size_t>(copyStride) * crop.Height);
+        if (FAILED(image->CopyPixels(&crop, copyStride, static_cast<UINT>(copy.size()), copy.data())))
+            return false;
+        for (INT y = 0; y < crop.Height; ++y) {
+            const BYTE* in = copy.data() + static_cast<size_t>(y) * copyStride;
+            BYTE* out = pixels.data() + static_cast<size_t>(clipped.top - bounds.top + y) * stride +
+                        static_cast<size_t>(clipped.left - bounds.left) * 4;
+            if (opaque) { std::memcpy(out, in, copyStride); continue; }
+            for (INT x = 0; x < crop.Width; ++x, in += 4, out += 4) {
+                // Both WIC sources use premultiplied BGRA. Composite onto an
+                // opaque color so Fit/Center and transparent images cannot
+                // accidentally expose the underlying desktop.
+                const unsigned remaining = 255u - in[3];
+                for (int c = 0; c < 3; ++c)
+                    out[c] = static_cast<BYTE>(std::min(255u,
+                        static_cast<unsigned>(in[c]) + (out[c] * remaining + 127u) / 255u));
+                out[3] = 255;
+            }
+        }
+        return true;
+    }
+};
+static winrt::com_ptr<IWICBitmapSource> BuildStill(
+    StillCache& cache, const MixedWallpaperChange& change, IDesktopWallpaper* wallpaper,
+    DESKTOP_WALLPAPER_POSITION staticPosition, COLORREF staticBackground, bool incoming,
+    bool useIncomingGpuFrames = false) {
+    const auto& request = change.request;
+    const LONG width = request.monitor.right - request.monitor.left;
+    const LONG height = request.monitor.bottom - request.monitor.top;
+    if (width <= 0 || height <= 0 ||
+        static_cast<uint64_t>(width) * height > 40000000ULL) return {};
+    OpaqueStill canvas{request.monitor, static_cast<UINT>(width) * 4, {}};
+    const auto ensureCanvas = [&]() {
+        if (canvas.pixels.empty()) {
+            canvas.pixels.resize(static_cast<size_t>(width) * height * 4);
+            canvas.Fill(request.monitor, RGB(0, 0, 0));
+        }
+    };
+    const RECT virtualBounds = VirtualBounds(change.monitors);
+    for (const auto& monitor : change.monitors) {
+        if (g_shuttingDown.load()) return {};
+        const RECT region = Intersect(request.monitor, monitor);
+        if (!ValidRect(region)) continue;
+        std::wstring path;
+        RECT surface = monitor;
+        bool video = false;
+        double seconds = 0.0;
+        WallpaperFit videoFit = WallpaperFit::Fill;
+        VideoStillHints hints{};
+        std::shared_ptr<const LiveFramePixels> gpuFrame;
+        auto fit = staticPosition;
+        if (incoming) {
+            path = request.path;
+            video = change.incomingVideo;
+            videoFit = change.incomingVideoFit;
+            if (video) {
+                hints.stagedPlayer = &change.incomingPlayerSize;
+                if (useIncomingGpuFrames)
+                    for (const auto& frame : change.incomingFrames)
+                        if (frame && live_wallpaper::Contains(frame->bounds, region)) { gpuFrame = frame; break; }
+            }
+            if (request.target == WallpaperTarget::Span) surface = request.monitor;
+            fit = request.fit == WallpaperFit::Keep && request.target != WallpaperTarget::Span
+                ? staticPosition : GetWallpaperPosition(request.target, request.fit);
+            // Keep can also mean Windows' Span mode. Its photo is laid out
+            // against the virtual desktop, not independently per monitor.
+            if (!video && fit == DWPOS_SPAN) surface = virtualBounds;
+        } else {
+            for (const auto& live : change.outgoing) {
+                if (live_wallpaper::Contains(live.bounds, region)) {
+                    path = live.path; surface = live.bounds; video = true;
+                    seconds = live.seconds; videoFit = live.fit;
+                    hints.player = live.playerSize;
+                    gpuFrame = live.frame;
+                    break;
+                }
+            }
+            if (!video) {
+                if (!MonitorWallpaper(wallpaper, monitor, path)) return {};
+                if (staticPosition == DWPOS_SPAN) surface = virtualBounds;
+            }
+        }
+        if (gpuFrame) {
+            // Already cropped, sized and letterboxed by the video renderer.
+            // Copy physical screen coordinates verbatim, including span and
+            // negative-monitor offsets. Never apply Fill a second time.
+            ensureCanvas();
+            if (!canvas.BlitGpu(*gpuFrame, region)) return {};
+            continue;
+        }
+        if (path.empty()) {
+            ensureCanvas();
+            canvas.Fill(region, staticBackground);
+            continue; // Windows solid-color desktop.
+        }
+        SIZE presentationSize{};
+        auto* raw = cache.Get(path, seconds, presentationSize, hints);
+        if (!raw) return {};
+        const SIZE size{surface.right - surface.left, surface.bottom - surface.top};
+        D2D1_RECT_F destination{};
+        winrt::com_ptr<IWICBitmapSource> rendered;
+        if (video) {
+            rendered = RenderVideoStill(cache.factory, raw, size, videoFit, presentationSize, &destination);
+        } else {
+            UINT w = 0, h = 0;
+            WallpaperRenderPlan plan{};
+            if (FAILED(raw->GetSize(&w, &h)) ||
+                !MakeWallpaperRenderPlan(w, h, size, fit, &plan)) return {};
+            rendered = CreateDisplayBitmap(cache.factory, raw, plan);
+            destination = plan.destination;
+            Wh_Log(L"[Live transition] Photo still geometry: source=%ux%u target=%ldx%ld WindowsFit=%d scaled=%ux%u crop=%d,%d,%d,%d",
+                w, h, size.cx, size.cy, static_cast<int>(fit), plan.scaledWidth, plan.scaledHeight,
+                plan.crop.X, plan.crop.Y, plan.crop.Width, plan.crop.Height);
+        }
+        if (!rendered) return {};
+        UINT w = 0, h = 0;
+        if (FAILED(rendered->GetSize(&w, &h)) || !w || !h) return {};
+        // Use the same integer top/left centering as video placement. Avoid
+        // a one-pixel difference on odd sized Fit/Center backgrounds.
+        const LONG left = surface.left + static_cast<LONG>(std::floor(destination.left));
+        const LONG top = surface.top + static_cast<LONG>(std::floor(destination.top));
+        const RECT placed{left, top, left + static_cast<LONG>(w), top + static_cast<LONG>(h)};
+        WICPixelFormatGUID pixelFormat{};
+        const bool opaque = video || (SUCCEEDED(raw->GetPixelFormat(&pixelFormat)) &&
+            (IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppBGR) ||
+             IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppRGB) ||
+             IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppBGR)));
+        // A single fully covered opaque display does not need a composite
+        // bitmap or another CPU round-trip before uploading to D2D.
+        if (opaque && EqualRect(&region, &request.monitor) &&
+            EqualRect(&placed, &request.monitor)) return rendered;
+        ensureCanvas();
+        canvas.Fill(region, video ? RGB(0, 0, 0) : staticBackground);
+        if (!canvas.Blit(rendered.get(), placed, region, opaque)) return {};
+    }
+    ensureCanvas();
+    winrt::com_ptr<IWICBitmap> result;
+    if (FAILED(cache.factory->CreateBitmapFromMemory(static_cast<UINT>(width), static_cast<UINT>(height),
+        GUID_WICPixelFormat32bppPBGRA, canvas.stride, static_cast<UINT>(canvas.pixels.size()),
+        canvas.pixels.data(), result.put()))) return {};
+    return result.as<IWICBitmapSource>();
+}
+
+struct EffectFrame {
+    RECT bounds{};
+    SIZE size{};
+    D2D1_RECT_F pictureRect{};
+    winrt::com_ptr<ID2D1Bitmap> incoming, outgoing, blurred;
+};
+static bool LoadEffectFrame(IWICImagingFactory* wic, ID2D1RenderTarget* target,
+                            IWICBitmapSource* incoming, IWICBitmapSource* outgoing,
+                            const RECT& desktop, const RECT& bounds,
+                            WallpaperTransition transition, EffectFrame& frame) {
+    frame.bounds = bounds;
+    frame.size = {bounds.right - bounds.left, bounds.bottom - bounds.top};
+    frame.pictureRect = D2D1::RectF(0, 0, static_cast<float>(frame.size.cx), static_cast<float>(frame.size.cy));
+    const WICRect crop{bounds.left - desktop.left, bounds.top - desktop.top,
+                       frame.size.cx, frame.size.cy};
+    winrt::com_ptr<IWICBitmapClipper> next;
+    if (FAILED(wic->CreateBitmapClipper(next.put())) ||
+        FAILED(next->Initialize(incoming, &crop)) ||
+        FAILED(target->CreateBitmapFromWicBitmap(next.get(), nullptr, frame.incoming.put()))) return false;
+    if (outgoing) {
+        winrt::com_ptr<IWICBitmapClipper> previous;
+        if (FAILED(wic->CreateBitmapClipper(previous.put())) ||
+            FAILED(previous->Initialize(outgoing, &crop)) ||
+            FAILED(target->CreateBitmapFromWicBitmap(previous.get(), nullptr, frame.outgoing.put()))) return false;
+    }
+    if (transition == WallpaperTransition::BlurFade) {
+        winrt::com_ptr<IWICBitmapScaler> blur;
+        if (SUCCEEDED(wic->CreateBitmapScaler(blur.put())) &&
+            SUCCEEDED(blur->Initialize(next.get(), std::max<UINT>(1, static_cast<UINT>(frame.size.cx) / 12),
+                std::max<UINT>(1, static_cast<UINT>(frame.size.cy) / 12), WICBitmapInterpolationModeFant)))
+            target->CreateBitmapFromWicBitmap(blur.get(), nullptr, frame.blurred.put());
+    }
+    return true;
+}
+static double Duration(const WallpaperChange& request) {
+    if (request.transition == WallpaperTransition::None) return 0.0;
+    if (request.durationMs > 0) return request.durationMs / 1000.0;
+    switch (request.transition) {
+        case WallpaperTransition::Hexagonalize:
+        case WallpaperTransition::WaterDrop: return 2.0;
+        case WallpaperTransition::CardStunt: return 1.0;
+        case WallpaperTransition::GoldenAngle: return 1.6;
+        case WallpaperTransition::Honeycomb: return 1.4;
+        case WallpaperTransition::SourceSink: return 1.8;
+        case WallpaperTransition::ForceField:
+        case WallpaperTransition::InkBleed: return 2.4;
+        default: return 0.7;
+    }
+}
+static bool StaticPathsMatch(IDesktopWallpaper* desktop, const MixedWallpaperChange& change) {
+    bool checked = false;
+    for (const auto& monitor : change.monitors) {
+        if (!ValidRect(Intersect(monitor, change.request.monitor))) continue;
+        std::wstring path;
+        if (!MonitorWallpaper(desktop, monitor, path) ||
+            _wcsicmp(path.c_str(), change.request.path.c_str()) != 0) return false;
+        checked = true;
+    }
+    return checked;
+}
+static bool ApplyStatic(const std::shared_ptr<MixedWallpaperChange>& change, IDesktopWallpaper* desktop) {
+    const auto& request = change->request;
+    if (g_shuttingDown.load() || !live_wallpaper::SameTopology(change->monitors)) return false;
+    const auto applyStarted = GetTickCount64();
+    // Update Windows beneath the opaque animation, without removing the
+    // original live assignment until the shell has settled.
+    if (!SetWallpaperForTarget(request.monitor, request.path.c_str(), request.target, request.fit))
+        return false;
+    const auto started = GetTickCount64();
+    ULONGLONG confirmed = 0;
+    while (!g_shuttingDown.load() && GetTickCount64() - started < 1800) {
+        const auto now = GetTickCount64();
+        if (StaticPathsMatch(desktop, *change)) {
+            if (!confirmed) confirmed = now;
+        } else confirmed = 0;
+        if (now - started >= 950 && confirmed && now - confirmed >= 200) break;
+        SleepPumpingMessages(100);
+    }
+    DwmFlush();
+    Wh_Log(L"[Live transition] Windows static apply/settle=%llums confirmed=%d",
+        GetTickCount64() - applyStarted, confirmed != 0);
+    return !g_shuttingDown.load();
+}
+static DWORD WINAPI StaticApplyProc(void* parameter) {
+    std::unique_ptr<std::shared_ptr<MixedWallpaperChange>> argument(
+        static_cast<std::shared_ptr<MixedWallpaperChange>*>(parameter));
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool applied = false;
+    if (SUCCEEDED(com)) {
+        try {
+            winrt::com_ptr<IDesktopWallpaper> desktop;
+            if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
+                                           IID_PPV_ARGS(desktop.put()))))
+                applied = ApplyStatic(*argument, desktop.get());
+        } catch (...) {
+            Wh_Log(L"[Live transition] Windows static preparation failed");
+        }
+        CoUninitialize();
+    }
+    return applied ? 1 : 0;
+}
+static HANDLE StartStaticApply(const std::shared_ptr<MixedWallpaperChange>& change) {
+    auto* argument = new (std::nothrow) std::shared_ptr<MixedWallpaperChange>(change);
+    if (!argument) return nullptr;
+    HANDLE thread = CreateThread(nullptr, 0, StaticApplyProc, argument, 0, nullptr);
+    if (!thread) delete argument;
+    return thread;
+}
+static bool JoinStaticApply(HANDLE& thread) {
+    if (!thread) return false;
+    while (WaitForSingleObject(thread, 0) == WAIT_TIMEOUT) SleepPumpingMessages(20);
+    DWORD result = 0;
+    GetExitCodeThread(thread, &result);
+    CloseHandle(thread);
+    thread = nullptr;
+    return result == 1;
+}
+static bool Commit(const std::shared_ptr<MixedWallpaperChange>& change) {
+    if (g_shuttingDown.load() || !live_wallpaper::SameTopology(change->monitors)) return false;
+    if (g_shuttingDown.load() ||
+        !PostMessageW(change->playbackWindow, kMixedWallpaperCommit, change->id, 0)) return false;
+    const auto started = GetTickCount64();
+    while (!g_shuttingDown.load() && GetTickCount64() - started < 15000) {
+        const int result = change->result.load();
+        if (result == 1) {
+            DwmFlush();
+            // The final opaque still survives the compositor handoff;
+            // the caller can now blend out that frame without a fixed dwell.
+            return true;
+        }
+        if (result == -1) return false;
+        SleepPumpingMessages(20);
+    }
+    int pending = 0;
+    change->result.compare_exchange_strong(pending, -1);
+    const auto cleanupStart = GetTickCount64();
+    // In a timeout, let the playback owner discard any partially visible candidate
+    // while the final still is still covering it.
+    while (!g_shuttingDown.load() && !change->stagingClean.load() &&
+           GetTickCount64() - cleanupStart < 1000) SleepPumpingMessages(20);
+    return change->result.load() == 1;
+}
+
+// Anchor above the real desktop icon host rather than assuming Progman is
+// the uppermost desktop window (live surfaces can be hosted by a WorkerW).
+struct OverlayAnchor { DWORD shellPid = 0; HWND window = nullptr; };
+static BOOL CALLBACK FindOverlayAnchor(HWND window, LPARAM parameter) {
+    auto& query = *reinterpret_cast<OverlayAnchor*>(parameter);
+    DWORD pid = 0;
+    wchar_t cls[32]{};
+    if (IsWindowVisible(window) && GetWindowThreadProcessId(window, &pid) &&
+        pid == query.shellPid && GetClassNameW(window, cls, 32) &&
+        (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) &&
+        FindWindowExW(window, nullptr, L"SHELLDLL_DefView", nullptr)) {
+        query.window = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+static bool PlaceMixedOverlay(HWND overlay) {
+    OverlayAnchor query;
+    const HWND shell = GetShellWindow();
+    if (!shell || !GetWindowThreadProcessId(shell, &query.shellPid)) return false;
+    EnumWindows(FindOverlayAnchor, reinterpret_cast<LPARAM>(&query));
+    if (!query.window) {
+        HWND progman = FindWindowW(L"Progman", nullptr);
+        DWORD pid = 0;
+        if (!progman || !GetWindowThreadProcessId(progman, &pid) ||
+            pid != query.shellPid || !IsWindowVisible(progman)) return false;
+        query.window = progman;
+    }
+    HWND above = GetWindow(query.window, GW_HWNDPREV);
+    while (above && (above == overlay || !IsWindowVisible(above)))
+        above = GetWindow(above, GW_HWNDPREV);
+    const bool topmost = above && (GetWindowLongPtrW(above, GWL_EXSTYLE) & WS_EX_TOPMOST);
+    // Show in the appropriate non-topmost z-order in one operation, instead
+    // of flashing a topmost-positioned frame over a foreground application.
+    return SetWindowPos(overlay, above && !topmost ? above : HWND_TOP,
+        0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) != FALSE;
+}
+
+// Uses the same D2D effects as static->static, but keeps all state and commits
+// immutable until the playback thread's live-slot transaction is complete.
+static DWORD WINAPI ThreadProc(void* parameter) {
+    std::unique_ptr<std::shared_ptr<MixedWallpaperChange>> argument(
+        static_cast<std::shared_ptr<MixedWallpaperChange>*>(parameter));
+    auto change = *argument;
+    argument.reset();
+    const auto& request = change->request;
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool applied = false, shown = false;
+    HANDLE staticApply = nullptr;
+    ULONGLONG effectStarted = 0, effectEnded = 0;
+    HWND overlay = nullptr;
+    WallpaperCanvas canvas;
+    const SIZE size{request.monitor.right - request.monitor.left,
+                    request.monitor.bottom - request.monitor.top};
+    const POINT position{request.monitor.left, request.monitor.top};
+    try {
+        winrt::com_ptr<IDesktopWallpaper> desktop;
+        DESKTOP_WALLPAPER_POSITION staticPosition = DWPOS_FILL;
+        COLORREF background = RGB(0, 0, 0);
+        if (SUCCEEDED(CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
+                                      IID_PPV_ARGS(desktop.put())))) {
+            desktop->GetPosition(&staticPosition);
+            desktop->GetBackgroundColor(&background);
+        }
+        winrt::com_ptr<IWICImagingFactory> wic;
+        winrt::com_ptr<ID2D1Factory> factory;
+        if (!g_shuttingDown.load() && size.cx > 0 && size.cy > 0 &&
+            SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(wic.put()))) &&
+            SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory.put())) &&
+            canvas.Create(factory.get())) {
+            StillCache cache{wic.get(), {}};
+            bool gpuIncoming = false;
+            if (change->incomingVideo) {
+                const auto waitStart = GetTickCount64();
+                while (!g_shuttingDown.load() && change->result.load() == 0 &&
+                       !change->incomingFramesPublished.load() && GetTickCount64() - waitStart < 1700)
+                    SleepPumpingMessages(10);
+                gpuIncoming = change->incomingFramesPublished.load();
+                if (gpuIncoming)
+                    Wh_Log(L"[Live GPU] Incoming frame wait=%llums, captured=%u",
+                        GetTickCount64() - waitStart, static_cast<unsigned>(change->incomingFrames.size()));
+                else Wh_Log(L"[Live GPU] Incoming snapshot not ready; using still decoder fallback");
+            }
+            auto incoming = change->result.load() == 0
+                ? BuildStill(cache, *change, desktop.get(), staticPosition, background, true, gpuIncoming)
+                : winrt::com_ptr<IWICBitmapSource>{};
+            bool captured = !change->captureOutgoing;
+            if (incoming && request.transition != WallpaperTransition::None && change->captureOutgoing &&
+                PostMessageW(change->playbackWindow, kMixedWallpaperFreeze, change->id, 0)) {
+                const auto freezeStarted = GetTickCount64();
+                while (!g_shuttingDown.load() && change->result.load() == 0 &&
+                       !change->outgoingCaptured.load() && GetTickCount64() - freezeStarted < 1000)
+                    SleepPumpingMessages(10);
+                captured = change->outgoingCaptured.load();
+            }
+            auto outgoing = request.transition != WallpaperTransition::None && incoming && captured
+                ? BuildStill(cache, *change, desktop.get(), staticPosition, background, false)
+                : winrt::com_ptr<IWICBitmapSource>{};
+            // No inaccurate first-frame substitute for a failed outgoing
+            // capture: skip the effect but keep the incoming still opaque.
+            if (incoming && !outgoing && request.transition != WallpaperTransition::None)
+                Wh_Log(L"[Live transition] Outgoing still unavailable; using direct covered handoff");
+            cache.decoded.clear();
+            std::vector<EffectFrame> frames;
+            bool prepared = incoming && canvas.Begin(size);
+            if (prepared) {
+                const auto areas = request.target == WallpaperTarget::AllMonitors
+                    ? change->monitors : std::vector<RECT>{request.monitor};
+                for (const auto& area : areas) {
+                    const RECT bounds = Intersect(area, request.monitor);
+                    if (!ValidRect(bounds)) continue;
+                    EffectFrame frame;
+                    if (!LoadEffectFrame(wic.get(), canvas.target.get(), incoming.get(),
+                                         outgoing.get(), request.monitor, bounds,
+                                         request.transition, frame)) { prepared = false; break; }
+                    frames.push_back(std::move(frame));
+                }
+                if (FAILED(canvas.target->EndDraw())) prepared = false;
+            }
+            incoming = nullptr; outgoing = nullptr;
+            if (prepared && !frames.empty() && change->result.load() == 0 &&
+                live_wallpaper::SameTopology(change->monitors)) {
+                overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
+                    WS_EX_NOACTIVATE, L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0,
+                    nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                if (overlay) SetPropW(overlay, L"NonRudeHWND", (HANDLE)TRUE);
+                const bool animate = request.transition != WallpaperTransition::None &&
+                    std::all_of(frames.begin(), frames.end(), [](const EffectFrame& f) { return !!f.outgoing; });
+                const double duration = animate ? Duration(request) : 0.0;
+                auto started = GetTickCount64();
+                winrt::com_ptr<ID2D1Bitmap> desktopFrame;
+                bool first = true, finalPresented = false;
+                while (overlay && !g_shuttingDown.load() && change->result.load() == 0) {
+                    if (!canvas.Begin(size)) break;
+                    // Publish an exact outgoing still first so the effect begins
+                    // from the paused video, then animate with existing math.
+                    const double elapsed = (GetTickCount64() - started) / 1000.0;
+                    const float progress = duration <= 0.0 ? 1.0f : first ? 0.0f :
+                        request.transition == WallpaperTransition::CardStunt
+                            ? static_cast<float>(std::clamp(elapsed / duration, 0.0, 1.0))
+                            : EaseWallpaperProgress(elapsed, duration);
+                    canvas.target->Clear(D2D1::ColorF(0, 0, 0, 1));
+                    for (auto& frame : frames) {
+                        auto transform = D2D1::Matrix3x2F::Translation(
+                            static_cast<float>(frame.bounds.left - position.x),
+                            static_cast<float>(frame.bounds.top - position.y));
+                        canvas.target->SetTransform(transform);
+                        canvas.target->PushAxisAlignedClip(frame.pictureRect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                        if (progress <= 0.0f && frame.outgoing) {
+                            canvas.target->DrawBitmap(frame.outgoing.get(), frame.pictureRect, 1.0f,
+                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                        } else {
+                            const bool inside = request.origin.x >= frame.bounds.left &&
+                                request.origin.x < frame.bounds.right && request.origin.y >= frame.bounds.top &&
+                                request.origin.y < frame.bounds.bottom;
+                            const POINT origin = inside ? POINT{request.origin.x - frame.bounds.left,
+                                request.origin.y - frame.bounds.top} : POINT{frame.size.cx / 2, frame.size.cy / 2};
+                            DrawWallpaperTransitionFrame(factory.get(), canvas.target.get(), frame.incoming.get(),
+                                frame.blurred.get(), frame.pictureRect, frame.size, origin, background,
+                                progress >= 1.0f ? WallpaperTransition::None : request.transition,
+                                request.wipeDirection, request.dissolveSeed, request.splitRevealDirection, progress,
+                                frame.outgoing.get(), frame.outgoing ? &frame.pictureRect : nullptr,
+                                transform, request.pixelizeBlockSize, true);
+                        }
+                        canvas.target->PopAxisAlignedClip();
+                    }
+                    canvas.target->SetTransform(D2D1::Matrix3x2F::Identity());
+                    if (first) desktopFrame = CreateTransitionDesktopFrame(canvas.target.get(), position, size);
+                    if (desktopFrame) canvas.target->DrawBitmap(desktopFrame.get(),
+                        D2D1::RectF(0, 0, static_cast<float>(size.cx), static_cast<float>(size.cy)),
+                        1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+                    if (!canvas.Present(overlay, position)) break;
+                    if (!shown) {
+                        if (!PlaceMixedOverlay(overlay)) break;
+                        shown = true;
+                        started = GetTickCount64();
+                        effectStarted = started;
+                        // The first opaque frame covers the target. Apply
+                        // the photo on its own COM thread while we animate.
+                        if (!change->incomingVideo) {
+                            DwmFlush();
+                            staticApply = StartStaticApply(change);
+                        }
+                        PostMessageW(request.notifyWindow, kWallpaperTransitionVisible,
+                            reinterpret_cast<WPARAM>(overlay), 0);
+                    }
+                    first = false;
+                    if (progress >= 1.0f) { finalPresented = true; break; }
+                    SleepPumpingMessages(16);
+                }
+                if (shown) effectEnded = GetTickCount64();
+                if (finalPresented && shown && !g_shuttingDown.load()) {
+                    DwmFlush();
+                    const bool nativeReady = change->incomingVideo ||
+                        (staticApply ? JoinStaticApply(staticApply) : ApplyStatic(change, desktop.get()));
+                    if (nativeReady) applied = Commit(change);
+                } else if (staticApply) {
+                    // Once the OS apply has started, finish a successful
+                    // native change even if the remaining effect fails.
+                    if (JoinStaticApply(staticApply) && !g_shuttingDown.load())
+                        applied = Commit(change);
+                }
+            }
+        }
+        // Switching to a photo can safely fall back to a desktop commit
+        // underneath the still-visible old live video. A video requires an
+        // opaque overlay; if setup failed retain the old wallpaper instead.
+        if (!applied && !shown && !change->incomingVideo &&
+            !g_shuttingDown.load() && ApplyStatic(change, desktop.get())) applied = Commit(change);
+    } catch (const std::exception&) {
+        Wh_Log(L"[Live transition] Could not prepare stills; retaining previous wallpaper");
+    } catch (...) {
+        Wh_Log(L"[Live transition] Unexpected transition failure");
+    }
+    // Never let an auxiliary COM worker outlive the transition or mod.
+    if (staticApply) JoinStaticApply(staticApply);
+    if (overlay) {
+        if (shown && !g_shuttingDown.load()) {
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(request.notifyWindow, kRestoreDesktopFrame, 0, 0,
+                SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &result);
+            DwmFlush();
+            if (applied) {
+                // Both native surfaces are now ready. Blend away any slight
+                // difference between the still and actual rendered frame
+                // instead of snapping from one to the other.
+                for (const BYTE opacity : {BYTE(170), BYTE(85)}) {
+                    if (!canvas.PresentLastFrame(overlay, position, opacity)) break;
+                    SleepPumpingMessages(16);
+                }
+            }
+        }
+        RemovePropW(overlay, L"NonRudeHWND");
+        DestroyWindow(overlay);
+    }
+    canvas.Destroy();
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!applied) {
+        int pending = 0;
+        change->result.compare_exchange_strong(pending, -1);
+        Wh_Log(L"[Live transition] Handoff not completed");
+    }
+    const auto finished = GetTickCount64();
+    Wh_Log(L"[Live transition] Timing: prepare=%llums effect=%llums handoff=%llums total=%llums success=%d",
+        effectStarted ? effectStarted - change->requestedAt : finished - change->requestedAt,
+        effectEnded && effectStarted ? effectEnded - effectStarted : 0ULL,
+        effectEnded ? finished - effectEnded : 0ULL,
+        finished - change->requestedAt, applied);
+    PostMessageW(request.notifyWindow, kWallpaperChangeDone,
+        static_cast<WPARAM>(request.imageIndex), applied ? 1 : 0);
+    return 0;
+}
+} // namespace mixed_wallpaper
+
+void StartMixedWallpaperChange(const WallpaperChange& request) {
+    auto change = std::make_shared<MixedWallpaperChange>();
+    change->request = request;
+    change->requestedAt = GetTickCount64();
+    change->id = ++g_nextMixedWallpaperId;
+    change->incomingVideo = IsVideoFile(request.path.c_str());
+    if (!GetWallpaperMonitorRects(&change->monitors)) return;
+    if (request.target == WallpaperTarget::MonitorUnderCursor) {
+        if (std::none_of(change->monitors.begin(), change->monitors.end(),
+            [&](const RECT& bounds) { return EqualRect(&bounds, &request.monitor) != FALSE; })) return;
+    } else {
+        const RECT bounds = mixed_wallpaper::VirtualBounds(change->monitors);
+        if (!EqualRect(&bounds, &request.monitor)) return;
+    }
+    if (change->incomingVideo) {
+        if (!media_runtime::ready || !live_wallpaper::ValidVideoPath(request.path)) return;
+        change->incomingVideoFit = live_wallpaper::ResolveFit(request.fit);
+    }
+    // Let the old video keep playing while the incoming still is decoded.
+    // The animation worker will request its timestamp only when needed.
+    change->captureOutgoing = live_wallpaper::HasVisibleOutgoing(request.monitor);
+    if (g_wallpaperThread) {
+        WaitForSingleObject(g_wallpaperThread, INFINITE);
+        CloseHandle(g_wallpaperThread);
+        g_wallpaperThread = nullptr;
+    }
+    if (!live_wallpaper::Begin(change)) return;
+    PublishWallpaperRequest(request);
+    g_transitionPath = request.path;
+    g_transitionMonitor = request.monitor;
+    g_transitionCurrentSuperseded = false;
+    g_transitionActive = true;
+    g_mixedWallpaperChange = change;
+    auto* argument = new std::shared_ptr<MixedWallpaperChange>(change);
+    g_wallpaperThread = CreateThread(nullptr, 0, mixed_wallpaper::ThreadProc, argument, 0, nullptr);
+    if (!g_wallpaperThread) {
+        delete argument;
+        g_mixedWallpaperChange.reset();
+        g_transitionActive = false;
+        g_transitionPath.clear();
+        live_wallpaper::Finish(change->id);
+        Wh_Log(L"[Live transition] Could not start animation worker");
+    }
+}
+
 // Query the desktop, not the selected or last browsed image. The picker
 // monitor is authoritative while open; otherwise use the cursor monitor.
 std::wstring ActiveWallpaperPathForFolder() {
@@ -9099,6 +15109,7 @@ std::wstring ActiveWallpaperPathForFolder() {
         : MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
     MONITORINFO info{sizeof(info)};
     if (!monitor || !GetMonitorInfoW(monitor, &info)) return {};
+    if (auto live = live_wallpaper::ActivePath(info.rcMonitor); !live.empty()) return live;
 
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(com) && com != RPC_E_CHANGED_MODE) return {};
@@ -9134,6 +15145,54 @@ std::wstring ActiveWallpaperPathForFolder() {
     return path;
 }
 
+int FindCollectionImageByPath(const std::wstring& path) {
+    if (path.empty()) return -1;
+    const auto it = std::find_if(g_images.begin(), g_images.end(),
+        [&](const std::wstring& image) {
+            return CompareStringOrdinal(image.c_str(), -1, path.c_str(), -1, TRUE) == CSTR_EQUAL;
+        });
+    return it == g_images.end() ? -1 : static_cast<int>(it - g_images.begin());
+}
+
+bool CollectionImageVisible(int image) {
+    return image >= 0 && std::find(g_visibleImageIndices.begin(), g_visibleImageIndices.end(),
+        static_cast<size_t>(image)) != g_visibleImageIndices.end();
+}
+
+void ShowWallpaperInExplorer(HWND owner, const std::wstring& path) {
+    if (path.empty()) return;
+    const auto attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        Wh_Log(L"Unable to reveal wallpaper: file unavailable '%ls'", path.c_str());
+        MessageBoxW(owner, L"This wallpaper is no longer available at its original location.",
+                    L"Simple Wallpaper Switcher", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(com) && com != RPC_E_CHANGED_MODE) return;
+    PIDLIST_ABSOLUTE file = nullptr;
+    HRESULT result = SHParseDisplayName(path.c_str(), nullptr, &file, 0, nullptr);
+    if (SUCCEEDED(result) && !file) result = E_FAIL;
+    if (SUCCEEDED(result) && file) {
+        PIDLIST_ABSOLUTE parent = ILCloneFull(file);
+        if (parent && ILRemoveLastID(parent)) {
+            PCUITEMID_CHILD child = ILFindLastID(file);
+            result = SHOpenFolderAndSelectItems(parent, 1, &child, 0);
+        } else {
+            result = E_FAIL;
+        }
+        if (parent) ILFree(parent);
+    }
+    if (file) CoTaskMemFree(file);
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (FAILED(result)) {
+        Wh_Log(L"Unable to reveal wallpaper '%ls' (0x%08X)", path.c_str(),
+               static_cast<unsigned int>(result));
+        MessageBoxW(owner, L"File Explorer could not select this wallpaper.",
+                    L"Simple Wallpaper Switcher", MB_OK | MB_ICONINFORMATION);
+    }
+}
+
 void OpenActiveWallpaperFolder(HWND owner) {
     const std::wstring path = ActiveWallpaperPathForFolder();
     const auto slash = path.find_last_of(L"\\/");
@@ -9157,7 +15216,138 @@ void OpenActiveWallpaperFolder(HWND owner) {
     }
 }
 
-void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr) {
+void DispatchWallpaperChange(WallpaperChange request, bool preservePickerSelection = false) {
+    if (g_shuttingDown.load() || !g_hostWindow) return;
+    ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const auto selected = std::find_if(g_images.begin(), g_images.end(),
+        [&](const std::wstring& path) { return _wcsicmp(path.c_str(), request.path.c_str()) == 0; });
+    if (selected == g_images.end()) return;
+    const int image = static_cast<int>(selected - g_images.begin());
+    request.imageIndex = image;
+    const bool video = IsVideoFile(request.path.c_str());
+    const bool involvesLive = video || live_wallpaper::HasOverlap(request.monitor, request.target);
+    if (g_transitionActive && (g_mixedWallpaperChange || g_queuedWallpaperChange || involvesLive)) {
+        // Do not retarget a worker whose opaque frame protects a media handoff.
+        // Last selection wins, with its original monitor, fit and transition.
+        g_queuedWallpaperChange = std::move(request);
+        return;
+    }
+    if (involvesLive) {
+        StartMixedWallpaperChange(request);
+        return;
+    }
+    // A queued request may be dispatched seconds after the click, when
+    // the picker is already browsing elsewhere. Only the original dispatch
+    // may use the synchronous selection behavior.
+    if (preservePickerSelection) PersistWallpaperPath(image);
+    else SelectAndPersistWallpaperImage(image);
+    if (!g_transitionActive && request.fit == WallpaperFit::Keep &&
+        request.target == WallpaperTarget::MonitorUnderCursor &&
+        IsWallpaperAlreadySet(request.monitor, request.path.c_str())) {
+        g_currentImage = image;
+        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+        for (HWND tile : g_tiles) if (tile) InvalidateRect(tile, nullptr, FALSE);
+        return;
+    }
+
+    const bool geometryChangedWhileAnimating = g_transitionActive &&
+        !EqualRect(&g_transitionMonitor, &request.monitor);
+    if (geometryChangedWhileAnimating ||
+        (g_transitionActive && request.transition == WallpaperTransition::None)) {
+        const bool independentMonitor = geometryChangedWhileAnimating &&
+            request.target == WallpaperTarget::MonitorUnderCursor &&
+            ReadWallpaperRequest().target == WallpaperTarget::MonitorUnderCursor;
+        const bool applied = SetWallpaperForTarget(
+            request.monitor, request.path.c_str(), request.target, request.fit);
+        if (!independentMonitor) {
+            request.transition = WallpaperTransition::None;
+            PublishWallpaperRequest(request);
+            g_transitionPath = request.path;
+        }
+        if (applied) {
+            g_transitionCurrentSuperseded = true;
+        }
+        if (applied) {
+            g_currentImage = image;
+            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+            PersistWallpaperPath(image);
+            for (HWND tile : g_tiles) {
+                if (tile) {
+                    InvalidateRect(tile, nullptr, FALSE);
+                }
+            }
+        }
+        return;
+    }
+
+    if (request.transition == WallpaperTransition::None) {
+        if (SetWallpaperForTarget(request.monitor, request.path.c_str(),
+                                  request.target, request.fit)) {
+            g_currentImage = image;
+            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+            PersistWallpaperPath(image);
+            for (HWND tile : g_tiles) {
+                if (tile) {
+                    InvalidateRect(tile, nullptr, FALSE);
+                }
+            }
+        } else {
+            Wh_Log(L"Failed to apply wallpaper to the selected target for '%ls'",
+                   request.path.c_str());
+        }
+        return;
+    }
+
+    if (g_transitionActive) {
+        const WallpaperTargetRequest activeRequest = ReadWallpaperRequest();
+        if (request.path == g_transitionPath &&
+            activeRequest.target == request.target &&
+            activeRequest.fit == request.fit &&
+            EqualRect(&activeRequest.monitor, &request.monitor)) {
+            return;
+        }
+        PublishWallpaperRequest(request);
+        g_transitionPath = request.path;
+        g_transitionCurrentSuperseded = false;
+        return;
+    }
+
+    if (g_wallpaperThread) {
+        WaitForSingleObject(g_wallpaperThread, INFINITE);
+        CloseHandle(g_wallpaperThread);
+        g_wallpaperThread = nullptr;
+    }
+    PublishWallpaperRequest(request);
+    g_transitionPath = request.path;
+    g_transitionMonitor = request.monitor;
+    g_transitionCurrentSuperseded = false;
+    g_transitionActive = true;
+    auto* change = new WallpaperChange(request);
+    g_wallpaperThread = CreateThread(nullptr, 0, WallpaperChangeThreadProc,
+                                     change, 0, nullptr);
+    if (!g_wallpaperThread) {
+        Wh_Log(L"Transition worker creation failed; applying wallpaper directly");
+        delete change;
+        g_transitionActive = false;
+        g_transitionPath.clear();
+        if (SetWallpaperForTarget(request.monitor, request.path.c_str(),
+                                  request.target, request.fit)) {
+            g_currentImage = image;
+            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+            for (HWND tile : g_tiles) {
+                if (tile) {
+                    InvalidateRect(tile, nullptr, FALSE);
+                }
+            }
+        } else {
+            Wh_Log(L"Failed to apply wallpaper directly for '%ls'",
+                   request.path.c_str());
+        }
+    }
+}
+
+void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr,
+                          bool preservePickerSelection = false) {
     if (g_shuttingDown.load() || image < 0 || image >= (int)g_images.size() ||
         !g_hostWindow) {
         return;
@@ -9184,20 +15374,6 @@ void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr) {
         Wh_Log(L"Could not identify the virtual desktop bounds");
         return;
     }
-    if (!g_transitionActive && g_wallpaperFit == WallpaperFit::Keep &&
-        g_wallpaperTarget == WallpaperTarget::MonitorUnderCursor &&
-        IsWallpaperAlreadySet(info.rcMonitor, g_images[image].c_str())) {
-        g_currentImage = image;
-        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
-        PersistSelectedImage(image);
-        for (HWND tile : g_tiles) {
-            if (tile) {
-                InvalidateRect(tile, nullptr, FALSE);
-            }
-        }
-        return;
-    }
-
     WallpaperTransition transition = withoutTransitionOn ? WallpaperTransition::None
         : ChooseWallpaperTransition();
     static std::mt19937 variationRandom(
@@ -9249,99 +15425,7 @@ void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr) {
         splitRevealDirection, g_wallpaperTarget, g_wallpaperFit,
         g_transitionDurationMs, g_pixelizeBlockSize};
 
-    const bool geometryChangedWhileAnimating = g_transitionActive &&
-        !EqualRect(&g_transitionMonitor, &animationRect);
-    if (geometryChangedWhileAnimating ||
-        (g_transitionActive && transition == WallpaperTransition::None)) {
-        const bool independentMonitor = geometryChangedWhileAnimating &&
-            request.target == WallpaperTarget::MonitorUnderCursor &&
-            ReadWallpaperRequest().target == WallpaperTarget::MonitorUnderCursor;
-        const bool applied = SetWallpaperForTarget(
-            animationRect, request.path.c_str(), request.target, request.fit);
-        if (!independentMonitor) {
-            request.transition = WallpaperTransition::None;
-            PublishWallpaperRequest(request);
-            g_transitionPath = request.path;
-        }
-        if (applied) {
-            g_transitionCurrentSuperseded = true;
-        }
-        if (applied) {
-            g_currentImage = image;
-            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
-            PersistSelectedImage(image);
-            for (HWND tile : g_tiles) {
-                if (tile) {
-                    InvalidateRect(tile, nullptr, FALSE);
-                }
-            }
-        }
-        return;
-    }
-
-    if (transition == WallpaperTransition::None) {
-        if (SetWallpaperForTarget(animationRect, request.path.c_str(),
-                                  request.target, request.fit)) {
-            g_currentImage = image;
-            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
-            PersistSelectedImage(image);
-            for (HWND tile : g_tiles) {
-                if (tile) {
-                    InvalidateRect(tile, nullptr, FALSE);
-                }
-            }
-        } else {
-            Wh_Log(L"Failed to apply wallpaper to the selected target for '%ls'",
-                   request.path.c_str());
-        }
-        return;
-    }
-
-    if (g_transitionActive) {
-        const WallpaperTargetRequest activeRequest = ReadWallpaperRequest();
-        if (request.path == g_transitionPath &&
-            activeRequest.target == request.target &&
-            activeRequest.fit == request.fit &&
-            EqualRect(&activeRequest.monitor, &request.monitor)) {
-            return;
-        }
-        PublishWallpaperRequest(request);
-        g_transitionPath = request.path;
-        g_transitionCurrentSuperseded = false;
-        return;
-    }
-
-    if (g_wallpaperThread) {
-        CloseHandle(g_wallpaperThread);
-        g_wallpaperThread = nullptr;
-    }
-    PublishWallpaperRequest(request);
-    g_transitionPath = request.path;
-    g_transitionMonitor = animationRect;
-    g_transitionCurrentSuperseded = false;
-    g_transitionActive = true;
-    auto* change = new WallpaperChange(request);
-    g_wallpaperThread = CreateThread(nullptr, 0, WallpaperChangeThreadProc,
-                                     change, 0, nullptr);
-    if (!g_wallpaperThread) {
-        Wh_Log(L"Transition worker creation failed; applying wallpaper directly");
-        delete change;
-        g_transitionActive = false;
-        g_transitionPath.clear();
-        if (SetWallpaperForTarget(animationRect, request.path.c_str(),
-                                  request.target, request.fit)) {
-            g_currentImage = image;
-            if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
-            for (HWND tile : g_tiles) {
-                if (tile) {
-                    InvalidateRect(tile, nullptr, FALSE);
-                }
-            }
-        } else {
-            Wh_Log(L"Failed to apply wallpaper directly for '%ls'",
-                   request.path.c_str());
-        }
-    }
+    DispatchWallpaperChange(std::move(request), preservePickerSelection);
 }
 
 void ApplyImageIndex(int image, HMONITOR withoutTransitionOn) {
@@ -9361,7 +15445,6 @@ void ApplyImageIndex(int image, HMONITOR withoutTransitionOn) {
             }
         }
     }
-    PersistSelectedImage(image);
     UpdateFolderLabel();
     UpdatePageLabel();
     for (HWND tile : g_tiles) {
@@ -9384,7 +15467,8 @@ void StepImage(int step) {
     }
     int current = g_currentImage;
     if (g_transitionActive) {
-        const auto active = std::find(g_images.begin(), g_images.end(), g_transitionPath);
+        const auto active = std::find(g_images.begin(), g_images.end(),
+            g_queuedWallpaperChange ? g_queuedWallpaperChange->path : g_transitionPath);
         if (active != g_images.end()) {
             current = (int)std::distance(g_images.begin(), active);
         }
@@ -9394,13 +15478,17 @@ void StepImage(int step) {
     }
     const int next = (current + step + (int)g_images.size()) %
                      (int)g_images.size();
-    if (UsesCarouselCanvas()) {
-        SelectCarouselImage(next);
-        g_page = PageForImageIndex((size_t)next);
-    } else {
-        g_selectedImage = next;
-        EnsureHoneycombFocusAnimation();
-        EnsureGridImageVisible((size_t)next);
+    if (!HasCollectionFilter() ||
+        std::find(g_visibleImageIndices.begin(), g_visibleImageIndices.end(),
+                  static_cast<size_t>(next)) != g_visibleImageIndices.end()) {
+        if (UsesCarouselCanvas()) {
+            SelectCarouselImage(next);
+            g_page = PageForImageIndex((size_t)next);
+        } else {
+            g_selectedImage = next;
+            EnsureHoneycombFocusAnimation();
+            EnsureGridImageVisible((size_t)next);
+        }
     }
     RefreshList();
     ApplyImageIndex(next);
@@ -9416,7 +15504,7 @@ void StepRandomImage() {
     int current = g_currentImage;
     if (g_transitionActive) {
         const auto active = std::find(g_images.begin(), g_images.end(),
-                                      g_transitionPath);
+            g_queuedWallpaperChange ? g_queuedWallpaperChange->path : g_transitionPath);
         if (active != g_images.end()) {
             current = (int)std::distance(g_images.begin(), active);
         }
@@ -9438,13 +15526,17 @@ void StepRandomImage() {
         next = distribution(random);
     }
 
-    if (UsesCarouselCanvas()) {
-        SelectCarouselImage(next);
-        g_page = PageForImageIndex((size_t)next);
-    } else {
-        g_selectedImage = next;
-        EnsureHoneycombFocusAnimation();
-        EnsureGridImageVisible((size_t)next);
+    if (!HasCollectionFilter() ||
+        std::find(g_visibleImageIndices.begin(), g_visibleImageIndices.end(),
+                  static_cast<size_t>(next)) != g_visibleImageIndices.end()) {
+        if (UsesCarouselCanvas()) {
+            SelectCarouselImage(next);
+            g_page = PageForImageIndex((size_t)next);
+        } else {
+            g_selectedImage = next;
+            EnsureHoneycombFocusAnimation();
+            EnsureGridImageVisible((size_t)next);
+        }
     }
     RefreshList();
     ApplyImageIndex(next);
@@ -9482,6 +15574,7 @@ void SetGridScrollTarget(double target, int direction) {
 }
 
 void ScrollCollectionByWheel(double wheelSteps) {
+    DismissPickerTooltip();
     if (g_terminalSourcesActive) {
         TerminalSourcesKey(wheelSteps > 0 ? VK_NEXT : VK_PRIOR, 0);
         return;
@@ -9489,7 +15582,12 @@ void ScrollCollectionByWheel(double wheelSteps) {
     if (g_quickEditActive) {
         return;
     }
-    if (IsMosaicPicker()) {
+    if (SidebarStack()) {
+        if (std::abs(wheelSteps) > 0.001 && !g_visibleImageIndices.empty())
+            MoveSelection(wheelSteps > 0 ? 1 : -1);
+        return;
+    }
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         g_mosaicTarget += wheelSteps * g_mosaicRowHeight * 0.8;
         if(!MosaicLoopEnabled())g_mosaicTarget=std::clamp(g_mosaicTarget,0.0,MosaicMaxScroll());
@@ -9598,6 +15696,7 @@ DWORD WINAPI PickerWheelThreadProc(void* parameter) {
 }
 
 void ResetGalleryPointer() {
+    g_pressedGalleryFavoritePath.clear();
     g_pressedGalleryTarget = kNoGalleryTarget;
     g_honeycombDragActive = false;
     g_honeycombDragMoved = false;
@@ -9661,7 +15760,112 @@ void UpdateFullscreenGridHover() {
     }
 }
 
+bool CanShowCollectionEmptyState() {
+    return !g_quickEditActive && !g_terminalSourcesActive &&
+        !g_projectionClosing && GetCollectionEmptyState() != CollectionEmptyState::None;
+}
+
+struct EmptyFilterActionLayout {
+    RECT surface{}, message{}, button{};
+};
+EmptyFilterActionLayout GetEmptyFilterActionLayout(int width, int height, UINT dpi,
+                                                    bool hasAction = true) {
+    if (!dpi) dpi = 96;
+    const int padding = MulDiv(8, dpi, 96);
+    const int w = std::min(MulDiv(326, dpi, 96), width - padding * 2);
+    const int h = std::min(MulDiv(hasAction ? 76 : 44, dpi, 96), height - padding * 2);
+    if (w < MulDiv(140, dpi, 96) || h < MulDiv(hasAction ? 44 : 26, dpi, 96)) return {};
+    const int x = (width - w) / 2, y = (height - h) / 2;
+    if (!hasAction) {
+        EmptyFilterActionLayout layout;
+        layout.surface = {x, y, x + w, y + h};
+        layout.message = {x + padding, y, x + w - padding, y + h};
+        return layout;
+    }
+    const int buttonHeight = std::min(MulDiv(28, dpi, 96), h / 2);
+    const int buttonWidth = std::min(MulDiv(144, dpi, 96), w - padding * 2);
+    EmptyFilterActionLayout layout;
+    layout.surface = {x, y, x + w, y + h};
+    layout.button = {x + (w - buttonWidth) / 2, y + h - padding - buttonHeight,
+                     x + (w + buttonWidth) / 2, y + h - padding};
+    layout.message = {x + padding, y + padding / 2, x + w - padding, layout.button.top};
+    return layout;
+}
+
+bool HandleEmptyFilterActionPointer(HWND hwnd, UINT message, LPARAM lParam) {
+    static HWND pressed = nullptr;
+    static CollectionEmptyAction pressedAction = CollectionEmptyAction::None;
+    static HWND clearedWindow = nullptr;
+    static ULONGLONG clearedAt = 0;
+    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
+        if (pressed == hwnd) {
+            pressed = nullptr;
+            pressedAction = CollectionEmptyAction::None;
+            if (message == WM_CANCELMODE && GetCapture() == hwnd) ReleaseCapture();
+        }
+        return false;
+    }
+    if (UsesProjectionCanvas() || !g_carouselView ||
+        (hwnd != g_carouselView && hwnd != g_pickerWindow && hwnd != g_pickerInputShield))
+        return false;
+    if (message != WM_LBUTTONDOWN && message != WM_LBUTTONUP && message != WM_SETCURSOR &&
+        message != WM_LBUTTONDBLCLK) return false;
+    RECT client{};
+    GetClientRect(g_carouselView, &client);
+    const UINT dpi = GetDpiForWindow(g_pickerWindow);
+    const auto action = EmptyStateAction(GetCollectionEmptyState());
+    const auto layout = GetEmptyFilterActionLayout(client.right, client.bottom, dpi,
+        action != CollectionEmptyAction::None);
+    POINT local{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+    if (message == WM_SETCURSOR) {
+        GetCursorPos(&local);
+        const HWND hit = WindowFromPoint(local);
+        if (hit != g_carouselView && hit != g_pickerWindow && hit != g_pickerInputShield)
+            return false;
+        ScreenToClient(g_carouselView, &local);
+    } else if (hwnd != g_carouselView) {
+        MapWindowPoints(hwnd, g_carouselView, &local, 1);
+    }
+    const bool over = CanShowCollectionEmptyState() && action != CollectionEmptyAction::None &&
+        !g_collectionXamlMenuActive && !g_breadcrumbMenuDismissActive &&
+        PtInRect(&layout.button, local);
+    if (message == WM_SETCURSOR && over) {
+        SetCursor(LoadCursorW(nullptr, IDC_HAND));
+        return true;
+    }
+    if (message == WM_LBUTTONUP && pressed == hwnd) {
+        pressed = nullptr;
+        const auto intended = std::exchange(pressedAction, CollectionEmptyAction::None);
+        if (GetCapture() == hwnd) ReleaseCapture();
+        // An indexing result can arrive while a pointer is held. Never turn
+        // a press on one action into a different action on release.
+        if (over && intended == action) {
+            clearedWindow = hwnd;
+            clearedAt = GetTickCount64();
+            if (action == CollectionEmptyAction::ClearFilters) ClearPickerFilters();
+            else if (action == CollectionEmptyAction::ChooseFolder)
+                PostMessageW(g_pickerWindow, WM_COMMAND, kChooseFolder, 0);
+        }
+        return true;
+    }
+    if (message == WM_LBUTTONDBLCLK && clearedWindow == hwnd &&
+        clearedAt && GetTickCount64() - clearedAt <= GetDoubleClickTime()) {
+        pressed = hwnd;
+        pressedAction = CollectionEmptyAction::None;
+        SetCapture(hwnd);
+        return true;
+    }
+    if ((message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK) && over) {
+        pressed = hwnd;
+        pressedAction = action;
+        SetCapture(hwnd);
+        return true;
+    }
+    return false;
+}
+
 bool HandleGalleryPointer(HWND hwnd, UINT message, LPARAM lParam) {
+    if (HandleEmptyFilterActionPointer(hwnd, message, lParam)) return true;
     if (UsesProjectionCanvas()) return false;
     const bool fullscreen = UsesFullscreenCanvas() || UsesCarouselCanvas();
     if ((!fullscreen && !UsesGridCanvas()) || g_quickEditActive ||
@@ -9736,10 +15940,15 @@ bool HandleGalleryPointer(HWND hwnd, UINT message, LPARAM lParam) {
         return image >= 0 ? image : (fullscreen ? kGalleryDismiss : kNoGalleryTarget);
     };
     if (pressed) {
+        if (IsFavoriteBadgeDoubleClick(message)) return true;
         const int target = hitTarget();
         if (target == kNoGalleryTarget) return false;
         g_pressedGalleryTarget = target;
-        g_honeycombDragActive = UsesHoneycombCanvas() && target >= 0;
+        g_pressedGalleryFavoritePath.clear();
+        const int favorite = GalleryFavoriteBadgeImageAt(point, target);
+        if (favorite >= 0) g_pressedGalleryFavoritePath = g_images[static_cast<size_t>(favorite)];
+        g_honeycombDragActive = g_pressedGalleryFavoritePath.empty() &&
+            UsesHoneycombCanvas() && target >= 0;
         g_honeycombDragMoved = false;
         g_honeycombDragStart = point;
         g_honeycombDragStartTarget = g_gridScrollTarget;
@@ -9776,9 +15985,18 @@ bool HandleGalleryPointer(HWND hwnd, UINT message, LPARAM lParam) {
     GetClientRect(g_pickerWindow, &bounds);
     const bool activate = !g_honeycombDragMoved &&
                           PtInRect(&bounds, point) && hitTarget() == target;
+    const std::wstring favoritePath = g_pressedGalleryFavoritePath;
+    const int favorite = activate && !favoritePath.empty()
+        ? GalleryFavoriteBadgeImageAt(point, target) : -1;
+    const bool removeFavorite = favorite >= 0 &&
+        g_images[static_cast<size_t>(favorite)] == favoritePath;
     galleryCaptureWindow = nullptr;
     ResetGalleryPointer();
     ReleaseCapture();
+    if (!favoritePath.empty()) {
+        if (removeFavorite) RemoveFavoriteBadgePath(favoritePath);
+        return true;
+    }
     if (activate) PostMessageW(g_pickerWindow, kGalleryClick, 0, target);
     return true;
 }
@@ -9805,7 +16023,7 @@ void MoveSelection(int delta) {
     g_selectedImage = next;
     EnsureHoneycombFocusAnimation();
     const bool scrolled = EnsureGridImageVisible((size_t)next);
-    if (scrolled || (IsMosaicPicker() && g_mosaicLayout == MosaicLayout::Bento)) {
+    if (scrolled || (SidebarStack() || (UsesMosaicGeometry() && EffectiveMosaicLayout() == MosaicLayout::Bento))) {
         RefreshList();
     } else {
         if (UsesGridCanvas()) {
@@ -9856,6 +16074,7 @@ void ResetCarouselPosition() {
 void SetProjectionSelection(size_t index, bool animate = true) {
     if (index >= g_images.size() || static_cast<int>(index) == g_selectedImage) return;
     const int previousImage = g_selectedImage;
+    StopPickerVideoPreview();
     g_selectedImage = static_cast<int>(index);
     if (animate && !IsTerminalPicker()) AnimateProjectionStrip(previousImage);
     else ResetProjectionStrip();
@@ -9871,6 +16090,39 @@ void SetProjectionSelection(size_t index, bool animate = true) {
         }
     }
     RefreshList();
+}
+
+void GoToCurrentWallpaper(bool allowClearFilters) {
+    if (g_quickEditActive || g_terminalSourcesActive || g_projectionClosing ||
+        !g_pickerWindow || !IsWindowVisible(g_pickerWindow)) return;
+    ApplyPendingSearch();
+    const auto path = ActiveWallpaperPathForFolder();
+    int image = FindCollectionImageByPath(path);
+    if (image < 0) return;
+    if (!CollectionImageVisible(image)) {
+        if (!allowClearFilters) return;
+        ClearPickerFilters();
+        image = FindCollectionImageByPath(path);
+        if (!CollectionImageVisible(image)) return;
+    }
+    DismissPickerTooltip();
+    UpdateGridHover(-1);
+    UpdateCarouselHover(-1);
+    if (UsesProjectionCanvas()) {
+        if (g_selectedImage != image) SetProjectionSelection(static_cast<size_t>(image), false);
+        else {
+            ResetProjectionStrip();
+            RefreshList();
+        }
+    } else {
+        g_selectedImage = image;
+        EnsureHoneycombFocusAnimation();
+        if (UsesCarouselCanvas()) ResetCarouselPosition();
+        else EnsureGridImageVisible(static_cast<size_t>(image));
+        RefreshList();
+    }
+    RestorePickerBrowsingFocus();
+    RefreshFavoriteControls();
 }
 
 void MoveCarouselSelection(int delta) {
@@ -9929,9 +16181,14 @@ bool HandleSearchShortcut(WPARAM key, LPARAM keyFlags) {
         }
         return true;
     }
-    if (key == VK_ESCAPE && (UsesPickerPathHeader() || UsesProjectionCanvas()) && g_searchExpanded) {
-        SetSearchExpanded(false);
-        return true;
+    if (key == VK_ESCAPE) {
+        // Holding Escape after dismissing Search must not also close the
+        // picker. Collection-only filters never count as a text search.
+        if (keyFlags & (1L << 30)) return true;
+        if (HasActivePickerSearch()) {
+            SetSearchExpanded(false);
+            return true;
+        }
     }
     if (key == 'S' && (GetKeyState(VK_CONTROL) & 0x8000)) {
         SetSearchExpanded(true);
@@ -9968,7 +16225,7 @@ void FocusSelectedResult() {
 }
 
 bool HandlePickerKey(UINT key, bool repeated) {
-    if (IsMosaicPicker() && g_mosaicLayout != MosaicLayout::Justified &&
+    if (UsesMosaicGeometry() && !SidebarStack() && EffectiveMosaicLayout() != MosaicLayout::Justified &&
         (key == VK_UP || key == VK_DOWN || key == VK_LEFT || key == VK_RIGHT)) {
         BuildMosaicGeometry();
         const auto current = std::find_if(g_mosaicCards.begin(), g_mosaicCards.end(),
@@ -10114,7 +16371,7 @@ LRESULT CALLBACK TileSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
         return 1;
     }
     if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
-        HandlePickerUiHotkey((UINT)wParam)) {
+        HandlePickerUiHotkey((UINT)wParam, lParam)) {
         return 0;
     }
     if (message == WM_KEYDOWN && wParam == VK_ESCAPE && g_quickEditActive) {
@@ -10130,6 +16387,10 @@ LRESULT CALLBACK TileSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
     if (hwnd == g_carouselView && message == WM_TIMER && wParam == kProjectionStripTimer) {
         if (UsesProjectionCanvas()) InvalidateRect(hwnd, nullptr, FALSE);
         else ResetProjectionStrip();
+        return 0;
+    }
+    if (hwnd == g_carouselView && message == WM_TIMER && wParam == kPickerVideoPreviewTimer) {
+        TickPickerVideoPreview();
         return 0;
     }
     if (hwnd == g_carouselView && message == WM_TIMER && wParam == kProjectionPreviewTimer) {
@@ -10189,21 +16450,15 @@ LRESULT CALLBACK TileSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
         return TRUE;
     }
     if (message == WM_KEYDOWN && wParam == VK_ESCAPE) {
-        if (!g_searchQuery.empty()) {
-            if (g_searchEdit) SetWindowTextW(g_searchEdit, L"");
-            UpdateSearchFromEdit();
-        } else {
-            PostMessageW(GetAncestor(hwnd, GA_ROOT), WM_CLOSE, 0, 0);
-        }
+        // Any active or pending text search was handled above.
+        PostMessageW(GetAncestor(hwnd, GA_ROOT), WM_CLOSE, 0, 0);
         return 0;
     }
     if (message == WM_KEYDOWN && wParam == VK_TAB && g_searchEdit) {
         SetSearchExpanded(true);
         return 0;
     }
-    if (message == WM_CHAR && wParam >= 0x20 && wParam != 0x7F &&
-        wParam != L' ' && !g_searchExpanded) {
-        SetSearchExpanded(true, (WCHAR)wParam);
+    if (message == WM_CHAR && HandlePickerTypeToSearch(wParam, lParam)) {
         return 0;
     }
     if (message == WM_KEYDOWN && HandlePickerKey((UINT)wParam, (lParam & (1L << 30)) != 0)) {
@@ -10223,10 +16478,10 @@ UINT g_hoveredPanelFooterButton = 0;
 LRESULT CALLBACK CarouselWheelSubclassProc(HWND hwnd, UINT message,
                                            WPARAM wParam, LPARAM lParam,
                                            UINT_PTR, DWORD_PTR) {
+    if (message == WM_CHAR && HandlePickerTypeToSearch(wParam, lParam)) return 0;
     if (hwnd == g_pageLabel || hwnd == g_sidebarLayoutLabel) {
         static UINT pressedCommand = 0;
-        if (UsesPolishedPickerControls() &&
-            (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE)) {
+        if (message == WM_MOUSEMOVE || message == WM_MOUSELEAVE) {
             UINT hovered = 0;
             if (message == WM_MOUSEMOVE && !g_quickEditActive) {
                 TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
@@ -10287,8 +16542,9 @@ LRESULT CALLBACK CarouselWheelSubclassProc(HWND hwnd, UINT message,
 LRESULT CALLBACK BreadcrumbSubclassProc(HWND hwnd, UINT message,
                                          WPARAM wParam, LPARAM lParam,
                                          UINT_PTR, DWORD_PTR) {
+    if (message == WM_CHAR && HandlePickerTypeToSearch(wParam, lParam)) return 0;
     if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
-        HandlePickerUiHotkey((UINT)wParam)) {
+        HandlePickerUiHotkey((UINT)wParam, lParam)) {
         return 0;
     }
     if (message == WM_KEYDOWN && wParam == VK_ESCAPE && g_quickEditActive) {
@@ -10300,6 +16556,66 @@ LRESULT CALLBACK BreadcrumbSubclassProc(HWND hwnd, UINT message,
     }
     if (message == WM_KEYDOWN && HandleSearchShortcut(wParam, lParam)) {
         return 0;
+    }
+    static UINT favoritePressed = 0;
+    static bool searchIconPressed = false;
+    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
+        favoritePressed = 0;
+        searchIconPressed = false;
+        if (message == WM_CANCELMODE && GetCapture() == hwnd) ReleaseCapture();
+    }
+    const bool buttonDown = message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK;
+    if (buttonDown || message == WM_LBUTTONUP) {
+        const POINT point{static_cast<short>(LOWORD(lParam)),
+                          static_cast<short>(HIWORD(lParam))};
+        const bool overSearchIcon = BreadcrumbSearchIconAt(hwnd, point);
+        if (message == WM_LBUTTONUP && searchIconPressed) {
+            // Complete the click before changing the edit's bounds/focus.
+            // Releasing capture synchronously clears the pressed state.
+            searchIconPressed = false;
+            g_searchButtonClickHandled = false;
+            if (GetCapture() == hwnd) ReleaseCapture();
+            if (overSearchIcon) TogglePickerSearchFromButton();
+            return 0;
+        }
+        const UINT button = FavoriteHeaderButtonAt(hwnd, point);
+        if (message == WM_LBUTTONDOWN && button && !g_quickEditActive) {
+            favoritePressed = button;
+            SetCapture(hwnd);
+            return 0;
+        }
+        if (message == WM_LBUTTONUP && favoritePressed) {
+            const UINT pressed = favoritePressed;
+            favoritePressed = 0;
+            if (GetCapture() == hwnd) ReleaseCapture();
+            if (pressed == button) {
+                if (button == kPickerToggleFavorite) ToggleFavoriteImage(g_selectedImage);
+                else {
+                    RECT bounds{};
+                    GetClientRect(hwnd, &bounds);
+                    const auto rect = FavoriteHeaderRects(bounds)[1];
+                    POINT anchor{rect.right, rect.bottom};
+                    ClientToScreen(hwnd, &anchor);
+                    ShowCollectionFilterMenu(anchor);
+                }
+            }
+            return 0;
+        }
+        if (button && message != WM_LBUTTONDBLCLK) return 0;
+        if (overSearchIcon) {
+            if (buttonDown && !g_quickEditActive && !g_terminalSourcesActive &&
+                !g_projectionClosing && !g_breadcrumbMenuDismissActive &&
+                PickerSearchControlAvailable() && g_searchEdit) {
+                g_searchButtonClickHandled = false;
+                searchIconPressed = true;
+                SetCapture(hwnd);
+            } else if (message == WM_LBUTTONUP) {
+                g_searchButtonClickHandled = false;
+            }
+            // Do not fall through to the broader field hit area: that
+            // handler opens or focuses Search rather than toggling it.
+            return 0;
+        }
     }
     if (message == WM_LBUTTONDOWN) {
         const POINT point{(int)(short)LOWORD(lParam),
@@ -11359,6 +17675,107 @@ void OffsetFloatingPanelChildren(int dy) {
     InvalidateRect(g_pickerWindow, nullptr, FALSE);
 }
 
+void RefreshControlVisibilityLayout(bool temporary) {
+    if (!g_pickerWindow) return;
+    if (g_floatingPanelEntranceActive) {
+        g_floatingPanelEntranceActive = false;
+        const int offset = std::exchange(g_floatingPanelEntranceCurrentOffsetY, 0);
+        OffsetFloatingPanelChildren(-offset);
+    }
+    ApplyPickerMaterial(g_pickerWindow);
+    // Temporary search retains the current window and gallery geometry.
+    if (!temporary)
+        PositionPickerWindow(MonitorFromWindow(g_pickerWindow, MONITOR_DEFAULTTONEAREST));
+    LayoutPickerChildren(g_pickerWindow);
+    RepaintPickerLayout(g_pickerWindow, false);
+}
+
+void OffsetVisibilityControls(int dy) {
+    if (!dy) return;
+    if (g_sidebarLayoutLabel && IsWindowVisible(g_sidebarLayoutLabel))
+        MovePickerChildByOffset(g_sidebarLayoutLabel, 0, dy);
+    OffsetFloatingPanelChildren(dy);
+}
+
+bool StopControlVisibilityMotion(bool commitHide) {
+    const auto pending = g_controlVisibilityHide;
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kControlVisibilityMotionTimer);
+    g_controlVisibilityHide = ControlVisibilityHide::None;
+    g_controlVisibilityMotionStarted = 0;
+    const int offset = std::exchange(g_controlVisibilityMotionOffset, 0);
+    if (offset && g_pickerWindow) OffsetVisibilityControls(-offset);
+    if (!commitHide || pending == ControlVisibilityHide::None) return false;
+    if (pending == ControlVisibilityHide::TemporarySearch) g_temporarySearchControls = false;
+    UpdateEffectiveControlStyle();
+    return true;
+}
+
+bool StartControlVisibilityMotion(ControlVisibilityHide hide) {
+    StopControlVisibilityMotion(false);
+    if (!PanelControlMotionEnabled() || g_pickerResizeActive ||
+        g_carouselGeometryAnimationActive || UsesProjectionCanvas() ||
+        !g_folderLabel || !IsWindowVisible(g_folderLabel)) return false;
+    // Do not stack a visibility motion on the existing picker entrance.
+    if (g_floatingPanelEntranceActive) {
+        const int offset = g_floatingPanelEntranceCurrentOffsetY;
+        g_floatingPanelEntranceActive = false;
+        g_floatingPanelEntranceCurrentOffsetY = 0;
+        OffsetFloatingPanelChildren(-offset);
+    }
+    if (!SetTimer(g_pickerWindow, kControlVisibilityMotionTimer, 16, nullptr)) return false;
+    const UINT dpi = GetDpiForWindow(g_pickerWindow);
+    const int travel = std::max(1, MulDiv(7, dpi ? dpi : 96, 96));
+    const bool below = UsesFullscreenCanvas() &&
+        (!UsesCarouselCanvas() ||
+         (IsStripStyle(g_carouselStyle) ? g_stripPosition : g_carouselPosition) != L"bottom");
+    g_controlVisibilityMotionTravel = below ? travel : -travel;
+    g_controlVisibilityHide = hide;
+    g_controlVisibilityMotionStarted = GetTickCount64();
+    if (hide == ControlVisibilityHide::None) {
+        g_controlVisibilityMotionOffset = g_controlVisibilityMotionTravel;
+        OffsetVisibilityControls(g_controlVisibilityMotionOffset);
+    }
+    return true;
+}
+
+void TickControlVisibilityMotion() {
+    if (!g_controlVisibilityMotionStarted) return;
+    const float t = std::clamp(
+        static_cast<float>(GetTickCount64() - g_controlVisibilityMotionStarted) /
+            kControlVisibilityMotionMs, 0.0f, 1.0f);
+    const float eased = t * t * (3.0f - 2.0f * t);
+    const auto pending = g_controlVisibilityHide;
+    const bool hiding = pending != ControlVisibilityHide::None;
+    const int next = static_cast<int>(std::lround(
+        g_controlVisibilityMotionTravel * (hiding ? eased : 1.0f - eased)));
+    const int delta = next - g_controlVisibilityMotionOffset;
+    g_controlVisibilityMotionOffset = next;
+    OffsetVisibilityControls(delta);
+    if (t >= 1.0f) {
+        // On exit, hide/relayout in the same tick instead of snapping the
+        // controls back to their original position before hiding them.
+        g_controlVisibilityMotionOffset = 0;
+        const bool changed = StopControlVisibilityMotion(true);
+        if (changed) RefreshControlVisibilityLayout(pending == ControlVisibilityHide::TemporarySearch);
+    }
+}
+
+void TogglePickerControlVisibility() {
+    const auto previousHide = g_controlVisibilityHide;
+    if (StopControlVisibilityMotion(true))
+        RefreshControlVisibilityLayout(previousHide == ControlVisibilityHide::TemporarySearch);
+    const bool show = BaseControlStyle() == L"none";
+    const bool wasTemporary = g_temporarySearchControls;
+    if (!show && g_searchExpanded) SetSearchExpanded(false);
+    g_controlPanelVisibilityOverride = show;
+    PersistControlPanelVisibility();
+    if (!show && StartControlVisibilityMotion(ControlVisibilityHide::Explicit)) return;
+    g_temporarySearchControls = false;
+    UpdateEffectiveControlStyle();
+    RefreshControlVisibilityLayout(false);
+    if (show && !wasTemporary) StartControlVisibilityMotion(ControlVisibilityHide::None);
+}
+
 void StartFloatingPanelEntrance() {
     if (!HasFloatingControlPanel() || !g_controlPanel ||
         UsesDetachedSidebarHoneycomb() || g_carouselGeometryAnimationActive) {
@@ -12242,6 +18659,8 @@ int FlexibleGridCardHeight(int width) {
 }
 
 void LayoutPickerChildren(HWND hwnd) {
+    if (StopControlVisibilityMotion(true)) ApplyPickerMaterial(hwnd);
+    DismissPickerTooltip();
     ClosePanelShortcuts();
     g_hoveredPanelFooterButton = 0;
     if (!hwnd || !g_folderLabel || !g_pageLabel) {
@@ -12255,7 +18674,7 @@ void LayoutPickerChildren(HWND hwnd) {
         const bool hadNativeCue = GetPropW(g_searchEdit, L"SwsNativeSearchCue") != nullptr;
         if (nativeCue != hadNativeCue &&
             SendMessageW(g_searchEdit, EM_SETCUEBANNER, TRUE,
-                         reinterpret_cast<LPARAM>(nativeCue ? L"Search wallpapers" : L""))) {
+                         reinterpret_cast<LPARAM>(nativeCue ? CollectionSearchPrompt() : L""))) {
             if (nativeCue) {
                 SetPropW(g_searchEdit, L"SwsNativeSearchCue", reinterpret_cast<HANDLE>(1));
             } else {
@@ -12344,7 +18763,8 @@ void LayoutPickerChildren(HWND hwnd) {
         const int panelPadding = detached ? 8 : 0;
         const int controlsHeight = panelPadding * 2 + headerHeight +
             (showFooter ? kSearchLayoutFooterHeight + 4 : 0);
-        const int canvasTop = detached ? inset + controlsHeight + 14 : showHeader
+        const int canvasTop = g_temporarySearchControls ? inset :
+            detached ? inset + controlsHeight + 14 : showHeader
             ? inset + headerHeight + 10 + (sidebarToolbar ? kSearchLayoutFooterHeight : 0)
             : inset;
         const int innerWidth = std::max(1, width - inset * 2);
@@ -12365,7 +18785,17 @@ void LayoutPickerChildren(HWND hwnd) {
         const int pitch = FlexibleGridCardHeight(cardWidth) + 8;
         const int rows = std::clamp((canvasHeight + 8) / pitch, 1,
                                     static_cast<int>(kMaxPageSize) / columns - 1);
-        SetPageCapacity(static_cast<size_t>(rows * columns));
+        if (SidebarMosaic()) {
+            if (g_mosaicWidth != innerWidth || g_mosaicHeight != canvasHeight) {
+                g_mosaicWidth = innerWidth;
+                g_mosaicHeight = canvasHeight;
+                g_mosaicGeometryDirty = true;
+            }
+            g_mosaicRowHeight = std::max(48, innerWidth * 9 / 32);
+            SetPageCapacity(kMaxPageSize);
+            BuildMosaicGeometry();
+            if (g_selectedImage >= 0) MosaicEnsureVisible(static_cast<size_t>(g_selectedImage));
+        } else SetPageCapacity(static_cast<size_t>(rows * columns));
         if (g_controlPanel) {
             const LONG_PTR style = GetWindowLongPtrW(g_controlPanel, GWL_EXSTYLE);
             const bool layered = detached && !UsesFloatingPanelBackdrop();
@@ -12383,8 +18813,10 @@ void LayoutPickerChildren(HWND hwnd) {
         } else if (g_controlPanel) {
             ShowWindow(g_controlPanel, SW_HIDE);
         }
-        const int controlLeft = inset + panelPadding;
-        const int controlWidth = std::max(1, innerWidth - panelPadding * 2);
+        const int controlWidth = std::max(1, g_temporarySearchControls && !detached
+            ? std::min(320, innerWidth) : innerWidth - panelPadding * 2);
+        const int controlLeft = g_temporarySearchControls && !detached
+            ? (width - controlWidth) / 2 : inset + panelPadding;
         const int headerTop = inset + panelPadding;
         g_pickerResizeFooterTop = detached ? headerTop + headerHeight + 4
                                           : height - inset - footerHeight;
@@ -12415,6 +18847,12 @@ void LayoutPickerChildren(HWND hwnd) {
             MoveWindow(g_carouselView, inset, canvasTop, innerWidth, canvasHeight, FALSE);
             ShowWindow(g_carouselView, SW_SHOWNOACTIVATE);
             UpdateGridHover(HitTestGridCanvasAtCursor());
+        }
+        if (g_temporarySearchControls) {
+            const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            if (detached) SetWindowPos(g_controlPanel, HWND_TOP, 0, 0, 0, 0, flags);
+            SetWindowPos(g_folderLabel, HWND_TOP, 0, 0, 0, 0, flags);
+            if (g_searchEdit) SetWindowPos(g_searchEdit, HWND_TOP, 0, 0, 0, 0, flags);
         }
         if (g_pickerResizeActive && showFooter) {
             SetWindowPos(g_pageLabel, HWND_TOP, 0, 0, 0, 0,
@@ -12679,7 +19117,7 @@ void LayoutPickerChildren(HWND hwnd) {
                 : searchOnlyPanel ? kSearchOnlyFooterHeight : kPickerFooterHeight,
             FALSE);
         gridTop = margin;
-        gridBottom = panelTop - 20;
+        gridBottom = g_temporarySearchControls ? height - margin : panelTop - 20;
     } else if (floatingLayout) {
         // None: leave no hidden panel footprint; the Grid can use the full
         // work area and the Carousel is positioned using only its card strip.
@@ -12969,6 +19407,22 @@ void SetTerminalFullscreen(bool fullscreen) {
     }
 }
 
+bool IsSolidSidebarSurface() {
+    return IsSidebarPicker() && EffectiveInterfaceMaterial() == L"solid";
+}
+
+// A visibility change can interrupt the last dismiss tick. A fresh opening
+// starts with a fully opaque canvas; the card entrance has its own progress.
+void RestoreSolidSidebarCanvas() {
+    if (!IsSolidSidebarSurface()) return;
+    if (g_pickerDismissStarted || g_pickerCanvasOpacity < 0.999f)
+        Wh_Log(L"[SWS render] restoring Solid Sidebar after dismiss");
+    g_pickerDismissStarted = 0;
+    g_pickerSwitchStarted = 0;
+    g_pickerCanvasOpacity = 1.0f;
+    g_pickerDismissFrom = 1.0f;
+}
+
 void RedrawPickerCanvasNow() {
     if (!g_pickerWindow || !IsWindowVisible(g_pickerWindow) ||
         !g_carouselView || !IsWindowVisible(g_carouselView)) {
@@ -13011,8 +19465,15 @@ void ShowPicker() {
         SetPickerWheelEnabled(true);
         if (g_searchExpanded && g_searchEdit) ShowWindow(g_searchEdit, SW_SHOWNOACTIVATE);
     }
-    if (HasWallpaperSources() && g_images.empty() && !g_imageScanInProgress) {
-        StartImageScan();
+    if (!IsWindowVisible(g_pickerWindow)) {
+        if (UpdateWallpaperSourceWatches(WallpaperScanRoots())) {
+            g_sourceRefreshNeeded = true;
+        }
+        if (HasWallpaperSources() && g_scanGeneration.load() == 0) {
+            StartImageScan();
+        } else {
+            TryRefreshWallpaperSources();
+        }
     }
     if (!IsWindowVisible(g_pickerWindow)) {
         HWND foreground = GetForegroundWindow();
@@ -13023,6 +19484,7 @@ void ShowPicker() {
             g_previousForegroundWindow =
                 GetAncestor(foreground, GA_ROOT);
         }
+        RestoreSolidSidebarCanvas();
         PositionPickerWindow(nullptr);
     }
     const bool currentIsVisible = g_currentImage >= 0 &&
@@ -13052,6 +19514,7 @@ void ShowPicker() {
         ResetCarouselPosition();
     }
     if (pickerWasHidden) {
+        LogPickerCache(L"open");
         // WM_SIZE normally lays out the children when PositionPickerWindow
         // establishes the final monitor bounds. Run it once more while the
         // parent is still hidden so the first visible frame uses final child
@@ -13092,7 +19555,10 @@ void ShowPicker() {
     EnsureHoneycombFocusAnimation();
     RedrawPickerCanvasNow();
     SetForegroundWindow(g_pickerWindow);
-    if ((UsesCarouselCanvas() || UsesGridCanvas()) && g_carouselView &&
+    if (g_temporarySearchControls && g_searchExpanded && g_searchEdit &&
+        IsWindowVisible(g_searchEdit)) {
+        SetFocus(g_searchEdit);
+    } else if ((UsesCarouselCanvas() || UsesGridCanvas()) && g_carouselView &&
         !g_transitionActive) {
         SetFocus(g_carouselView);
     } else if (g_selectedImage >= 0 && !g_transitionActive) {
@@ -13145,6 +19611,16 @@ bool ShouldSuppressPickerHotkey() {
 
 void TogglePicker() {
     if (!g_pickerWindow) {
+        return;
+    }
+    if (g_pickerDismissStarted) {
+        RestoreSolidSidebarCanvas();
+        g_pickerDismissStarted = 0;
+        g_pickerCanvasOpacity = 1.0f;
+        SetPickerWheelEnabled(true);
+        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+        SetForegroundWindow(g_pickerWindow);
+        if (IsSolidSidebarSurface()) RedrawPickerCanvasNow();
         return;
     }
     if (IsWindowVisible(g_pickerWindow) && !g_projectionClosing) {
@@ -13318,11 +19794,20 @@ COLORREF PickerInteractiveSurfaceColor(bool hovered, bool active) {
     return MixThemeColors(g_surface, g_text, active ? 12 : hovered ? 7 : 0);
 }
 
+// Accent only the hovered control's glyph, rather than the whole search field.
+COLORREF PickerHoveredIconColor(bool hovered, bool muted = true, bool active = false) {
+    return hovered
+        ? ContrastAwarePickerColor(g_accent, PickerInteractiveSurfaceColor(true, active),
+                                   100, 100, 0, 3.0)
+        : PickerChromeTextColor(muted);
+}
+
 void DrawRoundedInteractiveChrome(HDC dc, const RECT& rect, float radius,
-                                  bool hovered, bool active) {
+                                  bool hovered, bool active, bool focusRing = false) {
     const float corner = UsesNeutralPickerChrome() ? std::max(radius, 8.0f) : radius;
     DrawPickerD2DRoundedSurface(dc, rect, corner,
-        PickerInteractiveSurfaceColor(hovered, active), 255, 0, 0, 0.0f);
+        PickerInteractiveSurfaceColor(hovered, active), 255,
+        focusRing ? g_accent : 0, focusRing ? 175 : 0, focusRing ? 1.0f : 0.0f);
 }
 
 bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
@@ -13417,6 +19902,26 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
         textCommands.push_back({std::move(text), rect, color, icon,
                                 centered, ellipsis, rotationDegrees});
     };
+    const auto queueFavorites = [&] {
+        const auto buttons = FavoriteHeaderRects(item->rcItem);
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        ScreenToClient(item->hwndItem, &cursor);
+        const bool available = g_selectedImage >= 0 &&
+            static_cast<size_t>(g_selectedImage) < g_images.size();
+        for (size_t i = 0; i < buttons.size(); ++i) {
+            RECT paint = buttons[i];
+            InflateRect(&paint, -2, -3);
+            const bool active = i == 0 ? IsSelectedFavorite() :
+                HasPickerFilter() || g_collectionSort != CollectionSort::Automatic;
+            const bool hovered = PtInRect(&buttons[i], cursor) && (i != 0 || available);
+            if (active || hovered) DrawRoundedInteractiveChrome(dc, paint, 5.0f, hovered, active);
+            queueText(i == 0 ? (active ? L"\uE735" : L"\uE734") : L"\uE71C",
+                buttons[i], (active || hovered) ? PickerHoveredIconColor(true, false, active)
+                                                : PickerChromeTextColor(true),
+                true, true);
+        }
+    };
     if (UsesMiniSearchHeader()) {
         const int searchStart = MiniFolderPillWidth() + kMiniFolderGap;
         RECT pill{item->rcItem.left, item->rcItem.top + 2,
@@ -13433,19 +19938,19 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
         DrawRoundedInteractiveChrome(dc, pill, 8.0f,
                                      folderHovered || chevronHovered, false);
         const RECT icon{pill.left, pill.top, pill.left + kMiniFolderIconWidth, pill.bottom};
-        queueText(L"\uE8B7", icon, PickerChromeTextColor(), true, true);
+        queueText(L"\uE8B7", icon, PickerHoveredIconColor(folderHovered, false), true, true);
         if (hasChildren) {
             const RECT chevron{icon.right, pill.top, pill.right, pill.bottom};
-            queueText(L"\uE70D", chevron, PickerChromeTextColor(), true, true);
+            queueText(L"\uE70D", chevron, PickerHoveredIconColor(chevronHovered, false), true, true);
         }
         RECT fieldRect{item->rcItem.left + searchStart, item->rcItem.top + 2,
                        item->rcItem.right - 1, item->rcItem.bottom - 2};
         DrawRoundedInteractiveChrome(dc, fieldRect, 6.0f,
                                      g_searchButtonHovered,
+                                     GetFocus() == g_searchEdit,
                                      GetFocus() == g_searchEdit);
 
-        const int searchLeft = item->rcItem.right -
-                               kBreadcrumbSearchButtonWidth;
+        const int searchLeft = item->rcItem.right - kPickerSearchIconWidth;
         g_breadcrumbSearchButtonRect = {
             searchStart, 0,
             item->rcItem.right - item->rcItem.left, itemHeight};
@@ -13453,12 +19958,17 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
             const WCHAR searchGlyph[] = {0xE721, L'\0'};
             RECT glyphRect{searchLeft, item->rcItem.top,
                            item->rcItem.right - 1, item->rcItem.bottom};
+            const bool iconHovered = g_searchMagnifierHovered && !g_quickEditActive;
+            if (iconHovered) {
+                RECT shape = glyphRect;
+                InflateRect(&shape, -2, -3);
+                DrawRoundedInteractiveChrome(dc, shape, 5.0f, true, false);
+            }
             queueText(searchGlyph, glyphRect,
-                      g_searchButtonHovered || g_searchExpanded
-                          ? PickerChromeTextColor() : PickerChromeTextColor(true),
-                      true, true);
+                      PickerHoveredIconColor(iconHovered, !g_searchExpanded), true, true);
         }
 
+        queueFavorites();
         if (!DrawPickerD2DTextBatch(dc, item->rcItem, textCommands)) {
             DrawPickerGdiTextFallback(dc, textCommands);
         }
@@ -13489,7 +19999,14 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
         GetTextExtentPoint32W(dc, folderGlyph, 1, &iconSize);
         RECT iconRect{x + chipHorizontalPadding, item->rcItem.top, right,
                       item->rcItem.bottom};
-        queueText(folderGlyph, iconRect, PickerChromeTextColor(true), true);
+        POINT folderCursor{};
+        GetCursorPos(&folderCursor);
+        ScreenToClient(item->hwndItem, &folderCursor);
+        const RECT folderHover{0, 0, x + chipHorizontalPadding + (int)iconSize.cx + breadcrumbIconGap -
+                              item->rcItem.left, itemHeight};
+        const bool folderHovered = PtInRect(&folderHover, folderCursor) ||
+            g_hoverBreadcrumbSegment == 0;
+        queueText(folderGlyph, iconRect, PickerHoveredIconColor(folderHovered), true);
         if (priorFont) {
             SelectObject(dc, priorFont);
         }
@@ -13665,7 +20182,7 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
                     ? g_breadcrumbChevronAngle
                     : 0.0f;
             const WCHAR chevron[] = {0xF745, L'\0'};
-            queueText(chevron, glyphRect, PickerChromeTextColor(true), true, true, false, angle);
+            queueText(chevron, glyphRect, PickerHoveredIconColor(chipHovered), true, true, false, angle);
             x += separatorWidth + separatorGap;
         } else if (hasNextSegment) {
             // Use the same separator slot before the filename.
@@ -13696,6 +20213,7 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
             item->rcItem.bottom - 2};
         DrawRoundedInteractiveChrome(dc, searchFieldPaint, 6.0f,
                                      g_searchButtonHovered,
+                                     GetFocus() == g_searchEdit,
                                      GetFocus() == g_searchEdit);
     }
     g_breadcrumbSearchButtonRect = panelHeader
@@ -13704,23 +20222,26 @@ bool DrawBreadcrumb(const DRAWITEMSTRUCT* item) {
         searchLeft - (g_searchExpanded ? kBreadcrumbSearchEditWidth : 0) -
             item->rcItem.left, 0,
         item->rcItem.right - item->rcItem.left, itemHeight};
-    RECT searchButtonPaint{searchLeft, item->rcItem.top + 2,
-                           searchRight,
-                           item->rcItem.bottom - 2};
-    if (!g_searchExpanded && !panelSearch && g_searchButtonHovered) {
-        DrawRoundedInteractiveChrome(dc, searchButtonPaint, 4.0f,
-                                     true, false);
+    RECT searchButtonPaint{item->rcItem.right - kPickerSearchIconWidth, item->rcItem.top + 2,
+                           searchRight, item->rcItem.bottom - 2};
+    POINT searchCursor{};
+    GetCursorPos(&searchCursor);
+    ScreenToClient(item->hwndItem, &searchCursor);
+    const bool iconHovered = BreadcrumbSearchIconAt(item->hwndItem, searchCursor) && !g_quickEditActive;
+    if (iconHovered) {
+        InflateRect(&searchButtonPaint, -2, -1);
+        DrawRoundedInteractiveChrome(dc, searchButtonPaint, 5.0f, true, false);
     }
     if (g_breadcrumbIconFont) {
         const WCHAR searchGlyph[] = {0xE721, L'\0'};
-        RECT searchGlyphRect{searchLeft, item->rcItem.top,
+        RECT searchGlyphRect{item->rcItem.right - kPickerSearchIconWidth, item->rcItem.top,
                             searchRight, item->rcItem.bottom};
         queueText(searchGlyph, searchGlyphRect,
-                  g_searchButtonHovered || g_searchExpanded
-                      ? PickerChromeTextColor() : PickerChromeTextColor(true),
+                  PickerHoveredIconColor(iconHovered, !g_searchExpanded),
                   true, true);
     }
 
+    queueFavorites();
     if (!DrawPickerD2DTextBatch(dc, item->rcItem, textCommands)) {
         DrawPickerGdiTextFallback(dc, textCommands);
     }
@@ -13826,13 +20347,25 @@ std::vector<PickerFooterButton> PickerFooterButtons(const RECT& bounds, bool sid
 
     const bool searchOnly = UsesCompactFloatingSearch();
     const LONG top = bounds.top + (HasFloatingControlPanel() && !searchOnly ? 4 : 2);
-    const LONG iconWidth = bounds.right - bounds.left < 320 ? 21 : 24;
+    const bool sidebarRow = IsSidebarPicker() && !sidebarFooter;
+    const LONG room = bounds.right - bounds.left;
+    LONG iconWidth = room < 320 ? 21 : 24;
+    if (sidebarRow || g_pickerView == PickerView::Strip) {
+        const LONG reserve = sidebarRow ? (UsesDetachedSidebarHoneycomb() && UsesPickerPathHeader() &&
+            g_showNavigationHelpers ? 34 : 4) +
+            (UsesDetachedSidebarHoneycomb() && !layoutControls ? PickerFooterCountWidth(bounds) : 0)
+            : (layoutControls ? 4 : 144);
+        const LONG count = sidebarRow ? 10 : 11;
+        iconWidth = std::clamp<LONG>((room - reserve) / count - 3, 14, 24);
+    }
     LONG x = bounds.right - 3;
+    const LONG buttonGap = sidebarRow && room < 245 ? 1 : 3;
+    if (buttonGap == 1) iconWidth = std::min<LONG>(24, iconWidth + 2);
     const auto add = [&](PCWSTR label, UINT command, bool active, LONG width,
                          bool icon = false) {
         buttons.push_back({{x - width, top + 1, x, top + kPickerStatusRowHeight - 1},
                            label, command, active, icon});
-        x -= width + 3;
+        x -= width + buttonGap;
     };
     const auto icon = [&](UINT command, bool active) {
         const WCHAR glyph[] = {BreadcrumbMenuItemGlyph(command), L'\0'};
@@ -13869,7 +20402,7 @@ std::vector<PickerFooterButton> PickerFooterButtons(const RECT& bounds, bool sid
             if (PickerCategory(layout.view) == PickerCategory(g_pickerView)) icon(layout.command, PickerLayoutChecked(layout));
         }
     }
-    if (x - bounds.left < (layoutControls ? 0 : PickerFooterCountWidth(bounds) + 2)) buttons.clear();
+    if (x - bounds.left < (layoutControls || sidebarRow ? 0 : PickerFooterCountWidth(bounds) + 2)) buttons.clear();
     return buttons;
 }
 
@@ -14004,6 +20537,18 @@ void DrawPickerFooterCount(HDC dc, const RECT& rect) {
     }
 }
 
+struct TrayXamlMenuPalette {
+    COLORREF background, surface, text, muted, accent;
+};
+
+TrayXamlMenuPalette PickerPopupMenuPalette() {
+    if (UsesNeutralPickerChrome()) {
+        return {PickerInteractiveSurfaceColor(), PickerInteractiveSurfaceColor(true),
+                PickerChromeTextColor(), PickerChromeTextColor(true), g_accent};
+    }
+    return {g_background, g_surface, g_text, g_muted, g_accent};
+}
+
 struct PanelShortcutRow {
     std::wstring name;
     std::vector<std::wstring> keys;
@@ -14013,6 +20558,33 @@ struct PanelShortcutRow {
 HWND g_panelShortcutsWindow = nullptr;
 HWND g_panelShortcutsReturnFocus = nullptr;
 std::vector<PanelShortcutRow> g_panelShortcutRows;
+size_t g_panelShortcutFirstRow = 0;
+constexpr LONG kPanelShortcutRowHeight = 30;
+constexpr LONG kPanelShortcutPadding = 12;
+constexpr LONG kPanelShortcutWidth = 396;
+int PanelShortcutScale(int value, UINT dpi) {
+    return MulDiv(value, dpi ? dpi : 96, 96);
+}
+size_t PanelShortcutVisibleRows(LONG clientHeight, UINT dpi = 96) {
+    const LONG row = std::max(1, PanelShortcutScale(kPanelShortcutRowHeight, dpi));
+    const LONG padding = PanelShortcutScale(kPanelShortcutPadding, dpi);
+    return std::max<size_t>(1, static_cast<size_t>(std::max<LONG>(0, clientHeight - padding * 2) / row));
+}
+
+void ScrollPanelShortcutRows(HWND hwnd, int delta) {
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    const size_t visible = PanelShortcutVisibleRows(client.bottom, GetDpiForWindow(hwnd));
+    const size_t last = g_panelShortcutRows.size() > visible
+        ? g_panelShortcutRows.size() - visible : 0;
+    const auto next = static_cast<size_t>(std::clamp<long long>(
+        static_cast<long long>(g_panelShortcutFirstRow) + delta, 0,
+        static_cast<long long>(last)));
+    if (next != g_panelShortcutFirstRow) {
+        g_panelShortcutFirstRow = next;
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
+}
 
 void ClosePanelShortcuts() {
     if (!g_panelShortcutsWindow) return;
@@ -14022,7 +20594,10 @@ void ClosePanelShortcuts() {
 }
 
 void DrawPanelShortcutRow(HDC dc, const RECT& rect, const PanelShortcutRow& row,
-                          COLORREF text) {
+                          COLORREF text, UINT dpi) {
+    const LONG margin = PanelShortcutScale(18, dpi);
+    const LONG gap = PanelShortcutScale(6, dpi);
+    const LONG keyPadding = PanelShortcutScale(5, dpi);
     const int saved = SaveDC(dc);
     if (!saved) return;
     if (IsTerminalPicker()) {
@@ -14031,10 +20606,10 @@ void DrawPanelShortcutRow(HDC dc, const RECT& rect, const PanelShortcutRow& row,
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, text);
         RECT left = rect, right = rect;
-        left.left += 12;
-        left.right -= 115;
+        left.left += margin;
+        left.right -= PanelShortcutScale(148, dpi);
         right.left = left.right;
-        right.right -= 12;
+        right.right -= margin;
         DrawTextW(dc, row.name.c_str(), static_cast<int>(row.name.size()), &left,
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         std::wstring chord;
@@ -14049,18 +20624,18 @@ void DrawPanelShortcutRow(HDC dc, const RECT& rect, const PanelShortcutRow& row,
     }
     if (g_pickerFont) SelectObject(dc, g_pickerFont);
     std::vector<PickerD2DTextCommand> commands;
-    LONG right = rect.right - 12;
+    LONG right = rect.right - margin;
     for (auto key = row.keys.rbegin(); key != row.keys.rend(); ++key) {
         SIZE size{};
         GetTextExtentPoint32W(dc, key->c_str(), static_cast<int>(key->size()), &size);
-        const LONG width = std::max(18L, size.cx + 10);
-        PickerD2DTextCommand cap{*key, {right - width, rect.top + 4, right, rect.bottom - 4},
+        const LONG width = std::max<LONG>(PanelShortcutScale(22, dpi), size.cx + PanelShortcutScale(14, dpi));
+        PickerD2DTextCommand cap{*key, {right - width, rect.top + keyPadding, right, rect.bottom - keyPadding},
                                  text, false, true};
         cap.keycap = true;
         commands.push_back(std::move(cap));
-        right -= width + 4;
+        right -= width + gap;
     }
-    commands.push_back({row.name, {rect.left + 12, rect.top, right - 6, rect.bottom},
+    commands.push_back({row.name, {rect.left + margin, rect.top, right - gap, rect.bottom},
                         text, false, false, true});
     if (!DrawPickerD2DTextBatch(dc, rect, commands)) {
         DrawPickerGdiTextFallback(dc, commands);
@@ -14077,18 +20652,48 @@ LRESULT CALLBACK PanelShortcutsProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
             const HDC dc = BeginPaint(hwnd, &paint);
             RECT client{};
             GetClientRect(hwnd, &client);
-            const COLORREF background = MixThemeColors(g_background, RGB(18, 19, 28), 78);
-            const COLORREF border = MixThemeColors(background, RGB(220, 224, 242), 23);
-            if (!DrawPickerD2DRoundedSurface(dc, client, 10.0f, background, 255,
+            const auto palette = PickerPopupMenuPalette();
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const LONG padding = PanelShortcutScale(kPanelShortcutPadding, dpi);
+            const LONG rowHeight = PanelShortcutScale(kPanelShortcutRowHeight, dpi);
+            const COLORREF background = palette.background;
+            const COLORREF border = MixThemeColors(background, palette.muted, 28);
+            const COLORREF heading = ContrastAwarePickerColor(palette.accent, background,
+                100, 100, 0, 4.5);
+            if (!DrawPickerD2DRoundedSurface(dc, client, static_cast<float>(PanelShortcutScale(10, dpi)), background, 255,
                                              border, 255, 1.0f)) {
                 SetDCBrushColor(dc, background);
                 FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
             }
-            RECT row{0, 7, client.right, 31};
-            for (const auto& shortcut : g_panelShortcutRows) {
-                DrawPanelShortcutRow(dc, row, shortcut,
-                                     shortcut.heading ? RGB(249, 249, 255) : RGB(223, 225, 238));
-                OffsetRect(&row, 0, 24);
+            const size_t visible = PanelShortcutVisibleRows(client.bottom, dpi);
+            const size_t end = std::min(g_panelShortcutRows.size(),
+                g_panelShortcutFirstRow + visible);
+            const bool scrollable = visible < g_panelShortcutRows.size();
+            const LONG scrollWidth = PanelShortcutScale(7, dpi);
+            RECT row{0, padding, client.right - (scrollable ? scrollWidth : 0), padding + rowHeight};
+            for (size_t i = g_panelShortcutFirstRow; i < end; ++i) {
+                const auto& shortcut = g_panelShortcutRows[i];
+                RECT textRow = row;
+                if (shortcut.heading && i != g_panelShortcutFirstRow) {
+                    const LONG inset = PanelShortcutScale(18, dpi);
+                    const RECT separator{row.left + inset, row.top + 1,
+                        row.right - inset, row.top + 2};
+                    DrawPickerD2DFill(dc, separator, border);
+                    textRow.top += PanelShortcutScale(4, dpi);
+                }
+                DrawPanelShortcutRow(dc, textRow, shortcut,
+                                     shortcut.heading ? heading : palette.text, dpi);
+                OffsetRect(&row, 0, rowHeight);
+            }
+            if (scrollable) {
+                const LONG trackHeight = std::max<LONG>(1, client.bottom - padding * 2);
+                const LONG thumbHeight = std::min(trackHeight, std::max<LONG>(PanelShortcutScale(16, dpi),
+                    static_cast<LONG>(trackHeight * visible / g_panelShortcutRows.size())));
+                const LONG top = padding + static_cast<LONG>((trackHeight - thumbHeight) *
+                    g_panelShortcutFirstRow / (g_panelShortcutRows.size() - visible));
+                const RECT thumb{client.right - PanelShortcutScale(5, dpi), top,
+                    client.right - PanelShortcutScale(2, dpi), top + thumbHeight};
+                DrawPickerD2DRoundedSurface(dc, thumb, 2.0f, border, 255, 0, 0, 0.0f);
             }
             EndPaint(hwnd, &paint);
             return 0;
@@ -14103,8 +20708,19 @@ LRESULT CALLBACK PanelShortcutsProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
                 PostMessageW(hwnd, WM_CLOSE, 0, 0);
             }
             return 0;
+        case WM_MOUSEWHEEL:
+            ScrollPanelShortcutRows(hwnd, GET_WHEEL_DELTA_WPARAM(wParam) > 0 ? -3 : 3);
+            return 0;
         case WM_SYSKEYDOWN:
         case WM_KEYDOWN:
+            if (wParam == VK_UP || wParam == VK_DOWN || wParam == VK_PRIOR || wParam == VK_NEXT) {
+                RECT client{};
+                GetClientRect(hwnd, &client);
+                const int page = static_cast<int>(PanelShortcutVisibleRows(client.bottom, GetDpiForWindow(hwnd)));
+                ScrollPanelShortcutRows(hwnd, wParam == VK_UP ? -1 : wParam == VK_DOWN ? 1 :
+                    wParam == VK_PRIOR ? -page : page);
+                return 0;
+            }
             if (wParam == VK_ESCAPE || HotkeyMatches(g_pickerHelpHotkey, static_cast<UINT>(wParam))) {
                 if (wParam != VK_ESCAPE && (lParam & (1L << 30))) return 0;
                 const HWND owner = GetWindow(hwnd, GW_OWNER);
@@ -14128,19 +20744,27 @@ LRESULT CALLBACK PanelShortcutsProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
 }
 
 void ShowPanelShortcuts(HWND owner, POINT anchor, bool fromFooter) {
+    DismissPickerTooltip();
     if (g_breadcrumbMenuDismissActive || !IsWindowVisible(owner)) return;
     std::vector<PanelShortcutRow> rows{
-        {L"Keyboard shortcuts", {}, true},
+        {L"Navigation", {}, true},
         {L"Browse", {L"↑", L"↓", L"←", L"→"}},
-        {L"Apply", {L"Enter"}},
+        {L"Apply (also Space)", {L"Enter"}},
+        {L"Search (or just type)", {L"Ctrl", L"S"}},
+        {L"Clear search / close", {L"Esc"}},
     };
-    if (IsTerminalPicker() || g_floatingPanelStyle != L"none") {
-        rows.push_back({L"Search", {L"Ctrl", L"S"}});
-    }
     const auto add = [&](PCWSTR label, const HotkeyBinding& binding) {
         auto keys = PickerShortcutKeys(binding);
         if (!keys.empty()) rows.push_back({label, std::move(keys)});
     };
+    rows.push_back({L"Collection", {}, true});
+    add(L"Choose folder", g_chooseFolderHotkey);
+    add(L"Open wallpaper folder", g_openFolderHotkey);
+    add(L"Recently added", g_toggleRecentlyAddedHotkey);
+    add(L"Favorites only", g_toggleFavoritesOnlyHotkey);
+    add(L"Add / remove favorite", g_toggleFavoriteHotkey);
+    if (IsTerminalPicker()) add(L"Random wallpaper", g_randomWallpaperHotkey);
+    rows.push_back({L"Interface", {}, true});
     add(L"Next picker view", g_pickerViewCycleHotkey);
     add(L"Previous picker view", g_pickerViewPreviousHotkey);
     add(L"Next layout", g_pickerLayoutCycleHotkey);
@@ -14148,13 +20772,10 @@ void ShowPanelShortcuts(HWND owner, POINT anchor, bool fromFooter) {
     add(L"Change transition", g_wallpaperTransitionHotkey);
     if (IsTerminalPicker()) {
         if (!g_pickerLayoutShortcutLocked) rows.push_back({L"Toggle fullscreen", {L"F11"}});
-        add(L"Random wallpaper", g_randomWallpaperHotkey);
     } else add(L"Quick Edit", g_pickerQuickEditHotkey);
-    add(L"Choose folder", g_chooseFolderHotkey);
-    add(L"Open folder", g_openFolderHotkey);
     add(L"Open Settings", g_openSettingsHotkey);
+    if (!UsesProjectionCanvas()) add(L"Toggle picker controls", g_toggleControlPanelHotkey);
     add(L"Keyboard shortcuts", g_pickerHelpHotkey);
-    rows.push_back({L"Close", {L"Esc"}});
 
     if (g_panelShortcutsWindow) {
         ClosePanelShortcuts();
@@ -14169,11 +20790,15 @@ void ShowPanelShortcuts(HWND owner, POINT anchor, bool fromFooter) {
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
 
-    constexpr LONG width = 308;
-    const LONG height = static_cast<LONG>(rows.size()) * 24 + 14;
     MONITORINFO monitor{sizeof(monitor)};
     if (!GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &monitor)) return;
     const RECT& work = monitor.rcWork;
+    const UINT dpi = GetDpiForWindow(owner);
+    const LONG width = std::min<LONG>(PanelShortcutScale(kPanelShortcutWidth, dpi), work.right - work.left);
+    const LONG height = std::min<LONG>(
+        static_cast<LONG>(rows.size()) * PanelShortcutScale(kPanelShortcutRowHeight, dpi) +
+            PanelShortcutScale(kPanelShortcutPadding * 2, dpi), work.bottom - work.top);
+    if (width <= 0 || height <= 0) return;
     LONG x = fromFooter ? anchor.x - width : anchor.x;
     LONG y = fromFooter ? anchor.y - height : anchor.y;
     RECT panel{};
@@ -14185,12 +20810,14 @@ void ShowPanelShortcuts(HWND owner, POINT anchor, bool fromFooter) {
     y = std::clamp(y, work.top, std::max(work.top, work.bottom - height));
 
     g_panelShortcutRows = std::move(rows);
+    g_panelShortcutFirstRow = 0;
     g_panelShortcutsReturnFocus = GetFocus();
     g_panelShortcutsWindow = CreateWindowExW(
         WS_EX_TOOLWINDOW, className, L"Keyboard shortcuts", WS_POPUP,
         x, y, width, height, owner, nullptr, instance, nullptr);
     if (!g_panelShortcutsWindow) return;
-    if (HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, 20, 20)) {
+    const int corner = PanelShortcutScale(20, dpi);
+    if (HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, corner, corner)) {
         if (!SetWindowRgn(g_panelShortcutsWindow, region, FALSE)) DeleteObject(region);
     }
     ShowWindow(g_panelShortcutsWindow, SW_SHOW);
@@ -14320,7 +20947,7 @@ bool DrawPageLabel(const DRAWITEMSTRUCT* item) {
                 const bool accented = active ||
                     (sliding && PtInRect(&highlightRects[size ? 1 : 0], center));
                 PickerD2DTextCommand label{button.label, button.bounds,
-                    accented ? activeText : PickerChromeTextColor(!hovered && !help),
+                    accented ? activeText : PickerHoveredIconColor(hovered, !help),
                     button.icon, true};
                 label.centerInk = !button.icon;
                 commands.push_back(std::move(label));
@@ -14330,6 +20957,7 @@ bool DrawPageLabel(const DRAWITEMSTRUCT* item) {
                                         g_muted, button.icon, true};
             keycap.keycap = true;
             keycap.activeKeycap = button.active;
+            keycap.hoveredKeycap = button.command == g_hoveredPanelFooterButton;
             commands.push_back(std::move(keycap));
         }
         if (panelFooter) {
@@ -14604,6 +21232,7 @@ bool EnsurePickerD2DTarget(int width, int height) {
             ResetPickerD2DResources();
             return false;
         }
+        Wh_Log(L"[SWS render] target created view=%ls size=%dx%d", PickerViewInfo(g_pickerView).key, width, height);
         g_pickerD2DTarget->SetAntialiasMode(
             D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         g_pickerD2DTarget->SetTextAntialiasMode(
@@ -14709,6 +21338,7 @@ bool DrawPickerD2DTextBatch(
     }
     if (g_pickerControlTextDpi != dpi) {
         g_pickerControlTextFormat = nullptr;
+        g_pickerControlSmallTextFormat = nullptr;
         g_pickerControlIconFormat = nullptr;
         g_pickerControlEllipsis = nullptr;
         g_pickerControlTextDpi = dpi;
@@ -14764,8 +21394,14 @@ bool DrawPickerD2DTextBatch(
             1, localRect.right - localRect.left);
         const float layoutHeight = (float)std::max<LONG>(
             1, localRect.bottom - localRect.top);
-        IDWriteTextFormat* format = command.icon
-            ? g_pickerControlIconFormat.get()
+        if (command.smallText && !g_pickerControlSmallTextFormat) {
+            g_pickerDWriteFactory->CreateTextFormat(
+                L"Segoe UI Variable Text", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                8.5f * dpi / 72.0f, L"en-us", g_pickerControlSmallTextFormat.put());
+        }
+        IDWriteTextFormat* format = command.icon ? g_pickerControlIconFormat.get()
+            : command.smallText && g_pickerControlSmallTextFormat ? g_pickerControlSmallTextFormat.get()
             : g_pickerControlTextFormat.get();
         winrt::com_ptr<IDWriteTextLayout> layout;
         if (FAILED(g_pickerDWriteFactory->CreateTextLayout(
@@ -14794,15 +21430,15 @@ bool DrawPickerD2DTextBatch(
                             localRect.right - 0.5f, localRect.bottom - 0.5f),
                 3.0f, 3.0f);
             brush->SetColor(QuickEditD2DColor(command.activeKeycap
-                ? g_accent : PickerInteractiveSurfaceColor()));
+                ? g_accent : PickerInteractiveSurfaceColor(command.hoveredKeycap)));
             target->FillRoundedRectangle(shape, brush);
             brush->SetColor(QuickEditD2DColor(
                 command.activeKeycap ? g_accent :
-                    MixThemeColors(PickerInteractiveSurfaceColor(), PickerChromeTextColor(true), 40)));
+                    MixThemeColors(PickerInteractiveSurfaceColor(command.hoveredKeycap), PickerChromeTextColor(true), 40)));
             target->DrawRoundedRectangle(shape, brush);
         }
         const COLORREF textColor = command.activeKeycap ? g_background :
-            (command.keycap ? PickerChromeTextColor(true) : command.color);
+            (command.keycap ? PickerHoveredIconColor(command.hoveredKeycap) : command.color);
         brush->SetColor(QuickEditD2DColor(textColor));
         if (command.rotationDegrees != 0.0f) {
             const D2D1_POINT_2F center = D2D1::Point2F(
@@ -14965,6 +21601,27 @@ float StripTrayHalfWidth(int width, UINT dpi) {
                     12.0f * dpi / 96.0f);
 }
 
+struct RibbonPose { float offset, width; };
+RibbonPose RibbonCard(double center, double delta, float height, float gap) {
+    const auto count = static_cast<long long>(g_visibleImageIndices.size());
+    const auto width = [&](long long index) {
+        double ratio = 16.0 / 9.0;
+        if (count) {
+            const size_t image = g_visibleImageIndices[static_cast<size_t>((index % count + count) % count)];
+            const auto it = g_mosaicRatios.find(image);
+            if (it != g_mosaicRatios.end()) ratio = std::clamp(it->second, 0.64, 2.5);
+        }
+        return height * static_cast<float>(ratio);
+    };
+    const auto base = static_cast<long long>(std::floor(center));
+    const auto slot = std::llround(center + delta);
+    const auto pitch = [&](long long i) { return gap + (width(i) + width(i+1)) * 0.5f; };
+    float x = -static_cast<float>(center - base) * pitch(base);
+    for (auto i = base; i < slot; ++i) x += pitch(i);
+    for (auto i = slot; i < base; ++i) x -= pitch(i);
+    return {x, width(slot)};
+}
+
 CarouselCardGeometry GetCarouselCardGeometry(const RECT& area, double delta,
                                               CarouselStyle style, int row = 0, float focus = 0.0f) {
     const int fallbackWidth =
@@ -14997,18 +21654,52 @@ CarouselCardGeometry GetCarouselCardGeometry(const RECT& area, double delta,
     float closeness = std::clamp(1.0f - distance, 0.0f, 1.0f);
 
     switch (style) {
+        case CarouselStyle::StripRibbon: {
+            cardHeight = StripCardsWidth(fallbackWidth, dpi) * 0.79f;
+            const auto pose = RibbonCard(g_carouselVisualPosition, delta, cardHeight, 8.0f * dpi / 96.0f);
+            cardWidth = pose.width;
+            x += pose.offset;
+            break;
+        }
+        case CarouselStyle::StripCurve:
+        case CarouselStyle::StripDeck:
+        case CarouselStyle::StripStaggered: {
+            const float wide = StripCardsWidth(fallbackWidth, dpi) * 1.4f;
+            cardWidth = wide;
+            cardHeight = wide * 9.0f / 16.0f;
+            const float step = std::min(distance, 1.0f);
+            if (style == CarouselStyle::StripStaggered) {
+                x += static_cast<float>(delta) * (wide + 8.0f * dpi / 96.0f);
+                y += (row ? 1.0f : -1.0f) * cardHeight * 0.17f * (1.0f - emphasis);
+            } else if (style == CarouselStyle::StripCurve) {
+                const float arc = std::tanh(static_cast<float>(delta) * 0.76f);
+                x += sign * wide * (0.76f * step + 0.57f * std::max(0.0f, distance - 1.0f));
+                y += arc * cardHeight * 0.23f;
+                angle = arc * 7.0f;
+                scale = 0.82f + emphasis * 0.18f;
+            } else {
+                x += sign * wide * (0.58f * step + 0.37f * std::max(0.0f, distance - 1.0f));
+                angle = sign * std::min(distance, 3.0f) * 2.5f;
+                scale = 1.0f - std::min(distance, 4.0f) * 0.055f;
+                y += cardHeight * 0.08f * step;
+                alpha = 1.0f - 0.09f * std::min(distance, 5.0f);
+            }
+            break;
+        }
         case CarouselStyle::StripCards:
             cardWidth = StripCardsWidth(fallbackWidth, dpi) * 1.4f;
             cardHeight = cardWidth * 9.0f / 16.0f;
             x += static_cast<float>(delta) * (cardWidth + 8.0f * dpi / 96.0f);
             alpha = 1.0f;
             break;
+        case CarouselStyle::StripTwoSlanted:
         case CarouselStyle::StripTwoRowCards:
         case CarouselStyle::StripHoneycomb: {
             const bool honeycomb = style == CarouselStyle::StripHoneycomb;
             const float gap = 8.0f * dpi / 96.0f;
             cardWidth = StripCardsWidth(fallbackWidth, dpi);
             cardHeight = cardWidth * (honeycomb ? 1.1547005f : 9.0f / 16.0f);
+            if (style == CarouselStyle::StripTwoSlanted) skew = 0.32f;
             const float pitchX = cardWidth + gap;
             const float pitchY = honeycomb ? cardHeight * 0.75f + gap
                                            : cardHeight + gap;
@@ -15355,12 +22046,17 @@ float CarouselStyleMorphProgress() {
 
 double CarouselDeltaLimit(CarouselStyle style) {
     switch (style) {
+        case CarouselStyle::StripTwoSlanted:
         case CarouselStyle::StripTwoRowCards:
         case CarouselStyle::StripHoneycomb:
             return 12.0;
         case CarouselStyle::StripStraightCards:
         case CarouselStyle::StripSlantedCards:
             return 9.0;
+        case CarouselStyle::StripRibbon: return 12.0;
+        case CarouselStyle::StripCurve: return 8.0;
+        case CarouselStyle::StripDeck: return 11.0;
+        case CarouselStyle::StripStaggered: return 5.0;
         case CarouselStyle::StripCoverFlow:
             return 10.0;
         case CarouselStyle::StripCards:
@@ -15539,11 +22235,23 @@ D2D1_RECT_F GetCenteredImageCrop(
     return source;
 }
 
+D2D1_RECT_F PickerThumbnailCrop(double width, double height, UINT sw, UINT sh) {
+    if (UsesNaturalPickerCrop()) return GetCenteredImageCrop(width, height, sw, sh);
+    const auto base = GetCenteredImageCrop(kThumbnailWidth, kThumbnailHeight, sw, sh);
+    const auto crop = GetCenteredImageCrop(width, height, kThumbnailWidth, kThumbnailHeight);
+    const float sx = (base.right - base.left) / kThumbnailWidth;
+    const float sy = (base.bottom - base.top) / kThumbnailHeight;
+    return D2D1::RectF(base.left + crop.left * sx, base.top + crop.top * sy,
+                       base.left + crop.right * sx, base.top + crop.bottom * sy);
+}
+
 void ClearSharedPickerPreviewCache();
 
 // Release all resources tied to this render target, leaving the CPU-side
 // thumbnails and reusable DIB intact for the next paint.
 void ResetPickerD2DResources() {
+    if (g_pickerD2DTarget) Wh_Log(L"[SWS render] target reset view=%ls", PickerViewInfo(g_pickerView).key);
+    StopPickerVideoPreview();
     ClearSharedPickerPreviewCache();
     for (auto& page : g_thumbnailCache) page.d2dBitmaps.clear();
     g_pickerD2DLayer = nullptr;
@@ -15559,6 +22267,7 @@ void DestroyPickerLayeredSurface() {
     g_pickerInfoResolutionFormat = nullptr;
     g_pickerInfoDetailFormat = nullptr;
     g_pickerControlTextFormat = nullptr;
+    g_pickerControlSmallTextFormat = nullptr;
     g_pickerControlIconFormat = nullptr;
     g_pickerControlEllipsis = nullptr;
     g_pickerControlTextDpi = 0;
@@ -15645,32 +22354,193 @@ bool EnsurePickerInfoFormats(UINT dpi) {
     return true;
 }
 
-void DrawAppliedWallpaperBadge(ID2D1RenderTarget* target,
-                               ID2D1SolidColorBrush* brush,
-                               const D2D1_RECT_F& bounds, bool centered,
-                               float opacity = 1.0f) {
-    if (g_quickEditActive || opacity <= 0.0f) return;
+// For partial owner-draw repaints retain untouched card targets. The full
+// canvas renderers replace the previous frame; any failed frame clears hits.
+void BeginFavoriteBadgeFrame(const DRAWITEMSTRUCT* item, const RECT* dirty = nullptr) {
+    const int width = item->rcItem.right - item->rcItem.left;
+    const int height = item->rcItem.bottom - item->rcItem.top;
+    if (!dirty || !FavoriteBadgeFrameMatches(width, height)) {
+        g_favoriteBadgeHits.clear();
+        g_statusBadgeHits.clear();
+    } else {
+        g_favoriteBadgeHits.erase(std::remove_if(g_favoriteBadgeHits.begin(), g_favoriteBadgeHits.end(),
+            [&](const FavoriteBadgeHit& hit) {
+                return hit.center.x + hit.radius >= dirty->left &&
+                       hit.center.x - hit.radius <= dirty->right &&
+                       hit.center.y + hit.radius >= dirty->top &&
+                       hit.center.y - hit.radius <= dirty->bottom;
+            }), g_favoriteBadgeHits.end());
+        g_statusBadgeHits.erase(std::remove_if(g_statusBadgeHits.begin(), g_statusBadgeHits.end(),
+            [&](const StatusBadgeHit& hit) {
+                return hit.center.x + hit.radius >= dirty->left &&
+                       hit.center.x - hit.radius <= dirty->right &&
+                       hit.center.y + hit.radius >= dirty->top &&
+                       hit.center.y - hit.radius <= dirty->bottom;
+            }), g_statusBadgeHits.end());
+    }
+    g_favoriteBadgeCanvas = g_carouselView;
+    g_favoriteBadgeGeneration = g_folderGeneration.load();
+    g_favoriteBadgeView = g_pickerView;
+    g_favoriteBadgeCarouselStyle = g_carouselStyle;
+    g_favoriteBadgeCanvasSize = {width, height};
+}
+
+void RemovePaintedFavoriteBadgeHit(size_t image) {
+    g_favoriteBadgeHits.erase(std::remove_if(g_favoriteBadgeHits.begin(), g_favoriteBadgeHits.end(),
+        [image](const FavoriteBadgeHit& hit) { return hit.image == image; }),
+        g_favoriteBadgeHits.end());
+    g_statusBadgeHits.erase(std::remove_if(g_statusBadgeHits.begin(), g_statusBadgeHits.end(),
+        [image](const StatusBadgeHit& hit) { return hit.image == image; }), g_statusBadgeHits.end());
+}
+
+// Both the title chip and circular status badges use the same surface.
+constexpr unsigned kWallpaperBadgeSurfacePercent = 91;
+constexpr float kWallpaperBadgeSurfaceAlpha = kWallpaperBadgeSurfacePercent / 100.0f;
+
+struct WallpaperBadgePalette {
+    COLORREF surface, glyph, ring;
+};
+
+WallpaperBadgePalette GetWallpaperBadgePalette(bool star, bool hovered) {
+    const COLORREF background = hovered ? MixThemeColors(g_background, g_accent, 12) : g_background;
+    return {
+        background,
+        ContrastAwarePickerColor(star ? g_accent : g_text, background,
+                                 kWallpaperBadgeSurfacePercent, 100, 0, 3.0),
+        ContrastAwarePickerColor(g_muted, background,
+                                 kWallpaperBadgeSurfacePercent, 100, 0, 3.0)
+    };
+}
+
+// One shared geometry and paint path. All badge circles and glyphs are
+// drawn in canvas coordinates, even when the thumbnail is sheared/rotated.
+struct CardBadgePlacement {
+    StatusBadgeKind kind;
+    float x, y, radius;
+};
+
+struct CardBadgePlacements {
+    std::array<CardBadgePlacement, 3> marks{};
+    size_t count = 0;
+    const CardBadgePlacement* begin() const { return marks.data(); }
+    const CardBadgePlacement* end() const { return marks.data() + count; }
+    void push_back(CardBadgePlacement mark) { marks[count++] = mark; }
+};
+
+CardBadgePlacements PlaceCardBadges(const D2D1_RECT_F& bounds,
+        float scale, bool centered, bool favorite, bool applied, bool video) {
+    CardBadgePlacements result;
+    const float width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
+    const int topCount = static_cast<int>(favorite) + static_cast<int>(applied);
+    // Keep an identical size for each mark within this card, including small
+    // filmstrip/honeycomb thumbnails. Leave room for a third, central mark.
+    float radius = std::min({11.0f * scale, width * 0.15f, height * 0.15f});
+    if (radius < 4.0f) return result;
+    const float margin = std::min(7.0f * scale, std::min(width, height) * 0.09f);
+    // Three marks in a single column need six radii and two gaps.
+    // Reduce them together, never suppress an existing star/check merely
+    // because a third informational mark cannot fit at the minimum size.
+    if (centered && topCount > 1 && video) {
+        const float stackRadius = (height - 1.5f * margin) / 6.7f;
+        radius = std::min(radius, std::max(4.0f, stackRadius * 0.999f));
+    }
+    const float gap = std::min(3.0f * scale, radius * 0.35f);
+    const float cx = (bounds.left + bounds.right) * 0.5f;
+    const float top = bounds.top + margin + radius;
+    const float row = 2.0f * radius + gap;
+    if (applied) result.push_back({StatusBadgeKind::Applied,
+        centered ? cx : bounds.right - radius - margin, top, radius});
+    if (favorite) result.push_back({StatusBadgeKind::Favorite,
+        centered ? cx : bounds.left + radius + margin,
+        top + (centered && applied ? row : 0.0f), radius});
+    if (video) {
+        float y = (bounds.top + bounds.bottom) * 0.5f;
+        // A central marker must never cover an actionable star or the check.
+        // On compact stacks, move it only as far down as necessary.
+        for (const auto& other : result) {
+            const float dx = cx - other.x;
+            const float separation = 2.0f * radius + gap;
+            if (std::abs(dx) < separation) {
+                const float dy = std::sqrt(std::max(0.0f, separation * separation - dx * dx));
+                if (std::abs(y - other.y) < dy) y = other.y + dy;
+            }
+        }
+        if (y + radius <= bounds.bottom - margin * 0.5f)
+            result.push_back({StatusBadgeKind::Video, cx, y, radius});
+    }
+    return result;
+}
+
+void DrawCardStatusBadges(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
+        size_t image, const D2D1_RECT_F& bounds, bool centered,
+        float opacity = 1.0f, std::optional<float> slant = std::nullopt,
+        bool applied = false) {
+    if (g_quickEditActive || opacity <= 0.0f || image >= g_images.size()) return;
+    const bool favorite = IsFavoriteImage(image);
+    const bool video = IsVideoFile(g_images[image].c_str());
+    if (!applied && !favorite && !video) return;
     const UINT dpi = GetDpiForWindow(g_pickerWindow);
     const float scale = (dpi ? dpi : 96) / 96.0f;
-    const float radius = std::min({11.0f * scale,
-        (bounds.right - bounds.left) * 0.15f,
-        (bounds.bottom - bounds.top) * 0.15f});
-    if (radius < 4.0f) return;
-
-    const float x = centered ? (bounds.left + bounds.right) * 0.5f
-                             : bounds.right - radius - 7.0f * scale;
-    const float y = bounds.top + radius + 7.0f * scale;
-    const auto circle = D2D1::Ellipse(D2D1::Point2F(x, y), radius, radius);
-    brush->SetColor(D2D1::ColorF(0.08f, 0.08f, 0.11f, opacity));
-    target->FillEllipse(circle, brush);
-    brush->SetColor(D2D1::ColorF(1.0f, 1.0f, 1.0f, opacity));
-    target->DrawEllipse(circle, brush, std::max(1.0f, radius * 0.10f));
-    const auto start = D2D1::Point2F(x - radius * 0.45f, y);
-    const auto middle = D2D1::Point2F(x - radius * 0.12f, y + radius * 0.32f);
-    const auto end = D2D1::Point2F(x + radius * 0.48f, y - radius * 0.35f);
-    const float stroke = std::max(1.0f, radius * 0.18f);
-    target->DrawLine(start, middle, brush, stroke);
-    target->DrawLine(middle, end, brush, stroke);
+    const auto marks = PlaceCardBadges(bounds, scale, centered, favorite, applied, video);
+    D2D1_MATRIX_3X2_F saved{};
+    target->GetTransform(&saved);
+    target->SetTransform(D2D1::Matrix3x2F::Identity());
+    const auto ink = [](COLORREF color, float alpha) {
+        return D2D1::ColorF(GetRValue(color) / 255.0f, GetGValue(color) / 255.0f,
+                            GetBValue(color) / 255.0f, alpha);
+    };
+    for (const auto& mark : marks) {
+        float x = mark.x, y = mark.y;
+        const float radius = mark.radius;
+        if (slant.has_value()) {
+            x += *slant * ((bounds.top + bounds.bottom) * 0.5f - y);
+            // Preserve the extra inset used by both slanted edge badges.
+            const float edgeInset = std::min(6.0f * scale,
+                (bounds.right - bounds.left) * 0.08f);
+            if (mark.kind == StatusBadgeKind::Favorite) x += edgeInset;
+            else if (mark.kind == StatusBadgeKind::Applied) x -= edgeInset;
+        } else {
+            x = mark.x * saved._11 + mark.y * saved._21 + saved._31;
+            y = mark.x * saved._12 + mark.y * saved._22 + saved._32;
+        }
+        const auto center = D2D1::Point2F(x, y);
+        const bool star = mark.kind == StatusBadgeKind::Favorite;
+        const bool hovered = star && g_hoveredFavoriteBadge == static_cast<int>(image);
+        const auto palette = GetWallpaperBadgePalette(star, hovered);
+        const auto circle = D2D1::Ellipse(center, radius, radius);
+        brush->SetColor(ink(palette.surface, opacity * kWallpaperBadgeSurfaceAlpha));
+        target->FillEllipse(circle, brush);
+        brush->SetColor(ink(hovered ? palette.glyph : palette.ring,
+                            opacity * (hovered ? 1.0f : 0.66f)));
+        target->DrawEllipse(circle, brush, std::max(1.0f, radius * 0.10f));
+        brush->SetColor(ink(palette.glyph, opacity));
+        const float stroke = std::max(1.0f, radius * 0.13f);
+        const auto line = [&](float ax, float ay, float bx, float by) {
+            target->DrawLine(D2D1::Point2F(x + ax * radius, y + ay * radius),
+                D2D1::Point2F(x + bx * radius, y + by * radius), brush, stroke);
+        };
+        if (star) {
+            D2D1_POINT_2F points[10]{};
+            for (int i = 0; i < 10; ++i) {
+                const float angle = -1.570796327f + i * 0.628318531f;
+                const float r = radius * (i % 2 ? 0.28f : 0.65f);
+                points[i] = D2D1::Point2F(x + std::cos(angle) * r, y + std::sin(angle) * r);
+            }
+            for (int i = 0; i < 10; ++i) target->DrawLine(points[i], points[(i + 1) % 10], brush, stroke);
+        } else if (mark.kind == StatusBadgeKind::Applied) {
+            line(-0.49f, 0, -0.13f, 0.34f);
+            line(-0.13f, 0.34f, 0.51f, -0.36f);
+        } else {
+            line(-0.35f, -0.51f, 0.55f, 0);
+            line(0.55f, 0, -0.35f, 0.51f);
+            line(-0.35f, 0.51f, -0.35f, -0.51f);
+        }
+        if (opacity > 0.05f) {
+            g_statusBadgeHits.push_back({image, center, radius, mark.kind});
+            if (star) g_favoriteBadgeHits.push_back({image, center, radius});
+        }
+    }
+    target->SetTransform(saved);
 }
 
 constexpr ULONGLONG kCardBadgeAnimationDurationMs = 160;
@@ -15840,10 +22710,10 @@ void DrawCarouselInfoBoxD2D(
     const float br = GetRValue(g_background) / 255.0f;
     const float bg = GetGValue(g_background) / 255.0f;
     const float bb = GetBValue(g_background) / 255.0f;
-    brush->SetColor(D2D1::ColorF(br, bg, bb, 232.0f / 255.0f));
+    brush->SetColor(D2D1::ColorF(br, bg, bb, kWallpaperBadgeSurfaceAlpha));
     target->FillRoundedRectangle(panelRect, brush);
-    const COLORREF titleInk = ContrastAwarePickerColor(g_text, g_background, 91, 95, 0, 4.5);
-    const COLORREF detailInk = ContrastAwarePickerColor(g_muted, g_background, 91, 90, 0, 4.5);
+    const COLORREF titleInk = ContrastAwarePickerColor(g_text, g_background, kWallpaperBadgeSurfacePercent, 95, 0, 4.5);
+    const COLORREF detailInk = ContrastAwarePickerColor(g_muted, g_background, kWallpaperBadgeSurfacePercent, 90, 0, 4.5);
     const auto ink = [](COLORREF color, float alpha) {
         return D2D1::ColorF(GetRValue(color) / 255.0f, GetGValue(color) / 255.0f,
                             GetBValue(color) / 255.0f, alpha);
@@ -15902,27 +22772,6 @@ void DrawCarouselInfoBoxD2D(
     target->PopAxisAlignedClip();
 }
 
-bool EnsureCarouselWicFactory() {
-    if (g_carouselWicFactory) return true;
-    const HRESULT comResult =
-        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE) {
-        return false;
-    }
-    g_carouselComInitialized = SUCCEEDED(comResult);
-    const HRESULT factoryResult = CoCreateInstance(
-        CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(g_carouselWicFactory.put()));
-    if (FAILED(factoryResult)) {
-        if (g_carouselComInitialized) {
-            CoUninitialize();
-            g_carouselComInitialized = false;
-        }
-        return false;
-    }
-    return true;
-}
-
 ID2D1Bitmap* CachedPickerD2DBitmap(size_t page, size_t slot) {
     for (CachedThumbnailPage& cached : g_thumbnailCache) {
         if (cached.page != page || slot >= cached.bitmaps.size() ||
@@ -15933,26 +22782,19 @@ ID2D1Bitmap* CachedPickerD2DBitmap(size_t page, size_t slot) {
             cached.d2dBitmaps.resize(cached.bitmaps.size());
         }
         if (!cached.d2dBitmaps[slot] && g_pickerD2DTarget) {
-            if (!EnsureCarouselWicFactory()) return nullptr;
-
-            winrt::com_ptr<IWICBitmap> source;
-            winrt::com_ptr<IWICFormatConverter> converter;
-            const HRESULT bitmapResult =
-                g_carouselWicFactory->CreateBitmapFromHBITMAP(
-                    cached.bitmaps[slot], nullptr, WICBitmapUseAlpha,
-                    source.put());
-            const HRESULT converterResult = SUCCEEDED(bitmapResult)
-                ? g_carouselWicFactory->CreateFormatConverter(converter.put())
-                : bitmapResult;
-            const HRESULT initializeResult = SUCCEEDED(converterResult)
-                ? converter->Initialize(
-                      source.get(), GUID_WICPixelFormat32bppPBGRA,
-                      WICBitmapDitherTypeNone, nullptr, 0,
-                      WICBitmapPaletteTypeMedianCut)
-                : converterResult;
-            if (SUCCEEDED(initializeResult)) {
-                g_pickerD2DTarget->CreateBitmapFromWicBitmap(
-                    converter.get(), nullptr, cached.d2dBitmaps[slot].put());
+            const auto& src = *cached.bitmaps[slot];
+            const auto props = D2D1::BitmapProperties(D2D1::PixelFormat(
+                DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+            const auto hr = g_pickerD2DTarget->CreateBitmap(D2D1::SizeU(src.width, src.height),
+                src.bytes.data(), src.width * 4, &props, cached.d2dBitmaps[slot].put());
+            if (SUCCEEDED(hr)) ++g_pickerCacheStats.uploads;
+            else {
+                static ULONGLONG lastFailure = 0;
+                const auto now = GetTickCount64();
+                if (!lastFailure || now - lastFailure > 2000) {
+                    Wh_Log(L"[SWS render] upload failed hr=0x%08X", static_cast<unsigned>(hr));
+                    lastFailure = now;
+                }
             }
         }
         return cached.d2dBitmaps[slot].get();
@@ -16102,6 +22944,51 @@ bool CreateCarouselCardContour(
 
 bool EnsureSharedPickerPreviewContext(ID2D1DCRenderTarget* target);
 ID2D1Bitmap* CarouselCenterPreview(size_t image, int limit);
+
+void DrawCollectionEmptyState(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush,
+                              int width, int height) {
+    if (!CanShowCollectionEmptyState() || !target || !brush) return;
+    const auto state = GetCollectionEmptyState();
+    const auto action = EmptyStateAction(state);
+    const UINT dpi = g_pickerWindow ? GetDpiForWindow(g_pickerWindow) : 96;
+    const auto layout = GetEmptyFilterActionLayout(width, height, dpi,
+        action != CollectionEmptyAction::None);
+    if (IsRectEmpty(&layout.surface) || !EnsurePickerInfoFormats(dpi)) return;
+    const auto rect = [](const RECT& r) {
+        return D2D1::RectF(static_cast<float>(r.left), static_cast<float>(r.top),
+                           static_cast<float>(r.right), static_cast<float>(r.bottom));
+    };
+    const float scale = (dpi ? dpi : 96) / 96.0f;
+    target->SetTransform(D2D1::Matrix3x2F::Identity());
+    const auto card = D2D1::RoundedRect(rect(layout.surface), 9 * scale, 9 * scale);
+    const auto button = D2D1::RoundedRect(rect(layout.button), 6 * scale, 6 * scale);
+    brush->SetColor(QuickEditD2DColor(MixThemeColors(g_background, g_muted, 8)));
+    target->FillRoundedRectangle(card, brush);
+    brush->SetColor(QuickEditD2DColor(MixThemeColors(g_background, g_muted, 35)));
+    target->DrawRoundedRectangle(card, brush, 1.0f);
+    if (!IsRectEmpty(&layout.button)) {
+        brush->SetColor(QuickEditD2DColor(PickerInteractiveSurfaceColor(false, true)));
+        target->FillRoundedRectangle(button, brush);
+    }
+    auto draw = [&](PCWSTR label, const RECT& r, COLORREF color) {
+        if (IsRectEmpty(&r)) return;
+        winrt::com_ptr<IDWriteTextLayout> text;
+        if (FAILED(g_pickerDWriteFactory->CreateTextLayout(label,
+                static_cast<UINT32>(wcslen(label)), g_pickerInfoTitleFormat.get(),
+                static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top),
+                text.put()))) return;
+        text->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        text->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        brush->SetColor(QuickEditD2DColor(color));
+        target->DrawTextLayout(D2D1::Point2F(static_cast<float>(r.left),
+            static_cast<float>(r.top)), text.get(), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    };
+    draw(CollectionEmptyMessage(state), layout.message, PickerChromeTextColor());
+    if (action == CollectionEmptyAction::ClearFilters)
+        draw(L"Clear filters · Esc", layout.button, PickerChromeTextColor());
+    else if (action == CollectionEmptyAction::ChooseFolder)
+        draw(L"Choose folder", layout.button, PickerChromeTextColor());
+}
 
 bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
     if (!item || !item->hDC) {
@@ -16277,9 +23164,28 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
                 (1.0f - entranceProgress) * 12.0f));
             OffsetRect(&entranceArea, 0, direction * offset);
         }
-        const CarouselCardGeometry targetGeometry =
+        CarouselCardGeometry targetGeometry =
             GetCarouselCardGeometry(entranceArea, geometryDelta, style, row,
                 IsTwoRowStrip(style) ? HoneycombFocusAmount(imageIndex) : 0.0f);
+        if (stripEntrance && entranceProgress < 1.0f) {
+            // Keep each card's own dimensions and contour (including Ribbon's
+            // natural aspect), but animate its position outward from center.
+            const double dx = ((entranceArea.left + entranceArea.right) * 0.5 -
+                targetGeometry.centerX) * (1.0 - entranceProgress);
+            const double dy = ((entranceArea.top + entranceArea.bottom) * 0.5 -
+                targetGeometry.centerY) * (1.0 - entranceProgress);
+            targetGeometry.centerX += dx; targetGeometry.centerY += dy;
+            targetGeometry.bounds.X += static_cast<float>(dx);
+            targetGeometry.bounds.Y += static_cast<float>(dy);
+            targetGeometry.imageBounds.X += static_cast<float>(dx);
+            targetGeometry.imageBounds.Y += static_cast<float>(dy);
+            for (int i = 0; i < 4; ++i) {
+                targetGeometry.points[i].X += static_cast<float>(dx);
+                targetGeometry.points[i].Y += static_cast<float>(dy);
+                targetGeometry.imagePoints[i].X += static_cast<float>(dx);
+                targetGeometry.imagePoints[i].Y += static_cast<float>(dy);
+            }
+        }
         CarouselCardGeometry geometry = styleMorphing
             ? InterpolateCarouselGeometry(
                   GetCarouselCardGeometry(morphFromArea, geometryDelta,
@@ -16344,13 +23250,12 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
         const size_t slot = SlotForImageIndex(imageIndex);
         ID2D1Bitmap* bitmap = CachedPickerD2DBitmap(page, slot);
         const bool thumbnailReady = bitmap != nullptr;
-        bool usingCenterPreview = false;
+
         // Only upgrade the selected card as it arrives at the center.
         // Side cards and every Strip layout retain their thumbnail path.
         if (highQualityCenter && selected && std::abs(delta) <= 0.51) {
             if (auto* preview = CarouselCenterPreview(imageIndex, centerPreviewLimit)) {
                 bitmap = preview;
-                usingCenterPreview = true;
             }
         }
         const bool hovered = !g_quickEditActive &&
@@ -16391,25 +23296,9 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
 
         if (bitmap) {
             const D2D1_SIZE_F bitmapSize = bitmap->GetSize();
-            D2D1_RECT_F source = GetCenteredImageCrop(
+            D2D1_RECT_F source = PickerThumbnailCrop(
                 geometry.imageBounds.Width, geometry.imageBounds.Height,
                 (UINT)bitmapSize.width, (UINT)bitmapSize.height);
-            if (usingCenterPreview) {
-                // Normal thumbnails are pre-cropped to 512 x 304. Map the
-                // exact same second-stage card crop into that area of the
-                // uncropped high-resolution preview, so sharpening cannot
-                // change the framing or introduce a visible zoom.
-                const auto base = GetCenteredImageCrop(kThumbnailWidth, kThumbnailHeight,
-                    (UINT)bitmapSize.width, (UINT)bitmapSize.height);
-                const auto crop = GetCenteredImageCrop(
-                    geometry.imageBounds.Width, geometry.imageBounds.Height,
-                    kThumbnailWidth, kThumbnailHeight);
-                const float sx = (base.right - base.left) / kThumbnailWidth;
-                const float sy = (base.bottom - base.top) / kThumbnailHeight;
-                source = D2D1::RectF(base.left + crop.left * sx, base.top + crop.top * sy,
-                    base.left + crop.right * sx, base.top + crop.bottom * sy);
-            }
-
             if (perspective) {
                 target->SetTransform(identity);
                 const double sineYaw = std::sin(geometry.yaw);
@@ -16537,28 +23426,31 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
         }
 
         target->SetTransform(identity);
-        if (bitmap && static_cast<int>(imageIndex) == g_currentImage) {
+        const bool applied = bitmap && static_cast<int>(imageIndex) == g_currentImage;
+        if (applied || IsFavoriteImage(imageIndex) || IsVideoFile(g_images[imageIndex].c_str())) {
             if (perspective) {
-                D2D1_RECT_F bounds{};
-                if (SUCCEEDED(clip->GetBounds(nullptr, &bounds))) {
-                    bounds.top = (geometry.points[0].Y + geometry.points[1].Y) * 0.5f;
-                    DrawAppliedWallpaperBadge(target, g_pickerD2DBrush.get(), bounds, true);
+                D2D1_RECT_F badgeBounds{};
+                if (SUCCEEDED(clip->GetBounds(nullptr, &badgeBounds))) {
+                    badgeBounds.top = (geometry.points[0].Y + geometry.points[1].Y) * 0.5f;
+                    DrawCardStatusBadges(target, g_pickerD2DBrush.get(), imageIndex,
+                                        badgeBounds, true, 1.0f, std::nullopt, applied);
                 }
             } else if (style == CarouselStyle::SlantedCards ||
-                       style == CarouselStyle::StripSlantedCards) {
-                auto badgeBounds = cardRect;
-                const UINT dpi = GetDpiForWindow(g_pickerWindow);
-                const float scale = (dpi ? dpi : 96) / 96.0f;
-                const float badgeY = cardRect.top + std::min({11.0f * scale,
-                    (cardRect.right - cardRect.left) * 0.15f,
-                    (cardRect.bottom - cardRect.top) * 0.15f}) + 7.0f * scale;
-                badgeBounds.right += static_cast<float>(
-                    geometry.skew * (geometry.centerY - badgeY)) - 6.0f * scale;
-                DrawAppliedWallpaperBadge(target, g_pickerD2DBrush.get(), badgeBounds, false);
+                       style == CarouselStyle::StripSlantedCards || style == CarouselStyle::StripTwoSlanted) {
+                DrawCardStatusBadges(target, g_pickerD2DBrush.get(), imageIndex, cardRect,
+                    false, 1.0f, static_cast<float>(geometry.skew), applied);
+            } else if (style == CarouselStyle::StripCurve || style == CarouselStyle::StripDeck) {
+                const float inset = std::min((cardRect.bottom - cardRect.top) * 0.18f,
+                    static_cast<float>(std::abs(std::sin(geometry.angle * 3.141592653589793 / 180.0))) *
+                    (cardRect.right - cardRect.left) * 0.5f);
+                const D2D1_RECT_F badgeBounds{cardRect.left + inset, cardRect.top + inset,
+                    cardRect.right - inset, cardRect.bottom - inset};
+                DrawCardStatusBadges(target, g_pickerD2DBrush.get(), imageIndex, badgeBounds,
+                    false, 1.0f, std::nullopt, applied);
             } else {
                 target->SetTransform(turn);
-                DrawAppliedWallpaperBadge(target, g_pickerD2DBrush.get(), cardRect,
-                                           style == CarouselStyle::StripHoneycomb);
+                DrawCardStatusBadges(target, g_pickerD2DBrush.get(), imageIndex, cardRect,
+                    style == CarouselStyle::StripHoneycomb, 1.0f, std::nullopt, applied);
                 target->SetTransform(identity);
             }
         }
@@ -16577,7 +23469,8 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
         }
         const bool centerBadgeOnly = style == CarouselStyle::StripStraightCards ||
                                      style == CarouselStyle::StripSlantedCards;
-        if (bitmap && animatedBadges && (!centerBadgeOnly || selected)) {
+        if (bitmap && animatedBadges && (!centerBadgeOnly || selected) &&
+            (style != CarouselStyle::StripRibbon || geometry.halfWidth >= 48.0f || selected)) {
             RECT badge{static_cast<LONG>(cardRect.left), static_cast<LONG>(cardRect.top),
                        static_cast<LONG>(cardRect.right), static_cast<LONG>(cardRect.bottom)};
             if (style == CarouselStyle::StripHoneycomb) {
@@ -16656,6 +23549,7 @@ bool DrawCarouselViewD2DContent(const DRAWITEMSTRUCT* item) {
     }
 
     if (stripTray) target->PopAxisAlignedClip();
+    DrawCollectionEmptyState(target, g_pickerD2DBrush.get(), canvasWidth, canvasHeight);
     if (canvasOpacityLayer) {
         target->PopLayer();
     }
@@ -16848,7 +23742,7 @@ bool DrawHoneycombViewD2DContent(const DRAWITEMSTRUCT* item) {
                 cachePage, cacheSlot);
             if (bitmap) {
                 const D2D1_SIZE_F bitmapSize = bitmap->GetSize();
-                const D2D1_RECT_F source = GetCenteredImageCrop(
+                const D2D1_RECT_F source = PickerThumbnailCrop(
                     tile.right - tile.left, tile.bottom - tile.top,
                     (UINT)bitmapSize.width, (UINT)bitmapSize.height);
                 const D2D1_LAYER_PARAMETERS clipParameters =
@@ -16891,13 +23785,10 @@ bool DrawHoneycombViewD2DContent(const DRAWITEMSTRUCT* item) {
                 target->FillGeometry(shape.get(), brush);
             }
 
-            if (bitmap && static_cast<int>(imageIndex) == g_currentImage) {
-                DrawAppliedWallpaperBadge(target, brush,
-                    D2D1::RectF(static_cast<float>(tile.left), static_cast<float>(tile.top),
-                                static_cast<float>(tile.right), static_cast<float>(tile.bottom)),
-                    true, edge.alpha);
-            }
-
+            DrawCardStatusBadges(target, brush, imageIndex,
+                D2D1::RectF(static_cast<float>(tile.left), static_cast<float>(tile.top),
+                            static_cast<float>(tile.right), static_cast<float>(tile.bottom)),
+                true, edge.alpha, std::nullopt, bitmap && static_cast<int>(imageIndex) == g_currentImage);
             const LONG badgeWidth = tile.right - tile.left;
             const LONG badgeHeight = tile.bottom - tile.top;
             const LONG badgeInset = badgeWidth / (layout.portrait ? 5 : 8);
@@ -16926,6 +23817,7 @@ bool DrawHoneycombViewD2DContent(const DRAWITEMSTRUCT* item) {
         }
     }
 
+    DrawCollectionEmptyState(target, g_pickerD2DBrush.get(), canvasWidth, canvasHeight);
     if (canvasOpacityLayer) {
         target->PopLayer();
     }
@@ -17166,8 +24058,9 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
     RECT paintBounds{};
     if (UsesAlbumPreview()) EnsureSharedPickerPreviewContext(target);
     const bool clipCompactCards = !layeredCanvas && !UsesAlbumPreview() &&
-        !g_pickerResizeActive && !g_pickerSubviewEntranceActive &&
+        !g_sidebarLayoutMorph && !g_pickerResizeActive && !g_pickerSubviewEntranceActive &&
         GetClipBox(item->hDC, &paintBounds) > NULLREGION;
+    BeginFavoriteBadgeFrame(item, clipCompactCards ? &paintBounds : nullptr);
     if (!layeredCanvas) {
         const RECT canvasBounds{0, 0, canvasWidth, canvasHeight};
         if (FAILED(target->BindDC(item->hDC, &canvasBounds))) {
@@ -17251,12 +24144,19 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
                 entranceDelay = std::min<ULONGLONG>(
                     kCompactEntranceMaxDelay, row * 28 + column * 14);
             }
-            const float cardEntrance = PickerSubviewEntranceProgress(
+            float cardEntrance = PickerSubviewEntranceProgress(
                 entranceDelay, 220);
+            if (IsSidebarPicker() && g_sidebarLayoutMorph && g_mosaicMorphStarted) {
+                const float t = MosaicMorphProgress(badgeNow);
+                const auto from = g_mosaicMorphFrom.find(imageIndex);
+                if (from != g_mosaicMorphFrom.end())
+                    tile = MosaicInterpolateRect(from->second, tile, t);
+                else cardEntrance *= t;
+            }
             if (cardEntrance <= 0.001f) {
                 continue;
             }
-            const int entranceOffsetY = UsesFullscreenCanvas()
+            const int entranceOffsetY = g_sidebarLayoutMorph ? 0 : UsesFullscreenCanvas()
                 ? -(int)std::lround(
                     (1.0f - cardEntrance) *
                     std::max<LONG>(48L, tile.bottom - tile.top))
@@ -17277,6 +24177,7 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
                 RECT overlap{};
                 InflateRect(&paintedTile, 4, 4);
                 if (!IntersectRect(&overlap, &paintedTile, &paintBounds)) continue;
+                RemovePaintedFavoriteBadgeHit(imageIndex);
             }
 
             const bool detailsRow = UsesDetailsRows();
@@ -17382,7 +24283,7 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
             const bool pagePending = HasPendingPage(cachePage);
             if (bitmap) {
                 const D2D1_SIZE_F bitmapSize = bitmap->GetSize();
-                const D2D1_RECT_F source = GetCenteredImageCrop(
+                const D2D1_RECT_F source = PickerThumbnailCrop(
                     imageRect.right - imageRect.left,
                     imageRect.bottom - imageRect.top,
                     (UINT)bitmapSize.width, (UINT)bitmapSize.height);
@@ -17482,10 +24383,8 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
                 }
             }
 
-            if (bitmap && static_cast<int>(imageIndex) == g_currentImage) {
-                DrawAppliedWallpaperBadge(target, brush, imageBounds, sidebarHoneycomb);
-            }
-
+            DrawCardStatusBadges(target, brush, imageIndex, imageBounds, sidebarHoneycomb,
+                1.0f, std::nullopt, bitmap && static_cast<int>(imageIndex) == g_currentImage);
             const bool sidebarBadge = sidebarCards && bitmap;
             if (UsesFullscreenCanvas() || sidebarBadge) {
                 const auto* metadata = CachedImageMetadata(cachePage, cacheSlot);
@@ -17655,6 +24554,7 @@ bool DrawGridViewD2DContent(const DRAWITEMSTRUCT* item) {
             if (fadingPreview) target->PopLayer();
         }
     }
+    DrawCollectionEmptyState(target, g_pickerD2DBrush.get(), canvasWidth, canvasHeight);
     if (canvasOpacityLayer) {
         target->PopLayer();
     }
@@ -17814,7 +24714,39 @@ bool GridCanvasTileRect(size_t slot, RECT* tile) {
 }
 
 
+CarouselCardGeometry SidebarContour(const RECT& rect, size_t image, float radius) {
+    CarouselCardGeometry shape{};
+    const float l = static_cast<float>(rect.left), t = static_cast<float>(rect.top);
+    const float w = static_cast<float>(rect.right - rect.left);
+    const float h = static_cast<float>(rect.bottom - rect.top);
+    const bool slant = g_sidebarLayout == SidebarLayout::Slanted;
+    const bool flow = g_sidebarLayout == SidebarLayout::VerticalFlow && static_cast<int>(image) != g_selectedImage;
+    const bool above = (rect.top + rect.bottom) < g_mosaicHeight;
+    const float cut = slant ? std::min(w * 0.083f, h * 0.24f) : 0.0f;
+    const float a = g_sidebarEdge == L"left" ? 0.0f : cut, b = cut - a;
+    const float nearTop = flow && !above ? w * 0.105f : 0.0f;
+    const float nearBottom = flow && above ? w * 0.105f : 0.0f;
+    shape.points[0] = Gdiplus::PointF(l + nearTop, t + a);
+    shape.points[1] = Gdiplus::PointF(l + w - nearTop, t + b);
+    shape.points[2] = Gdiplus::PointF(l + w - nearBottom, t + h - a);
+    shape.points[3] = Gdiplus::PointF(l + nearBottom, t + h - b);
+    shape.cornerRadius = radius;
+    return shape;
+}
+
+bool SidebarCardContains(const RECT& rect, size_t image, POINT point) {
+    if (!PtInRect(&rect, point)) return false;
+    if (!SidebarMosaic()) return true;
+    const auto shape = SidebarContour(rect, image, 8.0f * GetDpiForWindow(g_pickerWindow) / 96.0f);
+    winrt::com_ptr<ID2D1PathGeometry> path;
+    if (!CreateCarouselD2DRoundedPath(shape, path)) return false;
+    BOOL inside = FALSE;
+    return SUCCEEDED(path->FillContainsPoint(D2D1::Point2F(static_cast<float>(point.x),
+        static_cast<float>(point.y)), nullptr, 0.25f, &inside)) && inside;
+}
+
 int HitTestGridCanvas(POINT pickerPoint) {
+    if (g_pickerDismissStarted || g_sidebarLayoutMorph) return -1;
     if (!UsesGridCanvas() || !g_carouselView) return -1;
     RECT canvas{};
     if (!GetWindowRect(g_carouselView, &canvas)) return -1;
@@ -17859,10 +24791,10 @@ int HitTestGridCanvas(POINT pickerPoint) {
 
     POINT canvasPoint = pickerPoint;
     MapWindowPoints(g_pickerWindow, g_carouselView, &canvasPoint, 1);
-    if (IsMosaicPicker()) {
+    if (UsesMosaicGeometry()) {
         BuildMosaicGeometry();
         const ULONGLONG now = GetTickCount64();
-        const bool moving = g_mosaicMorphStarted || g_pickerSubviewEntranceActive;
+        const bool moving = SidebarStack() || g_mosaicMorphStarted || g_pickerSubviewEntranceActive;
         for (int pass = moving ? 1 : 0; pass >= 0; --pass) {
             const auto visible=MosaicViewportCards(g_mosaicMorphStarted != 0);
             for (size_t i=visible.size();i>0;--i) {
@@ -17872,7 +24804,7 @@ int HitTestGridCanvas(POINT pickerPoint) {
                 if (!g_mosaicMorphStarted && card.rect.top >= g_mosaicScroll + g_mosaicHeight) continue;
                 float opacity = 1.0f;
                 const RECT visual = MosaicVisualRect(card, now, &opacity);
-                if (opacity > 0.05f && PtInRect(&visual, canvasPoint)) return static_cast<int>(card.image);
+                if (opacity > 0.05f && SidebarCardContains(visual, card.image, canvasPoint)) return static_cast<int>(card.image);
             }
         }
         return -1;
@@ -17931,6 +24863,7 @@ int HitTestGridCanvasAtCursor() {
 
 struct ProjectionLayout {
     RECT filmstrip, scrub, previous, next, apply, folder, search, close, title;
+    RECT favorite{}, favoriteFilter{};
     RECT terminalPreview{}, terminalMode{}, terminalList{}, terminalRotation{}, terminalMetadata{}, terminalHelp{}, terminalKeys{}, terminalGrip{}, terminalPrompt{};
     size_t first = 0;
     size_t count = 0;
@@ -17984,6 +24917,10 @@ ProjectionLayout GetProjectionLayout(int width, int height) {
     layout.close = {width - margin - px(32), margin, width - margin, headerBottom};
     layout.search = {layout.close.left - px(78), margin, layout.close.left - px(8), headerBottom};
     layout.folder = {margin, margin, margin + actionWidth, headerBottom};
+    layout.favoriteFilter = {layout.search.left - px(36), margin,
+                             layout.search.left - px(4), headerBottom};
+    layout.favorite = {layout.favoriteFilter.left - px(36), margin,
+                       layout.favoriteFilter.left - px(4), headerBottom};
     if (IsTerminalPicker()) {
         const int row = std::max(1, px(24));
         const int top = std::min(height / 3, margin + px(51));
@@ -18022,6 +24959,10 @@ ProjectionLayout GetProjectionLayout(int width, int height) {
             layout.terminalMode = {layout.close.left - px(126), margin,
                                 layout.close.left - px(8), headerBottom};
         }
+        const LONG actionRight = width - margin - px(width >= px(660) ? 166 : 40);
+        layout.favoriteFilter = {actionRight - px(32), margin, actionRight, headerBottom};
+        layout.favorite = {layout.favoriteFilter.left - px(36), margin,
+                           layout.favoriteFilter.left - px(4), headerBottom};
     }
     if (IsFilmFanPicker()) {
         layout.count = std::min(images.size(), size_t{9});
@@ -18057,7 +24998,7 @@ RECT ProjectionSearchBounds(int width) {
     };
     const int inset = std::min(px(28), width / 10);
     if (IsTerminalPicker()) {
-        const int right = width - inset - px(width >= px(660) ? 166 : 40);
+        const int right = width - inset - px((width >= px(660) ? 166 : 40) + 72);
         const int left = inset + std::min(px(112), width / 3) + px(30);
         return {left, inset, std::max(left + 1, right), inset + px(32)};
     }
@@ -18192,7 +25133,7 @@ void CloseTerminalSources() {
     // Suppress EN_CHANGE while restoring the exact previous search text.
     if (g_searchEdit) {
         SetWindowTextW(g_searchEdit, g_terminalSources.previousSearch.c_str());
-        SendMessageW(g_searchEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Search wallpapers"));
+        SendMessageW(g_searchEdit, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(CollectionSearchPrompt()));
     }
     g_searchExpanded = g_terminalSources.previousExpanded;
     g_terminalSourcesActive = false;
@@ -18514,6 +25455,7 @@ void ApplyProjectionSelection() {
                 if (GetFocus() == g_searchEdit) SetFocus(g_pickerWindow);
                 ShowWindow(g_searchEdit, SW_HIDE);
             }
+            StopPickerVideoPreview(true);
             ApplyImageIndex(g_selectedImage, monitor);
             g_filmFanApplyStarted = GetTickCount64();
             return;
@@ -18530,6 +25472,7 @@ void ApplyProjectionSelection() {
             g_projectionOpacity = 1.0f;
             g_projectionWaitingForWallpaper = true;
             g_projectionClosing = true;
+            StopPickerVideoPreview(true);
             SetPickerWheelEnabled(false);
             if (g_searchEdit && IsWindowVisible(g_searchEdit)) {
                 if (GetFocus() == g_searchEdit) SetFocus(g_pickerWindow);
@@ -18571,13 +25514,16 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
     static HWND dragCapture = nullptr;
     static POINT dragOffset{};
     static RECT pressed{};
+    static std::wstring pressedFavoritePath;
     if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
         scrubbing = false;
         if (dragCapture == hwnd) dragCapture = nullptr;
         pressed = {};
+        pressedFavoritePath.clear();
         if (message == WM_CANCELMODE && GetCapture() == hwnd) ReleaseCapture();
         return false;
     }
+    if (g_collectionXamlMenuActive) return false;
     if (IsTerminalPicker() && message == WM_MOUSELEAVE) {
         InvalidateRect(g_carouselView, nullptr, FALSE);
         return true;
@@ -18649,6 +25595,7 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
         : RECT{};
     const RECT* action = nullptr;
     for (const RECT* rect : {&layout.folder, &layout.search, &layout.close,
+                             &layout.favorite, &layout.favoriteFilter,
                              &layout.previous, &layout.next, &layout.apply, &previewAction, &layout.terminalMode, &layout.terminalKeys}) {
         if (rect == &previewAction && g_searchExpanded &&
             hit(ProjectionSearchBounds(client.right))) continue;
@@ -18657,7 +25604,7 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
             break;
         }
     }
-    if ((action == &layout.apply && layout.selected == SIZE_MAX) ||
+    if (((action == &layout.apply || action == &layout.favorite) && layout.selected == SIZE_MAX) ||
         ((action == &layout.previous || action == &layout.next) && layout.count < 2)) action = nullptr;
     if (IsTerminalPicker() && dragCapture == hwnd && GetCapture() == hwnd) {
         if (message == WM_LBUTTONUP) {
@@ -18700,6 +25647,30 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
     }
     const bool overScrub = IsFilmFanPicker() ? FilmFanDialHit(layout.scrub, cursor)
                                           : hit(layout.scrub);
+    // Filmstrip badges are clipped to the filmstrip and must not steal
+    // clicks from the projection's own buttons, search or scrubber.
+    const int favorite = !action && !overScrub && hit(layout.filmstrip) &&
+        !(g_searchExpanded && hit(ProjectionSearchBounds(client.right)))
+            ? FavoriteBadgeImageAt(cursor) : -1;
+    if (!pressedFavoritePath.empty() && GetCapture() == hwnd) {
+        if (message == WM_LBUTTONUP) {
+            const std::wstring path = std::move(pressedFavoritePath);
+            pressedFavoritePath.clear();
+            const bool activate = favorite >= 0 &&
+                g_images[static_cast<size_t>(favorite)] == path;
+            ReleaseCapture();
+            if (activate) RemoveFavoriteBadgePath(path);
+            return true;
+        }
+        if (message == WM_MOUSEMOVE) return true;
+    }
+    if (IsFavoriteBadgeDoubleClick(message)) return true;
+    if (favorite >= 0 && (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK)) {
+        pressedFavoritePath = g_images[static_cast<size_t>(favorite)];
+        SetCapture(hwnd);
+        if (GetCapture() != hwnd) pressedFavoritePath.clear();
+        return true;
+    }
     const auto fanHit = [&]() -> size_t {
         if (!IsFilmFanPicker() || layout.selected == SIZE_MAX || !hit(client) ||
             hit(layout.scrub) || overScrub ||
@@ -18754,6 +25725,7 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
             return true;
         }
         if (canvas) SetFocus(canvas);
+        if (hit(layout.favorite) && !action) return true;
         if (layout.count > 1 && overScrub) {
             scrubbing = true;
             SetCapture(hwnd);
@@ -18788,7 +25760,13 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
         ReleaseCapture();
         if (activate) {
             if (action == &layout.folder) PostMessageW(g_pickerWindow, WM_COMMAND, kChooseFolder, 0);
-            else if (action == &layout.search) SetSearchExpanded(!g_searchExpanded);
+            else if (action == &layout.search) TogglePickerSearchFromButton();
+            else if (action == &layout.favorite) ToggleFavoriteImage(g_selectedImage);
+            else if (action == &layout.favoriteFilter) {
+                POINT anchor{layout.favoriteFilter.right, layout.favoriteFilter.bottom};
+                ClientToScreen(canvas, &anchor);
+                ShowCollectionFilterMenu(anchor);
+            }
             else if (action == &layout.close) PostMessageW(g_pickerWindow, WM_CLOSE, 0, 0);
             else if (action == &layout.previous) MoveCarouselSelection(-1);
             else if (action == &layout.next) MoveCarouselSelection(1);
@@ -18807,10 +25785,267 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
 }
 
 void ClearProjectionPreview() {
+    StopPickerVideoPreview();
     // View-local animation state. The shared cache is tied to the actual
     // render target and folder generation, not the picker interface.
     g_terminalPreviewChanged = 0;
     g_terminalResolvePending = false;
+}
+
+// A single muted, video-only Source Reader runs off the UI thread. It never
+// uses the desktop compositor, assigns wallpaper state, or queues an unbounded
+// series of frames. A generation-scoped one-frame mailbox is the only handoff.
+struct PickerVideoPreviewFrame {
+    std::uint64_t epoch = 0;
+    UINT width = 0, height = 0;
+    std::vector<BYTE> pixels;
+};
+struct PickerVideoPreviewJob {
+    std::wstring path;
+    std::uint64_t epoch, generation;
+    int limit;
+    unsigned fps;
+};
+std::atomic<std::uint64_t> g_pickerVideoPreviewEpoch{0};
+std::atomic<bool> g_pickerVideoPreviewWorkerActive{false};
+std::mutex g_pickerVideoPreviewMutex;
+PickerVideoPreviewFrame g_pickerVideoPreviewMailbox;
+std::wstring g_pickerVideoPreviewPath;
+std::uint64_t g_pickerVideoPreviewFolderGeneration = 0;
+ULONGLONG g_pickerVideoPreviewDue = 0;
+bool g_pickerVideoPreviewAttempted = false;
+bool g_pickerVideoPreviewSuspended = false;
+ID2D1DCRenderTarget* g_pickerVideoPreviewTarget = nullptr;
+winrt::com_ptr<ID2D1Bitmap> g_pickerVideoPreviewBitmap;
+
+bool PickerVideoPreviewCurrent(const PickerVideoPreviewJob& job) {
+    return !g_shuttingDown.load() && job.epoch == g_pickerVideoPreviewEpoch.load() &&
+        job.generation == g_folderGeneration.load();
+}
+
+bool WaitPickerVideoPreview(const PickerVideoPreviewJob& job, ULONGLONG due) {
+    while (PickerVideoPreviewCurrent(job)) {
+        const auto now = GetTickCount64();
+        if (now >= due) return true;
+        Sleep(static_cast<DWORD>(std::min<ULONGLONG>(10, due - now)));
+    }
+    return false;
+}
+
+// Timestamp-grid limiter: unlike comparing only to the last frame, this
+// retains the requested average rate for sources such as 30 -> 24 FPS.
+struct PickerPreviewCadence {
+    LONGLONG next = -1;
+    bool Accept(LONGLONG stamp, LONGLONG interval) {
+        if (next < 0) { next = stamp + interval; return true; }
+        if (stamp + 10000 < next) return false;
+        const auto elapsed = std::max<LONGLONG>(0, stamp - next);
+        next += (elapsed / interval + 1) * interval;
+        return true;
+    }
+    void Reset() { next = -1; }
+};
+
+DWORD WINAPI PickerVideoPreviewThreadProc(void* parameter) {
+    std::unique_ptr<PickerVideoPreviewJob> job(static_cast<PickerVideoPreviewJob*>(parameter));
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    try {
+        winrt::com_ptr<IWICImagingFactory> factory;
+        if (SUCCEEDED(com) && PickerVideoPreviewCurrent(*job) &&
+            SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.put())))) {
+            auto reader = OpenPickerRgbVideoReader(job->path.c_str());
+            if (reader) Wh_Log(L"[Picker live] Preview started: %ls (%dpx, max %u FPS)",
+                job->path.c_str(), job->limit, job->fps);
+            else if (PickerVideoPreviewCurrent(*job))
+                Wh_Log(L"[Picker live] Preview unavailable, using still: %ls", job->path.c_str());
+            const LONGLONG frameInterval = 10000000LL / std::max(1u, job->fps);
+            LONGLONG firstTime = -1, lastTimestamp = -1;
+            PickerPreviewCadence cadence;
+            ULONGLONG loopClock = 0;
+            unsigned frames = 0, emptyReads = 0;
+            while (reader && PickerVideoPreviewCurrent(*job)) {
+                DWORD flags = 0;
+                LONGLONG stamp = 0;
+                winrt::com_ptr<IMFSample> sample;
+                if (FAILED(reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                    0, nullptr, &flags, &stamp, sample.put())) ||
+                    (flags & MF_SOURCE_READERF_ERROR)) break;
+                if (!PickerVideoPreviewCurrent(*job)) break;
+                if ((flags & MF_SOURCE_READERF_ENDOFSTREAM) && !sample) {
+                    if (!frames) break;
+                    // Present the last frame for at least one nominal interval
+                    // before looping. Seek on this reader only.
+                    if (!WaitPickerVideoPreview(*job, GetTickCount64() +
+                        static_cast<ULONGLONG>(1000 / std::max(1u, job->fps)))) break;
+                    PROPVARIANT seek;
+                    PropVariantInit(&seek);
+                    seek.vt = VT_I8;
+                    seek.hVal.QuadPart = 0;
+                    const HRESULT result = reader->SetCurrentPosition(GUID_NULL, seek);
+                    PropVariantClear(&seek);
+                    if (FAILED(result)) break;
+                    firstTime = lastTimestamp = -1;
+                    cadence.Reset();
+                    frames = emptyReads = 0;
+                    continue;
+                }
+                if (!sample) {
+                    if (++emptyReads > 120) break;
+                    continue;
+                }
+                emptyReads = 0;
+                ++frames;
+                // Discontinuity or invalid time: rebase timing rather than
+                // potentially sleeping for hours on a malformed stream.
+                if (firstTime < 0 || stamp < lastTimestamp ||
+                    (lastTimestamp >= 0 && stamp - lastTimestamp > 100000000LL)) {
+                    firstTime = stamp;
+                    cadence.Reset();
+                    loopClock = GetTickCount64();
+                }
+                lastTimestamp = stamp;
+                const auto relative = std::max<LONGLONG>(0, stamp - firstTime);
+                ULONGLONG due = loopClock + static_cast<ULONGLONG>(relative / 10000);
+                // Don't try to catch up with a burst following a slow decode.
+                const auto now = GetTickCount64();
+                if (now > due + 250) {
+                    loopClock += now - due;
+                    due = now;
+                }
+                if (!WaitPickerVideoPreview(*job, due)) break;
+                if (!cadence.Accept(stamp, frameInterval)) continue;
+                auto source = VideoSampleToWic(factory.get(), reader.get(), sample.get());
+                UINT w = 0, h = 0;
+                if (!source || FAILED(source->GetSize(&w, &h)) || !w || !h) break;
+                const double scale = std::min(1.0, static_cast<double>(job->limit) / std::max(w, h));
+                const UINT width = std::max(1u, static_cast<UINT>(std::lround(w * scale)));
+                const UINT height = std::max(1u, static_cast<UINT>(std::lround(h * scale)));
+                winrt::com_ptr<IWICBitmapScaler> scaler;
+                winrt::com_ptr<IWICFormatConverter> converter;
+                if (FAILED(factory->CreateBitmapScaler(scaler.put())) ||
+                    FAILED(scaler->Initialize(source.get(), width, height, WICBitmapInterpolationModeFant)) ||
+                    FAILED(factory->CreateFormatConverter(converter.put())) ||
+                    FAILED(converter->Initialize(scaler.get(), GUID_WICPixelFormat32bppPBGRA,
+                        WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeMedianCut))) break;
+                PickerVideoPreviewFrame frame;
+                frame.epoch = job->epoch;
+                frame.width = width;
+                frame.height = height;
+                frame.pixels.resize(static_cast<size_t>(width) * height * 4);
+                if (FAILED(converter->CopyPixels(nullptr, width * 4,
+                    static_cast<UINT>(frame.pixels.size()), frame.pixels.data()))) break;
+                {
+                    std::lock_guard<std::mutex> guard(g_pickerVideoPreviewMutex);
+                    if (PickerVideoPreviewCurrent(*job))
+                        g_pickerVideoPreviewMailbox = std::move(frame);
+                }
+            }
+        }
+    } catch (...) {
+        // Keep the still preview on unsupported, damaged or unreadable files.
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    Wh_Log(L"[Picker live] Preview decoder stopped: %ls", job->path.c_str());
+    g_pickerVideoPreviewWorkerActive.store(false);
+    return 0;
+}
+
+void StopPickerVideoPreview(bool retainFrame) {
+    ++g_pickerVideoPreviewEpoch;
+    if (g_carouselView) KillTimer(g_carouselView, kPickerVideoPreviewTimer);
+    {
+        std::lock_guard<std::mutex> guard(g_pickerVideoPreviewMutex);
+        g_pickerVideoPreviewMailbox = {};
+    }
+    g_pickerVideoPreviewDue = 0;
+    g_pickerVideoPreviewAttempted = false;
+    g_pickerVideoPreviewSuspended = retainFrame;
+    if (!retainFrame) {
+        g_pickerVideoPreviewPath.clear();
+        g_pickerVideoPreviewBitmap = nullptr;
+        g_pickerVideoPreviewTarget = nullptr;
+    }
+}
+
+bool PickerVideoPreviewAllowed() {
+    return g_pickerWindow && IsWindowVisible(g_pickerWindow) &&
+        (g_pickerView == PickerView::Projection || IsFilmFanPicker()) &&
+        !g_projectionClosing && !g_filmFanApplyStarted &&
+        !g_terminalSourcesActive && !g_shuttingDown.load();
+}
+
+ID2D1Bitmap* SyncPickerVideoPreview(const std::wstring* path, ID2D1DCRenderTarget* target) {
+    if (!path || !IsVideoFile(path->c_str()) ||
+        (g_pickerView != PickerView::Projection && !IsFilmFanPicker())) {
+        if (!g_pickerVideoPreviewPath.empty()) StopPickerVideoPreview();
+        return nullptr;
+    }
+    const auto generation = g_folderGeneration.load();
+    if (g_pickerVideoPreviewPath != *path || g_pickerVideoPreviewTarget != target ||
+        g_pickerVideoPreviewFolderGeneration != generation) {
+        StopPickerVideoPreview();
+        if (!PickerVideoPreviewAllowed()) return nullptr;
+        g_pickerVideoPreviewPath = *path;
+        g_pickerVideoPreviewTarget = target;
+        g_pickerVideoPreviewFolderGeneration = generation;
+        g_pickerVideoPreviewDue = GetTickCount64() + 200;
+        if (!SetTimer(g_carouselView, kPickerVideoPreviewTimer, 33, nullptr))
+            g_pickerVideoPreviewAttempted = true;
+    } else if (g_pickerVideoPreviewSuspended && PickerVideoPreviewAllowed()) {
+        g_pickerVideoPreviewSuspended = false;
+        g_pickerVideoPreviewDue = GetTickCount64() + 200;
+        if (!SetTimer(g_carouselView, kPickerVideoPreviewTimer, 33, nullptr))
+            g_pickerVideoPreviewAttempted = true;
+    }
+    return g_pickerVideoPreviewBitmap.get();
+}
+
+void TickPickerVideoPreview() {
+    if (!PickerVideoPreviewAllowed() || g_selectedImage < 0 ||
+        static_cast<size_t>(g_selectedImage) >= g_images.size() ||
+        g_images[g_selectedImage] != g_pickerVideoPreviewPath ||
+        g_pickerVideoPreviewFolderGeneration != g_folderGeneration.load()) {
+        StopPickerVideoPreview(g_projectionClosing || g_filmFanApplyStarted);
+        return;
+    }
+    if (!g_pickerVideoPreviewAttempted &&
+        GetTickCount64() >= g_pickerVideoPreviewDue &&
+        !g_pickerVideoPreviewWorkerActive.exchange(true)) {
+        const unsigned limitFps = g_liveWallpaperMaxFps.load();
+        const unsigned fps = limitFps ? std::min(24u, limitFps) : 24u;
+        auto job = std::make_unique<PickerVideoPreviewJob>(PickerVideoPreviewJob{
+            g_pickerVideoPreviewPath, g_pickerVideoPreviewEpoch.load(),
+            g_pickerVideoPreviewFolderGeneration, IsFilmFanPicker() ? 1080 : 1440, fps});
+        g_pickerVideoPreviewAttempted = true;
+        if (StartBackgroundThread(PickerVideoPreviewThreadProc, job.get())) job.release();
+        else g_pickerVideoPreviewWorkerActive.store(false);
+    }
+    PickerVideoPreviewFrame frame;
+    {
+        std::lock_guard<std::mutex> guard(g_pickerVideoPreviewMutex);
+        frame = std::move(g_pickerVideoPreviewMailbox);
+        g_pickerVideoPreviewMailbox = {};
+    }
+    if (frame.epoch == g_pickerVideoPreviewEpoch.load() && !frame.pixels.empty() &&
+        g_pickerD2DTarget && g_pickerVideoPreviewTarget == g_pickerD2DTarget.get()) {
+        if (g_pickerVideoPreviewBitmap) {
+            const auto size = g_pickerVideoPreviewBitmap->GetPixelSize();
+            if (size.width != frame.width || size.height != frame.height)
+                g_pickerVideoPreviewBitmap = nullptr;
+        }
+        const auto properties = D2D1::BitmapProperties(
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+        HRESULT result;
+        if (g_pickerVideoPreviewBitmap)
+            result = g_pickerVideoPreviewBitmap->CopyFromMemory(nullptr, frame.pixels.data(), frame.width * 4);
+        else result = g_pickerD2DTarget->CreateBitmap(D2D1::SizeU(frame.width, frame.height),
+            frame.pixels.data(), frame.width * 4, &properties, g_pickerVideoPreviewBitmap.put());
+        if (SUCCEEDED(result)) InvalidateRect(g_carouselView, nullptr, FALSE);
+        else g_pickerVideoPreviewBitmap = nullptr;
+    }
+    if (g_pickerVideoPreviewAttempted && !g_pickerVideoPreviewWorkerActive.load())
+        KillTimer(g_carouselView, kPickerVideoPreviewTimer);
 }
 
 bool DrawProjection(const DRAWITEMSTRUCT* item) {
@@ -18836,6 +26071,9 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
     };
     const auto fanPreview = [&](size_t index) -> ID2D1Bitmap* {
         if (index >= g_images.size()) return nullptr;
+        if (static_cast<int>(index) == g_selectedImage && g_pickerVideoPreviewBitmap &&
+            g_pickerVideoPreviewPath == g_images[index] &&
+            g_pickerVideoPreviewTarget == target) return g_pickerVideoPreviewBitmap.get();
         if (auto* cached = FindSharedPickerPreview(g_images[index], limit); cached && cached->bitmap)
             return cached->bitmap.get();
         return thumbnail(index);
@@ -18887,6 +26125,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
         }
         if (!preview && !IsTerminalPicker()) preview = thumbnail(index);
     }
+    if (auto* moving = SyncPickerVideoPreview(path, target)) preview = moving;
 
     const UINT dpi = GetDpiForWindow(g_carouselView);
     const UINT textDpi = dpi ? dpi : 96;
@@ -18963,12 +26202,20 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             buttonIcons->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
     }
-    const auto buttonIcon = [&](const wchar_t* glyph, const RECT& r) {
+    const auto buttonIcon = [&](const wchar_t* glyph, const RECT& r, UINT32 color = 0xf7f5fa) {
         if (!buttonIcons || IsRectEmpty(&r)) return;
-        brush->SetColor(D2D1::ColorF(0xf7f5fa));
+        brush->SetColor(D2D1::ColorF(color));
         const auto textBounds = bounds(r);
         target->DrawText(glyph, 1, buttonIcons.get(), &textBounds, brush,
                          D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    };
+    const auto drawFavorites = [&] {
+        const bool favorite = selected && IsSelectedFavorite();
+        fill(layout.favorite, D2D1::ColorF(favorite ? 0x40364f : 0x141219, 0.94f));
+        fill(layout.favoriteFilter, D2D1::ColorF(HasPickerFilter() ? 0x40364f : 0x141219, 0.94f));
+        buttonIcon(favorite ? L"\uE735" : L"\uE734", layout.favorite,
+                   favorite ? 0xfad58a : selected ? 0xf7f5fa : 0x706c76);
+        buttonIcon(L"\uE71C", layout.favoriteFilter, HasPickerFilter() ? 0xcbbaff : 0xf7f5fa);
     };
     const auto cover = [&](ID2D1Bitmap* bitmap, const RECT& r) {
         const auto size = bitmap->GetSize();
@@ -19074,7 +26321,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             label(st.saving ? L"[ Saving… ]" : L"[ Save to Windhawk ]",
                   panel.save, true, false, st.saving ? detail : accent);
         } else {
-        pane(layout.terminalList, g_searchQuery.empty() ? L"All [Name]" : L"Matches [Name]", accent);
+        pane(layout.terminalList, CollectionListHeading(), accent);
         pane(layout.terminalRotation, L"Rotation", detail);
         pane(layout.terminalPreview, L"Preview", detail);
         pane(layout.terminalMetadata, L"Metadata", detail);
@@ -19083,6 +26330,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             if (!IsRectEmpty(rect)) fill(*rect, D2D1::ColorF(surface));
         }
         label(L"Sources", layout.folder, true);
+        drawFavorites();
         label(IsTerminalFullscreen() ? L"Windowed" : L"Fullscreen", layout.terminalMode, true);
         buttonIcon(L"\uE8BB", layout.close);
         fill(ProjectionSearchBounds(width), D2D1::ColorF(0x17151e));
@@ -19106,6 +26354,8 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             const size_t slash = filename.find_last_of(L"\\/");
             std::wstring entry = active && pulse ? L"> " : L"  ";
             entry += static_cast<int>(image) == g_currentImage ? L"● " : L"  ";
+            entry += IsFavoriteImage(image) ? L"★ " : L"  ";
+            entry += IsVideoFile(filename.c_str()) ? L"▶ " : L"  ";
             entry += filename.substr(slash == std::wstring::npos ? 0 : slash + 1);
             label(entry, {row.left, row.top, row.right - 4, row.bottom},
                   false, false, active ? accent : 0xe9e9f1);
@@ -19237,9 +26487,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             fill(layout.apply, D2D1::ColorF(0x343448));
             label(L"Apply", layout.apply, true, false, accent);
         } else {
-            label(g_imageScanInProgress ? L"Loading wallpapers…" :
-                  g_searchQuery.empty() ? L"Choose a wallpaper folder" : L"No matches",
-                  layout.terminalPreview, true);
+            label(ProjectionEmptyMessage(), layout.terminalPreview, true);
         }
         }
     } else {
@@ -19370,13 +26618,15 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             fill(*r, D2D1::ColorF(0x141219, 0.84f));
         }
         label(L"Choose folder", layout.folder, true);
+        drawFavorites();
         label(g_searchExpanded ? L"Close search" : L"Search", layout.search, true);
         if (g_searchExpanded) fill(ProjectionSearchBounds(width), D2D1::ColorF(0x17151e));
         buttonIcon(L"\uE8BB", layout.close);
         if (selected) {
             const size_t slash = path->find_last_of(L"\\/");
-            label(std::wstring_view(*path).substr(slash == std::wstring::npos ? 0 : slash + 1),
-                  layout.title, false, true);
+            std::wstring title = path->substr(slash == std::wstring::npos ? 0 : slash + 1);
+            if (IsFilmFanPicker() && IsVideoFile(path->c_str())) title.insert(0, L"▶ ");
+            label(title, layout.title, false, true);
             fill(layout.apply, D2D1::ColorF(0x29232e, 0.95f));
             RECT applyLabel = layout.apply;
             RECT applyIcon = layout.apply;
@@ -19387,9 +26637,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             label(L"Apply", applyLabel, true);
             buttonIcon(L"\uE966", applyIcon);
         } else {
-            label(g_imageScanInProgress ? L"Loading wallpapers…" :
-                  g_searchQuery.empty() ? L"Choose a folder with wallpapers" : L"No matching wallpapers",
-                  layout.title, false, true);
+            label(ProjectionEmptyMessage(), layout.title, false, true);
         }
 
         if (count && IsFilmFanPicker()) {
@@ -19431,6 +26679,7 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
                 const RECT frame = layout.Frame(static_cast<double>(index) - first);
                 fill(frame, D2D1::ColorF(0x29232e));
                 if (auto* bitmap = thumbnail(g_visibleImageIndices[index])) cover(bitmap, frame);
+                DrawCardStatusBadges(target, brush, g_visibleImageIndices[index], bounds(frame), false);
             }
             if (selected) {
                 RECT outline = layout.Frame(focus - first);
@@ -19478,11 +26727,16 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
     auto* brush = g_pickerD2DBrush.get();
     const UINT dpi = g_pickerWindow ? GetDpiForWindow(g_pickerWindow) : 96;
     const float radius = std::max(2.0f, 8.0f * dpi / 96.0f);
+    const bool sidebar = SidebarMosaic();
+    if (sidebar) {
+        const RECT viewport{0, 0, width, height};
+        if (FAILED(target->BindDC(item->hDC, &viewport))) return false;
+    }
     target->BeginDraw();
     target->SetTransform(D2D1::Matrix3x2F::Identity());
     target->Clear(D2D1::ColorF(GetRValue(g_background)/255.0f,
         GetGValue(g_background)/255.0f, GetBValue(g_background)/255.0f,
-        UsesTransparentFullscreenGallery() || g_pickerBackdropConfigured ? 0.0f : 1.0f));
+        !sidebar && (UsesTransparentFullscreenGallery() || g_pickerBackdropConfigured) ? 0.0f : 1.0f));
     const bool fade = g_pickerCanvasOpacity < 0.999f;
     if (fade) {
         const auto lp = D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr,
@@ -19491,7 +26745,7 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
     }
     const ULONGLONG now = GetTickCount64();
     const bool morphing = g_mosaicMorphStarted != 0;
-    const bool moving = morphing || g_pickerSubviewEntranceActive;
+    const bool moving = SidebarStack() || morphing || g_pickerSubviewEntranceActive;
     const auto visible = MosaicViewportCards(morphing);
     for (int pass = 0; pass < (moving ? 2 : 1); ++pass)
     for (const auto& card : visible) {
@@ -19504,19 +26758,29 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
         const auto bounds = D2D1::RectF(static_cast<float>(rect.left), static_cast<float>(rect.top),
             static_cast<float>(rect.right), static_cast<float>(rect.bottom));
         const auto rounded = D2D1::RoundedRect(bounds, radius, radius);
-        winrt::com_ptr<ID2D1RoundedRectangleGeometry> clip;
-        if (FAILED(g_pickerD2DFactory->CreateRoundedRectangleGeometry(rounded, clip.put()))) continue;
+        winrt::com_ptr<ID2D1Geometry> clip;
+        CarouselCardGeometry contour{};
+        if (sidebar) {
+            contour = SidebarContour(rect, card.image, radius);
+            winrt::com_ptr<ID2D1PathGeometry> path;
+            if (!CreateCarouselD2DRoundedPath(contour, path)) continue;
+            clip = path.as<ID2D1Geometry>();
+        } else {
+            winrt::com_ptr<ID2D1RoundedRectangleGeometry> box;
+            if (FAILED(g_pickerD2DFactory->CreateRoundedRectangleGeometry(rounded, box.put()))) continue;
+            clip = box.as<ID2D1Geometry>();
+        }
         const bool cardFade = opacity < 0.999f;
         if (cardFade) {
             const auto layer = D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr,
                 D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), opacity);
             target->PushLayer(&layer, g_pickerD2DEntranceLayer.get());
         }
-        DrawFullscreenGridCardShadow(target, brush, clip.get(), width, height, 1.0f);
+        if (!sidebar) DrawFullscreenGridCardShadow(target, brush, clip.get(), width, height, 1.0f);
         brush->SetColor(QuickEditD2DColor(g_surface));
-        target->FillRoundedRectangle(rounded, brush);
+        target->FillGeometry(clip.get(), brush);
         const size_t page = card.position / kThumbnailPageSize, slot = card.position % kThumbnailPageSize;
-        auto* bitmap = g_mosaicThumbnailMode ? CachedPickerD2DBitmap(page, slot) : nullptr;
+        auto* bitmap = CachedPickerD2DBitmap(page, slot);
         if (bitmap) {
             const auto size = bitmap->GetSize();
             const float scale = std::min((bounds.right - bounds.left) / size.width,
@@ -19526,10 +26790,33 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
             const auto dest = D2D1::RectF(x, y, x + w, y + h);
             const auto lp = D2D1::LayerParameters(D2D1::InfiniteRect(), clip.get());
             target->PushLayer(&lp, g_pickerD2DLayer.get());
-            if (g_mosaicLayout == MosaicLayout::Bento || morphing) {
+            if (sidebar || g_mosaicLayout == MosaicLayout::Bento || morphing) {
                 const auto crop = GetCenteredImageCrop(bounds.right - bounds.left, bounds.bottom - bounds.top,
                     static_cast<UINT>(size.width), static_cast<UINT>(size.height));
-                target->DrawBitmap(bitmap, bounds, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, crop);
+                if (sidebar && g_sidebarLayout == SidebarLayout::VerticalFlow &&
+                    static_cast<int>(card.image) != g_selectedImage) {
+                    // Horizontal slices approximate a card tilted around its X axis.
+                    // Share destination boundaries to avoid seams at fractional DPI.
+                    const int rows = std::clamp<int>((rect.bottom - rect.top) / 4, 1, 36);
+                    const bool upper = contour.points[0].X > bounds.left;
+                    const float tilt = upper ? 0.21f : -0.21f;
+                    const auto depth = [tilt](float v) { return v / (1.0f - tilt * (1.0f - v)); };
+                    const auto source = GetCenteredImageCrop(rect.right - rect.left,
+                        (rect.right - rect.left) * 9 / 16, static_cast<UINT>(size.width), static_cast<UINT>(size.height));
+                    for (int band = 0; band < rows; ++band) {
+                        const int y0 = (rect.bottom - rect.top) * band / rows;
+                        const int y1 = (rect.bottom - rect.top) * (band + 1) / rows;
+                        const float u = y0 / (bounds.bottom - bounds.top);
+                        const float v = y1 / (bounds.bottom - bounds.top);
+                        const float dx = (bounds.right - bounds.left) * 0.105f * (upper ? 1.0f - v : u);
+                        const auto destBand = D2D1::RectF(bounds.left + dx, bounds.top + y0,
+                            bounds.right - dx, bounds.top + y1);
+                        const auto sourceBand = D2D1::RectF(source.left,
+                            source.top + (source.bottom - source.top) * depth(u), source.right,
+                            source.top + (source.bottom - source.top) * depth(v));
+                        target->DrawBitmap(bitmap, destBand, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, sourceBand);
+                    }
+                } else target->DrawBitmap(bitmap, bounds, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, crop);
             } else {
                 target->DrawBitmap(bitmap, dest, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             }
@@ -19545,17 +26832,26 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
         if (selected || hovered) {
             brush->SetColor(D2D1::ColorF(GetRValue(g_accent)/255.0f, GetGValue(g_accent)/255.0f,
                 GetBValue(g_accent)/255.0f, selected ? 1.0f : 0.65f));
-            target->DrawRoundedRectangle(rounded, brush, std::max(1.0f, 2.0f*dpi/96.0f));
+            target->DrawGeometry(clip.get(), brush, std::max(1.0f, 2.0f*dpi/96.0f));
         }
-        if (bitmap && static_cast<int>(card.image) == g_currentImage)
-            DrawAppliedWallpaperBadge(target, brush, bounds, false);
+        auto badgeBounds = bounds;
+        if (sidebar) {
+            badgeBounds.left = std::max(contour.points[0].X, contour.points[3].X);
+            badgeBounds.right = std::min(contour.points[1].X, contour.points[2].X);
+            badgeBounds.top = std::max(contour.points[0].Y, contour.points[1].Y);
+            badgeBounds.bottom = std::min(contour.points[2].Y, contour.points[3].Y);
+        }
+        DrawCardStatusBadges(target, brush, card.image, badgeBounds, false,
+            1.0f, std::nullopt, bitmap && static_cast<int>(card.image) == g_currentImage);
         const auto* metadata = CachedImageMetadata(page, slot);
         const float expansion = AnimatedCardBadgeExpansion(card.image, selected || hovered);
-        if (bitmap && (selected || hovered || expansion > 0.001f)) {
+        if (bitmap && (selected || hovered || expansion > 0.001f) &&
+            (!SidebarStack() || selected) && (!sidebar || badgeBounds.bottom - badgeBounds.top >= 60.0f * dpi / 96.0f)) {
+            if (sidebar) rect.bottom = static_cast<LONG>(badgeBounds.bottom);
             DrawCarouselInfoBoxD2D(target, brush, rect, g_images[card.image].c_str(),
                 metadata, expansion);
         }
-        if (bitmap && metadata && metadata->width && metadata->height &&
+        if (!sidebar && bitmap && metadata && metadata->width && metadata->height &&
             bounds.right - bounds.left > 65.0f * dpi / 96.0f &&
             bounds.bottom - bounds.top > 40.0f * dpi / 96.0f &&
             EnsurePickerInfoFormats(dpi ? dpi : 96)) {
@@ -19587,11 +26883,13 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
         }
         if (cardFade) target->PopLayer();
     }
+    DrawCollectionEmptyState(target, brush, width, height);
     if (fade) target->PopLayer();
     if (FAILED(target->EndDraw())) {
         ResetPickerD2DResources();
         return false;
     }
+    if (sidebar) return true;
     RECT screen{};
     if (!GetWindowRect(g_carouselView, &screen)) return false;
     return PublishPickerCanvasSurface({screen.left, screen.top}, {width, height}) != FALSE;
@@ -19606,7 +26904,8 @@ bool DrawCarouselViewContent(const DRAWITEMSTRUCT* item) {
             if (IsFullscreenHoneycomb()) return DrawHoneycombViewD2DContent(item);
             return DrawGridViewD2DContent(item);
         case PickerRenderer::Panel:
-        case PickerRenderer::Sidebar: return DrawGridViewD2DContent(item);
+        case PickerRenderer::Sidebar:
+            return SidebarMosaic() ? DrawMosaicView(item) : DrawGridViewD2DContent(item);
     }
     return false;
 }
@@ -19619,7 +26918,14 @@ bool DrawCarouselView(const DRAWITEMSTRUCT* item) {
     // Grid, Honeycomb, and Carousel all use the shared Direct2D renderer.
     // The tile HWNDs remain hidden geometry/focus anchors; they no longer own
     // a second GDI/GDI+ card-rendering path.
+    const auto renderer = ActivePickerRenderer();
+    if (SidebarMosaic() || renderer == PickerRenderer::Mosaic || renderer == PickerRenderer::Projection ||
+        renderer == PickerRenderer::Carousel || IsFullscreenHoneycomb()) {
+        BeginFavoriteBadgeFrame(item);
+    }
     if (!DrawCarouselViewContent(item)) {
+        g_favoriteBadgeHits.clear();
+        g_statusBadgeHits.clear();
         static bool loggedD2DFailure = false;
         if (!loggedD2DFailure) {
             Wh_Log(L"Shared Direct2D gallery renderer failed; frame skipped");
@@ -19631,7 +26937,8 @@ bool DrawCarouselView(const DRAWITEMSTRUCT* item) {
 }
 
 int HitTestCarousel(POINT point) {
-    if (UsesProjectionCanvas()) return -1;
+    if (UsesProjectionCanvas() || g_pickerDismissStarted) return -1;
+    if (g_pickerView == PickerView::Strip && g_pickerSubviewEntranceActive) return -1;
     const size_t count = g_visibleImageIndices.size();
     if (!count || !g_carouselView) {
         return -1;
@@ -19649,13 +26956,21 @@ int HitTestCarousel(POINT point) {
     }
     int hit = -1;
     double nearest = std::numeric_limits<double>::max();
-    VisitCarouselSlots(g_carouselVisualPosition, CarouselDeltaLimit(g_carouselStyle),
+    const bool morph = g_pickerView == PickerView::Strip && g_carouselStyleMorphActive;
+    const RECT fromArea = morph && g_carouselMorphCanvasRectsValid ? g_carouselMorphCanvasFromRect : area;
+    const RECT toArea = morph && g_carouselMorphCanvasRectsValid ? g_carouselMorphCanvasTargetRect : area;
+    const double limit = morph ? std::max(CarouselDeltaLimit(g_carouselStyle),
+        CarouselDeltaLimit(g_carouselStyleMorphFrom)) : CarouselDeltaLimit(g_carouselStyle);
+    VisitCarouselSlots(g_carouselVisualPosition, limit,
         [&](double delta, size_t image) {
         const int row = static_cast<int>(
             std::llround(g_carouselVisualPosition + delta) & 1);
-        const auto geometry = GetCarouselCardGeometry(area, delta,
+        auto geometry = GetCarouselCardGeometry(toArea, delta,
                                                        g_carouselStyle, row, IsTwoRowStrip(g_carouselStyle)
                                                            ? HoneycombFocusAmount(image) : 0.0f);
+        if (morph) geometry = InterpolateCarouselGeometry(
+            GetCarouselCardGeometry(fromArea, delta, g_carouselStyleMorphFrom, row),
+            geometry, CarouselStyleMorphProgress());
         if (!HasUsefulCarouselVisibility(area, geometry, g_carouselStyle)) {
             return;
         }
@@ -19681,10 +26996,6 @@ int HitTestCarousel(POINT point) {
         }
     });
     return hit;
-}
-
-int HitTestHoneycombGrid(POINT point) {
-    return UsesHoneycombCanvas() ? HitTestGridCanvas(point) : -1;
 }
 
 void SelectCarouselImage(int image) {
@@ -19863,6 +27174,8 @@ bool UsesSolidResizeBackdrop() {
 LRESULT CALLBACK PickerBackdropProc(HWND hwnd, UINT message, WPARAM wParam,
                                     LPARAM lParam) {
     if (hwnd == g_pickerInputShield) {
+        if (message == WM_CONTEXTMENU && g_pickerWindow)
+            return SendMessageW(g_pickerWindow, message, wParam, lParam);
         if (UsesProjectionCanvas() && g_carouselView &&
             HandleProjectionPointer(hwnd, message, lParam)) return 0;
         if (HandleGalleryPointer(hwnd, message, lParam)) return 0;
@@ -19935,6 +27248,7 @@ void ResetProjectionFade() {
 }
 
 bool StartProjectionFade(bool closing) {
+    if (closing) StopPickerVideoPreview(true);
     if (!g_pickerWindow || !SetTimer(g_pickerWindow, kProjectionFadeTimer, 16, nullptr)) {
         ResetProjectionFade();
         return false;
@@ -19945,7 +27259,462 @@ bool StartProjectionFade(bool closing) {
     return true;
 }
 
+// Picker tooltips are a single, non-activating owned surface. Only a
+// real hover target arms the timer; no timer runs with the picker closed.
+constexpr UINT_PTR kPickerTooltipTimer = 0xB76A;
+constexpr ULONGLONG kPickerTooltipDelay = 500;
+constexpr PCWSTR kPickerTooltipClass = L"SimpleWallpaperSwitcherPickerTooltip";
+
+struct PickerTooltipText {
+    std::wstring label, shortcut;
+    PickerTooltipText() = default;
+    PickerTooltipText(PCWSTR label, PCWSTR shortcut = L"")
+        : label(label), shortcut(shortcut) {}
+    PickerTooltipText(std::wstring label, std::wstring shortcut = {})
+        : label(std::move(label)), shortcut(std::move(shortcut)) {}
+    bool operator==(const PickerTooltipText& other) const {
+        return label == other.label && shortcut == other.shortcut;
+    }
+    bool empty() const { return label.empty(); }
+};
+struct PickerTooltipTarget {
+    HWND window = nullptr;
+    size_t id = 0;
+    int favoriteImage = -1;
+    PickerTooltipText text;
+    RECT anchor{}; // actual hit rectangle, in screen coordinates
+    bool operator==(const PickerTooltipTarget& other) const {
+        return window == other.window && id == other.id &&
+            favoriteImage == other.favoriteImage && text == other.text;
+    }
+};
+
+PickerTooltipTarget MakePickerTooltipTarget(HWND hwnd, size_t id, int favoriteImage,
+        PickerTooltipText text, RECT local) {
+    if (text.empty() || local.right <= local.left || local.bottom <= local.top) return {};
+    MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&local), 2);
+    return {hwnd, id, favoriteImage, std::move(text), local};
+}
+
+RECT PickerBadgeTooltipRect(D2D1_POINT_2F center, float radius) {
+    return {static_cast<LONG>(std::floor(center.x - radius)),
+            static_cast<LONG>(std::floor(center.y - radius)),
+            static_cast<LONG>(std::ceil(center.x + radius)),
+            static_cast<LONG>(std::ceil(center.y + radius))};
+}
+HWND g_pickerTooltip = nullptr;
+PickerTooltipTarget g_pickerTooltipTarget;
+ULONGLONG g_pickerTooltipSince = 0;
+
+PickerTooltipText PickerTooltipWithShortcut(PCWSTR text, const HotkeyBinding& binding) {
+    std::wstring chord;
+    const auto keys = PickerShortcutKeys(binding);
+    for (size_t i = 0; i < keys.size(); ++i) {
+        if (i) chord += L"+";
+        chord += keys[i];
+    }
+    return {std::wstring(text), std::move(chord)};
+}
+
+PickerTooltipText PickerSearchTooltip() {
+    return (g_searchExpanded || !g_searchQuery.empty() || !g_pendingSearchQuery.empty() ||
+        (g_searchEdit && GetWindowTextLengthW(g_searchEdit) > 0))
+        ? PickerTooltipText{L"Close search", L"Esc"} : PickerTooltipText{L"Search wallpapers", L"Ctrl+S"};
+}
+
+PickerTooltipText PickerTooltipForCommand(UINT command) {
+    if (command == kPickerToggleFavorite) {
+        if (g_selectedImage < 0 || static_cast<size_t>(g_selectedImage) >= g_images.size())
+            return {};
+        return PickerTooltipWithShortcut(IsSelectedFavorite() ?
+            L"Remove from favorites" : L"Add to favorites", g_toggleFavoriteHotkey);
+    }
+    if (command == kPickerFavoritesOnly) {
+        std::wstring label;
+        auto append = [&](const std::wstring& value) {
+            if (!label.empty()) label += L" · ";
+            label += value;
+        };
+        if (g_favoritesOnly) append(L"Favorites");
+        if (g_recentlyAddedOnly) append(L"Recently added");
+        if (g_colorFilter >= 0 && static_cast<size_t>(g_colorFilter) < std::size(kColorSwatches))
+            append(kColorSwatches[g_colorFilter].label);
+        if (g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly) append(L"Static only");
+        if (g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly) append(L"Live only");
+        if (!label.empty()) label = L"Filters: " + label;
+        switch (g_collectionSort) {
+            case CollectionSort::NameAscending: append(L"Name A–Z"); break;
+            case CollectionSort::NameDescending: append(L"Name Z–A"); break;
+            case CollectionSort::DateNewest: append(L"Newest first"); break;
+            case CollectionSort::DateOldest: append(L"Oldest first"); break;
+            default: break;
+        }
+        return label.empty() ? PickerTooltipText{L"Filter and sort wallpapers"} :
+            PickerTooltipText{std::move(label)};
+    }
+    if (command == kPanelShortcuts)
+        return PickerTooltipWithShortcut(L"Keyboard shortcuts", g_pickerHelpHotkey);
+    if (command == kChooseFolder)
+        return PickerTooltipWithShortcut(L"Choose wallpaper folder", g_chooseFolderHotkey);
+    if (command >= kTrayPanelSizeFirst && command < kTrayPanelSizeFirst + std::size(kTrayPanelSizes))
+        return std::wstring(L"Picker size: ") + kTrayPanelSizes[command - kTrayPanelSizeFirst];
+    if (command >= kTrayMosaicSizeFirst && command < kTrayMosaicSizeFirst + std::size(kTrayPanelSizes))
+        return std::wstring(L"Card size: ") + kTrayPanelSizes[command - kTrayMosaicSizeFirst];
+    if (command >= kTrayGalleryDensityFirst && command < kTrayGalleryDensityFirst + std::size(kGalleryDensities))
+        return std::wstring(L"Thumbnail density: ") + GalleryDensityDisplayLabel(command - kTrayGalleryDensityFirst);
+    for (const auto& layout : kPickerLayouts)
+        if (layout.command == command) return std::wstring(L"Layout: ") + layout.label;
+    return {};
+}
+
+bool PickerTooltipAllowed() {
+    return g_pickerWindow && IsWindowVisible(g_pickerWindow) &&
+        !g_quickEditActive && !g_terminalSourcesActive && !g_projectionClosing &&
+        !g_breadcrumbMenuDismissActive && !g_collectionXamlMenuActive && !g_trayXamlFlyout &&
+        !g_panelShortcutsWindow && !g_pickerResizeActive && !g_pickerSwitchStarted &&
+        !GetCapture() && !(GetAsyncKeyState(VK_LBUTTON) & 0x8000) &&
+        !(GetAsyncKeyState(VK_RBUTTON) & 0x8000);
+}
+
+PickerTooltipTarget PickerTooltipAt(POINT screen) {
+    if (!PickerTooltipAllowed()) return {};
+    HWND hitWindow = WindowFromPoint(screen);
+    if (hitWindow == g_pickerWindow || hitWindow == g_pickerInputShield) {
+        POINT local = screen;
+        ScreenToClient(g_pickerWindow, &local);
+        const HWND child = ChildWindowFromPointEx(g_pickerWindow, local,
+            CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT);
+        if (child && child != g_pickerWindow) hitWindow = child;
+    }
+    if (!hitWindow || hitWindow == g_searchEdit ||
+        (hitWindow != g_pickerInputShield && hitWindow != g_pickerWindow &&
+         !IsChild(g_pickerWindow, hitWindow))) return {};
+    // Resolve only actual visible controls, and prefer their hit regions to
+    // the gallery behind a floating panel. Do not copy button geometry.
+    const HWND footer = hitWindow == g_pageLabel || hitWindow == g_sidebarLayoutLabel
+        ? hitWindow : nullptr;
+    if (footer) {
+        POINT p = screen;
+        ScreenToClient(footer, &p);
+        RECT bounds{};
+        GetClientRect(footer, &bounds);
+        for (const auto& button : PickerFooterButtons(bounds,
+                IsSidebarPicker() && footer == g_pageLabel && !UsesDetachedSidebarHoneycomb())) {
+            if (button.command && PtInRect(&button.bounds, p))
+                return MakePickerTooltipTarget(footer, button.command, -1,
+                    PickerTooltipForCommand(button.command), button.bounds);
+        }
+        return {};
+    }
+    if (hitWindow == g_folderLabel) {
+        POINT p = screen;
+        ScreenToClient(g_folderLabel, &p);
+        RECT bounds{};
+        GetClientRect(g_folderLabel, &bounds);
+        const auto make = [&](size_t id, PickerTooltipText text, RECT rect) {
+            return MakePickerTooltipTarget(g_folderLabel, id, -1, std::move(text), rect);
+        };
+        if (const UINT command = FavoriteHeaderButtonAt(g_folderLabel, p)) {
+            const auto buttons = FavoriteHeaderRects(bounds);
+            return make(command, PickerTooltipForCommand(command),
+                buttons[command == kPickerToggleFavorite ? 0 : 1]);
+        }
+        if (BreadcrumbSearchIconAt(g_folderLabel, p))
+            return make(1, PickerSearchTooltip(), BreadcrumbSearchIconRect(bounds));
+        if (UsesMiniSearchHeader() && p.x >= 0 && p.x < MiniFolderPillWidth()) {
+            if (p.x < kMiniFolderIconWidth)
+                return make(kChooseFolder, PickerTooltipForCommand(kChooseFolder),
+                    {bounds.left, bounds.top, bounds.left + kMiniFolderIconWidth, bounds.bottom});
+            if (g_miniFolderHasChildren)
+                return make(2, L"Browse wallpaper folders",
+                    {bounds.left + kMiniFolderIconWidth, bounds.top, bounds.left + MiniFolderPillWidth(), bounds.bottom});
+        }
+        if (!g_searchExpanded && PtInRect(&g_pickerFolderIconRect, p))
+            return make(kChooseFolder, PickerTooltipForCommand(kChooseFolder), g_pickerFolderIconRect);
+        if (!g_searchExpanded && PtInRect(&g_panelBreadcrumbOverflowRect, p))
+            return make(3, L"Show parent folders", g_panelBreadcrumbOverflowRect);
+        for (const auto& target : g_breadcrumbHitTargets) {
+            if (target.segmentIndex >= g_breadcrumbSegments.size()) continue;
+            const auto& segment = g_breadcrumbSegments[target.segmentIndex];
+            const bool sourcesRoot = target.segmentIndex == 0 && segment.isFolder &&
+                segment.folderPath.empty() && WallpaperRootOptions().size() > 1;
+            if (target.hasMenu && PtInRect(&target.menuRect, p))
+                return make(100 + target.segmentIndex, sourcesRoot
+                    ? std::wstring(L"Browse wallpaper sources")
+                    : L"Browse folders in " + segment.label, target.menuRect);
+            if (segment.isFolder && PtInRect(&target.labelRect, p)) {
+                if (target.segmentIndex == 0) {
+                    if (sourcesRoot)
+                        return make(200, L"Browse wallpaper sources", target.labelRect);
+                    return make(200, PickerTooltipForCommand(kChooseFolder), target.labelRect);
+                }
+                return make(200 + target.segmentIndex,
+                    L"Go to start of " + segment.label, target.labelRect);
+            }
+        }
+        return {};
+    }
+    if (!g_carouselView || !IsWindowVisible(g_carouselView) ||
+        (hitWindow != g_carouselView && hitWindow != g_pickerInputShield &&
+         hitWindow != g_pickerWindow)) return {};
+    POINT canvas = screen;
+    ScreenToClient(g_carouselView, &canvas);
+    RECT client{};
+    GetClientRect(g_carouselView, &client);
+    if (!PtInRect(&client, canvas)) return {};
+    // The Projection/Terminal family uses painted controls, rather than
+    // child HWNDs. Reuse its exact layout and action ordering.
+    int ownerImage = -1;
+    if (UsesProjectionCanvas()) {
+        const auto layout = GetProjectionLayout(client.right, client.bottom);
+        const RECT searchBounds = ProjectionSearchBounds(client.right);
+        if ((g_searchExpanded || IsTerminalPicker()) && PtInRect(&searchBounds, canvas))
+            return {};
+        auto at = [&](const RECT& r) { return PtInRect(&r, canvas) != FALSE; };
+        const auto make = [&](size_t id, PickerTooltipText text, RECT rect) {
+            return MakePickerTooltipTarget(g_carouselView, id, -1, std::move(text), rect);
+        };
+        if (at(layout.folder)) return make(kChooseFolder, PickerTooltipForCommand(kChooseFolder), layout.folder);
+        if (at(layout.search) && !IsTerminalPicker()) return make(1, PickerSearchTooltip(), layout.search);
+        if (at(layout.close)) return make(2, {L"Close picker", L"Esc"}, layout.close);
+        if (at(layout.favorite)) return make(kPickerToggleFavorite, PickerTooltipForCommand(kPickerToggleFavorite), layout.favorite);
+        if (at(layout.favoriteFilter)) return make(kPickerFavoritesOnly, PickerTooltipForCommand(kPickerFavoritesOnly), layout.favoriteFilter);
+        if (layout.count > 1 && at(layout.previous)) return make(4, L"Previous wallpaper", layout.previous);
+        if (layout.count > 1 && at(layout.next)) return make(5, L"Next wallpaper", layout.next);
+        if (layout.selected != SIZE_MAX && at(layout.apply)) return make(6, {L"Apply wallpaper", L"Enter"}, layout.apply);
+        if (IsTerminalPicker() && at(layout.terminalMode)) return make(7,
+            IsTerminalFullscreen() ? L"Switch to windowed mode" : L"Switch to fullscreen", layout.terminalMode);
+        if (IsTerminalPicker() && at(layout.terminalKeys)) return make(kPanelShortcuts, PickerTooltipForCommand(kPanelShortcuts), layout.terminalKeys);
+        if (!at(layout.filmstrip)) return {};
+    } else {
+        POINT picker = screen;
+        ScreenToClient(g_pickerWindow, &picker);
+        ownerImage = UsesCarouselCanvas() ? HitTestCarousel(picker) : HitTestGridCanvas(picker);
+        if (ownerImage < 0) return {};
+    }
+    if (!FavoriteBadgeFrameMatches(client.right, client.bottom) ||
+        (g_pickerDismissStarted || g_pickerCanvasOpacity < 0.05f)) return {};
+    const int favorite = FavoriteBadgeImageAt(canvas, ownerImage);
+    if (favorite >= 0) {
+        for (auto it = g_favoriteBadgeHits.rbegin(); it != g_favoriteBadgeHits.rend(); ++it) {
+            if (it->image != static_cast<size_t>(favorite)) continue;
+            const float dx = canvas.x - it->center.x, dy = canvas.y - it->center.y;
+            if (dx * dx + dy * dy <= it->radius * it->radius)
+                return MakePickerTooltipTarget(g_carouselView, it->image, favorite,
+                    L"Remove from favorites", PickerBadgeTooltipRect(it->center, it->radius));
+        }
+    }
+    // The other circles are status only. They never add click targets.
+    for (auto it = g_statusBadgeHits.rbegin(); it != g_statusBadgeHits.rend(); ++it) {
+        if (it->kind == StatusBadgeKind::Favorite || it->image >= g_images.size() ||
+            (ownerImage >= 0 && it->image != static_cast<size_t>(ownerImage))) continue;
+        const float dx = canvas.x - it->center.x, dy = canvas.y - it->center.y;
+        if (dx * dx + dy * dy > it->radius * it->radius) continue;
+        if (it->kind == StatusBadgeKind::Applied && static_cast<int>(it->image) == g_currentImage)
+            return MakePickerTooltipTarget(g_carouselView, it->image, -1, L"Currently applied",
+                PickerBadgeTooltipRect(it->center, it->radius));
+        if (it->kind == StatusBadgeKind::Video && IsVideoFile(g_images[it->image].c_str()))
+            return MakePickerTooltipTarget(g_carouselView, it->image, -1, L"Live wallpaper",
+                PickerBadgeTooltipRect(it->center, it->radius));
+    }
+    return {};
+}
+
+void SetFavoriteBadgeHover(int image) {
+    if (g_hoveredFavoriteBadge == image) return;
+    g_hoveredFavoriteBadge = image;
+    if (g_carouselView && IsWindowVisible(g_carouselView)) InvalidateRect(g_carouselView, nullptr, FALSE);
+}
+
+void DismissPickerTooltip() {
+    if (g_pickerWindow) KillTimer(g_pickerWindow, kPickerTooltipTimer);
+    if (g_pickerTooltip && IsWindowVisible(g_pickerTooltip)) ShowWindow(g_pickerTooltip, SW_HIDE);
+    g_pickerTooltipTarget = {};
+    g_pickerTooltipSince = 0;
+    SetFavoriteBadgeHover(-1);
+}
+
+// Position once on show, relative to the control, not the mouse location.
+RECT PlacePickerTooltip(const RECT& anchor, const RECT& work, LONG width, LONG height, LONG gap) {
+    const LONG above = anchor.top - height - gap;
+    const LONG below = anchor.bottom + gap;
+    const LONG centered = anchor.left + (anchor.right - anchor.left - width) / 2;
+    const LONG x = std::clamp(centered, work.left, std::max(work.left, work.right - width));
+    LONG y = above;
+    if (above < work.top) {
+        y = below + height <= work.bottom ? below : above;
+        // If neither side has room, use the larger one before clamping.
+        if (below + height > work.bottom && work.bottom - anchor.bottom > anchor.top - work.top)
+            y = below;
+    }
+    y = std::clamp(y, work.top, std::max(work.top, work.bottom - height));
+    return {x, y, x + width, y + height};
+}
+
+LONG g_pickerTooltipKeyWidth = 0;
+
+LRESULT CALLBACK PickerTooltipProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_NCHITTEST: return HTTRANSPARENT;
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT paint{};
+        const HDC dc = BeginPaint(hwnd, &paint);
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        const UINT dpi = GetDpiForWindow(hwnd);
+        const float scale = (dpi ? dpi : 96) / 96.0f;
+        const auto px = [dpi](int value) { return MulDiv(value, dpi ? dpi : 96, 96); };
+        const COLORREF background = g_background;
+        const COLORREF foreground = ContrastAwarePickerColor(g_text, background, 100, 100, 0, 4.5);
+        const COLORREF border = MixThemeColors(background, g_text, 23);
+        SetDCBrushColor(dc, background);
+        FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        DrawPickerD2DRoundedSurface(dc, client, 9.0f * scale, background, 255,
+            border, 255, std::max(1.0f, scale));
+        RECT textRect = client;
+        InflateRect(&textRect, -px(9), 0);
+        std::vector<PickerD2DTextCommand> commands;
+        if (!g_pickerTooltipTarget.text.shortcut.empty() && g_pickerTooltipKeyWidth > 0) {
+            const LONG height = std::min<LONG>(px(22), client.bottom - client.top - px(8));
+            // Keep the entire keycap visible, with the label elided if space
+            // becomes constrained by the monitor's work area.
+            const LONG width = std::min(g_pickerTooltipKeyWidth,
+                std::max<LONG>(0, textRect.right - textRect.left - px(22)));
+            if (height > 0 && width > 0) {
+                const LONG y = client.top + (client.bottom - client.top - height) / 2;
+                RECT keyRect{textRect.right - width, y, textRect.right, y + height};
+                const COLORREF keyFill = MixThemeColors(background, g_text, 16);
+                DrawPickerD2DRoundedSurface(dc, keyRect, 5.0f * scale, keyFill, 255,
+                    MixThemeColors(keyFill, g_muted, 12), 255, std::max(1.0f, scale));
+                RECT keyText = keyRect;
+                InflateRect(&keyText, -px(3), 0);
+                PickerD2DTextCommand key{g_pickerTooltipTarget.text.shortcut, keyText,
+                    ContrastAwarePickerColor(g_text, keyFill, 100, 100, 0, 4.5), false, true, true};
+                key.smallText = true;
+                commands.push_back(std::move(key));
+                textRect.right = keyRect.left - px(6);
+            }
+        }
+        commands.push_back({g_pickerTooltipTarget.text.label, textRect, foreground, false, false, true});
+        if (!DrawPickerD2DTextBatch(dc, client, commands)) DrawPickerGdiTextFallback(dc, commands);
+        EndPaint(hwnd, &paint);
+        return 0;
+    }
+    case WM_NCDESTROY:
+        if (g_pickerTooltip == hwnd) g_pickerTooltip = nullptr;
+        break;
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+bool ShowPickerTooltip(POINT cursor) {
+    if (!g_pickerTooltip) {
+        WNDCLASSW cls{};
+        cls.hInstance = GetModuleHandleW(nullptr);
+        cls.lpszClassName = kPickerTooltipClass;
+        cls.lpfnWndProc = PickerTooltipProc;
+        if (!RegisterClassW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+        g_pickerTooltip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+            WS_EX_LAYERED | WS_EX_TRANSPARENT, kPickerTooltipClass, L"", WS_POPUP,
+            0, 0, 1, 1, g_pickerWindow, nullptr, cls.hInstance, nullptr);
+        if (!g_pickerTooltip) return false;
+        if (!SetLayeredWindowAttributes(g_pickerTooltip, 0, 255, LWA_ALPHA)) {
+            DestroyWindow(g_pickerTooltip);
+            return false;
+        }
+    }
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &info)) return false;
+    const UINT dpi = GetDpiForWindow(g_pickerWindow);
+    const auto px = [dpi](int value) { return MulDiv(value, dpi ? dpi : 96, 96); };
+    const RECT& work = info.rcWork;
+    SIZE measured{}, keyMeasured{};
+    if (HDC dc = GetDC(g_pickerWindow)) {
+        const HGDIOBJ oldFont = g_pickerFont ? SelectObject(dc, g_pickerFont) : nullptr;
+        const auto& content = g_pickerTooltipTarget.text;
+        GetTextExtentPoint32W(dc, content.label.c_str(),
+            static_cast<int>(content.label.size()), &measured);
+        if (!content.shortcut.empty())
+            GetTextExtentPoint32W(dc, content.shortcut.c_str(),
+                static_cast<int>(content.shortcut.size()), &keyMeasured);
+        if (oldFont) SelectObject(dc, oldFont);
+        ReleaseDC(g_pickerWindow, dc);
+    }
+    // The mini badge uses 8.5 pt text, but measuring it at the body size
+    // provides a little extra horizontal room for variable-font differences.
+    g_pickerTooltipKeyWidth = g_pickerTooltipTarget.text.shortcut.empty() ? 0 :
+        std::max<LONG>(px(24), keyMeasured.cx + px(9));
+    const LONG shortcutWidth = g_pickerTooltipKeyWidth ? g_pickerTooltipKeyWidth + px(6) : 0;
+    const LONG width = std::min(work.right - work.left,
+        std::max<LONG>(px(84), measured.cx + px(22) + shortcutWidth));
+    const LONG height = std::min(work.bottom - work.top,
+        std::max<LONG>(px(34), measured.cy + px(14)));
+    if (width <= 0 || height <= 0) return false;
+    const RECT placement = PlacePickerTooltip(g_pickerTooltipTarget.anchor, work, width, height, px(6));
+    if (HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, px(18), px(18))) {
+        if (!SetWindowRgn(g_pickerTooltip, region, FALSE)) DeleteObject(region);
+    }
+    if (!SetWindowPos(g_pickerTooltip, HWND_TOPMOST, placement.left, placement.top, width, height,
+        SWP_NOACTIVATE | SWP_SHOWWINDOW)) return false;
+    InvalidateRect(g_pickerTooltip, nullptr, FALSE);
+    return true;
+}
+
+void UpdatePickerTooltipAtCursor(bool fromTimer) {
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) { DismissPickerTooltip(); return; }
+    auto target = PickerTooltipAt(cursor);
+    if (target.text.empty()) { DismissPickerTooltip(); return; }
+    if (!(target == g_pickerTooltipTarget)) {
+        // A newly discovered target requires fresh mouse movement, not an
+        // animation passing beneath an idle pointer.
+        DismissPickerTooltip();
+        if (fromTimer) return;
+        g_pickerTooltipTarget = std::move(target);
+        SetFavoriteBadgeHover(g_pickerTooltipTarget.favoriteImage);
+        g_pickerTooltipSince = GetTickCount64();
+        if (!SetTimer(g_pickerWindow, kPickerTooltipTimer, 80, nullptr)) DismissPickerTooltip();
+        return;
+    }
+    g_pickerTooltipTarget.anchor = target.anchor;
+    if (fromTimer && GetTickCount64() - g_pickerTooltipSince >= kPickerTooltipDelay &&
+        (!g_pickerTooltip || !IsWindowVisible(g_pickerTooltip))) {
+        if (!ShowPickerTooltip(cursor)) DismissPickerTooltip();
+    }
+}
+
+void ObservePickerTooltipMessage(const MSG& message) {
+    if (!g_pickerWindow || !IsWindowVisible(g_pickerWindow)) return;
+    // Do not touch the message, focus or capture. The existing handlers keep
+    // exclusive ownership of all actual picker actions.
+    switch (message.message) {
+    case WM_MOUSEMOVE:
+        if (message.hwnd == g_pickerWindow || message.hwnd == g_pickerInputShield ||
+            IsChild(g_pickerWindow, message.hwnd)) UpdatePickerTooltipAtCursor(false);
+        else if (g_pickerTooltipSince) DismissPickerTooltip();
+        break;
+    case WM_MOUSELEAVE:
+        if (g_pickerTooltipSince) UpdatePickerTooltipAtCursor(true);
+        break;
+    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
+    case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_MBUTTONDOWN:
+    case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: case WM_NCLBUTTONDOWN:
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_CHAR: case WM_HOTKEY:
+    case WM_COMMAND: case WM_CANCELMODE: case kPickerWheel:
+        DismissPickerTooltip();
+        break;
+    }
+}
+
 void HidePickerWindow(HWND hwnd) {
+    g_pickerDismissStarted = 0;
+    DismissPickerTooltip();
+    if (g_collectionXamlMenuActive) {
+        RequestDismissCollectionXamlMenu(true);
+        return;
+    }
     if (g_terminalSourcesActive) CloseTerminalSources();
     if (UsesProjectionCanvas() && hwnd && IsWindowVisible(hwnd) &&
         g_projectionOpacity > 0.0f) {
@@ -19997,23 +27766,33 @@ void HidePickerWindow(HWND hwnd) {
         SetFocus(hwnd);
     }
     KillTimer(hwnd, kSearchFilterTimer);
-    const bool hadActiveSearch = !g_searchQuery.empty();
+    const bool hadTemporaryControls = g_temporarySearchControls;
+    const bool committedVisibility = StopControlVisibilityMotion(true);
+    g_temporarySearchControls = false;
+    UpdateEffectiveControlStyle();
+    const bool hadActiveSearch = HasCollectionFilter();
     g_searchExpanded = false;
     g_searchQuery.clear();
     g_pendingSearchQuery.clear();
+    ResetCollectionFilterFlags();
     if (g_searchEdit) {
         SetWindowTextW(g_searchEdit, L"");
         ShowWindow(g_searchEdit, SW_HIDE);
     }
     if (hadActiveSearch) {
         RebuildSearchResults();
+        RefreshFavoriteControls();
     }
     if (g_folderLabel) {
         InvalidateRect(g_folderLabel, nullptr, FALSE);
     }
-    if (usesLayeredSurface || !AnimateWindow(hwnd, 130, AW_BLEND | AW_HIDE)) {
+    // Solid Sidebar already fades the card canvas on WM_CLOSE. Avoid a
+    // second blocking fade of the parent with the last near-empty frame.
+    if (usesLayeredSurface || IsSolidSidebarSurface() ||
+        !AnimateWindow(hwnd, 130, AW_BLEND | AW_HIDE)) {
         ShowWindow(hwnd, SW_HIDE);
     }
+    if (hadTemporaryControls || committedVisibility) ApplyPickerMaterial(hwnd);
     HidePickerBackdrop();
     if (UsesProjectionCanvas()) ResetProjectionFade();
     if (wasForeground && g_previousForegroundWindow &&
@@ -20131,7 +27910,8 @@ std::wstring EffectiveInterfaceMaterial() {
     if (g_configuredMaterial == L"cards-only") {
         const bool strip = UsesCarouselCanvas() && IsStripStyle(g_carouselStyle);
         const bool sidebarCards = IsSidebarPicker() && g_sidebarLayout != SidebarLayout::DetailsList;
-        return g_floatingPanelStyle == L"none" && (strip || sidebarCards)
+        return (strip || (sidebarCards &&
+            (g_temporarySearchControls || g_floatingPanelStyle == L"none")))
             ? L"cards-only" : L"solid";
     }
     if (_wcsicmp(g_configuredMaterial.c_str(), L"transparent") == 0 &&
@@ -20179,15 +27959,8 @@ void PositionPickerInputShield() {
     // Keep the input surface under the picker and all visible material
     // backdrops. Picker controls and popups keep their normal hit testing.
     HWND above = g_pickerWindow;
-    for (HWND next = GetWindow(above, GW_HWNDNEXT); next;
-         next = GetWindow(next, GW_HWNDNEXT)) {
-        if (IsWindowVisible(next) &&
-            (next == g_pickerBackdropWindow ||
-             next == g_controlPanelBackdropWindow ||
-             next == g_statusPanelBackdropWindow)) {
-            above = next;
-        }
-    }
+    for (HWND layer : {g_statusPanelBackdropWindow, g_controlPanelBackdropWindow, g_pickerBackdropWindow})
+        if (layer && IsWindowVisible(layer)) above = layer;
 
     RECT current{};
     if (IsWindowVisible(g_pickerInputShield) &&
@@ -20250,19 +28023,15 @@ void PositionPickerBackdrop(const RECT* solidResizeBounds) {
         const bool shapeChanged = !sameBackdrop || cache.radius != radius ||
             cache.bounds.right - cache.bounds.left != width ||
             cache.bounds.bottom - cache.bounds.top != height;
-        if (boundsChanged || !IsWindowVisible(backdrop)) {
-            // Place material backdrops immediately behind the picker. The
-            // panel backdrop is inserted last so it sits above the gallery.
+        const bool showing = !IsWindowVisible(backdrop);
+        if (boundsChanged || showing) {
             SetWindowPos(backdrop, g_pickerWindow, bounds.left, bounds.top,
-                         width, height, SWP_NOACTIVATE);
+                         width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         if (shapeChanged) {
             SetPickerRoundRegion(backdrop, radius > 0, radius);
         }
         cache = {backdrop, target, bounds, radius};
-        if (!IsWindowVisible(backdrop)) {
-            ShowWindow(backdrop, SW_SHOWNOACTIVATE);
-        }
     };
 
     const std::wstring interfaceMaterial = EffectiveInterfaceMaterial();
@@ -20296,6 +28065,9 @@ void PositionPickerBackdrop(const RECT* solidResizeBounds) {
                 tray.bottom -= 2;
                 position(pickerCache, g_pickerBackdropWindow, g_pickerWindow,
                          kPickerSurfaceCornerDiameter, &tray);
+            } else {
+                if (IsWindowVisible(g_pickerBackdropWindow)) ShowWindow(g_pickerBackdropWindow, SW_HIDE);
+                pickerCache = {};
             }
         } else {
             position(pickerCache, g_pickerBackdropWindow, g_pickerWindow,
@@ -20331,6 +28103,16 @@ void PositionPickerBackdrop(const RECT* solidResizeBounds) {
             ShowWindow(g_statusPanelBackdropWindow, SW_HIDE);
         }
         statusCache = {};
+    }
+    HWND above = g_pickerWindow;
+    for (HWND layer : {g_statusPanelBackdropWindow, g_controlPanelBackdropWindow, g_pickerBackdropWindow}) {
+        if (!layer || !IsWindowVisible(layer)) continue;
+        if (GetWindow(layer, GW_HWNDPREV) != above) {
+            if (!SetWindowPos(layer, above, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+                Wh_Log(L"[SWS render] backdrop placement failed error=%lu", GetLastError());
+        }
+        above = layer;
     }
     PositionPickerInputShield();
     PositionControlPanelShadow();
@@ -20739,6 +28521,7 @@ void ApplyPickerMaterial(HWND hwnd) {
 }
 
 void RefreshPickerAppearance(HWND hwnd) {
+    DismissPickerTooltip();
     ApplyPickerThemeColors();
     RefreshTrayIcon();
     if (g_backgroundBrush) {
@@ -21081,21 +28864,94 @@ void SetPanelLayout(PanelLayout layout) {
 
 void SetStripLayout(CarouselStyle style) {
     if (g_pickerView != PickerView::Strip) return;
+    if (g_carouselStyle == style) {
+        if (g_pickerWindow && !IsWindowVisible(g_pickerWindow)) ShowPicker();
+        return;
+    }
     const UINT previousButton = ActiveFloatingFooterButton(false);
-    const bool trayChanged = UsesStripTray(g_carouselStyle) != UsesStripTray(style);
+    const auto previousStyle = g_carouselStyle;
+    const bool visible = g_pickerWindow && IsWindowVisible(g_pickerWindow);
+    const bool trayChanged = UsesStripTray(previousStyle) != UsesStripTray(style);
+    CarouselWindowRects from{};
+    const bool animate = visible && PanelControlMotionEnabled() &&
+        CaptureCarouselWindowRects(&from);
+    if (animate) {
+        g_carouselGeometryAnimationActive = true;
+        g_suppressPickerLayoutRepaint = true;
+        g_carouselStyleMorphFrom = previousStyle;
+        g_carouselStyleMorphStarted = GetTickCount64();
+        g_carouselStyleMorphActive = true;
+        g_carouselLayoutCapturedRects = from;
+        g_captureCarouselLayoutOnly = true;
+        g_pickerSubviewEntranceActive = false;
+        g_pickerSwitchStarted = 0;
+        g_pickerCanvasOpacity = 1.0f;
+    }
     g_trayStripLayoutOverride = style;
     g_carouselStyle = style;
     StartPanelFooterSlide(0, previousButton, ActiveFloatingFooterButton(false));
-    if (trayChanged) {
-        ApplyPickerMaterial(g_pickerWindow);
-    }
+    if (trayChanged) ApplyPickerMaterial(g_pickerWindow);
     EnsureHoneycombFocusAnimation();
-    if (g_pickerWindow && IsWindowVisible(g_pickerWindow)) {
+    if (visible) {
         LayoutPickerChildren(g_pickerWindow);
-        StartPickerSwitch();
-    } else {
-        ShowPicker();
+        // Refresh the shared thumbnail mode and neighbour pages immediately;
+        // Mosaic Ribbon needs uncropped source thumbnails.
+        RefreshList();
+        if (animate) {
+            g_captureCarouselLayoutOnly = false;
+            const auto to = g_carouselLayoutCapturedRects;
+            g_suppressPickerLayoutRepaint = false;
+            StartCarouselGeometryAnimation(from, to);
+            auto& slide = g_panelFooterSlides[0];
+            if (slide.started && g_carouselGeometryAnimationActive) {
+                slide.started = g_carouselGeometryAnimationStarted;
+                slide.duration = kCarouselGeometryAnimationDurationMs;
+            }
+        } else StartPickerSwitch();
+    } else ShowPicker();
+}
+
+bool StartSidebarLayoutMorph() {
+    if (!g_carouselView) return false;
+    if (SidebarMosaic()) {
+        BuildMosaicGeometry();
+        StartMosaicMorph();
+        g_sidebarLayoutMorph = g_mosaicMorphStarted != 0;
+        return g_sidebarLayoutMorph;
     }
+    RECT client{};
+    if (!GetClientRect(g_carouselView, &client)) return false;
+    const auto now = GetTickCount64();
+    const size_t step = std::max<size_t>(1, GridScrollStep());
+    RECT first{}, second{};
+    int pitch = 0;
+    if (GridCanvasTileRect(0, &first) && GridCanvasTileRect(step, &second))
+        pitch = second.top - first.top;
+    const int scroll = static_cast<int>(std::lround(GridScrollFraction() * pitch));
+    std::map<size_t, RECT> poses;
+    for (size_t slot = 0; slot < GridCanvasSlotLimit(step); ++slot) {
+        const size_t image = GridImageIndexForSlot(slot);
+        if (image >= g_images.size()) continue;
+        RECT rect{};
+        if (!GridCanvasTileRect(slot, &rect)) continue;
+        OffsetRect(&rect, 0, -scroll);
+        if (UsesSidebarHoneycomb()) ExpandSidebarHoneycombTile(rect, image);
+        if (g_sidebarLayoutMorph && g_mosaicMorphStarted) {
+            const auto from = g_mosaicMorphFrom.find(image);
+            if (from != g_mosaicMorphFrom.end())
+                rect = MosaicInterpolateRect(from->second, rect, MosaicMorphProgress(now));
+        }
+        RECT intersection{};
+        if (IntersectRect(&intersection, &rect, &client)) poses.emplace(image, rect);
+    }
+    if (!SetTimer(g_pickerWindow, kPickerViewTransitionTimer, 16, nullptr)) return false;
+    g_mosaicMorphFrom = std::move(poses);
+    g_mosaicMorphStarted = now;
+    g_sidebarLayoutMorph = true;
+    g_pickerSubviewEntranceActive = false;
+    g_pickerSwitchStarted = 0;
+    g_pickerCanvasOpacity = 1.0f;
+    return true;
 }
 
 void SetSidebarLayout(SidebarLayout layout) {
@@ -21106,9 +28962,21 @@ void SetSidebarLayout(SidebarLayout layout) {
         const auto* option = FindPickerLayout(PickerView::Sidebar, static_cast<int>(value));
         return option ? option->command : kTraySidebarGrid;
     };
+    if (g_sidebarLayout == layout) {
+        if (g_pickerWindow && !IsWindowVisible(g_pickerWindow)) ShowPicker();
+        return;
+    }
     const UINT previousButton = footerButton(g_sidebarLayout);
+    POINT sourceOrigin{};
+    if (g_carouselView) ClientToScreen(g_carouselView, &sourceOrigin);
+    const bool morph = g_sidebarLayout != SidebarLayout::DetailsList &&
+        layout != SidebarLayout::DetailsList && g_pickerWindow &&
+        IsWindowVisible(g_pickerWindow) && PanelControlMotionEnabled() &&
+        StartSidebarLayoutMorph();
+    if (!morph) ClearMosaicMorph();
     g_traySidebarLayoutOverride = layout;
     g_sidebarLayout = layout;
+    g_mosaicGeometryDirty = true;
     if (UsesPickerPathHeader() || IsSearchLayoutControls()) {
         StartPanelFooterSlide(0, previousButton, footerButton(layout));
     }
@@ -21123,7 +28991,14 @@ void SetSidebarLayout(SidebarLayout layout) {
             EnsureGridImageVisible(static_cast<size_t>(g_selectedImage));
             RefreshList();
         }
-        StartPickerSwitch();
+        if (morph && g_mosaicMorphStarted && g_carouselView) {
+            POINT destinationOrigin{};
+            ClientToScreen(g_carouselView, &destinationOrigin);
+            for (auto& [image, rect] : g_mosaicMorphFrom)
+                OffsetRect(&rect, sourceOrigin.x - destinationOrigin.x,
+                           sourceOrigin.y - destinationOrigin.y);
+            InvalidateRect(g_carouselView, nullptr, FALSE);
+        } else StartPickerSwitch();
     } else {
         ShowPicker();
     }
@@ -21330,11 +29205,17 @@ winrt::Windows::UI::Xaml::Media::SolidColorBrush TrayXamlBrush(
         TrayXamlColor(color, alpha));
 }
 
+TrayXamlMenuPalette CurrentTrayXamlMenuPalette() {
+    if (g_collectionXamlMenuActive) return PickerPopupMenuPalette();
+    return {g_background, g_surface, g_text, g_muted, g_accent};
+}
+
 void AddTrayXamlThemeResources(
     winrt::Windows::UI::Xaml::ResourceDictionary const& resources) {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml;
-    const COLORREF border = MixThemeColors(g_background, g_muted, 28);
-    const COLORREF pressed = MixThemeColors(g_background, g_accent, 48);
+    const COLORREF border = MixThemeColors(palette.background, palette.muted, 28);
+    const COLORREF pressed = MixThemeColors(palette.background, palette.accent, 48);
     const auto populate = [&](ResourceDictionary const& target) {
         const auto addBrush = [&](PCWSTR key, COLORREF color,
                                   BYTE alpha = 255) {
@@ -21342,43 +29223,43 @@ void AddTrayXamlThemeResources(
                           TrayXamlBrush(color, alpha));
         };
         const COLORREF transparent = RGB(0, 0, 0);
-        addBrush(L"MenuFlyoutPresenterBackground", g_background);
+        addBrush(L"MenuFlyoutPresenterBackground", palette.background);
         addBrush(L"MenuFlyoutPresenterBorderBrush", border);
         addBrush(L"MenuFlyoutItemBackground", transparent, 0);
-        addBrush(L"MenuFlyoutItemBackgroundPointerOver", g_surface);
+        addBrush(L"MenuFlyoutItemBackgroundPointerOver", palette.surface);
         addBrush(L"MenuFlyoutItemBackgroundPressed", pressed);
-        addBrush(L"MenuFlyoutItemForeground", g_text);
-        addBrush(L"MenuFlyoutItemForegroundPointerOver", g_text);
-        addBrush(L"MenuFlyoutItemForegroundPressed", g_text);
+        addBrush(L"MenuFlyoutItemForeground", palette.text);
+        addBrush(L"MenuFlyoutItemForegroundPointerOver", palette.text);
+        addBrush(L"MenuFlyoutItemForegroundPressed", palette.text);
         addBrush(L"MenuFlyoutSubItemBackground", transparent, 0);
-        addBrush(L"MenuFlyoutSubItemBackgroundPointerOver", g_surface);
+        addBrush(L"MenuFlyoutSubItemBackgroundPointerOver", palette.surface);
         addBrush(L"MenuFlyoutSubItemBackgroundPressed", pressed);
-        addBrush(L"MenuFlyoutSubItemBackgroundSubMenuOpened", g_surface);
-        addBrush(L"MenuFlyoutSubItemForeground", g_text);
-        addBrush(L"MenuFlyoutSubItemForegroundPointerOver", g_text);
-        addBrush(L"MenuFlyoutSubItemForegroundPressed", g_text);
-        addBrush(L"MenuFlyoutSubItemForegroundSubMenuOpened", g_text);
-        addBrush(L"MenuFlyoutSubItemChevron", g_muted);
-        addBrush(L"MenuFlyoutSubItemChevronPointerOver", g_accent);
-        addBrush(L"MenuFlyoutSubItemChevronPressed", g_accent);
-        addBrush(L"MenuFlyoutSubItemChevronSubMenuOpened", g_accent);
-        addBrush(L"MenuFlyoutItemPointerOverBackgroundThemeBrush", g_surface);
-        addBrush(L"MenuFlyoutItemFocusedBackgroundThemeBrush", g_surface);
-        addBrush(L"MenuFlyoutItemPointerOverForegroundThemeBrush", g_text);
-        addBrush(L"MenuFlyoutItemFocusedForegroundThemeBrush", g_text);
-        addBrush(L"SystemControlHighlightListLowBrush", g_surface);
+        addBrush(L"MenuFlyoutSubItemBackgroundSubMenuOpened", palette.surface);
+        addBrush(L"MenuFlyoutSubItemForeground", palette.text);
+        addBrush(L"MenuFlyoutSubItemForegroundPointerOver", palette.text);
+        addBrush(L"MenuFlyoutSubItemForegroundPressed", palette.text);
+        addBrush(L"MenuFlyoutSubItemForegroundSubMenuOpened", palette.text);
+        addBrush(L"MenuFlyoutSubItemChevron", palette.muted);
+        addBrush(L"MenuFlyoutSubItemChevronPointerOver", palette.accent);
+        addBrush(L"MenuFlyoutSubItemChevronPressed", palette.accent);
+        addBrush(L"MenuFlyoutSubItemChevronSubMenuOpened", palette.accent);
+        addBrush(L"MenuFlyoutItemPointerOverBackgroundThemeBrush", palette.surface);
+        addBrush(L"MenuFlyoutItemFocusedBackgroundThemeBrush", palette.surface);
+        addBrush(L"MenuFlyoutItemPointerOverForegroundThemeBrush", palette.text);
+        addBrush(L"MenuFlyoutItemFocusedForegroundThemeBrush", palette.text);
+        addBrush(L"SystemControlHighlightListLowBrush", palette.surface);
         addBrush(L"SystemControlHighlightListMediumBrush", pressed);
         // MenuFlyoutSubItem uses the accent-low system brush for its
         // submenu-opened visual state on some Windows builds. Keep it aligned
         // with the theme surface so the row cannot flash Windows blue.
-        addBrush(L"SystemControlHighlightListAccentLowBrush", g_surface);
+        addBrush(L"SystemControlHighlightListAccentLowBrush", palette.surface);
         addBrush(L"SystemControlHighlightListAccentHighBrush", pressed);
-        addBrush(L"SystemControlHighlightAltBaseHighBrush", g_text);
-        addBrush(L"SystemControlHighlightAccentBrush", g_accent);
+        addBrush(L"SystemControlHighlightAltBaseHighBrush", palette.text);
+        addBrush(L"SystemControlHighlightAccentBrush", palette.accent);
         // The separator template draws its own line using this theme brush;
         // setting the separator control's Background does not color that line.
         addBrush(L"MenuFlyoutSeparatorThemeBrush",
-                 MixThemeColors(g_background, g_muted, 28));
+                 MixThemeColors(palette.background, palette.muted, 28));
     };
 
     // Popup trees have their own theme-resource lookup, so provide the keys
@@ -21395,13 +29276,14 @@ void AddTrayXamlThemeResources(
 }
 
 void ApplyTrayXamlTheme() {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml;
     if (!g_trayXamlAnchor) {
         return;
     }
 
     const bool lightTheme =
-        GetRValue(g_text) + GetGValue(g_text) + GetBValue(g_text) < 384;
+        GetRValue(palette.text) + GetGValue(palette.text) + GetBValue(palette.text) < 384;
     g_trayXamlAnchor.RequestedTheme(
         lightTheme ? ElementTheme::Light : ElementTheme::Dark);
 
@@ -21410,6 +29292,7 @@ void ApplyTrayXamlTheme() {
 }
 
 winrt::Windows::UI::Xaml::Style CreateTrayXamlPresenterStyle() {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml;
     using namespace winrt::Windows::UI::Xaml::Controls;
     Style style;
@@ -21422,10 +29305,10 @@ winrt::Windows::UI::Xaml::Style CreateTrayXamlPresenterStyle() {
         setter.Value(value);
         style.Setters().Append(setter);
     };
-    addSetter(Control::BackgroundProperty(), TrayXamlBrush(g_background));
-    addSetter(Control::ForegroundProperty(), TrayXamlBrush(g_text));
+    addSetter(Control::BackgroundProperty(), TrayXamlBrush(palette.background));
+    addSetter(Control::ForegroundProperty(), TrayXamlBrush(palette.text));
     addSetter(Control::BorderBrushProperty(),
-              TrayXamlBrush(MixThemeColors(g_background, g_muted, 28)));
+              TrayXamlBrush(MixThemeColors(palette.background, palette.muted, 28)));
     addSetter(Control::BorderThicknessProperty(),
               winrt::box_value(Thickness{1, 1, 1, 1}));
     addSetter(Control::PaddingProperty(),
@@ -21437,6 +29320,7 @@ winrt::Windows::UI::Xaml::Style CreateTrayXamlPresenterStyle() {
 
 void ApplyTrayXamlThemeToElement(
     winrt::Windows::UI::Xaml::UIElement const& element) {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml;
     using namespace winrt::Windows::UI::Xaml::Controls;
     using winrt::Windows::UI::Xaml::Media::VisualTreeHelper;
@@ -21444,10 +29328,10 @@ void ApplyTrayXamlThemeToElement(
         return;
     }
     if (auto presenter = element.try_as<MenuFlyoutPresenter>()) {
-        presenter.Background(TrayXamlBrush(g_background));
-        presenter.Foreground(TrayXamlBrush(g_text));
+        presenter.Background(TrayXamlBrush(palette.background));
+        presenter.Foreground(TrayXamlBrush(palette.text));
         presenter.BorderBrush(
-            TrayXamlBrush(MixThemeColors(g_background, g_muted, 28)));
+            TrayXamlBrush(MixThemeColors(palette.background, palette.muted, 28)));
         presenter.BorderThickness(Thickness{1, 1, 1, 1});
         presenter.Padding(Thickness{5, 5, 5, 5});
         presenter.CornerRadius(CornerRadius{10, 10, 10, 10});
@@ -21462,6 +29346,8 @@ void ApplyTrayXamlThemeToElement(
         }
     }
 }
+
+void RefreshCollectionSubmenuDecorations();
 
 void RefreshOpenTrayXamlPopupThemes() {
     if (!g_trayXamlAnchor) {
@@ -21485,6 +29371,7 @@ void RefreshOpenTrayXamlPopupThemes() {
                 ApplyTrayXamlThemeToElement(popup.Child());
             }
         }
+        if (g_collectionXamlMenuActive) RefreshCollectionSubmenuDecorations();
     } catch (const winrt::hresult_error&) {
     }
 }
@@ -21539,6 +29426,15 @@ void RaiseTrayXamlPopups() {
         ? 0 : reinterpret_cast<LPARAM>(foreground));
 }
 
+bool IsPickerMenuInteractionWindow(HWND window) {
+    return window && g_pickerWindow &&
+        (window == g_pickerWindow || IsChild(g_pickerWindow, window) ||
+         GetAncestor(window, GA_ROOTOWNER) == g_pickerWindow ||
+         window == g_pickerInputShield || window == g_pickerBackdropWindow ||
+         window == g_controlPanelBackdropWindow || window == g_statusPanelBackdropWindow ||
+         window == g_controlPanelShadowWindow);
+}
+
 LRESULT CALLBACK TrayXamlMenuMouseHookProc(int code, WPARAM message,
                                           LPARAM lParam) {
     if (code == HC_ACTION && g_hostWindow && g_trayXamlFlyout) {
@@ -21552,7 +29448,16 @@ LRESULT CALLBACK TrayXamlMenuMouseHookProc(int code, WPARAM message,
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             const HWND hit = WindowFromPoint(mouse->pt);
             if (!IsTrayXamlFlyoutWindow(hit)) {
-                PostMessageW(g_hostWindow, kDismissTrayXamlMenu, 0, 0);
+                if (g_collectionXamlMenuActive) {
+                    const bool insidePicker = IsPickerMenuInteractionWindow(hit);
+                    RequestDismissCollectionXamlMenu(!insidePicker);
+                    // A click used for light dismissal must not also apply a
+                    // wallpaper or press another control in the same picker.
+                    // Clicks on other applications are never intercepted.
+                    if (insidePicker) return 1;
+                } else {
+                    PostMessageW(g_hostWindow, kDismissTrayXamlMenu, 0, 0);
+                }
             }
         }
     }
@@ -21588,6 +29493,79 @@ void RemoveTrayXamlMenuMouseHook() {
     }
 }
 
+void RemoveTrayXamlMenuKeyboardHook(bool force = false) {
+    // When Escape closed a flyout, consume the rest of that physical key
+    // press before giving keyboard input back to the picker. Otherwise its
+    // repeat or release could be interpreted as a second Escape.
+    if (!force && g_trayXamlEscapeHeld) return;
+    if (g_trayXamlKeyboardHook) {
+        UnhookWindowsHookEx(g_trayXamlKeyboardHook);
+        g_trayXamlKeyboardHook = nullptr;
+    }
+    g_trayXamlEscapeHeld = false;
+}
+
+bool HandleTrayXamlMenuEscape(UINT message, UINT key, bool ownForeground) {
+    if (key != VK_ESCAPE) return false;
+    const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+    const bool up = message == WM_KEYUP || message == WM_SYSKEYUP;
+    if (g_trayXamlEscapeHeld) {
+        if (up) {
+            g_trayXamlEscapeHeld = false;
+            if (!g_trayXamlFlyout) RemoveTrayXamlMenuKeyboardHook();
+        }
+        // Suppress repeats and the release of the original consumed press.
+        return down || up;
+    }
+    if (!down || !g_trayXamlFlyout || !g_hostWindow) return false;
+
+    if (g_collectionXamlMenuActive) {
+        RequestDismissCollectionXamlMenu(false);
+    } else {
+        PostMessageW(g_hostWindow, kDismissTrayXamlMenu, 0, 0);
+    }
+    // If the tiny XAML host failed to take foreground ownership, still
+    // dismiss its visible flyout, but do not steal Escape from another app.
+    if (ownForeground) g_trayXamlEscapeHeld = true;
+    return ownForeground;
+}
+
+LRESULT CALLBACK TrayXamlMenuKeyboardHookProc(int code, WPARAM message,
+                                               LPARAM lParam) {
+    if (code == HC_ACTION) {
+        const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
+        if (key && key->vkCode == VK_ESCAPE) {
+            const HWND foreground = GetForegroundWindow();
+            const bool ownForeground = IsTrayXamlFlyoutWindow(foreground) ||
+                (g_collectionXamlMenuActive && IsPickerMenuInteractionWindow(foreground));
+            if (HandleTrayXamlMenuEscape(static_cast<UINT>(message), key->vkCode,
+                                         ownForeground)) {
+                return 1;
+            }
+        }
+    }
+    return CallNextHookEx(g_trayXamlKeyboardHook, code, message, lParam);
+}
+
+void InstallTrayXamlMenuKeyboardHook() {
+    if (g_trayXamlKeyboardHook) return;
+    HMODULE hookModule = nullptr;
+    if (!GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&TrayXamlMenuKeyboardHookProc), &hookModule)) {
+        Wh_Log(L"Unable to resolve XAML menu keyboard-hook module (error %lu)",
+               GetLastError());
+        return;
+    }
+    g_trayXamlKeyboardHook = SetWindowsHookExW(
+        WH_KEYBOARD_LL, TrayXamlMenuKeyboardHookProc, hookModule, 0);
+    if (!g_trayXamlKeyboardHook) {
+        Wh_Log(L"Unable to install XAML menu Escape hook (error %lu)",
+               GetLastError());
+    }
+}
+
 winrt::Windows::UI::Xaml::Controls::FontIcon CreateTrayXamlIcon(
     UINT glyph, COLORREF color) {
     using namespace winrt::Windows::UI::Xaml::Controls;
@@ -21601,12 +29579,13 @@ winrt::Windows::UI::Xaml::Controls::FontIcon CreateTrayXamlIcon(
 
 winrt::Windows::UI::Xaml::Controls::MenuFlyoutSeparator
 CreateTrayXamlSeparator() {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml;
     using namespace winrt::Windows::UI::Xaml::Controls;
 
     MenuFlyoutSeparator separator;
     const COLORREF dividerColor =
-        MixThemeColors(g_background, g_muted, 28);
+        MixThemeColors(palette.background, palette.muted, 28);
     const auto dividerBrush = TrayXamlBrush(dividerColor);
     separator.Background(dividerBrush);
 
@@ -21653,13 +29632,14 @@ winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem CreateTrayXamlItem(
 
 winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem
 CreateTrayXamlSubmenu(PCWSTR label, UINT glyph) {
+    const auto palette = CurrentTrayXamlMenuPalette();
     using namespace winrt::Windows::UI::Xaml::Controls;
     MenuFlyoutSubItem item;
     item.Text(label);
-    item.Foreground(TrayXamlBrush(g_text));
+    item.Foreground(TrayXamlBrush(palette.text));
     item.CornerRadius(winrt::Windows::UI::Xaml::CornerRadius{
         5, 5, 5, 5});
-    item.Icon(CreateTrayXamlIcon(glyph, g_text));
+    item.Icon(CreateTrayXamlIcon(glyph, palette.text));
 
     // Put the submenu-open brush where this parent row resolves its template
     // resources, not only on the popup presenter that contains the row.
@@ -21939,6 +29919,473 @@ CreateWallpaperModeSubmenu(HWND hwnd) {
     return submenu;
 }
 
+
+constexpr double kCollectionMenuRowWidth = 320.0;
+constexpr double kCollectionMenuRowHeight = 34.0;
+
+struct CollectionSubmenuDecoration {
+    winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem item{nullptr};
+    std::wstring title, value, caption;
+    std::optional<COLORREF> swatch;
+    unsigned attempts = 0;
+    bool installed = false;
+};
+std::vector<CollectionSubmenuDecoration> g_collectionSubmenuDecorations;
+
+winrt::Windows::UI::Xaml::Controls::TextBlock FindCollectionSubmenuLabel(
+    winrt::Windows::UI::Xaml::DependencyObject const& root,
+    const winrt::hstring& caption, unsigned depth = 0) {
+    using namespace winrt::Windows::UI::Xaml::Controls;
+    using winrt::Windows::UI::Xaml::Media::VisualTreeHelper;
+    if (!root || depth > 12) return nullptr;
+    if (const auto text = root.try_as<TextBlock>(); text && text.Text() == caption)
+        return text;
+    for (int i = 0, count = VisualTreeHelper::GetChildrenCount(root); i < count; ++i) {
+        const auto child = VisualTreeHelper::GetChild(root, i);
+        // Never decorate a child flyout's item or another submenu.
+        if (child.try_as<MenuFlyoutItemBase>()) continue;
+        if (auto text = FindCollectionSubmenuLabel(child, caption, depth + 1)) return text;
+    }
+    return nullptr;
+}
+
+bool InstallCollectionSubmenuDecoration(CollectionSubmenuDecoration& decoration) {
+    using namespace winrt::Windows::UI::Xaml;
+    using namespace winrt::Windows::UI::Xaml::Controls;
+    using winrt::Windows::UI::Xaml::Media::VisualTreeHelper;
+    const auto oldText = FindCollectionSubmenuLabel(decoration.item,
+                                                   winrt::hstring{decoration.caption});
+    if (!oldText) return false;
+    const auto parent = VisualTreeHelper::GetParent(oldText);
+    if (!parent) return false;
+    const auto grid = parent.try_as<Grid>();
+    const auto presenter = parent.try_as<ContentPresenter>();
+    const auto stack = parent.try_as<StackPanel>();
+    if (!grid && !presenter && !stack) return false;
+
+    const auto palette = CurrentTrayXamlMenuPalette();
+    const COLORREF valueColor = ContrastAwarePickerColor(palette.accent, palette.background,
+                                                         100, 100, 0, 4.5);
+    Grid content;
+    content.IsHitTestVisible(false);
+    content.HorizontalAlignment(HorizontalAlignment::Stretch);
+    content.VerticalAlignment(VerticalAlignment::Center);
+    content.ColumnSpacing(12);
+    // The existing icon and native chevron are outside this label slot.
+    // Allocate enough width even on templates with an auto-sized text column.
+    content.MinWidth(236);
+    for (const auto unit : {GridUnitType::Star, GridUnitType::Auto}) {
+        ColumnDefinition col;
+        col.Width(GridLength{1.0, unit});
+        content.ColumnDefinitions().Append(col);
+    }
+    TextBlock title;
+    title.Text(decoration.title);
+    title.FontFamily(oldText.FontFamily());
+    title.FontSize(oldText.FontSize());
+    title.Foreground(TrayXamlBrush(palette.text));
+    title.VerticalAlignment(VerticalAlignment::Center);
+    content.Children().Append(title);
+
+    StackPanel detail;
+    detail.Orientation(Orientation::Horizontal);
+    detail.Spacing(7);
+    detail.HorizontalAlignment(HorizontalAlignment::Right);
+    detail.VerticalAlignment(VerticalAlignment::Center);
+    if (decoration.swatch) {
+        Border swatch;
+        swatch.Width(12);
+        swatch.Height(12);
+        swatch.CornerRadius(CornerRadius{3, 3, 3, 3});
+        swatch.Background(TrayXamlBrush(*decoration.swatch));
+        swatch.BorderBrush(TrayXamlBrush(palette.text, 90));
+        swatch.BorderThickness(Thickness{1, 1, 1, 1});
+        swatch.VerticalAlignment(VerticalAlignment::Center);
+        detail.Children().Append(swatch);
+    }
+    TextBlock value;
+    value.Text(decoration.value);
+    value.FontFamily(oldText.FontFamily());
+    value.FontSize(12);
+    value.Foreground(TrayXamlBrush(valueColor));
+    value.VerticalAlignment(VerticalAlignment::Center);
+    detail.Children().Append(value);
+    Grid::SetColumn(detail, 1);
+    content.Children().Append(detail);
+
+    if (grid) {
+        // Leave the native named TextBlock and its bindings in place. The
+        // overlay occupies only its own cell, not the chevron or icon cell.
+        content.Margin(oldText.Margin());
+        Grid::SetColumn(content, Grid::GetColumn(oldText));
+        Grid::SetColumnSpan(content, Grid::GetColumnSpan(oldText));
+        Grid::SetRow(content, Grid::GetRow(oldText));
+        Grid::SetRowSpan(content, Grid::GetRowSpan(oldText));
+        grid.Children().Append(content);
+        oldText.Visibility(Visibility::Collapsed);
+    } else if (presenter) {
+        presenter.HorizontalContentAlignment(HorizontalAlignment::Stretch);
+        presenter.Content(content);
+    } else {
+        uint32_t index = 0;
+        if (!stack.Children().IndexOf(oldText, index)) return false;
+        content.Margin(oldText.Margin());
+        stack.Children().InsertAt(index + 1, content);
+        oldText.Visibility(Visibility::Collapsed);
+    }
+    return true;
+}
+
+void RefreshCollectionSubmenuDecorations() {
+    if (!g_collectionXamlMenuActive) return;
+    for (auto& decoration : g_collectionSubmenuDecorations) {
+        if (decoration.installed || decoration.attempts >= 24) continue;
+        ++decoration.attempts;
+        try {
+            decoration.installed = InstallCollectionSubmenuDecoration(decoration);
+        } catch (const winrt::hresult_error&) {
+            // Keep the normal submenu template on an unfamiliar Windows build.
+        } catch (...) {}
+        if (!decoration.installed && decoration.attempts == 24)
+            Wh_Log(L"Collection submenu '%ls': retaining inline value (native label slot not found)",
+                   decoration.title.c_str());
+    }
+}
+
+winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem CreateCollectionSubmenu(
+    PCWSTR title, UINT command, const std::wstring& value = {},
+    std::optional<COLORREF> swatch = std::nullopt) {
+    std::wstring caption(title);
+    if (!value.empty()) caption += L" · " + value;
+    auto item = CreateTrayXamlSubmenu(caption.c_str(), BreadcrumbMenuItemGlyph(command));
+    item.MinWidth(kCollectionMenuRowWidth);
+    item.MinHeight(kCollectionMenuRowHeight);
+    winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetName(item, caption.c_str());
+    if (!value.empty()) {
+        g_collectionSubmenuDecorations.push_back({item, title, value, caption, swatch});
+        const UINT_PTR generation = g_collectionXamlGeneration;
+        item.Loaded([generation](auto const&, auto const&) {
+            if (g_collectionXamlMenuActive && generation == g_collectionXamlGeneration)
+                RefreshCollectionSubmenuDecorations();
+        });
+    }
+    return item;
+}
+
+// Filter rows retain their leading icons or color swatches and their trailing
+// check/direction glyph. The MenuFlyoutItem itself still owns activation and
+// keyboard navigation; its template only changes the row's presentation.
+std::wstring CollectionXamlColorString(COLORREF color) {
+    constexpr wchar_t hex[] = L"0123456789ABCDEF";
+    std::wstring result = L"#FF";
+    for (BYTE value : {GetRValue(color), GetGValue(color), GetBValue(color)}) {
+        result += hex[value >> 4];
+        result += hex[value & 15];
+    }
+    return result;
+}
+
+winrt::Windows::UI::Xaml::Controls::ControlTemplate CreateCollectionXamlRowTemplate() {
+    using namespace winrt::Windows::UI::Xaml;
+    using namespace winrt::Windows::UI::Xaml::Controls;
+    const auto palette = CurrentTrayXamlMenuPalette();
+    std::wstring xaml = LR"(
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         TargetType="MenuFlyoutItem">
+          <Grid x:Name="LayoutRoot" Background="Transparent">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal"/>
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Row.Background" Value="@HOVER@"/>
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="Row.Background" Value="@PRESSED@"/>
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Disabled"/>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Border x:Name="Row" Background="Transparent" CornerRadius="5"
+                    Padding="10,6,10,6" MinHeight="34">
+              <ContentPresenter Content="{TemplateBinding Tag}"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Center"/>
+            </Border>
+          </Grid>
+        </ControlTemplate>)";
+    xaml.replace(xaml.find(L"@HOVER@"), 7, CollectionXamlColorString(palette.surface));
+    xaml.replace(xaml.find(L"@PRESSED@"), 9, CollectionXamlColorString(
+        MixThemeColors(palette.background, palette.accent, 48)));
+    return Markup::XamlReader::Load(winrt::hstring{xaml}).as<ControlTemplate>();
+}
+
+winrt::Windows::UI::Xaml::Controls::MenuFlyoutItem CreateCollectionXamlItem(
+    PCWSTR label, UINT command, bool checked,
+    winrt::Windows::UI::Xaml::Controls::ControlTemplate const& rowTemplate,
+    bool enabled = true, bool inSubmenu = false) {
+    using namespace winrt::Windows::UI::Xaml;
+    using namespace winrt::Windows::UI::Xaml::Controls;
+    const auto palette = CurrentTrayXamlMenuPalette();
+    const COLORREF textColor = enabled ? palette.text :
+        MixThemeColors(palette.text, palette.background, 60);
+
+    MenuFlyoutItem item;
+    item.Text(label);
+    item.IsEnabled(enabled);
+    item.Foreground(TrayXamlBrush(textColor));
+    item.MinWidth(inSubmenu ? 148.0 : kCollectionMenuRowWidth);
+    item.MinHeight(kCollectionMenuRowHeight);
+    item.CornerRadius(CornerRadius{5, 5, 5, 5});
+    item.Template(rowTemplate);
+    Automation::AutomationProperties::SetName(item, label);
+
+    Grid content;
+    content.IsHitTestVisible(false);
+    content.ColumnSpacing(8.0);
+    for (auto unit : {GridUnitType::Pixel, GridUnitType::Star, GridUnitType::Pixel}) {
+        ColumnDefinition col;
+        col.Width(GridLength{unit == GridUnitType::Star ? 1.0 : 16.0, unit});
+        content.ColumnDefinitions().Append(col);
+    }
+    if (command >= kPickerColorFirst && command < kPickerColorFirst + kColorCount) {
+        Border swatch;
+        swatch.Width(14);
+        swatch.Height(14);
+        swatch.VerticalAlignment(VerticalAlignment::Center);
+        swatch.HorizontalAlignment(HorizontalAlignment::Center);
+        swatch.CornerRadius(CornerRadius{4, 4, 4, 4});
+        swatch.Background(TrayXamlBrush(kColorSwatches[command - kPickerColorFirst].color));
+        swatch.BorderBrush(TrayXamlBrush(palette.text, 150));
+        swatch.BorderThickness(Thickness{1, 1, 1, 1});
+        content.Children().Append(swatch);
+    } else {
+        auto icon = CreateTrayXamlIcon(BreadcrumbMenuItemGlyph(command),
+            command == kPickerToggleFavorite && g_collectionXamlContext &&
+                g_collectionXamlContext->favorite && enabled ? palette.accent : textColor);
+        icon.FontSize(14);
+        icon.VerticalAlignment(VerticalAlignment::Center);
+        content.Children().Append(icon);
+    }
+    TextBlock text;
+    text.Text(label);
+    text.FontFamily(winrt::Windows::UI::Xaml::Media::FontFamily(L"Segoe UI"));
+    text.FontSize(13);
+    text.Foreground(TrayXamlBrush(textColor));
+    text.VerticalAlignment(VerticalAlignment::Center);
+    Grid::SetColumn(text, 1);
+    content.Children().Append(text);
+    if (checked) {
+        const bool direction = command == kPickerSortName || command == kPickerSortDate;
+        const UINT glyph = direction
+            ? (SortIsDescending(g_collectionSort) ? 0xE70D : 0xE70E) : 0xE73E;
+        auto trailing = CreateTrayXamlIcon(glyph, palette.accent);
+        trailing.FontSize(12);
+        trailing.VerticalAlignment(VerticalAlignment::Center);
+        Grid::SetColumn(trailing, 2);
+        content.Children().Append(trailing);
+    }
+    item.Tag(content);
+    const UINT_PTR generation = g_collectionXamlGeneration;
+    item.Click([command, generation](auto const&, auto const&) {
+        if (g_collectionXamlMenuActive && generation == g_collectionXamlGeneration) {
+            // Applying filters may relayout the picker. Wait until the popup
+            // has released its focus and the original picker is active again.
+            g_collectionXamlCommand = command;
+        }
+    });
+    return item;
+}
+
+void HandleWallpaperContextMenuCommand(HWND picker, const PickerWallpaperMenuContext& context,
+                                       UINT command) {
+    if (!command) return;
+    if (command == kPickerToggleFavorite) ToggleFavoritePath(context.path);
+    else if (command == kPickerShowInExplorer) ShowWallpaperInExplorer(picker, context.path);
+    else if (command == kPickerGoToCurrent) GoToCurrentWallpaper(context.currentFiltered);
+    else if (HandleCollectionFilterCommand(command)) return;
+    else if (command == kPanelShortcuts) ShowPanelShortcuts(picker, context.anchor, false);
+    else if (const auto* layout = FindPickerLayout(command)) ApplyPickerLayout(*layout);
+}
+
+void CompleteCollectionXamlMenu(HWND host, UINT_PTR generation,
+                                bool openingFailed = false) {
+    if (!g_collectionXamlMenuActive || generation != g_collectionXamlGeneration) return;
+    const UINT command = openingFailed ? 0 : g_collectionXamlCommand;
+    auto context = std::move(g_collectionXamlContext);
+    g_collectionXamlContext.reset();
+    const HWND picker = g_pickerWindow;
+    const HWND previousFocus = g_collectionXamlPreviousFocus;
+    const HWND foreground = GetForegroundWindow();
+    const bool externalFocus = foreground && !IsTrayXamlFlyoutWindow(foreground) &&
+        !IsPickerMenuInteractionWindow(foreground);
+    const bool closePicker = g_pickerCloseAfterBreadcrumbMenu ||
+        (!openingFailed && !command && externalFocus);
+
+    KillTimer(host, kTrayFlyoutThemeTimer);
+    RemoveTrayXamlMenuMouseHook();
+    const bool pickerVisible = picker && IsWindow(picker) && IsWindowVisible(picker) &&
+        !g_projectionClosing && !g_shuttingDown.load();
+    if (pickerVisible && !closePicker) {
+        // Do not call ShowPicker: it would reset the browsed selection/page.
+        SetForegroundWindow(picker);
+    }
+    ShowWindow(host, SW_HIDE);
+    SetWindowPos(host, HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    g_trayXamlFlyout = nullptr;
+    g_collectionSubmenuDecorations.clear();
+    RemoveTrayXamlMenuKeyboardHook();
+    g_trayThemedPopupIdentities.clear();
+    g_collectionXamlPreviousFocus = nullptr;
+    g_collectionXamlCommand = 0;
+    g_collectionXamlMenuActive = false;
+    g_pickerCloseAfterBreadcrumbMenu = false;
+    g_breadcrumbMenuDismissActive = false;
+    if (!pickerVisible) return;
+    if (closePicker) {
+        HidePickerWindow(picker);
+        return;
+    }
+    if (GetForegroundWindow() == picker) {
+        if (previousFocus && IsWindow(previousFocus) && IsWindowVisible(previousFocus) &&
+            (previousFocus == picker || IsChild(picker, previousFocus))) {
+            SetFocus(previousFocus);
+        } else {
+            SetFocus(picker);
+        }
+    }
+    if (command && context) HandleWallpaperContextMenuCommand(picker, *context, command);
+    else if (command) HandleCollectionFilterCommand(command);
+}
+
+bool ShowPickerCollectionMenuXaml(POINT anchor, const PickerWallpaperMenuContext* context) {
+    using namespace winrt::Windows::UI::Xaml;
+    using namespace winrt::Windows::UI::Xaml::Controls;
+    const HWND host = g_hostWindow;
+    if (!host || !g_trayXamlReady || !g_trayXamlAnchor || g_trayXamlFlyout) return false;
+
+    const UINT_PTR generation = ++g_collectionXamlGeneration;
+    g_collectionXamlMenuActive = true;
+    g_breadcrumbMenuDismissActive = true;
+    g_pickerCloseAfterBreadcrumbMenu = false;
+    g_collectionXamlCommand = 0;
+    g_collectionXamlPreviousFocus = GetFocus();
+    g_collectionXamlContext.reset();
+    g_collectionSubmenuDecorations.clear();
+    try {
+        if (context) g_collectionXamlContext = *context;
+        ApplyTrayXamlTheme();
+        MenuFlyout flyout;
+        flyout.MenuFlyoutPresenterStyle(CreateTrayXamlPresenterStyle());
+        const auto rowTemplate = CreateCollectionXamlRowTemplate();
+        auto addItem = [&](PCWSTR label, UINT id, bool checked = false, bool enabled = true) {
+            flyout.Items().Append(CreateCollectionXamlItem(label, id, checked, rowTemplate, enabled));
+        };
+        auto divider = [&]() {
+            auto separator = CreateTrayXamlSeparator();
+            separator.Margin(Thickness{0, 3, 0, 3});
+            flyout.Items().Append(separator);
+        };
+        if (context) {
+            addItem(context->favorite ? L"Remove from Favorites" : L"Add to Favorites",
+                    kPickerToggleFavorite, false, !context->path.empty());
+            addItem(L"Show in File Explorer", kPickerShowInExplorer, false, !context->path.empty());
+            addItem(context->currentCaption.c_str(), kPickerGoToCurrent, false, context->currentAvailable);
+            divider();
+        }
+        addItem(L"Favorites only", kPickerFavoritesOnly, g_favoritesOnly);
+        addItem(L"Recently added (last 7 days)", kPickerRecentlyAdded, g_recentlyAddedOnly);
+        divider();
+        addItem(L"Automatic order", kPickerSortAutomatic,
+                IsSortChecked(kPickerSortAutomatic, g_collectionSort));
+        addItem(L"Sort by name", kPickerSortName,
+                IsSortChecked(kPickerSortName, g_collectionSort));
+        addItem(L"Sort by date added", kPickerSortDate,
+                IsSortChecked(kPickerSortDate, g_collectionSort));
+        divider();
+
+        const bool colorActive = g_colorFilter >= 0 && static_cast<size_t>(g_colorFilter) < kColorCount;
+        const std::wstring colorValue = colorActive ? kColorSwatches[g_colorFilter].label : L"";
+        const std::optional<COLORREF> colorSwatch = colorActive
+            ? std::optional<COLORREF>(kColorSwatches[g_colorFilter].color) : std::nullopt;
+        auto colors = CreateCollectionSubmenu(L"Search by color", kPickerColorMenu, colorValue, colorSwatch);
+        colors.Items().Append(CreateCollectionXamlItem(
+            L"Any color", kPickerAnyColor, g_colorFilter < 0, rowTemplate, true, true));
+        for (size_t i = 0; i < kColorCount; ++i) {
+            colors.Items().Append(CreateCollectionXamlItem(kColorSwatches[i].label,
+                kPickerColorFirst + static_cast<UINT>(i), g_colorFilter == static_cast<int>(i),
+                rowTemplate, true, true));
+        }
+        flyout.Items().Append(colors);
+        const std::wstring typeValue = g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly
+            ? L"Static only" : g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly ? L"Live only" : L"";
+        auto types = CreateCollectionSubmenu(L"Wallpaper type", kPickerTypeMenu, typeValue);
+        types.Items().Append(CreateCollectionXamlItem(L"All wallpapers", kPickerTypeAll,
+            g_wallpaperTypeFilter == WallpaperTypeFilter::All, rowTemplate, true, true));
+        types.Items().Append(CreateCollectionXamlItem(L"Static only", kPickerTypeStatic,
+            g_wallpaperTypeFilter == WallpaperTypeFilter::StaticOnly, rowTemplate, true, true));
+        types.Items().Append(CreateCollectionXamlItem(L"Live only", kPickerTypeLive,
+            g_wallpaperTypeFilter == WallpaperTypeFilter::LiveOnly, rowTemplate, true, true));
+        flyout.Items().Append(types);
+        divider();
+        const bool canClear = HasCollectionFilter() || !g_pendingSearchQuery.empty() ||
+            (g_searchEdit && GetWindowTextLengthW(g_searchEdit) > 0);
+        addItem(L"Clear filters", kPickerClearFilters, false, canClear);
+        if (context) {
+            divider();
+            addItem(L"Keyboard shortcuts…", kPanelShortcuts);
+            if (context->showLayouts) {
+                auto layouts = CreateCollectionSubmenu(L"Layout", kTrayLayoutMenu);
+                for (const auto& layout : kPickerLayouts) {
+                    if (PickerCategory(layout.view) == PickerView::Fullscreen)
+                        layouts.Items().Append(CreateCollectionXamlItem(layout.label, layout.command,
+                            PickerLayoutChecked(layout), rowTemplate, true, true));
+                }
+                flyout.Items().Append(layouts);
+            }
+        }
+
+        flyout.Closed([host, generation](auto const&, auto const&) {
+            PostMessageW(host, kCollectionXamlMenuClosed, generation, 0);
+        });
+        g_trayXamlFlyout = flyout;
+        g_trayThemedPopupIdentities.clear();
+        // The filter button is right-anchored. A gallery context menu opens
+        // from the clicked point, with XAML handling monitor/work-area clamping.
+        SetWindowPos(host, HWND_TOPMOST, anchor.x, anchor.y, 1, 1, SWP_NOACTIVATE);
+        ShowWindow(host, SW_SHOWNORMAL);
+        SetForegroundWindow(host);
+        flyout.Placement(context ? Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft :
+                                   Primitives::FlyoutPlacementMode::BottomEdgeAlignedRight);
+        flyout.as<Primitives::FlyoutBase>().ShowAt(g_trayXamlAnchor);
+        RaiseTrayXamlPopups();
+        RefreshOpenTrayXamlPopupThemes();
+        InstallTrayXamlMenuMouseHook();
+        InstallTrayXamlMenuKeyboardHook();
+        SetTimer(host, kTrayFlyoutThemeTimer, 24, nullptr);
+        return true;
+    } catch (const winrt::hresult_error& error) {
+        Wh_Log(L"Collection XAML flyout failed: 0x%08X; using native menu",
+               static_cast<unsigned>(error.code()));
+    } catch (...) {
+        Wh_Log(L"Collection XAML flyout failed unexpectedly; using native menu");
+    }
+    if (g_trayXamlFlyout) {
+        try { g_trayXamlFlyout.Hide(); } catch (...) {}
+    }
+    CompleteCollectionXamlMenu(host, generation, true);
+    return false;
+}
+
+bool ShowCollectionFilterMenuXaml(POINT anchor) {
+    return ShowPickerCollectionMenuXaml(anchor, nullptr);
+}
+
 bool ShowTrayMenuXaml(HWND hwnd, POINT callbackPoint) {
     using namespace winrt::Windows::UI::Xaml;
     using namespace winrt::Windows::UI::Xaml::Controls;
@@ -22075,6 +30522,7 @@ bool ShowTrayMenuXaml(HWND hwnd, POINT callbackPoint) {
         RaiseTrayXamlPopups();
         RefreshOpenTrayXamlPopupThemes();
         InstallTrayXamlMenuMouseHook();
+        InstallTrayXamlMenuKeyboardHook();
         SetTimer(hwnd, kTrayFlyoutThemeTimer, 24, nullptr);
         return true;
     } catch (const winrt::hresult_error& error) {
@@ -22087,6 +30535,7 @@ bool ShowTrayMenuXaml(HWND hwnd, POINT callbackPoint) {
     SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     g_trayXamlFlyout = nullptr;
+    RemoveTrayXamlMenuKeyboardHook();
     return false;
 }
 
@@ -22320,6 +30769,11 @@ void ShowTrayMenuNative(HWND hwnd, POINT callbackPoint) {
 }
 
 void ShowTrayMenu(HWND hwnd, POINT callbackPoint) {
+    if (g_collectionXamlMenuActive) {
+        // Both menus use the same island. Close the picker menu first.
+        RequestDismissCollectionXamlMenu(true);
+        return;
+    }
     if (g_trayXamlReady && ShowTrayMenuXaml(hwnd, callbackPoint)) {
         return;
     }
@@ -22464,7 +30918,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                                   (DWORD_PTR)hwnd);
                 ShowWindow(g_searchEdit, SW_HIDE);
             }
-            g_breadcrumbSearchButtonRect = {498, 0, 528, 33};
+            g_breadcrumbSearchButtonRect = {528 - kBreadcrumbSearchButtonWidth, 0, 528, 33};
             for (size_t slot = 0; slot < kMaxPageSize; ++slot) {
                 const int x = 14 + (int)(slot % kGridColumns) * 132;
                 const int y = 59 + (int)(slot / kGridColumns) * 82;
@@ -22524,19 +30978,81 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             return 0;
         }
         case WM_CONTEXTMENU:
-            if (!g_quickEditActive && !g_breadcrumbMenuDismissActive &&
-                reinterpret_cast<HWND>(wParam) != g_searchEdit) {
+            if (!g_quickEditActive && !g_terminalSourcesActive && !g_projectionClosing &&
+                !g_breadcrumbMenuDismissActive && reinterpret_cast<HWND>(wParam) != g_searchEdit) {
                 POINT anchor{static_cast<short>(LOWORD(lParam)),
                              static_cast<short>(HIWORD(lParam))};
+                int favoriteImage = g_selectedImage;
                 if (anchor.x == -1 && anchor.y == -1) {
                     anchor = {12, 12};
                     ClientToScreen(hwnd, &anchor);
+                } else if (g_carouselView) {
+                    if (!UsesProjectionCanvas()) {
+                        POINT point = anchor;
+                        ScreenToClient(hwnd, &point);
+                        RECT gallery{};
+                        GetWindowRect(g_carouselView, &gallery);
+                        const HWND source = reinterpret_cast<HWND>(wParam);
+                        if ((source == g_carouselView || source == hwnd || source == g_pickerInputShield) &&
+                            PtInRect(&gallery, anchor)) {
+                            const int hit = UsesCarouselCanvas() ? HitTestCarousel(point) : HitTestGridCanvas(point);
+                            if (hit >= 0) favoriteImage = hit;
+                        }
+                    } else if (!IsFilmFanPicker()) {
+                        POINT point = anchor;
+                        ScreenToClient(g_carouselView, &point);
+                        RECT client{};
+                        GetClientRect(g_carouselView, &client);
+                        const auto layout = GetProjectionLayout(client.right, client.bottom);
+                        if (PtInRect(&layout.filmstrip, point)) {
+                            const double first = IsTerminalPicker() ? static_cast<double>(layout.first)
+                                : ProjectionStripPosition(layout).first;
+                            const size_t start = static_cast<size_t>(std::floor(first));
+                            const size_t end = std::min(g_visibleImageIndices.size(),
+                                static_cast<size_t>(std::ceil(first)) + layout.count);
+                            for (size_t i = start; i < end; ++i) {
+                                const RECT row = layout.Frame(static_cast<double>(i) - first);
+                                if (PtInRect(&row, point)) {
+                                    favoriteImage = static_cast<int>(g_visibleImageIndices[i]);
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
+                const std::wstring favoritePath = favoriteImage >= 0 &&
+                    static_cast<size_t>(favoriteImage) < g_images.size()
+                    ? g_images[static_cast<size_t>(favoriteImage)] : std::wstring{};
+                // Resolve the current wallpaper for the picker monitor (not
+                // the last applied path, which could belong to another display).
+                // Commit debounced text only after capturing the right-clicked file.
+                ApplyPendingSearch();
+                const auto activePath = ActiveWallpaperPathForFolder();
+                const int current = FindCollectionImageByPath(activePath);
+                const bool currentFiltered = current >= 0 && !CollectionImageVisible(current);
+                const PCWSTR currentLabel = currentFiltered ? L"Go to current wallpaper (clear filters)" :
+                    activePath.empty() ? L"Go to current wallpaper (unavailable)" :
+                    current < 0 ? L"Go to current wallpaper (not in collection)" :
+                    L"Go to current wallpaper";
+                const PickerWallpaperMenuContext context{
+                    favoritePath, currentLabel, anchor, collection_metadata::IsFavorite(favoritePath),
+                    current >= 0, currentFiltered, UsesProjectionCanvas() && !IsTerminalPicker()};
+                if (ShowPickerCollectionMenuXaml(anchor, &context)) return 0;
+                if (!IsWindowVisible(hwnd) || g_projectionClosing || g_trayXamlFlyout) return 0;
                 if (HMENU menu = CreatePopupMenu()) {
+                    AppendMenuW(menu, MF_STRING | (context.path.empty() ? MF_GRAYED : MF_ENABLED),
+                        kPickerToggleFavorite, context.favorite ? L"Remove from Favorites" : L"Add to Favorites");
+                    AppendMenuW(menu, MF_STRING | (context.path.empty() ? MF_GRAYED : MF_ENABLED),
+                        kPickerShowInExplorer, L"Show in File Explorer");
+                    AppendMenuW(menu, MF_STRING | (context.currentAvailable ? MF_ENABLED : MF_GRAYED),
+                        kPickerGoToCurrent, context.currentCaption.c_str());
+                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                    AppendCollectionFilterItems(menu, false);
+                    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(menu, MF_STRING, kPanelShortcuts, L"Keyboard shortcuts…");
                     // Projection and Film Fan retain their custom chrome. Give
                     // them access to the same layout choices without a new bar.
-                    if (UsesProjectionCanvas() && !IsTerminalPicker()) {
+                    if (context.showLayouts) {
                         if (HMENU layouts = CreatePopupMenu()) {
                             for (const auto& layout : kPickerLayouts)
                                 if (PickerCategory(layout.view) == PickerView::Fullscreen)
@@ -22554,10 +31070,8 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                     if (g_pickerCloseAfterBreadcrumbMenu) {
                         g_pickerCloseAfterBreadcrumbMenu = false;
                         HidePickerWindow(hwnd);
-                    } else if (command == kPanelShortcuts) {
-                        ShowPanelShortcuts(hwnd, anchor, false);
-                    } else if (const auto* layout = FindPickerLayout(command)) {
-                        ApplyPickerLayout(*layout);
+                    } else {
+                        HandleWallpaperContextMenuCommand(hwnd, context, command);
                     }
                 }
                 return 0;
@@ -22718,6 +31232,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             return result;
         }
         case WM_SHOWWINDOW:
+            if (!wParam) DismissPickerTooltip();
             if (wParam && NeedsPickerHoverRefresh()) {
                 SetTimer(hwnd, kFullscreenGridHoverTimer, 33, nullptr);
             } else {
@@ -22727,8 +31242,12 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             if (wParam) {
                 PositionPickerBackdrop();
             } else {
+                LogPickerCache(L"hide");
+                StopPickerVideoPreview();
                 if (UsesProjectionCanvas()) ResetProjectionFade();
+                StopControlVisibilityMotion(true);
                 KillTimer(hwnd, kPickerViewTransitionTimer);
+                g_pickerDismissStarted = 0;
                 g_pickerSwitchStarted = 0;
                 g_pickerResizeActive = false;
                 g_pickerResizeOnly = false;
@@ -22762,6 +31281,10 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             }
             break;
         case WM_TIMER:
+            if (wParam == kPickerTooltipTimer) {
+                UpdatePickerTooltipAtCursor(true);
+                return 0;
+            }
             if (wParam == kTerminalBlinkTimer) {
                 if (!IsTerminalPicker() || !IsWindowVisible(hwnd)) {
                     KillTimer(hwnd, kTerminalBlinkTimer);
@@ -22822,8 +31345,24 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 }
                 return 0;
             }
+            if (wParam == kControlVisibilityMotionTimer) {
+                TickControlVisibilityMotion();
+                return 0;
+            }
             if (wParam == kPickerViewTransitionTimer) {
                 const ULONGLONG now = GetTickCount64();
+                if (g_pickerDismissStarted) {
+                    const float t = std::clamp(static_cast<float>(now - g_pickerDismissStarted) /
+                        static_cast<float>(kPickerDismissDuration), 0.0f, 1.0f);
+                    if (t >= 1.0f) {
+                        g_pickerDismissStarted = 0;
+                        HidePickerWindow(hwnd);
+                    } else {
+                        g_pickerCanvasOpacity = g_pickerDismissFrom * (1.0f - t * t * (3.0f - 2.0f * t));
+                        if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+                    }
+                    return 0;
+                }
                 if (g_pickerSwitchStarted) {
                     const ULONGLONG elapsed = now - g_pickerSwitchStarted;
                     const float fade = g_pickerResizeOnly ? 1.0f : std::min(
@@ -22891,9 +31430,9 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                     g_pickerSubviewEntranceActive = false;
                 }
                 if (g_mosaicMorphStarted &&
-                    (!IsMosaicPicker() || MosaicMorphProgress(now) >= 1.0f)) {
+                    ((!UsesMosaicGeometry() && !g_sidebarLayoutMorph) || MosaicMorphProgress(now) >= 1.0f)) {
                     ClearMosaicMorph();
-                    if (IsMosaicPicker()) ScheduleThumbnailWindow();
+                    if (UsesMosaicGeometry()) ScheduleThumbnailWindow();
                 }
                 const bool movingControls = g_floatingPanelEntranceActive;
                 UpdateFloatingPanelEntrance(now);
@@ -23075,7 +31614,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 return 0;
             }
             if (wParam == kGridScrollAnimationTimer) {
-                if (IsMosaicPicker()) {
+                if (UsesMosaicGeometry()) {
                     const auto before = DesiredThumbnailPages();
                     const size_t firstBefore = MosaicFirstVisible();
                     g_mosaicScroll += (g_mosaicTarget - g_mosaicScroll) * 0.23;
@@ -23185,7 +31724,6 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                     const bool cursorAtTrigger =
                         PtInRect(&triggerRect, cursor) != 0;
                     if (cursorInMenu) {
-                        g_breadcrumbMenuCursorEntered = true;
                         g_breadcrumbMenuOutsideSince = 0;
                     } else if (cursorAtTrigger) {
                         // Wait for the click's mouse-up hook to toggle closed.
@@ -23220,7 +31758,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 TerminalSourcesKey(wParam, lParam);
                 return 0;
             }
-            if (HandlePickerUiHotkey((UINT)wParam)) {
+            if (HandlePickerUiHotkey((UINT)wParam, lParam)) {
                 return 0;
             }
             if (wParam == VK_ESCAPE && g_quickEditActive) {
@@ -23246,12 +31784,19 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 return 0;
             }
             break;
+        case WM_CHAR:
+            if (HandlePickerTypeToSearch(wParam, lParam)) return 0;
+            break;
         case WM_KEYUP:
             if (wParam == VK_SPACE || wParam == VK_RETURN) {
                 return 0;
             }
             break;
         case WM_ACTIVATE:
+            if (LOWORD(wParam) == WA_INACTIVE) DismissPickerTooltip();
+            // Moving focus into the shared XAML island is not a request to
+            // close the picker. Its filter Close handler owns that decision.
+            if (g_collectionXamlMenuActive) return 0;
             if (LOWORD(wParam) == WA_INACTIVE && !g_terminalSources.saving) {
                 HWND activated = (HWND)lParam;
                 if (!activated ||
@@ -23262,6 +31807,10 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             return 0;
         case WM_CLOSE:
             if (g_terminalSourcesActive && g_terminalSources.saving) return 0;
+            if (g_collectionXamlMenuActive) {
+                HidePickerWindow(hwnd);
+                return 0;
+            }
             // TrackPopupMenuEx runs its own loop; end it before hiding the
             // picker so its native popup cannot remain stranded onscreen.
             if (g_breadcrumbMenuDismissActive) {
@@ -23269,9 +31818,26 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 EndMenu();
                 return 0;
             }
+            if ((g_pickerView == PickerView::Strip || IsSidebarPicker()) &&
+                IsWindowVisible(hwnd) && GetForegroundWindow() == hwnd &&
+                !g_quickEditActive && !g_transitionActive && PanelControlMotionEnabled()) {
+                if (g_pickerDismissStarted) return 0;
+                if (SetTimer(hwnd, kPickerViewTransitionTimer, 16, nullptr)) {
+                    g_pickerDismissStarted = GetTickCount64();
+                    g_pickerDismissFrom = g_pickerCanvasOpacity;
+                    g_pickerSwitchStarted = 0;
+                    g_pickerSubviewEntranceActive = false;
+                    SetPickerWheelEnabled(false);
+                    DismissPickerTooltip();
+                    return 0;
+                }
+            }
             HidePickerWindow(hwnd);
             return 0;
         case WM_DESTROY:
+            DismissPickerTooltip();
+            if (g_pickerTooltip) DestroyWindow(g_pickerTooltip);
+            UnregisterClassW(kPickerTooltipClass, GetModuleHandleW(nullptr));
             ClosePanelShortcuts();
             UnregisterClassW(L"SimpleWallpaperSwitcherPanelShortcuts", GetModuleHandleW(nullptr));
             g_quickEditActive = false;
@@ -23285,7 +31851,9 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
                 g_quickEditFrameWindow = nullptr;
             }
             g_quickEditShield = nullptr;
-            if (g_breadcrumbMenuDismissActive) {
+            if (g_collectionXamlMenuActive) {
+                RequestDismissCollectionXamlMenu(true);
+            } else if (g_breadcrumbMenuDismissActive) {
                 EndMenu();
             }
             if (g_pickerInputShield) {
@@ -23358,12 +31926,9 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             ClearThumbnailCache();
             ClearProjectionPreview();
             DestroyPickerLayeredSurface();
-            g_carouselWicFactory = nullptr;
             g_pickerD2DFactory = nullptr;
-            if (g_carouselComInitialized) {
-                CoUninitialize();
-                g_carouselComInitialized = false;
-            }
+            g_pickerWarm.clear();
+            g_pickerWarmBytes = 0;
             if (g_pickerFont) {
                 DeleteObject(g_pickerFont);
                 g_pickerFont = nullptr;
@@ -23407,6 +31972,10 @@ void FreeQueuedBackgroundResults(HWND window) {
     }
     while (PeekMessageW(&queued, window, kSharedPickerPreviewReady, kSharedPickerPreviewReady, PM_REMOVE))
         delete reinterpret_cast<SharedPickerPreviewResult*>(queued.lParam);
+    while (PeekMessageW(&queued, window, kColorProfilesReady, kColorProfilesReady, PM_REMOVE))
+        delete reinterpret_cast<ColorIndexResult*>(queued.lParam);
+    while (PeekMessageW(&queued, window, kWallpaperSourceWatchesReady, kWallpaperSourceWatchesReady, PM_REMOVE))
+        delete reinterpret_cast<SourceWatchResult*>(queued.lParam);
 }
 
 constexpr WCHAR kDesktopFrameClass[] = L"SimpleWallpaperSwitcherDesktopFrame";
@@ -23722,12 +32291,20 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
     if (g_taskbarCreatedMessage && message == g_taskbarCreatedMessage) {
         AddTrayIcon(hwnd);
         RefreshDesktopFrame(hwnd);
+        live_wallpaper::Post(live_wallpaper::kTopology, 1);
         return 0;
     }
 
     switch (message) {
         case WM_DISPLAYCHANGE:
             RefreshDesktopFrame(hwnd);
+            live_wallpaper::Post(live_wallpaper::kTopology, 0);
+            return 0;
+        case WM_POWERBROADCAST:
+            live_wallpaper::Post(live_wallpaper::kPower, wParam);
+            return TRUE;
+        case live_wallpaper::kStatusChanged:
+            live_wallpaper::SyncBadge();
             return 0;
         case WM_INITMENUPOPUP:
             // The menu's #32768 window may not exist yet when its owner-draw
@@ -23738,13 +32315,18 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
         case kApplyTrayMenuCorners:
             ApplyBreadcrumbMenuCorners();
             return 0;
+        case kCollectionXamlMenuClosed:
+            CompleteCollectionXamlMenu(hwnd, static_cast<UINT_PTR>(wParam));
+            return 0;
         case kTrayXamlMenuClosed:
+            if (g_collectionXamlMenuActive) return 0;
             KillTimer(hwnd, kTrayFlyoutThemeTimer);
             RemoveTrayXamlMenuMouseHook();
             ShowWindow(hwnd, SW_HIDE);
             SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             g_trayXamlFlyout = nullptr;
+            RemoveTrayXamlMenuKeyboardHook();
             g_trayThemedPopupIdentities.clear();
             if (g_pendingTrayGalleryCommand) {
                 const UINT command = g_pendingTrayGalleryCommand;
@@ -23754,12 +32336,27 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 }
             }
             return 0;
+        case kDismissCollectionXamlMenu:
+            if (g_collectionXamlMenuActive && wParam == g_collectionXamlGeneration) {
+                try {
+                    if (g_trayXamlFlyout && g_trayXamlFlyout.IsOpen()) {
+                        g_trayXamlFlyout.Hide();
+                    } else {
+                        CompleteCollectionXamlMenu(hwnd, static_cast<UINT_PTR>(wParam));
+                    }
+                } catch (...) {
+                    CompleteCollectionXamlMenu(hwnd, static_cast<UINT_PTR>(wParam));
+                }
+            }
+            return 0;
         case kDismissTrayXamlMenu:
-            if (g_trayXamlFlyout) {
+            if (!g_collectionXamlMenuActive && g_trayXamlFlyout) {
                 try {
                     g_trayXamlFlyout.Hide();
                 } catch (...) {
-                    ShowWindow(hwnd, SW_HIDE);
+                    // A failed Hide must still release the shared menu's
+                    // hooks and ownership through the normal close path.
+                    PostMessageW(hwnd, kTrayXamlMenuClosed, 0, 0);
                 }
             }
             return 0;
@@ -23774,7 +32371,29 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 PostMessageW(hwnd, kRefreshTrayMenuChevron, 0, 0);
             }
             break;
+        case kWallpaperSourceWatchesReady: {
+            std::unique_ptr<SourceWatchResult> result(reinterpret_cast<SourceWatchResult*>(lParam));
+            AcceptWallpaperSourceWatches(*result);
+            ScheduleWallpaperSourceRefresh(hwnd);
+            return 0;
+        }
+        case kWallpaperSourcesChanged:
+            g_sourceChangePosted = false;
+            g_sourceRefreshNeeded = true;
+            ScheduleWallpaperSourceRefresh(hwnd);
+            return 0;
         case WM_TIMER:
+            if (wParam == kColorCacheSaveTimer) {
+                collection_color::SavePending(hwnd);
+                return 0;
+            }
+            if (wParam == kWallpaperSourceRefreshTimer) {
+                KillTimer(hwnd, kWallpaperSourceRefreshTimer);
+                if (g_pickerWindow && IsWindowVisible(g_pickerWindow)) {
+                    TryRefreshWallpaperSources();
+                }
+                return 0;
+            }
             if (wParam == kDesktopFrameTimer) {
                 if (g_desktopFrameWindow) {
                     PlaceDesktopFrame();
@@ -23815,8 +32434,15 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 if (!g_trayXamlFlyout || !g_trayXamlFlyout.IsOpen()) {
                     KillTimer(hwnd, kTrayFlyoutThemeTimer);
                 } else {
-                    RaiseTrayXamlPopups();
-                    RefreshOpenTrayXamlPopupThemes();
+                    const HWND foreground = GetForegroundWindow();
+                    if (g_collectionXamlMenuActive && foreground &&
+                        !IsTrayXamlFlyoutWindow(foreground) &&
+                        !IsPickerMenuInteractionWindow(foreground)) {
+                        RequestDismissCollectionXamlMenu(true);
+                    } else {
+                        RaiseTrayXamlPopups();
+                        RefreshOpenTrayXamlPopupThemes();
+                    }
                 }
                 return 0;
             }
@@ -23826,8 +32452,44 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 (ImageScanResult*)lParam);
             if (result->generation == g_scanGeneration.load()) {
                 g_imageScanInProgress = false;
+                g_imageScanReplacesCollection = false;
+                if (result->keepPickerState && g_transitionActive) {
+                    // In-flight wallpaper changes still refer to the current indices.
+                    g_sourceRefreshNeeded = true;
+                    ScheduleThumbnailWindow();
+                    return 0;
+                }
+                ScheduleWallpaperSourceRefresh(hwnd);
+                if (result->keepPickerState && result->folderUnavailable == g_folderUnavailable &&
+                    result->images == g_images && result->colorStamps == g_colorFileStamps) {
+                    ScheduleThumbnailWindow();
+                    if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+                    return 0;
+                }
+                const auto selection = g_selectedImage >= 0 &&
+                    static_cast<size_t>(g_selectedImage) < g_images.size()
+                    ? g_images[static_cast<size_t>(g_selectedImage)] : std::wstring{};
                 g_folderUnavailable = result->folderUnavailable;
+                if (result->keepPickerState) {
+                    ++g_folderGeneration;
+                    g_mosaicRatios.clear();
+                    g_hoveredGridImage = -1;
+                    g_hoveredCarouselImage = -1;
+                    ResetProjectionStrip();
+                    if (g_pickerWindow) KillTimer(g_pickerWindow, kGridScrollAnimationTimer);
+                }
+                collection_color::NewScan();
                 g_images = std::move(result->images);
+                g_colorFileStamps = std::move(result->colorStamps);
+                for (auto it = g_pickerWarm.begin(); it != g_pickerWarm.end();) {
+                    const auto stamp = g_colorFileStamps.find(it->first);
+                    if (stamp == g_colorFileStamps.end() || !(stamp->second == it->second.stamp)) {
+                        g_pickerWarmBytes -= it->second.pixels->bytes.size();
+                        it = g_pickerWarm.erase(it);
+                        ++g_pickerCacheStats.evictions;
+                    } else ++it;
+                }
+                collection_metadata::Observe(g_images, !result->folderUnavailable);
                 const auto roots = WallpaperRootOptions();
                 RefreshMiniFolderWidth(roots.size() > 1 ||
                     (!roots.empty() && !DirectImageFolders(roots.front().path).empty()));
@@ -23840,63 +32502,112 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                                                  g_lastSelectedPath.c_str(), -1,
                                                  TRUE) == CSTR_EQUAL) {
                             g_selectedImage = (int)i;
-                            g_currentImage = (int)i;
+                            if (!IsVideoFile(g_images[i].c_str()) || live_wallpaper::IsActive(g_images[i]))
+                                g_currentImage = (int)i;
                             g_page = PageForImageIndex(i);
                             break;
                         }
                     }
                 }
+                if (result->keepPickerState && !selection.empty()) {
+                    auto selected = std::find_if(g_images.begin(), g_images.end(),
+                        [&](const std::wstring& path) {
+                            return CompareStringOrdinal(path.c_str(), -1,
+                                selection.c_str(), -1, TRUE) == CSTR_EQUAL;
+                        });
+                    if (selected != g_images.end()) {
+                        g_selectedImage = static_cast<int>(selected - g_images.begin());
+                    }
+                }
+                StartColorIndex();
                 RebuildSearchResults(false);
+                RefreshFavoriteControls();
             }
             return 0;
         }
+        case kColorProfilesReady: {
+            std::unique_ptr<ColorIndexResult> result(reinterpret_cast<ColorIndexResult*>(lParam));
+            if (result->generation != g_colorIndexGeneration.load()) return 0;
+            bool changed = false;
+            for (auto& [path, profile] : result->profiles) {
+                const auto stamp = g_colorFileStamps.find(path);
+                if (stamp == g_colorFileStamps.end() || !(stamp->second == profile.stamp)) continue;
+                changed |= profile.usable;
+                collection_color::profiles.insert_or_assign(path, std::move(profile));
+            }
+            // Periodic or final checkpoints; encode/write on the serial worker.
+            collection_color::ScheduleSave(hwnd, changed, result->finished);
+            g_colorIndexCompleted += result->profiles.size();
+            g_colorIndexStatus = L"Analyzing colors (" + std::to_wstring(g_colorIndexCompleted) +
+                L"/" + std::to_wstring(g_colorIndexTotal) + L")…";
+            if (result->finished) {
+                g_colorIndexing = false;
+                Wh_Log(L"[Color] Indexing completed");
+                if (g_colorFilter >= 0) {
+                    RebuildSearchResults(true, true);
+                    RefreshFavoriteControls();
+                }
+            } else if (g_colorFilter >= 0) {
+                UpdatePageLabel();
+                RefreshFavoriteControls();
+            }
+            return 0;
+        }
+        case kResolveWarmPickerPages:
+            g_resolveWarmPagesPosted = false;
+            ScheduleThumbnailWindow();
+            return 0;
         case kThumbnailPageReady: {
             std::unique_ptr<ThumbnailPageResult> result(
                 (ThumbnailPageResult*)lParam);
-            g_pendingThumbnailPages.erase(
-                std::remove_if(
-                    g_pendingThumbnailPages.begin(),
-                    g_pendingThumbnailPages.end(),
-                    [&](const PendingThumbnailPage& pending) {
-                        return pending.generation == result->generation &&
-                               pending.page == result->page;
-                    }),
-                g_pendingThumbnailPages.end());
-
-            if (result->generation == g_folderGeneration.load()) {
-                for (size_t slot = 0; slot < result->metadata.size(); ++slot) {
-                    const auto& m = result->metadata[slot];
-                    const size_t image = ImageIndexForPageSlot(result->page, slot);
-                    if (image < g_images.size() && m.width && m.height) {
-                        const double ratio = static_cast<double>(m.width) / m.height;
-                        const auto oldRatio = g_mosaicRatios.find(image);
-                        if (oldRatio == g_mosaicRatios.end() || oldRatio->second != ratio) {
-                            g_mosaicRatios[image] = ratio;
-                            g_mosaicGeometryDirty = true;
-                        }
-                    }
-                }
-                BuildMosaicGeometry();
+            if (result->final) {
+                g_pendingThumbnailPages.erase(std::remove_if(g_pendingThumbnailPages.begin(),
+                    g_pendingThumbnailPages.end(), [&](const PendingThumbnailPage& p) {
+                        return p.generation == result->generation && p.page == result->page;
+                    }), g_pendingThumbnailPages.end());
+                if (result->cancelled) ++g_pickerCacheStats.cancelled;
+                if (result->elapsed >= 250)
+                    Wh_Log(L"[SWS cache] slow page=%zu elapsed=%llums cancelled=%d",
+                        result->page, result->elapsed, static_cast<int>(result->cancelled));
             }
-            const std::vector<size_t> desired = DesiredThumbnailPages();
-            if (result->generation == g_folderGeneration.load() &&
-                IsPageInList(desired, result->page)) {
-                for (auto it = g_thumbnailCache.begin();
-                     it != g_thumbnailCache.end(); ++it) {
-                    if (it->page == result->page) {
-                        DestroyCachedPage(*it);
-                        g_thumbnailCache.erase(it);
-                        break;
+            g_pickerCacheStats.failed += result->failed;
+            const bool current = result->generation == g_folderGeneration.load();
+            auto entry = std::find_if(g_thumbnailCache.begin(), g_thumbnailCache.end(),
+                [&](const auto& item) { return item.page == result->page; });
+            bool changed = false;
+            for (size_t slot = 0; slot < result->bitmaps.size(); ++slot) {
+                auto& pixels = result->bitmaps[slot];
+                if (!pixels) continue;
+                ++g_pickerCacheStats.decoded;
+                if (!current) continue;
+                const auto image = ImageIndexForPageSlot(result->page, slot);
+                if (image >= g_images.size()) continue;
+                const auto& path = g_images[image];
+                auto m = result->metadata[slot];
+                const auto stamp = g_colorFileStamps.find(path);
+                if (stamp != g_colorFileStamps.end()) {
+                    m.fileSize = stamp->second.size;
+                    RememberPickerImage(path, stamp->second, pixels, m);
+                }
+                if (m.width && m.height) {
+                    const double ratio = static_cast<double>(m.width) / m.height;
+                    auto old = g_mosaicRatios.find(image);
+                    if (old == g_mosaicRatios.end() || old->second != ratio) {
+                        g_mosaicRatios[image] = ratio;
+                        g_mosaicGeometryDirty = true;
                     }
                 }
-                g_thumbnailCache.push_back(
-                    {result->page, std::move(result->bitmaps),
-                     std::move(result->metadata), {}, {}});
-                InvalidateVisibleThumbnailPage(result->page);
+                if (entry == g_thumbnailCache.end()) continue;
+                entry->bitmaps[slot] = std::move(pixels);
+                entry->metadata[slot] = m;
+                changed = true;
+            }
+            if (current && entry != g_thumbnailCache.end() && result->final && !result->cancelled)
+                entry->complete = true;
+            if (changed && g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
+            if (result->final) {
                 ScheduleThumbnailWindow();
-            } else {
-                FreeThumbnailPageResult(result.release());
-                ScheduleThumbnailWindow();
+                if (g_pendingThumbnailPages.empty()) LogPickerCache(L"settled");
             }
             return 0;
         }
@@ -23914,7 +32625,12 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
         case kRestoreDesktopFrame:
             if (g_desktopFrameWindow) PlaceDesktopFrame();
             return 0;
-        case kWallpaperChangeDone:
+        case kWallpaperChangeDone: {
+            const bool wasMixed = static_cast<bool>(g_mixedWallpaperChange);
+            if (wasMixed) {
+                live_wallpaper::Finish(g_mixedWallpaperChange->id);
+                g_mixedWallpaperChange.reset();
+            }
             g_transitionActive = false;
             if (g_desktopFrameWindow) PlaceDesktopFrame();
             if (g_projectionWaitingForWallpaper) {
@@ -23926,6 +32642,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 (int)wParam >= 0 && (size_t)wParam < g_images.size() &&
                 g_images[(size_t)wParam] == g_transitionPath) {
                 g_currentImage = (int)wParam;
+                if (wasMixed) PersistWallpaperPath(g_currentImage);
                 if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
                 for (HWND tile : g_tiles) {
                     if (tile) {
@@ -23942,12 +32659,19 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 const int latestIndex = latest.imageIndex;
                 g_transitionPath.clear();
                 g_transitionCurrentSuperseded = false;
-                if (superseded && latestIndex >= 0 &&
+                if (superseded && !wasMixed && !g_queuedWallpaperChange && latestIndex >= 0 &&
                     latestIndex < (int)g_images.size()) {
-                    StartWallpaperChange(latestIndex);
+                    StartWallpaperChange(latestIndex, nullptr, true);
                 }
             }
+            if (g_queuedWallpaperChange) {
+                auto pending = std::move(*g_queuedWallpaperChange);
+                g_queuedWallpaperChange.reset();
+                DispatchWallpaperChange(std::move(pending), true);
+            }
+            ScheduleWallpaperSourceRefresh(hwnd);
             return 0;
+        }
         case kTerminalSourcesSaved:
             TerminalSourcesSaveCompleted();
             return 0;
@@ -24394,6 +33118,11 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             break;
         }
         case WM_DESTROY:
+            g_queuedWallpaperChange.reset();
+            g_mixedWallpaperChange.reset();
+            KillTimer(hwnd, kWallpaperSourceRefreshTimer);
+            KillTimer(hwnd, kColorCacheSaveTimer);
+            g_sourceWatches.clear();
             KillTimer(hwnd, kDesktopFrameTimer);
             if (g_desktopFrameWindow) {
                 DestroyWindow(g_desktopFrameWindow);
@@ -24402,6 +33131,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             StopBackgroundPosting();
             KillTimer(hwnd, kTrayFlyoutThemeTimer);
             RemoveTrayXamlMenuMouseHook();
+            RemoveTrayXamlMenuKeyboardHook(true);
             UnregisterHotKey(hwnd, kHotkeyId);
             UnregisterHotKey(hwnd, kNextWallpaperHotkeyId);
             UnregisterHotKey(hwnd, kPreviousWallpaperHotkeyId);
@@ -24453,6 +33183,9 @@ DWORD WINAPI UiThreadProc(void*) {
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE);
     }
 
+    collection_metadata::Load();
+    collection_color::Load();
+    media_runtime::Start();
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
     ApplyPickerThemeColors();
@@ -24468,6 +33201,12 @@ DWORD WINAPI UiThreadProc(void*) {
     desktopFrameClass.hInstance = hostClass.hInstance;
     desktopFrameClass.lpszClassName = kDesktopFrameClass;
     RegisterClassExW(&desktopFrameClass);
+    WNDCLASSEXW liveClass{sizeof(liveClass)};
+    liveClass.lpfnWndProc = live_wallpaper::WindowProc;
+    liveClass.hInstance = hostClass.hInstance;
+    liveClass.lpszClassName = live_wallpaper::kClass;
+    liveClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    RegisterClassExW(&liveClass);
     g_taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSEXW pickerClass{sizeof(pickerClass)};
     pickerClass.lpfnWndProc = PickerProc;
@@ -24580,15 +33319,13 @@ DWORD WINAPI UiThreadProc(void*) {
             StylePickerWindow(g_pickerWindow);
             ApplyPickerMaterial(g_pickerWindow);
         }
-        if (g_slideshowEnabled && HasWallpaperSources()) {
-            StartImageScan();
-        }
         AddTrayIcon(g_hostWindow);
         if (!RegisterPickerHotkey(g_hostWindow)) {
             Wh_Log(L"RegisterHotKey failed; tray icon remains available");
         }
     }
     if (g_hostWindow && g_pickerWindow) RefreshDesktopFrame(g_hostWindow);
+    if (g_hostWindow) live_wallpaper::Start(g_hostWindow);
     HANDLE wheelStop = g_pickerWindow
         ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
     g_pickerWheelVisibilityChanged = wheelStop
@@ -24599,11 +33336,19 @@ DWORD WINAPI UiThreadProc(void*) {
         ? CreateThread(nullptr, 0, PickerWheelThreadProc, &wheelArgs, 0, nullptr)
         : nullptr;
     SetEvent(g_readyEvent);
+    if (g_hostWindow && g_pickerWindow && g_slideshowEnabled && HasWallpaperSources()) {
+        StartImageScan();
+    }
     if (native_settings::migrationReviewPending.load())
         PostMessageW(g_hostWindow, kReviewMigratedSettings, 0, 0);
 
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        ObservePickerTooltipMessage(message);
+        if (!g_trayXamlKeyboardHook && message.wParam == VK_ESCAPE &&
+            HandleTrayXamlMenuEscape(message.message, VK_ESCAPE, true)) {
+            continue;
+        }
         if (g_migrationNoticeWindow && IsDialogMessageW(g_migrationNoticeWindow, &message)) continue;
         if (g_trayXamlReady) {
             BOOL xamlProcessedMessage = FALSE;
@@ -24632,6 +33377,7 @@ DWORD WINAPI UiThreadProc(void*) {
         g_pickerWheelVisibilityChanged = nullptr;
     }
     if (wheelStop) CloseHandle(wheelStop);
+    RemoveTrayXamlMenuKeyboardHook(true);
     if (g_trayXamlFlyout) {
         try {
             g_trayXamlFlyout.Hide();
@@ -24639,6 +33385,8 @@ DWORD WINAPI UiThreadProc(void*) {
         }
         g_trayXamlFlyout = nullptr;
     }
+    g_collectionSubmenuDecorations.clear();
+    g_collectionXamlContext.reset();
     if (g_trayXamlSource) {
         try {
             g_trayXamlSource.Content(nullptr);
@@ -24661,6 +33409,14 @@ DWORD WINAPI UiThreadProc(void*) {
         g_hostWindow = nullptr;
     }
     WaitForBackgroundThreads();
+    collection_color::FinishSaving();
+    if (g_wallpaperThread) {
+        WaitForSingleObject(g_wallpaperThread, INFINITE);
+        CloseHandle(g_wallpaperThread);
+        g_wallpaperThread = nullptr;
+    }
+    live_wallpaper::Stop();
+    media_runtime::Stop();
     if (g_searchFillBrush) {
         DeleteObject(g_searchFillBrush);
         g_searchFillBrush = nullptr;
@@ -24679,7 +33435,7 @@ DWORD WINAPI UiThreadProc(void*) {
     return 0;
 }
 
-// Native settings shell ported from windhawk-mawaqit v0.9.1-dev.1.
+// Native settings shell ported from windhawk-mawaqit.
 // XAML hosting, page structure and cards in that implementation were adapted
 // from Taskbar Fluent Media Player by Salyts & GR0UD (MIT).
 namespace native_settings {
@@ -24746,7 +33502,7 @@ static const std::vector<Section> storageSections = {
     }},
     {L"Appearance", {
         {L"Picker surfaces", {
-            {L"Appearance.PickerMaterial",L"Picker material",L"solid",0,L"Surface behind the wallpapers in Panel, Sidebar, and Strip. Cards only works with Control style set to None in Strip and Sidebar Grid, Large Previews, or Honeycomb. Other layouts use Solid.",{{L"solid",L"Solid"},{L"mica",L"Mica"},{L"acrylic",L"Acrylic"},{L"smoked-out",L"Smoked-Out"},{L"cards-only",L"Cards only"}}},
+            {L"Appearance.PickerMaterial",L"Picker material",L"solid",0,L"Surface behind the wallpapers in Panel, Sidebar, and Strip. Cards only works in Strip with any control style, and in Sidebar card layouts when controls are hidden. Sidebar Honeycomb always exposes the desktop. Other layouts use Solid.",{{L"solid",L"Solid"},{L"mica",L"Mica"},{L"acrylic",L"Acrylic"},{L"smoked-out",L"Smoked-Out"},{L"cards-only",L"Cards only"}}},
             {L"Appearance.SmokedOutOpacity",L"Smoked-Out opacity",L"60",2,L"Black tint opacity from 60 to 80 percent wherever Smoked-Out is selected.",{}},
         }},
         {L"Controls and help", {
@@ -24801,6 +33557,9 @@ static const std::vector<Section> storageSections = {
             {L"Wallpaper.WallpaperTarget",L"Wallpaper target",L"monitor-under-cursor",0,L"Choose which monitors receive the selected wallpaper. Span uses Windows' system-wide Span positioning mode.",{{L"monitor-under-cursor",L"Monitor under cursor"},{L"all-monitors",L"All monitors"},{L"span",L"Span across monitors"}}},
             {L"Wallpaper.WallpaperFit",L"Wallpaper fit",L"keep",0,L"Windows applies this positioning mode system-wide. Span target overrides this with Span.",{{L"keep",L"Keep Windows setting"},{L"fill",L"Fill"},{L"fit",L"Fit"},{L"stretch",L"Stretch"},{L"tile",L"Tile"},{L"center",L"Center"}}},
         }},
+        {L"Live wallpapers", {
+            {L"Wallpaper.LiveFrameRate",L"Live wallpaper frame rate",L"native",0,L"Limit new video frames rendered by the GPU live wallpaper renderer. Native follows the video; lower rates reduce rendering work without slowing playback. The compatibility player always uses Native.",{{L"native",L"Native"},{L"60",L"60 FPS"},{L"30",L"30 FPS"},{L"15",L"15 FPS"}}},
+        }},
         {L"Picture and slideshow", {
             {L"Wallpaper.BackgroundMode",L"Wallpaper mode",L"picture",0,L"Slideshow follows Wallpaper target. With Monitor under cursor, each timed change applies to the monitor under the pointer at that moment.",{{L"picture",L"Picture"},{L"slideshow",L"Slideshow"}}},
             {L"Wallpaper.SlideshowInterval",L"Change picture every",L"30m",0,L"Applies in Slideshow mode. Manually applying a wallpaper restarts the countdown.",{{L"1m",L"1 minute"},{L"10m",L"10 minutes"},{L"30m",L"30 minutes"},{L"1h",L"1 hour"},{L"6h",L"6 hours"},{L"1d",L"1 day"}}},
@@ -24848,6 +33607,14 @@ static const std::vector<Section> storageSections = {
         {L"Picker shortcuts", {
             {L"Hotkeys.OpenSettings",L"Open SWS Settings",L"ctrl+alt+s",0,L"Open Settings while the picker is active. Leave empty to disable it.",{}},
             {L"Hotkeys.Help",L"Keyboard shortcuts",L"f1",0,L"Open or close the picker shortcut help popup. Leave empty to disable it.",{}},
+            {L"Hotkeys.ToggleRecentlyAdded", L"Toggle Recently added", L"f6", 0,
+             L"Show wallpapers first discovered in the last seven days, newest first. Leave empty to disable it.", {}},
+            {L"Hotkeys.ToggleFavoritesOnly", L"Toggle Favorites only", L"f7", 0,
+             L"Combine favorite-only filtering with filename search. Leave empty to disable it.", {}},
+            {L"Hotkeys.ToggleFavorite", L"Add / remove favorite wallpaper", L"f9", 0,
+             L"Add or remove the selected wallpaper from Favorites. Leave empty to disable it.", {}},
+            {L"Hotkeys.ToggleControlPanel", L"Toggle picker controls", L"f8", 0,
+             L"Show or hide picker controls where a control style is available. Visibility is remembered per Windows user. Leave empty to disable it.", {}},
             {L"Hotkeys.QuickEdit",L"Quick Edit shortcut",L"ctrl+shift+e",0,L"Works while the picker is active. Ctrl+E remains available as a legacy shortcut.",{}},
             {L"Hotkeys.LockPickerView",L"Lock picker view shortcut",L"0",1,L"Disable keyboard view switching. Mouse controls and context menus remain available.",{}},
             {L"Hotkeys.Category",L"Cycle picker view shortcut",L"ctrl+shift+alt+v",0,L"Cycles picker views while the picker is active.",{}},
@@ -24877,9 +33644,20 @@ static const auto sections = [] {
 // The current Windhawk settings page and exports write schema 4. Older
 // snapshots without a marker still need to distinguish missing fields from
 // explicit zero or empty values.
+// Schema 5 adds four shortcut fields. Complete older snapshots can
+// omit them; schema-5 empty values are deliberately disabled.
+static constexpr PCWSTR kCompleteSettingsSchema = L"5";
+
+static bool IsSchema5Shortcut(std::wstring_view key) {
+    return key == L"Hotkeys.ToggleRecentlyAdded" ||
+           key == L"Hotkeys.ToggleFavoritesOnly" ||
+           key == L"Hotkeys.ToggleControlPanel" ||
+           key == L"Hotkeys.ToggleFavorite";
+}
+
 static bool HasFullWindhawkSnapshot() {
     const auto schema = ReadWindhawkStringSetting(L"General.SettingsSchema");
-    if (schema == L"4") return true;
+    if (schema == L"4" || schema == kCompleteSettingsSchema) return true;
     if (schema.empty() &&
         (!ReadWindhawkStringSetting(L"wallpaperFolder").empty() ||
          !ReadWindhawkStringSetting(L"toggleHotkey").empty() ||
@@ -24901,11 +33679,14 @@ static std::wstring ScalarBaseForField(const Field& field, bool fullSnapshot) {
     auto raw = ReadWindhawkStringSetting(field.key);
     if (!raw.empty()) return raw;
     const auto schema = ReadWindhawkStringSetting(L"General.SettingsSchema");
-    if (wcscmp(field.key, L"Hotkeys.OpenSettings") == 0 && schema != L"2" && schema != L"3" && schema != L"4")
+    const bool modern = schema == L"4" || schema == kCompleteSettingsSchema;
+    if (wcscmp(field.key, L"Hotkeys.OpenSettings") == 0 && schema != L"2" && schema != L"3" && !modern)
         return field.initial;
-    if (wcscmp(field.key, L"Hotkeys.Help") == 0 && schema != L"3" && schema != L"4")
+    if (wcscmp(field.key, L"Hotkeys.Help") == 0 && schema != L"3" && !modern)
         return field.initial;
-    if ((wcscmp(field.key,L"Hotkeys.CategoryPrevious")==0 || wcscmp(field.key,L"Hotkeys.ViewPrevious")==0) && schema != L"4")
+    if ((wcscmp(field.key,L"Hotkeys.CategoryPrevious")==0 || wcscmp(field.key,L"Hotkeys.ViewPrevious")==0) && !modern)
+        return field.initial;
+    if (IsSchema5Shortcut(field.key) && schema != kCompleteSettingsSchema)
         return field.initial;
     // Empty is never an option value for a dropdown. An empty shortcut,
     // however, really means disabled in a full snapshot. The bootstrap
@@ -24937,7 +33718,7 @@ static bool MigrateLegacySettings() {
     // Windhawk can add current defaults during an upgrade while retaining
     // old keys. Schema 4 tells us how to read current values, not whether
     // this user has already migrated the old keys.
-    if (schema != L"4" && HasFullWindhawkSnapshot()) return false;
+    if (schema != L"4" && schema != kCompleteSettingsSchema && HasFullWindhawkSnapshot()) return false;
     const auto raw = [](PCWSTR key) {
         return ReadWindhawkStringSetting(key);
     };
@@ -25013,6 +33794,58 @@ static bool MigrateLegacySettings() {
     return true;
 }
 
+// Preserve dev-build local shortcut overrides whose old base was empty.
+// When inferring a new default from a missing legacy field, leave it disabled
+// if an already configured shortcut occupies that chord. Store that choice
+// with the ordinary base/value semantics so a later explicit raw edit wins.
+static bool MigrateSchema5Shortcuts(const std::map<std::wstring, std::wstring>& current) {
+    if (ReadWindhawkStringSetting(L"General.SettingsSchema") == kCompleteSettingsSchema)
+        return false;
+    std::lock_guard lock(overrideMutex);
+    auto next = overrides;
+    for (const auto& [key, base] : current) {
+        if (!IsSchema5Shortcut(key) || !ReadWindhawkStringSetting(key.c_str()).empty()) continue;
+        auto it = next.find(key);
+        if (it != next.end() && it->second.base.empty()) it->second.base = base;
+    }
+    for (const auto& [key, base] : current) {
+        if (!IsSchema5Shortcut(key) || !ReadWindhawkStringSetting(key.c_str()).empty()) continue;
+        const auto existing = next.find(key);
+        if (existing != next.end() && existing->second.base == base) continue;
+        HotkeyBinding proposed{};
+        if (!ParseHotkeyChord(base, &proposed) || !proposed.key) continue;
+        for (const auto& [other, otherBase] : current) {
+            if (other == key || (other != L"General.toggleHotkey" &&
+                !std::wstring_view(other).starts_with(L"Hotkeys."))) continue;
+            const auto prior = next.find(other);
+            // Another missing schema-5 field's inferred default is safe
+            // unless its user override assigns this chord explicitly.
+            const bool applicable = prior != next.end() && prior->second.base == otherBase;
+            if (IsSchema5Shortcut(other) && !applicable &&
+                ReadWindhawkStringSetting(other.c_str()).empty()) continue;
+            HotkeyBinding bound{};
+            if (ParseHotkeyChord(applicable ? prior->second.value : otherBase, &bound) &&
+                bound.key == proposed.key && bound.modifiers == proposed.modifiers) {
+                next[key] = Override{base, L""};
+                break;
+            }
+        }
+    }
+    bool changed = next.size() != overrides.size();
+    if (!changed) {
+        for (const auto& [key, entry] : next) {
+            const auto previous = overrides.find(key);
+            if (previous == overrides.end() || previous->second.base != entry.base ||
+                previous->second.value != entry.value) { changed = true; break; }
+        }
+    }
+    if (!changed) return false;
+    if (!PersistOverridesLocked(next))
+        Wh_Log(L"[PickerConfig] Could not persist schema-5 shortcut compatibility choices");
+    overrides = std::move(next);
+    return true;
+}
+
 static bool ObserveWindhawkSettings() {
     const bool migrated = MigrateLegacySettings();
     if (migrated && g_hostWindow) PostMessageW(g_hostWindow, kReviewMigratedSettings, 0, 0);
@@ -25026,7 +33859,8 @@ static bool ObserveWindhawkSettings() {
             for (const auto& field : page.fields)
                 current.try_emplace(field.key, RawFieldValue(field));
 
-    if (initialized && current == previous && !migrated) return false;
+    const bool shortcutsMigrated = MigrateSchema5Shortcuts(current);
+    if (initialized && current == previous && !migrated && !shortcutsMigrated) return false;
     const auto removed = PruneChangedWindhawkOverrides(current);
     const bool changedSinceStartup = initialized;
     initialized = true;
@@ -25171,7 +34005,7 @@ static UINT GlobalShortcutId(std::wstring_view key) {
 }
 static bool s_light{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN brush_card (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN brush_card
 static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
 {
     return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
@@ -25194,7 +34028,7 @@ static std::wstring EmberveilTranslateLabel(std::wstring_view value){
     return std::wstring(value);
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN text (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN text
 static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 {
     wuxc::TextBlock t;
@@ -25209,7 +34043,7 @@ static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 }
 // EMBERVEIL_SETTINGS_UI_END text
 
-// EMBERVEIL_SETTINGS_UI_BEGIN clipboard (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN clipboard
 static std::wstring Quote(const std::wstring& s)
 {
     std::wstring out=L"\"";
@@ -25247,7 +34081,7 @@ static bool CopyText(const std::wstring& json)
 }
 // EMBERVEIL_SETTINGS_UI_END clipboard
 
-// EMBERVEIL_SETTINGS_UI_BEGIN motion (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN motion
 static bool MotionOn()
 {
     BOOL enabled=TRUE;
@@ -25331,7 +34165,7 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
 }
 // EMBERVEIL_SETTINGS_UI_END motion
 
-// EMBERVEIL_SETTINGS_UI_BEGIN controls (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN controls
 // Host-independent templates for ordinary controls. These use the same
 // Windows.UI.Xaml controls, but no host-provided default control template.
 static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
@@ -25585,7 +34419,7 @@ static wux::UIElement EmberveilDropdownPreview(const std::vector<std::wstring>& 
     return nullptr;
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN dropdown (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN dropdown
 struct DropdownState {
     std::vector<std::wstring> labels, themes;
     int sel = 0;
@@ -25949,7 +34783,7 @@ static bool CopySettingsDraft(const SettingsDraft& draft) {
         const auto append = [&](const std::wstring& key, const std::wstring& value) {
             json += (json.size() > 1 ? L",\r\n  " : L"\r\n  ") + Quote(key) + L": " + value;
         };
-        append(L"General.SettingsSchema", Quote(L"4"));
+        append(L"General.SettingsSchema", Quote(kCompleteSettingsSchema));
         for (const auto& section : storageSections) for (const auto& page : section.pages)
             for (const auto& field : page.fields) {
                 const auto& value = draft.at(field.key);
@@ -26166,7 +35000,7 @@ struct WindhawkSettingValue {
 
 static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const SettingsDraft& draft) {
     std::vector<WindhawkSettingValue> values;
-    values.push_back({L"General.SettingsSchema", L"4", 0});
+    // Write the complete-snapshot marker last, after all settings fields.
     for (const auto& section : storageSections) for (const auto& page : section.pages) {
         for (const auto& field : page.fields) {
             auto value = draft.at(field.key);
@@ -26190,6 +35024,7 @@ static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const SettingsDra
             values.push_back({std::wstring(field.key) + L"[" + std::to_wstring(index) + L"]", L"", 0});
         }
     }
+    values.push_back({L"General.SettingsSchema", kCompleteSettingsSchema, 0});
     return values;
 }
 
@@ -26547,7 +35382,7 @@ static std::wstring FinishSettingsSave(SettingsDraft& initial, SettingsDraft& dr
                             : L"Saved to Windhawk. Newer changes are still unsaved.";
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN settings_view (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN settings_view
 struct SettingsView {
     HWND owner = nullptr;
     std::map<std::wstring, std::wstring> initial, draft;
@@ -27003,7 +35838,6 @@ struct SettingsView {
         return layout;
     }
 
-    // Browse is a draft input helper, not an implicit save or add.
     static bool BrowseSourceEntry(bool filename, const std::wstring& start, std::wstring* result) {
         winrt::com_ptr<IFileDialog> dialog;
         if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
@@ -27115,34 +35949,12 @@ struct SettingsView {
         StyleButton(browse);
         browse.Content(winrt::box_value(winrt::hstring{L"Browse"}));
         const bool filename = wcscmp(field.key, L"General.excludedWallpaperFilenames") == 0;
-        browse.Click([this, filename, weak = winrt::make_weak(input)](auto const&, auto const&) {
-            auto box = weak.get();
-            if (!box) return;
-            auto start = draft.at(L"General.wallpaperFolder");
-            const auto end = start.find(L'\n');
-            if (end != start.npos) start.resize(end);
-            const std::wstring typed = box.Text().c_str();
-            const DWORD attributes = typed.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(typed.c_str());
-            if (!filename && attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY))
-                start = typed;
-            std::wstring picked;
-            if (BrowseSourceEntry(filename, start, &picked)) {
-                box.Text(picked);
-                box.Focus(wux::FocusState::Programmatic);
-            }
-        });
         wuxc::Button add;
         StyleButton(add);
         add.Content(winrt::box_value(winrt::hstring{L"Add"}));
-        const auto addEntry = [this, entries, write, listField, weak = winrt::make_weak(input)] {
-            auto box = weak.get();
-            if (!box) return;
-            std::wstring value = box.Text().c_str();
+        const auto addEntry = [this, entries, write, listField](std::wstring value) {
             const auto first = value.find_first_not_of(L" \t\r\n");
-            if (first == value.npos) {
-                box.Focus(wux::FocusState::Programmatic);
-                return;
-            }
+            if (first == value.npos) return;
             value = value.substr(first, value.find_last_not_of(L" \t\r\n") - first + 1);
             if (std::any_of(entries.begin(), entries.end(), [&](const auto& entry) {
                     return CompareStringOrdinal(entry.c_str(), -1, value.c_str(), -1, TRUE) == CSTR_EQUAL;
@@ -27156,13 +35968,33 @@ struct SettingsView {
             status.Text(L"");
             write(next);
         };
-        add.Click([addEntry](auto const&, auto const&) {
-            addEntry();
+        browse.Click([this, filename, addEntry, weak = winrt::make_weak(input)](auto const&, auto const&) {
+            auto box = weak.get();
+            if (!box) return;
+            auto start = draft.at(L"General.wallpaperFolder");
+            const auto end = start.find(L'\n');
+            if (end != start.npos) start.resize(end);
+            const std::wstring typed = box.Text().c_str();
+            const DWORD attributes = typed.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(typed.c_str());
+            if (!filename && attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY))
+                start = typed;
+            std::wstring picked;
+            if (BrowseSourceEntry(filename, start, &picked)) {
+                addEntry(std::move(picked));
+            }
         });
-        input.KeyDown([addEntry](auto const&, const wux::Input::KeyRoutedEventArgs& args) {
+        const auto addTypedEntry = [addEntry, weak = winrt::make_weak(input)] {
+            if (auto box = weak.get()) {
+                addEntry(box.Text().c_str());
+            }
+        };
+        add.Click([addTypedEntry](auto const&, auto const&) {
+            addTypedEntry();
+        });
+        input.KeyDown([addTypedEntry](auto const&, const wux::Input::KeyRoutedEventArgs& args) {
             if (static_cast<UINT>(args.Key()) == VK_RETURN) {
                 args.Handled(true);
-                addEntry();
+                addTypedEntry();
             }
         });
         addRow.Children().Append(input);
@@ -27173,44 +36005,6 @@ struct SettingsView {
         rows.Children().Append(addRow);
         card.Child(rows);
         page.Children().Append(card);
-    }
-
-    static wuxc::Grid InlineOptions(const wuxc::Button& mode,
-                                    const wux::FrameworkElement& custom)
-    {
-        wuxc::Grid options;
-        options.ColumnSpacing(8);
-        options.RowSpacing(4);
-        wuxc::ColumnDefinition modeColumn, customColumn;
-        modeColumn.Width({3,wux::GridUnitType::Star});
-        customColumn.Width({1,wux::GridUnitType::Star});
-        customColumn.MinWidth(52);
-        options.ColumnDefinitions().Append(modeColumn);
-        options.ColumnDefinitions().Append(customColumn);
-        wuxc::RowDefinition first, second;
-        first.Height({1,wux::GridUnitType::Auto});
-        second.Height({1,wux::GridUnitType::Auto});
-        options.RowDefinitions().Append(first);
-        options.RowDefinitions().Append(second);
-        mode.MinWidth(0);
-        mode.VerticalAlignment(wux::VerticalAlignment::Center);
-        custom.VerticalAlignment(wux::VerticalAlignment::Center);
-        options.Children().Append(mode);
-        options.Children().Append(custom);
-        const auto place=[mode,custom](bool stacked){
-            wuxc::Grid::SetColumnSpan(mode,stacked?2:1);
-            wuxc::Grid::SetColumn(custom,stacked?0:1);
-            wuxc::Grid::SetRow(custom,stacked?1:0);
-            wuxc::Grid::SetColumnSpan(custom,stacked?2:1);
-        };
-        place(false);
-        // Keep controls aligned and stack them when the shared column is narrow.
-        options.SizeChanged([place](auto const&,auto const& args){
-            const bool narrow=args.NewSize().Width<210;
-            const bool wasNarrow=args.PreviousSize().Width<210;
-            if(args.PreviousSize().Width==0 || narrow!=wasNarrow)place(narrow);
-        });
-        return options;
     }
 
     wuxc::Grid MakeRangeEditor(const Field& f,const wuxc::Slider& slider,long minimum,long maximum,
@@ -27782,7 +36576,7 @@ static thread_local HWND settingsIsland{};
 static thread_local wuxc::Grid* settingsRoot{};
 static thread_local SettingsView* settingsView{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN resize (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN resize
 static void ResizeSettingsIsland(HWND host)
 {
     if(!settingsIsland||IsIconic(host))return;
@@ -27884,7 +36678,7 @@ static std::atomic<bool> compatibilitySettingsRequired{false};
 // Native settings presentation primitives. No dependency on the SWS field
 // catalog or XAML. Keep instances on their owning window thread, and keep
 // native control input/keyboard/accessibility behaviour in DefSubclassProc.
-// EMBERVEIL_SETTINGS_UI_BEGIN native_skin (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN native_skin
 struct NativeSettingsSkin {
     COLORREF background{}, surface{}, field{}, hover{}, ink{}, muted{}, edge{}, accent{}, accentInk{};
     bool light=true, highContrast=false;
@@ -28628,22 +37422,30 @@ struct CompatibilitySettings {
         };
         const bool filename=std::wstring_view(f.key)==L"General.excludedWallpaperFilenames";
         SendMessageW(input,EM_SETCUEBANNER,FALSE,reinterpret_cast<LPARAM>(filename?L"Filename or %pattern%":L"Folder path"));
-        r.aux=Button(L"Browse",[this,input,filename]{
+        const auto addEntry = [this, field](std::wstring path) {
+            const auto first = path.find_first_not_of(L" \t\r\n");
+            if (first == path.npos) return;
+            path = path.substr(first, path.find_last_not_of(L" \t\r\n") - first + 1);
+            auto entries = Split(draft.at(field->key));
+            if (std::any_of(entries.begin(), entries.end(), [&](const auto& entry) {
+                    return CompareStringOrdinal(entry.c_str(), -1, path.c_str(), -1,
+                                                TRUE) == CSTR_EQUAL;
+                })) {
+                SetStatus(L"This entry is already in the list.");
+                return;
+            }
+            entries.push_back(std::move(path));
+            sourceInputs.erase(field->key);
+            SetStatus(L"");
+            SetValue(*field, Join(entries));
+            PostMessageW(host, rebuildPageMessage, 0, 0);
+        };
+        r.aux = Button(L"Browse", [this, filename, addEntry] {
             std::wstring path;
-            if(BrowseEntry(host,filename,&path))SetWindowTextW(input,path.c_str());
+            if (BrowseEntry(host, filename, &path)) addEntry(std::move(path));
         });
-        r.extra=Button(L"Add",[this,field,input]{
-            auto path=NativeSettingsSkin::Label(input);
-            const auto first=path.find_first_not_of(L" \t\r\n"),last=path.find_last_not_of(L" \t\r\n");
-            if(first==path.npos)return;
-            path=path.substr(first,last-first+1);
-            auto e=Split(draft.at(field->key));
-            if(std::none_of(e.begin(),e.end(),[&](const auto& old){
-                return _wcsicmp(old.c_str(),path.c_str())==0;
-            }))e.push_back(path);
-            sourceInputs[field->key].clear();
-            SetValue(*field,Join(e));
-            PostMessageW(host,rebuildPageMessage,0,0);
+        r.extra = Button(L"Add", [input, addEntry] {
+            addEntry(NativeSettingsSkin::Label(input));
         });
         g.rows.push_back(std::move(r));
     }
@@ -29276,7 +38078,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
     PCWSTR stage = L"Initializing WinRT apartment";
     const auto instance=GetModuleHandleW(nullptr);
     constexpr PCWSTR name=L"Windhawk.SimpleWallpaperSwitcher.XamlSettings";
-// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -29326,7 +38128,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
 
-// EMBERVEIL_SETTINGS_UI_BEGIN host_theme (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_theme
             DWORD light=1,bytes=sizeof(light);
             RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
@@ -29355,7 +38157,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
             view.ReadDraft();
             wuxc::Grid root{nullptr};
             try {
-// EMBERVEIL_SETTINGS_UI_BEGIN host_attach (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_attach
                 auto native=source.as<IDesktopWindowXamlSourceNative>();
                 winrt::check_hresult(native->AttachToWindow(host));
                 HWND island{};
@@ -29377,7 +38179,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
                     ShowWindow(host,SW_SHOW);
                     shown = true;
                     SetForegroundWindow(host);
-// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop (1.0.0-dev.4)
+// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop
                     auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
@@ -29475,6 +38277,8 @@ BOOL WhTool_ModInit() {
     if (g_userStorageSuffix.empty()) {
         Wh_Log(L"Unable to resolve current user SID; per-user picker state will not be persisted");
     }
+    LoadControlPanelVisibility();
+    LoadCollectionSort();
     native_settings::LoadOverrides();
     native_settings::ObserveWindhawkSettings();
     LoadSettings();

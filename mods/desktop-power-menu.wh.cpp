@@ -2,7 +2,7 @@
 // @id              desktop-power-menu
 // @name            Desktop Power Menu
 // @description     Hold the middle mouse button on the desktop to open an animated power menu
-// @version         1.0
+// @version         1.0.1
 // @author          J.vps
 // @github          https://github.com/JotaVPS
 // @include         windhawk.exe
@@ -51,8 +51,10 @@ Restart and shut down ask for a second click (you can turn this off).
 
 ## Lightweight
 
-While closed it only watches for the middle button. Drawing libraries and
-memory are loaded when the menu opens and released when it closes.
+While closed it only watches for the middle button. GDI+ and the fonts are
+loaded once when the mod starts, so the menu opens quickly. The menu's
+pictures and drawing memory are loaded when it opens and released when it
+closes.
 
 ---
 
@@ -918,7 +920,6 @@ static void Liberar() {
     dib = NULL;
     if (fondo) VirtualFree(fondo, 0, MEM_RELEASE);
     fondo = NULL;
-    GdiplusShutdown(gdi);
 }
 
 static void Destruir() {
@@ -970,7 +971,8 @@ static LRESULT CALLBACK Ventana(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 static void Abrir() {
-    if (ventana) return;
+    if (ventana || !gdi) return;
+    ULONGLONG empieza = GetTickCount64();
     LeerOpciones();
     if (!cuantas) return;
 
@@ -984,13 +986,6 @@ static void Abrir() {
                               pantalla.x, pantalla.y, ancho, alto, NULL, NULL, modulo, NULL);
     if (!ventana) return;
     s = GetDpiForWindow(ventana) / 96.f * cfg.tam * min(1.f, alto / 1000.f);
-    GdiplusStartupInput entrada;
-    if (GdiplusStartup(&gdi, &entrada, NULL) != Ok) {
-        DestroyWindow(ventana);
-        ventana = NULL;
-        return;
-    }
-
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
     bi.bmiHeader.biWidth = ancho;
@@ -1040,6 +1035,7 @@ static void Abrir() {
     INPUT vacia = {};
     SendInput(1, &vacia, sizeof(INPUT));
     SetForegroundWindow(ventana);
+    Wh_Log(L"menu opened in %llu ms", GetTickCount64() - empieza);
     // zona que se redibuja: todo lo que puede moverse
     zona = {ancho, alto, 0, 0};
     auto incluir = [](float x, float y, float mx, float arriba, float abajo) {
@@ -1067,8 +1063,11 @@ static void Soltar() {
     espera = 0;
 }
 
+static ULONGLONG apretado;
+
 static void CALLBACK Vencio(HWND, UINT, UINT_PTR, DWORD) {
     Soltar();
+    Wh_Log(L"hold finished %llu ms after the press", GetTickCount64() - apretado);
     Abrir();
 }
 
@@ -1091,6 +1090,7 @@ static void Gesto(WPARAM w, POINT p) {
         int tecla = teclaGesto;
         if ((!tecla || GetAsyncKeyState(tecla) < 0) && EsEscritorio(p)) {
             origen = p;
+            apretado = GetTickCount64();
             espera = SetTimer(NULL, 0, esperaMs, Vencio);
         }
     } else if (w == WM_MBUTTONUP) {
@@ -1125,6 +1125,21 @@ static void Parar(HANDLE h, DWORD id) {
     CloseHandle(h);
 }
 
+// GDI+ loads the installed fonts the first time text is drawn, which can be slow on a
+// cold boot: do it once when the mod starts instead of when the menu is opened.
+static void Precalentar() {
+    ULONGLONG empieza = GetTickCount64();
+    LeerOpciones();
+    Bitmap prueba(64, 64, PixelFormat32bppPARGB);
+    Graphics g(&prueba);
+    PCWSTR fuentes[] = {cfg.fuente, L"Segoe UI Light", L"Segoe Fluent Icons"};
+    for (PCWSTR fuente : fuentes) Texto(g, L"12:00", fuente, 20, FontStyleRegular, 32, 32, Color(255, 255, 255, 255));
+    // the option name is bold and the phrase italic: for most fonts those are separate files
+    Texto(g, L"12:00", cfg.fuente, 20, FontStyleBold, 32, 32, Color(255, 255, 255, 255));
+    Texto(g, L"12:00", cfg.fuente, 20, FontStyleItalic, 32, 32, Color(255, 255, 255, 255));
+    Wh_Log(L"ready, fonts loaded in %llu ms", GetTickCount64() - empieza);
+}
+
 static DWORD WINAPI Hilo(LPVOID) {
     WNDCLASSW clase = {};
     clase.lpfnWndProc = Ventana;
@@ -1136,6 +1151,15 @@ static DWORD WINAPI Hilo(LPVOID) {
     PeekMessageW(&m, NULL, 0, 0, PM_NOREMOVE);  // crea la cola antes de que lleguen eventos
     DWORD idEntrada;
     HANDLE entrada = CreateThread(NULL, 0, Entrada, NULL, 0, &idEntrada);
+
+    // GDI+ stays loaded while the mod runs, so its font cache is kept between openings
+    GdiplusStartupInput arranque;
+    if (GdiplusStartup(&gdi, &arranque, NULL) == Ok) {
+        Precalentar();
+    } else {
+        Wh_Log(L"GdiplusStartup failed, the menu won't open");
+        gdi = 0;
+    }
 
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
         if (!m.hwnd && m.message == WM_APP) Gesto(m.wParam, {(short)LOWORD(m.lParam), (short)HIWORD(m.lParam)});
@@ -1149,6 +1173,8 @@ static DWORD WINAPI Hilo(LPVOID) {
         elegida = -1;
         Destruir();
     }
+    if (gdi) GdiplusShutdown(gdi);
+    gdi = 0;
     UnregisterClassW(L"DesktopPowerMenu", modulo);
     return 0;
 }
