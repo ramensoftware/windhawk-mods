@@ -4527,7 +4527,7 @@
         "ratingUsers": 21,
         "reviews": 0,
         "trendingSorting": 1.2044124662052162,
-        "updated": 1796648710000,
+        "updated": 1798808701000,
         "users": 629
       },
       "metadata": {
@@ -4543,7 +4543,7 @@
           "control.exe"
         ],
         "name": "Control Panel Revival",
-        "version": "5.0.0"
+        "version": "5.2.0"
       }
     },
     "copy-file-contents": {
@@ -13672,7 +13672,7 @@
         "ratingUsers": 13,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798452144000,
+        "updated": 1798808707000,
         "users": 81
       },
       "metadata": {
@@ -13681,15 +13681,15 @@
         ],
         "author": "Madelena",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lpowrprof -luser32 -lshlwapi -lwinhttp -ldwmapi -lsecur32 -lnetapi32 -lcomctl32",
-        "description": "Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles",
+        "description": "Bring back the Windows 10 Start menu and make it better: Live Tiles that work for every app, showing notifications, Markdown notes, Steam game art, RSS feeds and more",
         "github": "https://github.com/Madelena",
         "include": [
           "StartMenuExperienceHost.exe",
           "SearchHost.exe"
         ],
         "license": "MIT",
-        "name": "Metrology Start Menu",
-        "version": "1.0.10"
+        "name": "Start Menu with Live Tiles (Metrology)",
+        "version": "1.0.12"
       }
     },
     "mic-mute-hotkey-overlay": {

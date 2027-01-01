@@ -151,6 +151,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e37e8a4fe2b113c04e064b239d12627696a78984/mods/aero-explorer-menus.wh.cpp"
       }
     },
+    "afterglow-wallpaper": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798809201536,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798809201536,
+        "users": 0
+      },
+      "metadata": {
+        "author": "dishitavaswani",
+        "compilerOptions": "-lgdi32 -lole32 -luuid -lruntimeobject -lwindowscodecs -lshcore -lcomdlg32 -lshell32 -lgdiplus -ldwmapi -lcomctl32",
+        "description": "Ambient desktop light that matches album artwork and pulses with playback.",
+        "github": "https://github.com/dishitavaswani",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Afterglow Wallpaper",
+        "version": "0.13.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9552",
+      "source": {
+        "sha256": "b50354d361d28139f6d37eb69d0fc52da263e66fd70f95e136612056feaeba4d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88ae63e434733a26adca89ef47ec2df6fb95e5f8/mods/afterglow-wallpaper.wh.cpp"
+      }
+    },
     "alembiq-dice-roll": {
       "details": {
         "defaultSorting": 9,
