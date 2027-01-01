@@ -2595,7 +2595,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     const activePins = new Set(),
       activeHosts = new Set(),
       activeGlass = new Set(),
-      paired = new Set();
+      matched = new Set();
     const editors = new Set();
     for (const body of document.querySelectorAll(editorSelector)) {
       if (
@@ -2615,6 +2615,9 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     }
     function pair(layer, panel) {
       if (layer.contains(panel) || panel.contains(layer)) return;
+      // A matching transcript still owns the footer when the app filters it.
+      // Don't substitute a scrollable block inside one message.
+      matched.add(panel);
       // A clipped transcript needs no blur behind its composer. Other
       // panels must keep their stock fill if the app owns the layer.
       const clipped = scrollMasks.get(layer.parentElement)?.composer === panel;
@@ -2622,7 +2625,6 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       visible.add(layer);
       visible.add(panel);
       activeGlass.add(panel);
-      paired.add(panel);
       if (!clipped) addRegion(layer, panel);
     }
     // A message viewport may have a sibling composer (compact, Dot, side
@@ -2724,7 +2726,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     floatingOverlaps.length = 0;
     panes = null;
     for (const editor of editors) {
-      if (paired.has(editor)) continue;
+      if (matched.has(editor)) continue;
       const host = editor.closest(floatingHost);
       if (host) {
         panes ??= [...document.querySelectorAll(
@@ -2739,7 +2741,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           followFloating(editor, host);
         }
       }
-      if (!paired.has(editor)) otherSurfaces(editor, pair);
+      if (!matched.has(editor)) otherSurfaces(editor, pair);
     }
     syncGlass(activeHosts, fixedHosts, 'data-aero-glass-viewport');
     syncGlass(activeGlass, frosted, 'data-aero-stationary-glass');
