@@ -2913,13 +2913,13 @@ HRESULT WINAPI OnFocus(void* self, void* args) {
 
 bool InstallFocus(HMODULE module, bool now) {
     if (stopping || hookStarted.exchange(true)) return true;
-    const WindhawkUtils::SYMBOL_HOOK symbols[] = {
+    const WindhawkUtils::SYMBOL_HOOK controlCenterDllHooks[] = {
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::ControlCenterView,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnGotFocus(void *))"},
          &originalFocus, OnFocus},
         {{LR"(public: static struct winrt::ControlCenter::QuickActionViewModel __cdecl winrt::ControlCenter::implementation::QuickActionViewModel::WrapAsQuickActionViewModel(struct winrt::Windows::Internal::QuickActions::IQuickAction,struct winrt::ControlCenter::QuickActionViewModel))"},
          &wrapAction, nullptr, true},
     };
-    if (!WindhawkUtils::HookSymbols(module, symbols, ARRAYSIZE(symbols)) ||
+    if (!WindhawkUtils::HookSymbols(module, controlCenterDllHooks, ARRAYSIZE(controlCenterDllHooks)) ||
         (now && !Wh_ApplyHookOperations())) {
         Wh_Log(L"ControlCenterView symbols unavailable for this Windows build");
         return false;
