@@ -74,7 +74,7 @@ If a window still looks unchanged after saving settings or updating the mod, cho
 
 Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.
 
-This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. Some styling still relies on English labels, including usage-limit notices, space creation and notification dialogs, and some image controls. The added font switch is in English.
+This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. The mod still checks English labels for usage-limit notices, some image controls, and certain sharing and notification dialogs. The added font switch is in English.
 */
 // ==/WindhawkModReadme==
 
@@ -2560,7 +2560,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       const column = header.matches(inlinePageHeader);
       const skipResults = results && (results.matches(media) || results.querySelector(column ? viewer : media));
       if (pane && results && !results.nextElementSibling && header.hasAttribute('data-sticky'))
-        pageLayers.set(scroller, { header, layer: results, skip: !!skipResults });
+        pageLayers.set(scroller, { header, layer: results, skip: !!skipResults || !canFilter(results) });
       const glass = pane?.querySelector(':scope > [data-aero-conversation-header]') ?? header;
       const band = glass.getBoundingClientRect();
       const viewport = scroller.getBoundingClientRect();
@@ -2615,12 +2615,15 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     }
     function pair(layer, panel) {
       if (layer.contains(panel) || panel.contains(layer)) return;
+      // A clipped transcript needs no blur behind its composer. Other
+      // panels must keep their stock fill if the app owns the layer.
+      const clipped = scrollMasks.get(layer.parentElement)?.composer === panel;
+      if (!clipped && !canFilter(layer)) return;
       visible.add(layer);
       visible.add(panel);
       activeGlass.add(panel);
       paired.add(panel);
-      // Preserve the editor's paint. No transcript remains behind it to blur.
-      if (scrollMasks.get(layer.parentElement)?.composer !== panel) addRegion(layer, panel);
+      if (!clipped) addRegion(layer, panel);
     }
     // A message viewport may have a sibling composer (compact, Dot, side
     // panels) or contain its own footer (Chat and Work). Never filter the editor.
@@ -2920,7 +2923,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       if (popups.has(menu) && !menu.closest('[data-native-menu-surface]')) {
         const owner = onFrame ? frameBlur.frame : composite;
         for (const layer of floatingLayers) {
-          if (owner?.contains(layer) || layer.contains(menu) || menu.contains(layer)) continue;
+          if (owner && (owner.contains(layer) || layer.contains(owner))) continue;
+          if (layer.contains(menu) || menu.contains(layer)) continue;
           const hit = overlaps(box, layer.getBoundingClientRect());
           floatingOverlaps.push([layer, menu, hit]);
           if (summary) summary.bounds.push([layer, hit]);
@@ -2959,7 +2963,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       } else if (behind) {
         for (const surface of behind) {
           if (coveredByFloating(surface, menu) || surface.closest('[data-codex-composer-root]')) continue;
-          if (canFilter(surface)) addRegion(surface, menu);
+          addRegion(surface, menu);
         }
       }
       // Any application menu or submenu can cross a plain ChatGPT
@@ -2973,7 +2977,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
               coveredByFloating(body, menu)) continue;
           const r = body.getBoundingClientRect();
           if (r.width && r.height && box.right > r.left && box.left < r.right &&
-              box.bottom > r.top && box.top < r.bottom && canFilter(body)) {
+              box.bottom > r.top && box.top < r.bottom) {
             addRegion(body, menu);
             visible.add(body);
           }
@@ -3018,7 +3022,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
         const hit = overlaps(bar.getBoundingClientRect(), preview.getBoundingClientRect());
         state.bounds.push([preview, hit]);
         peer.bounds.push([bar, hit]);
-        if (hit && canFilter(bar)) addRegion(bar, preview);
+        if (hit) addRegion(bar, preview);
       }
     }
     followSummaries(nextSummaries);
@@ -3098,8 +3102,10 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     }
     for (const transcript of masks.keys())
       if (!activeMasks.has(transcript)) restoreMask(transcript);
+    // Menus, headers and stationary controls can all contribute regions.
+    // Check ownership once more before installing any layer's filter.
     for (const [layer, panels] of regionsByLayer)
-      applyFilter(layer, panels, headersByLayer.get(layer));
+      if (canFilter(layer)) applyFilter(layer, panels, headersByLayer.get(layer));
     for (const e of filtered.keys()) if (!regionsByLayer.has(e)) removeFilter(e);
     for (const old of tracked)
       if (!visible.has(old)) {
