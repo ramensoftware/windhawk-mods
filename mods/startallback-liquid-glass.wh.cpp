@@ -68,7 +68,7 @@ two paint handlers do not fight over `MSTaskListWClass`.
   - smart: Smart (auto-hide capture + wallpaper)
   - realtime: Realtime (DXGI capture, hidden from recordings)
   - wallpaper: Wallpaper only
-- GlassMode: Dark
+- GlassMode: auto
   $name: Glass tone
   $description: Auto adjusts light or dark glass tint from the backdrop luminance.
   $options:
