@@ -2,7 +2,7 @@
 // @id              storage-explorer
 // @name            Storage Explorer
 // @description     See what takes up space on your drives (Ctrl+Shift+P) and search files and folders (Ctrl+Shift+F) in a window for File Explorer, with a folder tree that shows sizes
-// @version         1.0.0
+// @version         1.1.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
@@ -19,15 +19,17 @@
 /*
 # Storage Explorer
 
-A storage analyzer and a file search for **File Explorer**, in one Windows 11
-(WinUI 3) style window:
+A storage analyzer, charts and a file search for **File Explorer**, in one
+Windows 11 (WinUI 3) style window:
 
 1. **Storage** (**Ctrl+Shift+P**) - see what takes up the space on your
    drives, and delete what you don't need.
 2. **Search** (**Ctrl+Shift+F**) - find files and folders in a folder,
    on a drive or on the whole PC, with results while you type.
+3. **Charts** - see the folder that's open in Storage as a treemap, as rings,
+   by file type or by age.
 
-Press a shortcut in File Explorer to open the window. Both tabs share a folder
+Press a shortcut in File Explorer to open the window. All tabs share a folder
 tree with the size of each folder.
 
 Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File
@@ -59,6 +61,27 @@ it with **Ctrl+Shift+P**, or with the **Storage** tab.
 - **Delete** files and folders, to the Recycle Bin or permanently. The sizes are
   updated without a new scan.
 
+## Charts
+
+The folder that's open in Storage, as a picture. The buttons and the address bar
+above it work like in Storage, and both tabs always show the same folder.
+
+- **Treemap** - folders and files as tiles: the larger the tile, the more space
+  it uses. Large folders show what's inside of them.
+- **Rings** - the folder is in the middle, with a ring for each level of
+  subfolders, next to a list of what's largest. Click the middle to go up.
+- **File types** - the space used by documents, pictures, videos and other types,
+  and by the 20 largest extensions.
+- **Age** - the space used by files, by when they were last changed, and how much
+  wasn't changed for more than a year.
+
+In the treemap and the rings, click a folder to open it, double-click a file to
+show it in File Explorer, or right-click either of them for more, like deleting
+it. Point at any part of a chart to see its details.
+
+The charts need the sizes of the folders, so a drive which you open in this tab
+is analyzed first. The chart you chose is remembered.
+
 ## Search
 
 Find any file or folder by its name, type or extension. Open it with
@@ -82,7 +105,9 @@ Find any file or folder by its name, type or extension. Open it with
   expression, ignoring case, like `^IMG_\d+\.jpe?g$`.
 - **Results** - name, folder, size, type and modified date. Click a column header
   to sort by it. Right-click to open, show in File Explorer, copy the path,
-  analyze the storage of a folder, or see the properties.
+  analyze the storage of a folder, see the properties, or delete.
+- **Delete** the selected files and folders, to the Recycle Bin or permanently:
+  right-click them, press Delete, or use the button above the list.
 - **Selection rectangle** - drag over the list to select items, like in Storage.
 
 The location is read once when you choose it, without an index which has to be
@@ -95,19 +120,19 @@ which were added or changed since.
 - **Folder tree** - your drives and their folders, with the space they use. Click
   the arrow to expand a folder without opening it.
 - **Click a folder** to open it in the tab that's shown: to see what's in it in
-  Storage, or to search in it in Search.
+  Storage or Charts, or to search in it in Search.
 - **Right-click a folder** to analyze its storage, search in it, open it in File
   Explorer, copy its path, see its properties or delete it.
 - The sizes of folders show up once you analyze them. To count them in the
   background whenever you expand a folder, turn on **Calculate sizes in the
   sidebar** in the settings.
 - The drive stays at the top while you scroll through its folders.
-- Both tabs share the tree: it stays as it is when you switch to a tab without an
+- All tabs share the tree: it stays as it is when you switch to a tab without an
   open folder.
 
 ## Table and grid
 
-The lists of both tabs are shown as a table with details, or as a grid with large
+The lists of Search and Storage are shown as a table with details, or as a grid with large
 icons. Switch with the two buttons above the list; the choice is remembered.
 
 ## App settings
@@ -144,10 +169,12 @@ button next to the title closes them:
 | Alt+Left, mouse back button | Go back | Go back |
 | Alt+Right, mouse forward button | Go forward | Go forward |
 | Backspace, Alt+Up in the list | Search in the parent folder | Go to the parent folder |
-| Delete, Shift+Delete | | Delete, delete permanently |
+| Delete, Shift+Delete in the list | Delete, delete permanently | Delete, delete permanently |
 
 In the folder tree, the Right and Left arrow keys expand and collapse folders,
 Enter opens the folder and Delete deletes it.
+
+Charts has the keys of Storage which aren't for its list or its filter.
 
 The shortcuts which open the window can be changed in the mod's settings in
 Windhawk.
@@ -227,6 +254,7 @@ Windhawk.
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -249,6 +277,7 @@ Windhawk.
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Shapes.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -1675,6 +1704,8 @@ struct SearchQuery {
     bool contents = false;
     bool showHidden = true;
     size_t maxHits = 0;
+    // Only for the window: the hit to scroll to, or -1 for the top.
+    int scrollTo = -1;
     // The names of folders to stay out of.
     std::vector<std::wstring> skippedFolders;
     std::atomic<bool> canceled{false};
@@ -1935,13 +1966,17 @@ constexpr WCHAR kNavigationXaml[] = LR"xaml(
             <FontIcon Glyph="&#xE72C;" FontSize="14" FontFamily="Segoe Fluent Icons"/>
         </Button>)xaml";
 
+constexpr WCHAR kStorageWelcome[] =
+    L"See what takes up space, and delete what you don't need. Drives open "
+    L"right away, the sizes in folders are counted first.";
+
 constexpr WCHAR kWelcomeXaml[] = LR"xaml(
 <ScrollViewer x:Name="{P}WelcomePage" Visibility="Collapsed">
     <!-- Without the Grid, the ScrollViewer centers the content twice. -->
     <Grid>
     <StackPanel MaxWidth="1000" Padding="32,16,32,24">
-        <TextBlock Text="{TITLE}" FontSize="28" FontWeight="SemiBold"/>
-        <TextBlock Text="{TEXT}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock x:Name="{P}WelcomeTitle" Text="{TITLE}" FontSize="28" FontWeight="SemiBold"/>
+        <TextBlock x:Name="{P}WelcomeText" Text="{TEXT}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         <TextBlock Text="Drives" Style="{StaticResource SectionHeader}"/>
         <Grid x:Name="{P}Drives" ColumnSpacing="8" RowSpacing="8">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -2126,6 +2161,40 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
             <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </Grid>
     </DataTemplate>
+    <DataTemplate x:Key="ChartBar">
+        <Grid Height="32" ColumnSpacing="12" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="100"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="68"/>
+                <ColumnDefinition Width="48"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Cell}"/>
+            <Grid Grid.Column="1" Height="8" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="2" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                <Border CornerRadius="4" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+            </Grid>
+            <TextBlock Grid.Column="2" Style="{StaticResource Cell}" HorizontalAlignment="Right"/>
+            <TextBlock Grid.Column="3" Style="{StaticResource Cell}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="ChartLegendRow">
+        <Button Style="{StaticResource SubtleButton}" Height="36" Padding="8,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="48"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="10" Height="10" CornerRadius="3" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}"/>
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}"/>
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+        </Button>
+    </DataTemplate>
 </Grid.Resources>
 <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
@@ -2176,6 +2245,9 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
         <TabViewItem Header="Storage" IsClosable="False" MinWidth="130">
             <TabViewItem.IconSource><FontIconSource Glyph="&#xEDA2;" FontFamily="Segoe Fluent Icons"/></TabViewItem.IconSource>
         </TabViewItem>
+        <TabViewItem Header="Charts" IsClosable="False" MinWidth="130">
+            <TabViewItem.IconSource><FontIconSource Glyph="&#xEB05;" FontFamily="Segoe Fluent Icons"/></TabViewItem.IconSource>
+        </TabViewItem>
     </TabView.TabItems>
 </TabView>
 
@@ -2220,6 +2292,7 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
             <ColumnDefinition Width="*" MinWidth="28"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <ComboBox x:Name="TypeBox" HorizontalAlignment="Stretch" ToolTipService.ToolTip="Type" AutomationProperties.Name="Type"/>
         <TextBox x:Name="ExtensionBox" Grid.Column="1" PlaceholderText="Extensions: pdf, docx" VerticalAlignment="Center" IsSpellCheckEnabled="False" AutomationProperties.Name="Extensions"/>
@@ -2230,7 +2303,13 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
                 <TextBlock Text="Show in File Explorer"/>
             </StackPanel>
         </Button>
-        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button x:Name="SearchDeleteButton" Grid.Column="4" IsEnabled="False">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE74D;" FontSize="14" FontFamily="Segoe Fluent Icons"/>
+                <TextBlock Text="Delete"/>
+            </StackPanel>
+        </Button>
+        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="SearchSort" Style="{StaticResource SubtleButton}" Width="34" Height="32" Padding="0" Visibility="Collapsed" ToolTipService.ToolTip="Sort by" AutomationProperties.Name="Sort by">
                 <FontIcon Glyph="&#xE8CB;" FontSize="16" FontFamily="Segoe Fluent Icons"/>
             </Button>
@@ -2295,14 +2374,14 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 {NAVIGATION}
         <Border x:Name="AddressBar" Grid.Column="5" Height="32" Margin="8,0,8,0" Padding="10,0,4,0" CornerRadius="{ThemeResource ControlCornerRadius}" BorderThickness="1" VerticalAlignment="Center" Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" ToolTipService.ToolTip="Click to enter a path (Ctrl+L)">
             <BreadcrumbBar x:Name="Breadcrumb" VerticalAlignment="Center"/>
         </Border>
         <TextBox x:Name="AddressBox" Grid.Column="5" Margin="8,0,8,0" Visibility="Collapsed" VerticalAlignment="Center" PlaceholderText="Enter the path of a folder" IsSpellCheckEnabled="False" AutomationProperties.Name="Address"/>
-        <TextBox x:Name="Filter" Grid.Column="6" PlaceholderText="Filter by name, extension" VerticalAlignment="Center"/>
+        <TextBox x:Name="Filter" Grid.Column="6" Width="240" PlaceholderText="Filter by name, extension" VerticalAlignment="Center"/>
     </Grid>
 
     <Grid Grid.Row="1" Margin="0,8,0,8" ColumnSpacing="8">
@@ -2314,8 +2393,16 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" Spacing="4">
+            <StackPanel x:Name="ModeButtons" Orientation="Horizontal" Spacing="4">
             <RadioButton x:Name="FolderMode" GroupName="StorageExplorerMode" Content="Folder contents" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" IsChecked="True"/>
             <RadioButton x:Name="LargestMode" GroupName="StorageExplorerMode" Content="Largest files" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" ToolTipService.ToolTip="The largest files in this folder and its subfolders"/>
+            </StackPanel>
+            <StackPanel x:Name="ChartButtons" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
+                <RadioButton x:Name="TreemapChart" GroupName="StorageExplorerChart" Content="Treemap" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" ToolTipService.ToolTip="Folders and files as tiles, the larger the more space they use"/>
+                <RadioButton x:Name="RingsChart" GroupName="StorageExplorerChart" Content="Rings" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" ToolTipService.ToolTip="The folder in the middle, with a ring for each level of subfolders"/>
+                <RadioButton x:Name="TypesChart" GroupName="StorageExplorerChart" Content="File types" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" ToolTipService.ToolTip="The space used by each type of file and by each extension"/>
+                <RadioButton x:Name="AgeChart" GroupName="StorageExplorerChart" Content="Age" MinWidth="0" Style="{StaticResource DefaultToggleButtonStyle}" ToolTipService.ToolTip="The space used by files, by when they were last changed"/>
+            </StackPanel>
             <Button x:Name="AnalyzeButton" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Count the sizes of the folders in here">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xEDA2;" FontSize="14" FontFamily="Segoe Fluent Icons"/>
@@ -2336,7 +2423,7 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
                 <TextBlock Text="Delete"/>
             </StackPanel>
         </Button>
-        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <StackPanel x:Name="StorageViews" Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="StorageSort" Style="{StaticResource SubtleButton}" Width="34" Height="32" Padding="0" Visibility="Collapsed" ToolTipService.ToolTip="Sort by" AutomationProperties.Name="Sort by">
                 <FontIcon Glyph="&#xE8CB;" FontSize="16" FontFamily="Segoe Fluent Icons"/>
             </Button>
@@ -2349,7 +2436,15 @@ constexpr WCHAR kContentXaml[] = LR"xaml(<Grid
         </StackPanel>
     </Grid>
 
-    <Border Grid.Row="2" CornerRadius="8" BorderThickness="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+    <Border x:Name="ChartArea" Grid.Row="2" Visibility="Collapsed" CornerRadius="8" BorderThickness="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <Grid>
+            <ScrollViewer x:Name="ChartScroller" IsTabStop="True" UseSystemFocusVisuals="True" AutomationProperties.Name="Chart">
+                <Grid x:Name="ChartHost"/>
+            </ScrollViewer>
+            <TextBlock x:Name="ChartEmpty" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" LineHeight="24" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+    </Border>
+    <Border x:Name="ListArea" Grid.Row="2" CornerRadius="8" BorderThickness="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -2487,9 +2582,7 @@ std::wstring ContentXaml() {
         {L"{HOME}", L"Drives and folders"},
         {L"{REFRESH}", L"Read this folder again (F5)"},
         {L"{TITLE}", L"Storage"},
-        {L"{TEXT}", L"See what takes up space, and delete what you don't need. "
-                    L"Drives open right away, the sizes in folders are "
-                    L"counted first."},
+        {L"{TEXT}", kStorageWelcome},
     };
     Replacements search = {
         {L"{P}", L"Search"},
@@ -2714,7 +2807,52 @@ struct SearchedPlace {
 };
 
 // The sections of the window. The first ones are in the order of their tabs.
-enum class Section { Search, Storage, Settings };
+enum class Section { Search, Storage, Charts, Settings };
+
+// In the order of their buttons.
+enum class Chart { Treemap, Rings, Types, Age };
+
+struct ChartAge {
+    PCWSTR name;
+    // Younger than this, or 0 for all of the older ones.
+    uint32_t days;
+    // More than a year.
+    bool old = false;
+};
+
+constexpr ChartAge kAges[] = {
+    {L"Last week", 7},          {L"1-4 weeks", 30},
+    {L"1-3 months", 91},        {L"3-6 months", 183},
+    {L"6-12 months", 365},      {L"1-2 years", 730, true},
+    {L"2-5 years", 1826, true}, {L"Over 5 years", 0, true},
+    {L"No date", 0},
+};
+constexpr size_t kAgeCount = ARRAYSIZE(kAges);
+
+struct ChartTotal {
+    uint64_t size = 0;
+    uint64_t files = 0;
+
+    void Add(uint64_t fileSize) {
+        size += fileSize;
+        files++;
+    }
+};
+
+// Of all files in a folder and its subfolders.
+struct ChartStats {
+    std::unordered_map<std::wstring, ChartTotal> extensions;
+    // By the index in kTypeCategories, the first one for all other files.
+    ChartTotal categories[ARRAYSIZE(kTypeCategories)];
+    ChartTotal ages[kAgeCount];
+};
+
+struct Rings {
+    wf::Point center{};
+    // The radius of the middle, and the width of each ring.
+    double hole = 0;
+    double width = 0;
+};
 
 class MainWindow;
 
@@ -2814,10 +2952,12 @@ class MainWindow {
     void ClearHits();
     void ShowSearchMessage(std::wstring const& text);
     void UpdateSearchStatus();
+    void UpdateSearchRing();
     void FillHit(muxc::ContainerContentChangingEventArgs const& args);
     std::vector<Node*> SelectedHits();
     void CopyPaths(std::vector<Node*> const& nodes);
     void ShowHitMenu(muxi::ContextRequestedEventArgs const& args);
+    void AskToDeleteHits(bool permanently);
 
     void BuildViewButtons();
     void SetGridView(bool grid);
@@ -2937,6 +3077,36 @@ class MainWindow {
     void ShowContextMenu(muxi::ContextRequestedEventArgs const& args);
     void OnListKey(muxi::KeyRoutedEventArgs const& args);
 
+    void BuildCharts();
+    bool InStorage() const;
+    void UpdateChartControls();
+    void ResetChart();
+    void DrawChart();
+    ChartStats const& Stats();
+    std::wstring DescribeNode(Node const* node);
+    void SetUpChartPart(mux::FrameworkElement const& element,
+                        Node* node,
+                        std::wstring const& details);
+    void OpenChartNode(size_t index, bool doubleClick);
+    void ShowChartMenu(size_t index,
+                       muxi::ContextRequestedEventArgs const& args);
+    void AddTiles(muxc::Canvas const& canvas,
+                  Node* folder,
+                  wf::Rect bounds,
+                  int depth);
+    void DrawTreemap(muxc::Canvas const& canvas, double width, double height);
+    void AddRingParts(muxc::Canvas const& canvas,
+                      Node* folder,
+                      Rings const& rings,
+                      int ring,
+                      double from,
+                      double to,
+                      uint32_t color);
+    void DrawRings(muxc::Canvas const& canvas, double width, double height);
+    mux::UIElement DrawTypes(double width);
+    void DrawAges(muxc::Canvas const& canvas, double width, double height);
+
+    DeleteJob::Item DeleteTarget(Node const* node);
     void AskToDeleteSelected(bool permanently);
     void AskToDelete(std::vector<DeleteJob::Item> targets, bool permanently);
     void Delete(std::vector<DeleteJob::Item> targets, bool permanently);
@@ -3010,6 +3180,8 @@ class MainWindow {
     // While the location is being read.
     std::shared_ptr<Scan> m_reading;
     bool m_readingShown = false;
+    // Deleted while the location was being read.
+    std::vector<std::wstring> m_deletedWhileReading;
     // What was shown before, for canceling.
     SearchedPlace m_searchedBefore;
     std::shared_ptr<SearchQuery> m_query;
@@ -3063,6 +3235,15 @@ class MainWindow {
 
     SelectionRectangle m_rectangle;
 
+    // The charts section.
+    Chart m_chart = Chart::Treemap;
+    // The nodes of the parts of the chart, in the tree of the current folder.
+    std::vector<Node*> m_chartNodes;
+    // Counted when a chart needs them.
+    std::optional<ChartStats> m_chartStats;
+    wf::Size m_chartSize{};
+    ULONGLONG m_chartOpened = 0;
+
     // While items are being deleted.
     std::shared_ptr<DeleteJob> m_deleteJob;
     int m_modalDepth = 0;
@@ -3075,6 +3256,7 @@ constexpr UINT_PTR kTimerQuery = 4;
 constexpr UINT_PTR kTimerFolderSizes = 5;
 constexpr UINT_PTR kTimerListing = 6;
 constexpr UINT_PTR kTimerFilter = 7;
+constexpr UINT_PTR kTimerChart = 8;
 
 // Closes the window before the File Explorer window whose thread it runs on.
 LRESULT CALLBACK ExplorerSubclassProc(HWND hwnd,
@@ -3299,6 +3481,10 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
                 RebuildRows();
                 return 0;
             }
+            if (wParam == kTimerChart) {
+                DrawChart();
+                return 0;
+            }
             if (wParam == kTimerFolderSizes) {
                 if (!m_scan && !m_reading && !m_counting)
                     KillTimer(hwnd, kTimerFolderSizes);
@@ -3384,6 +3570,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
             KillTimer(hwnd, kTimerFolderSizes);
             KillTimer(hwnd, kTimerListing);
             KillTimer(hwnd, kTimerFilter);
+            KillTimer(hwnd, kTimerChart);
             CloseXaml();
             if (m_explorerWnd)
                 RemoveWindowSubclass(m_explorerWnd, ExplorerSubclassProc, 0);
@@ -3408,6 +3595,7 @@ void MainWindow::BuildContent() {
     BuildSearchPage();
     BuildFolderTree();
     BuildViewButtons();
+    BuildCharts();
     BuildSettingsPage();
     ApplyTheme();
 
@@ -3618,6 +3806,14 @@ void MainWindow::BuildContent() {
         } else if (args.Key() == VirtualKey::F5) {
             args.Handled(true);
             Refresh();
+        } else if (m_section == Section::Charts) {
+            // The list handles these itself. A text box needs them for its text.
+            if ((args.Key() == VirtualKey::Back ||
+                 (args.Key() == VirtualKey::Up && GetKeyState(VK_MENU) < 0)) &&
+                !args.OriginalSource().try_as<muxc::TextBox>()) {
+                args.Handled(true);
+                NavigateUp();
+            }
         } else if (args.Key() == VirtualKey::F && GetKeyState(VK_CONTROL) < 0) {
             args.Handled(true);
             Find<muxc::TextBox>(L"Filter").Focus(mux::FocusState::Programmatic);
@@ -3744,6 +3940,8 @@ void MainWindow::ApplyTheme() {
     m_root.RequestedTheme(theme);
     if (m_dialog)
         m_dialog.RequestedTheme(theme);
+    // Its colors depend on the theme.
+    DrawChart();
 }
 
 void MainWindow::LoadAppSettings() {
@@ -3882,12 +4080,11 @@ void MainWindow::UpdatePages() {
             page == shown ? mux::Visibility::Visible
                           : mux::Visibility::Collapsed);
     }
+    UpdateChartControls();
 }
 
 void MainWindow::UpdateTitle() {
-    SetWindowTextW(m_hwnd, m_section == Section::Storage
-                               ? m_storageTitle.c_str()
-                               : kWindowTitle);
+    SetWindowTextW(m_hwnd, InStorage() ? m_storageTitle.c_str() : kWindowTitle);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -3905,7 +4102,7 @@ void MainWindow::ShowWelcome() {
     RebuildFolders();
     RequestDrives();
     ShowPage(L"WelcomePage");
-    if (m_section == Section::Storage) {
+    if (InStorage()) {
         m_revealPath.clear();
         SelectFolder(nullptr);
     }
@@ -3916,6 +4113,7 @@ void MainWindow::ClearResults() {
     StopListing();
     m_rectangle.End();
     m_current = nullptr;
+    ResetChart();
     m_rows.clear();
     m_crumbs.clear();
     m_list.ItemsSource(nullptr);
@@ -4537,6 +4735,9 @@ void MainWindow::ShowFolder(Node* folder, Node* select) {
     RebuildRows(select);
     if (m_section == Section::Storage)
         m_list.Focus(mux::FocusState::Programmatic);
+    else if (m_section == Section::Charts)
+        Find<muxc::ScrollViewer>(L"ChartScroller")
+            .Focus(mux::FocusState::Programmatic);
     SyncFolderTree();
 }
 
@@ -4836,6 +5037,8 @@ void MainWindow::RebuildRows(Node* select) {
                : m_largest                        ? L"There are no files here."
                                                   : L"This folder is empty.");
     UpdateStatus();
+    ResetChart();
+    DrawChart();
 }
 
 void MainWindow::UpdateHeader() {
@@ -5093,6 +5296,12 @@ void MainWindow::UpdateStatus() {
         left += L"    " + FormatCount(selected.size()) + L" selected";
         if (sized)
             left += L" \u00B7 " + FormatSize(selectedSize);
+    }
+    if (m_section == Section::Charts) {
+        bool nodes = m_chart == Chart::Treemap || m_chart == Chart::Rings;
+        left = nodes && !m_tree->listed
+                   ? L"Click a folder to open it, right-click for more"
+                   : L"";
     }
     Find<muxc::TextBlock>(L"StatusLeft").Text(left);
 
@@ -5519,6 +5728,902 @@ void MainWindow::ShowContextMenu(
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// The charts. They show the current folder of the storage section, and share
+// its navigation, its scans and its pages.
+
+constexpr double kChartPadding = 12;
+constexpr size_t kMaxTreemapTiles = 700;
+constexpr size_t kMaxSlices = 6;
+constexpr int kRingCount = 4;
+
+using winrt::Windows::UI::Color;
+
+static Color RgbColor(uint32_t rgb, uint8_t alpha = 255) {
+    return {alpha, (uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb};
+}
+
+// Colors which can also be told apart by colorblind people, as long as they're
+// used in this order. For light and dark.
+constexpr uint32_t kSliceColors[][kMaxSlices] = {
+    {0x257DE0, 0xF47230, 0x00B894, 0xF2A600, 0xEE7FAC, 0x008A17},
+    {0x338CED, 0xE76624, 0x00A888, 0xD28E05, 0xE24D8B, 0x0AAC23},
+};
+constexpr uint32_t kOtherColors[] = {0xC4C4C4, 0x5C5C5C};
+constexpr uint32_t kFolderTileColor = 0x2370CD;
+constexpr uint32_t kFileTileColors[] = {0x00B894, 0x00A888};
+
+// What takes up space in a folder, the largest first.
+static std::vector<Node*> LargestChildren(Node const* folder, bool showHidden) {
+    std::vector<Node*> nodes;
+    for (uint32_t i = 0; i < folder->childCount; i++) {
+        Node* node = &folder->children[i];
+        if (!(node->flags & kNodeRemoved) && node->allocated &&
+            (showHidden || !(node->flags & kNodeHidden)))
+            nodes.push_back(node);
+    }
+    std::sort(nodes.begin(), nodes.end(), [](Node const* a, Node const* b) {
+        return a->allocated != b->allocated ? a->allocated > b->allocated
+                                            : a < b;
+    });
+    return nodes;
+}
+
+// The totals of all files below a folder.
+static ChartStats CountChartStats(Node const* root) {
+    static const std::unordered_map<std::wstring, int> categories = [] {
+        std::unordered_map<std::wstring, int> map;
+        // An extension in two of them, like ts, belongs to the last one.
+        for (int i = kTypeFirstCategory; i < (int)ARRAYSIZE(kTypeCategories);
+             i++) {
+            for (auto& extension : SplitExtensions(kTypeCategories[i].extensions))
+                map[extension] = i;
+        }
+        return map;
+    }();
+    FILETIME fileTime;
+    GetSystemTimeAsFileTime(&fileTime);
+    uint64_t now =
+        ((uint64_t)fileTime.dwHighDateTime << 32) | fileTime.dwLowDateTime;
+
+    ChartStats stats;
+    std::vector<Node const*> pending{root};
+    std::wstring extension;
+    while (!pending.empty()) {
+        Node const* parent = pending.back();
+        pending.pop_back();
+        for (uint32_t i = 0; i < parent->childCount; i++) {
+            Node const* node = &parent->children[i];
+            if (node->flags & kNodeRemoved)
+                continue;
+            if (node->IsFolder()) {
+                pending.push_back(node);
+                continue;
+            }
+            PCWSTR dot = PathFindExtensionW(node->name);
+            extension = *dot ? dot + 1 : dot;
+            CharLowerBuffW(extension.data(), (DWORD)extension.size());
+            stats.extensions[extension].Add(node->allocated);
+
+            size_t age = 0;
+            if (!node->modified) {
+                age = kAgeCount - 1;
+            } else if (node->modified < now) {
+                constexpr uint64_t kDay = 864000000000;
+                uint64_t days = (now - node->modified) / kDay;
+                while (kAges[age].days && days >= kAges[age].days)
+                    age++;
+            }
+            stats.ages[age].Add(node->allocated);
+        }
+    }
+    for (auto const& [name, total] : stats.extensions) {
+        auto found = categories.find(name);
+        auto& category =
+            stats.categories[found != categories.end() ? found->second : 0];
+        category.size += total.size;
+        category.files += total.files;
+    }
+    return stats;
+}
+
+// Divides a rectangle into parts which are as square as possible. The sizes
+// should be sorted, the largest first.
+static std::vector<wf::Rect> SquarifiedTiles(std::vector<double> const& sizes,
+                                             wf::Rect bounds) {
+    std::vector<wf::Rect> tiles;
+    double left = bounds.X, top = bounds.Y;
+    double width = bounds.Width, height = bounds.Height;
+    double total = 0;
+    for (double size : sizes)
+        total += size;
+    if (total <= 0 || width <= 0 || height <= 0)
+        return std::vector<wf::Rect>(sizes.size());
+    double scale = width * height / total;
+
+    for (size_t first = 0; first < sizes.size();) {
+        // A row along the shorter side, with tiles as long as their shape gets
+        // better.
+        double side = std::min(width, height);
+        double sum = 0, worst = 0;
+        size_t last = first;
+        for (; last < sizes.size(); last++) {
+            double next = sum + sizes[last] * scale;
+            double largest = sizes[first] * scale;
+            double smallest = sizes[last] * scale;
+            double ratio =
+                smallest > 0
+                    ? std::max(side * side * largest / (next * next),
+                               next * next / (side * side * smallest))
+                    : HUGE_VAL;
+            if (last > first && ratio > worst)
+                break;
+            worst = ratio;
+            sum = next;
+        }
+        double depth = side > 0 ? sum / side : 0;
+        double offset = 0;
+        for (size_t i = first; i < last; i++) {
+            double length = sum > 0 ? sizes[i] * scale / sum * side : 0;
+            if (width >= height)
+                tiles.push_back({(float)left, (float)(top + offset),
+                                 (float)depth, (float)length});
+            else
+                tiles.push_back({(float)(left + offset), (float)top,
+                                 (float)length, (float)depth});
+            offset += length;
+        }
+        if (width >= height) {
+            left += depth;
+            width = std::max(0.0, width - depth);
+        } else {
+            top += depth;
+            height = std::max(0.0, height - depth);
+        }
+        first = last;
+    }
+    return tiles;
+}
+
+// A part of a ring. The angles are in radians, clockwise from the top.
+static mux::Shapes::Path MakeRingPart(wf::Point center,
+                                      double inner,
+                                      double outer,
+                                      double from,
+                                      double to) {
+    // The same gap on both sides, whatever the radius is.
+    constexpr double kGap = 1;
+    auto point = [&](double radius, double angle, double gap) {
+        angle += gap / radius;
+        return wf::Point{(float)(center.X + radius * std::sin(angle)),
+                         (float)(center.Y - radius * std::cos(angle))};
+    };
+    bool large = to - from > 3.14159265358979;
+    auto arc = [&](double radius, wf::Point end,
+                   muxm::SweepDirection direction) {
+        muxm::ArcSegment segment;
+        segment.Size({(float)radius, (float)radius});
+        segment.Point(end);
+        segment.IsLargeArc(large);
+        segment.SweepDirection(direction);
+        return segment;
+    };
+    muxm::PathFigure figure;
+    figure.IsClosed(true);
+    figure.StartPoint(point(outer, from, kGap));
+    auto segments = figure.Segments();
+    segments.Append(arc(outer, point(outer, to, -kGap),
+                        muxm::SweepDirection::Clockwise));
+    muxm::LineSegment line;
+    line.Point(point(inner, to, -kGap));
+    segments.Append(line);
+    segments.Append(arc(inner, point(inner, from, kGap),
+                        muxm::SweepDirection::Counterclockwise));
+    muxm::PathGeometry geometry;
+    geometry.Figures().Append(figure);
+    mux::Shapes::Path path;
+    path.Data(geometry);
+    return path;
+}
+
+static void PlaceOnCanvas(muxc::Canvas const& canvas,
+                          mux::FrameworkElement const& element,
+                          double left,
+                          double top) {
+    muxc::Canvas::SetLeft(element, left);
+    muxc::Canvas::SetTop(element, top);
+    canvas.Children().Append(element);
+}
+
+static muxc::TextBlock MakeText(std::wstring_view text, double size) {
+    muxc::TextBlock block;
+    block.Text(text);
+    block.FontSize(size);
+    block.TextWrapping(mux::TextWrapping::NoWrap);
+    block.TextTrimming(mux::TextTrimming::CharacterEllipsis);
+    return block;
+}
+
+static muxc::TextBlock MakeHeading(std::wstring_view text) {
+    auto heading = MakeText(text, 14);
+    heading.FontWeight({600});
+    return heading;
+}
+
+void MainWindow::BuildCharts() {
+    m_chart = (Chart)std::clamp(Wh_GetIntValue(L"chart", 0), 0,
+                                (int)Chart::Age);
+    constexpr PCWSTR kButtons[] = {L"TreemapChart", L"RingsChart",
+                                   L"TypesChart", L"AgeChart"};
+    for (int i = 0; i < (int)ARRAYSIZE(kButtons); i++) {
+        auto button = Find<muxc::RadioButton>(kButtons[i]);
+        button.IsChecked(i == (int)m_chart);
+        button.Checked([this, i](auto&&, auto&&) {
+            m_chart = (Chart)i;
+            Wh_SetIntValue(L"chart", i);
+            UpdateStatus();
+            DrawChart();
+        });
+    }
+    Find<muxc::Border>(L"ChartArea")
+        .SizeChanged([this](auto&&, mux::SizeChangedEventArgs const& args) {
+            if (args.NewSize() != m_chartSize)
+                SetTimer(m_hwnd, kTimerChart, 50, nullptr);
+        });
+}
+
+// The storage section or its charts, which show the same folder.
+bool MainWindow::InStorage() const {
+    return m_section == Section::Storage || m_section == Section::Charts;
+}
+
+// Shows either the list or the chart on the page with the results.
+void MainWindow::UpdateChartControls() {
+    if (!InStorage())
+        return;
+    bool charts = m_section == Section::Charts;
+    auto show = [this](std::initializer_list<PCWSTR> names, bool shown) {
+        for (PCWSTR name : names)
+            Find<mux::FrameworkElement>(name).Visibility(
+                shown ? mux::Visibility::Visible : mux::Visibility::Collapsed);
+    };
+    show({L"ListArea", L"ModeButtons", L"Filter", L"ShowButton",
+          L"DeleteButton", L"StorageViews"},
+         !charts);
+    show({L"ChartArea", L"ChartButtons"}, charts);
+    Find<muxc::TextBlock>(L"WelcomeTitle").Text(charts ? L"Charts" : L"Storage");
+    Find<muxc::TextBlock>(L"WelcomeText")
+        .Text(charts ? L"See what takes up space as a treemap, as rings, by "
+                       L"file type or by age. The sizes are counted first, "
+                       L"which can take a minute for a drive."
+                     : kStorageWelcome);
+    // Later, as the current folder may be about to change.
+    if (charts && m_storagePage == L"ResultsPage")
+        SetTimer(m_hwnd, kTimerChart, USER_TIMER_MINIMUM, nullptr);
+}
+
+// After the contents of the current folder have changed.
+void MainWindow::ResetChart() {
+    m_chartNodes.clear();
+    m_chartStats.reset();
+}
+
+void MainWindow::DrawChart() {
+    KillTimer(m_hwnd, kTimerChart);
+    if (m_section != Section::Charts || !m_current || m_scan ||
+        m_storagePage != L"ResultsPage")
+        return;
+    auto area = Find<muxc::Border>(L"ChartArea");
+    area.UpdateLayout();
+    double width = area.ActualWidth() - 2 * kChartPadding - 2;
+    double height = area.ActualHeight() - 2 * kChartPadding - 2;
+    m_chartSize = {(float)area.ActualWidth(), (float)area.ActualHeight()};
+
+    auto host = Find<muxc::Grid>(L"ChartHost");
+    host.Children().Clear();
+    m_chartNodes.clear();
+    bool listed = m_tree->listed;
+    bool empty = listed || !m_current->allocated;
+    auto message = Find<muxc::TextBlock>(L"ChartEmpty");
+    message.Visibility(empty ? mux::Visibility::Visible
+                             : mux::Visibility::Collapsed);
+    message.Text(listed ? L"The sizes of these folders weren't counted yet.\n"
+                          L"Click Analyze sizes to see the charts."
+                 : (m_current->flags & kNodeDenied)
+                     ? L"This folder can't be read."
+                     : L"Nothing in this folder takes up space.");
+
+    // Only the file types can need more space than there is.
+    bool scrolls = m_chart == Chart::Types && !empty;
+    auto scroller = Find<muxc::ScrollViewer>(L"ChartScroller");
+    scroller.VerticalScrollBarVisibility(
+        scrolls ? muxc::ScrollBarVisibility::Auto
+                : muxc::ScrollBarVisibility::Disabled);
+    scroller.ChangeView(nullptr, 0.0, nullptr, true);
+    if (empty || width < 100 || height < 100)
+        return;
+
+    if (m_chart == Chart::Types) {
+        host.Children().Append(DrawTypes(width));
+        return;
+    }
+    muxc::Canvas canvas;
+    canvas.Width(width);
+    canvas.Height(height);
+    canvas.Margin({kChartPadding, kChartPadding, kChartPadding, kChartPadding});
+    if (m_chart == Chart::Treemap)
+        DrawTreemap(canvas, width, height);
+    else if (m_chart == Chart::Rings)
+        DrawRings(canvas, width, height);
+    else
+        DrawAges(canvas, width, height);
+    host.Children().Append(canvas);
+}
+
+ChartStats const& MainWindow::Stats() {
+    if (!m_chartStats)
+        m_chartStats = CountChartStats(m_current);
+    return *m_chartStats;
+}
+
+std::wstring MainWindow::DescribeNode(Node const* node) {
+    std::wstring text(node->Name());
+    text += L"\n" + FormatSize(node->allocated) + L" on disk, " +
+            FormatPercent((double)node->allocated / m_current->allocated) +
+            L" of the open folder";
+    if (node->IsFolder())
+        text += L"\n" + FormatCountOf(node->Items(), L"item", L"items");
+    else
+        text += L"\n" + TypeOf(node).name;
+    if (node->parent && node->parent != m_current && node != m_current)
+        text += L"\nIn " + NodePath(node->parent, m_current);
+    if (node->modified)
+        text += L"\nModified " + FormatFileTime(node->modified);
+    return text;
+}
+
+// The tooltip and the actions of a part of a chart. Without a node for a part
+// which stands for several of them.
+void MainWindow::SetUpChartPart(mux::FrameworkElement const& element,
+                                Node* node,
+                                std::wstring const& details) {
+    muxc::ToolTipService::SetToolTip(element, BoxString(details));
+    std::wstring name = details;
+    std::replace(name.begin(), name.end(), L'\n', L',');
+    mux::Automation::AutomationProperties::SetName(element, name);
+
+    auto button = element.try_as<muxc::Button>();
+    if (!button) {
+        element.PointerEntered([](wf::IInspectable const& sender, auto&&) {
+            sender.as<mux::UIElement>().Opacity(0.8);
+        });
+        element.PointerExited([](wf::IInspectable const& sender, auto&&) {
+            sender.as<mux::UIElement>().Opacity(1);
+        });
+    }
+    if (!node) {
+        if (button)
+            button.IsTabStop(false);
+        return;
+    }
+    // Not the node itself: the chart may show another folder by then.
+    size_t index = m_chartNodes.size();
+    m_chartNodes.push_back(node);
+    if (button) {
+        button.Click(
+            [this, index](auto&&, auto&&) { OpenChartNode(index, false); });
+    } else {
+        element.Tapped(
+            [this, index](auto&&, muxi::TappedRoutedEventArgs const& args) {
+                args.Handled(true);
+                OpenChartNode(index, false);
+            });
+    }
+    element.DoubleTapped(
+        [this, index](auto&&, muxi::DoubleTappedRoutedEventArgs const& args) {
+            args.Handled(true);
+            OpenChartNode(index, true);
+        });
+    element.ContextRequested(
+        [this, index](auto&&, muxi::ContextRequestedEventArgs const& args) {
+            args.Handled(true);
+            ShowChartMenu(index, args);
+        });
+}
+
+// A click opens a folder, a double-click shows a file in File Explorer.
+void MainWindow::OpenChartNode(size_t index, bool doubleClick) {
+    if (index >= m_chartNodes.size() || !m_current || m_scan || m_dialog)
+        return;
+    // The second click of a double-click is already on the next chart.
+    ULONGLONG now = GetTickCount64();
+    if (now - m_chartOpened <= GetDoubleClickTime())
+        return;
+    Node* node = m_chartNodes[index];
+    bool folder = node->IsFolder() && !(node->flags & kNodeLink);
+    if (folder == doubleClick)
+        return;
+    m_chartOpened = now;
+    if (!folder)
+        ShowInFileExplorer(NodePath(node));
+    else if (node == m_current)
+        NavigateUp();
+    else
+        Navigate(node);
+}
+
+void MainWindow::ShowChartMenu(size_t index,
+                               muxi::ContextRequestedEventArgs const& args) {
+    if (index >= m_chartNodes.size() || m_scan)
+        return;
+    Node* node = m_chartNodes[index];
+    std::wstring path = NodePath(node);
+    // The parent of all drives.
+    if (path.empty())
+        return;
+
+    muxc::MenuFlyout menu;
+    // Keeps the tree, and with it the node, while the menu is open.
+    auto add = [this, &menu, tree = m_tree, node](
+                   PCWSTR text, PCWSTR glyph, bool enabled,
+                   std::function<void(Node*)> action) {
+        muxc::MenuFlyoutItem entry;
+        entry.Text(text);
+        entry.Icon(MakeGlyph(glyph, 16));
+        entry.IsEnabled(enabled);
+        entry.Click([this, tree, node, action = std::move(action)](auto&&,
+                                                                   auto&&) {
+            // The folder may have been closed, or scanned or deleted.
+            if (tree == m_tree && !m_scan && !(node->flags & kNodeRemoved))
+                action(node);
+        });
+        menu.Items().Append(entry);
+    };
+    if (node->IsFolder() && !(node->flags & kNodeLink) && node != m_current)
+        add(L"Open", L"\uE8E5", true, [this](Node* node) { Navigate(node); });
+    if (node->parent) {
+        add(L"Show in the Storage list", L"\uE8FD", true, [this](Node* node) {
+            SetSection(Section::Storage);
+            Find<muxc::RadioButton>(L"FolderMode").IsChecked(true);
+            Navigate(node->parent, node);
+        });
+    }
+    add(L"Show in File Explorer", L"\uE838", true,
+        [path](Node*) { ShowInFileExplorer(path); });
+    add(L"Copy path", L"\uE8C8", true,
+        [this, path](Node*) { CopyToClipboard(m_hwnd, path); });
+    add(L"Properties", L"\uE946", true, [this, path](Node*) {
+        SHObjectProperties(m_hwnd, SHOP_FILEPATH, path.c_str(), nullptr);
+    });
+    menu.Items().Append(muxc::MenuFlyoutSeparator());
+    add(L"Delete", L"\uE74D",
+        !m_deleteJob && node->parent &&
+            !(node->parent->flags & kNodeAllDrives),
+        [this](Node* node) { AskToDelete({DeleteTarget(node)}, false); });
+
+    wf::Point position{};
+    muxc::Primitives::FlyoutShowOptions options;
+    if (args.TryGetPosition(m_root, position))
+        options.Position(position);
+    menu.ShowAt(m_root, options);
+}
+
+// The tiles of a folder, and inside of large ones the tiles of its subfolders.
+void MainWindow::AddTiles(muxc::Canvas const& canvas,
+                          Node* folder,
+                          wf::Rect bounds,
+                          int depth) {
+    constexpr double kMinTileArea = 160;
+    constexpr double kHeaderHeight = 20;
+    constexpr int kMaxDepth = 3;
+    bool dark = m_root.RequestedTheme() == mux::ElementTheme::Dark;
+
+    auto nodes = LargestChildren(folder, m_settings.showHidden);
+    // The sizes of a folder that's being read again may not add up.
+    uint64_t total = folder->allocated;
+    double area = (double)bounds.Width * bounds.Height;
+    std::vector<double> sizes;
+    uint64_t shown = 0;
+    for (Node const* node : nodes) {
+        if (area * node->allocated / std::max<uint64_t>(total, 1) <
+                kMinTileArea ||
+            m_chartNodes.size() + sizes.size() >= kMaxTreemapTiles)
+            break;
+        sizes.push_back((double)node->allocated);
+        shown += node->allocated;
+    }
+    size_t count = sizes.size();
+    uint64_t rest = total > shown ? total - shown : 0;
+    if (rest)
+        sizes.push_back((double)rest);
+    auto tiles = SquarifiedTiles(sizes, bounds);
+
+    for (size_t i = 0; i < tiles.size(); i++) {
+        // With a gap of 2 px to the next tile.
+        double left = tiles[i].X + 1, top = tiles[i].Y + 1;
+        double width = tiles[i].Width - 2, height = tiles[i].Height - 2;
+        if (width < 1 || height < 1)
+            continue;
+        Node* node = i < count ? nodes[i] : nullptr;
+        bool open = node && node->IsFolder() && node->childCount &&
+                    depth + 1 < kMaxDepth && width >= 90 && height >= 70;
+        uint64_t size = node ? node->allocated : rest;
+        std::wstring name(node ? node->Name()
+                               : std::wstring_view(L"Smaller items"));
+
+        muxc::Border tile;
+        tile.Width(width);
+        tile.Height(height);
+        tile.CornerRadius({4, 4, 4, 4});
+        Color fill = !node             ? RgbColor(kOtherColors[dark])
+                     : open            ? RgbColor(kFolderTileColor, 0x38)
+                     : node->IsFolder() ? RgbColor(kFolderTileColor)
+                                        : RgbColor(kFileTileColors[dark]);
+        tile.Background(muxm::SolidColorBrush(fill));
+        if (open) {
+            auto text = MakeText(name + L"  " + FormatSize(size), 12);
+            text.Margin({6, 2, 6, 0});
+            text.VerticalAlignment(mux::VerticalAlignment::Top);
+            tile.Child(text);
+        } else if (width >= 44 && height >= 20) {
+            muxc::StackPanel texts;
+            texts.Margin({6, 2, 4, 0});
+            muxm::SolidColorBrush ink(
+                (node ? node->IsFolder() : dark) ? RgbColor(0xFFFFFF)
+                                                 : RgbColor(0));
+            auto title = MakeText(name, 12);
+            title.Foreground(ink);
+            texts.Children().Append(title);
+            if (height >= 38) {
+                auto details = MakeText(FormatSize(size), 11);
+                details.Foreground(ink);
+                texts.Children().Append(details);
+            }
+            tile.Child(texts);
+        }
+        SetUpChartPart(
+            tile, node,
+            node ? DescribeNode(node)
+                 : name + L"\n" + FormatSize(size) + L" on disk, in " +
+                       (folder == m_current ? L"the open folder"
+                                            : std::wstring(folder->Name())));
+        PlaceOnCanvas(canvas, tile, left, top);
+        if (open) {
+            AddTiles(canvas, node,
+                     {(float)(left + 3), (float)(top + kHeaderHeight),
+                      (float)(width - 6), (float)(height - kHeaderHeight - 3)},
+                     depth + 1);
+        }
+    }
+}
+
+void MainWindow::DrawTreemap(muxc::Canvas const& canvas,
+                             double width,
+                             double height) {
+    constexpr double kLegendHeight = 26;
+    bool dark = m_root.RequestedTheme() == mux::ElementTheme::Dark;
+    muxc::StackPanel legend;
+    legend.Orientation(muxc::Orientation::Horizontal);
+    legend.Spacing(6);
+    auto add = [&](PCWSTR title, uint32_t color) {
+        muxc::Border swatch;
+        swatch.Width(10);
+        swatch.Height(10);
+        swatch.CornerRadius({3, 3, 3, 3});
+        swatch.Background(muxm::SolidColorBrush(RgbColor(color)));
+        legend.Children().Append(swatch);
+        auto text = MakeText(title, 12);
+        text.Margin({0, 0, 12, 0});
+        legend.Children().Append(text);
+    };
+    add(L"Folders", kFolderTileColor);
+    add(L"Files", kFileTileColors[dark]);
+    add(L"Smaller items", kOtherColors[dark]);
+    PlaceOnCanvas(canvas, legend, 2, 0);
+    AddTiles(canvas, m_current,
+             {0, (float)kLegendHeight, (float)width,
+              (float)(height - kLegendHeight)},
+             0);
+}
+
+// The subfolders of a part of the rings, in the next ring.
+void MainWindow::AddRingParts(muxc::Canvas const& canvas,
+                              Node* folder,
+                              Rings const& rings,
+                              int ring,
+                              double from,
+                              double to,
+                              uint32_t color) {
+    if (ring >= kRingCount || !folder->allocated)
+        return;
+    // Thinner parts can't be seen or clicked.
+    constexpr double kMinLength = 5;
+    double inner = rings.hole + ring * rings.width;
+    double outer = inner + rings.width - 2;
+    constexpr uint8_t kAlphas[kRingCount] = {255, 190, 140, 100};
+    for (Node* node : LargestChildren(folder, m_settings.showHidden)) {
+        double end =
+            from + (to - from) * std::min(1.0, (double)node->allocated /
+                                                   folder->allocated);
+        if ((end - from) * inner < kMinLength)
+            break;
+        auto part = MakeRingPart(rings.center, inner, outer, from, end);
+        part.Fill(muxm::SolidColorBrush(RgbColor(color, kAlphas[ring])));
+        SetUpChartPart(part, node, DescribeNode(node));
+        canvas.Children().Append(part);
+        if (node->IsFolder())
+            AddRingParts(canvas, node, rings, ring + 1, from, end, color);
+        from = end;
+    }
+}
+
+void MainWindow::DrawRings(muxc::Canvas const& canvas,
+                           double width,
+                           double height) {
+    constexpr double kListWidth = 320;
+    constexpr double kFullCircle = 2 * 3.14159265358979;
+    bool dark = m_root.RequestedTheme() == mux::ElementTheme::Dark;
+    double chartWidth = width - kListWidth - 24;
+    double radius = std::min(chartWidth, height) / 2;
+    if (radius < 60)
+        return;
+    Rings rings;
+    rings.center = {(float)(chartWidth / 2), (float)(height / 2)};
+    rings.hole = radius * 0.34;
+    rings.width = (radius - rings.hole) / kRingCount;
+
+    muxc::StackPanel list;
+    list.Width(kListWidth);
+    list.Children().Append(MakeHeading(L"Largest in this folder"));
+    list.Children().GetAt(0).as<muxc::TextBlock>().Margin({8, 0, 0, 8});
+    auto rowTemplate = m_root.Resources()
+                           .Lookup(BoxString(L"ChartLegendRow"))
+                           .as<mux::DataTemplate>();
+    double total = (double)m_current->allocated;
+    auto addRow = [&](Node* node, std::wstring_view name, uint64_t size,
+                      uint32_t color, std::wstring const& details) {
+        auto row = rowTemplate.LoadContent().as<muxc::Button>();
+        auto cells = row.Content().as<muxc::Grid>().Children();
+        cells.GetAt(0).as<muxc::Border>().Background(
+            muxm::SolidColorBrush(RgbColor(color)));
+        cells.GetAt(1).as<muxc::TextBlock>().Text(name);
+        cells.GetAt(2).as<muxc::TextBlock>().Text(FormatSize(size));
+        cells.GetAt(3).as<muxc::TextBlock>().Text(FormatPercent(size / total));
+        SetUpChartPart(row, node, details);
+        list.Children().Append(row);
+    };
+
+    auto nodes = LargestChildren(m_current, m_settings.showHidden);
+    double from = 0;
+    uint64_t shown = 0;
+    for (size_t i = 0; i < nodes.size() && i < kMaxSlices; i++) {
+        Node* node = nodes[i];
+        uint32_t color = kSliceColors[dark][i];
+        double to = from + kFullCircle * std::min(1.0, node->allocated / total);
+        std::wstring details = DescribeNode(node);
+        // Too thin ones are only in the list.
+        if ((to - from) * rings.hole > 2.5) {
+            auto part =
+                MakeRingPart(rings.center, rings.hole,
+                             rings.hole + rings.width - 2, from, to);
+            part.Fill(muxm::SolidColorBrush(RgbColor(color)));
+            SetUpChartPart(part, node, details);
+            canvas.Children().Append(part);
+            if (node->IsFolder())
+                AddRingParts(canvas, node, rings, 1, from, to, color);
+        }
+        addRow(node, node->Name(), node->allocated, color, details);
+        from = to;
+        shown += node->allocated;
+    }
+    if (m_current->allocated > shown) {
+        uint64_t rest = m_current->allocated - shown;
+        std::wstring details = L"Everything else\n" + FormatSize(rest) +
+                               L" on disk, " + FormatPercent(rest / total) +
+                               L" of the open folder";
+        if ((kFullCircle - from) * rings.hole > 2.5) {
+            auto part = MakeRingPart(rings.center, rings.hole,
+                                     rings.hole + rings.width - 2, from,
+                                     kFullCircle);
+            part.Fill(muxm::SolidColorBrush(RgbColor(kOtherColors[dark])));
+            SetUpChartPart(part, nullptr, details);
+            canvas.Children().Append(part);
+        }
+        addRow(nullptr, L"Everything else", rest, kOtherColors[dark], details);
+    }
+
+    // The open folder is in the middle. A click on it goes up.
+    double side = rings.hole * 2 - 8;
+    muxc::Border middle;
+    middle.Width(side);
+    middle.Height(side);
+    middle.CornerRadius({side / 2, side / 2, side / 2, side / 2});
+    middle.Background(muxm::SolidColorBrush(Color{}));
+    muxc::StackPanel texts;
+    texts.VerticalAlignment(mux::VerticalAlignment::Center);
+    texts.Margin({10, 0, 10, 0});
+    auto size = MakeHeading(FormatSize(m_current->allocated));
+    size.HorizontalAlignment(mux::HorizontalAlignment::Center);
+    texts.Children().Append(size);
+    std::wstring_view fullName = m_current->Name();
+    size_t slash = fullName.rfind(L'\\');
+    if (slash != fullName.npos && slash + 1 < fullName.size())
+        fullName.remove_prefix(slash + 1);
+    auto name = MakeText(fullName, 12);
+    name.HorizontalAlignment(mux::HorizontalAlignment::Center);
+    texts.Children().Append(name);
+    middle.Child(texts);
+    bool hasParent =
+        m_current->parent || !ParentFolder(NodePath(m_current)).empty();
+    SetUpChartPart(middle, m_current,
+                   DescribeNode(m_current) +
+                       (hasParent ? L"\nClick to go up one folder" : L""));
+    PlaceOnCanvas(canvas, middle, rings.center.X - side / 2,
+                  rings.center.Y - side / 2);
+
+    PlaceOnCanvas(canvas, list, width - kListWidth,
+                  std::max(0.0, (height - 36.0 * (kMaxSlices + 2)) / 2));
+}
+
+mux::UIElement MainWindow::DrawTypes(double width) {
+    struct Bar {
+        std::wstring name;
+        ChartTotal total;
+    };
+    auto const& stats = Stats();
+    auto rowTemplate = m_root.Resources()
+                           .Lookup(BoxString(L"ChartBar"))
+                           .as<mux::DataTemplate>();
+    uint64_t all = 0;
+    for (auto const& category : stats.categories)
+        all += category.size;
+    auto makeColumn = [&](PCWSTR title, std::vector<Bar> bars, size_t count) {
+        std::sort(bars.begin(), bars.end(), [](Bar const& a, Bar const& b) {
+            return a.total.size != b.total.size ? a.total.size > b.total.size
+                                                : a.name < b.name;
+        });
+        if (bars.size() > count)
+            bars.resize(count);
+        muxc::StackPanel column;
+        auto heading = MakeHeading(title);
+        heading.Margin({0, 4, 0, 8});
+        column.Children().Append(heading);
+        for (auto const& bar : bars) {
+            auto row = rowTemplate.LoadContent().as<muxc::Grid>();
+            auto cells = row.Children();
+            cells.GetAt(0).as<muxc::TextBlock>().Text(bar.name);
+            uint64_t largest = std::max<uint64_t>(bars[0].total.size, 1);
+            double length = (double)bar.total.size / largest;
+            auto columns = cells.GetAt(1).as<muxc::Grid>().ColumnDefinitions();
+            columns.GetAt(0).Width({length, mux::GridUnitType::Star});
+            columns.GetAt(1).Width({1 - length, mux::GridUnitType::Star});
+            double share = all ? (double)bar.total.size / all : 0;
+            cells.GetAt(2).as<muxc::TextBlock>().Text(
+                FormatSize(bar.total.size));
+            cells.GetAt(3).as<muxc::TextBlock>().Text(FormatPercent(share));
+            SetUpChartPart(row, nullptr,
+                           bar.name + L"\n" + FormatSize(bar.total.size) +
+                               L" on disk, " + FormatPercent(share) +
+                               L"\n" +
+                               FormatCountOf(bar.total.files, L"file",
+                                             L"files"));
+            column.Children().Append(row);
+        }
+        return column;
+    };
+
+    std::vector<Bar> types, extensions;
+    for (int i = 0; i < (int)ARRAYSIZE(kTypeCategories); i++) {
+        if (stats.categories[i].files)
+            types.push_back({i ? kTypeCategories[i].name : L"Other files",
+                             stats.categories[i]});
+    }
+    for (auto const& [name, total] : stats.extensions)
+        extensions.push_back(
+            {name.empty() ? std::wstring(L"No extension") : L"." + name,
+             total});
+
+    muxc::Grid grid;
+    grid.Margin({kChartPadding + 8, kChartPadding, kChartPadding + 8,
+                 kChartPadding});
+    auto left = makeColumn(L"Types", std::move(types), 10);
+    auto right = makeColumn(L"Largest extensions", std::move(extensions), 20);
+    if (width >= 760) {
+        grid.ColumnSpacing(40);
+        for (int i = 0; i < 2; i++) {
+            muxc::ColumnDefinition column;
+            column.Width({1, mux::GridUnitType::Star});
+            grid.ColumnDefinitions().Append(column);
+        }
+        muxc::Grid::SetColumn(right, 1);
+    } else {
+        grid.RowSpacing(20);
+        for (int i = 0; i < 2; i++) {
+            muxc::RowDefinition row;
+            row.Height({1, mux::GridUnitType::Auto});
+            grid.RowDefinitions().Append(row);
+        }
+        muxc::Grid::SetRow(right, 1);
+    }
+    grid.Children().Append(left);
+    grid.Children().Append(right);
+    return grid;
+}
+
+void MainWindow::DrawAges(muxc::Canvas const& canvas,
+                          double width,
+                          double height) {
+    auto const& stats = Stats();
+    bool dark = m_root.RequestedTheme() == mux::ElementTheme::Dark;
+    uint64_t all = 0, largest = 1, old = 0;
+    for (size_t i = 0; i < kAgeCount; i++) {
+        uint64_t size = stats.ages[i].size;
+        all += size;
+        largest = std::max(largest, size);
+        if (kAges[i].old)
+            old += size;
+    }
+    PlaceOnCanvas(canvas, MakeHeading(L"Size on disk by last change"), 8, 4);
+    auto summary = MakeText(
+        FormatSize(old) + L" (" + FormatPercent(all ? (double)old / all : 0) +
+            L") is in files which weren't changed for more than a year",
+        12);
+    summary.Width(width - 16);
+    PlaceOnCanvas(canvas, summary, 8, 28);
+
+    // Files without a date only have a column if there are some.
+    size_t count = stats.ages[kAgeCount - 1].files ? kAgeCount : kAgeCount - 1;
+    constexpr double kTop = 84;
+    constexpr double kBottom = 46;
+    double slot = width / count;
+    double barWidth = std::min(56.0, slot * 0.6);
+    double base = height - kBottom;
+    double plot = std::max(20.0, base - kTop);
+
+    muxc::Border line;
+    line.Width(width);
+    line.Height(1);
+    line.Background(muxm::SolidColorBrush(RgbColor(0x808080, 0x80)));
+    PlaceOnCanvas(canvas, line, 0, base);
+    for (size_t i = 0; i < count; i++) {
+        auto const& age = stats.ages[i];
+        double barHeight =
+            age.size ? std::max(2.0, plot * age.size / largest) : 0;
+        double left = slot * i;
+        auto addText = [&](std::wstring_view text, double size, double top) {
+            auto block = MakeText(text, size);
+            block.Width(slot);
+            block.TextAlignment(mux::TextAlignment::Center);
+            PlaceOnCanvas(canvas, block, left, top);
+        };
+        muxc::Border bar;
+        bar.Width(barWidth);
+        bar.Height(barHeight);
+        double corner = std::min(4.0, barHeight);
+        bar.CornerRadius({corner, corner, 0, 0});
+        bar.Background(
+            muxm::SolidColorBrush(RgbColor(kSliceColors[dark][0])));
+        PlaceOnCanvas(canvas, bar, left + (slot - barWidth) / 2,
+                      base - barHeight);
+        addText(FormatSize(age.size), 12, base - barHeight - 20);
+        addText(kAges[i].name, 12, base + 6);
+        addText(FormatCountOf(age.files, L"file", L"files"), 11, base + 24);
+
+        // Over the whole column, as a small bar is hard to hit.
+        muxc::Border target;
+        target.Width(slot);
+        target.Height(height - kTop + 24);
+        target.Background(muxm::SolidColorBrush(Color{}));
+        SetUpChartPart(
+            target, nullptr,
+            std::wstring(kAges[i].name) + L"\n" + FormatSize(age.size) +
+                L" on disk, " +
+                FormatPercent(all ? (double)age.size / all : 0) + L"\n" +
+                FormatCountOf(age.files, L"file", L"files"));
+        PlaceOnCanvas(canvas, target, left, kTop - 24);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // Deleting.
 
 void MainWindow::ShowInfo(muxc::InfoBarSeverity severity,
@@ -5531,20 +6636,23 @@ void MainWindow::ShowInfo(muxc::InfoBarSeverity severity,
     info.IsOpen(true);
 }
 
+DeleteJob::Item MainWindow::DeleteTarget(Node const* node) {
+    DeleteJob::Item target;
+    target.path = NodePath(node);
+    target.name = node->Name();
+    if (!m_tree->listed || !node->IsFolder()) {
+        target.size = node->allocated;
+        target.items = node->Items();
+    }
+    return target;
+}
+
 void MainWindow::AskToDeleteSelected(bool permanently) {
     if (!m_current || m_scan)
         return;
     std::vector<DeleteJob::Item> targets;
-    for (Node const* node : SelectedNodes()) {
-        DeleteJob::Item target;
-        target.path = NodePath(node);
-        target.name = node->Name();
-        if (!m_tree->listed || !node->IsFolder()) {
-            target.size = node->allocated;
-            target.items = node->Items();
-        }
-        targets.push_back(std::move(target));
-    }
+    for (Node const* node : SelectedNodes())
+        targets.push_back(DeleteTarget(node));
     AskToDelete(std::move(targets), permanently);
 }
 
@@ -5658,6 +6766,8 @@ void MainWindow::Delete(std::vector<DeleteJob::Item> targets,
     Find<muxc::InfoBar>(L"Info").IsOpen(false);
     Find<muxc::ProgressRing>(L"DeleteRing").IsActive(true);
     UpdateStatus();
+    UpdateSearchRing();
+    UpdateSearchStatus();
     bool started = RunOnWorkerThread([job, hwnd = m_hwnd]() {
         job->result = DeleteItems(hwnd, *job);
         // What's really gone counts, not the result: some of the items may
@@ -5704,7 +6814,19 @@ void MainWindow::UpdateSearchAfterDelete() {
         m_searchHome = true;
         ShowSearched({});
     } else {
+        // The list stays where the first deleted item was.
+        auto removed = [](Node const* node) {
+            for (; node; node = node->parent) {
+                if (node->flags & kNodeRemoved)
+                    return true;
+            }
+            return false;
+        };
+        auto first = std::find_if(m_hits.begin(), m_hits.end(), removed);
+        int index = first != m_hits.end() ? (int)(first - m_hits.begin()) : -1;
         StartQuery();
+        if (m_query)
+            m_query->scrollTo = index;
     }
 }
 
@@ -5714,6 +6836,8 @@ void MainWindow::OnDeleteDone() {
     if (!job || !m_source)
         return;
     Find<muxc::ProgressRing>(L"DeleteRing").IsActive(false);
+    UpdateSearchRing();
+    UpdateSearchStatus();
 
     // The user may have opened another folder in the meantime, also one of
     // the deleted ones.
@@ -5756,6 +6880,8 @@ void MainWindow::OnDeleteDone() {
                 searchChanged = true;
             if (m_counting)
                 m_deletedPaths.push_back(item.path);
+            if (m_reading)
+                m_deletedWhileReading.push_back(item.path);
             RemoveTreeFolder(item.path);
             continue;
         }
@@ -5779,6 +6905,10 @@ void MainWindow::OnDeleteDone() {
     if (searchChanged)
         UpdateSearchAfterDelete();
     size_t left = job->items.size() - deleted;
+    // The storage section reads these folders again by itself.
+    std::wstring hint = m_section == Section::Search
+                            ? L" Press F5 to update the results."
+                            : L"";
     Wh_Log(L"Deleted %zu of %zu items, result %08X", deleted, job->items.size(),
            (DWORD)job->result);
 
@@ -5791,12 +6921,12 @@ void MainWindow::OnDeleteDone() {
     } else if (job->aborted) {
         ShowInfo(muxc::InfoBarSeverity::Informational,
                  L"Deleting was canceled",
-                 L"Some of the files may have been deleted already.");
+                 L"Some of the files may have been deleted already." + hint);
     } else {
         ShowInfo(
             muxc::InfoBarSeverity::Warning,
             FormatCountOf(left, L"item", L"items") + L" couldn't be deleted",
-            L"It may be in use, or need administrator rights.");
+            L"It may be in use, or need administrator rights." + hint);
     }
 
     // A part of the contents of these folders may be gone, so they are read
@@ -5825,7 +6955,7 @@ void MainWindow::OnDeleteDone() {
 ////////////////////////////////////////////////////////////////////////////////
 // The search page.
 
-// Shows one of the two sections of the window.
+// Shows one of the sections of the window.
 void MainWindow::SetSection(Section section) {
     m_section = section;
     bool search = section == Section::Search;
@@ -5840,6 +6970,8 @@ void MainWindow::SetSection(Section section) {
     UpdatePages();
     UpdateTitle();
     SyncFolderTree();
+    if (InStorage())
+        UpdateStatus();
     if (!search)
         return;
     if (m_searched.key.empty() && !m_searchHome) {
@@ -5924,6 +7056,9 @@ void MainWindow::BuildSearchPage() {
         auto hits = SelectedHits();
         if (hits.size() == 1)
             ShowInFileExplorer(NodePath(hits[0]));
+    });
+    Find<muxc::Button>(L"SearchDeleteButton").Click([this](auto&&, auto&&) {
+        AskToDeleteHits(false);
     });
 
     // Shortly after the last key, not after each one.
@@ -6013,6 +7148,9 @@ void MainWindow::BuildSearchPage() {
                     return;
                 args.Handled(true);
                 CopyPaths(hits);
+            } else if (args.Key() == VirtualKey::Delete) {
+                args.Handled(true);
+                AskToDeleteHits(GetKeyState(VK_SHIFT) < 0);
             }
         });
 
@@ -6215,7 +7353,8 @@ void MainWindow::OnLocationChecked(UINT id, std::wstring const& path) {
         return;
     }
     CloseAddress();
-    m_list.Focus(mux::FocusState::Programmatic);
+    if (m_section == Section::Storage)
+        m_list.Focus(mux::FocusState::Programmatic);
     OpenInStorage(path);
 }
 
@@ -6243,7 +7382,7 @@ void MainWindow::SubmitAddress() {
         CloseAddress();
         m_list.Focus(mux::FocusState::Programmatic);
     } else {
-        CheckFolder(std::move(text), Section::Storage);
+        CheckFolder(std::move(text), m_section);
     }
 }
 
@@ -6435,6 +7574,7 @@ void MainWindow::StartReading() {
     m_reading->notifyWnd = m_hwnd;
     m_reading->tree = tree;
     m_readingShown = false;
+    m_deletedWhileReading.clear();
     UpdateReadingTitle();
     SetTimer(m_hwnd, kTimerReading, 100, nullptr);
     SetTimer(m_hwnd, kTimerFolderSizes, 400, nullptr);
@@ -6498,8 +7638,11 @@ void MainWindow::OnReadingDone() {
     constexpr size_t kMaxSearchTrees = 3;
     if (m_searchTrees.size() > kMaxSearchTrees)
         m_searchTrees.erase(m_searchTrees.begin());
+    for (auto const& path : m_deletedWhileReading)
+        RemoveFromSearch(path);
+    m_deletedWhileReading.clear();
     UpdateSearchPage();
-    StartQuery();
+    UpdateSearchAfterDelete();
     UpdateFolderSizes();
 }
 
@@ -6511,11 +7654,10 @@ bool MainWindow::UsesRegex() {
 void MainWindow::StartQuery() {
     KillTimer(m_hwnd, kTimerQuery);
     CancelQuery();
+    UpdateSearchRing();
     // While the location is being read, the search waits for OnReadingDone.
     if (!m_searched.folder)
         return;
-    auto ring = Find<muxc::ProgressRing>(L"SearchRing");
-    ring.IsActive(false);
 
     SearchCriteria criteria;
     criteria.text = Find<muxc::TextBox>(L"SearchBox").Text();
@@ -6554,13 +7696,13 @@ void MainWindow::StartQuery() {
         name.clear();
     }
     m_query = query;
-    ring.IsActive(true);
+    UpdateSearchRing();
     if (!RunOnWorkerThread([query, hwnd = m_hwnd]() {
             RunQuery(*query);
             PostMessageW(hwnd, kMsgQueryDone, query->id, 0);
         })) {
         m_query = nullptr;
-        ring.IsActive(false);
+        UpdateSearchRing();
     }
 }
 
@@ -6576,8 +7718,15 @@ void MainWindow::OnQueryDone(UINT id) {
         return;
     auto query = std::move(m_query);
     m_query = nullptr;
-    Find<muxc::ProgressRing>(L"SearchRing").IsActive(false);
+    UpdateSearchRing();
     Wh_Log(L"Found %zu items in %llu ms", query->total, query->duration);
+
+    // Otherwise the focus moves to the sidebar with the row that had it.
+    if (auto xamlRoot = m_root.XamlRoot()) {
+        auto focused = muxi::FocusManager::GetFocusedElement(xamlRoot);
+        if (focused && FindAncestor<muxc::ListView>(focused) == m_searchList)
+            m_focusHits = true;
+    }
 
     // Before the rows change, as the list asks for them.
     m_searchRectangle.End();
@@ -6599,6 +7748,10 @@ void MainWindow::OnQueryDone(UINT id) {
         m_searchList.Focus(mux::FocusState::Programmatic);
     }
     m_focusHits = false;
+    if (query->scrollTo >= 0 && !m_hits.empty()) {
+        int index = std::min(query->scrollTo, (int)m_hits.size() - 1);
+        m_searchList.ScrollIntoView(m_searchList.Items().GetAt(index));
+    }
 }
 
 void MainWindow::ShowHits() {
@@ -6625,9 +7778,16 @@ void MainWindow::ShowSearchMessage(std::wstring const& text) {
                                     : mux::Visibility::Visible);
 }
 
+void MainWindow::UpdateSearchRing() {
+    Find<muxc::ProgressRing>(L"SearchRing").IsActive(m_query || m_deleteJob);
+}
+
 void MainWindow::UpdateSearchStatus() {
     auto selected = SelectedHits();
     Find<muxc::Button>(L"SearchShowButton").IsEnabled(selected.size() == 1);
+    Find<muxc::Button>(L"SearchDeleteButton")
+        .IsEnabled(!selected.empty() && !m_deleteJob &&
+                   !(selected[0]->parent->flags & kNodeAllDrives));
     if (!m_searched.folder)
         return;
     std::wstring left;
@@ -6767,6 +7927,10 @@ void MainWindow::ShowHitMenu(muxi::ContextRequestedEventArgs const& args) {
         SHObjectProperties(m_hwnd, SHOP_FILEPATH, NodePath(hits[0]).c_str(),
                            nullptr);
     });
+    menu.Items().Append(muxc::MenuFlyoutSeparator());
+    bool drives = hits[0]->parent->flags & kNodeAllDrives;
+    add(L"Delete", L"\uE74D", !drives && !m_deleteJob,
+        [this](std::vector<Node*>) { AskToDeleteHits(false); });
 
     wf::Point position{};
     muxc::Primitives::FlyoutShowOptions options;
@@ -6777,6 +7941,40 @@ void MainWindow::ShowHitMenu(muxi::ContextRequestedEventArgs const& args) {
         // The menu key.
         menu.ShowAt(item, options);
     }
+}
+
+void MainWindow::AskToDeleteHits(bool permanently) {
+    if (m_dialog || m_deleteJob)
+        return;
+    auto hits = SelectedHits();
+    if (hits.empty())
+        return;
+    if (m_scan) {
+        ShowInfo(muxc::InfoBarSeverity::Informational,
+                 L"Storage is being analyzed",
+                 L"You can delete files and folders when it's done.");
+        return;
+    }
+    // Unlike the contents of a folder, the results can have both a folder and
+    // things inside of it, which are deleted together with it.
+    std::unordered_set<Node const*> selected(hits.begin(), hits.end());
+    std::vector<DeleteJob::Item> targets;
+    for (Node const* node : hits) {
+        // Deleted already, but the list isn't updated yet.
+        bool skip = node->flags & kNodeRemoved;
+        for (Node const* parent = node->parent; parent && !skip;
+             parent = parent->parent)
+            skip = (parent->flags & kNodeRemoved) || selected.contains(parent);
+        if (skip)
+            continue;
+        DeleteJob::Item target;
+        target.path = NodePath(node);
+        target.name = node->Name();
+        target.size = node->allocated;
+        target.items = node->Items();
+        targets.push_back(std::move(target));
+    }
+    AskToDelete(std::move(targets), permanently);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -7662,8 +8860,11 @@ void MainWindow::OpenFolder(std::wstring path) {
 // one. F5 scans it again. Drives aren't scanned either unless they should be
 // analyzed, since that takes long.
 void MainWindow::OpenInStorage(std::wstring path, bool analyze) {
-    if (m_section != Section::Storage)
+    if (!InStorage())
         SetSection(Section::Storage);
+    // The charts need the sizes.
+    if (m_section == Section::Charts)
+        analyze = true;
     if (m_dialog || m_deleteJob || (m_scan && m_rescan)) {
         SyncFolderTree();
         return;
@@ -7876,9 +9077,9 @@ void OpenWindow(HWND explorerWnd, Section section) {
     int height = std::min(MulDiv(784, dpi, 96), workHeight);
 
     if (Wh_GetIntValue(L"openLastTab", 0))
-        section = Wh_GetIntValue(L"lastTab", (int)section) == 0
-                      ? Section::Search
-                      : Section::Storage;
+        section = (Section)std::clamp(Wh_GetIntValue(L"lastTab", (int)section),
+                                      (int)Section::Search,
+                                      (int)Section::Charts);
     auto* window = new MainWindow;
     window->m_explorerWnd = explorerWnd;
     window->m_section = section;
