@@ -33,6 +33,7 @@ Pins and Quick Launch work side by side; Quick Launch differs in that:
   files.
 - Each shortcut keeps *its own icon*, even several for one program, such as
   with other arguments or profiles. Pins of one app merge into one button.
+- Each item has *the name you give it*. A pin keeps the name of its app.
 - Its items are *plain files* in one directory, easy to back up, copy to another
   PC or edit by script.
 - Its small icons take *little room* next to the app buttons.
