@@ -2,7 +2,7 @@
 // @id              chrome-context-menu-items
 // @name            Chrome Context Menu Items
 // @description     Hide, add, group, and reorder Chrome context menu items, restyle Chrome's menus, and tweak tabs and extension buttons
-// @version         1.1.0
+// @version         1.2.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @homepage        https://dan13.me/
@@ -564,13 +564,12 @@ The mod hooks Chrome's own menu code in `chrome.dll`: the page context menu
 shared Views menu classes to change fonts, spacing, colors and borders. Tab and
 toolbar tweaks hook Chrome's tab and toolbar views.
 
-These functions aren't exported, so their addresses come from Chrome's debug
-symbols, which Windhawk downloads from Chromium's symbol server. The download is
-several gigabytes and happens once for each new Chrome build; Windhawk caches
-the result, so later launches of the same build start right away. Every hook is
-matched by its full decorated name, so if Chrome changes a function's signature,
-that feature is simply unavailable instead of being hooked with the wrong
-arguments.
+Windhawk checks its local cache first, then the shared
+[Chrome symbol cache](https://github.com/DanRotaru/windhawk-mods-symbols/tree/master/cache/chrome)
+on GitHub for the exact build of `chrome.dll`. If the caches cannot resolve
+the symbols, Windhawk automatically falls back to Chromium's official symbol
+server. The full PDB download can take several gigabytes. Windhawk saves the
+resolved addresses locally for later launches.
 
 If preparing a new build takes longer than 5 seconds, Chrome starts without the
 mod's changes and a tray icon reports the progress. Restart Chrome once it says
@@ -4632,10 +4631,11 @@ static bool InstallChromeHooks(HMODULE chromeDll) {
 
   WH_HOOK_SYMBOLS_OPTIONS options = {};
   options.optionsSize = sizeof(options);
+  // Windhawk checks its local cache first and appends pdb_<GUID><age>.txt
+  // to this base URL on a miss. Use Chromium as the final fallback.
+  options.onlineCacheUrl =
+      L"https://raw.githubusercontent.com/DanRotaru/windhawk-mods-symbols/master/cache/chrome/";
   options.symbolServer = kChromeSymbolServer;
-  // chrome.dll.pdb is several GB and served by Chromium's symbol server, not
-  // Windhawk's online cache. Skipping undecoration keeps the one-time pass per
-  // Chrome build fast; HookSymbols caches the result locally for later runs.
   options.noUndecoratedSymbols = TRUE;
 
   if (!WindhawkUtils::HookSymbols(chromeDll, chromeDllHooks, ARRAYSIZE(chromeDllHooks), &options)) {
