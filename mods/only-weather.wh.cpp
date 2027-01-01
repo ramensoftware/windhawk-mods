@@ -2341,12 +2341,30 @@ void SetButtonActiveHighlight(Button const& btn, bool active) {
                               .try_as<Brush>()) {
                 btn.Background(bg);
             }
-            if (auto border = res.TryLookup(
-                                     winrt::box_value(
-                                         L"ControlElevationBorderBrush"))
-                                  .try_as<Brush>()) {
-                btn.BorderBrush(border);
+            bool isLight = (btn.ActualTheme() == ElementTheme::Light);
+            LinearGradientBrush border;
+            border.StartPoint(Point{0.0f, 0.0f});
+            border.EndPoint(Point{0.0f, 1.0f});
+            GradientStop s1, s2, s3;
+            if (isLight) {
+                s1.Color(winrt::Windows::UI::Color{0x14, 0x00, 0x00, 0x00});
+                s1.Offset(0.0);
+                s2.Color(winrt::Windows::UI::Color{0x14, 0x00, 0x00, 0x00});
+                s2.Offset(0.86);
+                s3.Color(winrt::Windows::UI::Color{0x28, 0x00, 0x00, 0x00});
+                s3.Offset(1.0);
+            } else {
+                s1.Color(winrt::Windows::UI::Color{0x2A, 0xFF, 0xFF, 0xFF});
+                s1.Offset(0.0);
+                s2.Color(winrt::Windows::UI::Color{0x12, 0xFF, 0xFF, 0xFF});
+                s2.Offset(0.14);
+                s3.Color(winrt::Windows::UI::Color{0x0C, 0xFF, 0xFF, 0xFF});
+                s3.Offset(1.0);
             }
+            border.GradientStops().Append(s1);
+            border.GradientStops().Append(s2);
+            border.GradientStops().Append(s3);
+            btn.BorderBrush(border);
         } else {
             SolidColorBrush transparent(winrt::Windows::UI::Colors::Transparent());
             btn.Background(transparent);
@@ -2422,10 +2440,30 @@ void EnsureInjectedInTaskbarFrame(FrameworkElement const& taskbarFrame) {
             L"CornerRadius='4' BorderThickness='1' BorderBrush='Transparent' "
             L"Background='Transparent' VerticalAlignment='Center'>"
             L"<Button.Resources>"
+            L"<ResourceDictionary>"
+            L"<ResourceDictionary.ThemeDictionaries>"
+            L"<ResourceDictionary x:Key='Dark'>"
             L"<StaticResource x:Key='ButtonBackgroundPointerOver' ResourceKey='ControlFillColorSecondaryBrush'/>"
             L"<StaticResource x:Key='ButtonBackgroundPressed' ResourceKey='ControlFillColorTertiaryBrush'/>"
-            L"<StaticResource x:Key='ButtonBorderBrushPointerOver' ResourceKey='ControlElevationBorderBrush'/>"
+            L"<LinearGradientBrush x:Key='ButtonBorderBrushPointerOver' StartPoint='0,0' EndPoint='0,1'>"
+            L"<GradientStop Color='#2AFFFFFF' Offset='0.0'/>"
+            L"<GradientStop Color='#12FFFFFF' Offset='0.14'/>"
+            L"<GradientStop Color='#0CFFFFFF' Offset='1.0'/>"
+            L"</LinearGradientBrush>"
             L"<StaticResource x:Key='ButtonBorderBrushPressed' ResourceKey='ControlStrokeColorDefaultBrush'/>"
+            L"</ResourceDictionary>"
+            L"<ResourceDictionary x:Key='Light'>"
+            L"<StaticResource x:Key='ButtonBackgroundPointerOver' ResourceKey='ControlFillColorSecondaryBrush'/>"
+            L"<StaticResource x:Key='ButtonBackgroundPressed' ResourceKey='ControlFillColorTertiaryBrush'/>"
+            L"<LinearGradientBrush x:Key='ButtonBorderBrushPointerOver' StartPoint='0,0' EndPoint='0,1'>"
+            L"<GradientStop Color='#14000000' Offset='0.0'/>"
+            L"<GradientStop Color='#14000000' Offset='0.86'/>"
+            L"<GradientStop Color='#28000000' Offset='1.0'/>"
+            L"</LinearGradientBrush>"
+            L"<StaticResource x:Key='ButtonBorderBrushPressed' ResourceKey='ControlStrokeColorDefaultBrush'/>"
+            L"</ResourceDictionary>"
+            L"</ResourceDictionary.ThemeDictionaries>"
+            L"</ResourceDictionary>"
             L"</Button.Resources>"
             L"</Button>"
             L"</Grid>";
