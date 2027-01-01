@@ -2,7 +2,7 @@
 // @id              windhawk-topbar
 // @name            Top Bar for Windows
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
-// @description     A Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
+// @description     A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
 // @author          WasiXGamer
 // @github          https://github.com/wasixgamer
@@ -3283,7 +3283,7 @@ inline void AddOpenedFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
 inline void AddClosingFn(wuxc::Primitives::FlyoutBase const& f, void (*fn)()) {
     if (f && fn) f.Closing([fn](auto&&, auto&&) { fn(); });
 }
-inline void AddTickFn(wux::DispatcherTimer const& t, void (*fn)()) {
+inline void AddTickFn(winrt::Windows::UI::Xaml::DispatcherTimer const& t, void (*fn)()) {
     if (t && fn) t.Tick([fn](auto&&, auto&&) { fn(); });
 }
 inline void AddLoadedFn(FrameworkElement const& el, void (*fn)()) {
