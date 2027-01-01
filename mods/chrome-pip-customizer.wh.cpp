@@ -2,7 +2,7 @@
 // @id              chrome-pip-customizer
 // @name            Chrome PiP Customizer
 // @description     Customize Chrome's video picture-in-picture window: remove the hover dimming, restyle and move the playback controls, pin the window, click the video to play/pause, double-click for full screen, and hide any button
-// @version         1.0.0
+// @version         1.1.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
@@ -44,6 +44,7 @@ Customizes the video picture-in-picture (PiP) window of Google Chrome.
   cutting off its edges, so there are no black bars.
 - **Site name**: show or hide the site name and its icon in the top left
   corner, or show the tab title instead.
+- **Hide all controls**: keep only the video, with nothing shown on hover.
 - **Hide controls**: hide the minimize, back to tab, close, volume, live
   caption, play/pause, seek, previous/next track buttons, the progress bar and
   the time.
@@ -58,18 +59,21 @@ Only the video PiP window is changed (the one opened by Chrome's own
 picture-in-picture button). Document PiP windows that websites build
 themselves are regular web pages and are not affected.
 
-The mod hooks functions in `chrome.dll` by their debug symbols. The first
-start on a new Chrome version downloads `chrome.dll.pdb` (several GB) from
-Google's Chromium symbol server,
-`chromium-browser-symsrv.commondatastorage.googleapis.com`, unless Windhawk's
-online symbol cache already has it. This can take a while; later starts use
-Windhawk's cache.
+Windhawk checks its local cache first, then the shared
+[Chrome symbol cache](https://github.com/DanRotaru/windhawk-mods-symbols/tree/master/cache/chrome)
+on GitHub for the exact build of `chrome.dll`. If the caches cannot resolve
+the symbols, Windhawk automatically falls back to Chromium's official symbol
+server. The full PDB download can take several gigabytes. Windhawk saves the
+resolved addresses locally for later launches.
 */
 // ==/WindhawkModReadme==
 
 // clang-format off
 // ==WindhawkModSettings==
 /*
+- hideAllControls: false
+  $name: Hide all controls
+  $description: Shows only the video. Nothing appears when the pointer is over the window, no buttons, progress bar, site name or shading, whatever is set below. The mouse actions below (click, double-click, middle click) still work. The window stays pinned, as there is no pin button.
 - shading:
   - hideDimOverlay: true
     $name: Hide the dark overlay on hover
@@ -210,6 +214,7 @@ enum class PlayButtonStyle { Transparent, Subtle, Dark, Chrome };
 enum class CloseAction { BackToTab, Pause, KeepPlaying };
 
 struct Settings {
+  bool hideAllControls = false;
   bool hideDimOverlay = true;
   bool hideTopShade = false;
   bool hideBottomShade = false;
@@ -327,6 +332,21 @@ static void LoadSettings() {
   s.hidePreviousNextTrack = Wh_GetIntSetting(L"hide.previousNextTrack");
   s.hideProgressBar = Wh_GetIntSetting(L"hide.progressBar");
   s.hideTime = Wh_GetIntSetting(L"hide.time");
+
+  // UpdateControlsVisibilityHook keeps the controls from being shown. Each one
+  // is also hidden here: Chrome's hit test and the mod's own buttons go by the
+  // controls' bounds, so an invisible button would still block dragging or
+  // take clicks.
+  s.hideAllControls = Wh_GetIntSetting(L"hideAllControls");
+  if (s.hideAllControls) {
+    s.hideDimOverlay = s.hideTopShade = s.hideBottomShade = true;
+    s.showFavicon = s.showSiteName = false;
+    s.showPinButton = s.showFullscreenButton = s.showCropButton = false;
+    s.hideMinimize = s.hideBackToTab = s.hideClose = true;
+    s.hideMute = s.hideLiveCaption = true;
+    s.hidePlayPause = s.hideSeekBackward = s.hideSeekForward = true;
+    s.hidePreviousNextTrack = s.hideProgressBar = s.hideTime = true;
+  }
 
   {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -2535,12 +2555,15 @@ static void OnUpdateControlsBoundsHook(void* window) {
   ApplyLayout(window);
 }
 
-// Called when the pointer enters or leaves the window. Re-applies the layout
-// after a settings change, as settings change on another thread.
+// Called when the pointer enters or leaves the window. Keeps the controls
+// hidden with "Hide all controls", and re-applies the layout after a settings
+// change, as settings change on another thread.
 static void UpdateControlsVisibilityHook(void* window,
                                          bool isVisible,
                                          bool shouldAnimate) {
-  g_UpdateControlsVisibilityOriginal(window, isVisible, shouldAnimate);
+  const bool hideAll = GetSettings().hideAllControls;
+  g_UpdateControlsVisibilityOriginal(window, isVisible && !hideAll,
+                                     shouldAnimate && !hideAll);
 
   if (!isVisible) {
     return;
@@ -2803,9 +2826,11 @@ static bool HookChrome(HMODULE chromeDll) {
 
   WH_HOOK_SYMBOLS_OPTIONS options = {};
   options.optionsSize = sizeof(options);
+  // Windhawk checks its local cache first and appends pdb_<GUID><age>.txt
+  // to this base URL on a miss. Use Chromium as the final fallback.
+  options.onlineCacheUrl =
+      L"https://raw.githubusercontent.com/DanRotaru/windhawk-mods-symbols/master/cache/chrome/";
   options.symbolServer = kChromeSymbolServer;
-  // chrome.dll.pdb is several GB. Skipping undecoration keeps the one-time
-  // pass per Chrome build fast; Windhawk caches the result.
   options.noUndecoratedSymbols = TRUE;
 
   if (!WindhawkUtils::HookSymbols(chromeDll, chromeDllHooks,
