@@ -3,7 +3,7 @@
 // @name            Better Cursor
 // @description     A refractive glass cursor for screen sharing and recording. Shake to enlarge it, scroll to stretch it, and keep the effects visible to viewers.
 // @description:pl-PL Szklany kursor z powiększaniem po potrząśnięciu, rozmyciem ruchu i trybem nagrywania ekranu.
-// @version         1.7.1
+// @version         1.7.7
 // @author          RoccoZero
 // @github          https://github.com/RoccoZero
 // @include         windhawk-mod-uiaccess.exe
@@ -25,9 +25,17 @@ Share your entire display with Better Cursor so viewers can follow the
 glass as it bends text, grows when you shake the mouse and stretches as
 you scroll.
 
-Shake the mouse back and forth to enlarge the glass up to 4x by default.
-Keep shaking to grow it further. The glass shrinks back after a short pause.
-In Lens mode only the lens grows.
+Shake the mouse back and forth to enlarge the glass to 4x by default.
+Keep shaking to grow it further. In Lens mode only the lens grows.
+Under **Shake to Find Cursor**, choose a **Shake animation** for both
+growth and return.
+
+* **Spring** bounces gently. **Magnetic** pulls straight to the target size.
+* **Elastic In Out** winds up, springs past the target and settles in both directions.
+* **Glide** (default) eases in and out. **Pulse** changes size in two beats.
+* **Jelly** stretches and squashes. **Twist** pivots around the click point.
+* **Droplets** releases five glass beads that merge back into the cursor.
+* **Ripple** sends two glass rings outward and draws them back in.
 
 Disable standalone Shake to Find Cursor and other cursor overlays first.
 If rendering stalls, the normal cursor returns until frames resume.
@@ -44,16 +52,16 @@ Turn off **Live refraction while sharing** for translucent glass without desktop
 capture. This is also the fallback if per-session exclusion is unavailable.
 Sharing a single window can omit the overlay.
 
-**Hide duplicate pointer** is off by default. If viewers see a second
-arrow, turn off cursor capture in the recorder first. Enable this option
-only if the app cannot do that and you are sharing the whole display.
+**Hide duplicate pointer** is on by default in screen sharing mode to
+prevent a second arrow in recordings. Turn it off if your recorder already
+hides the pointer or you use a custom cursor theme.
 
 While the glass is visible, this option makes standard Windows cursors
 transparent in every app. When the glass gives way to the normal pointer,
 Windows reloads the saved cursor scheme. This can undo changes made by
-cursor theme mods such as Mouse Cursor Themes. Leave the option off if
-you use one. If a crash leaves the pointer invisible, restart Better
-Cursor or reapply the pointer scheme in Windows Mouse Properties.
+cursor theme mods such as Mouse Cursor Themes. If a crash leaves the pointer
+invisible, restart Better Cursor or reapply the pointer scheme in Windows
+Mouse Properties.
 
 Turn off screen sharing mode for live refraction through Desktop Duplication.
 This excludes the glass from recordings.
@@ -65,6 +73,7 @@ This excludes the glass from recordings.
   around the normal cursor.
 * Refraction, color dispersion, frosting, tint, highlights and shadow.
 * The arrow, hand, text, resize and other cursors flow into each other.
+* The glass follows the editor's hide-while-typing behavior and filters brief pointer flashes.
 * The glass stretches when it moves and gives way when you click.
 * Middle-click autoscroll uses a glass capsule in apps with centered scroll cursors.
 * The glass stretches in the scroll direction and springs back when you stop.
@@ -117,11 +126,11 @@ pointer never disappears:
   $description: In screen sharing mode, use Windows Graphics Capture for real refraction on supported Windows 11 builds. Turn off for translucent glass without desktop capture.
   $description:pl-PL: W trybie udostępniania używa Windows Graphics Capture do refrakcji w obsługiwanych wersjach Windows 11. Wyłącz, aby uzyskać szkło bez przechwytywania pulpitu.
   #! $showIf: {screenSharing: true}
-- hideDuplicatePointer: false
+- hideDuplicatePointer: true
   $name: Hide duplicate pointer in screen sharing mode
   $name:pl-PL: Ukryj drugi wskaźnik podczas udostępniania ekranu
-  $description: Use only if the recorder cannot hide its own pointer. Hides standard cursors in all apps and can reset other mods' cursor themes. If the pointer disappears after a crash, restart the mod or reapply the Windows cursor scheme.
-  $description:pl-PL: Włącz tylko wtedy, gdy program nagrywający nie pozwala ukryć własnego wskaźnika. Ukrywa standardowe kursory we wszystkich aplikacjach i może wyłączyć motywy kursorów z innych modów. Jeśli po awarii wskaźnik zniknie, uruchom mod ponownie lub przywróć schemat wskaźników w systemie Windows.
+  $description: On by default. Hides standard cursors in all apps and can reset other mods' cursor themes. Turn off if your recorder hides the pointer. If the pointer disappears after a crash, restart the mod or reapply the Windows cursor scheme.
+  $description:pl-PL: Domyślnie włączone. Wyłącz, jeśli program nagrywający ukrywa wskaźnik. Ukrywa standardowe kursory we wszystkich aplikacjach i może wyłączyć motywy kursorów z innych modów. Jeśli po awarii wskaźnik zniknie, uruchom mod ponownie lub przywróć schemat wskaźników w systemie Windows.
   #! $showIf: {screenSharing: true}
 - size: 56
   $name: Size (px)
@@ -235,137 +244,167 @@ pointer never disappears:
   $name:pl-PL: Animacja przewijania
   $description: Stretch the cursor in the direction of vertical or horizontal scrolling.
   $description:pl-PL: Rozciąga kursor w kierunku przewijania w pionie lub w poziomie.
-- motionBlur: true
-  $name: Motion blur
+- motionBlur:
+    - enabled: true
+      $name: Show a glass trail behind the cursor
+      $name:pl-PL: Pokazuj szklaną smugę za kursorem
+    - trailOpacity: 60
+      $name: Trail opacity (%)
+      $name:pl-PL: Krycie smugi (%)
+      $description: How solid the streak is right behind the cursor. 1-100.
+      $description:pl-PL: Jak wyraźna jest smuga tuż za kursorem. Zakres 1-100.
+      #! $min: 1
+      #! $max: 100
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - trailMs: 40
+      $name: Trail duration (ms)
+      $name:pl-PL: Czas trwania smugi (ms)
+      $description: How far back in time the streak reaches. 10-150.
+      $description:pl-PL: Jak daleko wstecz sięga smuga. Zakres 10-150.
+      #! $min: 10
+      #! $max: 150
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - drawSpeed: 12
+      $name: Minimum trail speed (cm/s)
+      $name:pl-PL: Minimalna prędkość (cm/s)
+      $description: Slower movement leaves no streak. 0-50, 0 is always.
+      $description:pl-PL: Wolniejszy ruch nie zostawia smugi. Zakres 0-50, 0 = zawsze.
+      #! $min: 0
+      #! $max: 50
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - hideWhenFast: true
+      $name: Fade the cursor at high speed
+      $name:pl-PL: Rozpuść kursor przy bardzo szybkim ruchu
+      $description: The sharp cursor fades and mostly the streak is seen. Doesn't apply to the lens.
+      $description:pl-PL: Ostry kursor blednie i widać głównie smugę. Nie dotyczy soczewki.
+      #! $showIf: {enabled: true}
+    - hideSpeed: 60
+      $name: Fade above this speed (cm/s)
+      $name:pl-PL: Próg rozpuszczania (cm/s)
+      $description: 20-300.
+      $description:pl-PL: Zakres 20-300.
+      #! $min: 20
+      #! $max: 300
+      #! $format: slider
+      #! $showIf: {enabled: true, hideWhenFast: true}
+  $name: Motion Blur
   $name:pl-PL: Rozmycie w ruchu
-  $description: A streak of glass behind a fast cursor.
-  $description:pl-PL: Szklana smuga za szybko poruszanym kursorem.
-- trailOpacity: 60
-  $name: Motion blur - strength (%)
-  $name:pl-PL: Rozmycie - siła (%)
-  $description: How solid the streak is right behind the cursor. 1-100.
-  $description:pl-PL: Jak wyraźna jest smuga tuż za kursorem. Zakres 1-100.
-  #! $min: 1
-  #! $max: 100
-  #! $format: slider
-  #! $showIf: {motionBlur: true}
-- trailMs: 40
-  $name: Motion blur - length (ms)
-  $name:pl-PL: Rozmycie - długość (ms)
-  $description: How far back in time the streak reaches. 10-150.
-  $description:pl-PL: Jak daleko wstecz sięga smuga. Zakres 10-150.
-  #! $min: 10
-  #! $max: 150
-  #! $format: slider
-  #! $showIf: {motionBlur: true}
-- drawSpeed: 12
-  $name: Motion blur - minimum speed (cm/s)
-  $name:pl-PL: Rozmycie - minimalna prędkość (cm/s)
-  $description: Slower movement leaves no streak. 0-50, 0 is always.
-  $description:pl-PL: Wolniejszy ruch nie zostawia smugi. Zakres 0-50, 0 = zawsze.
-  #! $min: 0
-  #! $max: 50
-  #! $format: slider
-  #! $showIf: {motionBlur: true}
-- hideWhenFast: true
-  $name: Motion blur - fade the cursor when very fast
-  $name:pl-PL: Rozmycie - rozpuść kursor przy bardzo szybkim ruchu
-  $description: The sharp cursor fades and mostly the streak is seen. Doesn't apply to the lens.
-  $description:pl-PL: Ostry kursor blednie i widać głównie smugę. Nie dotyczy soczewki.
-  #! $showIf: {motionBlur: true}
-- hideSpeed: 60
-  $name: Motion blur - fade above speed (cm/s)
-  $name:pl-PL: Rozmycie - próg rozpuszczania (cm/s)
-  $description: 20-300.
-  $description:pl-PL: Zakres 20-300.
-  #! $min: 20
-  #! $max: 300
-  #! $format: slider
-  #! $showIf: {motionBlur: true, hideWhenFast: true}
-- shakeToFind: true
-  $name: Shake to find cursor
-  $name:pl-PL: Powiększ kursor po potrząśnięciu myszą
-- scalePercent: 400
-  $name: Enlarged size (%)
-  $name:pl-PL: Rozmiar po powiększeniu (%)
-  $description: 400 means four times the normal size. Range 100–1000.
-  $description:pl-PL: 400 oznacza czterokrotne powiększenie. Zakres 100–1000.
-  #! $min: 100
-  #! $max: 1000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- keepGrowing: 50
-  $name: Keep growing while shaking (%)
-  $name:pl-PL: Dalsze powiększanie podczas potrząsania (%)
-  $description: Extra growth in the first second. Each further step takes twice as long. Set to 0 to stop at the enlarged size. Range 0–500.
-  $description:pl-PL: Dodatkowe powiększenie w pierwszej sekundzie. Każdy kolejny etap trwa dwa razy dłużej. Ustaw 0, aby wyłączyć dalsze powiększanie. Zakres 0–500.
-  #! $min: 0
-  #! $max: 500
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- sizeLimit: 0
-  $name: Maximum enlarged size (px)
-  $name:pl-PL: Maksymalny rozmiar po powiększeniu (px)
-  $description: 0 uses the full 640 px limit. The cursor never shrinks below its normal size. Range 0–640.
-  $description:pl-PL: Wartość 0 oznacza pełny limit 640 px. Kursor nigdy nie będzie mniejszy niż zwykle. Zakres 0–640.
-  #! $min: 0
-  #! $max: 640
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- shakeDistance: 800
-  $name: Shake distance (px)
-  $name:pl-PL: Długość ruchu kursora (px)
-  $description: Minimum distance travelled within the time window. Lower values make the gesture easier. Range 10–20000.
-  $description:pl-PL: Minimalna długość drogi przebytej przez kursor w określonym czasie. Niższe wartości ułatwiają wykonanie gestu. Zakres 10–20000.
-  #! $min: 10
-  #! $max: 20000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- shakeRatio: 350
-  $name: Back-and-forth ratio (%)
-  $name:pl-PL: Współczynnik ruchu tam i z powrotem (%)
-  $description: Distance travelled relative to the diagonal of the movement area. A straight swipe is 100%. Range 150–2000.
-  $description:pl-PL: Stosunek długości drogi kursora do przekątnej obszaru ruchu. Ruch po linii prostej w jedną stronę to 100%. Zakres 150–2000.
-  #! $min: 150
-  #! $max: 2000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- shakeWindow: 1000
-  $name: Shake detection window (ms)
-  $name:pl-PL: Czas na wykrycie potrząśnięcia (ms)
-  $description: Range 100–5000.
-  $description:pl-PL: Zakres 100–5000.
-  #! $min: 100
-  #! $max: 5000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- holdTime: 500
-  $name: Stay enlarged for (ms)
-  $name:pl-PL: Czas utrzymania powiększenia (ms)
-  $description: Range 0–10000.
-  $description:pl-PL: Zakres 0–10000.
-  #! $min: 0
-  #! $max: 10000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- growDuration: 150
-  $name: Grow animation (ms)
-  $name:pl-PL: Czas powiększania (ms)
-  $description: Range 0–5000.
-  $description:pl-PL: Zakres 0–5000.
-  #! $min: 0
-  #! $max: 5000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
-- shrinkDuration: 250
-  $name: Shrink animation (ms)
-  $name:pl-PL: Czas zmniejszania (ms)
-  $description: Range 0–5000.
-  $description:pl-PL: Zakres 0–5000.
-  #! $min: 0
-  #! $max: 5000
-  #! $format: slider
-  #! $showIf: {shakeToFind: true}
+- shakeToFind:
+    - enabled: true
+      $name: Enlarge the cursor when you shake the mouse
+      $name:pl-PL: Powiększ kursor po potrząśnięciu myszą
+    - animation: glide
+      $name: Shake animation
+      $name:pl-PL: Animacja potrząśnięcia
+      $description: Choose how the cursor grows and returns. Adjust both durations below.
+      $description:pl-PL: Wybierz sposób powiększania i zmniejszania kursora. Poniżej możesz ustawić czas obu animacji.
+      $options:
+        - spring: Spring
+        - magnetic: Magnetic
+        - glide: Glide
+        - jelly: Jelly
+        - twist: Twist
+        - pulse: Pulse
+        - droplets: Droplets
+        - ripple: Ripple
+        - elastic: Elastic In Out
+      $options:pl-PL:
+        - spring: Sprężyna
+        - magnetic: Magnes
+        - glide: Płynna zmiana
+        - jelly: Galaretka
+        - twist: Obrót
+        - pulse: Pulsowanie
+        - droplets: Krople
+        - ripple: Kręgi na wodzie
+        - elastic: Sprężyste powiększanie i powrót
+      #! $showIf: {enabled: true}
+    - scalePercent: 400
+      $name: Enlarged size (%)
+      $name:pl-PL: Rozmiar po powiększeniu (%)
+      $description: 400 means four times the normal size. Range 100–1000.
+      $description:pl-PL: 400 oznacza czterokrotne powiększenie. Zakres 100–1000.
+      #! $min: 100
+      #! $max: 1000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - keepGrowing: 50
+      $name: Keep growing while shaking (%)
+      $name:pl-PL: Dalsze powiększanie podczas potrząsania (%)
+      $description: Extra growth in the first second. Each further step takes twice as long. Set to 0 to stop at the enlarged size. Range 0–500.
+      $description:pl-PL: Dodatkowe powiększenie w pierwszej sekundzie. Każdy kolejny etap trwa dwa razy dłużej. Ustaw 0, aby wyłączyć dalsze powiększanie. Zakres 0–500.
+      #! $min: 0
+      #! $max: 500
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - sizeLimit: 0
+      $name: Maximum enlarged size (px)
+      $name:pl-PL: Maksymalny rozmiar po powiększeniu (px)
+      $description: 0 uses the full 640 px limit. The cursor never shrinks below its normal size. Range 0–640.
+      $description:pl-PL: Wartość 0 oznacza pełny limit 640 px. Kursor nigdy nie będzie mniejszy niż zwykle. Zakres 0–640.
+      #! $min: 0
+      #! $max: 640
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - shakeDistance: 800
+      $name: Shake distance (px)
+      $name:pl-PL: Długość ruchu kursora (px)
+      $description: Minimum distance travelled within the time window. Lower values make the gesture easier. Range 10–20000.
+      $description:pl-PL: Minimalna długość drogi przebytej przez kursor w określonym czasie. Niższe wartości ułatwiają wykonanie gestu. Zakres 10–20000.
+      #! $min: 10
+      #! $max: 20000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - shakeRatio: 350
+      $name: Back-and-forth ratio (%)
+      $name:pl-PL: Współczynnik ruchu tam i z powrotem (%)
+      $description: Distance travelled relative to the diagonal of the movement area. A straight swipe is 100%. Range 150–2000.
+      $description:pl-PL: Stosunek długości drogi kursora do przekątnej obszaru ruchu. Ruch po linii prostej w jedną stronę to 100%. Zakres 150–2000.
+      #! $min: 150
+      #! $max: 2000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - shakeWindow: 1000
+      $name: Shake detection window (ms)
+      $name:pl-PL: Czas na wykrycie potrząśnięcia (ms)
+      $description: Range 100–5000.
+      $description:pl-PL: Zakres 100–5000.
+      #! $min: 100
+      #! $max: 5000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - holdTime: 500
+      $name: Hold time after shaking (ms)
+      $name:pl-PL: Czas utrzymania powiększenia (ms)
+      $description: Range 0–10000.
+      $description:pl-PL: Zakres 0–10000.
+      #! $min: 0
+      #! $max: 10000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - growDuration: 150
+      $name: Growth duration (ms)
+      $name:pl-PL: Czas powiększania (ms)
+      $description: How long the cursor takes to reach the enlarged size. Set to 0 for instant growth.
+      $description:pl-PL: Czas powiększania kursora. Ustaw 0, aby powiększyć go natychmiast.
+      #! $min: 0
+      #! $max: 5000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+    - shrinkDuration: 250
+      $name: Return duration (ms)
+      $name:pl-PL: Czas zmniejszania (ms)
+      $description: How long the cursor takes to settle back to normal. Set to 0 for an instant return.
+      $description:pl-PL: Czas powrotu kursora do zwykłego rozmiaru. Ustaw 0, aby przywrócić go natychmiast.
+      #! $min: 0
+      #! $max: 5000
+      #! $format: slider
+      #! $showIf: {enabled: true}
+  $name: Shake to Find Cursor
+  $name:pl-PL: Znajdź kursor przez potrząśnięcie myszą
 - pauseInFullscreen: true
   $name: Pause in full screen
   $name:pl-PL: Wyłącz w pełnym ekranie
@@ -441,6 +480,7 @@ using Microsoft::WRL::ComPtr;
 // Settings
 
 enum class Style { Arrow, Classic, Drop, Lens };
+enum class ShakeAnimation { Spring, Magnetic, Glide, Jelly, Twist, Pulse, Droplets, Ripple, Elastic };
 
 struct Settings {
     bool screenSharing;
@@ -468,6 +508,7 @@ struct Settings {
     bool hideWhenFast;
     float hideSpeed;  // cm/s
     bool shakeToFind;
+    ShakeAnimation shakeAnimation;
     float shakeScale, keepGrowing, sizeLimit, shakeRatio;
     int shakeDistance, shakeWindow, holdTime, growDuration, shrinkDuration;
     bool pauseInFullscreen;
@@ -502,23 +543,33 @@ static Settings LoadSettings() {
     s.wobble = GetPercent(L"wobble", 0, 200);
     s.scrollEffect = Wh_GetIntSetting(L"scrollEffect") != 0;
     s.clickEffect = Wh_GetIntSetting(L"clickEffect") != 0;
-    s.motionBlur = Wh_GetIntSetting(L"motionBlur") != 0;
-    s.trailOpacity = GetPercent(L"trailOpacity", 1, 100);
+    s.motionBlur = Wh_GetIntSetting(L"motionBlur.enabled") != 0;
+    s.trailOpacity = GetPercent(L"motionBlur.trailOpacity", 1, 100);
     s.trailSeconds =
-        std::clamp(Wh_GetIntSetting(L"trailMs"), 10, 150) / 1000.0f;
-    s.drawSpeed = (float)std::clamp(Wh_GetIntSetting(L"drawSpeed"), 0, 50);
-    s.hideWhenFast = Wh_GetIntSetting(L"hideWhenFast") != 0;
-    s.hideSpeed = (float)std::clamp(Wh_GetIntSetting(L"hideSpeed"), 20, 300);
-    s.shakeToFind = Wh_GetIntSetting(L"shakeToFind") != 0;
-    s.shakeScale = GetPercent(L"scalePercent", 100, 1000);
-    s.keepGrowing = GetPercent(L"keepGrowing", 0, 500);
-    s.sizeLimit = (float)std::clamp(Wh_GetIntSetting(L"sizeLimit"), 0, 640);
-    s.shakeDistance = std::clamp(Wh_GetIntSetting(L"shakeDistance"), 10, 20000);
-    s.shakeRatio = GetPercent(L"shakeRatio", 150, 2000);
-    s.shakeWindow = std::clamp(Wh_GetIntSetting(L"shakeWindow"), 100, 5000);
-    s.holdTime = std::clamp(Wh_GetIntSetting(L"holdTime"), 0, 10000);
-    s.growDuration = std::clamp(Wh_GetIntSetting(L"growDuration"), 0, 5000);
-    s.shrinkDuration = std::clamp(Wh_GetIntSetting(L"shrinkDuration"), 0, 5000);
+        std::clamp(Wh_GetIntSetting(L"motionBlur.trailMs"), 10, 150) / 1000.0f;
+    s.drawSpeed = (float)std::clamp(Wh_GetIntSetting(L"motionBlur.drawSpeed"), 0, 50);
+    s.hideWhenFast = Wh_GetIntSetting(L"motionBlur.hideWhenFast") != 0;
+    s.hideSpeed = (float)std::clamp(Wh_GetIntSetting(L"motionBlur.hideSpeed"), 20, 300);
+    s.shakeToFind = Wh_GetIntSetting(L"shakeToFind.enabled") != 0;
+    auto animation = WindhawkUtils::StringSetting::make(L"shakeToFind.animation");
+    s.shakeAnimation = wcscmp(animation, L"spring") == 0     ? ShakeAnimation::Spring
+                       : wcscmp(animation, L"magnetic") == 0 ? ShakeAnimation::Magnetic
+                       : wcscmp(animation, L"jelly") == 0    ? ShakeAnimation::Jelly
+                       : wcscmp(animation, L"twist") == 0    ? ShakeAnimation::Twist
+                       : wcscmp(animation, L"pulse") == 0    ? ShakeAnimation::Pulse
+                       : wcscmp(animation, L"droplets") == 0 ? ShakeAnimation::Droplets
+                       : wcscmp(animation, L"ripple") == 0   ? ShakeAnimation::Ripple
+                       : wcscmp(animation, L"elastic") == 0  ? ShakeAnimation::Elastic
+                                                             : ShakeAnimation::Glide;
+    s.shakeScale = GetPercent(L"shakeToFind.scalePercent", 100, 1000);
+    s.keepGrowing = GetPercent(L"shakeToFind.keepGrowing", 0, 500);
+    s.sizeLimit = (float)std::clamp(Wh_GetIntSetting(L"shakeToFind.sizeLimit"), 0, 640);
+    s.shakeDistance = std::clamp(Wh_GetIntSetting(L"shakeToFind.shakeDistance"), 10, 20000);
+    s.shakeRatio = GetPercent(L"shakeToFind.shakeRatio", 150, 2000);
+    s.shakeWindow = std::clamp(Wh_GetIntSetting(L"shakeToFind.shakeWindow"), 100, 5000);
+    s.holdTime = std::clamp(Wh_GetIntSetting(L"shakeToFind.holdTime"), 0, 10000);
+    s.growDuration = std::clamp(Wh_GetIntSetting(L"shakeToFind.growDuration"), 0, 5000);
+    s.shrinkDuration = std::clamp(Wh_GetIntSetting(L"shakeToFind.shrinkDuration"), 0, 5000);
     s.pauseInFullscreen = Wh_GetIntSetting(L"pauseInFullscreen") != 0;
 
     auto color = WindhawkUtils::StringSetting::make(L"tintColor");
@@ -906,6 +957,8 @@ struct alignas(16) GlassConstants {
     float shapeBounds[4];
     float scroll[4];  // Inverse stretch and offset in shape coordinates.
     float autoScroll[4];  // Opacity, horizontal blend, up/left, down/right.
+    float rotation[4];    // Rotate bevel normals into screen space.
+    float water[4];       // Droplet spread, vertical offset, wave radius, intensity.
 };
 
 static const char kShader[] = R"(
@@ -941,6 +994,8 @@ cbuffer Constants : register(b0) {
     float4 g_shapeBounds;
     float4 g_scroll;
     float4 g_autoScroll;
+    float4 g_rotation;
+    float4 g_water;
 };
 
 Texture2D g_screen : register(t0);
@@ -979,6 +1034,9 @@ float3 Glass(float2 p) {
     float3 s = g_shapeTo.SampleLevel(g_sampler, uv, 0).xyz;
     if (g_morph < 1.0) {
         s = lerp(g_shapeFrom.SampleLevel(g_sampler, uv, 0).xyz, s, g_morph);
+    }
+    [branch] if (g_rotation.y != 0.0) {
+        s.yz = float2(dot(g_rotation.xy, s.yz), dot(g_rotation.zw, s.yz));
     }
     return float3(s.x * kSdfRange, s.yz);
 }
@@ -1122,9 +1180,50 @@ float Chevron(float2 p) {
     return length(v - arm * saturate(dot(v, arm) / dot(arm, arm)));
 }
 
+// Merge the nearest water surface with the cursor. The soft join makes
+// a thin neck as a bead breaks free. Keep this out of the motion blur loop.
+float3 Water(float3 s, float2 p) {
+    float2 q = p / g_scale - min(g_center, 0.43);
+    float distance;
+    float2 normal;
+    if (g_water.x > 0.0) {
+        static const float3 drops[5] = {
+            float3(-0.56,  0.28, 0.140), float3(-0.78,  0.08, 0.064),
+            float3( 0.28, -0.61, 0.105), float3( 0.51, -0.65, 0.052),
+            float3( 0.46,  0.43, 0.086)
+        };
+        distance = 2.0;
+        normal = 0.0;
+        [unroll] for (int i = 0; i < 5; ++i) {
+            float2 v = q - drops[i].xy * g_water.x;
+            v.y -= g_water.y * (1.0 - drops[i].y);
+            float r = drops[i].z * g_water.w;
+            float d = length(v) - r;
+            if (d < distance) {
+                distance = d;
+                normal = v / max(r, 0.001);
+            }
+        }
+    } else {
+        float radius = length(q);
+        bool outer = radius > 0.75 * g_water.z;
+        float wave = radius - (outer ? 0.84 : 0.66) * g_water.z;
+        float width = (outer ? 0.014 : 0.028) * g_water.w;
+        distance = abs(wave) - width;
+        normal = q * (wave / max(radius * width, 0.0001));
+    }
+    float k = 0.065 * g_water.w;
+    float h = saturate(0.5 + 0.5 * (s.x - distance) / max(k, 0.001));
+    normal /= max(1.0, length(normal));
+    return float3(lerp(s.x, distance, h) - k * h * (1.0 - h), lerp(s.yz, normal, h));
+}
+
 // The sharp glass and its shadow.
 float4 Sharp(float2 p, float bright) {
     float3 s = Glass(p);
+    [branch] if (g_water.w > 0.0) {
+        s = Water(s, p);
+    }
     float edge = -s.x * g_scale;  // Pixels inside the glass.
     float cover = saturate(edge + 0.5);
 
@@ -2089,54 +2188,200 @@ struct Spring {
     }
 };
 
+static float SmoothStep(float lo, float hi, float x) {
+    float t = std::clamp((x - lo) / std::max(hi - lo, 1e-4f), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
+
+struct ShakePose {
+    float scale = 1;
+    float stretch = 0;
+    float angle = 0;
+    float effect = 0;
+
+    bool operator==(const ShakePose&) const = default;
+};
+
 class ShakeGesture {
    public:
     void Reset() {
         m_samples.clear();
-        m_start = m_last = 0;
-        m_initial = m_factor = 1;
+        m_start = m_last = m_frame = 0;
+        m_zoom = {1, 0};
+        m_initial = {};
     }
 
-    float Update(POINT p, ULONGLONG now, const Settings& s, float size) {
+    ShakePose Update(POINT p, ULONGLONG now, const Settings& s, float size) {
         while (!m_samples.empty() && now - m_samples.front().time > (ULONGLONG)s.shakeWindow) {
             m_samples.pop_front();
         }
+        bool shaking = false;
         if (m_samples.empty() || p.x != m_samples.back().point.x ||
             p.y != m_samples.back().point.y) {
             m_samples.push_back({p, now});
-            if (Matches(s)) {
-                if (!m_last || now > std::max(m_last + s.holdTime, m_start + s.growDuration)) {
-                    m_start = now;
-                    m_initial = m_factor;
-                }
-                m_last = now;
-            }
+            shaking = Matches(s);
         }
-        if (!m_last) {
-            return 1;
+        if (!m_last && !shaking) {
+            return {};
         }
 
         float limit = s.sizeLimit > 0 ? s.sizeLimit : 640.0f;
         float maxFactor = std::max(1.0f, limit / size);
-        float extra = s.keepGrowing * std::log2(1 + (m_last - m_start) / 1000.0f);
-        float target = std::min(maxFactor, s.shakeScale * (1 + extra));
         ULONGLONG end = std::max(m_last + s.holdTime, m_start + s.growDuration);
-        float grow = Ease(now - m_start, s.growDuration);
-        m_factor = m_initial + (target - m_initial) * grow;
-        if (now > end) {
-            float shrink = Ease(now - end, s.shrinkDuration);
-            m_factor = 1 + (m_factor - 1) * (1 - shrink);
-            if (shrink >= 1) {
-                m_last = 0;
+        bool magnetic = s.shakeAnimation == ShakeAnimation::Magnetic;
+        if (!magnetic && s.shakeAnimation != ShakeAnimation::Spring) {
+            return UpdateTimed(s, now, end, shaking, maxFactor);
+        }
+
+        // Advance to this input event before changing the target. A second
+        // shake during the return keeps both the current size and velocity.
+        if (m_last) {
+            ULONGLONG until = std::min(now, end);
+            if (m_frame < until) {
+                float target = Target(s, maxFactor);
+                if (until - m_last >= (ULONGLONG)s.growDuration) {
+                    m_zoom = {target, 0};
+                } else {
+                    Advance(target, until - m_frame, s.growDuration, maxFactor, magnetic);
+                }
+            }
+            if (now > end) {
+                if (now - end >= (ULONGLONG)s.shrinkDuration) {
+                    m_zoom = {1, 0};
+                    m_last = 0;
+                } else {
+                    Advance(1, now - std::max(m_frame, end), s.shrinkDuration, maxFactor, magnetic);
+                }
             }
         }
-        return std::min(m_factor, maxFactor);
+
+        if (shaking) {
+            if (!m_last || now > end) {
+                m_start = now;
+            }
+            m_last = now;
+            if (!s.growDuration) {
+                m_zoom = {Target(s, maxFactor), 0};
+            }
+        }
+        m_frame = now;
+        if (m_zoom.x > maxFactor) {
+            m_zoom = {maxFactor, 0};
+        }
+        return {m_zoom.x};
     }
 
    private:
-    static float Ease(ULONGLONG elapsed, int duration) {
-        float t = duration ? std::min(1.0f, (float)elapsed / duration) : 1.0f;
-        return t * t * (3 - 2 * t);
+    float Target(const Settings& s, float maxFactor) const {
+        float extra = s.keepGrowing * std::log2(1 + (m_last - m_start) / 1000.0f);
+        return std::min(maxFactor, s.shakeScale * (1 + extra));
+    }
+
+    static ShakePose AtSize(ShakeAnimation animation, float scale) {
+        ShakePose pose{scale};
+        if (animation == ShakeAnimation::Droplets || animation == ShakeAnimation::Ripple) {
+            pose.effect = std::clamp((scale - 1) * 4, 0.0f, 1.0f);
+        }
+        return pose;
+    }
+
+    ShakePose UpdateTimed(const Settings& s, ULONGLONG now, ULONGLONG end,
+                          bool shaking, float maxFactor) {
+        if (m_last && now > end) {
+            ShakePose peak = AtSize(s.shakeAnimation, Target(s, maxFactor));
+            ShakePose pose = Animate(s.shakeAnimation, peak, 1, now - end, s.shrinkDuration, maxFactor);
+            if (!shaking) {
+                if (now - end >= (ULONGLONG)s.shrinkDuration) {
+                    m_last = 0;
+                }
+                return pose;
+            }
+            // Resume from the exact pose reached on the way back.
+            m_initial = pose;
+            m_start = now;
+        } else if (!m_last) {
+            m_initial = {};
+            m_start = now;
+        }
+        if (shaking) {
+            m_last = now;
+        }
+        m_initial.scale = std::min(m_initial.scale, maxFactor);
+        return Animate(s.shakeAnimation, m_initial, Target(s, maxFactor),
+                       now - m_start, s.growDuration, maxFactor);
+    }
+
+    static ShakePose Animate(ShakeAnimation animation, ShakePose from, float target,
+                             ULONGLONG elapsed, int duration, float maxFactor) {
+        ShakePose to = AtSize(animation, target);
+        if (elapsed >= (ULONGLONG)duration) {
+            return to;
+        }
+
+        float t = (float)elapsed / duration;
+        float progress = SmoothStep(0, 1, t);
+        float stretch = 0, angle = 0;
+        float effect = std::lerp(from.effect, to.effect, progress);
+        if (animation == ShakeAnimation::Droplets || animation == ShakeAnimation::Ripple) {
+            // Leave room for the water to travel at nearly full cursor size.
+            progress = target > from.scale ? 1 - (1 - progress) * (1 - progress)
+                                           : progress * progress;
+        } else if (animation == ShakeAnimation::Elastic) {
+            if (!elapsed) {
+                return from;
+            }
+            // Mirror a damped oscillation around the midpoint. At either
+            // size limit, let the glass flex instead of clipping the bounce.
+            float x = std::fabs(2 * t - 1);
+            float wave = 0.5f * std::exp2(-9 * x) * std::cos(4.5f * kPi * x);
+            float elastic = t < 0.5f ? wave : 1 - wave;
+            float scale = std::lerp(from.scale, target, elastic);
+            float bounded = std::clamp(scale, 1.0f, maxFactor);
+            float flex = std::clamp((scale - bounded) / bounded, -0.22f, 0.22f);
+            return {bounded, from.stretch * (1 - progress) + flex};
+        } else if (animation == ShakeAnimation::Pulse) {
+            // Two beats, each with a soft stop, inside the chosen size limit.
+            progress = 0.90f * SmoothStep(0, 0.31f, t) -
+                       0.35f * SmoothStep(0.31f, 0.56f, t) +
+                       0.45f * SmoothStep(0.56f, 1, t);
+        } else if (animation == ShakeAnimation::Jelly || animation == ShakeAnimation::Twist) {
+            float direction = std::clamp(target - from.scale, -1.0f, 1.0f);
+            float envelope = 4 * progress * (1 - progress);
+            if (animation == ShakeAnimation::Jelly) {
+                stretch = -0.30f * direction * envelope * std::sin(2 * kPi * t);
+                progress = 1 - (1 - progress) * (1 - progress);
+            } else {
+                angle = -0.65f * direction * envelope;
+            }
+        }
+        return {std::lerp(from.scale, target, progress),
+                from.stretch * (1 - progress) + stretch,
+                from.angle * (1 - progress) + angle, effect};
+    }
+
+    void Advance(float target, ULONGLONG elapsed, int duration, float maxFactor, bool magnetic) {
+        if (!elapsed || (m_zoom.x == target && m_zoom.v == 0)) {
+            return;
+        }
+
+        // Keep velocity in scale units per millisecond across direction changes.
+        // Critical damping gives Magnetic its smooth stop. Spring can oscillate.
+        float frequency = 9.1f / duration;
+        float damping = magnetic ? 2 * frequency : 8.0f / duration;
+        int steps = (int)std::ceil(160.0f * elapsed / duration);
+        float dt = (float)elapsed / steps;
+        for (int i = 0; i < steps; i++) {
+            m_zoom.Step(target, frequency * frequency, damping, dt);
+            if (m_zoom.x < 1) {
+                // Reflect only part of the landing speed at the normal size.
+                float bounce = magnetic ? 0.0f : 0.55f;
+                m_zoom.x = 1 + (1 - m_zoom.x) * bounce;
+                m_zoom.v *= -bounce;
+            }
+            if (m_zoom.x > maxFactor) {
+                m_zoom = {maxFactor, 0};
+            }
+        }
     }
 
     bool Matches(const Settings& s) const {
@@ -2162,12 +2407,13 @@ class ShakeGesture {
     };
 
     std::deque<Sample> m_samples;
-    ULONGLONG m_start = 0, m_last = 0;
-    float m_initial = 1, m_factor = 1;
+    ULONGLONG m_start = 0, m_last = 0, m_frame = 0;
+    Spring m_zoom{1, 0};
+    ShakePose m_initial;
 };
 
 struct GlassMotion {
-    float shake = 1;
+    ShakePose shake;
     Spring size;               // Pixels per shape unit.
     Spring stretchA, stretchB; // Stretch as a traceless symmetric matrix.
     Spring press;
@@ -2225,12 +2471,12 @@ struct GlassMotion {
     }
 
     float Scale() const {
-        float enlarged = std::min(size.x * shake, 640.0f);
+        float enlarged = std::min(size.x * shake.scale, 640.0f);
         return std::max(enlarged * (1 - 0.13f * press.x), 4.0f);
     }
 
     void GetInverse(float m[4]) const {
-        float a = std::clamp(stretchA.x, -0.5f, 0.5f);
+        float a = std::clamp(stretchA.x + shake.stretch, -0.5f, 0.5f);
         float b = std::clamp(stretchB.x, -0.5f, 0.5f);
         float k = 1 / ((1 - a * a - b * b) * Scale());
         m[0] = (1 - a) * k;
@@ -2250,6 +2496,19 @@ static void FillConstants(GlassConstants& c,
     const ShapeInfo& ring = to.busyRadius > 0 ? to : from;
 
     motion.GetInverse(c.inverse);
+    if (motion.shake.angle != 0) {
+        // Pivot at the hotspot. Rotate the sampling frame and the bevel together.
+        float x = std::cos(motion.shake.angle), y = std::sin(motion.shake.angle);
+        c.rotation[0] = c.rotation[3] = x;
+        c.rotation[1] = -y;
+        c.rotation[2] = y;
+        for (int i : {0, 2}) {
+            float a = c.inverse[i], b = c.inverse[i + 1];
+            c.inverse[i] = x * a - y * b;
+            c.inverse[i + 1] = y * a + x * b;
+        }
+        center = {x * center.x - y * center.y, y * center.x + x * center.y};
+    }
     c.scale = motion.Scale();
     c.opacity = motion.opacity;
     // Thin shapes can't bend as much, or they'd show things from outside.
@@ -2266,6 +2525,16 @@ static void FillConstants(GlassConstants& c,
     c.morph = t;
     c.center[0] = center.x;
     c.center[1] = center.y;
+    float effect = motion.shake.effect;
+    if (effect > 0) {
+        if (s.shakeAnimation == ShakeAnimation::Droplets) {
+            c.water[0] = effect * (1 + 1.45f * (1 - effect));
+            c.water[1] = -0.64f * effect * (1 - effect);
+        } else {
+            c.water[2] = effect;
+        }
+        c.water[3] = SmoothStep(0, 0.55f, effect);
+    }
     c.busyCenter[0] = ring.busyCenter.x;
     c.busyCenter[1] = ring.busyCenter.y;
     c.busyRadius = ring.busyRadius;
@@ -2451,11 +2720,6 @@ class Trail {
     std::vector<Point> m_points;
     std::vector<CurvePoint> m_curve;
 };
-
-static float SmoothStep(float lo, float hi, float x) {
-    float t = std::clamp((x - lo) / std::max(hi - lo, 1e-4f), 0.0f, 1.0f);
-    return t * t * (3 - 2 * t);
-}
 
 // How dense the pixels of a monitor are, from the size Windows reports for it,
 // or from its DPI if that looks wrong.
@@ -2788,6 +3052,100 @@ class Renderer {
     bool m_contentSet = false;
 };
 
+// Editors can briefly restore the native pointer between keystrokes. Let the
+// glass disappear once, without unmasking the native cursor on every change.
+class TypingCursor {
+   public:
+    enum class Action { Follow, Hold, Hide, Resume };
+
+    void Reset(HWND window = nullptr) {
+        m_window = window;
+        m_focus = nullptr;
+        m_showAt = 0;
+    }
+
+    Action Update(bool showing, Shape shape, POINT point, DWORD mouseTime,
+                  DWORD buttonTime, ULONGLONG now) {
+        if (shape != Shape::Arrow && shape != Shape::Classic && shape != Shape::IBeam &&
+            shape != Shape::Hand && shape != Shape::Drop && shape != Shape::DropHand) {
+            Reset();
+            return Action::Follow;
+        }
+        if (showing && !m_focus) {
+            m_window = GetForegroundWindow();
+            return Action::Follow;
+        }
+        GUITHREADINFO gui{sizeof(gui)};
+        if (!m_window || !GetGUIThreadInfo(0, &gui) || gui.hwndActive != m_window ||
+            !gui.hwndFocus || (m_focus && gui.hwndFocus != m_focus) || gui.hwndCapture ||
+            (gui.flags & (GUI_INMENUMODE | GUI_INMOVESIZE))) {
+            Reset();
+            return Action::Follow;
+        }
+
+        if (!m_focus) {
+            if (!IsTyping(gui, shape, mouseTime)) {
+                Reset();
+                return Action::Follow;
+            }
+            m_focus = gui.hwndFocus;
+            m_origin = point;
+            m_buttonTime = buttonTime;
+            // Ignore short hides while the mouse is still moving.
+            m_hideAt = (DWORD)now - mouseTime < 100 ? now + 70 : now;
+        }
+        if (!showing) {
+            m_showAt = 0;
+            if (now < m_hideAt) {
+                return Action::Hold;
+            }
+            m_hideAt = 0;
+            return Action::Hide;
+        }
+
+        // A real move, click or scroll takes priority over the debounce.
+        if (!m_hideAt && buttonTime == m_buttonTime &&
+            std::abs(point.x - m_origin.x) < 8 && std::abs(point.y - m_origin.y) < 8) {
+            if (!m_showAt) {
+                m_showAt = now + 90;
+            }
+            if (now < m_showAt) {
+                return Action::Hide;
+            }
+        }
+        Reset(gui.hwndActive);
+        return Action::Resume;
+    }
+
+   private:
+    static bool IsTyping(const GUITHREADINFO& gui, Shape shape, DWORD mouseTime) {
+        LASTINPUTINFO input{sizeof(input)};
+        if (!GetLastInputInfo(&input)) {
+            return false;
+        }
+        DWORD tick = GetTickCount();
+        DWORD age = tick - input.dwTime;
+        if (age > 250 || (mouseTime && tick - mouseTime <= age)) {
+            return false;
+        }
+        if (gui.hwndCaret || shape == Shape::IBeam) {
+            return true;
+        }
+        // Chromium and Electron draw their own caret.
+        WCHAR name[64]{};
+        constexpr WCHAR prefix[] = L"Chrome_WidgetWin_";
+        GetClassNameW(gui.hwndFocus, name, ARRAYSIZE(name));
+        return wcsncmp(name, prefix, ARRAYSIZE(prefix) - 1) == 0;
+    }
+
+    HWND m_window = nullptr;
+    HWND m_focus = nullptr;
+    POINT m_origin{};
+    DWORD m_buttonTime = 0;
+    ULONGLONG m_hideAt = 0;
+    ULONGLONG m_showAt = 0;
+};
+
 class Overlay {
    public:
     Overlay(HANDLE exitEvent, std::atomic<bool>& settingsChanged)
@@ -2956,6 +3314,13 @@ class Overlay {
                                             &size, sizeof(RAWINPUTHEADER)) == sizeof(input) &&
                     input.header.dwType == RIM_TYPEMOUSE) {
                     const auto& mouse = input.data.mouse;
+                    if (mouse.lLastX || mouse.lLastY || mouse.usButtonFlags) {
+                        DWORD time = (DWORD)GetMessageTime();
+                        self->m_mouseTime = time;
+                        if (mouse.usButtonFlags) {
+                            self->m_buttonTime = time;
+                        }
+                    }
                     if (mouse.usButtonFlags & RI_MOUSE_MIDDLE_BUTTON_DOWN) {
                         self->m_middleClick = GetTickCount64();
                     }
@@ -3243,6 +3608,7 @@ class Overlay {
             }
             m_settings = settings;
             m_shake.Reset();
+            m_typing.Reset();
         }
 
         ULONGLONG now = GetTickCount64();
@@ -3251,7 +3617,7 @@ class Overlay {
             m_fullscreen = m_settings.pauseInFullscreen && IsFullscreen();
         }
 
-        // Not there on a secure desktop, and while an app hides the cursor.
+        // Never retain a pointer on a secure desktop or during touch input.
         CURSORINFO ci{sizeof(ci)};
         bool known = GetCursorInfo(&ci);
         bool showing = known && (ci.flags & CURSOR_SHOWING) &&
@@ -3275,12 +3641,31 @@ class Overlay {
         if (glass && !lens && !m_canHide) {
             glass = false;
         }
-        if (glass && !m_uiAccessBand) {
+        const Visibility previous = m_visibility.load();
+        bool masked = previous == Visibility::GlassOnly || previous == Visibility::GlassForCapture;
+        auto typing = TypingCursor::Action::Follow;
+        if (masked && known && !m_fullscreen && !lens && m_canHide && !(ci.flags & CURSOR_SUPPRESSED)) {
+            typing = m_typing.Update(showing, showing ? shape : m_motion.to, cursor,
+                                     m_mouseTime, m_buttonTime, now);
+        } else {
+            m_typing.Reset();
+        }
+        if (typing == TypingCursor::Action::Hold) {
+            shape = m_motion.to;
+            glass = true;
+        } else if (typing == TypingCursor::Action::Hide) {
+            glass = false;
+        }
+        if ((glass || typing == TypingCursor::Action::Hide) && !m_uiAccessBand) {
             if (moved || now >= m_bandCheckAt) {
                 m_bandCheckAt = now + 60;
                 m_underSystem = IsUnderSystemWindow(cursor);
             }
-            glass = !m_underSystem;
+            if (m_underSystem) {
+                m_typing.Reset();
+                typing = TypingCursor::Action::Follow;
+                glass = false;
+            }
         }
 
         if (m_fullscreen) {
@@ -3333,9 +3718,9 @@ class Overlay {
             moved = false;
         }
 
-        float shake = 1;
+        ShakePose shake;
         if (visible && m_settings.shakeToFind) {
-            shake = m_shake.Update(cursor, now, m_settings, scale);
+            shake = m_shake.Update(cursor, (ULONGLONG)(time * 1000), m_settings, scale);
         } else {
             m_shake.Reset();
         }
@@ -3355,6 +3740,11 @@ class Overlay {
             m_renderer->StopCapture();
         }
 
+        if (visible && typing == TypingCursor::Action::Resume) {
+            // The previous frame may have cleared the entire overlay.
+            m_motion.opacity = 1;
+            redraw = true;
+        }
         redraw |= UpdateScroll(now, dt, visible);
         if (visible && shape != Shape::Count) {
             m_motion.SetShape(shape);
@@ -3418,7 +3808,7 @@ class Overlay {
             area.bottom += trail.bottom;
             constants.head = 1;
             if (constants.pathCount > 0 && m_settings.hideWhenFast &&
-                !lens && shake == 1) {
+                !lens && shake == ShakePose{}) {
                 // Not completely, so that it can always be seen where it is.
                 constants.head -=
                     0.7f * SmoothStep(m_settings.hideSpeed,
@@ -3443,9 +3833,12 @@ class Overlay {
         }
 
         // Keep the native pointer until the glass has faded in.
-        m_idle = !redraw && !m_blurred && shake == 1 && m_foreignTicks != 1;
+        m_idle = !redraw && !m_blurred && shake == ShakePose{} && m_foreignTicks != 1;
         bool replaceCursor = visible && !lens && m_motion.opacity >= 0.5f;
-        if (!replaceCursor) {
+        if (typing == TypingCursor::Action::Hide) {
+            // Keep the existing mask while the glass fades out and capture stops.
+            SetVisibility(previous);
+        } else if (!replaceCursor) {
             SetVisibility(Visibility::WithCursor);
         } else if (m_settings.screenSharing && m_settings.hideDuplicatePointer) {
             SetVisibility(Visibility::GlassForCapture);
@@ -3470,6 +3863,9 @@ class Overlay {
     ULONGLONG m_rendererRetryAt = 0;
     SystemCursor m_systemCursor;
     bool m_canHide = false;
+    TypingCursor m_typing;
+    std::atomic<DWORD> m_mouseTime{0};
+    std::atomic<DWORD> m_buttonTime{0};
     std::atomic<ULONGLONG> m_middleClick{0};
     HWND m_autoScrollWindow = nullptr;
     POINT m_autoScrollOrigin{};
