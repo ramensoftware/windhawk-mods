@@ -476,9 +476,6 @@ constexpr double kChevronTextMargin = 2;  // around a custom chevron
 // Before the end gripper's custom character, from the chevron: as much as a
 // narrow character such as | leaves in the width of a gripper.
 constexpr double kGripperChevronGap = 8;
-// Around the beginning gripper's custom character: half of that, which the
-// margin of the bar completes on the side of Start.
-constexpr double kGripperTextMargin = kGripperChevronGap / 2;
 
 constexpr int kRetryCount = 40;
 constexpr DWORD kRetryDelayMs = 1500;
@@ -2332,12 +2329,13 @@ static FrameworkElement CreateGripper(UINT dpi,
         auto text = CreateSymbol(options.text, options.font);
         text.HorizontalAlignment(HorizontalAlignment::Center);
         text.VerticalAlignment(VerticalAlignment::Center);
-        // At the end, the same gap from the chevron whatever its width, as on
-        // the other side the first button leaves; at the beginning, the same
-        // width, centered.
+        // Both grippers get the character and the gap. At the end, the gap is
+        // all on the side of the chevron, the same whatever its width, as on
+        // the other side the first button leaves; at the beginning, it is
+        // split around the character, and the margin of the bar completes it
+        // on the side of Start.
         double length = std::ceil(MeasuredLength(text, vertical));
-        thickness = atEnd ? length + kGripperChevronGap
-                          : length + 2 * kGripperTextMargin;
+        thickness = length + kGripperChevronGap;
         content = text;
     } else if (options.style == GripperStyle::WindowsXP) {
         content = CreateWindowsXPGrip(dpi, colors, vertical);
