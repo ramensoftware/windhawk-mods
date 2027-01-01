@@ -53,13 +53,14 @@ animation time** to 0 to turn the animation off.
 */
 // ==/WindhawkModReadme==
 
-// ==WindhawkModSettings==
+
+ // ==WindhawkModSettings==
 /*
 - dockWidth: 78
   $name: Dock width
   $description: Width of the dock in pixels.
-  $min: 60
-  $max: 180
+  #! $min: 60
+  #! $max: 180
 - theme: solid
   $name: Dock theme
   $description: Select the dock background material.
@@ -71,43 +72,43 @@ animation time** to 0 to turn the animation off.
 - blurPercent: 55
   $name: Blur percentage
   $description: Controls the dark translucent tint strength for the Blur theme (0–100%).
-  $min: 0
-  $max: 100
+  #! $min: 0
+  #! $max: 100
 - tooltipWidth: 220
   $name: Floating label width
   $description: Maximum width of the floating label; it shrinks to fit the name.
-  $min: 140
-  $max: 420
+  #! $min: 140
+  #! $max: 420
 - tooltipHeight: 34
   $name: Floating label height
   $description: Height of the floating filename box in pixels.
-  $min: 26
-  $max: 80
+  #! $min: 26
+  #! $max: 80
 - tooltipFontSize: 13
   $name: Floating label text size
   $description: Font size of the filename shown in the floating box.
-  $min: 9
-  $max: 24
+  #! $min: 9
+  #! $max: 24
 - cornerRoundness: 12
   $name: Outer dock corner roundness
   $description: Roundness of the entire dock window (0 = square, 24 = very rounded).
-  $min: 0
-  $max: 24
+  #! $min: 0
+  #! $max: 24
 - itemCornerRoundness: 12
   $name: Button and label corner roundness
   $description: Roundness of dock item buttons, the Add button and floating filename label.
-  $min: 0
-  $max: 24
+  #! $min: 0
+  #! $max: 24
 - animationTime: 220
   $name: Dock sliding animation time
   $description: Duration of the dock slide-in and slide-out animation in milliseconds. Set to 0 to disable animation.
-  $min: 0
-  $max: 1000
+  #! $min: 0
+  #! $max: 1000
 - labelDelay: 500
   $name: Floating label appearance delay
   $description: Time to wait after hovering over an item before showing its label, in milliseconds. Set to 0 for immediate labels.
-  $min: 0
-  $max: 5000
+  #! $min: 0
+  #! $max: 5000
 */
 // ==/WindhawkModSettings==
 
