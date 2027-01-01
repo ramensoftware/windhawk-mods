@@ -2,7 +2,7 @@
 // @id              respect-the-opener
 // @name            Respect the Opener
 // @description     A new window opens on the virtual desktop and screen of whoever opened it, not over your work
-// @version         1.0.6
+// @version         1.0.7
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         *
@@ -40,6 +40,8 @@ Firefox skips its windows on other desktops by itself, so it is not in the list.
 Apps from the Microsoft Store are started by Windows itself, so the program that asks for one leaves a note for it.
 A few programs ask in a way the mod does not see. Then the app opens as before.
 
+A link you click in a program that runs as administrator can still become a tab on another desktop.
+
 One program can have windows on both desktops.
 When its window on the other desktop opens something by itself while you use the one in front of you, the new window opens in front of you.
 */
@@ -72,6 +74,7 @@ When its window on the other desktop opens something by itself while you use the
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <propkey.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
@@ -589,13 +592,21 @@ public:
 		std::wstring name = application != nullptr ? application : parts[0];
 		// The command names something to open, not only options.
 		bool opening = std::any_of(parts + std::min(count, 1), parts + count, [](LPCWSTR part) { return part[0] != L'-' && part[0] != L'\0'; });
+		bool script = count > 1 && std::wstring_view(parts[1]).ends_with(L".js") && IsScript(flags, environment);
 		LocalFree(parts);
 		name = name.substr(name.rfind(L'\\') + 1);
 		std::wstring option = opening ? Option(name) : L"", line = command;
-		if (option.empty() || line.find(option) != std::wstring::npos || line.find(L" --type=") != std::wstring::npos || IsScript(flags, environment) || !IsNeeded(name)) return {};
+		if (option.empty() || line.find(option) != std::wstring::npos || line.find(L" --type=") != std::wstring::npos || script || !IsNeeded(name)) return {};
 		size_t end = line[0] == L'"' ? line.find(L'"', 1) : line.find(L' ');
 		if (end == std::wstring::npos) return {};
 		return line.insert(line[0] == L'"' ? end + 1 : end, L" " + option);
+	}
+
+	// Whether this program would put what it opens into a window elsewhere.
+	static bool IsReusing(const std::wstring& path)
+	{
+		std::wstring name = path.substr(path.rfind(L'\\') + 1);
+		return !Option(name).empty() && IsNeeded(name);
 	}
 
 private:
@@ -632,6 +643,41 @@ private:
 			if (*name.get() == L'\0') return {};
 			if (_wcsicmp(name.get(), program.c_str()) == 0) return WindhawkUtils::StringSetting::make(L"programs[%d].option", index).get();
 		}
+	}
+};
+
+// A web link and the browser for it.
+class Link
+{
+public:
+	std::wstring program;
+	std::wstring options;
+
+	static std::optional<Link> Read(const SHELLEXECUTEINFOW& request)
+	{
+		static constexpr ULONG OTHER = SEE_MASK_CLASSNAME | SEE_MASK_CLASSKEY | SEE_MASK_INVOKEIDLIST;
+		if (request.cbSize != sizeof(request) || request.lpFile == nullptr || (request.fMask & OTHER) != 0) return std::nullopt;
+		if (request.lpVerb != nullptr && request.lpVerb[0] != L'\0' && _wcsicmp(request.lpVerb, L"open") != 0) return std::nullopt;
+		std::wstring address = request.lpFile;
+		// Visual Studio Code and other Electron programs put the address in quotes.
+		if (address.size() > 1 && address.front() == L'"' && address.back() == L'"') address = address.substr(1, address.size() - 2);
+		std::wstring scheme = address.substr(0, address.find(L':'));
+		if (_wcsicmp(scheme.c_str(), L"https") != 0 && _wcsicmp(scheme.c_str(), L"http") != 0) return std::nullopt;
+		// Such an address could add options of its own to the command.
+		if (std::any_of(address.begin(), address.end(), [](wchar_t letter) { return letter <= L' ' || letter == L'"'; })) return std::nullopt;
+		std::wstring command = Ask(ASSOCSTR_COMMAND, scheme);
+		std::wstring options = PathGetArgsW(command.c_str());
+		size_t place = options.find(L"%1");
+		if (place == std::wstring::npos) return std::nullopt;
+		return Link{ Ask(ASSOCSTR_EXECUTABLE, scheme), options.replace(place, 2, address) };
+	}
+
+private:
+	static std::wstring Ask(ASSOCSTR kind, const std::wstring& scheme)
+	{
+		wchar_t text[2048] = {};
+		DWORD size = ARRAYSIZE(text);
+		return SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL | ASSOCF_NOTRUNCATE, kind, scheme.c_str(), L"open", text, &size)) ? text : L"";
 	}
 };
 
@@ -718,8 +764,25 @@ private:
 	{
 		DWORD error = GetLastError();
 		if (request != nullptr) Store::Leave(request->lpFile, [] { return Opener::Find(Programs().Line(), GetConsoleWindow()).value_or(nullptr); });
+		bool opened = request != nullptr && Browse(*request);
 		SetLastError(error);
-		return executeOriginal(request);
+		return opened || executeOriginal(request);
+	}
+
+	// Windows gives a web link to OpenWith.exe, which starts the browser before the mod is inside it. So the browser is started from here.
+	static bool Browse(SHELLEXECUTEINFOW& request)
+	{
+		std::optional<Link> link = Link::Read(request);
+		// A browser started from here would get the administrator rights of this program.
+		if (!link.has_value() || !Request::IsReusing(link->program) || IsUserAnAdmin()) return false;
+		SHELLEXECUTEINFOW direct = request;
+		direct.fMask |= SEE_MASK_FLAG_NO_UI;
+		direct.lpFile = link->program.c_str();
+		direct.lpParameters = link->options.c_str();
+		if (!executeOriginal(&direct)) return false;
+		request.hInstApp = direct.hInstApp;
+		request.hProcess = direct.hProcess;
+		return true;
 	}
 
 	// The public function only jumps to the one inside, and some programs, such as cmd.exe, call that one directly.
