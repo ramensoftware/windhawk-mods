@@ -2,7 +2,7 @@
 // @id              chrome-native-ui-tweaks
 // @name            Chrome Native UI Tweaks
 // @description     Customize Chrome's native UI: fonts, tab close (×) buttons, menu density, extension spacing, and bookmark folder icons. Web content is untouched.
-// @version         1.1
+// @version         1.2
 // @author          Dron007
 // @github          https://github.com/Dron007
 // @include         chrome.exe
@@ -231,8 +231,9 @@ Disabling or uninstalling the mod restores the original UI in the running Chrome
 
 ## Notes
 
-- Tested with **Google Chrome 157.0.8103.79 x64**.
+- Tested with **Google Chrome 159.0.8154.113**.
 - The mod relies on Chrome's internal native UI symbols, so Chrome updates can occasionally require compatibility adjustments.
+- Windhawk downloads `chrome.dll` symbols from Google's Chromium symbol server (`chromium-browser-symsrv.commondatastorage.googleapis.com`) when not cached, using the PDB filename and Chrome build identifier.
 - After a Chrome update, Windhawk may need to download and resolve new `chrome.dll` symbols. The mod waits up to 5 seconds for cached symbols. If resolution takes longer, Chrome continues with its normal UI while symbol preparation finishes in the background. A temporary tray icon shows the current status on hover and displays short balloon messages when preparation starts and finishes. Keep that Chrome instance open until the status says the symbols are ready, then restart Chrome once to activate the mod.
 - A full fresh-symbol fallback can be large. In a Chrome 152.0.7977.76 test with the local PDB and Windhawk symbol cache removed, the resulting uncompressed `chrome.dll.pdb` was **5.59 GB (5.21 GiB)** and total preparation took **139.5 seconds** on a **75 Mbit/s** connection and an **Intel Core i7-8700K**. The download finished after roughly two minutes and symbol analysis took roughly another 20 seconds. Symbol-server delivery is compressed, so the network transfer is much smaller than the final PDB. Times vary with connection, CPU, and Chrome build.
 - Disabling, updating, or uninstalling the mod while fresh symbol preparation is still running can leave Windhawk in `uninitializing` until that work completes. This is intentional: the symbol resolver can't be cancelled safely while code from the mod is still executing.
@@ -268,11 +269,12 @@ static constexpr int kChromeDefaultTabPreTitlePadding = 8;
 static constexpr int kChromeDefaultExtensionButtonWidth = 34;
 
 // The nine tab-related LayoutConstant values are contiguous, but earlier
-// constants can be inserted by Chrome updates. Chromium 151-155 used base 33;
-// Chromium 157.0.8103.79 uses base 38. Select only after validating all nine
-// values against the original GetLayoutConstant function.
+// constants can be inserted by Chrome updates. Chromium 151-155 used base 33,
+// 157-158 used base 38, and 159-160 use base 40. Probe only known valid enum
+// ranges and select a mapping after validating all nine original values.
 static constexpr int kTabLayoutBaseLegacy = 33;
 static constexpr int kTabLayoutBase157 = 38;
+static constexpr int kTabLayoutBase159 = 40;
 static constexpr int kTabLayoutAfterTitle = 0;
 static constexpr int kTabLayoutCaptureIcon = 1;
 static constexpr int kTabLayoutAlertIcon = 2;
@@ -386,6 +388,9 @@ static_assert(sizeof(GfxRectEmpty) == 16);
 using FindBarHostMoveWindowIfNecessaryWithRectFn =
     void (*)(void*, const GfxRectEmpty*);
 
+// Tab::Layout(views::View::PassKey) is virtual; the pass key is forwarded
+// opaquely. We use this hook only to scope layout-related constant overrides.
+using TabLayoutFn = void (*)(void*, uintptr_t);
 using TabTitleCtorFn = void (*)(void*);
 using TabTitleDtorFn = void (*)(void*);
 
@@ -475,6 +480,7 @@ static FindBarHostMoveWindowIfNecessaryFn g_FindBarHostMoveWindowIfNecessary;
 static FindBarHostMoveWindowIfNecessaryWithRectFn
     g_FindBarHostMoveWindowIfNecessaryWithRect;
 
+static TabLayoutFn g_TabLayoutOriginal;
 static TabTitleCtorFn g_TabTitleCtorOriginal;
 static TabTitleDtorFn g_TabTitleDtorOriginal;
 static TabCloseButtonCtorFn g_TabCloseButtonCtorOriginal;
@@ -581,6 +587,10 @@ static thread_local const FontListOpaque* g_pendingBookmarkOriginalFont = nullpt
 static thread_local std::vector<std::unique_ptr<OpaqueObjectStorage>>
     g_bookmarkCtorDerivedFonts;
 
+// During Tab::Layout, the close-button size must be zero to reclaim space.
+// Outside tab layout it must remain Chrome's real value so UpdateIcon() never
+// creates a zero-sized vector icon that persists after the setting is turned off.
+static thread_local int g_tabLayoutDepth = 0;
 static thread_local int g_tabTitleCtorDepth = 0;
 static thread_local const FontListOpaque* g_pendingTabTitleOriginalFont = nullptr;
 
@@ -1434,6 +1444,12 @@ static int MenuConfigCornerRadiusForMenuHook(const void* self, const void* contr
 // Tabs
 // -----------------------------------------------------------------------------
 
+static void TabLayoutHook(void* self, uintptr_t passKey) {
+  g_tabLayoutDepth++;
+  g_TabLayoutOriginal(self, passKey);
+  g_tabLayoutDepth--;
+}
+
 static void TabTitleCtorHook(void* self) {
   const FontListOpaque* previousPendingFont = g_pendingTabTitleOriginalFont;
   g_pendingTabTitleOriginalFont = nullptr;
@@ -1541,7 +1557,7 @@ static bool CheckTabLayoutConstants(int base) {
 }
 
 // Returns the validated LayoutConstant ordinal for TabAfterTitlePadding,
-// or zero when this Chrome build doesn't match either known layout.
+// or zero when this Chrome build doesn't match a known layout.
 static int ValidateTabLayoutConstants() {
   int base = g_tabLayoutBase.load(std::memory_order_acquire);
   if (base != 0) return base > 0 ? base : 0;
@@ -1549,7 +1565,9 @@ static int ValidateTabLayoutConstants() {
 
   int selectedBase = -1;
 
-  if (CheckTabLayoutConstants(kTabLayoutBase157)) {
+  if (CheckTabLayoutConstants(kTabLayoutBase159)) {
+    selectedBase = kTabLayoutBase159;
+  } else if (CheckTabLayoutConstants(kTabLayoutBase157)) {
     selectedBase = kTabLayoutBase157;
   } else if (CheckTabLayoutConstants(kTabLayoutBaseLegacy)) {
     selectedBase = kTabLayoutBaseLegacy;
@@ -1582,14 +1600,17 @@ static int GetLayoutConstantHook(int constant) {
 
   if (!changePadding && !hideCloseButtons) return originalValue;
 
-  // Don't validate for unrelated layout constants, even if these options are
-  // enabled. The two known mappings share ordinal 41, but validation disambiguates.
+  // Don't validate for unrelated layout constants, even if these options
+  // are enabled. Candidate ranges overlap; full validation disambiguates.
   if (constant != kTabLayoutBaseLegacy + kTabLayoutAfterTitle &&
       constant != kTabLayoutBaseLegacy + kTabLayoutCloseButton &&
       constant != kTabLayoutBaseLegacy + kTabLayoutPreTitle &&
       constant != kTabLayoutBase157 + kTabLayoutAfterTitle &&
       constant != kTabLayoutBase157 + kTabLayoutCloseButton &&
-      constant != kTabLayoutBase157 + kTabLayoutPreTitle) {
+      constant != kTabLayoutBase157 + kTabLayoutPreTitle &&
+      constant != kTabLayoutBase159 + kTabLayoutAfterTitle &&
+      constant != kTabLayoutBase159 + kTabLayoutCloseButton &&
+      constant != kTabLayoutBase159 + kTabLayoutPreTitle) {
     return originalValue;
   }
 
@@ -1600,9 +1621,13 @@ static int GetLayoutConstantHook(int constant) {
     return configuredPadding;
   }
 
-  if (hideCloseButtons &&
-      (constant == base + kTabLayoutAfterTitle ||
-       constant == base + kTabLayoutCloseButton)) {
+  if (hideCloseButtons && constant == base + kTabLayoutAfterTitle) {
+    return 0;
+  }
+  if (hideCloseButtons && constant == base + kTabLayoutCloseButton &&
+      (!g_TabLayoutOriginal || g_tabLayoutDepth > 0)) {
+    // Keep the genuine icon size outside Tab::Layout. When the layout hook
+    // isn't available, retain the previous (functional) hiding behavior.
     return 0;
   }
 
@@ -2578,6 +2603,14 @@ static bool InstallChromeHooks(HMODULE chromeDll) {
       // -----------------------------------------------------------------------
       // Tabs / Views: OPTIONAL
       // -----------------------------------------------------------------------
+
+      // Scope zero close-button width to Tab's layout calculation. The symbol
+      // is virtual and retained in Chrome's vtable; don't assume it is present
+      // in every Chrome version. With no hook, keep the previous behavior.
+      {{LR"(?Layout@Tab@@UEAAXV?$NonCopyablePassKey@VView@views@@@base@@@Z)"},
+       &g_TabLayoutOriginal,
+       TabLayoutHook,
+       true},
 
       {{L"TabTitle::TabTitle", LR"(??0TabTitle@@QEAA@XZ)"}, &g_TabTitleCtorOriginal, TabTitleCtorHook, true},
 

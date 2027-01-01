@@ -2,7 +2,7 @@
 // @id              system-tray-network-speedtest
 // @name            Ookla Speed Test for Network Menu
 // @description     Replaces the network menu's web speed test with a native flyout powered by the Ookla Speedtest CLI: live gauge, ping, jitter, download, upload and a test history.
-// @version         1.0
+// @version         1.1.1
 // @author          joaomgabaldi
 // @github          https://github.com/joaomgabaldi
 // @include         ShellHost.exe
@@ -20,8 +20,8 @@
 
 Right-clicking the network icon in the Windows 11 taskbar and choosing
 **Run internet speed test** normally opens a web page in your browser. This mod
-replaces it with a native flyout above the taskbar that runs the official
-**Ookla Speedtest CLI** in the background and shows the test live.
+replaces it with a native flyout above the taskbar that runs
+**Ookla's Speedtest CLI** in the background and shows the test live.
 
 ## Screenshots
 
@@ -38,7 +38,12 @@ replaces it with a native flyout above the taskbar that runs the official
 - **Test history**: when a test finishes, the flyout moves to a list of the last
   100 tests (date and time, IP, server, download, upload, ping) with the new
   test on top. Click a row to open its result page on speedtest.net.
-- **Copy** puts the result, including the speedtest.net link, on the clipboard.
+- **History button**, next to the close button: opens the list without
+  finishing a test. If one is running, it is canceled and not recorded.
+- **Copy** puts the newest result, including the speedtest.net link, on the
+  clipboard. To copy other tests, or several at once, tick the box that appears
+  when you point at a row. With the keyboard, Space ticks the focused row and
+  Enter opens it.
 - Follows the Windows light/dark theme, transparency, DPI and the
   "Animation effects" setting. Keyboard (Tab, arrows, Enter, Esc) and screen
   reader accessible.
@@ -46,11 +51,24 @@ replaces it with a native flyout above the taskbar that runs the official
 
 ## Requirements
 
-1. Download the **Speedtest CLI for Windows** from
-   [speedtest.net/apps/cli](https://www.speedtest.net/apps/cli) and extract
-   `speedtest.exe`.
-2. Put it at `%LOCALAPPDATA%\Programs\speedtest\speedtest.exe` (the default),
-   or set its path in the mod settings.
+The mod needs Ookla's **Speedtest CLI** (`speedtest.exe`). You don't have to
+set it up by hand: the first time you open the flyout, after accepting Ookla's
+terms, it looks for the CLI and, if it isn't there, offers to:
+
+- **Install automatically**: runs `winget install --id Ookla.Speedtest.CLI
+  --scope user` for you (per-user, no admin rights, needs winget 1.4 or
+  newer, which current Windows 11 includes). The CLI stays installed after
+  the mod is removed; see [Installing with winget](#installing-with-winget);
+- **Select speedtest.exe**: pick the file wherever you already have it;
+- **Download manually**: opens [speedtest.net/apps/cli](https://www.speedtest.net/apps/cli).
+
+The mod looks for the CLI in the path from the settings (default
+`%LOCALAPPDATA%\Programs\speedtest\speedtest.exe`), then in the file you
+selected, then in winget's package folder. Every candidate must answer
+`speedtest.exe --version` as "Speedtest by Ookla" before it is used. This
+only tells the CLI apart from an unrelated file: it is not a security check,
+and the file runs to answer it, so only point the mod at a `speedtest.exe`
+you trust.
 
 ## Ookla license and privacy
 
@@ -82,6 +100,41 @@ A test runs every time the flyout opens, and on Start, Repeat or Retry. Set
 **Start the test automatically** to **Never** to make tests click-only (*Auto*
 already waits for a click on metered connections). Clicking a history row or
 a terms link opens speedtest.net in your browser.
+
+Clicking **Install automatically** goes online through winget (see below).
+
+## Installing with winget
+
+Only when you click **Install automatically**, the mod runs `winget install
+--id Ookla.Speedtest.CLI --exact --source winget --scope user --silent
+--disable-interactivity` hidden. winget then:
+
+- reads the package manifest from Microsoft's winget source
+  (`cdn.winget.microsoft.com`);
+- downloads Ookla's zip from `install.speedtest.net` and checks it against
+  the SHA-256 hash in that manifest (the community-maintained
+  `microsoft/winget-pkgs` repository pins the hash, not the mod);
+- sends its own telemetry, following your Windows settings.
+
+The mod doesn't accept any winget package or source agreements for you: if
+winget asks for one, the install stops and the setup card shows the error, and
+you can run winget yourself or use **Download manually**. Closing the flyout,
+pressing Esc or disabling the mod during the install stops winget, which can
+leave the install unfinished; click **Install automatically** again to
+complete it.
+
+It is a regular per-user winget install, so it **stays when the mod is
+disabled or removed**. winget writes:
+
+- the package folder
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Ookla.Speedtest.CLI_Microsoft.Winget.Source_8wekyb3d8bbwe\`
+  with `speedtest.exe`;
+- a `speedtest` link in `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and that
+  folder in your user `PATH` if it isn't there yet;
+- an entry in **Settings > Apps**, and winget's own record of the package.
+
+To remove the CLI, run `winget uninstall --id Ookla.Speedtest.CLI` or
+uninstall it in **Settings > Apps**.
 
 ## Data usage
 
@@ -157,6 +210,8 @@ bar, the smooth motion and the test history.
 #include <iptypes.h>
 #include <netlistmgr.h>
 #include <sddl.h>
+#include <shobjidl.h>
+#include <locale.h>
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -237,6 +292,19 @@ struct UiStrings {
     PCWSTR accDownload;
     PCWSTR accUpload;
     PCWSTR accPing;
+    PCWSTR accMarked;
+    PCWSTR setupTitle;
+    PCWSTR setupBody;
+    PCWSTR setupBodyNoWinget;
+    PCWSTR setupInstall;
+    PCWSTR setupInstalling;
+    PCWSTR setupPick;
+    PCWSTR setupManual;
+    PCWSTR setupWrongFile;
+    PCWSTR setupNoAnswer;
+    PCWSTR installFailed;
+    PCWSTR installCanceled;
+    PCWSTR pickTitle;
     PCWSTR locale;
     bool decimalComma;
     bool dayFirst;
@@ -286,6 +354,19 @@ static const UiStrings kStringsPt = {
     .accDownload = L", download ",
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
+    .accMarked = L", marcado",
+    .setupTitle = L"Instalar o Speedtest CLI",
+    .setupBody = L"Instale o Speedtest CLI da Ookla com o winget (fica instalado mesmo sem o mod) ou selecione o speedtest.exe.",
+    .setupBodyNoWinget = L"O mod precisa do Speedtest CLI da Ookla. Selecione o speedtest.exe ou baixe-o no site da Ookla.",
+    .setupInstall = L"Instalar automaticamente",
+    .setupInstalling = L"Instalando\u2026 isso pode levar alguns minutos.",
+    .setupPick = L"Selecionar speedtest.exe\u2026",
+    .setupManual = L"Baixar manualmente",
+    .setupWrongFile = L"Esse arquivo n\u00E3o \u00E9 o Speedtest CLI da Ookla.",
+    .setupNoAnswer = L"O speedtest.exe n\u00E3o respondeu. Tente de novo.",
+    .installFailed = L"A instala\u00E7\u00E3o falhou (c\u00F3digo ",
+    .installCanceled = L"Instala\u00E7\u00E3o cancelada.",
+    .pickTitle = L"Selecione o speedtest.exe",
     .locale = L"pt-BR",
     .decimalComma = true,
     .dayFirst = true,
@@ -335,6 +416,19 @@ static const UiStrings kStringsEn = {
     .accDownload = L", download ",
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
+    .accMarked = L", selected",
+    .setupTitle = L"Install the Speedtest CLI",
+    .setupBody = L"This mod needs Ookla's Speedtest CLI. Install it with winget (it stays installed without the mod) or select speedtest.exe.",
+    .setupBodyNoWinget = L"This mod needs Ookla's Speedtest CLI. Select speedtest.exe, or download it from Ookla's site.",
+    .setupInstall = L"Install automatically",
+    .setupInstalling = L"Installing\u2026 this can take a few minutes.",
+    .setupPick = L"Select speedtest.exe\u2026",
+    .setupManual = L"Download manually",
+    .setupWrongFile = L"That file is not Ookla's Speedtest CLI.",
+    .setupNoAnswer = L"speedtest.exe didn't answer. Try again.",
+    .installFailed = L"The installation failed (code ",
+    .installCanceled = L"Installation canceled.",
+    .pickTitle = L"Select speedtest.exe",
     .locale = L"en-US",
     .decimalComma = false,
     .dayFirst = false,
@@ -612,6 +706,11 @@ static double Clamp(double v, double lo, double hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+// The "C" numeric locale for every number parsed or printed: the CRT locale is
+// process-wide, and another module may set one with a decimal comma. Created
+// in Wh_ModInit; null (creation failed) falls back to the current locale.
+static _locale_t g_cLocale = nullptr;
+
 // Turns a printf "%.Nf" result into the UI locale: decimal mark replaced,
 // thousands separator inserted in the integer part ("1500.5" -> "1.500,5").
 static std::wstring GroupDigits(std::wstring text, wchar_t decimal, wchar_t thousands) {
@@ -634,11 +733,12 @@ static std::wstring Localize(const wchar_t* printfNumber) {
 }
 
 static std::wstring FormatNumber(double value) {
-    wchar_t buffer[48];
+    // _snwprintf_l does not terminate on overflow: the count keeps the last zero.
+    wchar_t buffer[48] = {};
     if (value >= 100) {
-        swprintf(buffer, 48, L"%.0f", value);
+        _snwprintf_l(buffer, ARRAYSIZE(buffer) - 1, L"%.0f", g_cLocale, value);
     } else {
-        swprintf(buffer, 48, L"%.1f", value);
+        _snwprintf_l(buffer, ARRAYSIZE(buffer) - 1, L"%.1f", g_cLocale, value);
     }
     return Localize(buffer);
 }
@@ -651,8 +751,8 @@ static std::wstring FormatData(LONGLONG bytes) {
 }
 
 static std::wstring FormatScale(double value) {
-    wchar_t buffer[48];
-    swprintf(buffer, 48, L"%.0f", value);
+    wchar_t buffer[48] = {};
+    _snwprintf_l(buffer, ARRAYSIZE(buffer) - 1, L"%.0f", g_cLocale, value);
     return Localize(buffer);
 }
 
@@ -753,7 +853,7 @@ static bool JsonNumber(const std::string& s, std::initializer_list<const char*> 
     }
     const char* begin = s.c_str() + start;
     char* end = nullptr;
-    double value = std::strtod(begin, &end);
+    double value = _strtod_l(begin, &end, g_cLocale);
     if (end == begin) {
         return false;
     }
@@ -870,6 +970,7 @@ struct HistoryEntry {
     double upload;
     double ping;
     double jitter;
+    bool marked = false;  // picked for Copy in the open list; never saved
 };
 
 static constexpr size_t kHistoryMax = 100;
@@ -887,8 +988,9 @@ static std::wstring HistoryClean(const std::wstring& text) {
 static std::wstring SerializeHistory(const std::vector<HistoryEntry>& entries) {
     std::wstring text;
     for (const HistoryEntry& e : entries) {
-        wchar_t numbers[160];
-        swprintf(numbers, 160, L"%.1f\t%.1f\t%.3f\t%.3f", e.download, e.upload, e.ping, e.jitter);
+        wchar_t numbers[160] = {};
+        _snwprintf_l(numbers, ARRAYSIZE(numbers) - 1, L"%.1f\t%.1f\t%.3f\t%.3f", g_cLocale,
+                     e.download, e.upload, e.ping, e.jitter);
         text += std::to_wstring(e.time) + L"\t" + HistoryClean(e.ip) + L"\t" +
                 HistoryClean(e.server) + L"\t" + HistoryClean(e.url) + L"\t" + numbers + L"\x1E";
     }
@@ -928,7 +1030,7 @@ static std::vector<HistoryEntry> ParseHistory(const std::wstring& text) {
         double* numbers[] = {&e.download, &e.upload, &e.ping, &e.jitter};
         bool ok = true;
         for (int n = 0; n < 4 && ok; n++) {
-            *numbers[n] = wcstod(fields[4 + n].c_str(), &stop);
+            *numbers[n] = _wcstod_l(fields[4 + n].c_str(), &stop, g_cLocale);
             ok = stop != fields[4 + n].c_str() && !*stop;
         }
         if (ok) {
@@ -1332,6 +1434,8 @@ enum class Phase {
     Done,
     Error,
     Canceled,
+    NeedSetup,   // no usable speedtest.exe: the setup card is shown
+    Installing,  // winget is installing the Speedtest CLI
 };
 
 struct TestState {
@@ -1349,6 +1453,8 @@ struct TestState {
     std::wstring server = L"Speedtest";
     std::wstring resultUrl;
     std::wstring externalIp;
+    // Status line on the setup card (install error, wrong file, ...).
+    std::wstring setupMessage;
     SYSTEMTIME when = {};
     LONGLONG dataUsed = 0;
 };
@@ -1371,7 +1477,7 @@ static TestState CopyState() {
 static bool StateRunning(const TestState& s) {
     return s.phase == Phase::Warmup || s.phase == Phase::Latency ||
            s.phase == Phase::Download || s.phase == Phase::Upload ||
-           s.phase == Phase::Stopping;
+           s.phase == Phase::Stopping || s.phase == Phase::Installing;
 }
 
 static bool TestRunning() {
@@ -1470,9 +1576,34 @@ static void StateFinish(double download, double upload, double ping, double jitt
 
 static void StateFail(const std::wstring& message) {
     AcquireSRWLockExclusive(&g_stateLock);
+    if (g_state.phase == Phase::Stopping) {
+        g_state.phase = Phase::Canceled;
+        g_state.caption = g_str->canceled;
+        g_state.currentMbps = 0;
+        ReleaseSRWLockExclusive(&g_stateLock);
+        return;
+    }
     g_state.phase = Phase::Error;
     g_state.caption = g_str->error;
     g_state.error = message;
+    ReleaseSRWLockExclusive(&g_stateLock);
+}
+
+// Shows the setup card, with an optional status line. Overrides Stopping:
+// a canceled install also ends here.
+static void StateNeedSetup(const std::wstring& message) {
+    AcquireSRWLockExclusive(&g_stateLock);
+    g_state.phase = Phase::NeedSetup;
+    g_state.caption.clear();
+    g_state.currentMbps = 0;
+    g_state.setupMessage = message;
+    ReleaseSRWLockExclusive(&g_stateLock);
+}
+
+static void StateInstalling() {
+    AcquireSRWLockExclusive(&g_stateLock);
+    g_state.phase = Phase::Installing;
+    g_state.setupMessage = g_str->setupInstalling;
     ReleaseSRWLockExclusive(&g_stateLock);
 }
 
@@ -1703,6 +1834,349 @@ static void LaunchSpeedtest(const std::wstring& exe, HANDLE* process, HANDLE* re
     *readPipe = readEnd;
 }
 
+// ---------------------------------------------------------------------------
+// Locating, verifying and installing the Speedtest CLI
+// ---------------------------------------------------------------------------
+
+// speedtest.exe picked on the setup card, per user ("" = none). The UI thread
+// sets it, the test worker clears it when it fails --version and the workers
+// read it, so it shares g_settingsLock.
+static std::wstring g_pickedExe;
+
+static void LoadPickedExe() {
+    wchar_t buffer[MAX_PATH * 2] = {};
+    size_t length = Wh_GetStringValue(StorageName(L"speedtestExe", g_userSid).c_str(), buffer,
+                                      ARRAYSIZE(buffer));
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_pickedExe.assign(buffer, std::min(length, (size_t)ARRAYSIZE(buffer) - 1));
+    ReleaseSRWLockExclusive(&g_settingsLock);
+}
+
+static void SavePickedExe(const std::wstring& path) {
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_pickedExe = path;
+    ReleaseSRWLockExclusive(&g_settingsLock);
+    std::wstring name = StorageName(L"speedtestExe", g_userSid);
+    // No selection is no value, not an empty one.
+    BOOL saved = path.empty() ? Wh_DeleteValue(name.c_str())
+                              : Wh_SetStringValue(name.c_str(), path.c_str());
+    if (!saved) {
+        Wh_Log(L"Saving the selected speedtest.exe path failed");
+    }
+}
+
+static std::wstring PickedExe() {
+    AcquireSRWLockShared(&g_settingsLock);
+    std::wstring path = g_pickedExe;
+    ReleaseSRWLockShared(&g_settingsLock);
+    return path;
+}
+
+static std::wstring ExpandPath(PCWSTR text) {
+    wchar_t buffer[MAX_PATH * 2];
+    DWORD length = ExpandEnvironmentStringsW(text, buffer, ARRAYSIZE(buffer));
+    return length && length <= ARRAYSIZE(buffer) ? std::wstring(buffer) : std::wstring();
+}
+
+static bool IsFile(const std::wstring& path) {
+    if (path.empty()) {
+        return false;
+    }
+    DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// Every place speedtest.exe may be, in priority order: the setting, the file
+// picked on the setup card, then where `winget install Ookla.Speedtest.CLI`
+// puts it for the current user.
+static std::vector<std::wstring> SpeedtestCandidates() {
+    // The WinGet\Links symlink is skipped: it can outlive an uninstall, and the
+    // package folder below holds the real file.
+    std::vector<std::wstring> candidates = {SpeedtestPath(), PickedExe()};
+    std::wstring packages = ExpandPath(L"%LOCALAPPDATA%\\Microsoft\\WinGet\\Packages\\");
+    if (!packages.empty()) {
+        WIN32_FIND_DATAW data = {};
+        HANDLE find = FindFirstFileW((packages + L"Ookla.Speedtest.CLI_*").c_str(), &data);
+        if (find != INVALID_HANDLE_VALUE) {
+            do {
+                if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                    candidates.push_back(packages + data.cFileName + L"\\speedtest.exe");
+                }
+            } while (FindNextFileW(find, &data));
+            FindClose(find);
+        }
+    }
+    return candidates;
+}
+
+// Cheap check (no process is started) to pick the card to show.
+static bool AnyCandidateExists() {
+    for (const auto& path : SpeedtestCandidates()) {
+        if (IsFile(path)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static HANDLE CreateKillOnCloseJob();
+
+// Runs exe hidden inside `job`, with stdout/stderr on `output` (a pipe write
+// end or NUL) as the only inherited handle. Waits up to timeoutMs, also
+// stopping on a cancel request when `cancellable`; an unfinished process is
+// terminated. Returns true when the process ran to completion. startFailed
+// (if given, initialized by the caller) is set when Windows refused to start
+// exe itself (corrupt file, not a program), as opposed to the mod's own setup.
+static bool RunHidden(HANDLE job, const std::wstring& exe, std::wstring commandLine,
+                      HANDLE output, DWORD timeoutMs, bool cancellable, DWORD* exitCode,
+                      bool* startFailed = nullptr) {
+    SIZE_T listSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &listSize);
+    std::vector<BYTE> listBuffer(listSize);
+    auto attributeList = (LPPROC_THREAD_ATTRIBUTE_LIST)listBuffer.data();
+    if (!InitializeProcThreadAttributeList(attributeList, 1, 0, &listSize)) {
+        return false;
+    }
+    bool ok = UpdateProcThreadAttribute(attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                        &output, sizeof(output), nullptr, nullptr);
+    STARTUPINFOEXW startup = {};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdOutput = output;
+    startup.StartupInfo.hStdError = output;
+    startup.lpAttributeList = attributeList;
+    PROCESS_INFORMATION info = {};
+    CreateProcessW_t create = CreateProcessW_Original ? CreateProcessW_Original : CreateProcessW;
+    bool created = ok && create(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                                CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT,
+                                nullptr, nullptr, &startup.StartupInfo, &info);
+    DWORD createError = GetLastError();
+    DeleteProcThreadAttributeList(attributeList);
+    if (ok && !created && startFailed) {
+        *startFailed = true;
+    }
+    ok = created;
+    if (!ok) {
+        Wh_Log(L"Starting %s failed (error %u)", exe.c_str(), createError);
+        return false;
+    }
+    if (!job || !AssignProcessToJobObject(job, info.hProcess)) {
+        Wh_Log(L"AssignProcessToJobObject failed for %s (error %u)", exe.c_str(), GetLastError());
+        TerminateProcess(info.hProcess, 1);
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+        return false;
+    }
+    ResumeThread(info.hThread);
+    CloseHandle(info.hThread);
+
+    ULONGLONG started = Now();
+    bool finished = false;
+    for (;;) {
+        if (WaitForSingleObject(info.hProcess, 200) == WAIT_OBJECT_0) {
+            finished = true;
+            break;
+        }
+        if ((cancellable && CancelRequested()) || Now() - started >= timeoutMs) {
+            break;
+        }
+    }
+    if (!finished) {
+        TerminateProcess(info.hProcess, 1);
+        WaitForSingleObject(info.hProcess, 2000);
+    }
+    if (exitCode) {
+        GetExitCodeProcess(info.hProcess, exitCode);
+    }
+    CloseHandle(info.hProcess);
+    return finished;
+}
+
+// True when `exe` answers --version as Ookla's Speedtest CLI. The optional
+// flags (initialized by the caller) tell the two failures apart: answeredWrong
+// when --version ran to the end and said something else, or Windows could not
+// start the file at all; noAnswer when it started but did not finish in time
+// (e.g. a slow first start) or the mod's own process setup failed.
+static bool VerifySpeedtest(const std::wstring& exe, bool* answeredWrong = nullptr,
+                            bool* noAnswer = nullptr) {
+    if (!HasOoklaConsent() || !IsFile(exe)) {
+        return false;
+    }
+    SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
+    HANDLE readEnd = nullptr;
+    HANDLE writeEnd = nullptr;
+    if (!CreatePipe(&readEnd, &writeEnd, &security, 0)) {
+        return false;
+    }
+    SetHandleInformation(readEnd, HANDLE_FLAG_INHERIT, 0);
+    DWORD exitCode = 0;
+    bool startFailed = false;
+    bool finished = RunHidden(g_job, exe, L"\"" + exe + L"\" --version", writeEnd, 5000, false,
+                              &exitCode, &startFailed);
+    CloseHandle(writeEnd);
+    // The process has ended, so only what is already buffered is read: no
+    // ReadFile can block here.
+    std::string text;
+    char buffer[1024];
+    DWORD available = 0;
+    DWORD read = 0;
+    while (text.size() < 16 * 1024 &&
+           PeekNamedPipe(readEnd, nullptr, 0, nullptr, &available, nullptr) && available &&
+           ReadFile(readEnd, buffer, std::min<DWORD>(sizeof(buffer), available), &read, nullptr) &&
+           read) {
+        text.append(buffer, read);
+    }
+    CloseHandle(readEnd);
+    bool ok = finished && text.find("Speedtest by Ookla") != std::string::npos;
+    if (answeredWrong) {
+        *answeredWrong = (finished && !ok) || startFailed;
+    }
+    if (noAnswer) {
+        *noAnswer = !finished && !startFailed;
+    }
+    if (!ok) {
+        Wh_Log(L"%s is not the Speedtest CLI (finished %d, exit 0x%08X, %u bytes: %.80S)",
+               exe.c_str(), finished ? 1 : 0, (unsigned)exitCode, (unsigned)text.size(),
+               text.c_str());
+    }
+    return ok;
+}
+
+// The last file that passed VerifySpeedtest, with its size and write time,
+// so an unchanged file is not started with --version before every test.
+static std::wstring g_verifiedPath;
+static WIN32_FILE_ATTRIBUTE_DATA g_verifiedData = {};
+
+static bool ReadFileStamp(const std::wstring& path, WIN32_FILE_ATTRIBUTE_DATA* data) {
+    return !path.empty() && GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, data) &&
+           !(data->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static void RememberVerified(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data = {};
+    bool stamped = ReadFileStamp(path, &data);
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_verifiedPath = stamped ? path : L"";
+    g_verifiedData = data;
+    ReleaseSRWLockExclusive(&g_settingsLock);
+}
+
+static bool IsRememberedVerified(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data = {};
+    if (!ReadFileStamp(path, &data)) {
+        return false;
+    }
+    AcquireSRWLockShared(&g_settingsLock);
+    bool same = path == g_verifiedPath && data.nFileSizeHigh == g_verifiedData.nFileSizeHigh &&
+                data.nFileSizeLow == g_verifiedData.nFileSizeLow &&
+                CompareFileTime(&data.ftLastWriteTime, &g_verifiedData.ftLastWriteTime) == 0;
+    ReleaseSRWLockShared(&g_settingsLock);
+    return same;
+}
+
+// The first candidate that passes VerifySpeedtest ("" = none). The optional
+// flags (initialized by the caller): pickedIsWrong when the file selected on
+// the setup card answered --version as something else than the CLI, noAnswer
+// when some candidate did not answer at all.
+static std::wstring ResolveSpeedtest(bool* pickedIsWrong = nullptr, bool* noAnswer = nullptr) {
+    std::wstring picked = PickedExe();
+    for (const auto& path : SpeedtestCandidates()) {
+        if (CancelRequested()) {
+            return L"";  // a canceled probe must not start the next one
+        }
+        if (IsRememberedVerified(path)) {
+            return path;
+        }
+        bool answeredWrong = false;
+        bool silent = false;
+        if (VerifySpeedtest(path, &answeredWrong, &silent)) {
+            RememberVerified(path);
+            return path;
+        }
+        if (answeredWrong && pickedIsWrong && path == picked) {
+            *pickedIsWrong = true;
+        }
+        if (silent && noAnswer) {
+            *noAnswer = true;
+        }
+    }
+    return L"";
+}
+
+static std::wstring WingetPath() {
+    // Only the per-user App Installer alias: a PATH search could stall the UI
+    // thread on a dead network share.
+    std::wstring alias = ExpandPath(L"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\winget.exe");
+    return IsFile(alias) ? alias : L"";
+}
+
+// Installs the CLI for the current user with winget (portable package, no
+// admin), only ever started by a click on "Install automatically".
+static DWORD WINAPI InstallWorkerThread(LPVOID) {
+    std::wstring winget = WingetPath();
+    DWORD exitCode = 0;
+    bool finished = false;
+    if (!winget.empty()) {
+        SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
+        HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                 &security, OPEN_EXISTING, 0, nullptr);
+        // winget gets its own job: once a packaged app has run in g_job, Windows
+        // rejects later AssignProcessToJobObject calls on it (error 87), which
+        // broke every speedtest.exe start until the mod was reloaded. Cancel and
+        // unload still stop it through the cancellable wait.
+        HANDLE wingetJob = CreateKillOnCloseJob();
+        if (nul != INVALID_HANDLE_VALUE && wingetJob) {
+            finished = RunHidden(
+                wingetJob, winget,
+                L"\"" + winget +
+                    L"\" install --id Ookla.Speedtest.CLI --exact --source winget --scope user --silent"
+                    // No --accept-*-agreements: an agreement winget asks for
+                    // stops the install instead of being accepted for the user.
+                    L" --disable-interactivity",
+                nul, 3 * 60 * 1000, true, &exitCode);
+        }
+        if (wingetJob) {
+            CloseHandle(wingetJob);
+        }
+        if (nul != INVALID_HANDLE_VALUE) {
+            CloseHandle(nul);
+        }
+    }
+    Wh_Log(L"winget finished %d, exit code 0x%08X", finished ? 1 : 0, (unsigned)exitCode);
+
+    // Cancel is checked after the --version probe too: Esc during the probe
+    // makes it fail, which must read as canceled, not as a failed install.
+    bool noAnswer = false;
+    std::wstring installed = CancelRequested() ? L"" : ResolveSpeedtest(nullptr, &noAnswer);
+    if (CancelRequested()) {
+        StateNeedSetup(g_str->installCanceled);
+    } else if (!installed.empty() || noAnswer) {
+        // Also covers "already installed", which winget reports as an error,
+        // and a fresh speedtest.exe too slow to answer its first --version (an
+        // antivirus scan, say): the next step (StartOrShowReady) probes it
+        // again, and a test that still gets no answer lands on the error card,
+        // whose Retry tries once more.
+        StateNeedSetup(L"");
+        if (g_flyoutHwnd) {
+            PostMessageW(g_flyoutHwnd, WM_APP + 6, 0, 0);
+        }
+    } else {
+        wchar_t code[32];
+        swprintf(code, 32, L"0x%08X).", (unsigned)exitCode);
+        StateNeedSetup(std::wstring(g_str->installFailed) + code);
+    }
+    if (g_flyoutHwnd) {
+        PostMessageW(g_flyoutHwnd, WM_APP + 1, 0, 0);
+    }
+    return 0;
+}
+
+// Thrown by the test worker when no usable speedtest.exe exists.
+struct SetupNeeded {
+    bool pickedIsWrong = false;  // see ResolveSpeedtest
+    bool noAnswer = false;
+};
+
 static void RunTestWorker() {
     try {
         if (CancelRequested()) {
@@ -1721,7 +2195,13 @@ static void RunTestWorker() {
         };
         HandleGuard processGuard;
         HandleGuard pipeGuard;
-        LaunchSpeedtest(SpeedtestPath(), &processGuard.handle, &pipeGuard.handle);
+        bool pickedIsWrong = false;
+        bool noAnswer = false;
+        std::wstring exe = ResolveSpeedtest(&pickedIsWrong, &noAnswer);
+        if (exe.empty()) {
+            throw SetupNeeded{pickedIsWrong, noAnswer};
+        }
+        LaunchSpeedtest(exe, &processGuard.handle, &pipeGuard.handle);
         HANDLE process = processGuard.handle;
         HANDLE readPipe = pipeGuard.handle;
         // A cancel that raced the launch found no process in the job yet.
@@ -1770,6 +2250,24 @@ static void RunTestWorker() {
                run.upload, run.ping, run.url.c_str());
         StateFinish(run.download, run.upload, run.ping, run.jitter, run.hasPing,
                     run.bytes, run.url, run.ip);
+    } catch (const SetupNeeded& setup) {
+        if (CancelRequested()) {
+            StateCanceled();
+        } else {
+            // A file exists but none answers as the CLI: say so on the setup card.
+            bool wrongFile = AnyCandidateExists();
+            // A selected file that answered wrong must not run again on every
+            // open; one that timed out (slow first start) stays for a retry.
+            if (setup.pickedIsWrong) {
+                SavePickedExe(L"");
+            }
+            if (setup.noAnswer) {
+                // Not "wrong file": the error card, whose Retry probes again.
+                StateFail(g_str->setupNoAnswer);
+            } else {
+                StateNeedSetup(wrongFile ? g_str->setupWrongFile : L"");
+            }
+        }
     } catch (const std::wstring& error) {
         if (CancelRequested()) {
             StateCanceled();
@@ -2297,6 +2795,7 @@ enum class View {
     History,
     Error,
     Consent,
+    Setup,
 };
 
 enum class Hot {
@@ -2304,12 +2803,17 @@ enum class Hot {
     Start,
     Copy,
     Close,
+    History,
     Retry,
     Row,
+    Mark,
     Accept,
     LinkLicense,
     LinkTerms,
     LinkPrivacy,
+    Install,
+    Pick,
+    Manual,
 };
 
 static View g_view = View::Gauge;
@@ -2392,7 +2896,7 @@ static UINT MouseButtonsDown() {
 
 static constexpr float kAnimMs = 250.0f;
 static constexpr D2D1_RECT_F kCloseRect = {352.0f, 9.0f, 384.0f, 39.0f};
-static constexpr D2D1_RECT_F kCopyRect = {308.0f, 47.0f, 380.0f, 73.0f};
+static constexpr D2D1_RECT_F kHistoryRect = {320.0f, 9.0f, 352.0f, 39.0f};
 static constexpr D2D1_RECT_F kErrorRect = {20.0f, 56.0f, 380.0f, 296.0f};
 static constexpr D2D1_RECT_F kRetryRect = {136.0f, 230.0f, 264.0f, 262.0f};
 
@@ -2419,6 +2923,17 @@ static int LinkIndex(Hot hot) {
     }
     return -1;
 }
+
+// Setup card: install with winget, pick speedtest.exe, or download manually.
+static constexpr D2D1_RECT_F kSetupRect = {20.0f, 56.0f, 380.0f, 372.0f};
+static constexpr D2D1_RECT_F kInstallRect = {90.0f, 226.0f, 310.0f, 260.0f};
+static constexpr D2D1_RECT_F kPickRect = {90.0f, 270.0f, 310.0f, 304.0f};
+static constexpr D2D1_RECT_F kManualRect = {90.0f, 316.0f, 310.0f, 340.0f};
+static constexpr PCWSTR kCliDownloadUrl = L"https://www.speedtest.net/apps/cli";
+// winget.exe found for the current user; read when the setup card opens.
+static bool g_wingetAvailable = false;
+// The file dialog is open: losing focus or clicks outside must not hide us.
+static bool g_pickerOpen = false;
 
 // History list geometry (DIP).
 static constexpr float kListTop = 84.0f;
@@ -2484,6 +2999,37 @@ static float RowTop(int index) {
 static D2D1_RECT_F RowRect(int index) {
     float top = RowTop(index);
     return Rect(20.0f, top, 380.0f, top + kRowHeight);
+}
+
+// Click area of a row's checkbox, over the start of its date line.
+static D2D1_RECT_F MarkRect(int index) {
+    float top = RowTop(index);
+    return Rect(24.0f, top + 2.0f, 52.0f, top + 28.0f);
+}
+
+static size_t MarkedCount() {
+    return (size_t)std::count_if(g_history.begin(), g_history.end(),
+                                 [](const HistoryEntry& e) { return e.marked; });
+}
+
+static void ClearMarks() {
+    for (HistoryEntry& e : g_history) {
+        e.marked = false;
+    }
+}
+
+static std::wstring CopyLabel() {
+    size_t marked = MarkedCount();
+    return marked ? std::wstring(g_str->copy) + L" (" + std::to_wstring(marked) + L")"
+                  : std::wstring(g_str->copy);
+}
+
+// Fits both CopyLabel and "Copied", so the button never jumps between them.
+static D2D1_RECT_F CopyRect() {
+    float text = std::max(MeasureWidth(CopyLabel(), 12, DWRITE_FONT_WEIGHT_NORMAL),
+                          MeasureWidth(g_str->copied, 12, DWRITE_FONT_WEIGHT_NORMAL));
+    float width = std::max(72.0f, text + 36.0f);
+    return Rect(380.0f - width, 47.0f, 380.0f, 73.0f);
 }
 
 static void ScrollRowIntoView(int index) {
@@ -2659,6 +3205,11 @@ static bool InRect(D2D1_RECT_F rect, float x, float y) {
     return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
+// The history can be opened from the gauge (also mid-test) and the error card.
+static bool HistoryButtonVisible() {
+    return g_view == View::Gauge || g_view == View::Error;
+}
+
 static Hot HitTest(float x, float y, int* row = nullptr) {
     if (row) {
         *row = -1;
@@ -2666,8 +3217,27 @@ static Hot HitTest(float x, float y, int* row = nullptr) {
     if (InRect(kCloseRect, x, y)) {
         return Hot::Close;
     }
+    if (HistoryButtonVisible() && InRect(kHistoryRect, x, y)) {
+        return Hot::History;
+    }
     if (g_view == View::Error) {
         return InRect(kRetryRect, x, y) ? Hot::Retry : Hot::None;
+    }
+    if (g_view == View::Setup) {
+        // While winget runs (or stops) only Close and Esc stay active.
+        if (StateRunning(CopyState())) {
+            return Hot::None;
+        }
+        if (g_wingetAvailable && InRect(kInstallRect, x, y)) {
+            return Hot::Install;
+        }
+        if (InRect(kPickRect, x, y)) {
+            return Hot::Pick;
+        }
+        if (InRect(kManualRect, x, y)) {
+            return Hot::Manual;
+        }
+        return Hot::None;
     }
     if (g_view == View::Consent) {
         if (InRect(kAcceptRect, x, y)) {
@@ -2681,7 +3251,7 @@ static Hot HitTest(float x, float y, int* row = nullptr) {
         return Hot::None;
     }
     if (g_view == View::History) {
-        if (InRect(kCopyRect, x, y)) {
+        if (!g_history.empty() && InRect(CopyRect(), x, y)) {
             return Hot::Copy;
         }
         if (y >= kListTop && y <= kListBottom && x >= 20.0f && x <= 380.0f) {
@@ -2692,7 +3262,7 @@ static Hot HitTest(float x, float y, int* row = nullptr) {
                 if (row) {
                     *row = index;
                 }
-                return Hot::Row;
+                return InRect(MarkRect(index), x, y) ? Hot::Mark : Hot::Row;
             }
         }
     }
@@ -2850,10 +3420,23 @@ static void DrawRowValue(float x, float y, PCWSTR arrow, D2D1_COLOR_F color, dou
          WithAlpha(g_palette.secondary, alpha));
 }
 
+static void DrawMark(int index, bool marked, float y, float alpha) {
+    D2D1_RECT_F box = Rect(32.0f, y + 8.0f, 48.0f, y + 24.0f);
+    bool hover = g_hot == Hot::Mark && g_hotRow == index;
+    if (marked) {
+        FillRounded(box, 3, WithAlpha(Lighten(g_palette.accent, hover ? 0.18f : 0.0f), alpha));
+        Text(L"\xE73E", box, 11, WithAlpha(g_palette.accentText, alpha),
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+             DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    } else {
+        StrokeRounded(box, 3, WithAlpha(hover ? g_palette.accent : g_palette.secondary, alpha));
+    }
+}
+
 static void DrawHistoryRow(int index, const HistoryEntry& entry, float y, float alpha,
-                           double count, ULONGLONG now) {
+                           double count, ULONGLONG now, bool anyMarked) {
     D2D1_RECT_F rect = Rect(20.0f, y, 380.0f, y + kRowHeight);
-    bool hover = g_hot == Hot::Row && g_hotRow == index;
+    bool hover = (g_hot == Hot::Row || g_hot == Hot::Mark) && g_hotRow == index;
     bool pressed = g_pressed == Hot::Row && g_pressedRow == index;
     FillRounded(rect, 6,
                 WithAlpha(g_palette.cardFill, alpha * (pressed ? 1.9f : (hover ? 1.5f : 1.0f))));
@@ -2861,7 +3444,14 @@ static void DrawHistoryRow(int index, const HistoryEntry& entry, float y, float 
                   index == 0 ? WithAlpha(g_palette.download, alpha * 0.45f)
                              : WithAlpha(g_palette.cardStroke, alpha));
 
-    Text(EntryDay(entry.time, now), Rect(32, y + 8, 200, y + 24), 12,
+    // The checkbox shows on the pointed or focused row, and on every row once
+    // one is marked; the date moves aside for it.
+    bool showMark = anyMarked || hover ||
+                    (g_focus == Hot::Row && g_focusRow == index && FocusVisible());
+    if (showMark) {
+        DrawMark(index, entry.marked, y, alpha);
+    }
+    Text(EntryDay(entry.time, now), Rect(showMark ? 54.0f : 32.0f, y + 8, 200, y + 24), 12,
          WithAlpha(g_palette.secondary, alpha));
     Text(Ellipsize(entry.server, 164.0f, 12, DWRITE_FONT_WEIGHT_NORMAL),
          Rect(200, y + 8, 368, y + 24), 12, WithAlpha(g_palette.secondary, alpha),
@@ -2902,12 +3492,15 @@ static void DrawHistory(float alpha) {
         size_t count = g_history.size();
         std::wstring countText =
             std::to_wstring(count) + (count == 1 ? g_str->testSingular : g_str->testPlural);
-        Text(countText, Rect(200, 47, kCopyRect.left - 10, 73), 12,
+        D2D1_RECT_F copyRect = CopyRect();
+        Text(countText, Rect(200, 47, (count ? copyRect.left - 10 : copyRect.right), 73), 12,
              WithAlpha(g_palette.secondary, headerAlpha), DWRITE_FONT_WEIGHT_NORMAL,
              DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        bool copied = Now() < g_copyUntil;
-        DrawSmallButton(kCopyRect, Hot::Copy, copied ? L"\xE73E" : L"\xE8C8",
-                        copied ? g_str->copied : g_str->copy, headerAlpha);
+        if (count) {
+            bool copied = Now() < g_copyUntil;
+            DrawSmallButton(copyRect, Hot::Copy, copied ? L"\xE73E" : L"\xE8C8",
+                            copied ? g_str->copied : CopyLabel().c_str(), headerAlpha);
+        }
     }
 
     if (g_history.empty()) {
@@ -2921,6 +3514,8 @@ static void DrawHistory(float alpha) {
     GetLocalTime(&localNow);
     ULONGLONG now = LocalTicks(localNow);
     double count = EaseOutCubic(Phase01(t, 400, 800));
+
+    bool anyMarked = MarkedCount() > 0;
 
     // Rows fade in with a small drop, so the clip leaves room above the list.
     g_renderTarget->PushAxisAlignedClip(Rect(0, kListTop - 2, kWidth, kListBottom),
@@ -2939,7 +3534,7 @@ static void DrawHistory(float alpha) {
             continue;
         }
         float y = top - 14.0f * (1.0f - entered);
-        DrawHistoryRow(i, g_history[(size_t)i], y, rowAlpha, i == 0 ? count : 1.0, now);
+        DrawHistoryRow(i, g_history[(size_t)i], y, rowAlpha, i == 0 ? count : 1.0, now, anyMarked);
     }
     g_renderTarget->PopAxisAlignedClip();
 }
@@ -2982,6 +3577,68 @@ static void DrawConsent(float alpha) {
          DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     if (g_focus == Hot::Accept && FocusVisible()) {
         DrawFocusRing(kAcceptRect, 4, alpha);
+    }
+}
+
+// Accent (primary) or neutral (secondary) push button.
+static void DrawPushButton(D2D1_RECT_F rect, Hot id, PCWSTR label, bool primary, bool enabled,
+                           float alpha) {
+    bool hover = enabled && g_hot == id;
+    bool pressed = enabled && g_pressed == id;
+    float a = enabled ? alpha : alpha * 0.45f;
+    if (primary) {
+        FillRounded(rect, 4,
+                    WithAlpha(pressed ? Shade(g_palette.accent, 0.18f)
+                                      : Lighten(g_palette.accent, hover ? 0.18f : 0.0f),
+                              a));
+    } else {
+        FillRounded(rect, 4,
+                    WithAlpha(g_palette.controlFill, a * (pressed ? 3.0f : (hover ? 2.2f : 1.4f))));
+        StrokeRounded(rect, 4, WithAlpha(g_palette.cardStroke, a * 2.0f));
+    }
+    Text(label, rect, 13, WithAlpha(primary ? g_palette.accentText : g_palette.text, a),
+         DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    if (enabled && g_focus == id && FocusVisible()) {
+        DrawFocusRing(rect, 4, alpha);
+    }
+}
+
+// Second wizard step: there is no usable speedtest.exe yet.
+static void DrawSetup(float alpha, const TestState& state) {
+    FillRounded(kSetupRect, 8, WithAlpha(g_palette.cardFill, alpha));
+    StrokeRounded(kSetupRect, 8, WithAlpha(g_palette.cardStroke, alpha));
+
+    // Stopping too: clicks are already ignored then, so the buttons look off.
+    bool installing = state.phase == Phase::Installing || state.phase == Phase::Stopping;
+    Text(L"\xE896", Rect(20, 76, 380, 106), 24, WithAlpha(g_palette.accent, alpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    Text(g_str->setupTitle, Rect(20, 112, 380, 134), 15, WithAlpha(g_palette.text, alpha),
+         DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER);
+    Text(g_wingetAvailable ? g_str->setupBody : g_str->setupBodyNoWinget, Rect(40, 140, 360, 184),
+         12, WithAlpha(g_palette.secondary, alpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 0, true);
+    if (!state.setupMessage.empty()) {
+        Text(state.setupMessage, Rect(40, 186, 360, 220), 12,
+             WithAlpha(installing ? g_palette.accent : g_palette.negative, alpha),
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+             DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 0, true);
+    }
+
+    if (g_wingetAvailable) {
+        DrawPushButton(kInstallRect, Hot::Install, g_str->setupInstall, true, !installing, alpha);
+    }
+    DrawPushButton(kPickRect, Hot::Pick, g_str->setupPick, !g_wingetAvailable, !installing, alpha);
+    float linkAlpha = installing ? alpha * 0.45f : alpha;
+    bool hover = !installing && g_hot == Hot::Manual;
+    Text(std::wstring(g_str->setupManual) + L" \x2197", kManualRect, 12,
+         WithAlpha(hover ? Lighten(g_palette.accent, 0.2f) : g_palette.accent, linkAlpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    if (!installing && g_focus == Hot::Manual && FocusVisible()) {
+        DrawFocusRing(kManualRect, 4, alpha);
     }
 }
 
@@ -3059,22 +3716,28 @@ static void DrawButton(float alpha, const TestState& state) {
     }
 }
 
+static void DrawTitleButton(D2D1_RECT_F rect, Hot id, PCWSTR glyph, float size, float alpha) {
+    bool hover = g_hot == id;
+    bool pressed = g_pressed == id;
+    if (hover || pressed) {
+        FillRounded(rect, 4,
+                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    }
+    Text(glyph, rect, size, WithAlpha(g_palette.text, alpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    if (g_focus == id && FocusVisible()) {
+        DrawFocusRing(rect, 4, alpha);
+    }
+}
+
 static void DrawTitle(float alpha) {
     Text(L"Speedtest by Ookla", Rect(16, 15, 240, 33), 12,
          WithAlpha(g_palette.text, alpha * 0.85f));
-
-    bool hover = g_hot == Hot::Close;
-    bool pressed = g_pressed == Hot::Close;
-    if (hover || pressed) {
-        FillRounded(kCloseRect, 4,
-                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    if (HistoryButtonVisible()) {
+        DrawTitleButton(kHistoryRect, Hot::History, L"\xE81C", 14, alpha);
     }
-    Text(L"\xE711", kCloseRect, 11, WithAlpha(g_palette.text, alpha),
-         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
-         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
-    if (g_focus == Hot::Close && FocusVisible()) {
-        DrawFocusRing(kCloseRect, 4, alpha);
-    }
+    DrawTitleButton(kCloseRect, Hot::Close, L"\xE711", 11, alpha);
 }
 
 static void DrawNetwork(float alpha) {
@@ -3107,6 +3770,9 @@ static void DrawView(View view, float alpha, const TestState& state) {
             break;
         case View::Consent:
             DrawConsent(alpha);
+            break;
+        case View::Setup:
+            DrawSetup(alpha, state);
             break;
     }
 }
@@ -3162,7 +3828,7 @@ static void DrawFrame(const TestState& state) {
 
     // The consent card has its own Accept button and the error card its Retry.
     auto hasStartButton = [](View view) {
-        return view != View::Error && view != View::Consent;
+        return view != View::Error && view != View::Consent && view != View::Setup;
     };
     if (hasStartButton(g_view) || (g_animating && hasStartButton(g_animFrom))) {
         DrawButton(buttonAlpha, state);
@@ -3497,6 +4163,12 @@ static void BeginView(View target, bool animate = true) {
         if (g_flyoutHwnd) {
             NotifyWinEvent(EVENT_OBJECT_REORDER, g_flyoutHwnd, OBJID_CLIENT,
                            CHILDID_SELF);
+            // Child ids are positions in the view: the id a screen reader
+            // holds may now name another control (Start's is Install's), so
+            // move its focus off the old child.
+            if (g_uiVisible) {
+                NotifyWinEvent(EVENT_OBJECT_FOCUS, g_flyoutHwnd, OBJID_CLIENT, CHILDID_SELF);
+            }
         }
     }
 }
@@ -3507,24 +4179,52 @@ static void RecordHistory(const TestState& state) {
                           state.resultUrl,        state.download,   state.upload,
                           state.hasPing ? state.ping : 0.0,
                           state.hasJitter ? state.jitter : 0.0};
+    ClearMarks();
     PushHistory(g_history, std::move(entry));
     SaveHistory();
 }
 
-static void CopyResult(HWND hwnd, const TestState& state) {
-    if (!state.hasResult) {
-        return;
-    }
+// dataUsed is 0 when unknown: the history does not keep it.
+static std::wstring ResultText(const HistoryEntry& e, LONGLONG dataUsed) {
+    bool hasLatency = e.ping > 0;  // RecordHistory stores 0 without one
+    FILETIME ft = {(DWORD)e.time, (DWORD)(e.time >> 32)};
+    SYSTEMTIME when = {};
+    FileTimeToSystemTime(&ft, &when);
     std::wstring text =
-        L"Speedtest by Ookla \x00B7 Download " + FormatNumber(state.download) +
-        L" Mbps \x00B7 Upload " + FormatNumber(state.upload) + L" Mbps \x00B7 Ping " +
-        (state.hasPing ? FormatNumber(state.ping) : L"\x2014") + L" ms \x00B7 Jitter " +
-        (state.hasJitter ? FormatNumber(state.jitter) : L"\x2014") + L" ms \x00B7 " +
-        FormatData(state.dataUsed) + g_str->dataSuffix;
-    text += L"\r\n";
-    text += state.server + L" \x00B7 " + FormatDate(state.when);
-    if (!state.resultUrl.empty()) {
-        text += L"\r\n" + state.resultUrl;
+        L"Speedtest by Ookla \x00B7 Download " + FormatNumber(e.download) +
+        L" Mbps \x00B7 Upload " + FormatNumber(e.upload) + L" Mbps \x00B7 Ping " +
+        (hasLatency ? FormatNumber(e.ping) : L"\x2014") + L" ms \x00B7 Jitter " +
+        (hasLatency ? FormatNumber(e.jitter) : L"\x2014") + L" ms";
+    if (dataUsed > 0) {
+        text += L" \x00B7 " + FormatData(dataUsed) + g_str->dataSuffix;
+    }
+    text += L"\r\n" + e.server + L" \x00B7 " + FormatDate(when);
+    if (!e.url.empty()) {
+        text += L"\r\n" + e.url;
+    }
+    return text;
+}
+
+// The marked tests in list order, or the newest one when none is marked.
+static std::wstring HistoryCopyText(const std::vector<HistoryEntry>& entries,
+                                    LONGLONG newestDataUsed) {
+    bool anyMarked = std::any_of(entries.begin(), entries.end(),
+                                 [](const HistoryEntry& e) { return e.marked; });
+    std::wstring text;
+    for (size_t i = 0; i < entries.size(); i++) {
+        if (anyMarked ? entries[i].marked : i == 0) {
+            text += (text.empty() ? L"" : L"\r\n\r\n") +
+                    ResultText(entries[i], i == 0 ? newestDataUsed : 0);
+        }
+    }
+    return text;
+}
+
+static void CopyResult(HWND hwnd, const TestState& state) {
+    std::wstring text =
+        HistoryCopyText(g_history, state.hasResult && g_historySaved ? state.dataUsed : 0);
+    if (text.empty()) {
+        return;
     }
 
     size_t bytes = (text.size() + 1) * sizeof(wchar_t);
@@ -3611,12 +4311,24 @@ static void StartOrCancelTest(HWND hwnd) {
         return;
     }
 
+    // Step 2 of the wizard: no speedtest.exe anywhere yet.
+    if (!AnyCandidateExists()) {
+        g_wingetAvailable = !WingetPath().empty();
+        StateNeedSetup(L"");
+        BeginView(View::Setup);
+        g_focus = Hot::None;
+        SetTimer(hwnd, 1, 16, nullptr);
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return;
+    }
+
     if (g_testThread) {
         // The previous worker may still be unwinding; it only cleans up now.
         DWORD wait = WaitForSingleObject(g_testThread, 2000);
         if (wait != WAIT_OBJECT_0) {
-            Wh_Log(L"Previous test thread wait result %lu (error %u)", wait,
-                   GetLastError());
+            // Keep the handle so Wh_ModUninit can still join that thread.
+            Wh_Log(L"Previous test thread still running (wait result %lu)", wait);
+            return;
         }
         CloseHandle(g_testThread);
         g_testThread = nullptr;
@@ -3650,6 +4362,73 @@ static void StartOrCancelTest(HWND hwnd) {
     }
     SetTimer(hwnd, 1, 16, nullptr);
     InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// "Install automatically": runs winget on a worker. Reuses g_testThread so
+// cancel, Esc and Wh_ModUninit treat it like a test.
+static void StartInstall(HWND hwnd) {
+    if (TestRunning() || WingetPath().empty()) {
+        return;
+    }
+    if (g_testThread) {
+        if (WaitForSingleObject(g_testThread, 2000) != WAIT_OBJECT_0) {
+            return;  // keep the handle so Wh_ModUninit can still join it
+        }
+        CloseHandle(g_testThread);
+        g_testThread = nullptr;
+    }
+    g_cancelRequested.store(0, std::memory_order_relaxed);
+    StateInstalling();
+    g_testThread = CreateThread(nullptr, 0, InstallWorkerThread, nullptr, 0, nullptr);
+    if (!g_testThread) {
+        Wh_Log(L"Install worker creation failed (error %u)", GetLastError());
+        StateNeedSetup(g_str->errUnexpected);
+    }
+    SetTimer(hwnd, 1, 16, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// Defined after IsConnectionMetered.
+static void StartOrShowReady(HWND hwnd);
+
+// "Select speedtest.exe…": standard file dialog, then --version check.
+static void PickSpeedtest(HWND hwnd) {
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&dialog)))) {
+        return;
+    }
+    COMDLG_FILTERSPEC filter[] = {{L"Speedtest CLI (speedtest.exe)", L"speedtest.exe"}};
+    dialog->SetFileTypes(ARRAYSIZE(filter), filter);
+    dialog->SetTitle(g_str->pickTitle);
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+
+    g_pickerOpen = true;
+    HRESULT result = dialog->Show(hwnd);
+    g_pickerOpen = false;
+    // Clicks made inside the dialog are not clicks outside the flyout.
+    g_mouseButtonsDown = MouseButtonsDown();
+
+    std::wstring path;
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(result) && SUCCEEDED(dialog->GetResult(&item))) {
+        PWSTR name = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &name))) {
+            path = name;
+            CoTaskMemFree(name);
+        }
+        item->Release();
+    }
+    dialog->Release();
+    if (path.empty()) {
+        return;
+    }
+    // The --version check runs on the test worker (ResolveSpeedtest), not on
+    // this UI thread; a wrong file comes back as the "not the CLI" message.
+    SavePickedExe(path);
+    StartOrShowReady(hwnd);
 }
 
 // ---------------------------------------------------------------------------
@@ -3737,6 +4516,53 @@ static bool IsConnectionMetered() {
     return metered;
 }
 
+// The rule for every automatic start: Always, or Auto on an unmetered
+// connection. Never, and Auto on a metered one, wait for the Start button.
+static bool AutoStartAllowed() {
+    int mode = g_autoStart.load(std::memory_order_relaxed);
+    return mode == 1 || (mode == 0 && !IsConnectionMetered());
+}
+
+static int AccChildId(Hot hot);
+
+// After an install or a selected file: test now only when a start is
+// allowed, otherwise show the gauge ready with the Start button focused.
+static void StartOrShowReady(HWND hwnd) {
+    if (AutoStartAllowed()) {
+        StartOrCancelTest(hwnd);
+        return;
+    }
+    StateReset();
+    StateSetCaption(g_str->ready);
+    BeginView(View::Gauge);
+    g_focus = Hot::Start;
+    // Nothing else tells a screen reader: the window already has the focus.
+    NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, AccChildId(Hot::Start));
+    SetTimer(hwnd, 1, 16, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+// Shows the history at once, canceling a running test. The canceled test is
+// not recorded; one that finished just before the click still is (TickFlyout).
+static void OpenHistory(HWND hwnd) {
+    if (TestRunning()) {
+        RequestTestCancel();
+    }
+    if (CopyState().phase == Phase::Error) {
+        // Otherwise TickFlyout would go straight back to the error card.
+        StateReset();
+    }
+    bool keyboard = g_focus == Hot::History;
+    ClearMarks();
+    BeginView(View::History, false);
+    if (keyboard) {
+        g_focus = g_history.empty() ? Hot::Start : Hot::Row;
+        NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, AccChildId(g_focus));
+    }
+    SetTimer(hwnd, 1, 16, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 static void ShowFlyoutWindow(HWND hwnd) {
     if (!hwnd) {
         return;
@@ -3759,17 +4585,20 @@ static void ShowFlyoutWindow(HWND hwnd) {
         g_focus = Hot::None;
         g_network = ReadNetwork();
 
-        int startMode = g_autoStart.load(std::memory_order_relaxed);
         if (!HasOoklaConsent()) {
             // First run: the consent card instead of a test (no initial focus,
             // see StartOrCancelTest).
             g_view = View::Consent;
             g_focus = Hot::None;
             startTest = false;
-        } else if (startMode == 0 && IsConnectionMetered()) {
-            startMode = 2;
+        } else if (!AnyCandidateExists()) {
+            // Accepted, but no speedtest.exe yet: the setup card.
+            g_view = View::Setup;
+            g_wingetAvailable = !WingetPath().empty();
+            StateNeedSetup(L"");
+            startTest = false;
         }
-        if (startTest && startMode == 2) {
+        if (startTest && !AutoStartAllowed()) {
             StateSetCaption(g_str->ready);
             g_focus = Hot::Start;
             startTest = false;
@@ -3840,6 +4669,19 @@ static void HideFlyoutWindow(HWND hwnd, bool restoreForeground = true) {
 // Actions and keyboard focus
 // ---------------------------------------------------------------------------
 
+static void ToggleMark(HWND hwnd, int index) {
+    if (index < 0 || index >= (int)g_history.size()) {
+        return;
+    }
+    g_history[(size_t)index].marked = !g_history[(size_t)index].marked;
+    g_copyUntil = 0;  // show the new count instead of "Copied"
+    if (g_focus == Hot::Row) {
+        NotifyWinEvent(EVENT_OBJECT_STATECHANGE, hwnd, OBJID_CLIENT, AccChildId(Hot::Row));
+        NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwnd, OBJID_CLIENT, AccChildId(Hot::Row));
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 // One entry point for mouse clicks, keyboard activation and MSAA.
 static void ActivateHot(HWND hwnd, Hot hot) {
     switch (hot) {
@@ -3848,6 +4690,9 @@ static void ActivateHot(HWND hwnd, Hot hot) {
                 RequestTestCancel();
             }
             HideFlyoutWindow(hwnd);
+            break;
+        case Hot::History:
+            OpenHistory(hwnd);
             break;
         case Hot::Start:
         case Hot::Retry:
@@ -3860,6 +4705,9 @@ static void ActivateHot(HWND hwnd, Hot hot) {
             if (g_focusRow >= 0 && g_focusRow < (int)g_history.size()) {
                 OpenResultPage(g_history[(size_t)g_focusRow].url);
             }
+            break;
+        case Hot::Mark:
+            ToggleMark(hwnd, g_focusRow);
             break;
         case Hot::Accept:
             if (SaveOoklaConsent()) {
@@ -3875,62 +4723,46 @@ static void ActivateHot(HWND hwnd, Hot hot) {
         case Hot::LinkPrivacy:
             OpenResultPage(kOoklaUrls[LinkIndex(hot)]);
             break;
+        case Hot::Install:
+            StartInstall(hwnd);
+            break;
+        case Hot::Pick:
+            PickSpeedtest(hwnd);
+            break;
+        case Hot::Manual:
+            OpenResultPage(kCliDownloadUrl);
+            break;
         default:
             break;
     }
 }
 
+static std::vector<Hot> FocusOrder();
+
+// MSAA child ids are positions in the current focus order (1..n): clients
+// without IEnumVARIANT enumerate children exactly that way.
 static int AccChildId(Hot hot) {
-    switch (hot) {
-        case Hot::Close:
-            return 1;
-        case Hot::Start:
-        case Hot::Retry:
-            return 2;
-        case Hot::Copy:
-            return 3;
-        case Hot::Row:
-            return 4;
-        case Hot::Accept:
-            return 5;
-        case Hot::LinkLicense:
-            return 6;
-        case Hot::LinkTerms:
-            return 7;
-        case Hot::LinkPrivacy:
-            return 8;
-        default:
-            return 0;
+    std::vector<Hot> order = FocusOrder();
+    for (size_t i = 0; i < order.size(); i++) {
+        if (order[i] == hot) {
+            return (int)i + 1;
+        }
     }
+    return 0;
 }
 
 static Hot HotFromAccChild(int id) {
-    switch (id) {
-        case 1:
-            return Hot::Close;
-        case 2:
-            return g_view == View::Error ? Hot::Retry : Hot::Start;
-        case 3:
-            return Hot::Copy;
-        case 4:
-            return Hot::Row;
-        case 5:
-            return Hot::Accept;
-        case 6:
-            return Hot::LinkLicense;
-        case 7:
-            return Hot::LinkTerms;
-        case 8:
-            return Hot::LinkPrivacy;
-        default:
-            return Hot::None;
-    }
+    std::vector<Hot> order = FocusOrder();
+    return id >= 1 && id <= (int)order.size() ? order[(size_t)id - 1] : Hot::None;
 }
 
 // The history list is one Tab stop; arrows move between its rows.
 static std::vector<Hot> FocusOrder() {
     std::vector<Hot> order;
     order.push_back(Hot::Close);
+    if (HistoryButtonVisible()) {
+        order.push_back(Hot::History);
+    }
     if (g_view == View::Error) {
         order.push_back(Hot::Retry);
         return order;
@@ -3940,9 +4772,19 @@ static std::vector<Hot> FocusOrder() {
         order.push_back(Hot::Accept);
         return order;
     }
+    if (g_view == View::Setup) {
+        if (!StateRunning(CopyState())) {
+            if (g_wingetAvailable) {
+                order.push_back(Hot::Install);
+            }
+            order.push_back(Hot::Pick);
+            order.push_back(Hot::Manual);
+        }
+        return order;
+    }
     if (g_view == View::History) {
-        order.push_back(Hot::Copy);
         if (!g_history.empty()) {
+            order.push_back(Hot::Copy);
             order.push_back(Hot::Row);
         }
     }
@@ -3960,7 +4802,7 @@ static std::wstring RowAccName(int index) {
     GetLocalTime(&localNow);
     return EntryDay(e.time, LocalTicks(localNow)) + g_str->accDownload + FormatNumber(e.download) +
            g_str->accUpload + FormatNumber(e.upload) + g_str->accPing + FormatNumber(e.ping) +
-           L" ms, " + e.server;
+           L" ms, " + e.server + (e.marked ? g_str->accMarked : L"");
 }
 
 static void MoveFocus(int delta) {
@@ -3986,19 +4828,30 @@ static void MoveFocus(int delta) {
 }
 
 static bool IsAvailableHot(Hot hot) {
+    // The modal file dialog still dispatches posted messages (MSAA actions).
+    if (g_pickerOpen) {
+        return false;
+    }
     switch (hot) {
         case Hot::Close:
             return true;
+        case Hot::History:
+            return HistoryButtonVisible();
         case Hot::Start:
-            return g_view != View::Error && g_view != View::Consent;
+            return g_view != View::Error && g_view != View::Consent && g_view != View::Setup;
+        case Hot::Install:
+            return g_view == View::Setup && g_wingetAvailable && !StateRunning(CopyState());
+        case Hot::Pick:
+        case Hot::Manual:
+            return g_view == View::Setup && !StateRunning(CopyState());
         case Hot::Accept:
         case Hot::LinkLicense:
         case Hot::LinkTerms:
         case Hot::LinkPrivacy:
             return g_view == View::Consent;
         case Hot::Copy:
-            return g_view == View::History;
         case Hot::Row:
+        case Hot::Mark:
             return g_view == View::History && !g_history.empty();
         case Hot::Retry:
             return g_view == View::Error;
@@ -4012,17 +4865,27 @@ static D2D1_RECT_F HotRect(Hot hot) {
         case Hot::Start:
             return StartButtonRect(CopyState());
         case Hot::Copy:
-            return kCopyRect;
+            return CopyRect();
         case Hot::Row:
             return RowRect(g_focusRow);
+        case Hot::Mark:
+            return MarkRect(g_focusRow);
         case Hot::Accept:
             return kAcceptRect;
         case Hot::LinkLicense:
         case Hot::LinkTerms:
         case Hot::LinkPrivacy:
             return kLinkRects[LinkIndex(hot)];
+        case Hot::Install:
+            return kInstallRect;
+        case Hot::Pick:
+            return kPickRect;
+        case Hot::Manual:
+            return kManualRect;
         case Hot::Close:
             return kCloseRect;
+        case Hot::History:
+            return kHistoryRect;
         case Hot::Retry:
             return kRetryRect;
         default:
@@ -4121,9 +4984,12 @@ public:
                 case Hot::Close:
                     value = g_str->closeName;
                     break;
-                case Hot::Copy:
-                    value = g_str->copy;
+                case Hot::History:
+                    value = g_str->historyTitle;
                     break;
+                case Hot::Copy:
+                    *name = SysAllocString(CopyLabel().c_str());
+                    return *name ? S_OK : E_OUTOFMEMORY;
                 case Hot::Row: {
                     std::wstring rowName = RowAccName(g_focusRow);
                     *name = SysAllocString(rowName.c_str());
@@ -4143,6 +5009,15 @@ public:
                     break;
                 case Hot::LinkPrivacy:
                     value = g_str->consentPrivacy;
+                    break;
+                case Hot::Install:
+                    value = g_str->setupInstall;
+                    break;
+                case Hot::Pick:
+                    value = g_str->setupPick;
+                    break;
+                case Hot::Manual:
+                    value = g_str->setupManual;
                     break;
                 case Hot::Start: {
                     TestState state = CopyState();
@@ -4216,6 +5091,10 @@ public:
             state->lVal = STATE_SYSTEM_FOCUSABLE;
             if (hot == g_focus && GetFocus() == hwnd_) {
                 state->lVal |= STATE_SYSTEM_FOCUSED;
+            }
+            if (hot == Hot::Row && g_focusRow < (int)g_history.size() &&
+                g_history[(size_t)g_focusRow].marked) {
+                state->lVal |= STATE_SYSTEM_CHECKED;
             }
         } else {
             state->lVal = 0;
@@ -4375,6 +5254,9 @@ public:
             return HRESULT_FROM_WIN32(GetLastError());
         }
         Hot hot = HitTest((float)point.x / g_scale, (float)point.y / g_scale);
+        if (hot == Hot::Mark) {
+            hot = Hot::Row;  // the checkbox is part of its row
+        }
         child->vt = VT_I4;
         child->lVal = hot == Hot::None ? CHILDID_SELF : AccChildId(hot);
         return S_OK;
@@ -4384,7 +5266,7 @@ public:
         if (!IsValidChild(child) || IsSelf(child)) {
             return E_INVALIDARG;
         }
-        return PostMessageW(hwnd_, WM_APP + 3, AccChildId(ChildHot(child)), 0)
+        return PostMessageW(hwnd_, WM_APP + 3, (WPARAM)ChildHot(child), 0)
                    ? S_OK
                    : HRESULT_FROM_WIN32(GetLastError());
     }
@@ -4421,7 +5303,7 @@ static void TickFlyout(HWND hwnd) {
     UINT mouseButtonsDown = MouseButtonsDown();
     UINT newlyPressedButtons = mouseButtonsDown & ~g_mouseButtonsDown;
     g_mouseButtonsDown = mouseButtonsDown;
-    if (g_uiVisible && newlyPressedButtons && !StateRunning(state)) {
+    if (g_uiVisible && newlyPressedButtons && !StateRunning(state) && !g_pickerOpen) {
         POINT cursor = {};
         RECT flyout = {};
         if (GetCursorPos(&cursor) && GetWindowRect(hwnd, &flyout) &&
@@ -4457,8 +5339,11 @@ static void TickFlyout(HWND hwnd) {
     } else if (state.phase == Phase::Error && g_view != View::Error) {
         BeginView(View::Error);
         g_hot = Hot::None;
-    } else if (state.phase == Phase::Canceled && g_view == View::History) {
-        BeginView(View::Gauge);
+    } else if (state.phase == Phase::NeedSetup && g_view != View::Setup) {
+        // The worker found no usable speedtest.exe (e.g. it was deleted).
+        g_wingetAvailable = !WingetPath().empty();
+        BeginView(View::Setup);
+        g_hot = Hot::None;
     }
 
     float previousHeight = g_layoutHeight;
@@ -4648,7 +5533,7 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
                 ReleaseCapture();
             }
             if (hot != Hot::None && hot == pressed && row == pressedRow) {
-                if (hot == Hot::Row) {
+                if (hot == Hot::Row || hot == Hot::Mark) {
                     g_focusRow = row;
                 }
                 ActivateHot(hwnd, hot);
@@ -4704,9 +5589,19 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
                     return 0;
                 }
             }
+            if (wParam == VK_SPACE && g_focus == Hot::Row) {
+                if (!(lParam & (1 << 30))) {  // not on auto-repeat
+                    ToggleMark(hwnd, g_focusRow);
+                }
+                return 0;
+            }
             if ((wParam == VK_RETURN || wParam == VK_SPACE) &&
                 g_focus != Hot::None) {
-                ActivateHot(hwnd, g_focus);
+                // Not on auto-repeat: the history button moves the focus, so a
+                // held key would also activate the control it lands on.
+                if (!(lParam & (1 << 30))) {
+                    ActivateHot(hwnd, g_focus);
+                }
                 return 0;
             }
             if (wParam == VK_ESCAPE) {
@@ -4720,7 +5615,7 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
             break;
 
         case WM_ACTIVATE:
-            if (LOWORD(wParam) == WA_INACTIVE && g_uiVisible &&
+            if (LOWORD(wParam) == WA_INACTIVE && g_uiVisible && !g_pickerOpen &&
                 !TestRunning()) {
                 HideFlyoutWindow(hwnd, false);
             }
@@ -4777,15 +5672,26 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
                 return 0;
             }
             if (message == g_showMessage) {
-                ShowFlyoutWindow(hwnd);
+                if (!g_pickerOpen) {
+                    ShowFlyoutWindow(hwnd);
+                }
                 return 0;
             }
             if (message == WM_APP + 1 || message == WM_APP + 5) {
                 TickFlyout(hwnd);
                 return 0;
             }
+            if (message == WM_APP + 6) {
+                // winget installed the CLI: the first test, if a start is allowed.
+                if (g_uiVisible && g_view == View::Setup) {
+                    StartOrShowReady(hwnd);
+                }
+                return 0;
+            }
             if (message == WM_APP + 3) {
-                Hot hot = HotFromAccChild((int)wParam);
+                // wParam is the control itself, not its child id: the ids
+                // follow the view, which may change before this message.
+                Hot hot = wParam <= (WPARAM)Hot::Manual ? (Hot)wParam : Hot::None;
                 if (IsAvailableHot(hot)) {
                     ActivateHot(hwnd, hot);
                 }
@@ -4843,6 +5749,7 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     }
     g_flyoutHwnd = hwnd;
     LoadHistory();
+    LoadPickedExe();
 
     int corner = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner,
@@ -4983,6 +5890,10 @@ static HANDLE CreateKillOnCloseJob() {
 }
 
 BOOL Wh_ModInit(void) {
+    g_cLocale = _create_locale(LC_NUMERIC, "C");
+    if (!g_cLocale) {
+        Wh_Log(L"C locale unavailable; numbers follow the current locale");
+    }
     SelectLanguage();
     g_userSid = CurrentUserSid();
     if (g_userSid.empty()) {
@@ -5083,6 +5994,11 @@ void Wh_ModUninit(void) {
     if (g_job) {
         CloseHandle(g_job);
         g_job = nullptr;
+    }
+    // Last: no thread that formats or parses numbers is left.
+    if (g_cLocale) {
+        _free_locale(g_cLocale);
+        g_cLocale = nullptr;
     }
 }
 

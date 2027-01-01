@@ -2,7 +2,7 @@
 // @id              rdp-icon-refresh
 // @name            Sharp Taskbar Icons After Remote Desktop or Resolution Change
 // @description     Re-renders tray and taskbar button icons after a Remote Desktop session with a different scale, or after a program changes the screen resolution and restores it, so they don't stay blurry
-// @version         1.1
+// @version         1.1.1
 // @author          Solo_mag
 // @github          https://github.com/Solomag
 // @include         explorer.exe
@@ -68,6 +68,10 @@ Made for the Windows 10 taskbar (tested on Windows 10 22H2), and for Windows 11 
 whose taskbar still behaves like it; not tested on the newer Windows 11 taskbar. The
 newer Windows 11 (XAML) notification area has no tray toolbars, so there only icons
 registered while the mod was running are refreshed.
+
+## See also
+
+[Tray Ghost Icon Cleaner](https://windhawk.net/mods/tray-ghost-cleaner): removes tray icons left behind by programs that crashed or were killed.
 */
 // ==/WindhawkModReadme==
 

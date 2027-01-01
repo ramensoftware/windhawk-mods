@@ -2,7 +2,7 @@
 // @id              adaptive-microphone-icon-visibility
 // @name            Adaptive Microphone Icon Visibility
 // @description     Hides the system tray microphone icon if only whitelisted applications have an active capture stream.
-// @version         2.0
+// @version         2.0.1
 // @author          Ikkecode
 // @github          https://github.com/ikkecode
 // @twitter         https://twitter.com/ikkenand
@@ -61,6 +61,7 @@ https://windhawk.net/mods/taskbar-tray-system-icon-tweaks
 
 #undef GetCurrentTime
 
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -86,8 +87,12 @@ using FrameworkElementLoadedEventRevoker = winrt::impl::event_revoker<
     std::list<FrameworkElementLoadedEventRevoker>> g_autoRevokerList{
     std::in_place};
 
-winrt::weak_ref<Controls::TextBlock> g_mainStackInnerTextBlock;
-int64_t g_mainStackTextChangedToken;
+struct MainStackTextBlockState {
+    winrt::weak_ref<Controls::TextBlock> textBlock;
+    int64_t textChangedToken{0};
+};
+
+std::vector<MainStackTextBlockState> g_mainStackTextBlockStates;
 
 HWND FindCurrentProcessTaskbarWnd() {
     HWND hTaskbarWnd = nullptr;
@@ -171,6 +176,12 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
     });
 }
 
+FrameworkElement FindChildPanel(FrameworkElement element) {
+    return EnumChildElements(element, [](FrameworkElement child) {
+        return !!child.try_as<Controls::Panel>();
+    });
+}
+
 // https://stackoverflow.com/a/3382894
 std::wstring StringToHex(std::wstring_view input) {
     static const WCHAR kHexDigits[] = L"0123456789ABCDEF";
@@ -218,6 +229,127 @@ SystemTrayIconIdent IdentifySystemTrayIconFromText(std::wstring_view text) {
     }
 
     return SystemTrayIconIdent::kUnknown;
+}
+
+// A wrap grid places each item in the cell of its index, so a hidden item keeps
+// its cell. Move the visible items with margins to the cells they'd have
+// without the hidden ones, in as many columns as the taskbar uses for that many
+// items, and trim the rows that are left empty. Returns the number of visible
+// items, or nullopt if the items are unknown.
+std::optional<int> UpdateWrapGridHiddenItems(
+    Controls::WrapGrid wrapGrid,
+    std::function<bool(FrameworkElement)> isContainerHidden) {
+    auto itemsControl = Controls::ItemsControl::GetItemsOwner(wrapGrid);
+    if (!itemsControl) {
+        Wh_Log(L"Failed to get items owner");
+        return std::nullopt;
+    }
+
+    int itemCount = itemsControl.Items().Size();
+    auto getContainer = [&itemsControl](int index) {
+        return itemsControl.ContainerFromIndex(index)
+            .try_as<FrameworkElement>();
+    };
+
+    int visibleCount = 0;
+    for (int i = 0; i < itemCount; i++) {
+        auto container = getContainer(i);
+        if (!container || !isContainerHidden(container)) {
+            visibleCount++;
+        }
+    }
+
+    // The default layout is right even if the grid isn't configured for the
+    // current items yet, e.g. right after an item is removed.
+    if (visibleCount == itemCount) {
+        for (int i = 0; i < itemCount; i++) {
+            if (auto container = getContainer(i)) {
+                container.ClearValue(FrameworkElement::MarginProperty());
+            }
+        }
+        wrapGrid.ClearValue(FrameworkElement::MaxHeightProperty());
+        return visibleCount;
+    }
+
+    int columns = wrapGrid.MaximumRowsOrColumns();
+    double itemWidth = wrapGrid.ItemWidth();
+    double itemHeight = wrapGrid.ItemHeight();
+    if (wrapGrid.Orientation() != Controls::Orientation::Horizontal ||
+        columns < 1 || !(itemWidth > 0) || !(itemHeight > 0)) {
+        Wh_Log(L"Unsupported WrapGrid");
+        return visibleCount;
+    }
+
+    // The taskbar uses a column for each item, up to a maximum.
+    int visibleColumns = std::min(visibleCount, columns);
+    double visibleItemWidth = visibleColumns == columns
+                                  ? itemWidth
+                                  : itemWidth * columns / visibleColumns;
+
+    int visibleIndex = 0;
+    for (int i = 0; i < itemCount; i++) {
+        auto container = getContainer(i);
+        if (!container) {
+            visibleIndex++;
+            continue;
+        }
+
+        if (isContainerHidden(container)) {
+            container.ClearValue(FrameworkElement::MarginProperty());
+            continue;
+        }
+
+        int column = i % columns;
+        int row = i / columns;
+        int visibleColumn = visibleIndex % visibleColumns;
+        int visibleRow = visibleIndex / visibleColumns;
+
+        double x = column * itemWidth;
+        double y = row * itemHeight;
+        double visibleX = visibleColumn * visibleItemWidth;
+        double visibleY = visibleRow * itemHeight;
+        visibleIndex++;
+
+        if (visibleX == x && visibleY == y && visibleItemWidth == itemWidth) {
+            container.ClearValue(FrameworkElement::MarginProperty());
+        } else {
+            container.Margin(Thickness{
+                visibleX - x,
+                visibleY - y,
+                x + itemWidth - visibleX - visibleItemWidth,
+                y - visibleY,
+            });
+        }
+    }
+
+    int rows = (itemCount + columns - 1) / columns;
+    int visibleRows = visibleColumns
+                          ? (visibleCount + visibleColumns - 1) / visibleColumns
+                          : 0;
+    if (visibleRows < rows) {
+        wrapGrid.MaxHeight(visibleRows * itemHeight);
+    } else {
+        wrapGrid.ClearValue(FrameworkElement::MaxHeightProperty());
+    }
+
+    return visibleCount;
+}
+
+void UpdateMainStackWrapGridOfIcon(FrameworkElement notifyIconViewElement) {
+    auto contentPresenter =
+        Media::VisualTreeHelper::GetParent(notifyIconViewElement);
+    auto wrapGrid = contentPresenter
+                        ? Media::VisualTreeHelper::GetParent(contentPresenter)
+                              .try_as<Controls::WrapGrid>()
+                        : nullptr;
+    if (!wrapGrid) {
+        return;
+    }
+
+    UpdateWrapGridHiddenItems(wrapGrid, [](FrameworkElement container) {
+        auto iconView = FindChildByName(container, L"SystemTrayIcon");
+        return iconView && iconView.Visibility() == Visibility::Collapsed;
+    });
 }
 
 void ApplyMainStackIconViewStyle(FrameworkElement notifyIconViewElement) {
@@ -276,55 +408,67 @@ void ApplyMainStackIconViewStyle(FrameworkElement notifyIconViewElement) {
 
     notifyIconViewElement.Visibility(hide ? Visibility::Collapsed
                                           : Visibility::Visible);
+    UpdateMainStackWrapGridOfIcon(notifyIconViewElement);
 
-    if (!g_unloading && !g_mainStackInnerTextBlock.get()) {
-        auto notifyIconViewElementWeakRef =
-            winrt::make_weak(notifyIconViewElement);
-        g_mainStackInnerTextBlock = innerTextBlock;
-        g_mainStackTextChangedToken =
-            innerTextBlock.RegisterPropertyChangedCallback(
-                Controls::TextBlock::TextProperty(),
-                [notifyIconViewElementWeakRef, shouldHide](
-                    DependencyObject sender, DependencyProperty property) {
-                    auto innerTextBlock = sender.try_as<Controls::TextBlock>();
-                    if (!innerTextBlock) {
-                        return;
-                    }
-
-                    auto notifyIconViewElement =
-                        notifyIconViewElementWeakRef.get();
-                    if (!notifyIconViewElement) {
-                        return;
-                    }
-
-                    bool hide = shouldHide(innerTextBlock);
-
-                    Wh_Log(L"Main stack icon, hide=%d", hide);
-
-                    notifyIconViewElement.Visibility(
-                        hide ? Visibility::Collapsed : Visibility::Visible);
-                });
+    if (g_unloading) {
+        return;
     }
+
+    std::erase_if(
+        g_mainStackTextBlockStates,
+        [](const MainStackTextBlockState& s) { return !s.textBlock.get(); });
+
+    for (const auto& state : g_mainStackTextBlockStates) {
+        if (state.textBlock.get() == innerTextBlock) {
+            return;
+        }
+    }
+
+    auto notifyIconViewElementWeakRef = winrt::make_weak(notifyIconViewElement);
+    g_mainStackTextBlockStates.push_back({
+        .textBlock = innerTextBlock,
+        .textChangedToken = innerTextBlock.RegisterPropertyChangedCallback(
+            Controls::TextBlock::TextProperty(),
+            [notifyIconViewElementWeakRef, shouldHide](
+                DependencyObject sender, DependencyProperty property) {
+                auto innerTextBlock = sender.try_as<Controls::TextBlock>();
+                if (!innerTextBlock) {
+                    return;
+                }
+
+                auto notifyIconViewElement = notifyIconViewElementWeakRef.get();
+                if (!notifyIconViewElement) {
+                    return;
+                }
+
+                bool hide = shouldHide(innerTextBlock);
+
+                Wh_Log(L"Main stack icon, hide=%d", hide);
+
+                notifyIconViewElement.Visibility(hide ? Visibility::Collapsed
+                                                      : Visibility::Visible);
+                UpdateMainStackWrapGridOfIcon(notifyIconViewElement);
+            }),
+    });
 }
 
 bool ApplyMainStackStyle(FrameworkElement container) {
-    FrameworkElement stackPanel = nullptr;
+    FrameworkElement panel = nullptr;
 
     FrameworkElement child = container;
     if ((child = FindChildByName(child, L"Content")) &&
         (child = FindChildByName(child, L"IconStack")) &&
         (child = FindChildByClassName(
              child, L"Windows.UI.Xaml.Controls.ItemsPresenter")) &&
-        (child = FindChildByClassName(
-             child, L"Windows.UI.Xaml.Controls.StackPanel"))) {
-        stackPanel = child;
+        (child = FindChildPanel(child))) {
+        panel = child;
     }
 
-    if (!stackPanel) {
+    if (!panel) {
         return false;
     }
 
-    EnumChildElements(stackPanel, [](FrameworkElement child) {
+    EnumChildElements(panel, [](FrameworkElement child) {
         auto childClassName = winrt::get_class_name(child);
         if (childClassName != L"Windows.UI.Xaml.Controls.ContentPresenter") {
             Wh_Log(L"Unsupported class name %s of child",
@@ -346,12 +490,48 @@ bool ApplyMainStackStyle(FrameworkElement container) {
     return true;
 }
 
+// On newer builds, the XAML root content is the taskbar frame, and the tray
+// frame is an item of its repeater.
+FrameworkElement FindSystemTrayFrame(FrameworkElement xamlRootContent) {
+    if (winrt::get_class_name(xamlRootContent) != L"Taskbar.TaskbarFrame") {
+        return FindChildByClassName(xamlRootContent,
+                                    L"SystemTray.SystemTrayFrame");
+    }
+
+    FrameworkElement child = xamlRootContent;
+    if (!(child = FindChildByName(child, L"RootGrid")) ||
+        !(child = FindChildByName(child, L"TaskbarFrameRepeater"))) {
+        return nullptr;
+    }
+
+    FrameworkElement systemTrayFrame = nullptr;
+    EnumChildElements(child, [&systemTrayFrame](FrameworkElement item) {
+        if (winrt::get_class_name(item) != L"Taskbar.TaskbarExtensionElement") {
+            return false;
+        }
+
+        auto extensionElement = item.try_as<Controls::ContentControl>();
+        auto content =
+            extensionElement
+                ? extensionElement.Content().try_as<FrameworkElement>()
+                : nullptr;
+        if (!content ||
+            winrt::get_class_name(content) != L"SystemTray.SystemTrayFrame") {
+            return false;
+        }
+
+        systemTrayFrame = content;
+        return true;
+    });
+
+    return systemTrayFrame;
+}
+
 bool ApplyStyle(XamlRoot xamlRoot) {
     FrameworkElement systemTrayFrameGrid = nullptr;
 
     FrameworkElement child = xamlRoot.Content().try_as<FrameworkElement>();
-    if (child &&
-        (child = FindChildByClassName(child, L"SystemTray.SystemTrayFrame")) &&
+    if (child && (child = FindSystemTrayFrame(child)) &&
         (child = FindChildByName(child, L"SystemTrayFrameGrid"))) {
         systemTrayFrameGrid = child;
     }
@@ -423,37 +603,61 @@ void* WINAPI IconView_IconView_Hook(void* pThis) {
     return ret;
 }
 
+// Sets the columns and item width of a wrap grid for all of its icons,
+// including the hidden ones, e.g. when icons are added or removed. The hidden
+// icons are excluded from the layout again afterwards.
+using SystemTrayFrame_ConfigureWrapGridColumns_t =
+    void(WINAPI*)(void* element, unsigned int itemCount, double width);
+SystemTrayFrame_ConfigureWrapGridColumns_t
+    SystemTrayFrame_ConfigureWrapGridColumns_Original;
+void WINAPI
+SystemTrayFrame_ConfigureWrapGridColumns_Hook(void* element,
+                                              unsigned int itemCount,
+                                              double width) {
+    SystemTrayFrame_ConfigureWrapGridColumns_Original(element, itemCount,
+                                                      width);
+
+    if (g_unloading) {
+        return;
+    }
+
+    try {
+        DependencyObject dependencyObject = nullptr;
+        winrt::copy_from_abi(dependencyObject, *(void**)element);
+        auto frameworkElement = dependencyObject.try_as<FrameworkElement>();
+        if (!frameworkElement) {
+            return;
+        }
+
+        auto name = frameworkElement.Name();
+        Wh_Log(L"> %s %u", name.c_str(), itemCount);
+
+        if (name == L"MainStack") {
+            ApplyMainStackStyle(frameworkElement);
+        }
+    } catch (...) {
+        HRESULT hr = winrt::to_hresult();
+        Wh_Log(L"Error %08X", hr);
+    }
+}
+
 void* CTaskBand_ITaskListWndSite_vftable;
+
+void* CSecondaryTaskBand_ITaskListWndSite_vftable;
 
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
 CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
 
 void* TaskbarHost_FrameHeight_Original;
 
+using CSecondaryTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis,
+                                                           void** result);
+CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
+
 using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
 
-XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
-    HWND hTaskSwWnd = (HWND)GetProp(hTaskbarWnd, L"TaskbandHWND");
-    if (!hTaskSwWnd) {
-        return nullptr;
-    }
-
-    void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
-    void* taskBandForTaskListWndSite = taskBand;
-    for (int i = 0; *(void**)taskBandForTaskListWndSite !=
-                    CTaskBand_ITaskListWndSite_vftable;
-         i++) {
-        if (i == 20) {
-            return nullptr;
-        }
-
-        taskBandForTaskListWndSite = (void**)taskBandForTaskListWndSite + 1;
-    }
-
-    void* taskbarHostSharedPtr[2]{};
-    CTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite,
-                                      taskbarHostSharedPtr);
+XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
     if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
         return nullptr;
     }
@@ -503,6 +707,57 @@ XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
     std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
 
     return result;
+}
+
+XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
+    HWND hTaskSwWnd = (HWND)GetProp(hTaskbarWnd, L"TaskbandHWND");
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *(void**)taskBandForTaskListWndSite !=
+                    CTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+
+        taskBandForTaskListWndSite = (void**)taskBandForTaskListWndSite + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite,
+                                      taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+XamlRoot GetSecondaryTaskbarXamlRoot(HWND hSecondaryTaskbarWnd) {
+    HWND hTaskSwWnd =
+        (HWND)FindWindowEx(hSecondaryTaskbarWnd, nullptr, L"WorkerW", nullptr);
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *(void**)taskBandForTaskListWndSite !=
+                    CSecondaryTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+
+        taskBandForTaskListWndSite = (void**)taskBandForTaskListWndSite + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CSecondaryTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite,
+                                               taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
 }
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
@@ -558,10 +813,6 @@ bool RunFromWindowThread(HWND hWnd,
 }
 
 void ApplySettings() {
-    struct ApplySettingsParam {
-        HWND hTaskbarWnd;
-    };
-
     Wh_Log(L"Applying settings");
 
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
@@ -570,40 +821,56 @@ void ApplySettings() {
         return;
     }
 
-    ApplySettingsParam param{
-        .hTaskbarWnd = hTaskbarWnd,
-    };
-
     RunFromWindowThread(
         hTaskbarWnd,
         [](void* pParam) {
-            ApplySettingsParam& param = *(ApplySettingsParam*)pParam;
-
             if (g_autoRevokerList) {
                 g_autoRevokerList->clear();
             }
 
-            if (auto mainStackInnerTextBlock =
-                    g_mainStackInnerTextBlock.get()) {
-                mainStackInnerTextBlock.UnregisterPropertyChangedCallback(
-                    Controls::TextBlock::TextProperty(),
-                    g_mainStackTextChangedToken);
-                g_mainStackInnerTextBlock = nullptr;
-                g_mainStackTextChangedToken = 0;
+            for (const auto& state : g_mainStackTextBlockStates) {
+                if (auto textBlock = state.textBlock.get()) {
+                    textBlock.UnregisterPropertyChangedCallback(
+                        Controls::TextBlock::TextProperty(),
+                        state.textChangedToken);
+                }
             }
+            g_mainStackTextBlockStates.clear();
 
-            auto xamlRoot = GetTaskbarXamlRoot(param.hTaskbarWnd);
-            if (!xamlRoot) {
-                Wh_Log(L"Getting XamlRoot failed");
-            } else if (!ApplyStyle(xamlRoot)) {
-                Wh_Log(L"ApplyStyle failed");
-            }
+            // Secondary taskbars are created on the primary taskbar's thread.
+            EnumThreadWindows(
+                GetCurrentThreadId(),
+                [](HWND hWnd, LPARAM lParam) -> BOOL {
+                    WCHAR className[32];
+                    if (!GetClassName(hWnd, className, ARRAYSIZE(className))) {
+                        return TRUE;
+                    }
+
+                    XamlRoot xamlRoot = nullptr;
+                    if (_wcsicmp(className, L"Shell_TrayWnd") == 0) {
+                        xamlRoot = GetTaskbarXamlRoot(hWnd);
+                    } else if (_wcsicmp(className, L"Shell_SecondaryTrayWnd") ==
+                               0) {
+                        xamlRoot = GetSecondaryTaskbarXamlRoot(hWnd);
+                    } else {
+                        return TRUE;
+                    }
+
+                    if (!xamlRoot) {
+                        Wh_Log(L"Getting XamlRoot failed");
+                    } else if (!ApplyStyle(xamlRoot)) {
+                        Wh_Log(L"ApplyStyle failed");
+                    }
+
+                    return TRUE;
+                },
+                0);
 
             if (g_unloading) {
                 g_autoRevokerList.reset();
             }
         },
-        &param);
+        nullptr);
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
@@ -613,6 +880,12 @@ bool HookSystemTraySymbols(HMODULE module) {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
             &IconView_IconView_Original,
             IconView_IconView_Hook,
+        },
+        {
+            {LR"(private: static void __cdecl winrt::SystemTray::implementation::SystemTrayFrame::ConfigureWrapGridColumns(struct winrt::Windows::UI::Xaml::DependencyObject const &,unsigned int,double))"},
+            &SystemTrayFrame_ConfigureWrapGridColumns_Original,
+            SystemTrayFrame_ConfigureWrapGridColumns_Hook,
+            true,  // Only used with the native vertical taskbar.
         },
     };
 
@@ -714,12 +987,20 @@ bool HookTaskbarDllSymbols() {
             &CTaskBand_ITaskListWndSite_vftable,
         },
         {
+            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CSecondaryTaskBand_ITaskListWndSite_vftable,
+        },
+        {
             {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
             &CTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
             &TaskbarHost_FrameHeight_Original,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+            &CSecondaryTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
@@ -764,6 +1045,10 @@ std::wstring StripExeSuffix(std::wstring name) {
 }
 
 bool IsAppWhitelisted(const std::wstring& exeName) {
+    if (exeName == L"<unknown>") {
+        return false;
+    }
+
     std::wstring name = StripExeSuffix(exeName);
 
     std::lock_guard<std::mutex> lock(g_whitelistMutex);
@@ -936,17 +1221,17 @@ class CaptureSessionWatcher {
 
    private:
     // A session that can't be attributed to a single process is reported as
-    // "unknown", which is never whitelisted.
+    // "<unknown>", which is never whitelisted.
     static std::wstring GetSessionAppName(
         const winrt::com_ptr<IAudioSessionControl2>& control2) {
         if (!control2) {
-            return L"unknown";
+            return L"<unknown>";
         }
 
         DWORD pid = 0;
         HRESULT hr = control2->GetProcessId(&pid);
         if (FAILED(hr) || hr == AUDCLNT_S_NO_SINGLE_PROCESS || pid == 0) {
-            return L"unknown";
+            return L"<unknown>";
         }
 
         std::wstring name = GetProcessExeName(pid);

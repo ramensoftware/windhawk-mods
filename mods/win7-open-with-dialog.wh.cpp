@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              win7-open-with-dialog
-// @name            Windows Vista/7 "Open with" Dialog Restorer
-// @description     This mod restores the classic Windows Vista/7 "Open with" dialog on Windows 10 and 11
-// @version         1.1.0
+// @name            Windows Vista/7/8.1/10 "Open with" Dialog Restorer
+// @description     This mod restores the classic Windows Vista/7/8.1/10 "Open with" dialog on Windows 10 and 11
+// @version         1.3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @license         MIT
@@ -10,23 +10,35 @@
 // @include         OpenWith.exe
 // @include         rundll32.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -lshell32 -lshlwapi -lversion -ladvapi32 -lcomctl32 -luxtheme -ldwmapi -luser32 -lgdi32 -luuid -lwinpthread
+// @compilerOptions -lole32 -lshell32 -lshlwapi -lversion -ladvapi32 -lcomctl32 -luxtheme -ldwmapi -luser32 -lgdi32 -lgdiplus -luuid -lwinpthread
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Windows 7 "Open With" Dialog Recreation
+# Windows Vista/7/8.1/10 "Open with" Dialog Restorer
 
 ## About
 
-This mod restores the classic Windows Vista/7 **Open with** dialog on Windows 10 and
-11, replacing the modern picker with an accurate recreation of the original while
-keeping file and application paths completely untouched.
+This mod restores the classic Windows Vista/7/8.1/10 **Open with** dialog on Windows 10
+and 11, replacing the modern picker with an accurate recreation of the original while
+keeping file and application paths completely untouched. Pick the look you want in the
+**Dialog style** setting: the Windows Vista/7 dialog, the Windows 8.1 flyout or the
+Windows 10 flyout.
 
 The mod has been tested primarily on **Windows 10 21H2**, **Windows 11 24H2** and **Windows 11 25H2**. It is designed to work reliably and safely on both current and future Windows versions where possible.
 
-## Screenshot
+## Screenshots
+
+Windows Vista/7 style:
 
 ![openwith](https://raw.githubusercontent.com/babamohammed2022/gta-1987-remastered-mod/main/openwith.PNG)
+
+Windows 8.1 style:
+
+![Windows 8.1 open with skin](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/8.1skinopen.png)
+
+Windows 10 style:
+
+![Windows 10 open with skin](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/10skinopen.png)
 
 ## Features
 
@@ -44,6 +56,8 @@ The mod has been tested primarily on **Windows 10 21H2**, **Windows 11 24H2** an
   guide to the Default Apps settings.
 - **Direct program launch**: The mod opens the selected program immediately, avoiding
   unnecessary extra steps.
+- **Three dialog styles**: Besides the classic Windows Vista/7 dialog, the mod can show
+  a Windows 8.x style flyout or a Windows 10 style dialog (see *Dialog styles*).
 
 - **Extensionless file support**: Works with files that have no extension, offering
   a selection of registered applications.
@@ -55,6 +69,44 @@ The mod has been tested primarily on **Windows 10 21H2**, **Windows 11 24H2** an
 - **Optional description box**: The description field can be hidden via settings
   (enabled by default), making the dialog more compact.
 - **DPI-aware**: The mod tries to support multiple DPIs where possible.
+
+## Dialog styles
+
+Pick the look in the **Dialog style** setting. The behavior (which programs are listed,
+"Always use", Browse, Properties → Change) is the same in all of them.
+
+- **Windows Vista/7** (default): the classic dialog with the program list.
+- **Windows 8.x**: the "Open with" flyout with a black frame and colored app tiles, a "Use this
+  app for all files" checkbox and a *More options* link. Clicking an app opens the file
+  right away (can be turned off), the default app is labeled "Keep using ...", the flyout
+  fades and slides in when it opens. Tile colors can follow
+  each app (Windows 8.x colors), the system accent color or a custom color. Always light,
+  like Windows 8.x.
+- **Windows 10**: the "How do you want to open this file?" flyout with the *Keep using this
+  app* and *Other options* headings, the selected app in the accent color, the *More apps*
+  expander, *Look for another app on this PC*, the "Always use this app" checkbox and a
+  semibold OK button. The dialog follows the dark mode setting. Its tiles can use the
+  custom tile color as well.
+
+Both flyouts close when you click outside them (when another window is activated), like
+the Windows 8.x and 10 flyouts; the Windows Vista/7 dialog stays open. Program icons without an alpha channel are drawn correctly, and
+the scrollbar arrows are drawn anti-aliased with GDI+.
+
+Both flyouts are drawn 1:1 from the Windows shell's own *Open with* flyout and app tile UI
+files (`ImmersiveOpenWithFlyout` and `AppListTile`): every width, padding, margin, row
+height, tile size and colour id is the one those files declare - 364 rp wide, 60 rp rows,
+a 40 rp icon box with its 1 rp edge highlight, 30 rp icons, `rect(24rp,10rp,17rp,6rp)` for
+the options link, a 200 rp confirm button. Their colour ids are resolved through Windows'
+own immersive colour API, so text, links and hover take the colors of the current theme.
+The category headings and separators of those files are declared `visible="false"`, so
+they are not drawn. What the files leave to their stylesheets (font, checkbox glyph,
+scrollbar, button plate) was measured on the real flyout; the checkbox is drawn with GDI+.
+Program icons are taken from the frame of the program's icon group that fits best and
+resampled to the exact pixel size with high-quality bicubic interpolation, so the
+system never has to stretch them.
+
+The text of the Windows 8.x and Windows 10 styles is available in English, Italian,
+Spanish, French, German and Portuguese; other languages show it in English.
 
 ## Requirements
 
@@ -87,6 +139,18 @@ default. All other selections open the file once without changing the system def
 - **aubymori** — Inspiration
 - **Budgeto** — Bug reports
 - **Susie Deltarune** — Bug reports
+
+## Registry changes and persistence
+
+When the user explicitly selects **Always use**, the mod saves the selected file association in the current user's registry. Depending on the selected application and the association path, this can include:
+
+- `HKCU\Software\Classes\<extension>` — the extension's default value is set to the selected ProgID when Windows has no `UserChoice` association to use.
+- `HKCU\Software\Classes\Applications\<executable>\shell\open\command` — registers the executable's open command.
+- `HKCU\Software\Classes\Applications\<executable>\SupportedTypes\<extension>` — records the file extension supported by that executable.
+- `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithList` — adds the executable to the per-user **Open with** list and updates its `MRUList` value.
+- `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\<extension>\OpenWithProgids` — registers the application's ProgID for the extension.
+
+The Shell's `IAssocHandler::MakeDefault` method is also used when an association handler is available. The mod does not directly overwrite the hash-protected `UserChoice` value. These registry changes are made in the current user's profile and are persistent: disabling or uninstalling the mod does not automatically remove or revert them.
 */
 // ==/WindhawkModReadme==
 
@@ -94,29 +158,58 @@ default. All other selections open the file once without changing the system def
 /*
 - replaceSystemDialog: true
   $name: Enable the Windows Vista/7-style picker
-  $description:  When this setting is enabled, the classic dialog appears for all "Open with" actions. When disabled, Windows shows its own picker instead.
+  $description: This setting replaces the Windows "Open with" picker with the recreated dialog. Turn it on to show the classic dialog for every "Open with" action, and turn it off to let Windows show its own picker again.
+- dialogStyle: win7
+  $name: Dialog style
+  $description: This setting chooses the look of the replacement dialog. The Windows 8.x and Windows 10 styles use a different layout, but they list the same programs and open files and set defaults in exactly the same way as the Windows Vista/7 one.
+  $options:
+    - win7: Windows Vista/7
+    - win8: Windows 8.x
+    - win10: Windows 10
+- win8TileColors: win8
+  $name: Windows 8.x and 10 styles - tile colors
+  $description: In the Windows 8.x style, "Windows 8.x colors" gives every app tile the color taken from its own icon, and "Follow the system accent color" paints all tiles with the current Windows accent color. "Custom color" paints all tiles with the color set below, in both the Windows 8.x and Windows 10 styles.
+  $options:
+    - win8: Windows 8.x colors
+    - accent: Follow the system accent color
+    - custom: Custom color (set below)
+- win8CustomTileColor: "#0078D7"
+  $name: Windows 8.x and 10 styles - custom tile color
+  $description: Used when the tile colors setting is "Custom color". Enter the color as a hexadecimal RRGGBB value, for example #0078D7. It applies to the Windows 8.x and Windows 10 styles only, never to the Windows Vista/7 dialog.
+- win8Animation: true
+  $name: Windows 8.x style - opening animation
+  $description: This setting applies only to the Windows 8.x style. When it is on, the flyout fades in and its tiles slide up as it opens. This setting has no effect when Windows animations are turned off.
+- win8SingleClick: true
+  $name: Windows 8.x style - open with a single click
+  $description: This setting applies only to the Windows 8.x style. When it is on, a single click on an app opens the file right away, like in Windows 8.x. When it is off, the first click only selects the app, and a double click or Enter opens the file.
+- win8UseForAllChecked: false
+  $name: Windows 8.x style - tick "Use this app for all files" at start
+  $description: This setting applies only to the Windows 8.x style. When it is on, "Use this app for all files" starts ticked, as in Windows 8.x, so the first click on an app also changes the default app. It is off by default so that a click only opens the file once.
+- win8DefaultLabel: "Keep using %1!ws!"
+  $name: Windows 8.x style - default app label
+  $description: This setting applies only to the Windows 8.x style. It sets the text shown on the tile of the current default app, where %1!ws! is replaced with the app name. Leave the default to use the text of your Windows language.
 - darkMode: auto
   $name: Window appearance theme
-  $description: This setting is used to change the visual theme for the dialog window.
+  $description: This setting chooses the light or dark appearance of the dialog window. "Follow the Windows app theme" follows the Windows app mode, "Always light" always uses the classic Windows Vista/7 theme, and "Always dark" always uses the dark theme. The Windows 8.x style is always light.
   $options:
     - auto: Follow the Windows app theme
     - light: Always light (classic Windows Vista/7 theme)
     - dark: Always dark
 - showWebLink: true
   $name: Show the Web search link
-  $description: This setting shows the Windows 7-style Web link. Only the sanitized file extension is sent to the browser search.
+  $description: This setting shows the Windows 7-style Web search link in the dialog. Only the sanitized file extension is sent to the browser search, never the file name or the full path.
 - hideDescriptionField: true
   $name: Hide the description box
-  $description: This setting hides the "Type a description to use for this kind of file" label and its text box, and shrink the dialog by the space they used. The file type keeps its existing description when this is enabled.
+  $description: This setting hides the "Type a description to use for this kind of file" label and its text box, and shrinks the dialog by the space they used. The file type keeps its existing description when this setting is on.
 - defaultAssociationBehavior: disabled
   $name: Always use checkbox behavior
-  $description: This setting controls what happens when Windows refuses to save the association. Used only as a fallback.
+  $description: This setting controls what happens when Windows refuses to save the chosen default app. It is only a fallback for that case. "Don't open Settings on failure" does nothing extra, while "Open Windows Default Apps on failure" opens the Windows Default Apps settings page so that the default can be changed there.
   $options:
     - disabled: Don't open Settings on failure
     - openSettings: Open Windows Default Apps on failure
 - language: auto
   $name: Language
-  $description: This setting changes the language used by the recreated picker.
+  $description: This setting changes the language used by the recreated picker. "Automatic" follows the Windows display language, while choosing a language always uses it, even when Windows is set to another one.
   $options:
     - auto: Automatic
     - en: English
@@ -257,6 +350,7 @@ default. All other selections open the file once without changing the system def
 #include <uxtheme.h>
 #include <vssym32.h>
 #include <dwmapi.h>
+#include <gdiplus.h>
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -3038,6 +3132,18 @@ static std::atomic<bool> g_replaceSystemDialog{true};
 static std::atomic<bool> g_showWebLink{true};
 static std::atomic<bool> g_hideDescriptionField{false};
 
+enum class DialogStyle { Win7, Win8, Win10 };
+enum class Win8TileColors { Win8, Accent, Custom };
+static std::atomic<DialogStyle> g_dialogStyle{DialogStyle::Win7};
+static std::atomic<Win8TileColors> g_win8TileColors{Win8TileColors::Win8};
+static std::atomic<COLORREF> g_win8CustomTileColor{RGB(0, 120, 215)};
+static std::atomic<bool> g_win8Animation{true};
+static std::atomic<bool> g_win8SingleClick{true};
+static std::atomic<bool> g_win8UseForAllChecked{false};
+static std::mutex g_win8LabelMutex;
+[[clang::no_destroy]] static std::wstring g_win8DefaultLabel =
+    L"Keep using %1!ws!";
+
 // Vertical space the description block occupies in the dialog layout, in
 // logical pixels: from the top of its label (y=300) to the top of the
 // "Always use" checkbox (y=354). When the block is hidden, the window
@@ -3332,6 +3438,57 @@ static void LoadSettings() {
         !_wcsicmp(defaultBehavior.get(), L"openSettings")
             ? DefaultBehavior::OpenSettings
             : DefaultBehavior::Disabled;
+
+    WindhawkUtils::StringSetting dialogStyleSetting =
+        WindhawkUtils::StringSetting::make(L"dialogStyle");
+    DialogStyle style = DialogStyle::Win7;
+    if (dialogStyleSetting.get() && !_wcsicmp(dialogStyleSetting.get(), L"win8"))
+        style = DialogStyle::Win8;
+    else if (dialogStyleSetting.get() &&
+             !_wcsicmp(dialogStyleSetting.get(), L"win10"))
+        style = DialogStyle::Win10;
+    WindhawkUtils::StringSetting tileColorsSetting =
+        WindhawkUtils::StringSetting::make(L"win8TileColors");
+    Win8TileColors tileColors = Win8TileColors::Win8;
+    if (tileColorsSetting.get() && !_wcsicmp(tileColorsSetting.get(), L"accent"))
+        tileColors = Win8TileColors::Accent;
+    else if (tileColorsSetting.get() &&
+             !_wcsicmp(tileColorsSetting.get(), L"custom"))
+        tileColors = Win8TileColors::Custom;
+    // Custom tile colour: "#RRGGBB" or "RRGGBB" (hex). Invalid text keeps
+    // the default blue.
+    {
+        WindhawkUtils::StringSetting customColor =
+            WindhawkUtils::StringSetting::make(L"win8CustomTileColor");
+        const wchar_t* text = customColor.get();
+        if (text) {
+            while (*text == L' ') ++text;
+            if (*text == L'#') ++text;
+            wchar_t* end = nullptr;
+            const unsigned long value = wcstoul(text, &end, 16);
+            if (end && end != text && wcslen(text) >= 6 && value <= 0xFFFFFF) {
+                g_win8CustomTileColor.store(
+                    RGB((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF),
+                    std::memory_order_release);
+            }
+        }
+    }
+    WindhawkUtils::StringSetting labelSetting =
+        WindhawkUtils::StringSetting::make(L"win8DefaultLabel");
+    {
+        std::lock_guard<std::mutex> lock(g_win8LabelMutex);
+        g_win8DefaultLabel = (labelSetting.get() && *labelSetting.get())
+                                 ? labelSetting.get()
+                                 : L"Keep using %1!ws!";
+    }
+    g_dialogStyle.store(style, std::memory_order_release);
+    g_win8TileColors.store(tileColors, std::memory_order_release);
+    g_win8Animation.store(Wh_GetIntSetting(L"win8Animation") != 0,
+                          std::memory_order_release);
+    g_win8SingleClick.store(Wh_GetIntSetting(L"win8SingleClick") != 0,
+                            std::memory_order_release);
+    g_win8UseForAllChecked.store(Wh_GetIntSetting(L"win8UseForAllChecked") != 0,
+                                 std::memory_order_release);
 
     g_defaultBehavior.store(behavior, std::memory_order_release);
     g_themeMode.store(theme, std::memory_order_release);
@@ -4089,14 +4246,710 @@ static HICON DefaultAppIcon(int size = 0) {
     return shared ? CopyIcon(shared) : nullptr;
 }
 
+// -----------------------------------------------------------------------------
+// GDI+.
+//
+// The checkbox of the two flyouts is drawn with GDI+, which has to be started
+// before its first use. Startup is reference counted inside GDI+, so a host
+// process that already uses GDI+ (Explorer does) is not affected, and the
+// matching shutdown runs in Wh_ModUninit, once the picker thread has been
+// joined and nothing can be drawing any more.
+// -----------------------------------------------------------------------------
+static std::mutex g_gdiplusMutex;
+static ULONG_PTR g_gdiplusToken = 0;
+static bool g_gdiplusUnavailable = false;
+
+static bool EnsureGdiplus() {
+    std::lock_guard<std::mutex> lock(g_gdiplusMutex);
+    if (g_gdiplusToken) return true;
+    if (g_gdiplusUnavailable) return false;
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok ||
+        !token) {
+        g_gdiplusUnavailable = true;
+        return false;
+    }
+    g_gdiplusToken = token;
+    return true;
+}
+
+static void ShutdownGdiplus() {
+    std::lock_guard<std::mutex> lock(g_gdiplusMutex);
+    if (g_gdiplusToken) {
+        Gdiplus::GdiplusShutdown(g_gdiplusToken);
+        g_gdiplusToken = 0;
+    }
+    g_gdiplusUnavailable = false;
+}
+
+// Bicubic (Catmull-Rom) resampler for icon artwork.
+//
+// The header icon used to be handed to a 34x34 SS_REALSIZECONTROL static,
+// which made USER32 stretch a 32x32 icon by a fractional factor with
+// nearest-neighbour sampling - that is what made the artwork look squashed
+// and blurry, and it got dramatically worse at non-100% DPI. Producing the
+// icon at exactly the pixel size the control will use, with proper
+// filtering on premultiplied alpha, keeps every edge crisp instead.
+//
+// The filtering itself used to be bilinear, which for this artwork is an
+// upscale in nearly every case (32 native to 40 logical, more once DPI
+// scaling is applied). Bilinear blends only the 2x2 neighbourhood, so an
+// enlarged image loses the crispness of the magnifier's rim and the
+// document's edges. Catmull-Rom looks at 4x4 instead and its negative
+// lobes restore local contrast across an edge, which is the same
+// HighQualityBicubic result GDI+ would give without having to load
+// gdiplus.dll or start a process-wide GDI+ session inside explorer.exe.
+//
+// This is the interpolation Microsoft documents for scaled images. The
+// InterpolationMode enumeration (gdiplusenums.h) describes:
+//
+//   InterpolationModeBicubic - "Specifies bicubic interpolation. No
+//   prefiltering is done. This mode is not suitable for shrinking an image
+//   below 25 percent of its original size."
+//
+//   InterpolationModeHighQualityBicubic - "Specifies high-quality, bicubic
+//   interpolation. Prefiltering is performed to ensure high-quality
+//   shrinking. This mode produces the highest quality transformed images."
+//
+// The resampler implements the high-quality variant: the 4x4 Catmull-Rom
+// kernel, widened to the destination pixel footprint whenever the image is
+// shrunk (the prefiltering the documentation asks for) and evaluated on
+// premultiplied alpha. It serves the embedded header artwork and every
+// program icon the dialog shows.
+static float CatmullRomWeight(float x) {
+    x = fabsf(x);
+    if (x < 1.0f) return ((1.5f * x - 2.5f) * x) * x + 1.0f;
+    if (x < 2.0f) return ((-0.5f * x + 2.5f) * x - 4.0f) * x + 2.0f;
+    return 0.0f;
+}
+
+// Precomputed filter taps for one axis. The kernel is separable, so the
+// horizontal and vertical passes each reuse one of these for every line
+// instead of recomputing weights per pixel.
+struct ResampleAxis {
+    int taps = 0;
+    std::vector<int> offsets;
+    std::vector<float> weights;
+};
+
+static bool BuildResampleAxis(int sourceSize, int targetSize,
+                              ResampleAxis& axis) {
+    if (sourceSize <= 0 || targetSize <= 0) return false;
+    const float scale = static_cast<float>(sourceSize) / targetSize;
+    // When minifying, widen the kernel to the destination pixel footprint so
+    // the result is an average of everything that falls into it rather than
+    // a sparse sample of it. When magnifying the support stays at the
+    // kernel's natural radius of 2.
+    const float filterScale = scale > 1.0f ? scale : 1.0f;
+    const float support = 2.0f * filterScale;
+    const int taps = static_cast<int>(ceilf(support * 2.0f)) + 1;
+    try {
+        axis.offsets.assign(static_cast<size_t>(taps) * targetSize, 0);
+        axis.weights.assign(static_cast<size_t>(taps) * targetSize, 0.0f);
+    } catch (...) {
+        return false;
+    }
+    axis.taps = taps;
+
+    for (int i = 0; i < targetSize; ++i) {
+        // Sample at pixel centers so the result stays centered rather than
+        // drifting half a pixel toward the top-left corner.
+        const float center = (i + 0.5f) * scale - 0.5f;
+        const int first = static_cast<int>(ceilf(center - support));
+        float total = 0.0f;
+        for (int t = 0; t < taps; ++t) {
+            const int position = first + t;
+            const float weight =
+                CatmullRomWeight((position - center) / filterScale);
+            // Clamp to the edge pixel instead of skipping out-of-range taps,
+            // so the weights still sum to 1 at the border and the artwork
+            // doesn't fade out along its outer row and column.
+            axis.offsets[static_cast<size_t>(i) * taps + t] =
+                std::clamp(position, 0, sourceSize - 1);
+            axis.weights[static_cast<size_t>(i) * taps + t] = weight;
+            total += weight;
+        }
+        if (total != 0.0f) {
+            for (int t = 0; t < taps; ++t)
+                axis.weights[static_cast<size_t>(i) * taps + t] /= total;
+        }
+    }
+    return true;
+}
+
+// Writes one finished pixel of the vertical pass. The accumulators are still
+// in floating point, which is what lets the straight-alpha sink divide by
+// the unrounded alpha the way the original resampler did.
+using ResampleSink = void (*)(BYTE* target, const float* accumulator);
+
+// Premultiplied output: used for program icons, whose bits are turned into
+// an icon resource (see CreateIconFromPremultipliedPixels).
+static void WritePremultipliedPixel(BYTE* target, const float* accumulator) {
+    // Catmull-Rom overshoots by design - that is what sharpens an edge - so
+    // the result has to be clamped back into range, and a color channel of a
+    // premultiplied pixel can never exceed its own alpha.
+    const float alpha = std::clamp(accumulator[3], 0.0f, 255.0f);
+    target[3] = static_cast<BYTE>(alpha + 0.5f);
+    for (int channel = 0; channel < 3; ++channel) {
+        target[channel] = static_cast<BYTE>(
+            std::clamp(accumulator[channel], 0.0f, alpha) + 0.5f);
+    }
+}
+
+// Straight-alpha output: used for the embedded header artwork, which is
+// stored with straight alpha (it has pixels whose color exceeds their own
+// alpha, such as white at alpha 1) and handed to CreateIconIndirect in that
+// same form.
+static void WriteStraightPixel(BYTE* target, const float* accumulator) {
+    const float alpha = std::clamp(accumulator[3], 0.0f, 255.0f);
+    target[3] = static_cast<BYTE>(alpha + 0.5f);
+    if (alpha > 0.0f) {
+        for (int channel = 0; channel < 3; ++channel) {
+            const float value =
+                std::clamp(accumulator[channel], 0.0f, alpha) * 255.0f / alpha;
+            target[channel] = static_cast<BYTE>(
+                std::clamp(value, 0.0f, 255.0f) + 0.5f);
+        }
+    } else {
+        // Fully transparent: no color information survives, and leaving
+        // zeroes here matches how the source encodes it.
+        target[0] = 0;
+        target[1] = 0;
+        target[2] = 0;
+    }
+}
+
+// Resamples a square BGRA image from sourceSize to targetSize with the
+// Catmull-Rom kernel built above, calling `sink` for every finished pixel.
+//
+// sourcePremultiplied says how the source alpha is encoded: true for
+// premultiplied pixels (what drawing an icon into a DIB section yields, see
+// ReadIconPixels), false for straight alpha. The kernel is separable, so the
+// horizontal and vertical passes each reuse one precomputed axis.
+static bool ResampleBicubicCore(const std::vector<BYTE>& source, int sourceSize,
+                                int targetSize, bool sourcePremultiplied,
+                                std::vector<BYTE>& target, ResampleSink sink) {
+    if (sourceSize <= 0 || targetSize <= 0 || !sink) return false;
+    if (source.size() !=
+        static_cast<size_t>(sourceSize) * sourceSize * 4u) {
+        return false;
+    }
+    try {
+        target.assign(static_cast<size_t>(targetSize) * targetSize * 4u, 0);
+    } catch (...) {
+        return false;
+    }
+    if (targetSize == sourceSize) {
+        target = source;
+        return true;
+    }
+
+    std::vector<float> premultiplied;
+    std::vector<float> horizontal;
+    ResampleAxis xAxis;
+    ResampleAxis yAxis;
+    try {
+        premultiplied.assign(
+            static_cast<size_t>(sourceSize) * sourceSize * 4u, 0.0f);
+        // Intermediate buffer for the separable pass: resampled across x,
+        // still at the source height.
+        horizontal.assign(
+            static_cast<size_t>(sourceSize) * targetSize * 4u, 0.0f);
+    } catch (...) {
+        return false;
+    }
+    if (!BuildResampleAxis(sourceSize, targetSize, xAxis) ||
+        !BuildResampleAxis(sourceSize, targetSize, yAxis)) {
+        return false;
+    }
+    for (size_t i = 0; i < premultiplied.size(); i += 4) {
+        if (sourcePremultiplied) {
+            for (int channel = 0; channel < 4; ++channel)
+                premultiplied[i + channel] = source[i + channel];
+            continue;
+        }
+        // Premultiply once up front: interpolating straight (non-premultiplied)
+        // BGRA bleeds the color of fully transparent pixels into the edges and
+        // leaves a dark halo around the artwork.
+        const float alpha = source[i + 3] / 255.0f;
+        premultiplied[i + 0] = source[i + 0] * alpha;
+        premultiplied[i + 1] = source[i + 1] * alpha;
+        premultiplied[i + 2] = source[i + 2] * alpha;
+        premultiplied[i + 3] = source[i + 3];
+    }
+
+    // Horizontal pass: source rows, destination columns.
+    for (int y = 0; y < sourceSize; ++y) {
+        const size_t row = static_cast<size_t>(y) * sourceSize;
+        const size_t outRow = static_cast<size_t>(y) * targetSize;
+        for (int x = 0; x < targetSize; ++x) {
+            const size_t tapBase = static_cast<size_t>(x) * xAxis.taps;
+            float accumulator[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            for (int t = 0; t < xAxis.taps; ++t) {
+                const float weight = xAxis.weights[tapBase + t];
+                if (weight == 0.0f) continue;
+                const size_t sample =
+                    (row + xAxis.offsets[tapBase + t]) * 4u;
+                for (int channel = 0; channel < 4; ++channel) {
+                    accumulator[channel] +=
+                        premultiplied[sample + channel] * weight;
+                }
+            }
+            const size_t out = (outRow + x) * 4u;
+            for (int channel = 0; channel < 4; ++channel)
+                horizontal[out + channel] = accumulator[channel];
+        }
+    }
+
+    // Vertical pass, writing the final 8-bit pixels.
+    for (int y = 0; y < targetSize; ++y) {
+        const size_t tapBase = static_cast<size_t>(y) * yAxis.taps;
+        for (int x = 0; x < targetSize; ++x) {
+            float accumulator[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            for (int t = 0; t < yAxis.taps; ++t) {
+                const float weight = yAxis.weights[tapBase + t];
+                if (weight == 0.0f) continue;
+                const size_t sample =
+                    (static_cast<size_t>(yAxis.offsets[tapBase + t]) *
+                         targetSize + x) * 4u;
+                for (int channel = 0; channel < 4; ++channel) {
+                    accumulator[channel] +=
+                        horizontal[sample + channel] * weight;
+                }
+            }
+            sink(&target[(static_cast<size_t>(y) * targetSize + x) * 4u],
+                 accumulator);
+        }
+    }
+    return true;
+}
+
+// Resamples to premultiplied BGRA pixels.
+static bool ResampleBicubicPixels(const std::vector<BYTE>& source,
+                                  int sourceSize, int targetSize,
+                                  bool sourcePremultiplied,
+                                  std::vector<BYTE>& target) {
+    return ResampleBicubicCore(source, sourceSize, targetSize,
+                               sourcePremultiplied, target,
+                               WritePremultipliedPixel);
+}
+
+// Resamples straight-alpha BGRA pixels to straight-alpha BGRA pixels.
+static bool ResampleIconPixels(const std::vector<BYTE>& source, int sourceSize,
+                               int targetSize, std::vector<BYTE>& target) {
+    return ResampleBicubicCore(source, sourceSize, targetSize, false, target,
+                               WriteStraightPixel);
+}
+
+// -----------------------------------------------------------------------------
+// Program icon scaling.
+//
+// A program icon lives in an icon group that holds one frame per size, and
+// the dialog needs it at one exact pixel size - the layout size times the
+// DPI scale - which is rarely one of the frames the program ships. Letting
+// DrawIconEx or an image list stretch the icon samples it with
+// nearest-neighbour interpolation, which is what made the program icons look
+// blocky or blurry. The functions below pick the frame that makes the best
+// source and resample it to the exact size with the documented
+// high-quality bicubic filter, so every icon is drawn 1:1.
+// -----------------------------------------------------------------------------
+
+// Reads an icon as a top-down 32-bit BGRA image with premultiplied alpha.
+//
+// The icon is drawn into an all-zero 32-bit DIB section with DrawIconEx:
+// drawing onto a transparent black destination leaves premultiplied pixels
+// behind, and it works for every icon flavour (alpha channel, AND mask or
+// both) without having to interpret the mask by hand. size receives the
+// icon's own pixel size; anything that is not a square icon of a sane size
+// is rejected.
+static bool ReadIconPixels(HICON icon, std::vector<BYTE>& pixels, int& size) {
+    pixels.clear();
+    size = 0;
+    if (!icon) return false;
+
+    int width = 0;
+    int height = 0;
+    {
+        ICONINFO info{};
+        if (!GetIconInfo(icon, &info)) return false;
+        BITMAP bitmap{};
+        if (info.hbmColor &&
+            GetObjectW(info.hbmColor, sizeof(bitmap), &bitmap) ==
+                sizeof(bitmap)) {
+            width = bitmap.bmWidth;
+            height = bitmap.bmHeight;
+        } else if (info.hbmMask &&
+                   GetObjectW(info.hbmMask, sizeof(bitmap), &bitmap) ==
+                       sizeof(bitmap)) {
+            // A monochrome icon keeps its AND and XOR masks stacked in one
+            // bitmap that is twice as tall as the icon.
+            width = bitmap.bmWidth;
+            height = bitmap.bmHeight / 2;
+        }
+        if (info.hbmColor) DeleteObject(info.hbmColor);
+        if (info.hbmMask) DeleteObject(info.hbmMask);
+    }
+    if (width <= 0 || height <= 0 || width != height || width > 1024)
+        return false;
+
+    BITMAPINFO header{};
+    header.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    header.bmiHeader.biWidth = width;
+    header.bmiHeader.biHeight = -height;  // top-down, matching the byte order
+    header.bmiHeader.biPlanes = 1;
+    header.bmiHeader.biBitCount = 32;
+    header.bmiHeader.biCompression = BI_RGB;
+
+    WindowDcOwner screen(nullptr);
+    if (!screen) return false;
+    void* bits = nullptr;
+    BitmapOwner surface(CreateDIBSection(screen.Get(), &header, DIB_RGB_COLORS,
+                                         &bits, nullptr, 0));
+    if (!surface || !bits) return false;
+    MemoryDcOwner dc(CreateCompatibleDC(screen.Get()));
+    if (!dc) return false;
+    SelectedObject selection(dc.Get(), surface.Get());
+    memset(bits, 0, static_cast<size_t>(width) * height * 4u);
+    if (!DrawIconEx(dc.Get(), 0, 0, icon, width, height, 0, nullptr, DI_NORMAL))
+        return false;
+    try {
+        const BYTE* bytes = static_cast<const BYTE*>(bits);
+        pixels.assign(bytes, bytes + static_cast<size_t>(width) * height * 4u);
+    } catch (...) {
+        return false;
+    }
+
+    // Icons without an alpha channel (24-bit or mask-only, which many older
+    // programs still ship) leave every alpha byte at zero because GDI does
+    // not write alpha, and would come out completely transparent. Detect
+    // that and rebuild the alpha from the same icon drawn once on black and
+    // once on white.
+    const size_t pixelCount = static_cast<size_t>(width) * height;
+    bool anyAlpha = false;
+    bool anyColor = false;
+    for (size_t i = 0; i < pixelCount; ++i) {
+        if (pixels[i * 4 + 3]) { anyAlpha = true; break; }
+        if (pixels[i * 4] || pixels[i * 4 + 1] || pixels[i * 4 + 2])
+            anyColor = true;
+    }
+    if (!anyAlpha) {
+        std::vector<BYTE> onWhite;
+        memset(bits, 0xFF, pixelCount * 4u);
+        if (DrawIconEx(dc.Get(), 0, 0, icon, width, height, 0, nullptr,
+                       DI_NORMAL)) {
+            try {
+                const BYTE* bytes = static_cast<const BYTE*>(bits);
+                onWhite.assign(bytes, bytes + pixelCount * 4u);
+            } catch (...) {
+                return false;
+            }
+            for (size_t i = 0; i < pixelCount; ++i) {
+                BYTE* black = &pixels[i * 4];
+                const BYTE* white = &onWhite[i * 4];
+                int diff = 0;
+                for (int c = 0; c < 3; ++c)
+                    diff += std::max(0, static_cast<int>(white[c]) - black[c]);
+                const int alpha = std::max(0, 255 - diff / 3);
+                for (int c = 0; c < 3; ++c)
+                    black[c] = static_cast<BYTE>(
+                        std::min<int>(black[c], alpha));
+                black[3] = static_cast<BYTE>(alpha);
+            }
+        } else if (anyColor) {
+            for (size_t i = 0; i < pixelCount; ++i) pixels[i * 4 + 3] = 255;
+        }
+    }
+    size = width;
+    return true;
+}
+
+// Builds an icon of exactly `size` pixels from premultiplied BGRA pixels.
+//
+// The bits are laid out the way an icon resource stores them
+// (BITMAPINFOHEADER, then the XOR image and the AND mask, both bottom-up)
+// and handed to CreateIconFromResourceEx, the documented way to turn raw
+// bits into an icon. Icon resources carry straight alpha - USER32
+// premultiplies it while it builds the icon - so the premultiplied pixels
+// are converted back here. The AND mask marks exactly the fully transparent
+// pixels, which is what the system expects of a 32-bit icon.
+static HICON CreateIconFromPremultipliedPixels(const std::vector<BYTE>& pixels,
+                                               int size) {
+    if (size <= 0 || size > 1024 ||
+        pixels.size() != static_cast<size_t>(size) * size * 4u) {
+        return nullptr;
+    }
+    const size_t colorBytes = static_cast<size_t>(size) * size * 4u;
+    const size_t maskStride = ((static_cast<size_t>(size) + 31u) / 32u) * 4u;
+    const size_t maskBytes = maskStride * static_cast<size_t>(size);
+    std::vector<BYTE> resource;
+    try {
+        resource.assign(sizeof(BITMAPINFOHEADER) + colorBytes + maskBytes, 0);
+    } catch (...) {
+        return nullptr;
+    }
+
+    auto* header = reinterpret_cast<BITMAPINFOHEADER*>(resource.data());
+    header->biSize = sizeof(BITMAPINFOHEADER);
+    header->biWidth = size;
+    header->biHeight = size * 2;  // XOR image and AND mask
+    header->biPlanes = 1;
+    header->biBitCount = 32;
+    header->biCompression = BI_RGB;
+    header->biSizeImage = static_cast<DWORD>(colorBytes + maskBytes);
+
+    BYTE* color = resource.data() + sizeof(BITMAPINFOHEADER);
+    BYTE* mask = color + colorBytes;
+    for (int y = 0; y < size; ++y) {
+        const BYTE* sourceRow =
+            pixels.data() + static_cast<size_t>(size - 1 - y) * size * 4u;
+        BYTE* colorRow = color + static_cast<size_t>(y) * size * 4u;
+        BYTE* maskRow = mask + static_cast<size_t>(y) * maskStride;
+        for (int x = 0; x < size; ++x) {
+            const unsigned int alpha = sourceRow[x * 4 + 3];
+            for (int channel = 0; channel < 3; ++channel) {
+                colorRow[x * 4 + channel] =
+                    alpha == 0
+                        ? 0
+                        : static_cast<BYTE>(std::min(
+                              255u, (sourceRow[x * 4 + channel] * 255u +
+                                     alpha / 2u) / alpha));
+            }
+            colorRow[x * 4 + 3] = static_cast<BYTE>(alpha);
+            if (alpha == 0)
+                maskRow[x / 8] |= static_cast<BYTE>(0x80 >> (x % 8));
+        }
+    }
+    return CreateIconFromResourceEx(resource.data(),
+                                    static_cast<DWORD>(resource.size()), TRUE,
+                                    0x00030000, 0, 0, 0);
+}
+
+struct IconGroupSearch {
+    int wanted = 0;
+    int seen = 0;
+    PCWSTR name = nullptr;
+};
+
+static BOOL CALLBACK FindIconGroupCallback(HMODULE, PCWSTR, PWSTR name,
+                                           LONG_PTR param) {
+    auto* search = reinterpret_cast<IconGroupSearch*>(param);
+    if (search->seen == search->wanted) {
+        search->name = name;
+        return FALSE;
+    }
+    ++search->seen;
+    return TRUE;
+}
+
+struct DataModuleOwner {
+    HMODULE value = nullptr;
+    ~DataModuleOwner() {
+        if (value) FreeLibrary(value);
+    }
+};
+
+// Appends the pixel sizes of the frames in the icon group that `index`
+// selects inside an already loaded module.
+static void AppendIconGroupFrameSizes(HMODULE module, int index,
+                                      std::vector<int>& sizes) {
+    PCWSTR groupName = nullptr;
+    if (index < 0) {
+        // A negative index is the resource ID of the icon group.
+        groupName = MAKEINTRESOURCEW(-index);
+    } else {
+        // A positive index is the position of the group among the file's
+        // icon groups.
+        IconGroupSearch search;
+        search.wanted = index;
+        EnumResourceNamesW(module, RT_GROUP_ICON, FindIconGroupCallback,
+                           reinterpret_cast<LONG_PTR>(&search));
+        groupName = search.name;
+    }
+    if (!groupName) return;
+    const HRSRC group = FindResourceW(module, groupName, RT_GROUP_ICON);
+    const DWORD groupBytes = group ? SizeofResource(module, group) : 0;
+    const BYTE* directory =
+        group ? static_cast<const BYTE*>(
+                     LockResource(LoadResource(module, group)))
+               : nullptr;
+    // ICONDIR (6 bytes) followed by 14-byte GRPICONDIRENTRY records.
+    if (!directory || groupBytes < 6) return;
+    const WORD count = static_cast<WORD>(directory[4] | (directory[5] << 8));
+    if (count == 0 || count > 4096 ||
+        groupBytes < 6u + static_cast<DWORD>(count) * 14u) {
+        return;
+    }
+    for (WORD i = 0; i < count; ++i) {
+        const BYTE* entry = directory + 6 + i * 14;
+        const int frameSize = entry[0] ? entry[0] : 256;
+        if (std::find(sizes.begin(), sizes.end(), frameSize) == sizes.end())
+            sizes.push_back(frameSize);
+    }
+}
+
+// Lists the pixel sizes of the frames in the icon group that `index` selects
+// in the file at `path`: the group's resource directory for an executable or
+// DLL (loaded as a data file, so nothing in it is ever executed), or the
+// ICONDIR of a .ico file, where the index selects one single frame.
+//
+// An empty list means the sizes could not be determined; the caller then
+// asks the shell for a conventional size instead.
+static std::vector<int> IconGroupFrameSizes(const std::wstring& path,
+                                            int index) {
+    std::vector<int> sizes;
+    if (path.empty()) return sizes;
+    try {
+        std::wstring file = path;
+        if (file.find(L'%') != std::wstring::npos) {
+            // Icon locations are allowed to use environment variables, such
+            // as "%SystemRoot%\system32\imageres.dll".
+            std::vector<wchar_t> expanded(32768);
+            const DWORD length = ExpandEnvironmentStringsW(
+                file.c_str(), expanded.data(),
+                static_cast<DWORD>(expanded.size()));
+            if (length == 0 || length >= expanded.size()) return sizes;
+            file = expanded.data();
+        }
+        const DWORD attributes = GetFileAttributesW(file.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES ||
+            (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            return sizes;
+        }
+
+        const wchar_t* extension = PathFindExtensionW(file.c_str());
+        if (extension && !_wcsicmp(extension, L".ico")) {
+            WinHandle fileHandle(CreateFileW(
+                file.c_str(), GENERIC_READ,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+            if (!fileHandle) return sizes;
+            // ICONDIR: a 6-byte header and 16-byte ICONDIRENTRY records.
+            BYTE header[6] = {};
+            DWORD read = 0;
+            if (!ReadFile(fileHandle.get(), header, sizeof(header), &read,
+                          nullptr) ||
+                read != sizeof(header)) {
+                return sizes;
+            }
+            const WORD type = static_cast<WORD>(header[2] | (header[3] << 8));
+            const WORD count = static_cast<WORD>(header[4] | (header[5] << 8));
+            if (header[0] || header[1] || type != 1 || count == 0 ||
+                count > 4096 || index < 0 || index >= count) {
+                return sizes;
+            }
+            std::vector<BYTE> directory(6u + static_cast<size_t>(count) * 16u);
+            if (!ReadFile(fileHandle.get(), directory.data(),
+                          static_cast<DWORD>(directory.size()), &read,
+                          nullptr) ||
+                read != directory.size()) {
+                return sizes;
+            }
+            const BYTE* entry =
+                directory.data() + 6 + static_cast<size_t>(index) * 16u;
+            // A zero byte means 256 pixels.
+            sizes.push_back(entry[0] ? entry[0] : 256);
+            return sizes;
+        }
+
+        DataModuleOwner module;
+        module.value = LoadLibraryExW(
+            file.c_str(), nullptr,
+            LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!module.value) return sizes;
+        try {
+            AppendIconGroupFrameSizes(module.value, index, sizes);
+        } catch (...) {
+            sizes.clear();
+        }
+    } catch (...) {
+        sizes.clear();
+    }
+    return sizes;
+}
+
+// The frame that makes the best source for targetSize: the smallest frame
+// that is at least as large, so the resample only ever has to shrink a
+// detailed image, or the largest frame when the group has nothing bigger.
+static int ChooseSourceFrameSize(const std::vector<int>& frames,
+                                 int targetSize) {
+    int best = 0;
+    int largest = 0;
+    for (int frame : frames) {
+        if (frame <= 0) continue;
+        largest = std::max(largest, frame);
+        if (frame >= targetSize && (best == 0 || frame < best)) best = frame;
+    }
+    return best ? best : largest;
+}
+
+// Source size used when the frames of the icon group are unknown: the
+// smallest conventional icon size that is not smaller than the target. The
+// shell picks the frame that fits it best and hands it back at this size.
+static int LadderSourceSize(int targetSize) {
+    static const int kLadder[] = {16, 20, 24, 32, 40, 48, 64, 96, 128, 256};
+    for (int size : kLadder) {
+        if (size >= targetSize) return size;
+    }
+    return 256;
+}
+
+// Extracts the icon `index` of `location` at exactly `size` pixels. When the
+// icon group has no frame of that size the shell scales the frame that fits
+// best, which is why the callers ask for the size of a frame that exists.
+static HICON ExtractIconAtSize(const std::wstring& location, int index,
+                               int size) {
+    if (location.empty() || size <= 0) return nullptr;
+    HICON icon = nullptr;
+    if (SUCCEEDED(SHDefExtractIconW(location.c_str(), index, 0, &icon,
+                                    nullptr, static_cast<UINT>(size))) &&
+        icon) {
+        return icon;
+    }
+    icon = nullptr;
+    if (ExtractIconExW(location.c_str(), index, &icon, nullptr, 1) > 0 && icon)
+        return icon;
+    return nullptr;
+}
+
+// Produces an icon of exactly targetSize pixels for the icon group at
+// `location`: the best source frame is extracted at its own size and
+// resampled with the documented high-quality bicubic filter, or used as it is
+// when it already has the right size. Returns nullptr when the icon cannot be
+// read or resampled, so the caller can fall back to the shell's own
+// extraction.
+static HICON ScaledIcon(const std::wstring& location, int index,
+                        int targetSize) {
+    if (location.empty() || targetSize <= 0) return nullptr;
+
+    IconOwner source;
+    const std::vector<int> frames = IconGroupFrameSizes(location, index);
+    const int wanted = frames.empty() ? LadderSourceSize(targetSize)
+                                      : ChooseSourceFrameSize(frames, targetSize);
+    if (wanted > 0) source.Reset(ExtractIconAtSize(location, index, wanted));
+    if (!source) source.Reset(ExtractIconAtSize(location, index, targetSize));
+    if (!source) return nullptr;
+
+    std::vector<BYTE> pixels;
+    int size = 0;
+    if (!ReadIconPixels(source.Get(), pixels, size)) return nullptr;
+    if (size == targetSize) return source.Detach();
+
+    std::vector<BYTE> scaled;
+    if (!ResampleBicubicPixels(pixels, size, targetSize, true, scaled))
+        return nullptr;
+    return CreateIconFromPremultipliedPixels(scaled, targetSize);
+}
+
 // Loads a program icon at an explicit pixel size.
 //
 // ExtractIconExW and SHGFI_LARGEICON both hand back whatever the system
 // large-icon size happens to be (32 pixels at 96 DPI) and the image list
-// then stretch-blits that into its own cell. Asking the extractor for the
-// exact size instead lets it pick the right frame out of the executable's
-// icon group, which is what keeps the icons sharp once the list icons are
-// DPI-scaled past 32 pixels.
+// then stretch-blits that into its own cell. ScaledIcon instead extracts the
+// frame of the executable's icon group that fits best and resamples it to
+// the exact size with the documented high-quality bicubic filter, so the
+// icon is drawn 1:1 and stays sharp at every DPI. The plain shell extraction
+// is kept as the fallback for icons the resampler cannot read.
 static HICON EntryIcon(const HandlerEntry& entry, int iconSize) {
     if (iconSize <= 0) iconSize = 32;
     if (entry.handler) {
@@ -4105,21 +4958,17 @@ static HICON EntryIcon(const HandlerEntry& entry, int iconSize) {
         if (SUCCEEDED(entry.handler->GetIconLocation(&raw, &index)) && raw &&
             *raw && *raw != L'@') {
             const std::wstring location = TakeTaskString(raw);
-            HICON icon = nullptr;
-            if (SUCCEEDED(SHDefExtractIconW(location.c_str(), index, 0, &icon,
-                                            nullptr,
-                                            static_cast<UINT>(iconSize))) &&
-                icon) {
+            if (HICON icon = ScaledIcon(location, index, iconSize))
                 return icon;
-            }
-            icon = nullptr;
-            if (ExtractIconExW(location.c_str(), index, &icon, nullptr, 1) > 0 && icon)
+            if (HICON icon = ExtractIconAtSize(location, index, iconSize))
                 return icon;
         } else if (raw) {
             CoTaskMemFree(raw);
         }
     }
     if (!entry.internalName.empty()) {
+        if (HICON icon = ScaledIcon(entry.internalName, 0, iconSize))
+            return icon;
         HICON icon = nullptr;
         if (SUCCEEDED(SHDefExtractIconW(entry.internalName.c_str(), 0, 0,
                                         &icon, nullptr,
@@ -4244,203 +5093,6 @@ static bool DecodeBase64(PCSTR encoded, std::vector<BYTE>& output) {
     return output.size() == 32u * 32u * 4u;
 }
 
-// Bicubic (Catmull-Rom) resampler for the embedded 32x32 BGRA artwork.
-//
-// The header icon used to be handed to a 34x34 SS_REALSIZECONTROL static,
-// which made USER32 stretch a 32x32 icon by a fractional factor with
-// nearest-neighbour sampling - that is what made the artwork look squashed
-// and blurry, and it got dramatically worse at non-100% DPI. Producing the
-// icon at exactly the pixel size the control will use, with proper
-// filtering on premultiplied alpha, keeps every edge crisp instead.
-//
-// The filtering itself used to be bilinear, which for this artwork is an
-// upscale in nearly every case (32 native to 40 logical, more once DPI
-// scaling is applied). Bilinear blends only the 2x2 neighbourhood, so an
-// enlarged image loses the crispness of the magnifier's rim and the
-// document's edges. Catmull-Rom looks at 4x4 instead and its negative
-// lobes restore local contrast across an edge, which is the same
-// HighQualityBicubic result GDI+ would give without having to load
-// gdiplus.dll or start a process-wide GDI+ session inside explorer.exe.
-static float CatmullRomWeight(float x) {
-    x = fabsf(x);
-    if (x < 1.0f) return ((1.5f * x - 2.5f) * x) * x + 1.0f;
-    if (x < 2.0f) return ((-0.5f * x + 2.5f) * x - 4.0f) * x + 2.0f;
-    return 0.0f;
-}
-
-// Precomputed filter taps for one axis. The kernel is separable, so the
-// horizontal and vertical passes each reuse one of these for every line
-// instead of recomputing weights per pixel.
-struct ResampleAxis {
-    int taps = 0;
-    std::vector<int> offsets;
-    std::vector<float> weights;
-};
-
-static bool BuildResampleAxis(int sourceSize, int targetSize,
-                              ResampleAxis& axis) {
-    if (sourceSize <= 0 || targetSize <= 0) return false;
-    const float scale = static_cast<float>(sourceSize) / targetSize;
-    // When minifying, widen the kernel to the destination pixel footprint so
-    // the result is an average of everything that falls into it rather than
-    // a sparse sample of it. When magnifying the support stays at the
-    // kernel's natural radius of 2.
-    const float filterScale = scale > 1.0f ? scale : 1.0f;
-    const float support = 2.0f * filterScale;
-    const int taps = static_cast<int>(ceilf(support * 2.0f)) + 1;
-    try {
-        axis.offsets.assign(static_cast<size_t>(taps) * targetSize, 0);
-        axis.weights.assign(static_cast<size_t>(taps) * targetSize, 0.0f);
-    } catch (...) {
-        return false;
-    }
-    axis.taps = taps;
-
-    for (int i = 0; i < targetSize; ++i) {
-        // Sample at pixel centers so the result stays centered rather than
-        // drifting half a pixel toward the top-left corner.
-        const float center = (i + 0.5f) * scale - 0.5f;
-        const int first = static_cast<int>(ceilf(center - support));
-        float total = 0.0f;
-        for (int t = 0; t < taps; ++t) {
-            const int position = first + t;
-            const float weight =
-                CatmullRomWeight((position - center) / filterScale);
-            // Clamp to the edge pixel instead of skipping out-of-range taps,
-            // so the weights still sum to 1 at the border and the artwork
-            // doesn't fade out along its outer row and column.
-            axis.offsets[static_cast<size_t>(i) * taps + t] =
-                std::clamp(position, 0, sourceSize - 1);
-            axis.weights[static_cast<size_t>(i) * taps + t] = weight;
-            total += weight;
-        }
-        if (total != 0.0f) {
-            for (int t = 0; t < taps; ++t)
-                axis.weights[static_cast<size_t>(i) * taps + t] /= total;
-        }
-    }
-    return true;
-}
-
-static bool ResampleIconPixels(const std::vector<BYTE>& source, int sourceSize,
-                               int targetSize, std::vector<BYTE>& target) {
-    if (sourceSize <= 0 || targetSize <= 0) return false;
-    if (source.size() !=
-        static_cast<size_t>(sourceSize) * sourceSize * 4u) {
-        return false;
-    }
-    try {
-        target.assign(static_cast<size_t>(targetSize) * targetSize * 4u, 0);
-    } catch (...) {
-        return false;
-    }
-    if (targetSize == sourceSize) {
-        target = source;
-        return true;
-    }
-
-    // Premultiply once up front: interpolating straight (non-premultiplied)
-    // BGRA bleeds the color of fully transparent pixels into the edges and
-    // leaves a dark halo around the artwork.
-    std::vector<float> premultiplied;
-    std::vector<float> horizontal;
-    ResampleAxis xAxis;
-    ResampleAxis yAxis;
-    try {
-        premultiplied.assign(
-            static_cast<size_t>(sourceSize) * sourceSize * 4u, 0.0f);
-        // Intermediate buffer for the separable pass: resampled across x,
-        // still at the source height.
-        horizontal.assign(
-            static_cast<size_t>(sourceSize) * targetSize * 4u, 0.0f);
-    } catch (...) {
-        return false;
-    }
-    if (!BuildResampleAxis(sourceSize, targetSize, xAxis) ||
-        !BuildResampleAxis(sourceSize, targetSize, yAxis)) {
-        return false;
-    }
-    for (size_t i = 0; i < premultiplied.size(); i += 4) {
-        const float alpha = source[i + 3] / 255.0f;
-        premultiplied[i + 0] = source[i + 0] * alpha;
-        premultiplied[i + 1] = source[i + 1] * alpha;
-        premultiplied[i + 2] = source[i + 2] * alpha;
-        premultiplied[i + 3] = source[i + 3];
-    }
-
-    // Horizontal pass: source rows, destination columns.
-    for (int y = 0; y < sourceSize; ++y) {
-        const size_t row = static_cast<size_t>(y) * sourceSize;
-        const size_t outRow = static_cast<size_t>(y) * targetSize;
-        for (int x = 0; x < targetSize; ++x) {
-            const size_t tapBase = static_cast<size_t>(x) * xAxis.taps;
-            float accumulator[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-            for (int t = 0; t < xAxis.taps; ++t) {
-                const float weight = xAxis.weights[tapBase + t];
-                if (weight == 0.0f) continue;
-                const size_t sample =
-                    (row + xAxis.offsets[tapBase + t]) * 4u;
-                for (int channel = 0; channel < 4; ++channel) {
-                    accumulator[channel] +=
-                        premultiplied[sample + channel] * weight;
-                }
-            }
-            const size_t out = (outRow + x) * 4u;
-            for (int channel = 0; channel < 4; ++channel)
-                horizontal[out + channel] = accumulator[channel];
-        }
-    }
-
-    // Vertical pass, writing the final 8-bit pixels.
-    for (int y = 0; y < targetSize; ++y) {
-        const size_t tapBase = static_cast<size_t>(y) * yAxis.taps;
-        for (int x = 0; x < targetSize; ++x) {
-            float accumulator[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-            for (int t = 0; t < yAxis.taps; ++t) {
-                const float weight = yAxis.weights[tapBase + t];
-                if (weight == 0.0f) continue;
-                const size_t sample =
-                    (static_cast<size_t>(yAxis.offsets[tapBase + t]) *
-                         targetSize + x) * 4u;
-                for (int channel = 0; channel < 4; ++channel) {
-                    accumulator[channel] +=
-                        horizontal[sample + channel] * weight;
-                }
-            }
-            const size_t out =
-                (static_cast<size_t>(y) * targetSize + x) * 4u;
-            // Catmull-Rom overshoots by design - that is what sharpens an
-            // edge - so the result has to be clamped back into range.
-            const float alpha = std::clamp(accumulator[3], 0.0f, 255.0f);
-            target[out + 3] = static_cast<BYTE>(alpha + 0.5f);
-            // Undo the premultiplication. The embedded artwork is stored
-            // with straight alpha (it has pixels whose color exceeds their
-            // own alpha, such as white at alpha 1), CreateIconIndirect
-            // expects the icon bitmap in that same form, and the
-            // targetSize == sourceSize path returns the source untouched -
-            // so emitting premultiplied pixels here would have made the
-            // resampled sizes darker along every antialiased edge than the
-            // native one.
-            if (alpha > 0.0f) {
-                for (int channel = 0; channel < 3; ++channel) {
-                    const float value =
-                        std::clamp(accumulator[channel], 0.0f, alpha) *
-                        255.0f / alpha;
-                    target[out + channel] = static_cast<BYTE>(
-                        std::clamp(value, 0.0f, 255.0f) + 0.5f);
-                }
-            } else {
-                // Fully transparent: no color information survives, and
-                // leaving zeroes here matches how the source encodes it.
-                target[out + 0] = 0;
-                target[out + 1] = 0;
-                target[out + 2] = 0;
-            }
-        }
-    }
-    return true;
-}
-
 // Builds the header icon at an exact pixel size. size <= 0 means "native
 // 32x32". The returned icon is 32-bit BGRA with a real alpha channel.
 static HICON LoadStandaloneIcon(int size = 0) {
@@ -4530,6 +5182,7 @@ enum : int { GROUP_RECOMMENDED = 1, GROUP_OTHER = 2 };
 static constexpr UINT WM_SOW_ACTIVATE = WM_APP + 0x217;
 static constexpr UINT WM_SOW_SETTINGS_CHANGED = WM_APP + 0x218;
 static const wchar_t kWindowClass[] = L"WindhawkStandaloneWin7OpenWith";
+static const wchar_t kModernWindowClass[] = L"WindhawkStandaloneModernOpenWith";
 static std::atomic<HWND> g_currentWindow{nullptr};
 
 // The single-instance guard has to work ACROSS processes, not just inside
@@ -4549,6 +5202,13 @@ static std::atomic<HWND> g_currentWindow{nullptr};
 // Posting WM_SOW_ACTIVATE lets the owning thread call
 // SetForegroundWindow on itself - calling it from here would be refused
 // by USER32 for a window of a different process.
+// Finds a live picker of any style, including one owned by another process.
+static HWND FindPickerWindow() {
+    HWND window = FindWindowW(kWindowClass, nullptr);
+    if (!window) window = FindWindowW(kModernWindowClass, nullptr);
+    return window;
+}
+
 static void ActivateExistingPicker(HWND window) {
     if (window) PostMessageW(window, WM_SOW_ACTIVATE, 0, 0);
 }
@@ -5500,6 +6160,18 @@ static bool GetTileFullRect(HWND list, int row, RECT& rc) {
         (tileInfo.dwFlags & LVTVIF_FIXEDSIZE) && tileInfo.sizeTile.cx > 0 &&
         tileInfo.sizeTile.cy > 0 &&
         ListView_GetItemPosition(list, row, &origin)) {
+        // LVM_GETITEMPOSITION is expressed in view coordinates, which in
+        // grouped tile view stop matching the client area once the list
+        // is scrolled (group headers and scroll offset are not folded in).
+        // LVM_GETITEMRECT is documented to return rectangles in the
+        // current view, so anchor the vertical position on the icon rect
+        // (the icon is vertically centred in a fixed-size tile).
+        RECT rcIconNow{};
+        if (ListView_GetItemRect(list, row, &rcIconNow, LVIR_ICON) &&
+            !IsRectEmpty(&rcIconNow)) {
+            const int centreY = (rcIconNow.top + rcIconNow.bottom) / 2;
+            origin.y = centreY - tileInfo.sizeTile.cy / 2;
+        }
         rc = {origin.x, origin.y, origin.x + tileInfo.sizeTile.cx,
               origin.y + tileInfo.sizeTile.cy};
         return true;
@@ -5529,6 +6201,25 @@ static void PaintWin7ListRow(PickerState& state,
     // and label rects instead, which comctl32 does report correctly.
     RECT rcBounds{};
     if (!GetTileFullRect(list, row, rcBounds)) return;
+
+    // Never paint outside the visible client area or outside this tile:
+    // while scrolling, a row partly scrolled out must not spill over the
+    // group header or leave frames in the empty area below the list.
+    struct DcStateGuard {
+        HDC dc;
+        int saved;
+        ~DcStateGuard() {
+            if (saved) RestoreDC(dc, saved);
+        }
+    } dcGuard{hdc, SaveDC(hdc)};
+    {
+        RECT clientArea{};
+        GetClientRect(list, &clientArea);
+        RECT clipRect{};
+        if (!IntersectRect(&clipRect, &rcBounds, &clientArea)) return;
+        IntersectClipRect(hdc, clipRect.left, clipRect.top, clipRect.right,
+                          clipRect.bottom);
+    }
     RECT rcIcon{};
     const bool hasIconRect =
         ListView_GetItemRect(list, row, &rcIcon, LVIR_ICON) != FALSE;
@@ -5552,8 +6243,12 @@ static void PaintWin7ListRow(PickerState& state,
         COLORREF background = ListView_GetBkColor(list);
         if (background == CLR_NONE || background == CLR_DEFAULT)
             background = GetSysColor(COLOR_WINDOW);
-        BrushOwner light(CreateSolidBrush(background));
-        if (light) FillRect(hdc, &rcBounds, light.Get());
+        // The DC brush needs no GDI object of our own (no per-row
+        // CreateSolidBrush, nothing to leak); the SaveDC/RestoreDC guard
+        // above restores the DC's brush colour afterwards.
+        SetDCBrushColor(hdc, background);
+        FillRect(hdc, &rcBounds,
+                 static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
     const bool listFocused = GetFocus() == list;
     RowHighlight highlight = RowHighlight::None;
@@ -5918,9 +6613,29 @@ static LRESULT CALLBACK PickerListSubclassProc(HWND window, UINT message,
         case WM_VSCROLL:
         case WM_KEYDOWN:
         case WM_SIZE: {
+            // Small cache: the last vertical scroll position. At the top or
+            // bottom limit (and when reversing direction there) many wheel
+            // messages do not move the list at all, and repainting for
+            // them is pure lag.
+            SCROLLINFO scrollBefore{sizeof(scrollBefore), SIF_POS | SIF_RANGE};
+            GetScrollInfo(window, SB_VERT, &scrollBefore);
             const LRESULT result =
                 DefSubclassProc(window, message, wParam, lParam);
+            SCROLLINFO scrollAfter{sizeof(scrollAfter), SIF_POS | SIF_RANGE};
+            GetScrollInfo(window, SB_VERT, &scrollAfter);
+            const bool scrolledNothing =
+                (message == WM_MOUSEWHEEL || message == WM_VSCROLL) &&
+                scrollBefore.nPos == scrollAfter.nPos;
+            if (scrolledNothing) return result;
             if (state) SyncListHoverToCursor(*state);
+            // comctl32 scrolls by blitting the old pixels; our owner-drawn
+            // rows must be erased and repainted in full or stale
+            // highlight fragments and half rows remain.
+            // No RDW_UPDATENOW: a synchronous paint on every wheel/scroll
+            // message made fast scrolling lag. The update region is
+            // coalesced and painted once by the message loop.
+            RedrawWindow(window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE);
             return result;
         }
         case WM_SETFOCUS:
@@ -7127,6 +7842,2109 @@ static std::optional<std::thread> g_worker;
 // joined and replaced instead of blocking every future request.
 static std::atomic<bool> g_workerExited{false};
 
+// =============================================================================
+// Windows 8.x and Windows 10 picker styles.
+//
+// Both styles are drawn by hand in a single borderless window and reuse the
+// whole PickerState pipeline of the Windows 7 picker (handler enumeration,
+// the request flags, MakeSelectedDefault, InvokeSelectedHandler), so only the
+// presentation differs. The Windows 8.x style reproduces what the native
+// Windows 8.x picker does: the default app is detected by ProgID and then by
+// executable name and labeled "Keep using %1", and a single click on an app
+// opens the file.
+// =============================================================================
+
+enum ModernStringId {
+    MS_TITLE,
+    MS_USE_FOR_ALL,
+    MS_KEEP_USING,
+    MS_MORE_OPTIONS,
+    MS_LOOK_PC,
+    MS_LOOK_WEB,
+    MS_W10_MORE_APPS,
+    MS_W10_ALWAYS,
+    MS_W10_KEEP_USING,
+    MS_W10_OTHER,
+    MS_COUNT,
+};
+
+struct ModernLocale {
+    WORD primaryLang;
+    PCWSTR strings[MS_COUNT];
+};
+
+// Strings of the two new styles. Languages not listed here use English.
+static const ModernLocale kModernLocales[] = {
+    {LANG_ENGLISH, {
+        L"How do you want to open this file?",
+        L"Use this app for all %s files",
+        L"Keep using %1!ws!",
+        L"More options",
+        L"Look for another app on this PC",
+        L"Look for an app on the web",
+        L"More apps",
+        L"Always use this app to open %s files",
+        L"Keep using this app",
+        L"Other options",
+    }},
+    {LANG_ITALIAN, {
+        L"Come vuoi aprire questo file?",
+        L"Usa questa app per tutti i file %s",
+        L"Continua a usare %1!ws!",
+        L"Altre opzioni",
+        L"Cerca un'altra app in questo PC",
+        L"Cerca un'app sul Web",
+        L"Altre app",
+        L"Usa sempre questa app per aprire i file %s",
+        L"Continua a usare questa app",
+        L"Altre opzioni",
+    }},
+    {LANG_SPANISH, {
+        L"¿Cómo quieres abrir este archivo?",
+        L"Usar esta aplicación para todos los archivos %s",
+        L"Seguir usando %1!ws!",
+        L"Más opciones",
+        L"Buscar otra aplicación en este equipo",
+        L"Buscar una aplicación en la Web",
+        L"Más aplicaciones",
+        L"Usar siempre esta aplicación para abrir archivos %s",
+        L"Seguir usando esta aplicación",
+        L"Otras opciones",
+    }},
+    {LANG_FRENCH, {
+        L"Comment voulez-vous ouvrir ce fichier ?",
+        L"Utiliser cette application pour tous les fichiers %s",
+        L"Continuer à utiliser %1!ws!",
+        L"Plus d’options",
+        L"Rechercher une autre application sur ce PC",
+        L"Rechercher une application sur le Web",
+        L"Plus d’applications",
+        L"Toujours utiliser cette application pour ouvrir les fichiers %s",
+        L"Continuer à utiliser cette application",
+        L"Autres options",
+    }},
+    {LANG_GERMAN, {
+        L"Wie möchten Sie diese Datei öffnen?",
+        L"Diese App für alle %s-Dateien verwenden",
+        L"%1!ws! weiterhin verwenden",
+        L"Weitere Optionen",
+        L"Weitere App auf diesem PC suchen",
+        L"Im Web nach einer App suchen",
+        L"Weitere Apps",
+        L"Immer diese App zum Öffnen von %s-Dateien verwenden",
+        L"Diese App weiterhin verwenden",
+        L"Weitere Optionen",
+    }},
+    {LANG_PORTUGUESE, {
+        L"Como você deseja abrir este arquivo?",
+        L"Usar este aplicativo para todos os arquivos %s",
+        L"Continuar usando %1!ws!",
+        L"Mais opções",
+        L"Procurar outro aplicativo neste computador",
+        L"Procurar um aplicativo na Web",
+        L"Mais aplicativos",
+        L"Sempre usar este aplicativo para abrir arquivos %s",
+        L"Continuar usando este aplicativo",
+        L"Outras opções",
+    }},
+};
+
+static PCWSTR ModernText(ModernStringId id) {
+    const WORD primary = PRIMARYLANGID(
+        g_CurrentLocalePack.load(std::memory_order_acquire)->langId);
+    for (const ModernLocale& locale : kModernLocales) {
+        if (locale.primaryLang == primary) return locale.strings[id];
+    }
+    return kModernLocales[0].strings[id];
+}
+
+static std::wstring ReplaceAllText(std::wstring value, const std::wstring& from,
+                                   const std::wstring& to) {
+    if (from.empty()) return value;
+    size_t pos = 0;
+    while ((pos = value.find(from, pos)) != std::wstring::npos) {
+        value.replace(pos, from.size(), to);
+        pos += to.size();
+    }
+    return value;
+}
+
+// "%1!ws!" is replaced by the app name; a template without the placeholder
+// gets the name appended.
+static std::wstring FormatDefaultLabel(std::wstring format,
+                                       const std::wstring& appName) {
+    const std::wstring original = format;
+    format = ReplaceAllText(std::move(format), L"%1!ws!", appName);
+    if (format == original) {
+        if (!format.empty() && format.back() != L' ' && format.back() != L'\t')
+            format += L' ';
+        format += appName;
+    }
+    return format;
+}
+
+static std::wstring DefaultAppLabel(const std::wstring& appName) {
+    std::wstring format;
+    {
+        std::lock_guard<std::mutex> lock(g_win8LabelMutex);
+        format = g_win8DefaultLabel;
+    }
+    if (format.empty() || format == L"Keep using %1!ws!")
+        format = ModernText(MS_KEEP_USING);
+    return FormatDefaultLabel(std::move(format), appName);
+}
+
+static std::wstring FormatWithExtension(PCWSTR format,
+                                        const std::wstring& extension) {
+    return ReplaceAllText(format, L"%s", extension);
+}
+
+static std::wstring ClassDefaultProgId(const std::wstring& extension) {
+    try {
+        wchar_t value[512] = {};
+        DWORD size = sizeof(value) - sizeof(wchar_t);
+        if (RegGetValueW(HKEY_CLASSES_ROOT, extension.c_str(), nullptr,
+                         RRF_RT_REG_SZ, nullptr, value,
+                         &size) == ERROR_SUCCESS)
+            return value;
+    } catch (...) {
+    }
+    return {};
+}
+
+static std::wstring ResolveDefaultProgId(const std::wstring& extension) {
+    if (extension.size() < 2 || extension[0] != L'.') return {};
+    std::wstring progId = ReadUserChoiceProgId(extension);
+    if (progId.empty()) progId = ClassDefaultProgId(extension);
+    return progId;
+}
+
+// Same two-step test as the native Windows 8.x picker: the ProgID first, then
+// the executable file name.
+static bool IsDefaultHandlerEntry(const HandlerEntry& entry,
+                                  const std::wstring& defaultProgId) {
+    if (defaultProgId.empty()) return false;
+    if (!entry.progId.empty() &&
+        CompareStringOrdinal(entry.progId.c_str(), -1, defaultProgId.c_str(),
+                             -1, TRUE) == CSTR_EQUAL)
+        return true;
+    const std::wstring defaultExe = ExecutableFromProgId(defaultProgId);
+    const std::wstring entryExe = ExecutableForHandler(entry);
+    if (defaultExe.empty() || entryExe.empty()) return false;
+    return CompareStringOrdinal(PathFindFileNameW(defaultExe.c_str()), -1,
+                                PathFindFileNameW(entryExe.c_str()), -1,
+                                TRUE) == CSTR_EQUAL;
+}
+
+static COLORREF SystemAccentColor() {
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM",
+                     L"AccentColor", RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) == ERROR_SUCCESS) {
+        // Stored as ABGR.
+        return RGB(value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF);
+    }
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque)))
+        return RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+    return RGB(0, 120, 215);
+}
+
+// Windows 8.x tile color of an app: the most saturated dominant hue of its
+// icon, brought into a range where white or dark glyphs stay readable.
+static COLORREF DominantIconColor(HICON icon) {
+    const COLORREF fallback = RGB(96, 107, 125);
+    if (!icon) return fallback;
+    ICONINFO info{};
+    if (!GetIconInfo(icon, &info)) return fallback;
+    COLORREF result = fallback;
+    try {
+        BITMAP bm{};
+        if (info.hbmColor &&
+            GetObjectW(info.hbmColor, sizeof(bm), &bm) &&
+            bm.bmWidth > 0 && bm.bmHeight > 0 && bm.bmWidth <= 512 &&
+            bm.bmHeight <= 512) {
+            const int width = bm.bmWidth;
+            const int height = bm.bmHeight;
+            BITMAPINFO bi{};
+            bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bi.bmiHeader.biWidth = width;
+            bi.bmiHeader.biHeight = -height;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = BI_RGB;
+            std::vector<BYTE> pixels(static_cast<size_t>(width) * height * 4);
+            HDC dc = GetDC(nullptr);
+            bool got = false;
+            if (dc) {
+                got = GetDIBits(dc, info.hbmColor, 0, height, pixels.data(),
+                                &bi, DIB_RGB_COLORS) == height;
+                ReleaseDC(nullptr, dc);
+            }
+            if (got) {
+                bool hasAlpha = false;
+                for (size_t i = 3; i < pixels.size(); i += 4) {
+                    if (pixels[i]) {
+                        hasAlpha = true;
+                        break;
+                    }
+                }
+                double weight[12] = {};
+                double sum[12][3] = {};
+                for (size_t i = 0; i + 3 < pixels.size(); i += 4) {
+                    const double b = pixels[i], g = pixels[i + 1],
+                                 r = pixels[i + 2];
+                    const double a = hasAlpha ? pixels[i + 3] : 255.0;
+                    if (a < 128) continue;
+                    const double mx = std::max({r, g, b});
+                    const double mn = std::min({r, g, b});
+                    if (mx <= 0) continue;
+                    const double s = (mx - mn) / mx;
+                    const double v = mx / 255.0;
+                    if (s < 0.25 || v < 0.2) continue;
+                    double hue;
+                    const double d = mx - mn;
+                    if (mx == r) hue = std::fmod((g - b) / d, 6.0);
+                    else if (mx == g) hue = (b - r) / d + 2.0;
+                    else hue = (r - g) / d + 4.0;
+                    hue *= 60.0;
+                    if (hue < 0) hue += 360.0;
+                    int bucket = static_cast<int>(hue / 30.0) % 12;
+                    const double w = s * v * (a / 255.0);
+                    weight[bucket] += w;
+                    sum[bucket][0] += r * w;
+                    sum[bucket][1] += g * w;
+                    sum[bucket][2] += b * w;
+                }
+                int best = -1;
+                double bestWeight = 1.0;
+                for (int i = 0; i < 12; ++i) {
+                    if (weight[i] > bestWeight) {
+                        bestWeight = weight[i];
+                        best = i;
+                    }
+                }
+                if (best >= 0) {
+                    double r = sum[best][0] / weight[best];
+                    double g = sum[best][1] / weight[best];
+                    double b = sum[best][2] / weight[best];
+                    const double mx = std::max({r, g, b});
+                    double scale = 1.0;
+                    if (mx > 205.0) scale = 205.0 / mx;
+                    else if (mx < 130.0) scale = 130.0 / mx;
+                    r = std::min(255.0, r * scale);
+                    g = std::min(255.0, g * scale);
+                    b = std::min(255.0, b * scale);
+                    result = RGB(static_cast<int>(r), static_cast<int>(g),
+                                 static_cast<int>(b));
+                }
+            }
+        }
+    } catch (...) {
+    }
+    if (info.hbmColor) DeleteObject(info.hbmColor);
+    if (info.hbmMask) DeleteObject(info.hbmMask);
+    return result;
+}
+
+enum ModernItemKind {
+    MI_MESSAGE,
+    MI_APP,
+    MI_LINK_MORE,
+    MI_LINK_PC,
+    MI_LINK_WEB,
+    MI_CHECK,
+    MI_OK,
+    MI_HEADING,
+};
+
+struct ModernItem {
+    ModernItemKind kind = MI_APP;
+    RECT rc{};
+    int handler = -1;
+    bool scrolls = false;
+    bool isDefault = false;
+    std::wstring text;
+};
+
+struct ModernUi {
+    PickerState* state = nullptr;
+    HWND window = nullptr;
+    DialogStyle style = DialogStyle::Win10;
+    UINT dpi = 96;
+    bool dark = false;
+    COLORREF accent = RGB(0, 120, 215);
+    bool tilesFollowAccent = false;
+    bool tilesCustom = false;
+    COLORREF tileCustomColor = RGB(0, 120, 215);
+    bool singleClick = true;
+    bool animate = false;
+
+    FontOwner fontTitle;
+    FontOwner fontText;
+    FontOwner fontButton;
+    std::vector<IconOwner> icons;
+    std::vector<COLORREF> tileColors;
+    std::vector<char> tileColorReady;
+
+    std::wstring extension;
+    bool extensionValid = false;
+    int defaultIndex = -1;
+    std::vector<int> primary;
+    std::vector<int> secondary;
+    bool expanded = false;
+    int selected = -1;
+    bool checked = false;
+    bool hasCheck = false;
+    bool checkEnabled = true;
+    bool showError = false;
+    bool browsing = false;
+    bool seenActive = false;
+    bool escWasDown = false;
+    bool trackingMouse = false;
+    int hot = -1;
+    int pressed = -1;
+    ULONGLONG lastClickTick = 0;
+    int lastClickHandler = -1;
+
+    std::vector<ModernItem> items;
+    RECT listView{};
+    int listContentH = 0;
+    int scrollY = 0;
+    int clientW = 0;
+    int clientH = 0;
+    // Thickness of the window frame around the flyout element (0 = borderless).
+    int frame = 0;
+    // Measured height of HeadText (one 20rp line unless the title wraps).
+    int titleH = 0;
+
+    // Rows shown without scrolling; lowered when the flyout would not fit
+    // on the screen.
+    int maxRows = 6;
+    // A scrollbar is shown next to the list, and the list rows stop short of
+    // it.
+    bool scrollBar = false;
+    int listRight = 0;
+    bool sbHot = false;
+    bool sbDragging = false;
+    int sbDragY = 0;
+    int sbDragScroll = 0;
+
+    ULONGLONG animStart = 0;
+    bool animating = false;
+};
+
+static constexpr UINT_PTR kModernAnimTimer = 0x4A11;
+static constexpr UINT_PTR kModernEscTimer = 0x4A12;
+static constexpr int kModernAnimMs = 420;
+
+// Metrics of the "Open with" flyout (shell32 UIFILE9341, ImmersiveOpenWithFlyout)
+// and of the app tile it lists (UIFILE4501, AppListTile), in 96-DPI pixels.
+// Every number below is copied from those two UI files; what they declare in
+// "rp" units is scaled through MP().
+static constexpr int kModernWidth = 364;  // <Element width="364rp"/>
+
+// HeadText: padding="rect(20rp,25rp,20rp,0rp)" margin="rect(0rp,0rp,0rp,20rp)"
+static constexpr int kModernHeadPadLeft = 20;
+static constexpr int kModernHeadPadTop = 25;
+static constexpr int kModernHeadPadRight = 20;
+static constexpr int kModernHeadMarginBottom = 20;
+
+// atom(checkbox): padding="rect(20rp,0rp,20rp,0rp)"
+static constexpr int kModernCheckPadLeft = 20;
+static constexpr int kModernCheckPadRight = 20;
+// Windows 10 headings ("Keep using this app", "Other options"): top padding
+// of the first and of a later one, gap to the separator line and below it.
+static constexpr int kModernHeadingPadFirst = 6;
+static constexpr int kModernHeadingPadNext = 14;
+static constexpr int kModernHeadingLineGap = 7;
+static constexpr int kModernHeadingBelow = 6;
+// Extra space between the Windows 10 checkbox and the OK button.
+static constexpr int kModernW10CheckOkGap = 18;
+// Space between the checkbox and the first app row.
+static constexpr int kModernCheckMarginBottom = 12;
+
+// AppListTileElement: height="60rp"; tilestyle="OpenWith"
+// padding="rect(20rp,10rp,20rp,10rp)"
+static constexpr int kModernRowH = 60;
+static constexpr int kModernTilePadLeft = 20;
+static constexpr int kModernTilePadTop = 10;
+static constexpr int kModernTilePadRight = 20;
+static constexpr int kModernTilePadBottom = 10;
+
+// IconBackground: width="40rp" height="40rp" padding="rect(5rp,5rp,5rp,5rp)"
+// EdgeHighlightThickness="rect(1rp,1rp,1rp,1rp)"
+static constexpr int kModernTile = 40;
+static constexpr int kModernTileEdgeThickness = 1;
+
+// ShellItemThumbnail: width="30rp" height="30rp"
+static constexpr int kModernIcon = 30;
+
+// DisplayName: padding="rect(10rp,0rp,10rp,0rp)"
+static constexpr int kModernNamePadLeft = 10;
+static constexpr int kModernNamePadRight = 10;
+
+// OptionsButton: padding="rect(24rp,10rp,17rp,6rp)" margin="rect(0rp,10rp,0rp,35rp)"
+static constexpr int kModernOptionsPadLeft = 24;
+static constexpr int kModernOptionsPadTop = 10;
+static constexpr int kModernOptionsPadRight = 17;
+static constexpr int kModernOptionsPadBottom = 6;
+static constexpr int kModernOptionsMarginTop = 10;
+static constexpr int kModernOptionsMarginBottom = 35;
+
+// FindInPCButton: padding="rect(20rp,0rp,20rp,0rp)" margin="rect(0rp,20rp,0rp,35rp)"
+static constexpr int kModernFindPadLeft = 20;
+static constexpr int kModernFindPadRight = 20;
+static constexpr int kModernFindMarginTop = 20;
+static constexpr int kModernFindMarginBottom = 35;
+
+// WarningMessage: padding="rect(20rp,0rp,20rp,0rp)" margin="rect(0rp,20rp,0rp,30rp)"
+static constexpr int kModernWarnPadLeft = 20;
+static constexpr int kModernWarnPadRight = 20;
+static constexpr int kModernWarnMarginTop = 20;
+static constexpr int kModernWarnMarginBottom = 30;
+
+// Bottom element: padding="rect(0rp,12rp,0rp,24rp)"; its button container:
+// padding="rect(0rp,0rp,24rp,0rp)"; ConfirmButton: MinSize="size(200rp, 0rp)"
+static constexpr int kModernBottomPadTop = 12;
+static constexpr int kModernBottomPadBottom = 24;
+static constexpr int kModernOkPadRight = 24;
+static constexpr int kModernOkW = 200;
+
+// Values the UI files point at but do not spell out (their stylesheets and
+// font/string resources are separate resources), measured on the real flyout:
+// one line of resstr(3105)/resstr(4507) is 20rp tall, the TouchCheckBox glyph
+// is 21rp with 8rp to its label, the confirm button is 32rp high and the
+// scrollbar 17rp wide, with 17rp arrow buttons 13rp in from its ends.
+static constexpr int kModernLineH = 20;
+static constexpr int kModernFontSize = 15;
+static constexpr int kModernCheck = 21;
+static constexpr int kModernCheckGap = 8;
+static constexpr int kModernOkH = 32;
+static constexpr int kModernScrollW = 17;
+static constexpr int kModernScrollButton = 17;
+static constexpr int kModernScrollInset = 0;
+static constexpr int kModernScrollThumbGap = 2;
+
+// The window frame of the Windows 8.x flyout: 2rp of black around the 364rp
+// element. The Windows 10 style has no frame.
+static constexpr int kModernFrame = 2;
+
+// TouchCheckBox glyph, measured on the real flyout: a 2rp frame that DirectUI
+// draws as a 50% checkerboard of these two colours, and the check, in the
+// 21rp box, that the TouchCheckBox foreground (colour 20348) fills.
+static constexpr COLORREF kModernCheckFrameA = RGB(189, 193, 195);
+static constexpr COLORREF kModernCheckFrameB = RGB(181, 181, 181);
+static constexpr float kModernCheckGlyph[3][2] = {
+    {2.75f, 10.85f}, {9.40f, 16.90f}, {17.77f, 4.40f}};
+static constexpr float kModernCheckGlyphWidth = 3.65f;
+
+// The tile colour desktop programs get in the real flyout (measured on
+// Windows 10: the 40x40 tile of every desktop app is RGB(0, 36, 92)), and the
+// edge highlight the tile template draws on top of it:
+// EdgeHighlightColor="argb(61,153,153,153)", i.e. 24% of RGB(153,153,153).
+static constexpr COLORREF kModernDefaultTile = RGB(0, 36, 92);
+static constexpr COLORREF kModernTileEdge = RGB(153, 153, 153);
+static constexpr int kModernTileEdgeAlpha = 24;
+
+static int MP(const ModernUi& ui, int value) { return MulDiv(value, ui.dpi, 96); }
+
+static void ModernClassify(ModernUi& ui) {
+    PickerState& s = *ui.state;
+    ui.defaultIndex = -1;
+    ui.primary.clear();
+    ui.secondary.clear();
+    const std::wstring defaultProgId = ResolveDefaultProgId(ui.extension);
+    for (size_t i = 0; i < s.handlers.size(); ++i) {
+        if (ui.defaultIndex < 0 &&
+            IsDefaultHandlerEntry(s.handlers[i], defaultProgId))
+            ui.defaultIndex = static_cast<int>(i);
+    }
+    for (size_t i = 0; i < s.handlers.size(); ++i) {
+        if (static_cast<int>(i) == ui.defaultIndex) continue;
+        (s.handlers[i].recommended ? ui.primary : ui.secondary)
+            .push_back(static_cast<int>(i));
+    }
+    // With no default and nothing recommended, still show a few apps up
+    // front instead of an empty dialog.
+    if (ui.defaultIndex < 0 && ui.primary.empty()) {
+        const size_t take = std::min<size_t>(3, ui.secondary.size());
+        ui.primary.assign(ui.secondary.begin(), ui.secondary.begin() + take);
+        ui.secondary.erase(ui.secondary.begin(), ui.secondary.begin() + take);
+    }
+}
+
+static bool ModernHandlerCanBeDefault(const ModernUi& ui, int index) {
+    const PickerState& s = *ui.state;
+    if (index < 0 || static_cast<size_t>(index) >= s.handlers.size())
+        return false;
+    const HandlerEntry& e = s.handlers[static_cast<size_t>(index)];
+    return e.handler || !e.progId.empty();
+}
+
+static void ModernRefreshCheck(ModernUi& ui) {
+    const PickerState& s = *ui.state;
+    ui.hasCheck = ui.extensionValid;
+    if (s.request.forbidDefault) {
+        ui.checkEnabled = false;
+        ui.checked = false;
+    } else if (s.request.setDefaultOnly) {
+        ui.checkEnabled = false;
+        ui.checked = true;
+    } else {
+        ui.checkEnabled = ModernHandlerCanBeDefault(ui, ui.selected);
+        if (!ui.checkEnabled) ui.checked = false;
+    }
+}
+
+// Icon of a handler, extracted at exactly the pixel size the tile draws it
+// at (30rp), so DrawIconEx never has to stretch it.
+static HICON ModernIcon(ModernUi& ui, int index) {
+    PickerState& s = *ui.state;
+    if (index < 0 || static_cast<size_t>(index) >= s.handlers.size())
+        return nullptr;
+    const size_t i = static_cast<size_t>(index);
+    if (ui.icons.size() < s.handlers.size()) {
+        ui.icons.resize(s.handlers.size());
+        ui.tileColors.resize(s.handlers.size(), RGB(96, 107, 125));
+        ui.tileColorReady.resize(s.handlers.size(), 0);
+    }
+    if (!ui.icons[i])
+        ui.icons[i].Reset(EntryIcon(s.handlers[i], MP(ui, kModernIcon)));
+    return ui.icons[i].Get();
+}
+
+static COLORREF ModernTileColor(ModernUi& ui, int index) {
+    if (ui.tilesCustom) return ui.tileCustomColor;
+    if (ui.tilesFollowAccent) return ui.accent;
+    HICON icon = ModernIcon(ui, index);
+    const size_t i = static_cast<size_t>(index);
+    if (i < ui.tileColorReady.size() && !ui.tileColorReady[i]) {
+        ui.tileColors[i] = DominantIconColor(icon);
+        ui.tileColorReady[i] = 1;
+    }
+    return i < ui.tileColors.size() ? ui.tileColors[i] : RGB(96, 107, 125);
+}
+
+static void ModernAdd(ModernUi& ui, ModernItemKind kind, int x, int y, int w,
+                      int h, int handler = -1, bool scrolls = false,
+                      std::wstring text = {}, bool isDefault = false) {
+    ModernItem item;
+    item.kind = kind;
+    item.rc = RECT{x, y, x + w, y + h};
+    item.handler = handler;
+    item.scrolls = scrolls;
+    item.isDefault = isDefault;
+    item.text = std::move(text);
+    ui.items.push_back(std::move(item));
+}
+
+// Handler indexes shown in the scrolling list for the current state. The
+// default app heads the list; Windows 10 keeps everything else behind the
+// expander while a default app exists.
+static std::vector<int> ModernVisibleList(const ModernUi& ui) {
+    std::vector<int> list;
+    if (ui.defaultIndex >= 0) list.push_back(ui.defaultIndex);
+    list.insert(list.end(), ui.primary.begin(), ui.primary.end());
+    if (ui.expanded)
+        list.insert(list.end(), ui.secondary.begin(), ui.secondary.end());
+    return list;
+}
+
+// Height of a RichText with contentalign "wrapleft" (the flyout font, wrapped
+// to the given width).
+static int ModernWrappedTextHeight(const ModernUi& ui, const std::wstring& text,
+                                   int width) {
+    const int lineH = MP(ui, kModernLineH);
+    if (text.empty()) return lineH;
+    HDC dc = GetDC(nullptr);
+    if (!dc) return lineH;
+    HGDIOBJ old = SelectObject(dc, ui.fontText.Get());
+    RECT rc{0, 0, std::max(1, width), 0};
+    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rc,
+              DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    SelectObject(dc, old);
+    ReleaseDC(nullptr, dc);
+    return std::max(lineH, static_cast<int>(rc.bottom - rc.top));
+}
+
+// Lays the flyout out like the element tree of UIFILE9341:
+//
+//   ImmersiveOpenWithFlyout                  width="364rp" background="20346"
+//   |- HeadText                 layoutpos="top"
+//   |                           padding rect(20rp,25rp,20rp,0rp)
+//   |                           margin  rect(0rp,0rp,0rp,20rp)
+//   |- checkbox                 padding rect(20rp,0rp,20rp,0rp)
+//   '- OpenwithListScrollViewer layoutpos="client"
+//      |- AppsListContainer     the app lists, then the two hyperlinks
+//      |  |- AppItemList rows   60rp AppListTile elements (UIFILE4501)
+//      |  |- OptionsButton      padding rect(24rp,10rp,17rp,6rp)
+//      |  |                    margin  rect(0rp,10rp,0rp,35rp)
+//      |  '- FindInPCButton     padding rect(20rp,0rp,20rp,0rp)
+//      |                       margin  rect(0rp,20rp,0rp,35rp)
+//      '- bottom element        layoutpos="bottom" padding rect(0rp,12rp,0rp,24rp)
+//         '- button container   padding rect(0rp,0rp,24rp,0rp)
+//            '- ConfirmButton   MinSize="size(200rp, 0rp)"
+//
+// Every CategoryText and LineSeparator of the file is visible="false"
+// height="0rp", so no heading and no separator is drawn. The bottom element's
+// own TouchCheckBox is the same resstr(3116) setting as the checkbox at the
+// top, which is the one the flyout shows.
+static void ModernLayout(ModernUi& ui) {
+    PickerState& s = *ui.state;
+    const bool win8 = ui.style == DialogStyle::Win8;
+    ui.items.clear();
+    const int W = MP(ui, kModernWidth);
+    const int lineH = MP(ui, kModernLineH);
+    const int rowH = MP(ui, kModernRowH);
+    // The window frame lies outside the 364rp element, so the flyout starts
+    // at (frame, frame) of the window.
+    ui.frame = win8 ? MP(ui, kModernFrame) : 0;
+    const int ox = ui.frame;
+    const int oy = ui.frame;
+    ui.clientW = W;
+
+    // HeadText.
+    ui.titleH = ModernWrappedTextHeight(
+        ui, ModernText(MS_TITLE),
+        W - MP(ui, kModernHeadPadLeft) - MP(ui, kModernHeadPadRight));
+    int y = oy + MP(ui, kModernHeadPadTop) + ui.titleH +
+            MP(ui, kModernHeadMarginBottom);
+
+    // checkbox: one line tall (the 21rp glyph overhangs it by 1rp, like the
+    // real one), or as many lines as its wrapped label needs.
+    if (ui.hasCheck && win8) {
+        const std::wstring label = FormatWithExtension(
+            ModernText(win8 ? MS_USE_FOR_ALL : MS_W10_ALWAYS), ui.extension);
+        const int labelH = ModernWrappedTextHeight(
+            ui, label,
+            W - MP(ui, kModernCheckPadLeft) - MP(ui, kModernCheck) -
+                MP(ui, kModernCheckGap) - MP(ui, kModernCheckPadRight));
+        ModernAdd(ui, MI_CHECK, ox, y, W, std::max(labelH, MP(ui, kModernCheck)),
+                  -1, false, label);
+        y += std::max(labelH, MP(ui, kModernCheck)) +
+             MP(ui, kModernCheckMarginBottom);
+    }
+
+    // OpenwithListScrollViewer / AppsListContainer: the app lists and both
+    // hyperlinks scroll together; only the bottom element is fixed.
+    const int listTop = y;
+    const std::vector<int> rows = ModernVisibleList(ui);
+    int cursor = listTop;
+    int headingsH = 0;
+    bool otherHeadingDone = false;
+    for (size_t row = 0; row < rows.size(); ++row) {
+        const int index = rows[row];
+        const bool isDef = index == ui.defaultIndex;
+        if (!win8 && ui.defaultIndex >= 0 && (isDef || !otherHeadingDone)) {
+            const bool first = isDef;
+            if (!isDef) otherHeadingDone = true;
+            const int pad = MP(ui, first ? kModernHeadingPadFirst
+                                         : kModernHeadingPadNext);
+            const int h = pad + lineH + MP(ui, kModernHeadingLineGap) + 1 +
+                          MP(ui, kModernHeadingBelow);
+            ModernAdd(ui, MI_HEADING, ox, cursor, W, h, first ? 0 : 1, true,
+                      ModernText(first ? MS_W10_KEEP_USING : MS_W10_OTHER));
+            cursor += h;
+            headingsH += h;
+        }
+        const std::wstring& name =
+            s.handlers[static_cast<size_t>(index)].displayName;
+        ModernAdd(ui, MI_APP, ox, cursor, W, rowH, index, true,
+                  isDef && win8 ? DefaultAppLabel(name) : name, isDef);
+        cursor += rowH;
+    }
+    const int rowsBottom = cursor;
+    if (rows.empty()) {
+        // WarningMessage.
+        const std::wstring message = LOC(STR_NO_HANDLERS);
+        const int width =
+            W - MP(ui, kModernWarnPadLeft) - MP(ui, kModernWarnPadRight);
+        cursor += MP(ui, kModernWarnMarginTop);
+        const int messageH = ModernWrappedTextHeight(ui, message, width);
+        ModernAdd(ui, MI_MESSAGE, ox + MP(ui, kModernWarnPadLeft), cursor, width,
+                  messageH, -1, true, message);
+        cursor += messageH + MP(ui, kModernWarnMarginBottom);
+    }
+
+    // OptionsButton, the hyperlink that follows the recommended apps: the
+    // expander while apps are hidden, otherwise the Web search link.
+    const bool moreVisible = !ui.expanded && (win8 || !ui.secondary.empty());
+    const bool webVisible =
+        !moreVisible && g_showWebLink.load(std::memory_order_acquire);
+    if (moreVisible || webVisible) {
+        cursor += (win8 && moreVisible) ? MP(ui, kModernOptionsMarginTop) : 0;
+        const int h = MP(ui, kModernOptionsPadTop) + lineH +
+                      MP(ui, kModernOptionsPadBottom);
+        ModernAdd(ui, moreVisible ? MI_LINK_MORE : MI_LINK_WEB, ox, cursor, W, h,
+                  -1, true,
+                  ModernText(moreVisible ? (win8 ? MS_MORE_OPTIONS : MS_W10_MORE_APPS)
+                                         : MS_LOOK_WEB));
+        // The web link sits right above the "look on this PC" link, without
+        // the 35rp + 20rp gap of the original UI file (both styles).
+        cursor += h + (webVisible ? 0
+                                  : MP(ui, win8 ? kModernOptionsMarginBottom : 16));
+    }
+    // FindInPCButton.
+    if (!moreVisible) {
+        cursor += webVisible ? MP(ui, 8)
+                                        : MP(ui, kModernFindMarginTop);
+        ModernAdd(ui, MI_LINK_PC, ox, cursor, W, lineH, -1, true,
+                  ModernText(MS_LOOK_PC));
+        cursor += lineH + MP(ui, 16);
+    }
+
+    // The viewer shows the whole container when it fits; with more rows than
+    // ui.maxRows it scrolls, and the rows stop short of the scrollbar.
+    const int contentH = cursor - listTop;
+    const int viewH =
+        std::min(contentH, ui.maxRows * rowH + headingsH + (cursor - rowsBottom));
+    ui.listContentH = contentH;
+    ui.listView = RECT{ox, listTop, ox + W, listTop + viewH};
+    ui.scrollBar = contentH > viewH;
+    ui.listRight = ox + W - (ui.scrollBar ? MP(ui, kModernScrollW) : 0);
+    for (ModernItem& item : ui.items)
+        if (item.kind == MI_APP || item.kind == MI_HEADING)
+            item.rc.right = ui.listRight;
+
+    // Windows 10: the checkbox sits under the links, then the confirm button.
+    int bottomH = 0;
+    if (!win8) {
+        int checkH = 0;
+        int checkTop = 0;
+        if (ui.hasCheck) {
+            const std::wstring label =
+                FormatWithExtension(ModernText(MS_W10_ALWAYS), ui.extension);
+            const int labelH = ModernWrappedTextHeight(
+                ui, label,
+                W - MP(ui, kModernCheckPadLeft) - MP(ui, kModernCheck) -
+                    MP(ui, kModernCheckGap) - MP(ui, kModernCheckPadRight));
+            checkH = std::max(labelH, MP(ui, kModernCheck));
+            checkTop = MP(ui, 8);
+            ModernAdd(ui, MI_CHECK, ox, listTop + viewH + checkTop, W, checkH,
+                      -1, false, label);
+        }
+        const int okW = MP(ui, kModernOkW);
+        const int okH = MP(ui, kModernOkH);
+        const int gap = MP(ui, kModernBottomPadTop) +
+                        (ui.hasCheck ? MP(ui, kModernW10CheckOkGap) : 0);
+        ModernAdd(ui, MI_OK, ox + W - MP(ui, kModernOkPadRight) - okW,
+                  listTop + viewH + checkTop + checkH + gap, okW, okH, -1, false,
+                  LOC(STR_OK));
+        bottomH = checkTop + checkH + gap + okH + MP(ui, kModernBottomPadBottom);
+    }
+    ui.clientH = listTop + viewH + bottomH - oy;
+}
+
+static void ModernClampScroll(ModernUi& ui) {
+    const int viewH = ui.listView.bottom - ui.listView.top;
+    const int maxScroll = std::max(0, ui.listContentH - viewH);
+    ui.scrollY = std::min(std::max(0, ui.scrollY), maxScroll);
+}
+
+static RECT ModernItemRect(const ModernUi& ui, const ModernItem& item) {
+    RECT rc = item.rc;
+    if (item.scrolls) OffsetRect(&rc, 0, -ui.scrollY);
+    return rc;
+}
+
+static void ModernEnsureVisible(ModernUi& ui, int handler) {
+    for (const ModernItem& item : ui.items) {
+        if (item.kind != MI_APP || item.handler != handler || !item.scrolls)
+            continue;
+        const int top = item.rc.top - ui.listView.top;
+        const int bottom = item.rc.bottom - ui.listView.top;
+        const int viewH = ui.listView.bottom - ui.listView.top;
+        if (top < ui.scrollY) ui.scrollY = top;
+        else if (bottom > ui.scrollY + viewH) ui.scrollY = bottom - viewH;
+        ModernClampScroll(ui);
+        return;
+    }
+}
+
+// Lays the dialog out for the current state and resizes the window to match,
+// keeping its top-left corner on screen.
+static void ModernRelayout(ModernUi& ui, bool resizeWindow) {
+    ModernRefreshCheck(ui);
+    HMONITOR monitor = MonitorFromWindow(
+        ui.window ? ui.window : ui.state->request.owner,
+        MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    const int workH = GetMonitorInfoW(monitor, &mi)
+                          ? mi.rcWork.bottom - mi.rcWork.top
+                          : 0;
+    // The tiles are 60rp tall, so six rows plus the title, the links and the
+    // button can be taller than a small screen: give up rows, down to three,
+    // rather than letting the window run off the bottom.
+    ui.maxRows = 6;
+    for (;;) {
+        ModernLayout(ui);
+        if (workH <= 0 || ui.clientH + 2 * ui.frame <= workH || ui.maxRows <= 3)
+            break;
+        --ui.maxRows;
+    }
+    ModernClampScroll(ui);
+    if (!resizeWindow || !ui.window || !IsWindow(ui.window)) return;
+    RECT wr{};
+    GetWindowRect(ui.window, &wr);
+    int x = wr.left, y = wr.top;
+    const int windowW = ui.clientW + 2 * ui.frame;
+    const int windowH = ui.clientH + 2 * ui.frame;
+    if (y + windowH > mi.rcWork.bottom)
+        y = std::max<int>(mi.rcWork.top, mi.rcWork.bottom - windowH);
+    SetWindowPos(ui.window, nullptr, x, y, windowW, windowH,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(ui.window, nullptr, FALSE);
+}
+
+static void ModernInitResources(ModernUi& ui) {
+    // resstr(3105) (every RichText of the flyout) and resstr(4507) (the
+    // tile's DisplayName) are the same face on the real flyout: 15rp Segoe UI,
+    // 11px capitals on a 20rp line. The font resources themselves are not
+    // part of the UI files.
+    auto make = [&](int height, int weight, PCWSTR face) {
+        return CreateFontW(-MP(ui, height), 0, 0, 0, weight, FALSE, FALSE,
+                           FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                           CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                           DEFAULT_PITCH | FF_DONTCARE, face);
+    };
+    const PCWSTR face =
+        ui.style == DialogStyle::Win8 ? L"Segoe UI Semilight" : L"Segoe UI";
+    ui.fontTitle.Reset(make(kModernFontSize, FW_NORMAL, face));
+    ui.fontText.Reset(make(kModernFontSize, FW_NORMAL, face));
+    // The confirm button of the Windows 10 flyout is set in semibold.
+    ui.fontButton.Reset(make(kModernFontSize, FW_SEMIBOLD, L"Segoe UI Semibold"));
+    ui.accent = SystemAccentColor();
+    ui.dark = ui.style == DialogStyle::Win10 && ResolveDarkMode();
+    ui.tilesFollowAccent =
+        g_win8TileColors.load(std::memory_order_acquire) == Win8TileColors::Accent;
+    ui.tilesCustom =
+        g_win8TileColors.load(std::memory_order_acquire) == Win8TileColors::Custom;
+    ui.tileCustomColor = g_win8CustomTileColor.load(std::memory_order_acquire);
+    ui.singleClick = g_win8SingleClick.load(std::memory_order_acquire);
+    BOOL clientAnimation = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &clientAnimation, 0);
+    ui.animate = ui.style == DialogStyle::Win8 &&
+                 g_win8Animation.load(std::memory_order_acquire) &&
+                 clientAnimation;
+}
+
+// ---- painting ---------------------------------------------------------------
+
+// A colour id as the UI files write it (background="20346", foreground="20089",
+// ...). The id is 20001 + the immersive colour type, so each one has a name;
+// DirectUI resolves the id against the user's immersive colour set and the mod
+// asks uxtheme for the very same value, falling back to the published default
+// of the light colour set when that undocumented API is not available.
+struct ModernColorRef {
+    int id;
+    PCWSTR name;
+    COLORREF fallback;
+};
+
+static constexpr ModernColorRef kModernFlyoutBackground = {
+    20346, L"ImmersiveLightBackground", RGB(255, 255, 255)};
+static constexpr ModernColorRef kModernFlyoutText = {
+    20348, L"ImmersiveLightPrimaryText", RGB(0, 0, 0)};
+static constexpr ModernColorRef kModernFlyoutDisabledText = {
+    20350, L"ImmersiveLightDisabledText", RGB(153, 153, 153)};
+static constexpr ModernColorRef kModernTileHoverBackground = {
+    20355, L"ImmersiveLightHoverBackground", RGB(222, 222, 222)};
+static constexpr ModernColorRef kModernTileHoverText = {
+    20357, L"ImmersiveLightHoverPrimaryText", RGB(0, 0, 0)};
+static constexpr ModernColorRef kModernFlyoutLink = {
+    20089, L"ImmersiveControlLightLinkRest", RGB(0, 132, 240)};
+static constexpr ModernColorRef kModernFlyoutLinkHover = {
+    20091, L"ImmersiveControlLightLinkHover", RGB(40, 158, 255)};
+static constexpr ModernColorRef kModernFlyoutLinkPressed = {
+    20092, L"ImmersiveControlLightLinkPressed", RGB(98, 184, 255)};
+
+// uxtheme's undocumented immersive colour API (Windows 8 and later):
+//   #95  GetImmersiveColorFromColorSetEx(set, type, highContrast) -> 0xAABBGGRR
+//   #96  GetImmersiveColorTypeFromName(name)                      -> type
+//   #98  GetImmersiveUserColorSetPreference(force, skip)          -> colour set
+struct ModernImmersiveColorApi {
+    using FromColorSetEx = DWORD(WINAPI*)(UINT, UINT, BOOL);
+    using TypeFromName = UINT(WINAPI*)(PCWSTR);
+    using UserColorSet = UINT(WINAPI*)(BOOL, BOOL);
+
+    FromColorSetEx fromColorSetEx = nullptr;
+    TypeFromName typeFromName = nullptr;
+    UserColorSet userColorSet = nullptr;
+
+    template <typename T>
+    static T Load(HMODULE module, PCSTR name, WORD ordinal) {
+        void* proc = reinterpret_cast<void*>(GetProcAddress(module, name));
+        if (!proc)
+            proc = reinterpret_cast<void*>(
+                GetProcAddress(module, MAKEINTRESOURCEA(ordinal)));
+        T function = nullptr;
+        static_assert(sizeof(function) == sizeof(proc));
+        std::memcpy(&function, &proc, sizeof(proc));
+        return function;
+    }
+
+    ModernImmersiveColorApi() {
+        HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
+        if (!uxtheme) uxtheme = LoadLibraryW(L"uxtheme.dll");
+        if (!uxtheme) return;
+        // Wine exports unrelated functions at these ordinals.
+        if (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version"))
+            return;
+        fromColorSetEx =
+            Load<FromColorSetEx>(uxtheme, "GetImmersiveColorFromColorSetEx", 95);
+        typeFromName =
+            Load<TypeFromName>(uxtheme, "GetImmersiveColorTypeFromName", 96);
+        userColorSet = Load<UserColorSet>(
+            uxtheme, "GetImmersiveUserColorSetPreference", 98);
+    }
+
+    bool available() const { return fromColorSetEx && typeFromName; }
+
+    // The colour set the flyout's Light stylesheet is resolved against: the
+    // user's own set when it is a light one (there the link colours follow the
+    // accent colour), otherwise the first, light, set.
+    UINT LightColorSet() const {
+        if (userColorSet) {
+            const UINT set = userColorSet(FALSE, FALSE);
+            if (set != 0) {
+                const UINT type = typeFromName(L"ImmersiveLightBackground");
+                const DWORD argb = type ? fromColorSetEx(set, type, FALSE) : 0;
+                if (argb && (GetRValue(argb) + GetGValue(argb) +
+                             GetBValue(argb)) / 3 > 128)
+                    return set;
+            }
+        }
+        return 0;
+    }
+};
+
+static COLORREF ModernImmersiveColor(const ModernColorRef& ref) {
+    static const ModernImmersiveColorApi api;
+    if (api.available()) {
+        const UINT type = api.typeFromName(ref.name);
+        if (type) {
+            const DWORD argb =
+                api.fromColorSetEx(api.LightColorSet(), type, FALSE);
+            if (argb) return argb & 0x00FFFFFF;
+        }
+    }
+    return ref.fallback;
+}
+
+class ModernColorCache {
+   public:
+    COLORREF Get(const ModernColorRef& ref) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = colors_.find(ref.id);
+        if (it != colors_.end()) return it->second;
+        const COLORREF color = ModernImmersiveColor(ref);
+        colors_.emplace(ref.id, color);
+        return color;
+    }
+
+    void Clear() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        colors_.clear();
+    }
+
+   private:
+    std::mutex mutex_;
+    std::unordered_map<int, COLORREF> colors_;
+};
+
+static ModernColorCache& ModernColorTable() {
+    static ModernColorCache cache;
+    return cache;
+}
+
+static void ModernInvalidateColors() { ModernColorTable().Clear(); }
+
+// Colour roles of the flyout. Everything a UI file names is resolved from its
+// colour id; the rest (the window frame, the confirm button, the checkbox
+// glyph and the scrollbar, whose styles live in resources that were not
+// supplied) keeps the values measured on the real flyout.
+struct ModernPalette {
+    COLORREF bg;                 // 20346 flyout background
+    COLORREF text;               // 20348 RichText, also the tile foreground
+    COLORREF disabledText;       // 20350 checkbox label, Enabled="false"
+    COLORREF hover;              // 20355 tile background, mousefocused
+    COLORREF hoverText;          // 20357 tile foreground, mousefocused
+    COLORREF link;               // 20089 TouchHyperlink
+    COLORREF linkHot;            // 20091 mousefocused
+    COLORREF linkDown;           // 20092 Pressed
+    COLORREF border;             // window frame
+    COLORREF buttonBg;
+    COLORREF buttonBgHot;
+    COLORREF buttonBgDown;
+    COLORREF buttonText;
+    COLORREF buttonBgDisabled;
+    COLORREF buttonTextDisabled;
+    COLORREF tile;               // IconBackground
+    COLORREF scrollTrack;
+    COLORREF scrollThumb;
+    COLORREF scrollThumbHot;
+    COLORREF scrollArrow;
+};
+
+static COLORREF ModernBlend(COLORREF a, COLORREF b, int bPercent) {
+    const int keep = 100 - bPercent;
+    return RGB((GetRValue(a) * keep + GetRValue(b) * bPercent) / 100,
+               (GetGValue(a) * keep + GetGValue(b) * bPercent) / 100,
+               (GetBValue(a) * keep + GetBValue(b) * bPercent) / 100);
+}
+
+static ModernPalette ModernColors(const ModernUi& ui) {
+    ModernPalette p{};
+    p.tile = ui.tilesCustom ? ui.tileCustomColor : kModernDefaultTile;
+    if (ui.dark) {
+        // The UI file's stylesheet is the light one; the dark theme keeps the
+        // colours measured on the dark flyout.
+        p.bg = RGB(31, 31, 31);
+        p.text = RGB(255, 255, 255);
+        p.hoverText = p.text;
+        p.hover = RGB(45, 45, 45);
+        p.disabledText = RGB(102, 102, 102);
+        p.link = RGB(179, 222, 255);
+        p.linkHot = RGB(115, 196, 255);
+        p.linkDown = RGB(72, 177, 255);
+        p.border = RGB(84, 84, 84);
+        p.buttonBg = RGB(51, 51, 51);
+        p.buttonBgHot = RGB(61, 61, 61);
+        p.buttonBgDown = RGB(77, 77, 77);
+        p.buttonText = RGB(255, 255, 255);
+        p.buttonBgDisabled = RGB(42, 42, 42);
+        p.buttonTextDisabled = RGB(120, 120, 120);
+        p.scrollTrack = RGB(43, 43, 43);
+        p.scrollThumb = RGB(77, 77, 77);
+        p.scrollThumbHot = RGB(107, 107, 107);
+        p.scrollArrow = RGB(160, 160, 160);
+        return p;
+    }
+    ModernColorCache& colors = ModernColorTable();
+    p.bg = colors.Get(kModernFlyoutBackground);
+    p.text = colors.Get(kModernFlyoutText);
+    p.hover = colors.Get(kModernTileHoverBackground);
+    p.hoverText = colors.Get(kModernTileHoverText);
+    p.disabledText = colors.Get(kModernFlyoutDisabledText);
+    p.link = colors.Get(kModernFlyoutLink);
+    p.linkHot = colors.Get(kModernFlyoutLinkHover);
+    p.linkDown = colors.Get(kModernFlyoutLinkPressed);
+    p.border = RGB(0, 0, 0);
+    p.buttonBg = RGB(204, 204, 204);
+    p.buttonBgHot = RGB(216, 216, 216);
+    p.buttonBgDown = RGB(181, 181, 181);
+    p.buttonText = RGB(0, 0, 0);
+    p.buttonBgDisabled = RGB(229, 229, 229);
+    p.buttonTextDisabled = RGB(166, 166, 166);
+    p.scrollTrack = RGB(239, 239, 239);
+    p.scrollThumb = RGB(205, 205, 205);
+    p.scrollThumbHot = RGB(166, 166, 166);
+    p.scrollArrow = RGB(99, 99, 99);
+    return p;
+}
+
+static void ModernFill(HDC dc, const RECT& rc, COLORREF color) {
+    HBRUSH brush = CreateSolidBrush(color);
+    if (brush) {
+        FillRect(dc, &rc, brush);
+        DeleteObject(brush);
+    }
+}
+
+static void ModernFrame(HDC dc, const RECT& rc, COLORREF color, int thickness) {
+    RECT a{rc.left, rc.top, rc.right, rc.top + thickness};
+    RECT b{rc.left, rc.bottom - thickness, rc.right, rc.bottom};
+    RECT c{rc.left, rc.top, rc.left + thickness, rc.bottom};
+    RECT d{rc.right - thickness, rc.top, rc.right, rc.bottom};
+    ModernFill(dc, a, color);
+    ModernFill(dc, b, color);
+    ModernFill(dc, c, color);
+    ModernFill(dc, d, color);
+}
+
+static void ModernDrawText(HDC dc, const std::wstring& text, RECT rc, HFONT font,
+                       COLORREF color, UINT flags = DT_SINGLELINE | DT_VCENTER |
+                                                    DT_END_ELLIPSIS | DT_NOPREFIX) {
+    if (text.empty()) return;
+    HGDIOBJ old = SelectObject(dc, font);
+    SetTextColor(dc, color);
+    SetBkMode(dc, TRANSPARENT);
+    DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rc, flags);
+    SelectObject(dc, old);
+}
+
+static void ModernCheckMark(HDC dc, const RECT& box, COLORREF color,
+                            int thickness) {
+    HPEN pen = CreatePen(PS_SOLID, thickness, color);
+    if (!pen) return;
+    HGDIOBJ old = SelectObject(dc, pen);
+    const float scale = (box.right - box.left) / 21.0f;
+    POINT pts[3];
+    for (int i = 0; i < 3; ++i) {
+        pts[i].x = box.left +
+                   static_cast<int>(kModernCheckGlyph[i][0] * scale + 0.5f);
+        pts[i].y = box.top +
+                   static_cast<int>(kModernCheckGlyph[i][1] * scale + 0.5f);
+    }
+    Polyline(dc, pts, 3);
+    SelectObject(dc, old);
+    DeleteObject(pen);
+}
+
+static double ModernEase(double t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    const double u = 1.0 - t;
+    return 1.0 - u * u * u;
+}
+
+// Vertical slide-in offset (device pixels) of the n-th animated element.
+static int ModernAnimOffset(const ModernUi& ui, int order) {
+    if (!ui.animating) return 0;
+    const double elapsed = static_cast<double>(GetTickCount64() - ui.animStart);
+    const double t = (elapsed - 45.0 * order) / 300.0;
+    return static_cast<int>((1.0 - ModernEase(t)) * MP(ui, 30));
+}
+
+// Checkbox of the two flyouts: the TouchCheckBox of the UI file. The glyph
+// itself comes from the ImmersiveStyles sheet, which is not part of the UI
+// file, so it was measured on the real flyout: a 21rp square, white inside, a
+// 2rp frame drawn as a checkerboard of two greys, and a check in the
+// TouchCheckBox foreground, colour 20348. The stylesheet has no hover or
+// pressed rule for it. GDI+ draws the check, so it is anti-aliased.
+static void ModernPaintCheckBox(const ModernUi& ui, HDC dc, const RECT& box,
+                                bool checked, bool enabled,
+                                const ModernPalette& pal) {
+    const int size = box.right - box.left;
+    if (size <= 0) return;
+    const int thickness = std::max(2, MP(ui, 2));
+    ModernFill(dc, box, pal.bg);
+    for (int y = box.top; y < box.bottom; ++y) {
+        for (int x = box.left; x < box.right; ++x) {
+            const int edge = std::min(std::min(x - box.left, box.right - 1 - x),
+                                      std::min(y - box.top, box.bottom - 1 - y));
+            if (edge >= thickness) continue;
+            SetPixel(dc, x, y, ((x + y) & 1) ? kModernCheckFrameB
+                                             : kModernCheckFrameA);
+        }
+    }
+    if (!checked) return;
+    const COLORREF glyph = enabled ? pal.text : pal.disabledText;
+    const float scale = size / 21.0f;
+    if (EnsureGdiplus()) {
+        Gdiplus::Graphics graphics(dc);
+        graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        const Gdiplus::PointF points[3] = {
+            {box.left + kModernCheckGlyph[0][0] * scale,
+             box.top + kModernCheckGlyph[0][1] * scale},
+            {box.left + kModernCheckGlyph[1][0] * scale,
+             box.top + kModernCheckGlyph[1][1] * scale},
+            {box.left + kModernCheckGlyph[2][0] * scale,
+             box.top + kModernCheckGlyph[2][1] * scale}};
+        Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(glyph), GetGValue(glyph),
+                                        GetBValue(glyph)),
+                         kModernCheckGlyphWidth * scale);
+        pen.SetLineCap(Gdiplus::LineCapFlat, Gdiplus::LineCapFlat,
+                       Gdiplus::DashCapFlat);
+        pen.SetLineJoin(Gdiplus::LineJoinRound);
+        graphics.DrawLines(&pen, points, 3);
+        // The caller blits the memory bitmap afterwards, so GDI+ has to
+        // commit its drawing first.
+        graphics.Flush(Gdiplus::FlushIntentionSync);
+        return;
+    }
+    // GDI+ is unavailable: the plain GDI check.
+    ModernCheckMark(dc, box, glyph,
+                    std::max(2, static_cast<int>(kModernCheckGlyphWidth * scale +
+                                                 0.5f)));
+}
+
+// The small down arrow after the Windows 10 "More apps" link: a stem with an
+// arrow head, drawn with GDI+ in the link colour.
+static void ModernPaintMoreArrow(const ModernUi& ui, HDC dc, const RECT& textRc,
+                                 const std::wstring& text, COLORREF color) {
+    SIZE extent{};
+    HGDIOBJ old = SelectObject(dc, ui.fontText.Get());
+    GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()),
+                          &extent);
+    SelectObject(dc, old);
+    // Measured pixel by pixel on the real flyout at 96 DPI: a 12px stem about
+    // 1.5px wide, an arrow head 11px wide and 5px high, and the stem 14.5px
+    // after the last pixel of the text.
+    const float scale = static_cast<float>(ui.dpi) / 96.0f;
+    const float cx = static_cast<float>(textRc.left + extent.cx) + 10.5f * scale;
+    const float cy = static_cast<float>(textRc.top + textRc.bottom) / 2.0f;
+    const float half = 5.0f * scale;
+    const float stem = 6.0f * scale;
+    if (!EnsureGdiplus()) return;
+    Gdiplus::Graphics graphics(dc);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(color), GetGValue(color),
+                                    GetBValue(color)),
+                     1.5f * scale);
+    pen.SetLineJoin(Gdiplus::LineJoinMiter);
+    graphics.DrawLine(&pen, cx, cy - stem, cx, cy + stem);
+    const Gdiplus::PointF head[3] = {{cx - half, cy + stem - half},
+                                     {cx, cy + stem},
+                                     {cx + half, cy + stem - half}};
+    graphics.DrawLines(&pen, head, 3);
+    graphics.Flush(Gdiplus::FlushIntentionSync);
+}
+
+static void ModernPaintItems(ModernUi& ui, HDC dc, const ModernPalette& pal,
+                             bool scrollingPass) {
+    const bool win8 = ui.style == DialogStyle::Win8;
+    const int tile = MP(ui, kModernTile);
+    const int iconSize = MP(ui, kModernIcon);
+    int appOrder = 0;
+    for (size_t i = 0; i < ui.items.size(); ++i) {
+        const ModernItem& item = ui.items[i];
+        const int order = item.kind == MI_APP ? appOrder++ : 0;
+        if (item.scrolls != scrollingPass) continue;
+        RECT rc = ModernItemRect(ui, item);
+        const bool hot = static_cast<int>(i) == ui.hot;
+        const bool down = hot && ui.pressed == static_cast<int>(i);
+        switch (item.kind) {
+            case MI_MESSAGE:
+                // WarningMessage: a RichText of the flyout, foreground 20348.
+                ModernDrawText(dc, item.text, rc, ui.fontText.Get(), pal.text,
+                               DT_WORDBREAK | DT_TOP | DT_NOPREFIX);
+                break;
+            case MI_HEADING: {
+                if (rc.bottom <= ui.listView.top || rc.top >= ui.listView.bottom)
+                    break;
+                const int pad = MP(ui, item.handler == 0
+                                           ? kModernHeadingPadFirst
+                                           : kModernHeadingPadNext);
+                RECT textRc{rc.left + MP(ui, kModernHeadPadLeft), rc.top + pad,
+                            rc.right - MP(ui, kModernHeadPadRight),
+                            rc.top + pad + MP(ui, kModernLineH)};
+                ModernDrawText(dc, item.text, textRc, ui.fontText.Get(),
+                               pal.text,
+                               DT_SINGLELINE | DT_TOP | DT_END_ELLIPSIS |
+                                   DT_NOPREFIX);
+                RECT line{textRc.left,
+                          textRc.bottom + MP(ui, kModernHeadingLineGap),
+                          textRc.right,
+                          textRc.bottom + MP(ui, kModernHeadingLineGap) + 1};
+                ModernFill(dc, line, ModernBlend(pal.bg, pal.text, 35));
+                break;
+            }
+            case MI_APP: {
+                if (item.scrolls) {
+                    if (rc.bottom <= ui.listView.top || rc.top >= ui.listView.bottom)
+                        break;
+                }
+                const bool selected = item.handler == ui.selected;
+                if (win8) OffsetRect(&rc, 0, ModernAnimOffset(ui, order));
+                // AppListTile, tilestyle="OpenWith": the whole 60rp row takes
+                // background 20355 and foreground 20357 both while the pointer
+                // is over it (mousefocused) and while it has the keyboard
+                // focus (ShowKeyFocus); the tile has no pressed state.
+                const bool lit = hot || selected;
+                // Windows 10 paints the selected app in the accent colour
+                // with white text; the hovered one stays light gray.
+                const bool accentRow = !win8 && selected;
+                if (accentRow) ModernFill(dc, rc, ui.accent);
+                else if (lit) ModernFill(dc, rc, pal.hover);
+                const int tileLeft = rc.left + MP(ui, kModernTilePadLeft);
+                const int tileTop = rc.top + MP(ui, kModernTilePadTop);
+                RECT tileRc{tileLeft, tileTop, tileLeft + tile, tileTop + tile};
+                const COLORREF fill =
+                    win8 ? ModernTileColor(ui, item.handler) : pal.tile;
+                ModernFill(dc, tileRc, fill);
+                // EdgeHighlightThickness="rect(1rp,1rp,1rp,1rp)"
+                // EdgeHighlightColor="argb(61,153,153,153)"
+                ModernFrame(dc, tileRc,
+                            ModernBlend(fill, kModernTileEdge,
+                                        kModernTileEdgeAlpha),
+                            std::max(1, MP(ui, kModernTileEdgeThickness)));
+                if (HICON icon = ModernIcon(ui, item.handler)) {
+                    // IconBackground padding rect(5rp,5rp,5rp,5rp) around the
+                    // 30rp icon. The icon was extracted at iconSize pixels, so
+                    // this is a 1:1 blit.
+                    DrawIconEx(dc, tileRc.left + (tile - iconSize) / 2,
+                               tileRc.top + (tile - iconSize) / 2, icon,
+                               iconSize, iconSize, 0, nullptr, DI_NORMAL);
+                }
+                // DisplayName: padding rect(10rp,0rp,10rp,0rp),
+                // contentalign="wrapleft|endellipsis" - the text starts at the
+                // top of the tile, not in the middle of the row.
+                RECT textRc{tileRc.right + MP(ui, kModernNamePadLeft), tileRc.top,
+                            rc.right - MP(ui, kModernTilePadRight) -
+                                MP(ui, kModernNamePadRight),
+                            tileRc.bottom};
+                ModernDrawText(dc, item.text, textRc, ui.fontText.Get(),
+                               accentRow ? RGB(255, 255, 255)
+                                         : (lit ? pal.hoverText : pal.text),
+                               DT_SINGLELINE | DT_TOP | DT_END_ELLIPSIS |
+                                   DT_NOPREFIX);
+                break;
+            }
+            case MI_LINK_MORE:
+            case MI_LINK_PC:
+            case MI_LINK_WEB: {
+                if (win8) OffsetRect(&rc, 0, ModernAnimOffset(ui, appOrder));
+                // TouchHyperlink: contentalign="middleleft", font resstr(3105),
+                // foreground 20089, 20091 under the pointer, 20092 pressed.
+                RECT textRc = rc;
+                if (item.kind == MI_LINK_PC) {
+                    textRc.left += MP(ui, kModernFindPadLeft);
+                    textRc.right -= MP(ui, kModernFindPadRight);
+                } else {
+                    // Only the 8.x "More options" link keeps its 24rp
+                    // padding; the web link lines up with the others.
+                    textRc.left += MP(ui, (win8 && item.kind == MI_LINK_MORE)
+                                              ? kModernOptionsPadLeft
+                                              : kModernFindPadLeft);
+                    textRc.right -= MP(ui, kModernOptionsPadRight);
+                    textRc.top += MP(ui, kModernOptionsPadTop);
+                    textRc.bottom -= MP(ui, kModernOptionsPadBottom);
+                }
+                const COLORREF linkColor =
+                    down ? pal.linkDown : (hot ? pal.linkHot : pal.link);
+                ModernDrawText(dc, item.text, textRc, ui.fontText.Get(),
+                               linkColor);
+                if (!win8 && item.kind == MI_LINK_MORE)
+                    ModernPaintMoreArrow(ui, dc, textRc, item.text, linkColor);
+                break;
+            }
+            case MI_CHECK: {
+                if (win8) OffsetRect(&rc, 0, ModernAnimOffset(ui, 0));
+                // TouchCheckBox: padding rect(20rp,0rp,20rp,0rp); the glyph
+                // sits at the top of the element, the label is a RichText with
+                // foreground 20348 (20350 when Enabled="false").
+                const int boxSize = MP(ui, kModernCheck);
+                RECT box{rc.left + MP(ui, kModernCheckPadLeft), rc.top,
+                         rc.left + MP(ui, kModernCheckPadLeft) + boxSize,
+                         rc.top + boxSize};
+                ModernPaintCheckBox(ui, dc, box, ui.checked, ui.checkEnabled,
+                                    pal);
+                RECT textRc{box.right + MP(ui, kModernCheckGap), rc.top,
+                            rc.right - MP(ui, kModernCheckPadRight), rc.bottom};
+                ModernDrawText(dc, item.text, textRc, ui.fontText.Get(),
+                               ui.checkEnabled ? pal.text : pal.disabledText,
+                               DT_WORDBREAK | DT_TOP | DT_END_ELLIPSIS |
+                                   DT_NOPREFIX);
+                break;
+            }
+            case MI_OK: {
+                // ConfirmButton: the real flyout's button is a flat plate
+                // without a border.
+                const bool enabled = ui.selected >= 0;
+                const COLORREF bg =
+                    !enabled ? pal.buttonBgDisabled
+                             : (down ? pal.buttonBgDown
+                                      : (hot ? pal.buttonBgHot : pal.buttonBg));
+                ModernFill(dc, rc, bg);
+                ModernDrawText(dc, item.text, rc,
+                               ui.fontButton ? ui.fontButton.Get()
+                                             : ui.fontText.Get(),
+                               enabled ? pal.buttonText : pal.buttonTextDisabled,
+                               DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
+                break;
+            }
+        }
+    }
+}
+
+// Geometry of the list's scrollbar: the bar itself, its thumb and the two
+// arrow buttons. Returns false when the list fits and no bar is shown.
+static bool ModernScrollBarRects(const ModernUi& ui, RECT& bar, RECT& thumb,
+                                 RECT& up, RECT& down) {
+    const int viewH = ui.listView.bottom - ui.listView.top;
+    if (!ui.scrollBar || viewH <= 0 || ui.listContentH <= viewH) return false;
+    const int w = MP(ui, kModernScrollW);
+    bar = RECT{ui.listRight, ui.listView.top, ui.listRight + w, ui.listView.bottom};
+    const int button = MP(ui, kModernScrollButton);
+    const int gap = MP(ui, kModernScrollThumbGap);
+    const int inset = std::min(MP(ui, kModernScrollInset),
+                               std::max(0, (viewH - 2 * button - 2 * gap) / 2));
+    up = RECT{bar.left, bar.top + inset, bar.right, bar.top + inset + button};
+    down = RECT{bar.left, bar.bottom - inset - button, bar.right,
+                bar.bottom - inset};
+    const int trackTop = up.bottom + gap;
+    const int trackBottom = down.top - gap;
+    const int trackH = trackBottom - trackTop;
+    if (trackH <= 0) return false;
+    const int thumbH = std::min(
+        trackH, std::max(MP(ui, 20), MulDiv(trackH, viewH, ui.listContentH)));
+    const int travel = trackH - thumbH;
+    const int maxScroll = ui.listContentH - viewH;
+    const int offset =
+        maxScroll > 0 && travel > 0 ? MulDiv(travel, ui.scrollY, maxScroll) : 0;
+    thumb = RECT{bar.left, trackTop + offset, bar.right,
+                 trackTop + offset + thumbH};
+    return true;
+}
+
+static void ModernPaintChevron(const ModernUi& ui, HDC dc, const RECT& button,
+                               COLORREF color, bool up) {
+    const int half = MP(ui, 4);
+    const int rise = MP(ui, 2);
+    const int cx = (button.left + button.right) / 2;
+    const int cy = (button.top + button.bottom + 1) / 2;
+    const int tip = up ? cy - rise : cy + rise;
+    const int base = up ? cy + rise : cy - rise;
+
+    // GDI+ draws the chevron anti-aliased, like the checkbox check.
+    if (EnsureGdiplus()) {
+        Gdiplus::Graphics graphics(dc);
+        graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        const Gdiplus::PointF points[3] = {
+            {static_cast<float>(cx - half), static_cast<float>(base)},
+            {static_cast<float>(cx), static_cast<float>(tip)},
+            {static_cast<float>(cx + half), static_cast<float>(base)}};
+        Gdiplus::Pen pen(Gdiplus::Color(255, GetRValue(color), GetGValue(color),
+                                        GetBValue(color)),
+                         std::max(1.5f, MP(ui, 15) / 10.0f));
+        pen.SetLineCap(Gdiplus::LineCapFlat, Gdiplus::LineCapFlat,
+                       Gdiplus::DashCapFlat);
+        pen.SetLineJoin(Gdiplus::LineJoinMiter);
+        graphics.DrawLines(&pen, points, 3);
+        // The caller blits the memory bitmap afterwards.
+        graphics.Flush(Gdiplus::FlushIntentionSync);
+        return;
+    }
+
+    // GDI+ is unavailable: the plain GDI chevron.
+    HPEN pen = CreatePen(PS_SOLID, std::max(1, MP(ui, 1)), color);
+    if (!pen) return;
+    HGDIOBJ old = SelectObject(dc, pen);
+    POINT pts[3] = {{cx - half, base}, {cx, tip}, {cx + half, base}};
+    Polyline(dc, pts, 3);
+    SelectObject(dc, old);
+    DeleteObject(pen);
+}
+
+static void ModernPaintScrollBar(const ModernUi& ui, HDC dc,
+                                 const ModernPalette& pal) {
+    RECT bar, thumb, up, down;
+    if (!ModernScrollBarRects(ui, bar, thumb, up, down)) return;
+
+    ModernFill(dc, bar, pal.scrollTrack);
+    ModernFill(dc, thumb,
+               ui.sbHot || ui.sbDragging ? pal.scrollThumbHot : pal.scrollThumb);
+    ModernPaintChevron(ui, dc, up, pal.scrollArrow, true);
+    ModernPaintChevron(ui, dc, down, pal.scrollArrow, false);
+}
+
+static void ModernPaint(ModernUi& ui, HDC target) {
+    RECT client{};
+    GetClientRect(ui.window, &client);
+    const int w = client.right - client.left;
+    const int h = client.bottom - client.top;
+    if (w <= 0 || h <= 0) return;
+    HDC dc = CreateCompatibleDC(target);
+    HBITMAP bmp = dc ? CreateCompatibleBitmap(target, w, h) : nullptr;
+    if (!dc || !bmp) {
+        if (bmp) DeleteObject(bmp);
+        if (dc) DeleteDC(dc);
+        return;
+    }
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    const ModernPalette pal = ModernColors(ui);
+    ModernFill(dc, client, pal.bg);
+
+    // HeadText: padding rect(20rp,25rp,20rp,0rp), contentalign
+    // "topleft | wrapleft | endellipsis". The launch error takes its place.
+    const bool win8 = ui.style == DialogStyle::Win8;
+    RECT titleRc{ui.frame + MP(ui, kModernHeadPadLeft),
+                 ui.frame + MP(ui, kModernHeadPadTop),
+                 ui.frame + ui.clientW - MP(ui, kModernHeadPadRight),
+                 ui.frame + MP(ui, kModernHeadPadTop) + ui.titleH};
+    if (win8) OffsetRect(&titleRc, 0, ModernAnimOffset(ui, 0));
+    ModernDrawText(dc, ui.showError ? std::wstring(LOC(STR_OPEN_FAILED))
+                                    : std::wstring(ModernText(MS_TITLE)),
+                   titleRc, ui.fontTitle.Get(),
+                   ui.showError ? RGB(200, 40, 40) : pal.text,
+                   DT_WORDBREAK | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+
+    // App rows live in the scrolling viewport and are clipped to it;
+    // everything else is fixed.
+    {
+        const int saved = SaveDC(dc);
+        HRGN clip = CreateRectRgn(ui.listView.left, ui.listView.top,
+                                  ui.listView.right, ui.listView.bottom);
+        if (clip) {
+            SelectClipRgn(dc, clip);
+            DeleteObject(clip);
+        }
+        ModernPaintItems(ui, dc, pal, true);
+        RestoreDC(dc, saved);
+        ModernPaintItems(ui, dc, pal, false);
+    }
+    ModernPaintScrollBar(ui, dc, pal);
+
+    // Window frame, outside the flyout element.
+    if (ui.frame > 0) ModernFrame(dc, client, pal.border, ui.frame);
+    BitBlt(target, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+}
+
+// ---- interaction ------------------------------------------------------------
+
+static int ModernHitTest(const ModernUi& ui, POINT pt) {
+    for (size_t i = 0; i < ui.items.size(); ++i) {
+        const ModernItem& item = ui.items[i];
+        if (item.kind == MI_MESSAGE || item.kind == MI_HEADING) continue;
+        if (item.kind == MI_OK && ui.selected < 0) continue;
+        if (item.kind == MI_CHECK && !ui.checkEnabled) continue;
+        if (item.scrolls && !PtInRect(&ui.listView, pt)) continue;
+        RECT rc = ModernItemRect(ui, item);
+        if (PtInRect(&rc, pt)) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+static void ModernAccept(ModernUi& ui, int handlerIndex) {
+    PickerState& s = *ui.state;
+    if (handlerIndex < 0 || static_cast<size_t>(handlerIndex) >= s.handlers.size())
+        return;
+    HandlerEntry& entry = s.handlers[static_cast<size_t>(handlerIndex)];
+    if (!SelectedHandlerLaunchable(entry)) {
+        ui.showError = true;
+        MessageBeep(MB_ICONERROR);
+        InvalidateRect(ui.window, nullptr, FALSE);
+        return;
+    }
+    s.chosenIndex = handlerIndex;
+    s.accepted = true;
+    s.makeDefaultRequested =
+        ui.extensionValid &&
+        (s.request.setDefaultOnly ||
+         (ui.checked && !s.request.forbidDefault &&
+          ModernHandlerCanBeDefault(ui, handlerIndex)));
+    DestroyWindow(ui.window);
+}
+
+static void ModernSelect(ModernUi& ui, int handlerIndex) {
+    ui.selected = handlerIndex;
+    ui.showError = false;
+    ModernRefreshCheck(ui);
+    ModernEnsureVisible(ui, handlerIndex);
+    InvalidateRect(ui.window, nullptr, FALSE);
+}
+
+static void ModernBrowse(ModernUi& ui) {
+    PickerState& state = *ui.state;
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(dialog.Put()))) || !dialog)
+        return;
+    DWORD options = 0;
+    if (SUCCEEDED(dialog->GetOptions(&options)))
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST |
+                           FOS_PATHMUSTEXIST);
+    const COMDLG_FILTERSPEC filters[] = {
+        {LOC(STR_PROGRAMS), L"*.exe;*.com;*.bat;*.cmd"},
+        {LOC(STR_ALL_FILES), L"*.*"},
+    };
+    dialog->SetFileTypes(ARRAYSIZE(filters), filters);
+    dialog->SetTitle(LOC(STR_BROWSE_TITLE));
+
+    BrowseDialogEvents* rawEvents = nullptr;
+    try {
+        rawEvents = new BrowseDialogEvents();
+    } catch (...) {
+        return;
+    }
+    ComPtr<IFileDialogEvents> events(rawEvents);
+    DWORD eventsCookie = 0;
+    const bool advised = SUCCEEDED(dialog->Advise(events.Get(), &eventsCookie));
+    if (g_shuttingDown.load(std::memory_order_acquire)) {
+        if (advised) dialog->Unadvise(eventsCookie);
+        return;
+    }
+    ui.browsing = true;
+    const HRESULT showHr = dialog->Show(ui.window);
+    ui.browsing = false;
+    if (advised) dialog->Unadvise(eventsCookie);
+    g_activeBrowseHwnd.store(nullptr, std::memory_order_release);
+    if (FAILED(showHr) || g_shuttingDown.load(std::memory_order_acquire) ||
+        !ui.window || !IsWindow(ui.window))
+        return;
+    ComPtr<IShellItem> item;
+    if (FAILED(dialog->GetResult(item.Put())) || !item) return;
+    PWSTR raw = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw)) || !raw) return;
+    const std::wstring executable = TakeTaskString(raw);
+    if (executable.empty()) return;
+    if (IsOpenWithExecutable(executable)) {
+        ui.showError = true;
+        MessageBeep(MB_ICONWARNING);
+        InvalidateRect(ui.window, nullptr, FALSE);
+        return;
+    }
+    for (size_t i = 0; i < state.handlers.size(); ++i) {
+        if (!_wcsicmp(state.handlers[i].internalName.c_str(), executable.c_str())) {
+            ModernAccept(ui, static_cast<int>(i));
+            return;
+        }
+    }
+    HandlerEntry entry;
+    entry.browsed = true;
+    entry.internalName = executable;
+    entry.progId = ApplicationProgIdForExecutable(executable);
+    entry.companyName = ExecutableCompanyName(executable, entry.progId);
+    PCWSTR name = PathFindFileNameW(executable.c_str());
+    entry.displayName = name && *name ? name : executable;
+    if (entry.displayName.size() > 4 &&
+        !_wcsicmp(entry.displayName.c_str() + entry.displayName.size() - 4, L".exe"))
+        entry.displayName.resize(entry.displayName.size() - 4);
+    state.handlers.push_back(std::move(entry));
+    ModernAccept(ui, static_cast<int>(state.handlers.size() - 1));
+}
+
+static void ModernActivateItem(ModernUi& ui, int itemIndex) {
+    if (itemIndex < 0 || static_cast<size_t>(itemIndex) >= ui.items.size()) return;
+    const ModernItem item = ui.items[static_cast<size_t>(itemIndex)];
+    switch (item.kind) {
+        case MI_APP: {
+            const ULONGLONG now = GetTickCount64();
+            const bool second = ui.lastClickHandler == item.handler &&
+                                now - ui.lastClickTick <= GetDoubleClickTime();
+            ui.lastClickHandler = item.handler;
+            ui.lastClickTick = now;
+            ModernSelect(ui, item.handler);
+            // Windows 8.x opens the app on a single click; Windows 10 needs
+            // OK or a double click.
+            if ((ui.style == DialogStyle::Win8 && ui.singleClick) || second)
+                ModernAccept(ui, item.handler);
+            break;
+        }
+        case MI_LINK_MORE:
+            ui.expanded = true;
+            ui.hot = -1;
+            ui.pressed = -1;
+            ModernRelayout(ui, true);
+            break;
+        case MI_LINK_PC:
+            ModernBrowse(ui);
+            break;
+        case MI_LINK_WEB:
+            WebSearch(ui.state->request.path);
+            break;
+        case MI_CHECK:
+            if (ui.checkEnabled) {
+                ui.checked = !ui.checked;
+                InvalidateRect(ui.window, nullptr, FALSE);
+            }
+            break;
+        case MI_OK:
+            ModernAccept(ui, ui.selected);
+            break;
+        default:
+            break;
+    }
+}
+
+static void ModernMoveSelection(ModernUi& ui, int delta, bool toEnd) {
+    std::vector<int> order;
+    for (const ModernItem& item : ui.items)
+        if (item.kind == MI_APP && std::find(order.begin(), order.end(), item.handler) == order.end())
+            order.push_back(item.handler);
+    if (order.empty()) return;
+    int pos = -1;
+    for (size_t i = 0; i < order.size(); ++i)
+        if (order[i] == ui.selected) pos = static_cast<int>(i);
+    int next;
+    if (toEnd) next = delta < 0 ? 0 : static_cast<int>(order.size()) - 1;
+    else if (pos < 0) next = delta < 0 ? static_cast<int>(order.size()) - 1 : 0;
+    else next = std::min(std::max(0, pos + delta), static_cast<int>(order.size()) - 1);
+    ModernSelect(ui, order[static_cast<size_t>(next)]);
+}
+
+static ModernUi* ModernFromWindow(HWND window) {
+    return reinterpret_cast<ModernUi*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+}
+
+static LRESULT ModernWndProcBody(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    ModernUi* ui = ModernFromWindow(window);
+    switch (message) {
+        case WM_NCCREATE: {
+            auto create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+            ui = static_cast<ModernUi*>(create->lpCreateParams);
+            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ui));
+            if (ui) {
+                ui->window = window;
+                ui->state->window = window;
+                g_currentWindow.store(window, std::memory_order_release);
+            }
+            return TRUE;
+        }
+        case WM_NCCALCSIZE:
+            // The whole window is client area: the sizing frame exists only
+            // for the DWM shadow.
+            return 0;
+        case WM_NCACTIVATE:
+            // Let the activation state change without the default frame
+            // repaint (lParam = -1), which would draw over the black frame
+            // of the Windows 8.x style when the flyout loses focus.
+            DefWindowProcW(window, message, wParam, -1);
+            RedrawWindow(window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_UPDATENOW);
+            return TRUE;
+        case WM_NCPAINT:
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC hdc = BeginPaint(window, &ps);
+            if (hdc && ui) ModernPaint(*ui, hdc);
+            EndPaint(window, &ps);
+            return 0;
+        }
+        case WM_SHOWWINDOW:
+            if (wParam && ui && ui->animate && !ui->animating && !ui->animStart) {
+                ui->animStart = GetTickCount64();
+                ui->animating = true;
+                SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA);
+                SetTimer(window, kModernAnimTimer, 15, nullptr);
+            }
+            break;
+        case WM_TIMER:
+            if (ui && wParam == kModernEscTimer) {
+                const bool down = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+                const bool pressed = down && !ui->escWasDown;
+                ui->escWasDown = down;
+                if (pressed && GetForegroundWindow() != window && !ui->browsing)
+                    PostMessageW(window, WM_CLOSE, 0, 0);
+                return 0;
+            }
+            if (ui && wParam == kModernAnimTimer) {
+                const ULONGLONG elapsed = GetTickCount64() - ui->animStart;
+                if (elapsed >= kModernAnimMs) {
+                    KillTimer(window, kModernAnimTimer);
+                    ui->animating = false;
+                    SetWindowLongPtrW(window, GWL_EXSTYLE,
+                                      GetWindowLongPtrW(window, GWL_EXSTYLE) & ~WS_EX_LAYERED);
+                    RedrawWindow(window, nullptr, nullptr,
+                                 RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
+                } else {
+                    const BYTE alpha = static_cast<BYTE>(
+                        255.0 * ModernEase(static_cast<double>(elapsed) / 220.0));
+                    SetLayeredWindowAttributes(window, 0, alpha, LWA_ALPHA);
+                    InvalidateRect(window, nullptr, FALSE);
+                }
+                return 0;
+            }
+            break;
+        case WM_ACTIVATE:
+            if (!ui) break;
+            // Like the Windows 8.x and 10 flyouts, clicking outside (any
+            // other window taking the focus) dismisses the prompt. Not for
+            // windows this flyout owns (file browser, message boxes), and
+            // not before it has been active once (opening animation).
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                HWND other = reinterpret_cast<HWND>(lParam);
+                const bool ours =
+                    ui->browsing ||
+                    (other && (other == window || IsChild(window, other) ||
+                               GetWindow(other, GW_OWNER) == window ||
+                               GetAncestor(other, GA_ROOTOWNER) == window));
+                if (ui->seenActive && !ours)
+                    PostMessageW(window, WM_CLOSE, 0, 0);
+            }
+            if (LOWORD(wParam) != WA_INACTIVE) {
+                ui->seenActive = true;
+                // The flyout stays open when it loses focus, so Esc has to
+                // close it even then: poll the key while it is inactive.
+                SetTimer(window, kModernEscTimer, 30, nullptr);
+            }
+            break;
+        case WM_MOUSEMOVE:
+            if (ui) {
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                if (ui->sbDragging) {
+                    RECT bar, thumb, up, down;
+                    if (ModernScrollBarRects(*ui, bar, thumb, up, down)) {
+                        const int travel =
+                            (down.top - up.bottom) -
+                            2 * MP(*ui, kModernScrollThumbGap) -
+                            (thumb.bottom - thumb.top);
+                        const int maxScroll =
+                            ui->listContentH -
+                            (ui->listView.bottom - ui->listView.top);
+                        const int scroll =
+                            ui->sbDragScroll +
+                            (travel > 0 && maxScroll > 0
+                                 ? MulDiv(pt.y - ui->sbDragY, maxScroll, travel)
+                                 : 0);
+                        if (scroll != ui->scrollY) {
+                            ui->scrollY = scroll;
+                            ModernClampScroll(*ui);
+                            InvalidateRect(window, nullptr, FALSE);
+                        }
+                    }
+                    return 0;
+                }
+                const int hit = ModernHitTest(*ui, pt);
+                RECT bar, thumb, up, down;
+                const bool sbHot = ModernScrollBarRects(*ui, bar, thumb, up,
+                                                        down) &&
+                                   PtInRect(&bar, pt);
+                if (hit != ui->hot || sbHot != ui->sbHot) {
+                    ui->hot = hit;
+                    ui->sbHot = sbHot;
+                    InvalidateRect(window, nullptr, FALSE);
+                }
+                if (!ui->trackingMouse) {
+                    TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, window, 0};
+                    if (TrackMouseEvent(&tme)) ui->trackingMouse = true;
+                }
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            if (ui) {
+                ui->trackingMouse = false;
+                if (ui->hot != -1 || ui->sbHot) {
+                    ui->hot = -1;
+                    ui->sbHot = false;
+                    InvalidateRect(window, nullptr, FALSE);
+                }
+            }
+            return 0;
+        case WM_SETCURSOR:
+            if (ui && LOWORD(lParam) == HTCLIENT) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                ScreenToClient(window, &pt);
+                const int hit = ModernHitTest(*ui, pt);
+                const bool hand =
+                    hit >= 0 &&
+                    (ui->items[static_cast<size_t>(hit)].kind == MI_LINK_MORE ||
+                     ui->items[static_cast<size_t>(hit)].kind == MI_LINK_PC ||
+                     ui->items[static_cast<size_t>(hit)].kind == MI_LINK_WEB);
+                SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
+                return TRUE;
+            }
+            break;
+        case WM_LBUTTONDOWN:
+            if (ui) {
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                RECT bar, thumb, up, down;
+                if (ModernScrollBarRects(*ui, bar, thumb, up, down) &&
+                    PtInRect(&bar, pt)) {
+                    // Thumb: drag. Arrows: one row. Track: one page.
+                    const int viewH = ui->listView.bottom - ui->listView.top;
+                    const int rowH = MP(*ui, kModernRowH);
+                    const int page = std::max(rowH, viewH - rowH);
+                    if (PtInRect(&thumb, pt)) {
+                        ui->sbDragging = true;
+                        ui->sbDragY = pt.y;
+                        ui->sbDragScroll = ui->scrollY;
+                        SetCapture(window);
+                    } else if (PtInRect(&up, pt)) {
+                        ui->scrollY -= rowH;
+                    } else if (PtInRect(&down, pt)) {
+                        ui->scrollY += rowH;
+                    } else {
+                        ui->scrollY += pt.y < thumb.top ? -page : page;
+                    }
+                    ModernClampScroll(*ui);
+                    InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
+                ui->pressed = ModernHitTest(*ui, pt);
+                SetCapture(window);
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONUP:
+            if (ui) {
+                if (GetCapture() == window) ReleaseCapture();
+                if (ui->sbDragging) {
+                    ui->sbDragging = false;
+                    InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                const int hit = ModernHitTest(*ui, pt);
+                const int pressed = ui->pressed;
+                ui->pressed = -1;
+                InvalidateRect(window, nullptr, FALSE);
+                if (hit >= 0 && hit == pressed) ModernActivateItem(*ui, hit);
+            }
+            return 0;
+        case WM_MOUSEWHEEL:
+            if (ui && ui->listContentH > ui->listView.bottom - ui->listView.top) {
+                const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                ui->scrollY -= MulDiv(delta, MP(*ui, 48), WHEEL_DELTA);
+                ModernClampScroll(*ui);
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        case WM_KEYDOWN:
+            if (!ui) break;
+            switch (wParam) {
+                case VK_ESCAPE:
+                    DestroyWindow(window);
+                    return 0;
+                case VK_RETURN:
+                    if (ui->selected >= 0) ModernAccept(*ui, ui->selected);
+                    return 0;
+                case VK_UP: ModernMoveSelection(*ui, -1, false); return 0;
+                case VK_DOWN: ModernMoveSelection(*ui, 1, false); return 0;
+                case VK_HOME: ModernMoveSelection(*ui, -1, true); return 0;
+                case VK_END: ModernMoveSelection(*ui, 1, true); return 0;
+                case VK_SPACE:
+                    if (ui->checkEnabled) {
+                        ui->checked = !ui->checked;
+                        InvalidateRect(window, nullptr, FALSE);
+                    }
+                    return 0;
+            }
+            break;
+        case WM_CAPTURECHANGED:
+            if (ui) ui->sbDragging = false;
+            break;
+        case WM_NCHITTEST:
+            // The Windows 10 dialog can be dragged by its title area.
+            if (ui && ui->style == DialogStyle::Win10) {
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                ScreenToClient(window, &pt);
+                if (pt.y >= 0 && pt.y < ui->frame + MP(*ui, 44)) return HTCAPTION;
+            }
+            return HTCLIENT;
+        case WM_GETDLGCODE:
+            return DLGC_WANTALLKEYS;
+        case WM_COMMAND:
+            if (LOWORD(wParam) == IDCANCEL) {
+                DestroyWindow(window);
+                return 0;
+            }
+            break;
+        case WM_SOW_ACTIVATE:
+            ActivatePickerWindow(window);
+            return 0;
+        case WM_SOW_SETTINGS_CHANGED:
+            if (ui) {
+                ui->accent = SystemAccentColor();
+                ModernInvalidateColors();
+                ui->dark = ui->style == DialogStyle::Win10 && ResolveDarkMode();
+                ui->tilesFollowAccent =
+                    g_win8TileColors.load(std::memory_order_acquire) ==
+                    Win8TileColors::Accent;
+                ui->tilesCustom =
+                    g_win8TileColors.load(std::memory_order_acquire) ==
+                    Win8TileColors::Custom;
+                ui->tileCustomColor =
+                    g_win8CustomTileColor.load(std::memory_order_acquire);
+                ui->singleClick = g_win8SingleClick.load(std::memory_order_acquire);
+                ui->tileColorReady.assign(ui->tileColorReady.size(), 0);
+                ModernClassify(*ui);
+                ModernRelayout(*ui, true);
+            }
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(window);
+            return 0;
+        case WM_NCDESTROY:
+            KillTimer(window, kModernAnimTimer);
+            KillTimer(window, kModernEscTimer);
+            if (ui && ui->state) {
+                ui->state->finished = true;
+                ui->state->window = nullptr;
+            }
+            g_currentWindow.store(nullptr, std::memory_order_release);
+            SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+            break;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+static LRESULT CALLBACK ModernWndProc(HWND window, UINT message, WPARAM wParam,
+                                      LPARAM lParam) {
+    try {
+        return ModernWndProcBody(window, message, wParam, lParam);
+    } catch (...) {
+        Wh_Log(L"Standalone Open With: exception contained in modern window proc");
+        if (message != WM_NCDESTROY && IsWindow(window)) DestroyWindow(window);
+        return 0;
+    }
+}
+
+static bool RegisterModernClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = ModernWndProc;
+    wc.hInstance = ModInstance();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = nullptr;
+    wc.lpszClassName = kModernWindowClass;
+    if (RegisterClassExW(&wc)) return true;
+    // Same stale-class recovery as the Windows 7 picker class.
+    if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    if (!UnregisterClassW(kModernWindowClass, ModInstance())) return false;
+    return RegisterClassExW(&wc) != 0;
+}
+
+// Builds the state, sizes and creates the window for the Windows 8.x or
+// Windows 10 style. Returns nullptr on failure so the caller can fall back to
+// the Windows 7 picker.
+static HWND CreateModernWindow(ModernUi& ui, PickerState& state, DialogStyle style) {
+    ui.state = &state;
+    ui.style = style;
+    ui.dpi = WindowDpi(state.request.owner);
+    ui.extension = ExtensionOf(state.request.path);
+    ui.extensionValid = ui.extension.size() > 1 && ui.extension[0] == L'.';
+    ModernInitResources(ui);
+    if (!ui.fontTitle || !ui.fontText) return nullptr;
+
+    ModernClassify(ui);
+    ui.selected = ui.defaultIndex >= 0
+                      ? ui.defaultIndex
+                      : (!ui.primary.empty()
+                             ? ui.primary[0]
+                             : (!ui.secondary.empty() ? ui.secondary[0] : -1));
+    // Checkbox start state: forced by the request flags; otherwise the
+    // Windows 10 style starts unchecked, while the Windows 8.x style follows
+    // its opt-in setting.
+    ModernRefreshCheck(ui);
+    if (!state.request.forbidDefault && !state.request.setDefaultOnly) {
+        if (state.request.presetAlwaysUse) ui.checked = ui.checkEnabled;
+        else if (style == DialogStyle::Win10)
+            ui.checked = false;
+        else
+            ui.checked = ui.checkEnabled &&
+                         g_win8UseForAllChecked.load(std::memory_order_acquire);
+    }
+    ModernRelayout(ui, false);
+
+    HMONITOR monitor = MonitorFromWindow(state.request.owner, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(monitor, &mi);
+    const int width = ui.clientW + 2 * ui.frame;
+    const int height = std::min<int>(ui.clientH + 2 * ui.frame,
+                                     mi.rcWork.bottom - mi.rcWork.top);
+    const int x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - width) / 2;
+    const int y = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - height) / 2;
+    DWORD exStyle = WS_EX_TOOLWINDOW;
+    if (ui.animate) exStyle |= WS_EX_LAYERED;
+    // WS_THICKFRAME with the non-client area removed (WM_NCCALCSIZE) is what
+    // gives the flyout the DWM shadow of the real one; the frame itself is
+    // drawn by the mod, or left out on Windows 8.x.
+    HWND window = CreateWindowExW(exStyle, kModernWindowClass, ModernText(MS_TITLE),
+                                  WS_POPUP | WS_THICKFRAME, x, y, width, height,
+                                  state.request.owner, nullptr, ModInstance(), &ui);
+    if (!window) return nullptr;
+    const DWORD policy = 2;  // DWMNCRP_ENABLED
+    DwmSetWindowAttribute(window, 2 /*DWMWA_NCRENDERING_POLICY*/, &policy,
+                          sizeof(policy));
+    const DWORD cornerPreference = 1;  // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(window, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/,
+                          &cornerPreference, sizeof(cornerPreference));
+    return window;
+}
+
 static bool RegisterPickerClass() {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = PickerWndProc;
@@ -7168,10 +9986,13 @@ class PickerClassRegistration {
     bool Register() {
         if (registered_) return true;
         registered_ = RegisterPickerClass();
+        if (!modernRegistered_) modernRegistered_ = RegisterModernClass();
         return registered_;
     }
     ~PickerClassRegistration() {
         if (registered_) UnregisterClassW(kWindowClass, ModInstance());
+        if (modernRegistered_)
+            UnregisterClassW(kModernWindowClass, ModInstance());
     }
     PickerClassRegistration(const PickerClassRegistration&) = delete;
     PickerClassRegistration& operator=(const PickerClassRegistration&) = delete;
@@ -7179,6 +10000,7 @@ class PickerClassRegistration {
 
    private:
     bool registered_ = false;
+    bool modernRegistered_ = false;
 };
 
 static HWND CreatePickerWindow(PickerState& state) {
@@ -7255,7 +10077,7 @@ static void ShowPicker(PickerRequest request) {
     // process lost the race: raise the winner and report Cancelled
     // through the completion signal's default instead of stacking a
     // second classic dialog next to it.
-    if (HWND foreign = FindWindowW(kWindowClass, nullptr)) {
+    if (HWND foreign = FindPickerWindow()) {
         if (IsWindow(foreign) &&
             foreign != g_currentWindow.load(std::memory_order_acquire)) {
             ActivateExistingPicker(foreign);
@@ -7264,9 +10086,22 @@ static void ShowPicker(PickerRequest request) {
     }
     PickerState state;
     state.request = std::move(request);
-    RefreshPickerThemeResources(state);
-    EnumerateHandlers(state);
-    HWND window = CreatePickerWindow(state);
+    ModernUi modernUi;
+    bool modern = false;
+    HWND window = nullptr;
+    const DialogStyle dialogStyle = g_dialogStyle.load(std::memory_order_acquire);
+    if (dialogStyle != DialogStyle::Win7) {
+        EnumerateHandlers(state);
+        window = CreateModernWindow(modernUi, state, dialogStyle);
+        modern = window != nullptr;
+        // If the new style cannot be created, fall back to the Windows 7 one.
+        if (!modern) state.handlers.clear();
+    }
+    if (!window) {
+        RefreshPickerThemeResources(state);
+        EnumerateHandlers(state);
+        window = CreatePickerWindow(state);
+    }
     if (!window) return;
     WindowOwner windowOwner(window);
     ShowWindow(window, SW_SHOWNORMAL);
@@ -7275,7 +10110,8 @@ static void ShowPicker(PickerRequest request) {
     // pre-selected first entry, which is painted with the Windows 7 blue
     // selection frame. Both themes do this now that both paint that
     // frame themselves.
-    if (state.list && IsWindow(state.list)) SetFocus(state.list);
+    if (modern) SetFocus(window);
+    else if (state.list && IsWindow(state.list)) SetFocus(state.list);
 
     HANDLE stopHandle = g_stopEvent.get();
     while (!state.finished) {
@@ -7287,7 +10123,7 @@ static void ShowPicker(PickerRequest request) {
         MSG message{};
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
             if (!IsWindow(window)) break;
-            if (!IsDialogMessageW(window, &message)) {
+            if (modern || !IsDialogMessageW(window, &message)) {
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
@@ -7500,7 +10336,7 @@ static bool QueuePicker(HWND owner, PCWSTR path,
     // second "Open with" while the first is up gets its own picker
     // rather than being silently discarded.
     if (!g_currentWindow.load(std::memory_order_acquire)) {
-        if (HWND foreign = FindWindowW(kWindowClass, nullptr)) {
+        if (HWND foreign = FindPickerWindow()) {
             if (IsWindow(foreign)) {
                 ActivateExistingPicker(foreign);
                 return true;
@@ -7513,7 +10349,7 @@ static bool QueuePicker(HWND owner, PCWSTR path,
     // this process's own window may have just closed, since the check
     // above.
     if (!g_currentWindow.load(std::memory_order_acquire)) {
-        if (HWND foreign = FindWindowW(kWindowClass, nullptr)) {
+        if (HWND foreign = FindPickerWindow()) {
             if (IsWindow(foreign)) {
                 ActivateExistingPicker(foreign);
                 return true;
@@ -7558,7 +10394,7 @@ static PickerOutcome QueuePickerAndWait(
     // below instead of being reported as Cancelled, so this request gets
     // its own picker once the current one closes.
     if (!g_currentWindow.load(std::memory_order_acquire)) {
-        if (HWND foreign = FindWindowW(kWindowClass, nullptr)) {
+        if (HWND foreign = FindPickerWindow()) {
             if (IsWindow(foreign)) {
                 ActivateExistingPicker(foreign);
                 return PickerOutcome::Cancelled;
@@ -7588,7 +10424,7 @@ static PickerOutcome QueuePickerAndWait(
         // process's own worker just means this request is queued behind
         // it, same as every other request already waiting.
         if (!g_currentWindow.load(std::memory_order_acquire)) {
-            if (HWND foreign = FindWindowW(kWindowClass, nullptr)) {
+            if (HWND foreign = FindPickerWindow()) {
                 if (IsWindow(foreign)) {
                     ActivateExistingPicker(foreign);
                     return PickerOutcome::Cancelled;
@@ -9088,6 +11924,8 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     StopWorker();
+    // The picker thread is gone, so no GDI+ object can still be alive.
+    ShutdownGdiplus();
     // Last resort: if the worker was torn down while a dark picker still
     // held AllowDark, put the host process's preferred app mode back. The
     // mod must not leave Explorer's theme state changed behind it.

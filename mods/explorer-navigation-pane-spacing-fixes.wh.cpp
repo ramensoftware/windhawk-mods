@@ -2,9 +2,10 @@
 // @id              explorer-navigation-pane-spacing-fixes
 // @name            File Explorer navigation pane: thin divider, even padding
 // @description     Tidies up the navigation pane of File Explorer: a thin divider next to the files area, even padding on all sides, faded or hidden pin icons, longer or shorter separators and a vertical offset of the expand arrows
-// @version         1.0
+// @version         1.1
 // @author          NDruce
 // @github          https://github.com/NDruce
+// @donateUrl       https://ko-fi.com/and_b/tip
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lgdi32

@@ -496,8 +496,9 @@ def get_mod_symbol_blocks(mod_source: str, arch: Architecture):
     for match in re.finditer(p, mod_source, flags=re.MULTILINE):
         check_block_is_not_conditional(mod_source, match,
                                        preprocessed.unresolved_lines)
+        line = mod_source.count('\n', 0, match.start())
         symbol_block = process_symbol_block(mod_source, match,
-                                           preprocessed.macros)
+                                           preprocessed.macros_at(line))
         symbol_blocks.append(symbol_block)
 
     # Verify that no blocks were missed. Match every mention apart from the

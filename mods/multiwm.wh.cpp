@@ -2,28 +2,35 @@
 // @id              multiwm
 // @name            MultiWM
 // @description     Lightweight, low-cortisol window manager with true per-virtual-desktop layouts. 
-// @version         1.16.1
+// @version         1.18.3
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         MIT
-// @include         explorer.exe
-// @architecture    x86-64
+// @include         windhawk.exe
+// @include         windhawk-mod.exe
+// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lole32 -loleaut32 -luuid -ldwmapi -lversion -lgdi32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
+## Recommended Add-ons
+- [Virtual Desktop Helper by u2x1](https://windhawk.net/mods/virtual-desktop-helper) for switching and moving windows between virtual desktops.
+- [Virtual Desktop Indicators](https://windhawk.net/mods/virtual-desktop-indicators) for taskbar workspace markers. Original by Simon Benedict.
+- [Custom Border Width](https://windhawk.net/mods/custom-border-width) to make focused and pinned window borders easier to see. 
+- [MultiWM Companion](https://windhawk.net/mods/multiwm-companion) to let windows open in their tiles directly without a jump. 
+
 # MultiWM
 
-MultiWM is a continuation of the original [Tiling Helper](https://windhawk.net/mods/tiling-helper) by [U2X1](https://github.com/u2x1).
+A lightweight, low-cortisol window manager for Windows 11 with true per-virtual-desktop layouts (floating included). 
 
-A lightweight, low-cortisol window manager for Windows 11 with true per-virtual-desktop layouts - 
-including floating - and simple, predictable controls. 
+![GIF](https://raw.githubusercontent.com/Meteoni/meteoni-assets/596b5d573d6dbd396c3ebbe8cad669c80df98ed3/MultiWM/MultiWM.gif)
 
-![GIF](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM.gif)
+*Shown with the MultiWM Companion and MultiWM Animations add-ons. Alt+E is a [Virtual Desktop Helper](https://windhawk.net/mods/virtual-desktop-helper) hotkey, and Alt+Shift+Arrow needs **Arrow Key Shortcuts** turned on.*
+
+MultiWM is a continuation of the original [Tiling Helper](https://windhawk.net/mods/tiling-helper) by [u2x1](https://github.com/u2x1).
 
 ## Notes
-- *Windhawk 2.0 (or higher) users can change the target process (`explorer.exe` -> `windhawk.exe, windhawk-mod.exe, windhawk-mod-uiaccess.exe`) for a better experience.*
 - *MultiWM's virtual-desktop notification integration is based on [Taskbar Desktop Indicator by Simon Benedict](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-desktop-indicator.wh.cpp) (MIT).*
 
 ## Features
@@ -43,28 +50,44 @@ continuous polling.
 - **Monocle**: every window fills the screen.
 - **Dwindle**: each new window takes half of the previous window's space.
 - **BSP**: a new window splits a specified tile in half.
-  - Drag a window onto a tile's edge to split, or onto its center to swap. For two windows sharing a divider, a perpendicular edge rotates their split.
-  - Alt+M rotates the focused window's split.
+  - Drag a window onto a tile's edge to split, or onto its center to swap. For two windows sharing a divider, a perpendicular edge rotates their split and a parallel edge swaps them.
 
 ## Getting Started
-Move a tiled window to **float it** or **swap it with the window underneath**. In BSP, drop near an edge to split the target tile or in the center to swap. Windows sharing a divider swap on center and parallel edge drops, and rotate on perpendicular edge drops. The preview fills the destination of the dragged window and outlines the destination of the other window.
+Drag a tiled window to **float it** or **swap it with the window underneath**. The preview fills the destination of the dragged window and outlines the destination of the other window.
 
-By default, hotkeys are available for tiling (Alt+T), changing layouts (Alt+L), the layout action (Alt+M, rotates the focused split in BSP or promotes the focused window),
-moving windows through the logical order (Alt+, / .), resizing the focused window (Alt+= / - / 0),
-floating a window (Alt+F), and switching between Automatic and Manual management (Alt+R).
-If another program already uses one of these shortcuts, a toast names it. A hotkey that can't act,
-such as promoting the first window, says why in a toast.
+Hotkeys tile, pause and float windows, change layouts, and move and resize the focused window. They are listed under **Hotkeys** at the end.
 
-A small tray indicator shows the active workspace layout and provides quick access to layouts and management mode.
+In Manual mode, turn on **Tile Workspace Toggles** to make Alt+T a toggle: pressing it again puts the windows back where they were and dims the tray icon until you tile again.
+
+MultiWM colors the focused window's border, and the borders of windows pinned to all desktops in a second color. Choose the colors, or turn this off, under Appearance > **Border Color**. With the companion installed, apps can't replace these colors.
+
+A small tray indicator shows the active workspace layout, dimmed while MultiWM isn't tiling it (paused, or in Manual mode before Alt+T), and provides quick access to layouts and management mode.
+
+With **Overflow Action** set to **New desktop after current**, MultiWM creates virtual desktops. They stay after their windows close, and after MultiWM is removed. Close the ones you no longer need in Task View.
 
 ## Contributing
 MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)! Pull requests are welcome!
 
+## Hotkeys
 
-## Also check out
-- [Virtual Desktop Helper by u2x1](https://windhawk.net/mods/virtual-desktop-helper)
-- [Taskbar Desktop Indicator by Simon Benedict](https://windhawk.net/mods/taskbar-desktop-indicator)
-- [GNOME-like dynamic virtual desktops by Giggig](https://windhawk.net/mods/gnome-dynamic-desktops)
+| Hotkey | Action |
+|---|---|
+| Alt+T | Tile the workspace |
+| Alt+U | Pause or resume tiling on this workspace |
+| Alt+L | Change layout |
+| Alt+M | Make the focused window the master |
+| Alt+, / Alt+. | Move the focused window back / forward in the order (BSP: rotate its split counter-clockwise / clockwise) |
+| Alt+= / Alt+- | Grow / shrink the focused window |
+| Alt+0 | Reset its size |
+| Alt+F | Float the focused window |
+| Alt+R | Switch between Automatic and Manual mode |
+| Alt+Arrow | Move focus |
+| Alt+Shift+Arrow | Move the focused window |
+| Alt+Shift+Win+Arrow | Resize the focused window |
+
+The arrow-key hotkeys are off by default. Turn on **Arrow Key Shortcuts** under Hotkeys to use them.
+
+If another program already uses one of these shortcuts, a toast names it.
 
 */
 // ==/WindhawkModReadme==
@@ -74,19 +97,20 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
 - general:
   - DefaultWindowManagementMode: automatic
     $name: Default Window Management Mode
-    $description: Automatic adds windows as they appear. Manual adds them when you choose Tile Workspace. Applies when MultiWM starts; a mode chosen with the hotkey or tray menu stays until MultiWM restarts or this setting changes.
+    $description: Automatic adds windows as they appear. Manual adds them when you choose Tile Workspace.
     $options:
       - manual: Manual
       - automatic: Automatic
   - AutomaticNewWindowPosition: last_slot
     $name: Automatic Window Insertion Position
-    $description: Where new or moved windows are tiled in Automatic mode. BSP tries both split directions in the selected tile, then in the biggest tile, before floating the window. If there is no focused tile, BSP starts with the biggest tile.
     $options:
       - last_slot: Last slot / Biggest tile (BSP)
       - after_focused: After focused / Focused tile (BSP)
+  - ShowTrayIcon: true
+    $name: Show Tray Icon
   - TrayClickAction: cycle_layout
     $name: Tray Icon Click
-    $description: Action when the tray icon is left-clicked.
+    #! $showIf: {ShowTrayIcon: true}
     $options:
       - cycle_layout: Switch layout
       - context_menu: Open context menu
@@ -107,7 +131,6 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
       - floating: Floating (No tiling)
   - LayoutCycle: [master_stack, master_stack_h, dwindle, columns, rows, monocle, floating, bsp]
     $name: Layout Cycle
-    $description: Layouts used by Cycle Layout, in this order.
     $options:
       - master_stack: Master + Stack (Vertical)
       - master_stack_h: Master + Stack (Horizontal)
@@ -162,13 +185,12 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
       $description: Maximum tiled windows per monitor on each desktop. 0 means unlimited.
     - Action: float
       $name: Overflow Action
-      $description: Applies when tiled windows exceed the limit or cannot fit. BSP uses Float window and can try other monitors on the current desktop when enabled. A new or returning BSP window floats in place if neither its tile nor the biggest one can fit it. Created virtual desktops stay after their windows close or MultiWM is turned off.
+      $description: What happens to a window over the limit or one that can't fit. New desktops stay after their windows close.
       $options:
         - float: Float window
         - new_desktop: New desktop after current
     - TryOtherMonitors: false
       $name: Try Other Monitors First
-      $description: Try another monitor before floating or changing desktop.
     - MonitorLimits:
       - - Monitor: disabled
           $name: Monitor
@@ -194,10 +216,12 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
     $name: Window Gap (DPI-scaled pixels)
     #! $min: 0
     #! $max: 100
-    $description: Space between tiled windows (0-100).
+    $description: 0-100.
   - WorkspaceInsets: "6, 6, 6, 6"
     $name: Insets (DPI-scaled pixels)
-    $description: Space at the left, top, right, and bottom edges. Enter four values from 0 to 500. With a hidden taskbar and all four insets near 0, 3 physical pixels are kept on every edge, so a lone window isn't taken for fullscreen.
+    $description: Space at the left, top, right and bottom edges (0-500 each).
+  - AutoHideTaskbarSpace: false
+    $name: Also Leave Room for Auto-hidden Taskbar
   - MasterPercent: 50
     $name: Master Size (%)
     #! $min: 1
@@ -211,14 +235,14 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
     $name: Adaptive Split Depth
     #! $min: 0
     #! $max: 64
-    $description: Number of split levels in Dwindle and BSP that can temporarily adjust to fit windows (0-64), starting from the first split. Splits return when the extra space is no longer needed, unless you resize a window first. Resizing keeps the layout as shown. 0 keeps all splits fixed.
+    $description: How many split levels in Dwindle and BSP may move to fit windows (0-64). 0 keeps all splits fixed.
   - AdaptiveDwindlePercentage: 15
     $name: Adaptive Split Percentage
     #! $min: 0
     #! $max: 40
     #! $format: slider
     #! $hideIf: {AdaptiveDwindleSlots: 0}
-    $description: How far an adaptive split may move from its saved position, in percentage points (0-40). New dividers start at 50%. For an 80% divider, 15 allows 65%-90% after applying the 10%-90% ratio limits. 0 disables adjustment.
+    $description: How far an adaptive split may move from its saved position, in percentage points (0-40). 0 disables adjustment.
   $name: Workspace
 
 - appearance:
@@ -228,18 +252,17 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
   - FlyoutPosition: top
     $name: Toast Position
     #! $showIf: {ShowToasts: true}
-    $description: Show messages at the top or bottom of the active monitor.
     $options:
       - top: Top
       - bottom: Bottom
   - FlyoutOffsetX: 0
     $name: Toast Horizontal Offset (DPI-scaled pixels)
     #! $showIf: {ShowToasts: true}
-    $description: Move messages left or right. Positive values move right. Messages stay inside the monitor's work area.
+    $description: Move messages left or right. Positive values move right.
   - FlyoutOffsetY: 0
     $name: Toast Vertical Offset (DPI-scaled pixels)
     #! $showIf: {ShowToasts: true}
-    $description: Move messages up or down. Positive values move down. Messages stay inside the monitor's work area, clear of the taskbar.
+    $description: Move messages up or down. Positive values move down.
   - DragPreview:
     - FillOpacity: 25
       $name: Fill Opacity (%)
@@ -257,24 +280,37 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
       $name: Outline Width (DPI-scaled pixels)
       #! $min: 1
       #! $max: 20
-      $description: Thickness of the outline (1-20).
+      $description: 1-20.
     - OutlineCornerRadius: 8
       $name: Outline Corner Radius (DPI-scaled pixels)
       #! $min: 0
       #! $max: 32
-      $description: Outer corner radius (0-32). The inner radius is reduced by the outline width. Set to 0 for square corners.
+      $description: 0-32.
     - AppIconSize: 32
       $name: App Icon Size (DPI-scaled pixels)
       #! $min: 0
       #! $max: 64
-      $description: Size of the app icons centered in the preview tiles (0-64). Set to 0 to hide the icons.
+      $description: Size of the app icons in the preview (0-64). Set to 0 to hide them.
     - FadeDurationMs: 96
       $name: Fade Duration (ms)
       #! $min: 0
       #! $max: 500
-      $description: Time for the preview to appear, disappear, or fade in at a new destination (0-500). Set to 0 for instant changes.
+      $description: How long the preview takes to fade (0-500). Set to 0 for instant changes.
     $name: Drag Preview
     $description: Preview a tiled window drag when Tiled Window Drag Action is set to swap.
+  - BorderColor:
+    - Enabled: true
+      $name: Color Window Borders
+    - Focused: ""
+      $name: Focused Window
+      #! $showIf: {Enabled: true}
+      $description: A color such as #0078D4. Leave blank to use your accent color.
+    - Pinned: ""
+      $name: Pinned Windows
+      #! $showIf: {Enabled: true}
+      $description: A color such as #9654BD. Leave blank to use the focused window's color with its hue turned 60 degrees.
+    $name: Border Color
+    $description: Color the border of the focused window and of windows pinned to all desktops.
   - CustomIcons:
       - - Layout: master_stack
           $name: Layout
@@ -291,6 +327,7 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
           $name: Icon File (.ico)
           #! $format: filePath
     $name: Custom Tray Layout Icons
+    #! $showIf: {general.ShowTrayIcon: true}
     $description: Choose a .ico file for each layout. Blank or invalid files use the built-in icon.
   $name: Appearance
 
@@ -306,57 +343,110 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
       - ctrl+shift: Ctrl + Shift
   - TileKey: "T"
     $name: Tile Workspace
-    $description: Arrange windows on the current monitor. Blank disables this shortcut. Examples include T, Space, or F5.
+    $description: Arrange windows on the current monitor. Examples include T, Space, or F5.
+  - TileToggles: false
+    $name: Tile Workspace Toggles (Manual Mode Only)
+    $description: Pressing it again puts the windows back where they were and dims the tray icon. The next press tiles them again.
+  - PauseKey: "U"
+    $name: Pause Tiling
+    $description: Press again to resume.
   - LayoutKey: "L"
     $name: Cycle Layout
-    $description: Switch to the next layout. Blank disables this shortcut.
   - SwapMasterKey: "M"
-    $name: Layout Action
-    $description: Rotate the focused window's parent split in BSP. In other tiled layouts, promote the focused window to the first slot. Blank disables this shortcut.
+    $name: Set Master Window
+    $description: Make the focused window the main window. In BSP, swap it with the largest window.
   - PromoteWindowKey: ","
     $name: Promote Focused Window
-    $description: Move the focused window one place earlier. Blank disables this shortcut.
+    $description: Move the focused window one place earlier. In BSP, rotate its split counter-clockwise.
   - DemoteWindowKey: "."
     $name: Demote Focused Window
-    $description: Move the focused window one place later. Blank disables this shortcut.
+    $description: Move the focused window one place later. In BSP, rotate its split clockwise.
   - ManagementModeToggleKey: "R"
     $name: Toggle Window Management Mode
-    $description: Switch between Automatic and Manual mode. Blank disables this shortcut.
   - FloatFocusedKey: "F"
     $name: Float Focused Window
-    $description: Remove the focused window from tiling. Blank disables this shortcut.
+  - CloseWindowKey: ""
+    $name: Close Focused Window
+    $description: Close the focused window. Examples include Q or W.
   - WindowSize:
     - GrowKey: "="
       $name: Grow Focused Window
-      $description: Make the focused window larger by one step. Hold to repeat. Blank disables this shortcut.
+      $description: Hold to repeat.
     - ShrinkKey: "-"
       $name: Shrink Focused Window
-      $description: Make the focused window smaller by one step. Hold to repeat. Blank disables this shortcut.
+      $description: Hold to repeat.
     - ResetKey: "0"
       $name: Reset Focused Window Size
-      $description: Return the focused window to its default size. Floating windows are also centered. Blank disables this shortcut.
+      $description: Return the focused window to its default size. Floating windows are also centered.
     - StepPercent: 5
       $name: Step Size (%)
       #! $min: 1
       #! $max: 50
       $description: Size change per step, as a percentage of the work area.
     $name: Window Size
+  - ArrowKeys:
+    - Enabled: false
+      $name: Arrow Key Shortcuts
+      $description: Focus, move and resize windows.
+    - FocusModifier: alt
+      $name: Switch Focus
+      #! $showIf: {Enabled: true}
+      $options:
+        - "off": "Off"
+        - alt: Alt
+        - ctrl: Ctrl
+        - alt+shift: Alt + Shift
+        - ctrl+alt: Ctrl + Alt
+        - ctrl+shift: Ctrl + Shift
+        - alt+win: Alt + Win
+        - alt+shift+win: Alt + Shift + Win
+        - ctrl+alt+shift: Ctrl + Alt + Shift
+    - MoveModifier: alt+shift
+      $name: Move
+      #! $showIf: {Enabled: true}
+      $description: Hold these keys and press an arrow to move the focused window. A tiled window swaps with the next window that way.
+      $options:
+        - "off": "Off"
+        - alt: Alt
+        - ctrl: Ctrl
+        - alt+shift: Alt + Shift
+        - ctrl+alt: Ctrl + Alt
+        - ctrl+shift: Ctrl + Shift
+        - alt+win: Alt + Win
+        - alt+shift+win: Alt + Shift + Win
+        - ctrl+alt+shift: Ctrl + Alt + Shift
+    - ResizeModifier: alt+shift+win
+      $name: Resize
+      #! $showIf: {Enabled: true}
+      $description: Hold these keys and press an arrow to resize the focused window. Right and Down make it bigger; Left and Up make it smaller.
+      $options:
+        - "off": "Off"
+        - alt: Alt
+        - ctrl: Ctrl
+        - alt+shift: Alt + Shift
+        - ctrl+alt: Ctrl + Alt
+        - ctrl+shift: Ctrl + Shift
+        - alt+win: Alt + Win
+        - alt+shift+win: Alt + Shift + Win
+        - ctrl+alt+shift: Ctrl + Alt + Shift
+    $name: Arrow Keys
+    $description: Moves and resizes use the Step Size under Window Size.
   - DiagnosticDumpKey: ""
     $name: Write Diagnostic Report
-    $description: Save a diagnostic report to the Output Directory. Blank disables this shortcut.
+    $description: Saved to the Output Directory.
   $name: Hotkeys
+  $description: Blank disables a shortcut.
 
 - diagnostics:
   - DiagnosticsOutputPath: ""
     $name: Output Directory
     #! $format: folderPath
-    $description: Folder for diagnostic reports. Leave blank to use %USERPROFILE%\Documents\MultiWMDiagnostics. Reports include window titles and app paths; review them before sharing.
+    $description: Folder for diagnostic reports. Blank uses Documents\MultiWMDiagnostics. Reports include window titles and app paths.
   $name: Diagnostics
 
 - windowBehavior:
   - MouseMoveBehavior: float
     $name: Tiled Window Drag Action
-    $description: What happens when you drag a tiled window.
     $options:
       - float: Float moved window
       - swap: Swap with tiled window under pointer
@@ -366,12 +456,139 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
     #! $min: 0
     #! $max: 50
     #! $format: slider
-    $description: Percentage of each BSP tile from an edge that triggers a split. A drop on an edge splits in that direction if both windows fit and the dragged pane overlaps that edge of the original tile. The center swaps windows. At 0 all drops swap window positions and keep the weights with the tiles. For windows sharing a divider, perpendicular edges rotate the split. The rest of the tile swaps the windows. Each window keeps its saved share.
+    $description: How close to a tile's edge, as a percentage of the tile, a drop splits it instead of swapping. Set to 0 to always swap.
   - FloatingDefaultSize: "960, 640"
     $name: Floating Default Size (DPI-scaled pixels)
-    $description: Size of a window the first time it floats (Float Focused, a drag, the Floating layout) and of a new window that can't be tiled. Override-size rules replace it in Automatic mode. Enter width, height (100-4000).
+    $description: Size of a window the first time it floats. Enter width, height (100-4000).
+  - KeepPinnedOnTop: true
+    $name: Keep Pinned Windows on Top
+    $description: Windows pinned to all desktops stay above other windows.
   $name: Window Behavior
 
+- rules:
+  - WindowRules:
+      - - Name: ""
+          $name: Name
+          $description: Optional. Shown in messages about this rule.
+        - Enabled: true
+          $name: Enabled
+        - Match:
+            - - Process: ""
+                $name: App File Name
+                $description: Enter an executable name like notepad. Leave blank to match any app. Outside regex, separate values with commas and use \, for a literal comma.
+              - ProcessMatch: equals
+                $name: App Comparison
+                $options:
+                  - equals: Is
+                  - contains: Contains
+                  - regex: Matches regular expression
+                  - not_equals: Is not
+                  - not_contains: Doesn't contain
+                  - not_regex: Doesn't match regular expression
+              - Class: ""
+                $name: Window Class
+                $description: Leave blank to match any class. Outside regex, separate values with commas and use \, for a literal comma.
+              - ClassMatch: equals
+                $name: Class Comparison
+                $options:
+                  - equals: Is
+                  - contains: Contains
+                  - regex: Matches regular expression
+                  - not_equals: Is not
+                  - not_contains: Doesn't contain
+                  - not_regex: Doesn't match regular expression
+              - Title: ""
+                $name: Window Title
+                $description: Leave blank to match any title. Outside regex, separate values with commas and use \, for a literal comma.
+              - TitleMatch: contains
+                $name: Title Comparison
+                $options:
+                  - equals: Is
+                  - contains: Contains
+                  - regex: Matches regular expression
+                  - not_equals: Is not
+                  - not_contains: Doesn't contain
+                  - not_regex: Doesn't match regular expression
+              - CaseSensitive: false
+                $name: Case Sensitive
+          $name: Match Groups
+          $description: Windows this rule applies to. Use AutoHotkey’s Window Spy to find a window’s app file name, class, and title.
+        - Properties:
+            - Exclude: false
+              $name: Exclude
+            - AlwaysFloat: false
+              $name: Always Float
+            - DragMovesOwner: false
+              $name: Drag Moves Its Owner
+            - KeepOnTop: false
+              $name: Keep on Top
+            - LeaveArrowKeysToApp: false
+              $name: Leave Arrow Keys to App
+            - LeaveCloseKeyToApp: false
+              $name: Leave Close Key to App
+            - FloatingSize: ""
+              $name: Floating Size
+              $description: 'The size MultiWM uses when it centers the window as floating: width, height in DPI-scaled pixels, "App" for its own size, or "Workspace". Blank leaves it unset.'
+          $name: Properties
+          $description: Apply whenever the window matches.
+        - Actions:
+            - On:
+                - Discovered: true
+                  $name: When MultiWM Starts Managing the Window
+                - TitleChange: true
+                  $name: When the Window's Title Changes
+                - Focus: false
+                  $name: When the Window Is Focused
+              $name: Run On
+              $description: Move runs only on the first, for new windows. The first also covers windows already open when MultiWM starts or its settings change.
+            - RunOnce: true
+              $name: Run Once per Window
+              $description: Editing the rule lets them run again.
+            - Commands:
+                - - Action: none
+                    $name: Action
+                    $options:
+                      - none: None
+                      - float: Float once
+                      - tile: Tile
+                      - move: Move to monitor / desktop
+                      - make_master: Make master
+                      - maximize: Maximize
+                      - minimize: Minimize
+                      - close: Close
+                  - Monitor: any
+                    $name: Monitor
+                    #! $showIf: {Action: move}
+                    $description: Any keeps the current monitor.
+                    $options:
+                      - any: Any
+                      - primary: Primary
+                      - non_primary: Non-primary
+                      - specific: Specific monitor
+                  - MonitorId: ""
+                    $name: Monitor ID
+                    #! $showIf: {Action: move, Monitor: specific}
+                    $description: Paste a monitor ID from diagnostics.
+                  - DesktopNumber: 0
+                    $name: Desktop Number
+                    #! $showIf: {Action: move}
+                    #! $min: 0
+                    $description: Position in Task View, starting at 1. 0 matches any number.
+                  - DesktopName: ""
+                    $name: Desktop Name Contains
+                    #! $showIf: {Action: move}
+                    $description: Match part of a name, ignoring case. Leave both desktop fields empty to stay.
+                  - FollowWindow: false
+                    $name: Follow Window
+                    #! $showIf: {Action: move}
+                    $description: Switch to the window's desktop after moving it.
+              $name: Commands
+          $name: Actions
+    $name: Rules
+  $name: Window Rules
+  $description: For each property, and for Float or Tile, the first matching rule wins.
+
+# Old rule format: remove in 1.19.
 - windowRules:
   - Rules:
       - - Process: ""
@@ -427,12 +644,12 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
           #! $showIf: {Treatment: override_size_when_centering}
           $description: 'Only effective when "Override size" is selected. Default-to-floating and Always-floating discovery always preserve the application''s size. Use Width, Height in DPI-scaled pixels, or "Workspace" to fill the current monitor''s usable workspace. Examples: 720, 480'
     $name: Rules
-    $description: 
+    $description:
         "Both floating treatments center without changing the application's size. \n
         Trace to owner retargets move/size to its root owner. \n
         Every non-blank match field in a rule must match; comma-separated values within one field are alternatives, e.g. Thunderbird.exe, Librewolf.exe."
-  $name: Window Rules
-  $description: One shoe does not fit everyone, apparently...
+  $name: Window Rules (old format)
+  $description: Read until MultiWM 1.19. The tray menu's Convert Old Window Rules saves them in the new format to the diagnostics Output Directory.
 
 - advanced:
   - ConformanceLeaseMs: 3000
@@ -450,7 +667,7 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
     $name: Window Change Delay (ms)
     #! $min: 20
     #! $max: 2000
-    $description: Wait this long before handling window changes (20-2000 ms).
+    $description: 20-2000.
   - SlowApplicationDelayMs: 250
     $name: New Window Retry Delay (ms)
     #! $min: 0
@@ -484,12 +701,17 @@ MultiWM has a dedicated [GitHub repository](https://github.com/Meteoni/MultiWM)!
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cwctype>
+#include <iterator>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
-// What a matching window rule does. The numeric values are part of the companion
-// snapshot ABI (shared/companion_snapshot.h): append new values, never reorder.
+// What one command of a matching window rule does. The numeric values are part
+// of the companion snapshot ABI (shared/companion_snapshot.h): append new
+// values, never reorder. kWindowRuleCommands describes each.
 enum class WindowRuleTreatment {
   Exclude,
   DefaultToFloating,
@@ -497,7 +719,118 @@ enum class WindowRuleTreatment {
   TraceToOwner,
   FloatingPlacementOverride,
   InitialPlacement,
+  Minimize,
+  KeepOnTop,
+  Close,
+  Tile,
+  Maximize,
+  MakeMaster,
+  LeaveArrowKeysToApp,
+  LeaveCloseKeyToApp,
 };
+
+// The events a rule's actions run on, as bits.
+enum WindowRuleEvent : uint8_t {
+  kRuleOnDiscovered = 1u << 0,   // MultiWM starts managing the window.
+  kRuleOnTitleChange = 1u << 1,
+  kRuleOnFocus = 1u << 2,
+};
+
+// How a rule field compares the window's text with its values. The numeric
+// values are part of the companion snapshot ABI: append new values only.
+enum class RuleTextMatch : uint8_t { Equals, Contains, Regex, NotEquals, NotContains, NotRegex };
+
+// A compiled regular expression. MultiWM supplies one for every Regex and
+// NotRegex field; the companion never does, so it can't decide those fields
+// (SharedRules::RuleMatch::Unknown) and gives no hint instead.
+class RuleRegex {
+ public:
+  virtual ~RuleRegex() = default;
+  // True when the pattern matches anywhere in `text`; nothing when the search
+  // couldn't finish (too complex for this text).
+  virtual std::optional<bool> Search(const std::wstring& text) const = 0;
+};
+
+// One field of a match group: the window's app, class or title compared with
+// `values`. No values means the field is blank and matches anything.
+struct RuleTextCondition {
+  RuleTextMatch match = RuleTextMatch::Equals;
+  // Alternatives for Equals and Contains (and their negations, which then mean
+  // none of them); a regular expression is a single pattern.
+  std::vector<std::wstring> values;
+  std::shared_ptr<const RuleRegex> regex;  // Compiled `values[0]`, MultiWM only.
+  bool Blank() const { return values.empty(); }
+  bool operator==(const RuleTextCondition& other) const {
+    return match == other.match && values == other.values;
+  }
+};
+
+// A window matches a group when every non-blank field matches it, and a rule
+// when it matches any of the rule's groups.
+struct RuleMatchGroup {
+  RuleTextCondition process;
+  RuleTextCondition windowClass;
+  RuleTextCondition title;
+  bool caseSensitive = false;
+  bool Blank() const { return process.Blank() && windowClass.Blank() && title.Blank(); }
+  bool operator==(const RuleMatchGroup&) const = default;
+};
+
+// What a command is, for everything that reads or writes one: settings, the
+// companion snapshot, and the runtime.
+struct WindowRuleCommandInfo {
+  WindowRuleTreatment treatment;
+  // A property's field under a rule's Properties, or an action's Action value.
+  const wchar_t* settingName;
+  // A property: MultiWM asks about it wherever it decides, for as long as the
+  // window matches; Run On and Run Once don't apply. Otherwise an action: it
+  // runs on the rule's events.
+  bool property;
+  bool discoveryOnly;  // An action that runs only when MultiWM starts managing a window.
+  // Can change where or whether a new window first appears, so the companion
+  // needs it to predict that.
+  bool affectsFirstFrame;
+};
+
+// Every command, in WindowRuleTreatment order.
+inline constexpr WindowRuleCommandInfo kWindowRuleCommands[] = {
+    {WindowRuleTreatment::Exclude, L"Exclude", true, false, true},
+    {WindowRuleTreatment::DefaultToFloating, L"float", false, false, true},
+    {WindowRuleTreatment::AlwaysFloating, L"AlwaysFloat", true, false, true},
+    {WindowRuleTreatment::TraceToOwner, L"DragMovesOwner", true, false, false},
+    {WindowRuleTreatment::FloatingPlacementOverride, L"FloatingSize", true, false, true},
+    {WindowRuleTreatment::InitialPlacement, L"move", false, true, true},
+    {WindowRuleTreatment::Minimize, L"minimize", false, false, true},
+    {WindowRuleTreatment::KeepOnTop, L"KeepOnTop", true, false, false},
+    {WindowRuleTreatment::Close, L"close", false, false, true},
+    {WindowRuleTreatment::Tile, L"tile", false, false, true},
+    {WindowRuleTreatment::Maximize, L"maximize", false, false, true},
+    {WindowRuleTreatment::MakeMaster, L"make_master", false, false, true},
+    {WindowRuleTreatment::LeaveArrowKeysToApp, L"LeaveArrowKeysToApp", true, false, false},
+    {WindowRuleTreatment::LeaveCloseKeyToApp, L"LeaveCloseKeyToApp", true, false, false},
+};
+static_assert([] {
+  for (size_t i = 0; i < std::size(kWindowRuleCommands); ++i) {
+    if (static_cast<size_t>(kWindowRuleCommands[i].treatment) != i) return false;
+  }
+  return true;
+}(), "kWindowRuleCommands lists every WindowRuleTreatment, in order");
+
+inline const WindowRuleCommandInfo& RuleCommandInfo(WindowRuleTreatment treatment) {
+  return kWindowRuleCommands[static_cast<size_t>(treatment)];
+}
+
+// The action an Action value names, ignoring case, or nullptr ("none" and unknown).
+inline const WindowRuleCommandInfo* FindRuleAction(const std::wstring& settingName) {
+  for (const WindowRuleCommandInfo& info : kWindowRuleCommands) {
+    if (!info.property && _wcsicmp(settingName.c_str(), info.settingName) == 0) return &info;
+  }
+  return nullptr;
+}
+
+inline bool IsRuleProperty(WindowRuleTreatment treatment) {
+  return RuleCommandInfo(treatment).property;
+}
 
 namespace SharedRules {
 
@@ -588,13 +921,24 @@ class LazyWindowFacts {
     return className_;
   }
 
+  // Up to kMaxTitleLength characters, which bounds the time a regular
+  // expression can take. A longer title is cut there (TitleCut).
+  static constexpr int kMaxTitleLength = 2047;
   const std::wstring& Title() {
     if (!haveTitle_) {
-      wchar_t buffer[512]{};
-      if (InternalGetWindowText(hwnd_, buffer, ARRAYSIZE(buffer))) title_ = buffer;
+      title_.resize(kMaxTitleLength + 1);
+      const int length = std::max(0, InternalGetWindowText(hwnd_, title_.data(), kMaxTitleLength + 1));
+      title_.resize(static_cast<size_t>(length));
+      titleCut_ = length >= kMaxTitleLength;
       haveTitle_ = true;
     }
     return title_;
+  }
+  // True when the title may go on past what Title() holds: no comparison can
+  // then be decided from it.
+  bool TitleCut() {
+    Title();
+    return titleCut_;
   }
 
   const std::wstring& ProcessName() {
@@ -613,39 +957,149 @@ class LazyWindowFacts {
   std::wstring processName_;
   bool haveClass_ = false;
   bool haveTitle_ = false;
+  bool titleCut_ = false;
   bool haveProcess_ = false;
 };
 
-// True when every non-empty match field of `rule` matches the window: an exact
-// class name, a title fragment, an exact process file name, all ignoring case.
-// Within a field the values are alternatives. `Rule` is any type with
-// `classNames`, `titleFragments` and `processNames` string vectors.
-template <class Rule>
-bool RuleMatchesWindow(const Rule& rule, LazyWindowFacts& facts) {
-  auto anyEqual = [](const std::vector<std::wstring>& candidates, const std::wstring& value) {
-    return std::any_of(candidates.begin(), candidates.end(),
-                       [&](const std::wstring& candidate) { return EqualsInsensitive(value, candidate); });
-  };
-  // Cheapest observation first; the process name is last because it can be costly.
-  if (!rule.classNames.empty() && !anyEqual(rule.classNames, facts.ClassName())) return false;
-  if (!rule.titleFragments.empty() &&
-      std::none_of(rule.titleFragments.begin(), rule.titleFragments.end(),
-                   [&](const std::wstring& fragment) { return ContainsInsensitive(facts.Title(), fragment); })) {
-    return false;
-  }
-  if (!rule.processNames.empty() && !anyEqual(rule.processNames, facts.ProcessName())) return false;
-  return true;
+inline bool ContainsSensitive(const std::wstring& text, const std::wstring& needle) {
+  return !needle.empty() && text.find(needle) != std::wstring::npos;
 }
 
-// The first rule with `treatment` that matches the window, or nullptr. `Rule`
-// also needs a `treatment` member.
+// Whether a rule matches a window. Unknown where a regular expression can't
+// be evaluated (the companion's copy of the rules, or a search that couldn't
+// finish) or a title was cut off; MultiWM treats Unknown as No.
+enum class RuleMatch { No, Yes, Unknown };
+
+// `appName`: `text` is an app's file name, which also matches without ".exe"
+// ("msedge" matches msedge.exe).
+inline RuleMatch MatchCondition(const RuleTextCondition& condition, const std::wstring& text, bool caseSensitive,
+                                bool appName = false) {
+  auto any = [&](auto&& test) {
+    return std::any_of(condition.values.begin(), condition.values.end(), test);
+  };
+  auto same = [&](const std::wstring& a, const std::wstring& b) {
+    return caseSensitive ? a == b : EqualsInsensitive(a, b);
+  };
+  constexpr size_t kExeLength = 4;
+  const bool exe = appName && text.size() > kExeLength &&
+                   _wcsicmp(text.c_str() + text.size() - kExeLength, L".exe") == 0;
+  bool hit = false;
+  switch (condition.match) {
+    case RuleTextMatch::Equals:
+    case RuleTextMatch::NotEquals:
+      hit = any([&](const std::wstring& value) {
+        return same(text, value) || (exe && same(text.substr(0, text.size() - kExeLength), value));
+      });
+      break;
+    case RuleTextMatch::Contains:
+    case RuleTextMatch::NotContains:
+      hit = any([&](const std::wstring& value) {
+        return caseSensitive ? ContainsSensitive(text, value) : ContainsInsensitive(text, value);
+      });
+      break;
+    case RuleTextMatch::Regex:
+    case RuleTextMatch::NotRegex:
+      if (!condition.regex) return RuleMatch::Unknown;
+      if (const std::optional<bool> found = condition.regex->Search(text)) {
+        hit = *found;
+        break;
+      }
+      return RuleMatch::Unknown;  // Neither "matches" nor "doesn't match" is known.
+  }
+  const bool negated = condition.match == RuleTextMatch::NotEquals ||
+                       condition.match == RuleTextMatch::NotContains || condition.match == RuleTextMatch::NotRegex;
+  return hit != negated ? RuleMatch::Yes : RuleMatch::No;
+}
+
+// A group matches when every non-blank field does. Cheapest observation first;
+// the process name is last because reading it can be costly. A group with an
+// app field never matches a window whose app name couldn't be read.
+inline RuleMatch MatchGroup(const RuleMatchGroup& group, LazyWindowFacts& facts) {
+  if (group.Blank()) return RuleMatch::No;
+  bool unknown = false;
+  auto field = [&](const RuleTextCondition& condition, auto&& read, bool appName = false) {
+    if (condition.Blank()) return true;
+    const std::wstring& text = read();
+    // An app name Windows couldn't give matches no comparison: "is not
+    // keep.exe" mustn't claim a window whose app is unknown.
+    if (appName && text.empty()) return false;
+    const RuleMatch result = MatchCondition(condition, text, group.caseSensitive, appName);
+    unknown |= result == RuleMatch::Unknown;
+    return result != RuleMatch::No;
+  };
+  // A cut-off title can't decide a comparison: "doesn't contain" could miss
+  // text past the cut, "contains" could find it only there.
+  auto title = [&] {
+    if (group.title.Blank()) return true;
+    if (facts.TitleCut()) {
+      unknown = true;
+      return true;
+    }
+    return field(group.title, [&]() -> const std::wstring& { return facts.Title(); });
+  };
+  if (!field(group.windowClass, [&]() -> const std::wstring& { return facts.ClassName(); }) || !title() ||
+      !field(group.process, [&]() -> const std::wstring& { return facts.ProcessName(); }, true)) {
+    return RuleMatch::No;
+  }
+  return unknown ? RuleMatch::Unknown : RuleMatch::Yes;
+}
+
+// A rule matches when any of its groups does. `Rule` is any type with a
+// `matchGroups` vector.
+template <class Rule>
+RuleMatch MatchRule(const Rule& rule, LazyWindowFacts& facts) {
+  bool unknown = false;
+  for (const RuleMatchGroup& group : rule.matchGroups) {
+    const RuleMatch result = MatchGroup(group, facts);
+    if (result == RuleMatch::Yes) return RuleMatch::Yes;
+    unknown |= result == RuleMatch::Unknown;
+  }
+  return unknown ? RuleMatch::Unknown : RuleMatch::No;
+}
+
+template <class Rule>
+bool RuleMatchesWindow(const Rule& rule, LazyWindowFacts& facts) {
+  return MatchRule(rule, facts) == RuleMatch::Yes;
+}
+
+// True when `rule` is asked about as the window is admitted: every property,
+// and actions whose rule runs when a window is discovered.
+template <class Rule>
+bool AppliesAtDiscovery(const Rule& rule) {
+  return IsRuleProperty(rule.treatment) || (rule.events & kRuleOnDiscovered) != 0;
+}
+
+// The first rule with `treatment` that applies at discovery and matches the
+// window, or nullptr. `Rule` also needs `treatment` and `events` members.
 template <class Rule>
 const Rule* FindFirstMatchingRule(
     const std::vector<Rule>& rules, WindowRuleTreatment treatment, LazyWindowFacts& facts) {
   for (const Rule& rule : rules) {
-    if (rule.treatment == treatment && RuleMatchesWindow(rule, facts)) return &rule;
+    if (rule.treatment == treatment && AppliesAtDiscovery(rule) && RuleMatchesWindow(rule, facts)) return &rule;
   }
   return nullptr;
+}
+
+// True when the Float and Tile commands that run as a window is discovered
+// float it: as for every kind of command, the first matching one wins, so a
+// Tile rule above a Float rule makes an exception to it.
+template <class Rule>
+bool FloatsAtDiscovery(const std::vector<Rule>& rules, LazyWindowFacts& facts) {
+  for (const Rule& rule : rules) {
+    const bool isFloat = rule.treatment == WindowRuleTreatment::DefaultToFloating;
+    if ((isFloat || rule.treatment == WindowRuleTreatment::Tile) && AppliesAtDiscovery(rule) &&
+        RuleMatchesWindow(rule, facts)) {
+      return isFloat;
+    }
+  }
+  return false;
+}
+
+// True when some rule can't be decided for the window (RuleMatch::Unknown).
+template <class Rule>
+bool AnyRuleUndecided(const std::vector<Rule>& rules, LazyWindowFacts& facts) {
+  return std::any_of(rules.begin(), rules.end(),
+                     [&](const Rule& rule) { return MatchRule(rule, facts) == RuleMatch::Unknown; });
 }
 
 }  // namespace SharedRules
@@ -838,7 +1292,8 @@ inline std::optional<RECT> SolveBspPath(const RECT& area, LONG gap, double devia
 //
 // MultiWM (64-bit, one writer) fills a named shared-memory section; the companion
 // (loaded into every process, 32- or 64-bit, many readers) maps it read-only.
-// Nothing ever flows back to MultiWM.
+// The section is one-way. What the companion tells MultiWM it leaves on the
+// window itself (shared/app_frame.h): the frame the app chose, and its placement.
 //
 // Both mods compile this file: only Windows and the standard library here.
 // Include shared/window_rules.h and shared/split_geometry.h first.
@@ -863,20 +1318,22 @@ namespace CompanionAbi {
 
 // The section exists while MultiWM or any reader holds a handle, so it outlives a
 // MultiWM restart; a restarted MultiWM reopens it and rewrites the header.
-inline constexpr wchar_t kSectionName[] = L"Local\\MultiWM.Companion.Snapshot.v6";
+inline constexpr wchar_t kSectionName[] = L"Local\\MultiWM.Companion.Snapshot.v12";
 // Held open by MultiWM only. Readers probe it to tell a live MultiWM from a
 // section that only their own handles keep alive.
-inline constexpr wchar_t kAliveEventName[] = L"Local\\MultiWM.Companion.Alive.v6";
+inline constexpr wchar_t kAliveEventName[] = L"Local\\MultiWM.Companion.Alive.v12";
 
 inline constexpr uint32_t kMagic = 0x5343574D;  // "MWCS"
-inline constexpr uint16_t kAbiMajor = 6;
+inline constexpr uint16_t kAbiMajor = 12;
 inline constexpr uint16_t kAbiMinor = 0;
 
 inline constexpr uint32_t kMaxWorkspaces = 16;
 inline constexpr uint32_t kMaxTrackedWindows = 2048;
 inline constexpr uint32_t kRulesCapacity = 32768;
 inline constexpr uint32_t kMaxRestoreWindows = 128;
-inline constexpr uint32_t kMaxBspArrivalTiles = 4;
+inline constexpr uint32_t kMaxInactiveWorkspaces = 32;
+// Two per tile (both split directions): about 8 tiles a workspace.
+inline constexpr uint32_t kMaxBspArrivalTiles = 16;
 inline constexpr uint32_t kMaxBspPathSplits = 16;
 
 enum SnapshotFlags : uint32_t {
@@ -894,6 +1351,8 @@ enum SnapshotFlags : uint32_t {
   // another monitor or desktop instead; they then float where they are. With
   // one display and desktop creation off, monitor-only routing centres directly.
   kFlagOverflowCentersFloat = 1u << 4,
+  // MultiWM colors window borders (Appearance > Border Color is on).
+  kFlagBorderColors = 1u << 5,
 };
 
 // The current desktop's workspace on one monitor. All rectangles are physical
@@ -913,17 +1372,36 @@ struct WorkspaceHint {
   // Tiled layouts: the next new window will float regardless of its size,
   // because the limit is reached or even a minimal window cannot fit.
   uint8_t newWindowFloats;
+  // Valid when hasMasterFrame: the tile of a new window that a Make master
+  // rule promotes. Its Discovered actions run before its first arrangement, so
+  // this is its first tile: tiledFrame when the promotion changes nothing.
+  uint8_t hasMasterFrame;
+  uint8_t reserved0[3];
+  RECT masterFrame;
+};
+
+// Another desktop's workspace on one monitor, published only when it has a
+// RestoreWindowHint. A window minimized there is restored there, still cloaked,
+// before Windows switches to that desktop.
+struct InactiveWorkspaceHint {
+  GUID desktopId;
+  RECT monitorRect;
+  RECT workArea;
+  uint32_t dpi;
+  uint8_t floatingLayout;
+  uint8_t bspLayout;
+  uint8_t reserved0[2];
 };
 
 enum class WindowTreatment : uint32_t {
   Unknown,  // Missing/ambiguous ownership: never infer new admission from it.
-  Tiled,    // Includes suspended tiled members keeping a saved slot.
+  Tiled,    // Includes suspended tiled members, which keep their slot.
   Floating,
   Ignored,
 };
 
 // Sorted by HWND. Ownership is model state, not a claim that a native desktop
-// move has completed. Destination hints describe this snapshot's desktop only.
+// move has completed. Arrival hints describe this snapshot's desktop only.
 struct TrackedWindowHint {
   uint32_t hwnd;
   uint32_t processId;
@@ -934,18 +1412,62 @@ struct TrackedWindowHint {
   // DPI means unavailable; readers must also match the destination's DPI.
   RECT frameMargins;
   uint32_t marginsDpi;
+  // When MultiWM's hold on the window where it placed it ends (its conformance
+  // lease; GetTickCount64, the same clock in every process), or zero without
+  // one. The companion holds a window it placed until then (placement.h).
+  uint64_t leaseUntilTick;
+  uint32_t holdAppSize;  // 1 when the lease keeps the app's size centered.
+  uint32_t restorePendingRules;  // Queued actions can change the first restored frame.
+  RECT leaseFrame;  // Visible frame, or the frame whose center the lease holds.
+  // What placing a tiled window that arrives on a Floating-layout workspace
+  // needs (Reconcile::MigrateManagedWindow). Like the tiled arrival tile, the
+  // companion works the frame out itself: a passive restore of this frame.
+  RECT floatingFrame;    // Its remembered floating frame, captured at floatingDpi.
+  uint32_t floatingDpi;  // 0: no remembered frame.
+  uint8_t floatingArrival;  // 1 when MultiWM places it as it arrives; else it stays where it is.
+  uint8_t canResize;
+  uint8_t hasAppFrame;   // MultiWM knows the app's own size for it.
+  uint8_t reserved0;
 };
 
-// A suspended member of a published workspace, and its planned restore tile.
+// How a RestoreWindowHint frame is applied.
+enum class RestoreFrameKind : uint32_t {
+  Tile,             // A tile: the companion fits it to the window's live limits as MultiWM does.
+  Floating,         // A floating frame, already fitted to the window's cached limits.
+  FloatingAppSize,  // Only moved: the app's size, centred where this frame is centred.
+};
+
+// A window MultiWM will place when it is shown or restored on a published
+// workspace (`workspaceIndex`: in `workspaces`, or past kMaxWorkspaces in
+// `inactiveWorkspaces`), and where. MultiWM runs its own operation on a
+// copy of the workspace, planned with the window's cached size limits:
+//  - a suspended member's Restore: its tile, or in the Floating layout its
+//    floating frame;
+//  - a floating window's waiting floating placement.
+// No floating frame for a window that can't resize.
 struct RestoreWindowHint {
   uint32_t hwnd;
   uint32_t processId;
   uint32_t workspaceIndex;
   uint32_t hasFrame;  // 1 when `frame` is valid.
-  // The window's tile once restored: MultiWM's own Restore on a copy of the
-  // workspace, planned with the window's cached size limits. Absent when that
-  // plan is unsatisfiable (MultiWM would then move or float the window).
+  // Absent when the plan is unsatisfiable (MultiWM would then move or float
+  // the window) or depends on something MultiWM can't know before the show.
   RECT frame;
+  RestoreFrameKind frameKind;
+  // A suspended member's floating frame if an Always Float rule matches it by
+  // the time it is restored: MultiWM floats it then instead of restoring its
+  // tile. 1 when `alwaysFloatFrame` is valid; zero also when MultiWM would
+  // leave the window where it is.
+  uint32_t hasAlwaysFloatFrame;
+  RECT alwaysFloatFrame;
+  RestoreFrameKind alwaysFloatKind;  // Floating or FloatingAppSize.
+  // The rule outcomes the floating frames were planned with, read from the
+  // window's title when published. A title change doesn't republish, so the
+  // companion matches them again at the show and gives no hint if they differ:
+  // the matching Floating Size rule (RuleOrdinal) and whether a rule floats it.
+  uint16_t sizeRule;
+  uint8_t startsFloating;
+  uint8_t reserved0;
 };
 
 // One tile a BSP arrival may get, for a window whose size limits MultiWM
@@ -961,16 +1483,18 @@ struct BspArrivalTile {
 };
 
 // The tiles MultiWM tries for the next arrival on a BSP workspace, in its order:
-// the split tile (focused or largest), that split turned, the largest other
-// tile, and that split turned. A window takes the first one that fits it and
-// floats when none does.
+// the split tile (focused or largest), that split turned, then each other tile
+// in its fallback order (ADR 0004), each followed by its split turned. A window
+// takes the first one that fits it; when none does, it goes to overflow.
 struct BspArrivalTiles {
   uint32_t count;  // Up to kMaxBspArrivalTiles.
   // 0 while another arrival hasn't settled: arrangement may then turn that one's
   // split instead, so only the first tile, which needs no turn, is certain.
   uint32_t othersSettled;
   int32_t gap;           // The gap MultiWM plans with, physical pixels.
-  uint32_t reserved0;
+  // 1 when MultiWM tries more tiles than fit here: one that fits none of these
+  // may still fit a later one.
+  uint32_t truncated;
   double adaptiveDeviation;  // How far adaptive splits may move (SharedSplits::SplitFit).
   BspArrivalTile tiles[kMaxBspArrivalTiles];
 };
@@ -984,9 +1508,11 @@ struct BspArrivalChoice {
 // Decides as MultiWM's arrangement does: tries `tiles` in its order, fitting
 // the minimum to each one's published splits with the planner's own arithmetic
 // (SharedSplits::SolveBspPath). The first that fits is MultiWM's tile exactly;
-// none means MultiWM floats the window. Unknown when the snapshot can't say: no
-// tiles, a path too deep to publish, or a later tile while another arrival
-// hasn't settled (arrangement may turn that one's split instead). Pure.
+// none means the window goes to overflow (Floats: where overflow puts it is the
+// caller's to work out). Unknown when the snapshot can't say: no tiles, a path
+// too deep to publish, a later tile while another arrival hasn't settled
+// (arrangement may turn that one's split instead), or none fitting a truncated
+// list. Pure.
 inline BspArrivalChoice ChooseBspArrivalTile(const BspArrivalTiles& tiles, const RECT& workArea, LONG minWidth,
                                              LONG minHeight) {
   const uint32_t count = tiles.count < kMaxBspArrivalTiles ? tiles.count : kMaxBspArrivalTiles;
@@ -998,7 +1524,7 @@ inline BspArrivalChoice ChooseBspArrivalTile(const BspArrivalTiles& tiles, const
       return {BspArrivalChoice::Outcome::Tile, *frame};
     }
   }
-  if (count == 0 || !tiles.othersSettled) return {};
+  if (count == 0 || !tiles.othersSettled || tiles.truncated) return {};
   return {BspArrivalChoice::Outcome::Floats, {}};
 }
 
@@ -1012,13 +1538,20 @@ struct SnapshotBody {
   uint32_t restoreWindowCount;
   // One bit per workspace. Zero from older writers.
   uint16_t bspWorkspaces;  // BSP tile hints may require the full tree to refit.
-  uint16_t bspLocalFloats; // Definite BSP admission floats that stay on this monitor.
+  // How long MultiWM holds a window where it placed it (Keep Windows in Place,
+  // ms; 0 is off). The companion holds a window it placed until MultiWM's
+  // hold on it ends (TrackedWindowHint::leaseUntilTick), and this long at most
+  // for a window MultiWM hasn't taken yet.
+  uint16_t holdMs;
+  uint32_t inactiveWorkspaceCount;
+  uint32_t reserved0;
   WorkspaceHint workspaces[kMaxWorkspaces];
   // Every known window, including owners on other desktops. HWND values are
-  // 32-bit significant on Windows. Duplicate owners publish Unknown treatment.
+  // 32-bit significant on Windows.
   TrackedWindowHint trackedWindows[kMaxTrackedWindows];
   uint8_t rules[kRulesCapacity];  // See SerializeRules.
-  RestoreWindowHint restoreWindows[kMaxRestoreWindows];
+  RestoreWindowHint restoreWindows[kMaxRestoreWindows];  // The current desktop's first.
+  InactiveWorkspaceHint inactiveWorkspaces[kMaxInactiveWorkspaces];
   // Per workspace; count 0 unless its bspWorkspaces bit is set.
   BspArrivalTiles bspArrivals[kMaxWorkspaces];
 };
@@ -1037,19 +1570,29 @@ struct SnapshotSection {
 };
 
 static_assert(kMaxWorkspaces <= 16, "Workspace masks use 16 bits");
-static_assert(sizeof(WorkspaceHint) == 72, "WorkspaceHint layout");
-static_assert(sizeof(TrackedWindowHint) == 64, "TrackedWindowHint layout");
+static_assert(sizeof(WorkspaceHint) == 92, "WorkspaceHint layout");
+static_assert(offsetof(WorkspaceHint, masterFrame) == 76, "WorkspaceHint master frame");
 static_assert(offsetof(TrackedWindowHint, frameMargins) == 44, "TrackedWindowHint margins");
-static_assert(sizeof(RestoreWindowHint) == 32, "RestoreWindowHint layout");
+static_assert(offsetof(TrackedWindowHint, leaseUntilTick) == 64, "TrackedWindowHint lease");
+static_assert(offsetof(TrackedWindowHint, holdAppSize) == 72, "TrackedWindowHint app size");
+static_assert(offsetof(TrackedWindowHint, leaseFrame) == 80, "TrackedWindowHint frame");
+static_assert(sizeof(TrackedWindowHint) == 120, "TrackedWindowHint layout");
+static_assert(offsetof(TrackedWindowHint, floatingFrame) == 96, "TrackedWindowHint floating frame");
+static_assert(offsetof(TrackedWindowHint, floatingArrival) == 116, "TrackedWindowHint floating arrival");
+static_assert(sizeof(RestoreWindowHint) == 64, "RestoreWindowHint layout");
+static_assert(offsetof(RestoreWindowHint, alwaysFloatFrame) == 40, "RestoreWindowHint Always Float frame");
+static_assert(offsetof(RestoreWindowHint, sizeRule) == 60, "RestoreWindowHint rule outcomes");
+static_assert(sizeof(InactiveWorkspaceHint) == 56, "InactiveWorkspaceHint layout");
 static_assert(sizeof(BspArrivalTile) == 24 + sizeof(SharedSplits::BspPathSplit) * kMaxBspPathSplits, "BspArrivalTile layout");
 static_assert(offsetof(BspArrivalTiles, tiles) == 24, "BspArrivalTiles layout");
 static_assert(sizeof(BspArrivalTiles) == 24 + sizeof(BspArrivalTile) * kMaxBspArrivalTiles, "BspArrivalTiles layout");
 static_assert(offsetof(SnapshotBody, bspArrivals) % 8 == 0, "SnapshotBody layout");
 static_assert(offsetof(SnapshotBody, desktopId) == 8, "SnapshotBody layout");
-static_assert(offsetof(SnapshotBody, workspaces) == 48, "SnapshotBody layout");
-static_assert(offsetof(SnapshotBody, trackedWindows) == 48 + sizeof(WorkspaceHint) * kMaxWorkspaces, "SnapshotBody layout");
-static_assert(sizeof(SnapshotBody) == 48 + sizeof(WorkspaceHint) * kMaxWorkspaces + sizeof(TrackedWindowHint) * kMaxTrackedWindows +
+static_assert(offsetof(SnapshotBody, workspaces) == 56, "SnapshotBody layout");
+static_assert(offsetof(SnapshotBody, trackedWindows) == 56 + sizeof(WorkspaceHint) * kMaxWorkspaces, "SnapshotBody layout");
+static_assert(sizeof(SnapshotBody) == 56 + sizeof(WorkspaceHint) * kMaxWorkspaces + sizeof(TrackedWindowHint) * kMaxTrackedWindows +
                                          kRulesCapacity + sizeof(RestoreWindowHint) * kMaxRestoreWindows +
+                                         sizeof(InactiveWorkspaceHint) * kMaxInactiveWorkspaces +
                                          sizeof(BspArrivalTiles) * kMaxWorkspaces,
               "SnapshotBody layout");
 static_assert(offsetof(SnapshotSection, sequence) == 16, "SnapshotSection layout");
@@ -1080,9 +1623,10 @@ inline void EndWrite(SnapshotSection* section) {
   InterlockedIncrement(&section->sequence);  // Full barrier; the value is even again.
 }
 
-// Copies a consistent body into `*out`. Returns false when the writer was busy
-// on every attempt; `*out` then holds partial data and must be discarded.
-inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out) {
+// Copies a consistent body into `*out` and optionally its writer's process ID.
+// Returns false when the writer was busy on every attempt; `*out` then holds
+// partial data and must be discarded.
+inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out, uint32_t* writerPid = nullptr) {
   for (int attempt = 0; attempt < 4; ++attempt) {
     const LONG before = section->sequence;
     std::atomic_thread_fence(std::memory_order_acquire);
@@ -1091,8 +1635,12 @@ inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out
       continue;
     }
     std::memcpy(out, &section->body, sizeof(*out));
+    const uint32_t readPid = section->writerPid;
     std::atomic_thread_fence(std::memory_order_acquire);
-    if (section->sequence == before) return true;
+    if (section->sequence == before) {
+      if (writerPid) *writerPid = readPid;
+      return true;
+    }
   }
   return false;
 }
@@ -1121,17 +1669,19 @@ inline bool ReadConsistentGeneration(const SnapshotSection* section, uint64_t* g
 // Encoding, little-endian, no padding, rules back to back:
 //   u8  treatment (WindowRuleTreatment)
 //   u8  flags: bit 0 preserveFloatingSize, bit 1 useWorkspaceSize
+//   u8  events (WindowRuleEvent bits)
 //   i32 floatingSizeDip.width, i32 floatingSizeDip.height
-//   then classNames, titleFragments, processNames, each as
+//   u8  match group count, then per group:
+//     u8 flags: bit 0 caseSensitive
+//     then windowClass, title, process, each as u8 match (RuleTextMatch) and
 //     u16 count, and per string: u16 length, then that many UTF-16 code units.
 
 // The rule fields the companion needs, with the same member names as MultiWM's
-// WindowRule so SharedRules matching works on both.
+// WindowRule so SharedRules matching works on both (see IsRuleUsefulToCompanion).
 struct SnapshotRule {
   WindowRuleTreatment treatment = WindowRuleTreatment::Exclude;
-  std::vector<std::wstring> classNames;
-  std::vector<std::wstring> titleFragments;
-  std::vector<std::wstring> processNames;
+  std::vector<RuleMatchGroup> matchGroups;
+  uint8_t events = kRuleOnDiscovered;
   bool preserveFloatingSize = true;
   bool useWorkspaceSize = false;
   struct {
@@ -1140,9 +1690,27 @@ struct SnapshotRule {
   } floatingSizeDip;
 };
 
-// Trace-to-owner only affects drags of already-managed windows.
-inline bool IsRuleUsefulToCompanion(WindowRuleTreatment treatment) {
-  return treatment != WindowRuleTreatment::TraceToOwner;
+// The rules that can change where or whether a new window first appears. That
+// includes actions on a title change or focus: MultiWM runs them as it admits
+// a window whose title changed, or that came to the front, before then.
+template <class Rule>
+bool IsRuleUsefulToCompanion(const Rule& rule) {
+  return RuleCommandInfo(rule.treatment).affectsFirstFrame;
+}
+
+// `rule`'s position, from 1, among the rules of its treatment in `rules`; 0 for
+// none. The same in both mods: the companion gets every rule of a treatment it
+// needs, in MultiWM's order (SerializeRules).
+template <class Rule>
+uint16_t RuleOrdinal(const std::vector<Rule>& rules, const Rule* rule) {
+  if (!rule) return 0;
+  uint16_t ordinal = 0;
+  for (const Rule& candidate : rules) {
+    if (candidate.treatment != rule->treatment) continue;
+    ++ordinal;
+    if (&candidate == rule) return ordinal;
+  }
+  return 0;
 }
 
 namespace Detail {
@@ -1235,6 +1803,19 @@ class ByteReader {
   bool ok_ = true;
 };
 
+inline void WriteCondition(ByteWriter& writer, const RuleTextCondition& condition) {
+  writer.U8(static_cast<uint8_t>(condition.match));
+  writer.Strings(condition.values);
+}
+
+inline bool ReadCondition(ByteReader& reader, RuleTextCondition* condition) {
+  const uint8_t match = reader.U8();
+  if (match > static_cast<uint8_t>(RuleTextMatch::NotRegex)) return false;
+  condition->match = static_cast<RuleTextMatch>(match);
+  condition->values = reader.Strings();
+  return reader.Ok();
+}
+
 }  // namespace Detail
 
 // Writes the rules the companion needs into `out`, in order. Returns the number
@@ -1246,14 +1827,23 @@ uint32_t SerializeRules(const std::vector<Rule>& rules, uint8_t* out, uint32_t c
   uint32_t lastWholeRule = 0;
   bool allFit = true;
   for (const Rule& rule : rules) {
-    if (!IsRuleUsefulToCompanion(rule.treatment)) continue;
+    if (!IsRuleUsefulToCompanion(rule)) continue;
     writer.U8(static_cast<uint8_t>(rule.treatment));
     writer.U8(static_cast<uint8_t>((rule.preserveFloatingSize ? 1 : 0) | (rule.useWorkspaceSize ? 2 : 0)));
+    writer.U8(rule.events);
     writer.I32(static_cast<int32_t>(rule.floatingSizeDip.width));
     writer.I32(static_cast<int32_t>(rule.floatingSizeDip.height));
-    writer.Strings(rule.classNames);
-    writer.Strings(rule.titleFragments);
-    writer.Strings(rule.processNames);
+    if (rule.matchGroups.size() > 0xFF) {
+      allFit = false;
+      break;
+    }
+    writer.U8(static_cast<uint8_t>(rule.matchGroups.size()));
+    for (const RuleMatchGroup& group : rule.matchGroups) {
+      writer.U8(group.caseSensitive ? 1 : 0);
+      Detail::WriteCondition(writer, group.windowClass);
+      Detail::WriteCondition(writer, group.title);
+      Detail::WriteCondition(writer, group.process);
+    }
     if (!writer.Ok()) {
       allFit = false;
       break;
@@ -1272,7 +1862,7 @@ inline bool DeserializeRules(const uint8_t* data, uint32_t size, std::vector<Sna
   while (reader.Ok() && !reader.AtEnd()) {
     SnapshotRule rule;
     const uint8_t treatment = reader.U8();
-    if (treatment > static_cast<uint8_t>(WindowRuleTreatment::InitialPlacement)) {
+    if (treatment >= std::size(kWindowRuleCommands)) {
       out->clear();
       return false;
     }
@@ -1280,11 +1870,18 @@ inline bool DeserializeRules(const uint8_t* data, uint32_t size, std::vector<Sna
     const uint8_t flags = reader.U8();
     rule.preserveFloatingSize = (flags & 1) != 0;
     rule.useWorkspaceSize = (flags & 2) != 0;
+    rule.events = reader.U8();
     rule.floatingSizeDip.width = reader.I32();
     rule.floatingSizeDip.height = reader.I32();
-    rule.classNames = reader.Strings();
-    rule.titleFragments = reader.Strings();
-    rule.processNames = reader.Strings();
+    rule.matchGroups.resize(reader.U8());
+    for (RuleMatchGroup& group : rule.matchGroups) {
+      group.caseSensitive = (reader.U8() & 1) != 0;
+      if (!Detail::ReadCondition(reader, &group.windowClass) || !Detail::ReadCondition(reader, &group.title) ||
+          !Detail::ReadCondition(reader, &group.process)) {
+        out->clear();
+        return false;
+      }
+    }
     if (reader.Ok()) out->push_back(std::move(rule));
   }
   if (!reader.Ok()) out->clear();
@@ -1320,6 +1917,10 @@ struct FrameLimits {
 
 inline LONG Width(const RECT& rect) { return rect.right - rect.left; }
 inline LONG Height(const RECT& rect) { return rect.bottom - rect.top; }
+
+inline bool SameSize(const RECT& a, const RECT& b) {
+  return Width(a) == Width(b) && Height(a) == Height(b);
+}
 
 inline POINT RectCenter(const RECT& rect) {
   return {rect.left + (rect.right - rect.left) / 2,
@@ -1360,7 +1961,7 @@ inline RECT CenteredClampedIn(const RECT& area, LONG width, LONG height) {
   return ClampToArea(CenteredIn(area, width, height), area);
 }
 
-// The size an override-size window rule gives a centred floating window: the
+// The size a rule's Floating Size gives a centred floating window: the
 // whole work area for "Workspace", else the rule's DIP size at `dpi`. `Rule` is
 // MultiWM's WindowRule or the snapshot's SnapshotRule; both have
 // `useWorkspaceSize` and `floatingSizeDip.width/height`.
@@ -1441,6 +2042,9 @@ struct TrackingDefaults {
   POINT maximum;
 };
 
+// The minimum the companion's Disable Minimum Size gives a window: none.
+inline constexpr POINT kUnrestrictedMinimumTrackSize{1, 1};
+
 inline TrackingDefaults DefaultTrackingLimits(UINT windowDpi) {
   const UINT dpi = windowDpi ? windowDpi : 96;
   const LONG minWidth = std::max<LONG>(1, GetSystemMetricsForDpi(SM_CXMINTRACK, dpi));
@@ -1450,10 +2054,29 @@ inline TrackingDefaults DefaultTrackingLimits(UINT windowDpi) {
            std::max<LONG>(minHeight, GetSystemMetricsForDpi(SM_CYMAXTRACK, dpi))}};
 }
 
+// `reply` with its minimum raised to `systemMinimum`: what Windows enforces when
+// the app resizes a window with a caption itself (SetWindowPos without
+// SWP_NOSENDCHANGING), whatever it replies; measured, a 1×1 reply still leaves
+// it at the system minimum. The companion predicts such resizes, so it raises
+// the reply before TrackingLimitsToFrame (a window without a caption has a
+// smaller floor of its own; raising it too is the companion's cautious choice).
+inline MINMAXINFO WithSystemMinimumFloor(MINMAXINFO reply, POINT systemMinimum) {
+  reply.ptMinTrackSize.x = std::max(reply.ptMinTrackSize.x, systemMinimum.x);
+  reply.ptMinTrackSize.y = std::max(reply.ptMinTrackSize.y, systemMinimum.y);
+  return reply;
+}
+
 // Convert an application's WM_GETMINMAXINFO reply and the supplied defaults
 // from window-DPI units to physical frame sizes. Decoration spans are already
 // physical. Callers obtain the metrics and send the message using their own
 // timeout/reentrancy policy; both DPIs must be nonzero.
+//
+// The app's minimum is taken as it is, per axis. MultiWM places windows with
+// SWP_NOSENDCHANGING, which skips Windows' own clamp, so the app's minimum is
+// the only one its placements meet (measured: any reply, down to 1×1). An app
+// that leaves the reply alone reports `systemMinimum`, which the query is seeded
+// with; a nonpositive one counts as that too. To predict the app's own resize
+// instead, raise the reply first (WithSystemMinimumFloor).
 inline FrameLimits TrackingLimitsToFrame(
     const MINMAXINFO& reply, POINT systemMinimum, POINT systemMaximum,
     UINT windowDpi, UINT physicalDpi, LONG decorationWidth, LONG decorationHeight) {
@@ -1461,10 +2084,10 @@ inline FrameLimits TrackingLimitsToFrame(
     return MulDiv(windowUnits, static_cast<int>(physicalDpi), static_cast<int>(windowDpi));
   };
   FrameLimits frame;
-  frame.minWidth = std::max<LONG>(
-      1, toPhysical(std::max(systemMinimum.x, reply.ptMinTrackSize.x)) - decorationWidth);
-  frame.minHeight = std::max<LONG>(
-      1, toPhysical(std::max(systemMinimum.y, reply.ptMinTrackSize.y)) - decorationHeight);
+  const LONG minimumWidth = reply.ptMinTrackSize.x > 0 ? reply.ptMinTrackSize.x : systemMinimum.x;
+  const LONG minimumHeight = reply.ptMinTrackSize.y > 0 ? reply.ptMinTrackSize.y : systemMinimum.y;
+  frame.minWidth = std::max<LONG>(1, toPhysical(minimumWidth) - decorationWidth);
+  frame.minHeight = std::max<LONG>(1, toPhysical(minimumHeight) - decorationHeight);
   // Identify an explicit maximum in the window's units, before scaling.
   if (reply.ptMaxTrackSize.x < systemMaximum.x) {
     frame.maxWidth = std::max<LONG>(frame.minWidth, toPhysical(reply.ptMaxTrackSize.x) - decorationWidth);
@@ -1501,20 +2124,20 @@ inline RECT MoveInsideArea(const RECT& frame, const RECT& area) {
 // --- Floating placement -------------------------------------------------------
 //
 // Where a floating window goes. One rule for both mods: MultiWM places windows
-// with it (RepairFloatingGeometry) and the companion predicts where MultiWM will
+// with it (PlaceFloatingWindowByHint) and the companion predicts where MultiWM will
 // put a new window with it (PredictWindowPlacement). Each mod reads the size
 // limits its own way (docs/ARCHITECTURE.md).
 
 // What sizes a floating placement.
 enum class FloatingSizeSource {
   Remembered,  // The window's remembered floating size; without one, as Fallback.
-  Fallback,    // An override-size rule's size, else the default floating size.
-  Own,         // The window's current size, unless an override-size rule names
+  Fallback,    // A rule's Floating Size, else the default floating size.
+  Own,         // The window's current size, unless a rule's Floating Size names
                // another and the window can resize. At its own size it is only
                // moved, and may extend past the work area.
 };
 
-// An override-size rule as it applies to one placement.
+// A rule's Floating Size as it applies to one placement.
 struct FloatingSizeRule {
   bool preserveSize = false;  // Keep the window's current size.
   SIZE size{};                // Otherwise this size (physical pixels).
@@ -1535,14 +2158,15 @@ struct FloatingRequest {
   std::optional<SIZE> remembered;        // The remembered size, at this DPI.
   std::optional<SIZE> current;           // The window's current size.
   bool canResize = true;
-  std::optional<FloatingSizeRule> rule;  // A matching override-size rule.
-  bool honorPreserveSize = true;         // False: a preserve-size rule is ignored.
+  std::optional<FloatingSizeRule> rule;  // A matching rule's Floating Size.
+  bool honorPreserveSize = true;         // False: a Floating Size of "App" is ignored.
   std::optional<POINT> center;           // Default: the work area's center.
 };
 
 struct FloatingPlacement {
   RECT frame{};
-  bool moveOnly = false;       // Keeps its own size, unclamped; only moved.
+  bool moveOnly = false;       // The app owns its size: only moved, unclamped, and
+                               // centred again if the app resizes it while held.
   bool appliesLimits = false;  // Its size still has to fit the window's size
                                // limits (FitFloatingPlacementToLimits).
   POINT center{};              // Where it is centred, and the work area it is
@@ -1568,6 +2192,7 @@ inline std::optional<FloatingPlacement> PlanFloatingPlacement(const FloatingRequ
   } else if (request.source == FloatingSizeSource::Remembered && request.remembered) {
     size = request.remembered;
   } else if (rule && rule->preserveSize && request.current) {
+    placement.moveOnly = true;
     size = request.current;
   } else {
     size = ruleNamesSize ? std::optional<SIZE>{rule->size} : request.defaultSize;
@@ -1608,9 +2233,152 @@ inline bool CenterWithinMaximumSize(LONG& start, LONG& end, LONG maximum) {
 
 #endif  // MULTIWM_SHARED_GEOMETRY_H
 // WHAM@5 end 4
+// WHAM@5 begin 5: src/shared/app_frame.h
+// Optional app geometry passed from the companion's owning thread to MultiWM.
+#ifndef MULTIWM_SHARED_APP_FRAME_H
+#define MULTIWM_SHARED_APP_FRAME_H
+
+namespace AppFrame {
+
+struct Sample {
+  RECT frame{};  // Visible frame in physical screen pixels.
+  UINT dpi = 0;
+};
+
+struct Published {
+  Sample sample;
+  DWORD revision;
+};
+
+inline constexpr wchar_t kRevision[] = L"MultiWM.AppFrame.Revision.v2";
+inline constexpr const wchar_t* kFields[] = {
+    L"MultiWM.AppFrame.Left.v2", L"MultiWM.AppFrame.Top.v2", L"MultiWM.AppFrame.Right.v2",
+    L"MultiWM.AppFrame.Bottom.v2", L"MultiWM.AppFrame.Dpi.v2"};
+
+inline DWORD ReadValue(HWND hwnd, const wchar_t* name) {
+  return static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(hwnd, name)));
+}
+
+inline bool HasCompanionPlacement(HWND hwnd) {
+  return ReadValue(hwnd, kRevision) != 0;
+}
+
+inline void MarkCompanionPlacement(HWND hwnd) {
+  if (!HasCompanionPlacement(hwnd)) SetPropW(hwnd, kRevision, reinterpret_cast<HANDLE>(ULONG_PTR{1}));
+}
+
+inline std::optional<Published> Read(HWND hwnd) {
+  const DWORD revision = ReadValue(hwnd, kRevision);
+  if (!revision || (revision & 1)) return std::nullopt;
+  const Sample sample{{static_cast<LONG>(ReadValue(hwnd, kFields[0])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[1])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[2])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[3]))},
+                      ReadValue(hwnd, kFields[4])};
+  if (ReadValue(hwnd, kRevision) != revision || !sample.dpi || sample.dpi > INT_MAX || IsRectEmpty(&sample.frame) ||
+      static_cast<int64_t>(sample.frame.right) - sample.frame.left > LONG_MAX ||
+      static_cast<int64_t>(sample.frame.bottom) - sample.frame.top > LONG_MAX) return std::nullopt;
+  return Published{sample, revision};
+}
+
+inline void Forget(HWND hwnd) {
+  RemovePropW(hwnd, kRevision);
+  for (const auto* field : kFields) RemovePropW(hwnd, field);
+}
+
+inline void Publish(HWND hwnd, const Sample& sample) {
+  if (IsRectEmpty(&sample.frame) || !sample.dpi) return;
+  const auto previous = Read(hwnd);
+  if (previous && previous->sample.dpi == sample.dpi && EqualRect(&previous->sample.frame, &sample.frame)) return;
+  auto put = [&](const wchar_t* name, DWORD value) {
+    return SetPropW(hwnd, name, reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(value))) != FALSE;
+  };
+  // A reader in the middle of these writes gets no sample this time. Odd while
+  // writing. Starts anywhere, so a reloaded companion doesn't repeat a revision
+  // MultiWM already took.
+  static thread_local DWORD writing = 0;
+  if (!writing) writing = GetTickCount() | 1;
+  writing += 2;
+  if (writing == MAXDWORD) writing = 1;
+  if (!put(kRevision, writing)) return;
+  const DWORD values[] = {static_cast<DWORD>(sample.frame.left), static_cast<DWORD>(sample.frame.top),
+                          static_cast<DWORD>(sample.frame.right), static_cast<DWORD>(sample.frame.bottom), sample.dpi};
+  for (size_t i = 0; i < ARRAYSIZE(values); ++i) {
+    if (!values[i]) {
+      RemovePropW(hwnd, kFields[i]);
+    } else if (!put(kFields[i], values[i])) {
+      Forget(hwnd);
+      return;
+    }
+  }
+  if (!put(kRevision, writing + 1)) Forget(hwnd);
+}
+
+// Launches can show a system-minimum placeholder before requesting their size.
+inline bool IsUsefulLaunchFrame(const Sample& sample) {
+  return sample.dpi && !IsRectEmpty(&sample.frame) &&
+         (SharedGeometry::Width(sample.frame) > GetSystemMetricsForDpi(SM_CXMINTRACK, sample.dpi) ||
+          SharedGeometry::Height(sample.frame) > GetSystemMetricsForDpi(SM_CYMINTRACK, sample.dpi));
+}
+
+}  // namespace AppFrame
+
+#endif  // MULTIWM_SHARED_APP_FRAME_H
+// WHAM@5 end 5
+// WHAM@5 begin 6: src/shared/colorable_border.h
+// Which windows' borders MultiWM colors: MultiWM writes their colors, and the
+// companion keeps apps from writing over them.
+#ifndef MULTIWM_SHARED_COLORABLE_BORDER_H
+#define MULTIWM_SHARED_COLORABLE_BORDER_H
+
+namespace SharedBorders {
+
+// True for a top-level window whose border MultiWM colors: one with a caption,
+// a sizing frame, or no popup style, as the accent-border mod picks them with
+// "Target special windows" on. Tool windows count (Flow Launcher's is one), and
+// so do hidden ones, which then have their color when they show.
+inline bool HasColorableBorder(HWND hwnd) {
+  const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+  if (style & WS_CHILD) return false;
+  return (style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME) || !(style & WS_POPUP);
+}
+
+}  // namespace SharedBorders
+
+#endif  // MULTIWM_SHARED_COLORABLE_BORDER_H
+// WHAM@5 end 6
+// WHAM@5 begin 7: src/shared/animation_protocol.h
+// How MultiWM and MultiWM Animations work together. Both mods compile this file.
+#ifndef MULTIWM_SHARED_ANIMATION_PROTOCOL_H
+#define MULTIWM_SHARED_ANIMATION_PROTOCOL_H
+
+#include <windows.h>
+
+namespace AnimationProtocol {
+
+// On a window the animations cloak while it opens, restores or moves: for layout
+// it is already shown, so MultiWM tiles it at once and the animation, which
+// follows the window's frame, ends in its tile. The value is GetTickCount() when
+// the mark was set, never 0. An older mark is ignored, in case it outlived its
+// animation, so no animation may wait longer than this for an app.
+inline constexpr wchar_t kCloakProperty[] = L"MultiWM.AnimationCloak";
+inline constexpr DWORD kCloakMaxAgeMs = 10000;
+
+// The animations' message-only window, one in each process they run in, and the
+// message that asks it to get `wParam`, a window of that process, ready to move.
+// Covering a window takes a frame or so; asked for a whole layout first, all
+// apps do that at the same time. Only a hint: a window that then doesn't move is
+// given back within a moment.
+inline constexpr wchar_t kAnimatorClass[] = L"WhCompositorWindowAnimationsAnimator";
+inline constexpr UINT kPrepareMoveMsg = WM_APP + 2;
+
+}  // namespace AnimationProtocol
+
+#endif  // MULTIWM_SHARED_ANIMATION_PROTOCOL_H
+// WHAM@5 end 7
 
 // Shared vocabulary: platform declarations, settings, messages, model types, actor state.
-// WHAM@5 begin 5: src/multiwm/core/shared_types.h
+// WHAM@5 begin 8: src/multiwm/core/shared_types.h
 // Shared platform declarations, configuration values and message types.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -1641,6 +2409,7 @@ inline bool CenterWithinMaximumSize(LONG& start, LONG& end, LONG maximum) {
 #include <cstring>
 #include <new>
 #include <optional>
+#include <regex>
 #include <array>
 #include <span>
 #include <string>
@@ -1690,16 +2459,15 @@ inline bool CenterWithinMaximumSize(LONG& start, LONG& end, LONG maximum) {
 // Model invariants
 // ----------------
 // 1. Workspace::records is the authoritative set of logically known HWNDs.
-// 2. Workspace::windows contains only active Tiled records, exactly once each,
-//    in logical layout order.
-// 3. Floating records exist in records but never consume a slot in windows.
-// 4. Suspended records exist in records, do not appear in windows, and preserve
-//    a saved logical slot/weight until restored or explicitly floated/forgotten.
-// 5. Columns/Rows keep one grid weight per active tiled window.
-//    MasterStack/MasterStackH keep one stack weight per non-master active window.
-//    Dwindle keeps one outgoing ratio per active slot. The final slot's ratio
-//    is dormant until another leaf follows it, and survives suspension.
-//    BSP keeps a split tree with one leaf per tiled or maximized window; the
+// 2. Each Tiled or Suspended record has exactly one slot, in layout order; a
+//    Floating record has none.
+// 3. Suspending a window leaves its slot, with its size, where it is; the
+//    layout skips it until the window is restored, floated or forgotten.
+// 4. A slot's size is a weight in Columns, Rows and the stack of Master + Stack,
+//    and the ratio of the split after it in Dwindle (the last one's is dormant
+//    until another window follows). Slots the layout doesn't size, the first of
+//    Master + Stack included, keep the default.
+// 5. BSP keeps a split tree with one leaf per tiled or maximized window; the
 //    tiled order is the order of its active leaves, left to right.
 // 6. A managed HWND has exactly one desktop+monitor workspace owner.
 // 7. Visibility/cloak events are dirty signals; ownership comes from explicit
@@ -1708,8 +2476,8 @@ inline bool CenterWithinMaximumSize(LONG& start, LONG& end, LONG maximum) {
 //    Automatic admits unknown HWNDs and migrates managed HWNDs between workspaces;
 //    Manual admits only through explicit commands, forgets minimized members, and
 //    releases membership when a managed HWND moves to another virtual desktop.
-//    Maximized/fullscreen tiled members are suspended and restore to their saved
-//    logical slot when they return to a normal window state.
+//    Maximized/fullscreen tiled members are suspended and restore to their
+//    slot when they return to a normal window state.
 // 9. Floating geometry is remembered independently of tiled geometry. Tiling and
 //    geometry adoption never overwrite the last meaningful floating rectangle.
 //
@@ -1759,17 +2527,27 @@ void CleanupVirtualDesktopAPI();
 void AbandonVirtualDesktopAPIForShellRestart();
 bool GetCurrentDesktopId(GUID* outGuid);
 bool GetWindowDesktopIdSafe(HWND hwnd, GUID* outGuid);
+// Shell markers for a pinned view or app, neither of which owns a desktop.
+inline bool IsPinnedDesktopId(const GUID& desktopId) {
+  constexpr GUID pinnedWindow = {0xC2DDEA68, 0x66F2, 0x4CF9, {0x82, 0x64, 0x1B, 0xFD, 0x00, 0xFB, 0xBB, 0xAC}};
+  constexpr GUID pinnedApp = {0xBB64D5B7, 0x4DE3, 0x4AB2, {0xA8, 0x7C, 0xDB, 0x76, 0x01, 0xAE, 0xA7, 0xDC}};
+  return IsEqualGUID(desktopId, pinnedWindow) || IsEqualGUID(desktopId, pinnedApp);
+}
 bool IsWindowOnCurrentDesktopSafe(HWND hwnd, BOOL* onCurrent);
 bool RegisterVirtualDesktopNotifications();
 bool GetDesktopIdsInOrder(std::vector<GUID>* desktopIds);
 bool CreateDesktopAfter(const GUID& sourceDesktop, GUID* desktopId, int* desktopNumber);
 bool IsDesktopEmptyExcept(const GUID& desktopId, HWND allowedWindow = nullptr);
 bool RemoveEmptyOverflowDesktop(const GUID& desktopId, const GUID& fallbackDesktop);
-enum class WindowMovePurpose { Overflow, InitialPlacement };
+// Moves `hwnd` from `sourceDesktop` to `desktopId`; true when it is seen there
+// afterwards. `mayMove` says whether the caller still wants that. Shell calls can
+// deliver events that change the answer, so it is asked again between them, the
+// last time just before the move; a later change is the caller's to check.
 bool MoveWindowToDesktop(HWND hwnd, DWORD processId, const GUID& sourceDesktop, const GUID& desktopId,
-                         WindowMovePurpose purpose = WindowMovePurpose::Overflow);
-bool SwitchToDesktop(HWND hwnd, DWORD processId, const GUID& desktopId, const GUID& sourceDesktop, DWORD inputTickMs,
-                     WindowMovePurpose purpose = WindowMovePurpose::Overflow);
+                         const std::function<bool()>& mayMove);
+// Makes `desktopId` the current desktop. True when the shell accepted the
+// switch, which can finish later. Asks `maySwitch` as MoveWindowToDesktop does.
+bool SwitchToDesktop(const GUID& desktopId, const std::function<bool()>& maySwitch);
 
 struct DesktopMetadata {
   std::wstring name;
@@ -1791,6 +2569,15 @@ inline bool IsWindowOnDesktop(HWND hwnd, const GUID& desktopId) {
   GUID owner{};
   return GetWindowDesktopIdSafe(hwnd, &owner) && IsEqualGUID(owner, desktopId);
 }
+
+// True for a visible window pinned to all desktops, managed or not. Asked of
+// visible windows only: each ask is a COM call into Explorer, and a window is
+// checked again when it shows (border colors, Keep Pinned Windows on Top).
+inline bool IsVisibleWindowPinned(HWND hwnd) {
+  if (!IsWindowVisible(hwnd)) return false;
+  GUID desktop{};
+  return GetWindowDesktopIdSafe(hwnd, &desktop) && IsPinnedDesktopId(desktop);
+}
 }  // namespace Platform::VirtualDesktop
 
 namespace RuntimeLifecycle {
@@ -1807,7 +2594,7 @@ void NotifyDisplayTopologyChanged();
 enum HotkeyIds {
   HK_TILE = 1,
   HK_LAYOUT = 2,
-  HK_LAYOUT_ACTION = 3,
+  HK_SWAP_MASTER = 3,
   HK_MANAGEMENT_MODE_TOGGLE = 4,
   HK_FLOAT_FOCUSED = 5,
   HK_DIAGNOSTIC_DUMP = 6,
@@ -1816,12 +2603,40 @@ enum HotkeyIds {
   HK_GROW_WINDOW = 9,
   HK_SHRINK_WINDOW = 10,
   HK_RESET_WINDOW_SIZE = 11,
+  // Arrow keys: each action's four directions in Direction order.
+  HK_FOCUS_LEFT = 12,
+  HK_FOCUS_RIGHT = 13,
+  HK_FOCUS_UP = 14,
+  HK_FOCUS_DOWN = 15,
+  HK_MOVE_LEFT = 16,
+  HK_MOVE_RIGHT = 17,
+  HK_MOVE_UP = 18,
+  HK_MOVE_DOWN = 19,
+  HK_RESIZE_LEFT = 20,
+  HK_RESIZE_RIGHT = 21,
+  HK_RESIZE_UP = 22,
+  HK_RESIZE_DOWN = 23,
+  HK_CLOSE_WINDOW = 24,
+  HK_PAUSE_WORKSPACE = 25,
 };
+
+// An arrow key's direction on screen.
+enum class Direction { Left, Right, Up, Down };
+
+constexpr bool IsHorizontal(Direction direction) {
+  return direction == Direction::Left || direction == Direction::Right;
+}
+
+// Right and Down: toward larger screen coordinates.
+constexpr bool IsForward(Direction direction) {
+  return direction == Direction::Right || direction == Direction::Down;
+}
 
 // Messages consumed by the serialized WM thread.
 constexpr UINT WM_APP_MOVE_SIZE_END = WM_APP + 1;
 constexpr UINT WM_APP_WINDOW_EVENT = WM_APP + 2;
 constexpr UINT WM_APP_VIRTUAL_DESKTOP_CHANGED = WM_APP + 3;
+constexpr UINT WM_APP_VIEW_VIRTUAL_DESKTOP_CHANGED = WM_APP + 4;
 constexpr UINT WM_APP_LAYOUT_CYCLE = WM_APP + 5;
 constexpr UINT WM_APP_RECONCILE_NOW = WM_APP + 6;
 constexpr UINT WM_APP_LAYOUT_SET = WM_APP + 7;
@@ -1829,7 +2644,33 @@ constexpr UINT WM_APP_MANAGEMENT_MODE_SET = WM_APP + 8;
 constexpr UINT WM_APP_TILE_WORKSPACE = WM_APP + 9;
 constexpr UINT WM_APP_FOREGROUND_CHANGED = WM_APP + 10;
 constexpr UINT WM_APP_MOVE_SIZE_START = WM_APP + 11;
-
+constexpr UINT WM_APP_CONVERT_OLD_WINDOW_RULES = WM_APP + 12;  // Old rule format: remove in 1.19.
+constexpr UINT WM_APP_PAUSE_WORKSPACE = WM_APP + 13;  // wParam: the HMONITOR.
+// lParam: a window that answered after it didn't (Placement::WatchForAnswer).
+constexpr UINT WM_APP_WINDOW_ANSWERED = WM_APP + 14;
+// Windows' accent color changed: window borders are colored again.
+constexpr UINT WM_APP_ACCENT_COLOR_CHANGED = WM_APP + 15;
+// lParam: a window that answered after a focus change; wParam: asks left
+// (WindowBorders::RewriteAfterAnswer).
+constexpr UINT WM_APP_BORDER_ANSWERED = WM_APP + 16;
+// lParam: a window that answered after MultiWM asked it to be ordinary, not
+// on top; wParam: that ask's number (Reconcile::NotOnTopLanded).
+constexpr UINT WM_APP_NOT_ON_TOP_ANSWERED = WM_APP + 17;
+// The window in front hid, cloaked, minimized or was destroyed: focus follows
+// the window in front now (RuntimeLifecycle::FollowForeground).
+constexpr UINT WM_APP_FOCUSED_WINDOW_GONE = WM_APP + 18;
+// A task switcher window cloaked or uncloaked: the hotkeys the focused window
+// keeps are read again (RuntimeLifecycle::FollowForegroundKeys).
+constexpr UINT WM_APP_TASK_SWITCHER_CHANGED = WM_APP + 19;
+// wParam: the shell activation code; lParam: the HWND reported by the shell.
+constexpr UINT WM_APP_SHELL_FOREGROUND_CHANGED = WM_APP + 20;
+// A taskbar moved, resized, showed or uncloaked while Leave Room for
+// Auto-hidden Taskbar is on: workspaces are laid out again if a dock changed
+// (Platform::Monitors::ObserveTaskbarDocks).
+constexpr UINT WM_APP_TASKBAR_CHANGED = WM_APP + 21;
+// A suspended window's frame changed: wakes the loop so the companion snapshot
+// is rebuilt (CompanionSnapshot::NotifySuspendedFrameChanged).
+constexpr UINT WM_APP_SUSPENDED_FRAME_CHANGED = WM_APP + 22;
 enum class WmMessageDisposition {
   Handled,
   DispatchToWindows,
@@ -1843,7 +2684,7 @@ enum class TileLayout { MasterStack, Columns, Rows, MasterStackH, Dwindle, Monoc
 struct LayoutNames {
   const wchar_t* setting;     // Settings value, e.g. "master_stack".
   const wchar_t* display;     // Tray menu and single-monitor tooltip.
-  const wchar_t* flyout;      // Toasts and the per-monitor tooltip rows.
+  const wchar_t* toast;       // Toasts and the per-monitor tooltip rows.
   const wchar_t* trayIcon;    // Two-letter text of the built-in tray icon.
   const wchar_t* diagnostic;  // Diagnostic reports.
 };
@@ -1867,8 +2708,10 @@ inline const LayoutNames* FindLayoutNames(TileLayout layout) {
   return index < std::size(kLayoutNames) ? &kLayoutNames[index] : nullptr;
 }
 
-// What the layout action hotkey (Alt+M by default) does in a layout.
-enum class LayoutAction { None, PromoteToMaster, RotateSplit };
+// What Set Master (Alt+M by default) and Promote / Demote (Alt+, / .) do in a
+// layout: nothing; move the window through the slots; or, in a split tree,
+// trade places with the largest window and rotate the focused split.
+enum class OrderKeys { None, Slots, SplitTree };
 
 // How layouts differ in admission, overflow and commands: the choices code
 // outside layout/ and model/ would otherwise make by naming a layout. A new
@@ -1878,21 +2721,18 @@ struct LayoutPolicy {
   // after the previous arrival, preserving enumeration order. Otherwise every
   // arrival splits the same anchor (BSP keeps splitting the focused leaf).
   bool burstChainsArrivals = true;
-  // A pending admission that no tile fits floats where it is (and says so)
-  // instead of going to Automatic overflow.
-  bool rejectedArrivalFloatsInPlace = false;
   // Automatic overflow's can't-fit floats are toasted even outside a user
   // command. The auto-tiling limit's floats stay quiet in every layout.
   bool announcesSpaceFloats = false;
-  // Automatic overflow may create a new desktop for a released window. Without
-  // it, overflow may still try other monitors.
-  bool overflowMayCreateDesktop = true;
   // Drops near a tile's edge (BSP Split Edge Size) split it instead of swapping.
   bool edgeDropZones = false;
   // Companion hints for a new or restored window whose first slot can't fit
-  // use the slot admission recovery moves it to. Otherwise they give no tile.
+  // use the slot settling recovery moves it to. Otherwise they give no tile.
   bool predictsRecoveredTile = false;
-  LayoutAction layoutAction = LayoutAction::PromoteToMaster;
+  OrderKeys orderKeys = OrderKeys::Slots;
+  // Arrow-key focus and move step through the tiled windows in order (Left and
+  // Up: back) instead of by position, because every window shares one tile.
+  bool arrowKeysFollowOrder = false;
 };
 
 inline constexpr LayoutPolicy kLayoutPolicies[] = {
@@ -1901,11 +2741,10 @@ inline constexpr LayoutPolicy kLayoutPolicies[] = {
     {},  // Rows
     {},  // MasterStackH
     {},  // Dwindle
-    {},  // Monocle
-    {.layoutAction = LayoutAction::None},  // Floating
-    {.burstChainsArrivals = false, .rejectedArrivalFloatsInPlace = true, .announcesSpaceFloats = true,
-     .overflowMayCreateDesktop = false, .edgeDropZones = true, .predictsRecoveredTile = true,
-     .layoutAction = LayoutAction::RotateSplit},  // Bsp
+    {.arrowKeysFollowOrder = true},  // Monocle
+    {.orderKeys = OrderKeys::None},  // Floating
+    {.burstChainsArrivals = false, .announcesSpaceFloats = true, .edgeDropZones = true,
+     .predictsRecoveredTile = true, .orderKeys = OrderKeys::SplitTree},  // Bsp
 };
 static_assert(std::size(kLayoutPolicies) == static_cast<size_t>(TileLayout::COUNT),
               "kLayoutPolicies needs one entry per TileLayout");
@@ -1955,13 +2794,48 @@ struct FloatingDefaultSize {
   LONG height = 640;
 };
 
+namespace Placement {
+// Where Placement::PlaceFloatingWindowByHint (placement/floating.h) should put a
+// window that becomes floating. Here rather than in placement/, because a window
+// record can hold one it waits for (WindowRecord::pendingFloatingPlacement).
+enum class FloatingPlacementIntent {
+  PassiveRestore,          // Reuse the remembered floating frame when it is on this monitor.
+  PreserveAnchor,          // Keep the window centered on `anchor` (where the user dropped it).
+  CenterWithFloatingSize,  // Center on the workspace at the remembered/default floating size.
+  NewWindowCenter,         // Center at the size a new floating window gets (rules apply).
+                           // Also what Reset Window Size does to a floating window.
+  RuleFloatedCenter,       // A window a floating rule admitted: centered at its own size, or
+                           // at the size its override_size rule names (Automatic mode).
+                           // Does nothing if the frame is unknown.
+  FailureCenter,           // Fallback after a failed tile: back to the remembered floating
+                           // frame, as PassiveRestore; without one (a new window), like
+                           // NewWindowCenter, but rules that preserve the app's size are ignored.
+  RestoreWorkspaceFrame,   // Restore the remembered frame exactly, if reachable.
+  RetryFrame,               // Retry a resolved placement, even after its hold expires.
+};
+struct FloatingPlacementHint {
+  FloatingPlacementIntent intent = FloatingPlacementIntent::PassiveRestore;
+  POINT anchor{};  // Physical screen pixels; used only by PreserveAnchor.
+  RECT retryFrame{};
+  bool followAppSize = false;
+  bool alreadyAttempted = false;
+};
+}  // namespace Placement
+
 enum class RuleMonitor { Any, Primary, NonPrimary, Specific };
 
+// One command of a configured window rule. A rule with several commands becomes
+// one WindowRule per command, in order, each with the rule's match groups.
 struct WindowRule {
   WindowRuleTreatment treatment = WindowRuleTreatment::Exclude;
-  std::vector<std::wstring> processNames;
-  std::vector<std::wstring> classNames;
-  std::vector<std::wstring> titleFragments;
+  std::vector<RuleMatchGroup> matchGroups;
+  uint8_t events = kRuleOnDiscovered;  // WindowRuleEvent bits; actions only.
+  bool runOnce = true;
+  int ruleNumber = 0;  // The rule it came from, counting from 1, for messages.
+  // The rule's content (matching, events, actions), as GlazeWM keys Run once:
+  // the same for every command of a rule, and unchanged across settings
+  // reloads unless the rule itself is edited.
+  uint64_t runKey = 0;
   bool preserveFloatingSize = true;
   bool useWorkspaceSize = false;
   FloatingDefaultSize floatingSizeDip{};
@@ -1994,21 +2868,32 @@ struct SettingsState {
 
   UINT tilingModifiers = MOD_ALT;
   UINT tileKey = 'T';
+  UINT pauseWorkspaceKey = 'U';
   UINT layoutKey = 'L';
-  UINT layoutActionKey = 'M';
+  UINT swapMasterKey = 'M';
   UINT promoteWindowKey = VK_OEM_COMMA;
   UINT demoteWindowKey = VK_OEM_PERIOD;
   UINT managementModeToggleKey = 'R';
   UINT floatFocusedKey = 'F';
+  UINT closeWindowKey = 0;
   UINT growWindowKey = VK_OEM_PLUS;
   UINT shrinkWindowKey = VK_OEM_MINUS;
   UINT resetWindowSizeKey = '0';
   LONG resizeStepPercent = 5;  // Of the work area's span, per grow/shrink step.
   UINT diagnosticDumpKey = 0;
+  // In Manual mode, Tile Workspace on a tiled workspace pauses it and puts its
+  // windows back where they were (Commands::EnterPause).
+  bool tileWorkspaceToggles = false;
+  // Held with an arrow key for each arrow action (ArrowHotkeyBinding); 0 is off.
+  UINT arrowFocusModifiers = 0;
+  UINT arrowMoveModifiers = 0;
+  UINT arrowResizeModifiers = 0;
 
   // User-facing pixel values are logical pixels at 96 DPI; scale only at a
   // concrete monitor/window boundary so stored screen geometry remains physical.
   WorkspaceInsets insetsDip{};
+  // Also keep tiles clear of auto-hidden taskbars (Platform::Monitors::TaskbarDockCuts).
+  bool autoHideTaskbarSpace = false;
   LONG gapDip = 6;
   FloatingDefaultSize floatingDefaultSizeDip{};
   LONG masterPercent = 50;
@@ -2028,12 +2913,26 @@ struct SettingsState {
   LONG dragPreviewOutlineRadiusDip = 8;
   LONG dragPreviewIconSizeDip = 32;
   UINT dragPreviewFadeMs = 96;
+  // Window border colors (WindowBorders). No color chosen means the accent
+  // color for the focused window and one derived from it for pinned windows.
+  bool borderColorsEnabled = false;
+  std::optional<COLORREF> focusedBorderColor;
+  std::optional<COLORREF> pinnedBorderColor;
   AutomaticNewWindowPosition automaticNewWindowPosition =
       AutomaticNewWindowPosition::LastSlot;
   TileLayout defaultLayout = TileLayout::MasterStack;
   std::vector<TileLayout> layoutCycle = MakeBuiltInLayoutCycle();
   std::vector<WorkspaceInitializationRule> workspaceInitializationRules;
   std::vector<WindowRule> windowRules;
+  // Rules read from the old windowRules.Rules format (converted, after the
+  // rest, one each). Old rule format: remove in 1.19.
+  size_t legacyWindowRuleCount = 0;
+  // Some rule matches a title or runs on title changes, so MultiWM watches them.
+  bool windowRulesWatchTitles = false;
+  bool windowRulesWatchFocus = false;  // Some rule runs when a window is focused.
+  bool windowRulesKeepOnTop = false;   // Some rule has the Keep on Top property.
+  bool keepPinnedOnTop = true;         // Windows pinned to all desktops stay on top.
+  bool windowRulesLeaveKeysByTitle = false;  // Some Leave ... to App property matches a title.
   size_t automaticWindowLimit = 0;
   bool overflowCreateDesktop = false;
   bool overflowTryOtherMonitors = false;
@@ -2070,14 +2969,16 @@ struct HotkeyBinding {
 
 inline constexpr HotkeyBinding kHotkeyBindings[] = {
     {HK_TILE, L"hotkeys.TileKey", &SettingsState::tileKey, L"Tile Workspace", false},
+    {HK_PAUSE_WORKSPACE, L"hotkeys.PauseKey", &SettingsState::pauseWorkspaceKey, L"Pause Tiling", false},
     {HK_LAYOUT, L"hotkeys.LayoutKey", &SettingsState::layoutKey, L"Cycle Layout", false},
-    {HK_LAYOUT_ACTION, L"hotkeys.SwapMasterKey", &SettingsState::layoutActionKey, L"Layout Action", false},
+    {HK_SWAP_MASTER, L"hotkeys.SwapMasterKey", &SettingsState::swapMasterKey, L"Set Master Window", false},
     {HK_PROMOTE_WINDOW, L"hotkeys.PromoteWindowKey", &SettingsState::promoteWindowKey, L"Promote Focused Window",
      true},
     {HK_DEMOTE_WINDOW, L"hotkeys.DemoteWindowKey", &SettingsState::demoteWindowKey, L"Demote Focused Window", true},
     {HK_MANAGEMENT_MODE_TOGGLE, L"hotkeys.ManagementModeToggleKey", &SettingsState::managementModeToggleKey,
      L"Toggle Window Management Mode", false},
     {HK_FLOAT_FOCUSED, L"hotkeys.FloatFocusedKey", &SettingsState::floatFocusedKey, L"Float Focused Window", false},
+    {HK_CLOSE_WINDOW, L"hotkeys.CloseWindowKey", &SettingsState::closeWindowKey, L"Close Focused Window", false},
     {HK_GROW_WINDOW, L"hotkeys.WindowSize.GrowKey", &SettingsState::growWindowKey, L"Grow Focused Window", true},
     {HK_SHRINK_WINDOW, L"hotkeys.WindowSize.ShrinkKey", &SettingsState::shrinkWindowKey, L"Shrink Focused Window",
      true},
@@ -2087,9 +2988,49 @@ inline constexpr HotkeyBinding kHotkeyBindings[] = {
      false},
 };
 
+// What an arrow-key hotkey does to the focused window.
+enum class ArrowAction { Focus, Move, Resize };
+
+// One arrow-key hotkey: an action toward a direction, using the action's
+// modifiers (none: off). Registered after kHotkeyBindings; holding it repeats.
+struct ArrowHotkeyBinding {
+  HotkeyIds id;
+  ArrowAction action;
+  Direction direction;
+  UINT SettingsState::*modifiers;
+  const wchar_t* name;  // The action, as the settings show it.
+};
+
+inline constexpr ArrowHotkeyBinding kArrowHotkeyBindings[] = {
+    {HK_FOCUS_LEFT, ArrowAction::Focus, Direction::Left, &SettingsState::arrowFocusModifiers, L"Arrow Key Focus"},
+    {HK_FOCUS_RIGHT, ArrowAction::Focus, Direction::Right, &SettingsState::arrowFocusModifiers, L"Arrow Key Focus"},
+    {HK_FOCUS_UP, ArrowAction::Focus, Direction::Up, &SettingsState::arrowFocusModifiers, L"Arrow Key Focus"},
+    {HK_FOCUS_DOWN, ArrowAction::Focus, Direction::Down, &SettingsState::arrowFocusModifiers, L"Arrow Key Focus"},
+    {HK_MOVE_LEFT, ArrowAction::Move, Direction::Left, &SettingsState::arrowMoveModifiers, L"Arrow Key Move"},
+    {HK_MOVE_RIGHT, ArrowAction::Move, Direction::Right, &SettingsState::arrowMoveModifiers, L"Arrow Key Move"},
+    {HK_MOVE_UP, ArrowAction::Move, Direction::Up, &SettingsState::arrowMoveModifiers, L"Arrow Key Move"},
+    {HK_MOVE_DOWN, ArrowAction::Move, Direction::Down, &SettingsState::arrowMoveModifiers, L"Arrow Key Move"},
+    {HK_RESIZE_LEFT, ArrowAction::Resize, Direction::Left, &SettingsState::arrowResizeModifiers, L"Arrow Key Resize"},
+    {HK_RESIZE_RIGHT, ArrowAction::Resize, Direction::Right, &SettingsState::arrowResizeModifiers,
+     L"Arrow Key Resize"},
+    {HK_RESIZE_UP, ArrowAction::Resize, Direction::Up, &SettingsState::arrowResizeModifiers, L"Arrow Key Resize"},
+    {HK_RESIZE_DOWN, ArrowAction::Resize, Direction::Down, &SettingsState::arrowResizeModifiers,
+     L"Arrow Key Resize"},
+};
+
+constexpr UINT DirectionKey(Direction direction) {
+  switch (direction) {
+    case Direction::Left: return VK_LEFT;
+    case Direction::Right: return VK_RIGHT;
+    case Direction::Up: return VK_UP;
+    case Direction::Down: return VK_DOWN;
+  }
+  return 0;
+}
+
 struct MoveSizeGesture;
-// WHAM@5 end 5
-// WHAM@5 begin 6: src/multiwm/model/bsp_tree.h
+// WHAM@5 end 8
+// WHAM@5 begin 9: src/multiwm/model/bsp_tree.h
 // The BSP layout's split tree: which windows share which part of the work area.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 //
@@ -2098,7 +3039,8 @@ struct MoveSizeGesture;
 // one for every departure:
 //  - An arriving window (new, restored, re-tiled or moved here) splits the
 //    focused window's leaf, as bspwm does, or the largest leaf, and takes the
-//    second half.
+//    second half. If it doesn't fit there, it tries the other leaves in turn
+//    (Layout::BspFallbackTiles, ADR 0004).
 //  - A leaving window (closed, floated, minimized, hidden or moved away) gives
 //    its space to its sibling, so only the sibling's windows change size
 //    (moving up a level turns splits that still follow the depth rule).
@@ -2117,7 +3059,7 @@ struct BspNode {
   HWND window = nullptr;
   double ratio = 0.5;  // Splits only: the first side's saved share.
   std::optional<Layout::Axis> direction = std::nullopt;
-  HWND pendingDirectionWindow = nullptr;  // Arrival that created this split, until it settles.
+  HWND pendingDirectionWindow = nullptr;  // Settling window that created this split, until it settles.
   bool operator==(const BspNode&) const = default;
 };
 
@@ -2197,26 +3139,32 @@ class BspTree {
     return true;
   }
 
+  // Puts `windows` in the leaves, in leaf order, keeping the tree's shape. False,
+  // changing nothing, unless there is one window per leaf.
+  bool AssignLeaves(const std::vector<HWND>& windows) {
+    if (Leaves().size() != windows.size()) return false;
+    size_t next = 0;
+    for (BspNode& node : nodes_) {
+      if (!IsSplit(node)) node.window = windows[next++];
+    }
+    return true;
+  }
+
   void ClearPendingDirection(HWND window = nullptr) {
     for (BspNode& node : nodes_) {
       if (!window || node.pendingDirectionWindow == window) node.pendingDirectionWindow = nullptr;
     }
   }
 
-  // The window whose leaf gets the largest share of the area when only the
-  // leaves `shown` accepts are laid out, the first of equals; null when none
-  // is shown. Shares come from the ratios alone, so no work area is needed:
-  // gaps and rounding move them by a few pixels at most.
-  HWND LargestLeaf(const std::function<bool(HWND)>& shown) const {
-    if (nodes_.empty()) return nullptr;
-    HWND largest = nullptr;
-    double largestShare = 0.0;
+  // Each leaf `shown` accepts, in leaf order, with its share of the area when
+  // only those leaves are laid out. Shares come from the ratios alone, so no
+  // work area is needed: gaps and rounding move them by a few pixels at most.
+  std::vector<std::pair<HWND, double>> LeafShares(const std::function<bool(HWND)>& shown) const {
+    std::vector<std::pair<HWND, double>> shares;
+    if (nodes_.empty()) return shares;
     auto visit = [&](auto&& self, size_t node, double share) -> void {
       if (!IsSplit(nodes_[node])) {
-        if (shown(nodes_[node].window) && share > largestShare * (1.0 + 1e-9)) {
-          largest = nodes_[node].window;
-          largestShare = share;
-        }
+        if (shown(nodes_[node].window)) shares.emplace_back(nodes_[node].window, share);
         return;
       }
       // A side with nothing shown gives the whole share to the other, as the layout does.
@@ -2226,6 +3174,20 @@ class BspTree {
       self(self, second, AnyLeaf(node + 1, shown) ? share * (1.0 - ratio) : share);
     };
     visit(visit, 0, 1.0);
+    return shares;
+  }
+
+  // The window whose leaf gets the largest share (LeafShares), the first of
+  // equals; null when none is shown.
+  HWND LargestLeaf(const std::function<bool(HWND)>& shown) const {
+    HWND largest = nullptr;
+    double largestShare = 0.0;
+    for (const auto& [window, share] : LeafShares(shown)) {
+      if (share > largestShare * (1.0 + 1e-9)) {
+        largest = window;
+        largestShare = share;
+      }
+    }
     return largest;
   }
 
@@ -2259,6 +3221,14 @@ class BspTree {
     return true;
   }
 
+  // Puts split `node`'s second side first, with all its splits. False unless
+  // `node` is a split.
+  bool SwapSides(size_t node) {
+    if (node >= nodes_.size() || !IsSplit(nodes_[node])) return false;
+    std::rotate(nodes_.begin() + node + 1, nodes_.begin() + SecondChild(node), nodes_.begin() + SubtreeEnd(node));
+    return true;
+  }
+
   void Clear() { nodes_.clear(); }
 
   // A split's saved first-side share. Only ratio and direction can be changed
@@ -2281,8 +3251,8 @@ class BspTree {
 
 using Model::BspNode;
 using Model::BspTree;
-// WHAM@5 end 6
-// WHAM@5 begin 7: src/multiwm/model/workspace.h
+// WHAM@5 end 9
+// WHAM@5 begin 10: src/multiwm/model/workspace.h
 // Workspace model interface and invariants.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -2345,7 +3315,7 @@ struct DesktopMonitorKey {
 
   static bool FromHMonitor(
       const GUID& desktopId, HMONITOR hmonitor, DesktopMonitorKey* out) {
-    if (!out) return false;
+    if (!out || Platform::VirtualDesktop::IsPinnedDesktopId(desktopId)) return false;
     MonitorId monitorId;
     if (!MonitorId::FromHMonitor(hmonitor, &monitorId)) return false;
     out->desktopId = desktopId;
@@ -2372,19 +3342,25 @@ struct DesktopMonitorKeyEqual {
   bool operator()(const DesktopMonitorKey& a, const DesktopMonitorKey& b) const { return a == b; }
 };
 
-// Where a suspended (minimized/maximized/hidden) window returns to when restored.
-struct SuspendedSlot {
-  size_t index = 0;        // Logical position, counting other suspended windows too.
-  double weight = 1.0;     // Saved weight or Dwindle ratio for that slot.
-  bool hasWeight = false;  // False: use the layout's default weight on restore.
-  bool wasMaster = false;  // Master + Stack: it was the master window.
+// A place in a workspace's layout: a tiled window's, or the one a suspended
+// window returns to.
+struct LayoutSlot {
+  HWND window = nullptr;
+  // The saved preference that sizes it: its weight in a grid or stack, or its
+  // Dwindle split's ratio (the last slot's is dormant until another follows).
+  // The default in layouts without one, and for the first slot of Master +
+  // Stack, which the master ratio sizes.
+  double size = 1.0;
+  bool operator==(const LayoutSlot&) const = default;
 };
 
 // How a known window participates in its workspace. See the glossary in CONTRIBUTING.md.
 enum class ManageState {
-  Tiled,      // Occupies a slot in the active layout (listed in TiledWindows()).
+  // A member of the layout (listed in TiledWindows()). It occupies a slot,
+  // except in the Floating layout, whose members have none and float freely.
+  Tiled,
   Floating,   // Known, but placed freely; never occupies a slot.
-  Suspended,  // Tiled member temporarily out of the layout; keeps a SuspendedSlot.
+  Suspended,  // Tiled member temporarily out of the layout; keeps its slot.
 };
 
 // Why a logically managed tiled window is temporarily absent from the active
@@ -2395,6 +3371,7 @@ enum class SuspensionReason {
   Hidden,
   Minimized,
   Maximized,
+  Pinned,
 };
 
 enum class PlacementResult {
@@ -2434,10 +3411,19 @@ static uint64_t NextTilingGeneration() {
   return generation;
 }
 
+enum class SizeOrigin { Tile, App, Chosen };
+
+// A floating frame in physical screen pixels, and the DPI it was captured at.
+struct FloatingFrame {
+  RECT rect{};
+  UINT dpi = 96;
+};
+
 struct WindowRecord {
   HWND hwnd = nullptr;
   DWORD pid = 0;
   ManageState state = ManageState::Tiled;
+  bool pinned = false;
 
   // Capabilities are observations, not hard policy yet. They give later rule/
   // constraint work somewhere stable to live without re-querying every branch.
@@ -2454,18 +3440,24 @@ struct WindowRecord {
   // raised its native minimum at the same DPI. Constraint recovery treats the
   // newest demand, admission or growth, as the likeliest cause of a conflict.
   uint64_t minimumGrowthGeneration = 0;
-  // True for a newly admitted or restored window that has not yet settled in its
-  // slot. While true, arrangement may move it to a nearby slot that fits its
-  // minimum size instead of floating it. Cleared once its placement holds.
-  bool pendingInsertionPlacement = false;
-  // True when an "Open on monitor" rule chose this window's monitor, so overflow
+  // True for a settling window (see the Vocabulary in CONTRIBUTING.md): newly
+  // admitted or restored, and not yet settled in its slot. While true,
+  // arrangement may move it to a nearby slot that fits its minimum size instead
+  // of floating it. Cleared once its placement holds.
+  bool settling = false;
+  // True when a rule's Move action chose this window's monitor, so overflow
   // must not move it to another monitor.
   bool automaticOverflowMonitorFixed = false;
-  // Default-floating admission can precede a usable restored rectangle. Retain
-  // the centering request until discovery can place the restored HWND.
-  bool pendingDefaultFloatingCenter = false;
-  // Set by an Always-floating rule. The policy is retained on the record so a
-  // title change cannot make an explicitly protected window tileable by accident.
+  // A floating placement this window is waiting for: a floating rule admitted
+  // it, or it became a member of the Floating layout (admitted, moved in from a
+  // tiled layout, restored, or its workspace switched to Floating or paused
+  // while it had a remembered frame: Placement::AwaitRememberedFloatingFrames),
+  // and it still
+  // holds a frame that isn't its own. Arrangement applies it once the window can
+  // be placed, so a window still minimized, cloaked or on an inactive desktop
+  // gets it later.
+  std::optional<Placement::FloatingPlacementHint> pendingFloatingPlacement;
+  // Set while an Always Float rule matches.
   bool alwaysFloating = false;
   WindowConstraints constraints{};
   // The visible ghost's fixed frame size in physical pixels while it stands in
@@ -2474,20 +3466,18 @@ struct WindowRecord {
 
   PlacementResult lastPlacementResult = PlacementResult::Success;
   RECT lastRequestedRect{};
-  RECT lastObservedRect{};
+  RECT lastObservedRect{};  // Last accepted frame, also used to detect an app resize.
+  SizeOrigin sizeOrigin = SizeOrigin::App;
+  std::optional<AppFrame::Sample> appFrame;
+  DWORD companionAppFrameRevision = 0;
 
-  // Last meaningful floating frame in physical screen pixels. Its monitor is
-  // the one holding the rectangle; the capture DPI lets migration restore its
-  // size sensibly across per-monitor scaling.
-  RECT floatingRect{};
-  UINT floatingDpi = 96;
-  bool hasFloatingRect = false;
+  // Last meaningful floating frame. Its monitor is the one holding the
+  // rectangle; the capture DPI lets migration restore its size sensibly across
+  // per-monitor scaling.
+  std::optional<FloatingFrame> floatingFrame;
 
-  // Only meaningful while state == Suspended. It preserves the tiled logical
-  // position/weight across non-participating physical states.
+  // Only meaningful while state == Suspended.
   SuspensionReason suspensionReason = SuspensionReason::None;
-  SuspendedSlot savedSlot{};
-  bool hasSavedSlot = false;
 };
 
 // Most recent event that added this window's demands to the layout: admission
@@ -2516,17 +3506,14 @@ struct PlacementObservation {
   // True only when PlaceWindowChecked actually issued SetWindowPos. A successful
   // no-op does not create/extend a conformance lease.
   bool placementIssued = false;
-};
-
-struct WorkspaceGeometryItem {
-  WindowRecord record{};
-  RECT frame{};
+  RECT before{};  // The frame immediately before placement, when known.
 };
 
 // The logical state of one workspace: one virtual desktop on one monitor.
 //
 // A Workspace is a plain value. Copying it is cheap enough, and it never talks
-// to Windows. Typical use:
+// to Windows, except to read what a window carries: its DPI and the app frame the
+// companion published on it. Typical use:
 //
 //   Workspace ws;
 //   if (!g_workspaces.Load(key, &ws)) return;   // a copy
@@ -2555,26 +3542,24 @@ class Workspace {
 
   // --- Reading state ---------------------------------------------------------
 
-  TileLayout Layout() const { return layout_; }
-  double MasterRatio() const { return masterRatio_; }
+  TileLayout Layout() const { return state_.layout; }
+  double MasterRatio() const { return state_.masterRatio; }
   // Tiled windows in layout order; index 0 is the master in Master + Stack.
-  const std::vector<HWND>& TiledWindows() const { return windows_; }
+  std::vector<HWND> TiledWindows() const;
+  // Every slot in order: the tiled windows', with the suspended windows' among them.
+  const std::vector<LayoutSlot>& Slots() const { return state_.slots; }
   // Every known window (tiled, floating and suspended), keyed by HWND.
   const std::unordered_map<HWND, WindowRecord>& Records() const { return records_; }
-  const std::vector<double>& StackWeights() const { return stackWeights_; }
-  const std::vector<double>& GridWeights() const { return gridWeights_; }
-  // One saved ratio per active Dwindle split. (A dormant ratio for the last slot
-  // is kept internally so it survives that window being suspended.)
-  std::vector<double> DwindleRatios() const {
-    if (dwindleRatios_.empty()) return {};
-    return {dwindleRatios_.begin(), dwindleRatios_.end() - 1};
-  }
+  // The tiled windows' saved sizes, by the layout that keeps them; empty in others.
+  std::vector<double> StackWeights() const;
+  std::vector<double> GridWeights() const;
+  std::vector<double> DwindleRatios() const;  // One per split: none for the last window.
   // The BSP layout's split tree: one leaf per tiled or maximized window. Empty
   // in other layouts.
-  const BspTree& Bsp() const { return bspTree_; }
+  const BspTree& Bsp() const { return state_.bsp; }
   void SetBspSplitDirection(size_t node, std::optional<Layout::Axis> direction);
-  size_t ActiveCount() const { return windows_.size(); }
-  // Windows counted against the auto-tiling limit: tiled plus maximized-suspended.
+  size_t ActiveCount() const;
+  // Unpinned windows counted against the auto-tiling limit: tiled plus maximized-suspended.
   // Always 0 in the Floating layout.
   size_t VisibleWindowCount() const;
   // A workspace with no windows that keeps this one's layout, master ratio and
@@ -2582,7 +3567,7 @@ class Workspace {
   Workspace EmptyWithInheritedLayoutSettings() const;
   size_t RecordCount() const { return records_.size(); }
   // True when no window is tiled (floating/suspended records may still exist).
-  bool Empty() const { return windows_.empty(); }
+  bool NoTiledWindows() const { return ActiveCount() == 0; }
 
   bool HasRecord(HWND hwnd) const;
   // The record for `hwnd`, or nullptr. See the pointer-lifetime note above.
@@ -2590,14 +3575,16 @@ class Workspace {
   bool IsTiled(HWND hwnd) const;
   // Position in TiledWindows(), or kNotFound.
   size_t TiledIndex(HWND hwnd) const;
-  // Position counting suspended windows' saved slots too, or kNotFound
-  // (floating windows have no logical position).
+  // Position in Slots(), or kNotFound (floating windows have no slot).
   size_t LogicalIndex(HWND hwnd) const;
   HWND LastFocusedWindow() const { return lastFocusedWindow_; }
   // Most recently focused window still tiled. An arriving BSP window is
   // excluded when choosing the leaf it will split.
   HWND LastFocusedTiledWindow(HWND excluded = nullptr) const;
   bool HasSuspended() const;
+  // True when a window is tiled, or suspended (maximized, say) and keeping its
+  // tile: the workspace is tiling.
+  bool HasLayoutMembers() const { return !state_.slots.empty(); }
   // True when every tiled window appears in `snapshot`.
   bool AllTiledVisible(const std::vector<HWND>& snapshot) const;
 
@@ -2605,23 +3592,44 @@ class Workspace {
 
   // Remembers `hwnd` as the focused window. Requires a record for it.
   bool RememberFocusedWindow(HWND hwnd);
+  bool SetPinned(HWND hwnd, bool pinned);
   // Stores a fresh minimum-size report. Returns true when it differs from the
   // previous one. Also assigns a tiling generation to a non-floating record that
   // had none, even when it returns false.
   bool UpdateConstraints(HWND hwnd, const WindowConstraints& constraints);
   bool UpdateGhostSize(HWND hwnd, SIZE size);
+  // Takes over from `live`, a fresh observation of its window, what the window
+  // is and allows: its process, whether it moves, resizes and stays on top.
+  void UpdateWindowTraits(const WindowRecord& live);
   // Stores the floating frame (physical pixels, captured at `dpi`) to restore
   // when floated again. Returns false for an empty frame or an unchanged value.
   bool RememberFloatingGeometry(HWND hwnd, const RECT& frame, UINT dpi);
+  // Records an accepted resize and its observed frame. A move leaves the origin alone.
+  bool AcceptSizeChange(HWND hwnd, const RECT& before, const RECT& after, SizeOrigin origin);
+  void ObserveAppFrame(HWND hwnd, const AppFrame::Sample& sample);
+  void ImportAppFrame(HWND hwnd);
+  // The size `hwnd` has is its floating size from now on, also if it was a tile's.
+  void KeepSizeWhenFloating(HWND hwnd);
   // Records the outcome of a placement attempt and says what to do next:
   // Float on access denied, Forget for a dead or unknown window, else None.
-  PlacementAction ApplyPlacementObservation(HWND hwnd, const PlacementObservation& observation);
+  PlacementAction ApplyPlacementObservation(HWND hwnd, const PlacementObservation& observation,
+                                            std::optional<SizeOrigin> origin = std::nullopt);
 
   // --- Layout and order ------------------------------------------------------
 
-  // Switches layout. Remembered geometry for the new layout family is reused if
-  // the tiled windows are unchanged since it was saved. No-op if already active.
+  // Switches layout. Remembered geometry for the new layout family is reused,
+  // fitted to windows that left or arrived since (RestoreRememberedSizes). No-op
+  // if already active, except that it always ends PausedLayout: choosing the
+  // Floating layout for a paused workspace makes it plain Floating. Leaving the
+  // Floating layout drops the floating placements its members wait for.
   void SetLayout(TileLayout layout);
+  // Pauses the workspace: switches to the Floating layout and keeps the current
+  // layout as PausedLayout. Moves no window; the caller decides where they go.
+  // False in the Floating layout.
+  bool Pause();
+  // The layout a paused workspace (see the Vocabulary in CONTRIBUTING.md) tiles
+  // in again. Only ever set in the Floating layout.
+  std::optional<TileLayout> PausedLayout() const { return state_.pausedLayout; }
   // Moves to the layout after the current one in `cycle` (wrapping; the first
   // entry if the current layout is not listed). False if `cycle` is empty or
   // would not change the layout.
@@ -2637,26 +3645,44 @@ class Workspace {
   // Exchanges two BSP sibling tiles, including their saved shares of the split.
   size_t BspSiblingDivider(HWND first, HWND second) const;
   bool SwapBspSiblingTiles(HWND first, HWND second);
+  // Swaps the two sides of BSP split `split`, so each keeps its share.
+  bool SwapBspSplitSides(size_t split);
   // Gives the source's space to its sibling and splits another BSP tile with it.
   bool MoveBspLeaf(HWND source, HWND target, bool allowAlternateDirection = false);
-  // Moves a still-settling window (pendingInsertionPlacement) to another tiled
-  // index, shifting suspended slots so every window keeps a unique position.
-  bool MovePendingAdmissionToIndex(HWND hwnd, size_t targetIndex);
-  // Marks a window as settled in its slot (clears pendingInsertionPlacement).
-  bool ClearInsertionPlacement(HWND hwnd);
-  // Clears the request to center a default-floating window once it is placed.
-  bool ClearDefaultFloatingCenter(HWND hwnd);
-  // Applies an Always-floating rule: marks the record and floats it if needed.
+  // Lays the BSP tree out afresh: every saved split is gone and the windows fill
+  // the largest leaves in turn, each taking the second half of the one it
+  // splits, so the order can change. False in other layouts.
+  bool RebuildBspTree();
+  // Moves a settling window's slot to another tiled index. Dwindle's ratios stay
+  // with their positions.
+  bool MoveSettlingWindowToIndex(HWND hwnd, size_t targetIndex);
+  // Marks a settling window as settled in its slot.
+  bool MarkSettled(HWND hwnd);
+  // Records that `hwnd` waits for `hint` (see WindowRecord::pendingFloatingPlacement):
+  // a per-window float in any layout, a tiled or suspended member of the
+  // Floating layout, or a pin suspended out of its tile. False for any other
+  // tiled or suspended window.
+  bool AwaitFloatingPlacement(HWND hwnd, const Placement::FloatingPlacementHint& hint);
+  // Drops the floating placement `hwnd` waits for: it was placed, or the user
+  // put the window somewhere. False when there was none.
+  bool ClearPendingFloatingPlacement(HWND hwnd);
+  // Per-window floats, tiled members of the Floating layout and suspended pins
+  // that wait for a floating placement.
+  std::vector<HWND> WindowsAwaitingFloatingPlacement() const;
+  // Applies Always Float: marks the record and floats it if needed. A pin keeps
+  // its rule until it is unpinned: false, changing nothing.
   bool EnforceAlwaysFloating(HWND hwnd);
+  // Allows tiling later while leaving the window floating where it is.
+  bool ClearAlwaysFloating(HWND hwnd);
 
   // --- Comparing and rolling back --------------------------------------------
 
   // Same windows in the same participation states. Compares identity (PID and
   // tiling generation), not just the HWND values, which Windows can reuse.
   bool HasSameWindowMembershipAs(const Workspace& other) const;
-  // Same membership plus identical order, weights, ratios and saved slots.
+  // Same membership and the same layout state.
   bool HasSameLayoutStateAs(const Workspace& other) const;
-  // Copies order, weights and ratios back from `source`, keeping this object's
+  // Copies the layout state back from `source`, keeping this object's
   // live observations (constraints, floating frames, placement results).
   // Returns false, changing nothing, unless membership matches exactly.
   // True means "restored", not necessarily "something changed".
@@ -2674,34 +3700,23 @@ class Workspace {
   // Forget  removes the record completely.
 
   // Puts a known window (floating or suspended) back into the layout, at the end.
-  // False for unknown or Always-floating windows.
+  // False for unknown or Always Float windows.
   bool ActivateTiled(HWND hwnd);
   // Adds an unknown window as Floating. False if `record.hwnd` is null or known.
   bool AdmitFloating(WindowRecord record);
-  // Adds `record` as Tiled at the end; in BSP, by splitting the shallowest
-  // tiled leaf. If the window is already known, refreshes its observations and
-  // re-tiles it (a suspended one returns to its BSP leaf). True when added or re-tiled.
-  // Exception to the convention: for a known window that is already tiled this
-  // returns false but still refreshes its observed fields from `record`.
-  bool AdmitTiled(WindowRecord record);
-  // Like AdmitTiled, but inserts right after `anchor` when `anchor` is tiled and
-  // the window is new (in BSP, by splitting `anchor`'s leaf). Otherwise behaves
-  // exactly like AdmitTiled.
-  bool AdmitTiledAfter(WindowRecord record, HWND anchor);
-  // Adds a window found while the workspace is first created. With
-  // reason == None it is tiled at the end; Minimized/Maximized admits it as
-  // Suspended with a slot at the end. False for Hidden or a known window.
-  bool AdmitInitial(WindowRecord record, SuspensionReason reason);
-  // AdmitInitial that places the window (or its saved slot) right after `anchor`
-  // when `anchor` is tiled; otherwise identical to AdmitInitial.
-  bool AdmitInitialAfter(
-      WindowRecord record, SuspensionReason reason, HWND anchor);
-  // Takes a tiled window out of the layout and saves its slot. On an already
+  // Adds an unknown window to the layout, settling: its slot right after
+  // `anchor` when that is tiled, else at the end. In BSP it splits `anchor`'s
+  // leaf, else the one InsertBspLeaf chooses. With a `suspended` reason it is
+  // Suspended and only reserves that slot (in BSP a maximized one also its leaf).
+  // False if `record.hwnd` is null or known.
+  bool AdmitTiled(WindowRecord record, HWND anchor = nullptr, SuspensionReason suspended = SuspensionReason::None);
+  // Takes a tiled window out of the layout; it keeps its slot. On an already
   // suspended window, updates the reason (true if it differed).
   bool Suspend(HWND hwnd, SuspensionReason reason);
-  // Returns a suspended window to its saved slot with its saved weight, and marks
+  // Returns a suspended window to its slot, and marks
   // it as settling again (except in the Floating layout) so arrangement may move
-  // it if that slot no longer fits.
+  // it if that slot no longer fits. In the Floating layout it waits for its
+  // remembered floating frame instead (AwaitFloatingPlacement).
   bool Restore(HWND hwnd);
   // Makes a window Floating and closes the gap it leaves. False if already
   // floating or unknown.
@@ -2714,24 +3729,12 @@ class Workspace {
   // Migration carries the record, not its old weights: the destination decides
   // order and weights according to its own layout.
 
-  // Copies the record into `outRecord` (optional), then Forget()s it here.
-  bool ExtractForMigration(HWND hwnd, WindowRecord* outRecord);
-  // Tiled arrivals use the same insertion as admission: after a tiled `anchor`
-  // or at the end. Suspended arrivals reserve that slot; floating stays floating.
+  // Adds a record Forget() took from another workspace. Tiled and suspended
+  // arrivals are admitted as AdmitTiled does; floating stays floating.
+  // A tiled or suspended arrival drops any floating placement it was waiting for.
+  // Never a pin: pins stay with their workspace (Reconcile::MigrateManagedWindow
+  // refuses them), and one would arrive tiled, breaking the invariants.
   void AdmitMigrated(WindowRecord record, HWND anchor = nullptr);
-  // Copies remembered floating frames from `source` for windows known here.
-  void MergeRememberedFloatingGeometryFrom(const Workspace& source);
-  // Copies what `source` remembers for switching back to each layout (weights,
-  // Dwindle ratios, the BSP tree) and, outside Master + Stack, its master ratio:
-  // what adopting the current layout's geometry doesn't produce.
-  void MergeRememberedLayoutGeometryFrom(const Workspace& source);
-  // Copies every non-tiled record from `source`, overwriting same-HWND records.
-  void MergeNonTiledRecordsFrom(const Workspace& source);
-  // Forgets `invalidWindows` and recreates records for tiled windows that lost
-  // theirs. Used by arrangement to repair a workspace before placing it.
-  void RepairForArrangement(
-      const std::vector<HWND>& invalidWindows,
-      const std::vector<WindowRecord>& missingActiveRecords);
 
   // --- Learning from user resizes (defined in layout/resize_learning.h) ------
   //
@@ -2756,6 +3759,13 @@ class Workspace {
   bool LearnBspResize(
       const RECT& workArea, LONG gap, size_t resizedIndex,
       const ::MoveSizeGesture& gesture);
+
+  // Learns the order, weights and master ratio of Master + Stack or a grid
+  // layout from `frames`, one per tiled window in the current order (Tile
+  // Workspace, to keep a layout the user arranged by hand). The master stays
+  // master; everything else known about the windows stays as it is. Does
+  // nothing in other layouts.
+  void LearnTiledFrames(const RECT& workArea, LONG gap, const std::vector<RECT>& frames);
 
   // --- Window-size commands (defined in layout/resize_steps.h) ---------------
   //
@@ -2792,75 +3802,37 @@ class Workspace {
   bool Validate(
       const DesktopMonitorKey& key, const wchar_t* context = L"workspace",
       std::vector<std::wstring>* errors = nullptr, bool logFailures = true) const;
-
-  // Builds a workspace whose order and weights reproduce the given window
-  // frames (used by Tile Workspace to keep a layout the user arranged by hand).
-  // Pure: uses only the captured frames, never live windows.
-  static Workspace AdoptGeometry(
-      TileLayout layout, const RECT& workArea, LONG gap,
-      double fallbackMasterRatio,
-      const std::vector<WorkspaceGeometryItem>& items,
-      HWND preferredFirstWin = nullptr);
  private:
-  // Merge observations without replacing participation/admission bookkeeping.
-  WindowRecord& UpsertRecord(WindowRecord record);
+  // tests/model_tests.cpp reads the whole state, to tell visited states apart.
+  friend struct WorkspaceInspector;
   WindowRecord* FindMutable(HWND hwnd);
-  // Brings the current layout's saved state in step with membership: one weight
-  // or ratio per slot, and the other layouts' state cleared. In BSP the split
-  // tree owns the order: leaves of departed windows go, arrivals get leaves
-  // (SyncBspTree), and the tiled order becomes the leaves' order. On a workspace
-  // that already meets the invariants (Validate) it changes nothing, so tiled
-  // indices callers hold across it stay valid.
-  void SyncLayoutState();
-  void RemoveActiveAt(size_t index, SuspendedSlot* saved = nullptr);
-  size_t ActiveIndexToLogicalIndex(size_t activeIndex) const;
-  size_t LogicalIndexToActiveIndex(size_t logicalIndex, HWND restoringHwnd) const;
-  void CloseLogicalGapAfterRemoval(size_t removedLogicalIndex, HWND exceptHwnd = nullptr);
-  // Opens a gap at `logicalIndex`: every suspended slot at or after it moves one
-  // position later, so an insertion there keeps all logical positions unique.
-  void OpenLogicalGapAt(size_t logicalIndex);
-  size_t LogicalWindowCount() const;
-  SuspendedSlot MakeAppendedSuspendedSlot() const;
-  // `followFocus`: BSP only, see InsertBspLeaf. Windows found while a
-  // workspace is first created don't follow focus, so they lay out evenly.
-  void AppendTiledWithDefaultWeight(HWND hwnd, bool followFocus = true);
-  // The weight a new slot at `weightIndex` of the current layout's weights
-  // starts with: the one an overflow-created workspace inherited for that
-  // position, else 1.0 (an even 0.5 split in Dwindle).
-  double NewSlotWeight(size_t weightIndex) const;
-  // The weights the current layout keeps (stack weights, grid weights or Dwindle
-  // ratios), or nullptr for Monocle and Floating, which keep none.
-  std::vector<double>* CurrentLayoutWeights();
-  const std::vector<double>* CurrentLayoutWeights() const;
-  // How many weights the current layout keeps for its tiled windows.
-  size_t ExpectedWeightCount() const;
-  void ResetSuspendedLayoutHints();
-  void CopyLayoutGeometryFrom(const Workspace& source);
-  void RememberCurrentLayoutGeometry();
-  void RestoreRememberedLayoutGeometry();
+  // Adds a slot for `hwnd` at `index`, with a new slot's size.
+  void InsertSlot(size_t index, HWND hwnd);
+  // Removes `hwnd`'s slot, if it has one.
+  void EraseSlot(HWND hwnd);
+  // Puts `windows`, the tiled windows in another order, in the tiled slots. The
+  // slots keep their sizes and suspended windows theirs.
+  void SetTiledOrder(const std::vector<HWND>& windows);
+  // The size a new slot at `index` starts with: the one an overflow-created
+  // workspace inherited for that position, else the layout's default.
+  double NewSlotSize(size_t index) const;
+  double DefaultSlotSize() const { return state_.layout == TileLayout::Dwindle ? 0.5 : 1.0; }
+  // The first slot of Master + Stack has no size of its own (LayoutSlot::size):
+  // a window that becomes it gives up its share of the stack.
+  void ClearMasterSlotSize();
+  // The sizes the current layout uses, in tiled order: none for the window in
+  // the master area, and none at all in layouts without sizes. Dwindle's
+  // include the last window's dormant ratio.
+  std::vector<double> TiledSizes() const;
+  void SetTiledSizes(const std::vector<double>& sizes);
+  // The size of the slot of the tiled window at `tiledIndex`.
+  double& TiledSize(size_t tiledIndex);
+  void RememberLayoutSizes();
+  // Gives every slot the size its window had when the current layout family was
+  // last left, or a new slot's if it wasn't tiled then. New slots' sizes for all
+  // when the windows tiled then and now have none in common, or were reordered.
+  void RestoreRememberedSizes();
   void DebugValidateMutation(const wchar_t* operation) const;
-  // Dwindle dividers a window-size step pushed, with the ratio each had before
-  // (layout/resize_steps.h). Ratios belong to slots, so a push is identified by
-  // its split index and the window that was the split's first side; it lapses
-  // (the push is kept) once that window leaves the slot.
-  struct DwindlePush {
-    size_t split = 0;
-    HWND owner = nullptr;
-    uint64_t ownerGeneration = 0;
-    double ratio = 0.5;
-  };
-  bool IsDwindlePushCurrent(const DwindlePush& push) const;
-  // Saved Dwindle ratios and pushes, so a resize that ends up changing nothing
-  // can put back what accepting the shown layout changed.
-  struct DwindleState {
-    std::vector<double> ratios;
-    std::vector<DwindlePush> pushes;
-  };
-  DwindleState SaveDwindleState() const { return {dwindleRatios_, dwindlePushes_}; }
-  void RestoreDwindleState(DwindleState state) {
-    dwindleRatios_ = std::move(state.ratios);
-    dwindlePushes_ = std::move(state.pushes);
-  }
   bool AcceptShownDwindleLayout(const RECT& workArea, LONG gap);
   bool AcceptShownBspLayout(const RECT& workArea, LONG gap);
   bool ApplyTiledStep(const RECT& workArea, LONG gap, size_t index, bool grow, LONG stepPercent);
@@ -2873,19 +3845,22 @@ class Workspace {
   std::optional<TiledStepTarget> ChooseBspStepTarget(
       const RECT& workArea, LONG gap, size_t index, const std::vector<WindowConstraints>& constraints) const;
   bool ResetBspSplit(const RECT& workArea, LONG gap, size_t index);
-  // BSP: keeps the tree in step with the records, then orders the tiled windows
-  // as their leaves are (SyncLayoutState calls it). Tiled and maximized windows
+  // Keeps BSP's tree in step with the records, then orders the tiled windows as
+  // their leaves are: the tree owns their order. Tiled and maximized windows
   // have leaves; any other window loses its own. One without a leaf gets one
-  // by InsertBspLeaf.
+  // by InsertBspLeaf. Nothing in other layouts, or when nothing is out of step.
   void SyncBspTree();
   // BSP: puts the tiled windows in their leaves' order, changing nothing else.
   void OrderTiledByBspLeaves();
+  // A switch to BSP with no tree to return to: lays one out as arrivals would
+  // fill it, evenly, then gives the leaves to the tiled windows in their order,
+  // so switching back keeps the other layout's remembered sizes. Nothing when
+  // BSP's remembered tree came back: that keeps each window's own leaf.
+  void LayOutFreshBspTreeInOrder();
   // BSP's arrival rule: when following focus, splits the most recently focused
   // tiled leaf. Otherwise splits the largest tiled leaf or becomes the root.
   // Nothing when the window already has a leaf.
   void InsertBspLeaf(HWND hwnd, bool followFocus, bool allowAlternateDirection = false);
-  // BSP: true for a tiled window's leaf, the only leaves the layout shows.
-  bool IsBspLeafTiled(HWND window) const;
   // BSP: true when `record` keeps a leaf: tiled or maximized.
   static bool KeepsBspLeaf(const WindowRecord& record);
   // BSP tree invariant violations, for Validate: in other layouts, a tree that
@@ -2895,43 +3870,52 @@ class Workspace {
   void KeepDwindleDivider(size_t split);
   void RelaxDwindlePushes(const RECT& workArea, LONG gap, size_t afterSplit, size_t keepIndex);
 
-  TileLayout layout_ = TileLayout::MasterStack;
-  std::vector<HWND> windows_;
+  // Dwindle dividers a window-size step pushed, with the ratio each had before
+  // (layout/resize_steps.h). Ratios belong to slots, so a push is identified by
+  // its split index and the window that was the split's first side; it lapses
+  // (the push is kept) once that window leaves the slot.
+  struct DwindlePush {
+    size_t split = 0;
+    HWND owner = nullptr;
+    uint64_t ownerGeneration = 0;
+    double ratio = 0.5;
+    bool operator==(const DwindlePush&) const = default;
+  };
+  bool IsDwindlePushCurrent(const DwindlePush& push) const;
+
+  // How the workspace lays its windows out: everything a user's layout change
+  // can alter, and so what rolling one back restores. Which windows are tiled
+  // or suspended is the records' (WindowRecord::state); each has one slot.
+  struct LayoutState {
+    TileLayout layout = TileLayout::MasterStack;
+    std::optional<TileLayout> pausedLayout;
+    double masterRatio = 0.5;
+    std::vector<LayoutSlot> slots;
+    std::vector<DwindlePush> dwindlePushes;
+    BspTree bsp;  // Empty in other layouts.
+    // Sizes by position that an overflow-created workspace inherited.
+    std::vector<double> inheritedSizes;
+
+    // The tiled slots of each layout family when it was last left. This makes
+    // Monocle, the Floating layout and ordinary layout cycling presentation-like:
+    // switching away and back restores the sizes (RestoreRememberedSizes).
+    std::vector<LayoutSlot> rememberedMasterStack;
+    std::vector<LayoutSlot> rememberedGrid;
+    std::vector<LayoutSlot> rememberedDwindle;
+    // BSP's tree and the tiled order it had, kept on the same terms: SyncBspTree
+    // removes the leaves of windows that left and splits the largest leaf for
+    // each that arrived.
+    std::vector<HWND> rememberedBspOrder;
+    BspTree rememberedBsp;
+
+    bool operator==(const LayoutState&) const = default;
+  };
+  // Where the current layout family's sizes are remembered, or nullptr for the
+  // layouts without sizes.
+  std::vector<LayoutSlot>* RememberedSizesForCurrentLayout();
+
+  LayoutState state_;
   std::unordered_map<HWND, WindowRecord> records_;
-  double masterRatio_ = 0.5;
-  // Positional defaults inherited by an overflow-created workspace, without HWNDs.
-  std::vector<double> inheritedSlotWeights_;
-  std::vector<double> stackWeights_;
-  std::vector<double> gridWeights_;
-  // User preferences; native minimums adjust rendered geometry only.
-  std::vector<double> dwindleRatios_;
-  std::vector<DwindlePush> dwindlePushes_;
-  BspTree bspTree_;
-
-  // Active slot geometry is remembered per layout family. This makes Monocle
-  // and ordinary layout cycling presentation-like with respect to the previous
-  // tiling geometry: switching away and back restores the exact weights/ratios
-  // when the active window order is unchanged. Membership/order changes make the
-  // remembered snapshot ineligible rather than trying to reinterpret old slots.
-  struct RememberedGeometry {
-    std::vector<HWND> order;
-    std::vector<double> weights;
-    bool operator==(const RememberedGeometry&) const = default;
-  };
-  // Where the current layout family's geometry is remembered, or nullptr for
-  // Monocle and Floating.
-  RememberedGeometry* RememberedGeometryForCurrentLayout();
-  RememberedGeometry rememberedMasterStack_;
-  RememberedGeometry rememberedGrid_;
-  RememberedGeometry rememberedDwindle_;
-  // BSP's tree, kept on the same terms: reused when the tiled order is unchanged.
-  struct RememberedBsp {
-    std::vector<HWND> order;
-    BspTree tree;
-    bool operator==(const RememberedBsp&) const = default;
-  };
-  RememberedBsp rememberedBsp_;
-
   HWND lastFocusedWindow_ = nullptr;
 };
 
@@ -2943,7 +3927,7 @@ using WorkspaceMap = std::unordered_map<
 // Access boundary for the workspace graph. WM thread only: every caller,
 // including the out-of-context WinEvent callbacks, the tray windows and the
 // companion publisher, runs there, so the repository needs no lock. It keeps its
-// workspace snapshots and reverse ownership index consistent.
+// workspace snapshots and window-to-owner index consistent.
 //
 // The repository hands out copies. Nothing you do to a loaded Workspace is
 // visible to anyone else until you Save() it.
@@ -2956,45 +3940,46 @@ class WorkspaceRepository {
   bool Contains(const DesktopMonitorKey& key) const;
   // The layout of `key`'s saved workspace, without copying it.
   std::optional<TileLayout> LayoutOf(const DesktopMonitorKey& key) const;
+  // Workspace::HasLayoutMembers of `key`'s saved workspace, without copying it.
+  bool HasLayoutMembers(const DesktopMonitorKey& key) const;
+  // The PausedLayout of `key`'s saved workspace, without copying it.
+  std::optional<TileLayout> PausedLayoutOf(const DesktopMonitorKey& key) const;
   // Stores a copy of `workspace` under `key`, replacing any previous one, and
   // updates the HWND -> owner index. Logs (but still saves) invariant violations.
+  // A window another workspace owns is left out: `workspace` is then a copy
+  // loaded before the window moved there. So a window has one owner at most, and
+  // moving one saves the workspace it leaves first.
+  // A window that left its tile or floating place here loses the lease and
+  // settling recovery tied to it (Placement::DiscardProofsOfDepartures), so
+  // the code that moves it needn't end them.
   void Save(const DesktopMonitorKey& key, const Workspace& workspace);
-  // For each of `keys` with a saved workspace, in order: loads a copy, passes it
-  // to `change(key, workspace)`, and when that returns true saves the copy and
-  // then calls `afterSave(key)`. Each save happens before the next key is
-  // loaded, so `afterSave` may arrange or reload. `keys` must not be changed
-  // by the callbacks.
-  template <typename Change, typename AfterSave>
-  void UpdateEach(const std::vector<DesktopMonitorKey>& keys, Change&& change, AfterSave&& afterSave) {
-    for (const DesktopMonitorKey& key : keys) {
-      Workspace workspace;
-      if (!Load(key, &workspace) || !change(key, workspace)) continue;
-      Save(key, workspace);
-      afterSave(key);
-    }
-  }
+  // The workspace that owns `hwnd`, if any does.
+  std::optional<DesktopMonitorKey> OwnerOf(HWND hwnd) const;
+  // `hwnd`'s record, read in place without copying its workspace; nullptr when
+  // no workspace has one. Don't keep it across a Save.
+  const WindowRecord* RecordOf(HWND hwnd) const;
+  // Passes a copy of the workspace that owns `hwnd` to `change(workspace)` and
+  // saves it when that returns true. The owner's key when it was saved.
   template <typename Change>
-  void UpdateEach(const std::vector<DesktopMonitorKey>& keys, Change&& change) {
-    UpdateEach(keys, std::forward<Change>(change), [](const DesktopMonitorKey&) {});
+  std::optional<DesktopMonitorKey> UpdateOwner(HWND hwnd, Change&& change) {
+    std::optional<DesktopMonitorKey> owner = OwnerOf(hwnd);
+    Workspace workspace;
+    if (!owner || !Load(*owner, &workspace) || !change(workspace)) return std::nullopt;
+    Save(*owner, workspace);
+    return owner;
   }
   // True when any workspace has a record for `hwnd`, in any state.
   bool IsTracked(HWND hwnd) const;
-  // True when some owning workspace has `hwnd` in its tiled layout.
+  // True when `hwnd` is in its workspace's tiled layout.
   bool IsTiled(HWND hwnd) const;
-  // True when some owning workspace holds `hwnd` suspended because it is maximized.
+  // True when `hwnd` is suspended because it is maximized.
   bool IsSuspendedMaximized(HWND hwnd) const;
-  // Workspaces with a record for `hwnd`. Normally zero or one; more than one
-  // means ownership needs repair (Reconcile::EnsureUniqueWindowOwnership).
-  std::vector<DesktopMonitorKey> OwnersOf(HWND hwnd) const;
   // Every HWND known to any workspace.
   std::vector<HWND> KnownWindows() const;
   // Connected monitors that have a saved workspace on `desktopId`.
   std::vector<HMONITOR> MonitorsOnDesktop(const GUID& desktopId) const;
   // Copies of every saved workspace, for diagnostics and global passes.
   std::vector<std::pair<DesktopMonitorKey, Workspace>> Snapshot() const;
-  // Copy of the HWND -> owners index, for diagnostics.
-  std::vector<std::pair<HWND, std::vector<DesktopMonitorKey>>>
-      OwnershipIndexSnapshot() const;
   // Increases with every Save(), whether or not the workspace changed. Lets
   // observers such as the companion snapshot skip work when nothing was saved.
   uint64_t Revision() const;
@@ -3003,10 +3988,9 @@ class WorkspaceRepository {
   WorkspaceMap states_;
   uint64_t revision_ = 0;
 
-  // Fast reverse ownership index used by WinEvent/reconciliation hot paths.
-  // The vector normally contains exactly one key (global uniqueness invariant),
-  // but retaining all keys preserves duplicate-owner repair semantics.
-  std::unordered_map<HWND, std::vector<DesktopMonitorKey>> ownersByWindow_;
+  // Which workspace has each window's record, for WinEvent and reconciliation
+  // hot paths. Only Save writes it, from the records it stores.
+  std::unordered_map<HWND, DesktopMonitorKey> ownerByWindow_;
 };
 
 }  // namespace Model
@@ -3019,18 +4003,19 @@ using Model::DesktopMonitorKey;
 using Model::ManageState;
 using Model::PlacementObservation;
 using Model::PlacementResult;
-using Model::SuspendedSlot;
+using Model::LayoutSlot;
 using Model::SuspensionReason;
 using Model::WindowConstraints;
 using Model::WindowRecord;
 using Model::Workspace;
-using Model::WorkspaceGeometryItem;
 using Model::WorkspaceRepository;
 
-// WHAM@5 end 7
-// WHAM@5 begin 8: src/multiwm/core/runtime_state.h
+// WHAM@5 end 10
+// WHAM@5 begin 11: src/multiwm/core/runtime_state.h
 // Shared WM actor state, diagnostic recording and thread-affinity policy.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+
+#include <chrono>
 
 namespace Diagnostics {
 
@@ -3052,6 +4037,7 @@ struct Counters {
   uint64_t lifecycleShow = 0;
   uint64_t lifecycleCloaked = 0;
   uint64_t lifecycleUncloaked = 0;
+  uint64_t lifecycleTitleChange = 0;
   uint64_t lifecycleScheduleRequests = 0;
   uint64_t lifecycleTimerResets = 0;
   uint64_t lifecycleReconciles = 0;
@@ -3125,14 +4111,20 @@ struct Counters {
   uint64_t conformanceLeaseExpiredStale = 0;
 
   uint64_t tileCommands = 0;
+  uint64_t pauseCommands = 0;
   uint64_t layoutCycleCommands = 0;
   uint64_t floatFocusedCommands = 0;
-  uint64_t layoutActionCommands = 0;
+  uint64_t swapMasterCommands = 0;
+  uint64_t windowRuleCommands = 0;
   uint64_t promoteWindowCommands = 0;
   uint64_t demoteWindowCommands = 0;
   uint64_t growWindowCommands = 0;
   uint64_t shrinkWindowCommands = 0;
   uint64_t resetWindowSizeCommands = 0;
+  uint64_t arrowFocusCommands = 0;
+  uint64_t arrowMoveCommands = 0;
+  uint64_t arrowResizeCommands = 0;
+  uint64_t droppedHotkeyRepeats = 0;  // Repeats of a held key that piled up (DropQueuedRepeats).
   uint64_t rejectedOrderCommands = 0;
   uint64_t rejectedLayoutChanges = 0;
 
@@ -3176,7 +4168,7 @@ struct RecentEvent {
 struct LifecycleBurst {
   ULONGLONG tickMs = 0;
   size_t dirtyWindows = 0;
-  size_t pendingArranges = 0;
+  size_t arrangeDue = 0;
 };
 
 struct DiagnosticCost {
@@ -3228,10 +4220,10 @@ static void RecordEvent(const wchar_t* format, ...) {
   }
 }
 
-static void RecordLifecycleBurst(size_t dirtyWindows, size_t pendingArranges) {
+static void RecordLifecycleBurst(size_t dirtyWindows, size_t arrangeDue) {
   InitializeProcessRuntime();
   g_runtime.lifecycleBursts.push_back(
-      {GetTickCount64(), dirtyWindows, pendingArranges});
+      {GetTickCount64(), dirtyWindows, arrangeDue});
   while (g_runtime.lifecycleBursts.size() > kLifecycleBurstLimit) {
     g_runtime.lifecycleBursts.pop_front();
   }
@@ -3249,12 +4241,11 @@ static void BeginWmSession() {
 
 // Serialized actor state and thread-affinity policy.
 
-struct PendingWorkspaceArrange {
-  GUID desktopId{};
-  HMONITOR monitor = nullptr;
-};
+enum class SpaceFloatReason { CannotFit, CountLimit };
 
-enum class SpaceFloatReason { CannotFit, CountLimit, NoBspTileFits };
+// The one of a window's minimums that kept it out of every tile, so a toast can
+// say which (Placement::FindShortSide). Unknown when both or neither did.
+enum class ShortSide { Unknown, Width, Height };
 
 struct SpaceFloat {
   HWND window;
@@ -3262,6 +4253,7 @@ struct SpaceFloat {
   // Toasted even outside a user command. Automatic overflow floats quietly, as
   // it was set up to; BSP's can't-fit floats and Manual mode's floats say so.
   bool announce = true;
+  ShortSide shortSide = ShortSide::Unknown;  // CannotFit only.
 };
 
 struct PendingWindowOverflow {
@@ -3271,10 +4263,9 @@ struct PendingWindowOverflow {
   std::wstring sourceMonitorId;
   bool monitorFixed = false;
   uint64_t tilingGeneration = 0;
-  // The releasing layout's LayoutPolicy::overflowMayCreateDesktop, kept even after rebasing.
-  bool allowNewDesktop = true;
   SpaceFloatReason reason = SpaceFloatReason::CannotFit;
   bool announceLocalFloat = false;  // SpaceFloat::announce if routing ends in a local float.
+  ShortSide shortSide = ShortSide::Unknown;  // SpaceFloat::shortSide, likewise.
 };
 
 // A requested switch to the desktop a window was moved to, cancelled if the
@@ -3295,14 +4286,30 @@ struct PendingDiscoveryRetry {
   ULONGLONG dueTickMs = 0;
 };
 
-// A tiled window whose size limits are unknown because its query timed out or
-// failed (a busy app, right after it appears). Asked again at `dueTickMs`; 0
-// while that retry runs. `attempts` counts the retries scheduled so far.
-struct PendingConstraintRetry {
-  HWND hwnd = nullptr;
-  DWORD processId = 0;
-  unsigned attempts = 0;
-  ULONGLONG dueTickMs = 0;
+// Whether MultiWM awaits a window's answer after getting none
+// (Placement::WatchForAnswer), and how often its answer has retried what waited
+// on it since a placement of it last went through.
+struct AnswerWatch {
+  // Answers that can retry a window before a placement of it goes through
+  // again. An app that answers each message, but always too slowly for a
+  // placement, would otherwise cost a timeout per answer forever.
+  static constexpr unsigned kMaxRetries = 3;
+
+  bool awaiting = false;
+  unsigned retries = 0;
+
+  // Starts awaiting the answer. False, changing nothing, when it is awaited
+  // already or the window's answers have run out.
+  bool Await() {
+    if (retries >= kMaxRetries) return false;
+    return !std::exchange(awaiting, true);
+  }
+  // The window answered, or can't be awaited after all: no longer awaited.
+  // `retrying`: the answer retries what waited on it, which counts.
+  void Answered(bool retrying) {
+    awaiting = false;
+    if (retrying) ++retries;
+  }
 };
 
 // Private virtual-desktop COM state. This entire object belongs to the STA WM
@@ -3324,6 +4331,7 @@ struct VirtualDesktopRuntime {
   Platform::VirtualDesktop::VirtualDesktopAbiProfile abi{};
   bool abiResolved = false;
   LONG changeQueued = 0;
+  LONG viewChangeQueued = 0;
   GUID lastKnownDesktop{};
   bool lastKnownDesktopValid = false;
   bool initialized = false;
@@ -3335,7 +4343,7 @@ enum class ReconciledDesktopState {
   TransitionPending,
 };
 
-// An initial-placement rule frozen for one window: where it should go and
+// A rule's Move action frozen for one window: where it should go and
 // whether to follow it there. Values are copied when the rule first matches.
 struct PendingWindowRoute {
   DWORD processId = 0;
@@ -3345,6 +4353,66 @@ struct PendingWindowRoute {
   std::wstring monitorId;
   bool followWindow = false;
   uint64_t visibleGeneration = 0;  // Counts a maximized arrival without admitting it.
+};
+
+// What MultiWM keeps about one window, managed or not, for as long as its handle
+// lives (WmRuntime::windows). A window with no entry is one with every field at
+// its default. What a managed window's workspace knows is in its WindowRecord.
+struct WindowSession {
+  // Rules' actions (Reconcile::RunWindowRules). As in GlazeWM, a settings reload
+  // runs every managed window's Discovered actions again, while `ran` keeps each
+  // Run once rule by its content, so only a new or edited rule runs then.
+  bool discovered = false;    // Discovered actions have run.
+  std::vector<uint64_t> ran;  // Run once rules accepted, by runKey.
+  // Managed before the last settings reload: its Discovered actions run again,
+  // but admission didn't apply Float or Tile for it.
+  bool managedBeforeReload = false;
+  // Its title changed while it wasn't managed, and whether MultiWM could manage
+  // it then: a later change looks again only if that becomes true. When true at
+  // admission, its title-change actions run then.
+  std::optional<bool> titleManageable;
+
+  // Keep on Top (Reconcile::ApplyKeepOnTop).
+  bool onTop = false;  // MultiWM made it always-on-top; only then does it make it ordinary again.
+  // MultiWM asked it to be ordinary and its app hasn't answered since: the ask
+  // may be waiting in a busy app's queue. The number of the latest ask, so an
+  // answer to an older one is ignored; 0 when none waits.
+  ULONG_PTR leavingTop = 0;
+
+  // Rules' Move actions (Reconcile::ProcessInitialWindowRoute).
+  bool routeEvaluated = false;              // Rules already checked for it.
+  std::optional<PendingWindowRoute> route;  // Where a rule sends it, until it gets there.
+  bool monitorPlaced = false;               // A Move rule confirmed its requested monitor.
+
+  // Settled passes it has scheduled while restored and waiting for its desktop
+  // (Reconcile::kMaxDesktopOwnershipWaits at most); 0 again once it restores.
+  unsigned desktopOwnershipWaits = 0;
+  AnswerWatch answers;
+
+  // Border colors (WindowBorders).
+  bool borderColored = false;  // Given a color by MultiWM.
+  std::optional<std::chrono::steady_clock::time_point> borderRewriteDue;  // Its final rewrite.
+
+  // MultiWM stopped managing it: if it comes back, it is discovered afresh, as
+  // GlazeWM treats a managed-again window as new. `onTop` stays, so
+  // ApplyKeepOnTop can still undo what MultiWM set.
+  void ForgetRuleRuns() {
+    discovered = false;
+    ran.clear();
+    managedBeforeReload = false;
+  }
+
+  // A settings reload keeps only the Run once history and what MultiWM did to
+  // the window itself and must be able to undo.
+  void StartAfterReload() {
+    WindowSession kept;
+    kept.managedBeforeReload = managedBeforeReload || discovered;
+    kept.ran = std::move(ran);
+    kept.onTop = onTop;
+    kept.leavingTop = leavingTop;
+    kept.borderColored = borderColored;
+    *this = std::move(kept);
+  }
 };
 
 namespace RuntimeLifecycle {
@@ -3368,6 +4436,11 @@ struct WmRuntime {
   bool comInitialized = false;
   ManagementMode managementMode = ManagementMode::Automatic;
 
+  // Each window MultiWM knows something about. RetireWindow drops an entry when
+  // its window is destroyed, which can happen during a native call: don't hold a
+  // reference into an entry across one. Read with Window(), which adds no entry.
+  std::unordered_map<HWND, WindowSession> windows;
+
   // Thread timers created with SetTimer(nullptr, ...). 0 means not scheduled.
   struct Timers {
     UINT_PTR lifecycle = 0;       // Settles a burst of window events (ReconcileDelayMs).
@@ -3375,18 +4448,23 @@ struct WmRuntime {
     UINT_PTR overflow = 0;        // Checks desktop arrival, without activating HWNDs.
     UINT_PTR maintenance = 0;     // Retries virtual-desktop COM / notification setup.
     UINT_PTR conformance = 0;     // Next conformance-lease repair or deadline.
-    UINT_PTR constraintRetry = 0; // Re-asks windows for size limits they didn't report.
+    UINT_PTR titleChanges = 0;    // Handles a batch of title changes (ReconcileDelayMs).
+    UINT_PTR foreground = 0;      // Checks whether foreground settled after an activation signal.
+    UINT_PTR borders = 0;         // Writes border colors again after the apps answer.
   } timers;
 
   // Work collected from window events, processed by the settled lifecycle pass.
   struct Lifecycle {
     std::vector<HWND> dirtyWindows;
-    std::vector<PendingWorkspaceArrange> pendingArranges;
+    // Workspaces changed since they were last arranged (Placement::MarkArrangeDue).
+    // One on an inactive desktop waits here until its desktop is active.
+    std::vector<DesktopMonitorKey> arrangeDue;
+    // The desktop was switched or its monitors changed: the next settled pass
+    // arranges every workspace on it, changed or not. Arranging one sooner
+    // doesn't count, since its windows may still be cloaked.
+    bool rearrangeDesktop = false;
     std::vector<PendingDiscoveryRetry> discoveryRetries;
-    std::vector<PendingConstraintRetry> constraintRetries;
-    // Settled passes each restored window waiting for its desktop has scheduled
-    // (Reconcile::kMaxDesktopOwnershipWaits at most); dropped once it restores.
-    std::unordered_map<HWND, unsigned> desktopOwnershipWaits;
+    std::vector<HWND> titleChanges;  // Windows whose title changed since the batch began.
     bool retryAfterPlatformRecovery = false;  // Last pass was deferred until COM recovers.
     bool forceMonitorReconcile = false;       // Display topology changed.
   } lifecycle;
@@ -3395,7 +4473,7 @@ struct WmRuntime {
   struct DesktopTracking {
     GUID reconciled{};
     ReconciledDesktopState state = ReconciledDesktopState::Unknown;
-    bool pendingSwitchFlyouts = false;  // Show each monitor's layout toast after the next pass.
+    bool pendingSwitchToasts = false;  // Show each monitor's layout toast after the next pass.
   } desktop;
 
   struct Maintenance {
@@ -3405,38 +4483,129 @@ struct WmRuntime {
   } maintenance;
 
   // Automatic overflow: windows that exceeded a limit and are waiting to move.
+  // A request stays queued until it is settled, and a follow is kept until the
+  // desktop arrives or the move is rolled back. A drag, a command or the
+  // window's destruction cancels a move by removing them, which the work in
+  // progress sees (HasPendingOverflow, IsOverflowMoveWanted).
   struct Overflow {
-    // Destroy events retire queued HWND lifetimes before deferred work runs.
-    std::unordered_set<HWND> windows;
     std::vector<PendingWindowOverflow> queue;
     PendingDesktopFollow follow{};  // Switch to the desktop a window overflowed to.
   } overflow;
 
-  // Initial-placement rules ("Open on monitor / desktop"). Independent of
+  // Rules' Move actions (InitialPlacement in code). Independent of
   // management mode, so it also works in Manual mode.
   struct Routing {
-    bool ready = false;                     // Hooks needed for routing are installed.
-    std::unordered_set<HWND> evaluated;     // Rules already checked for these windows.
-    std::unordered_map<HWND, PendingWindowRoute> pending;
-    PendingDesktopFollow follow{};          // "Follow window" desktop switch.
+    bool ready = false;             // Hooks needed for routing are installed.
+    PendingDesktopFollow follow{};  // "Follow window" desktop switch.
   } routing;
 
   // Ghosts DWM shows for hung managed windows, mapped to the window each stands
   // in for (Platform::Windows::GhostWindowOf). Their events are the window's.
   std::unordered_map<HWND, HWND> ghosts;
 
+  // Window rules' actions and Keep on Top (Reconcile::RunWindowRules,
+  // ApplyKeepOnTop): the work that waits, which companion hints also depend on,
+  // and what concerns every window. The rest is in WindowSession.
+  struct RuleRuns {
+    ULONG_PTR notOnTopAsks = 0;  // Numbers the asks in WindowSession::leavingTop.
+    bool onTopChecked = false;  // Every managed window checked this session.
+    // A pin may have changed, or the session just started: every window is
+    // checked for Keep Pinned Windows on Top after the next settled pass.
+    bool pinsChanged = true;
+    // An unmanaged window that came to the front: its focus actions run once
+    // MultiWM manages it, as the focus event found it unmanaged.
+    HWND pendingFocus = nullptr;
+    // Events (WindowRuleEvent bits) whose actions waited because the window's
+    // desktop wasn't active; they run once it is.
+    std::unordered_map<HWND, uint8_t> pendingEvents;
+    // Minimized or maximized windows a Make master action ran on: each gets the
+    // master slot once it is restored. Kept across a settings reload, as `ran` is:
+    // a Run once rule wouldn't ask again.
+    std::vector<HWND> masterOnRestore;
+    // During Reconcile::RunDiscoveredWindowRules: the active desktop, asked
+    // for once when first needed (a zero GUID if it couldn't be).
+    bool sweeping = false;
+    std::optional<GUID> sweepDesktop;
+  } ruleRuns;
+
+  // Window border colors (WindowBorders); which windows have one is in WindowSession.
+  struct Borders {
+    HWND focused = nullptr;            // The foreground window, as last told.
+    COLORREF focusedColor = 0;         // The colors in use, set by WindowBorders::RefreshAll.
+    COLORREF pinnedColor = 0;
+    COLORREF unfocusedColor = 0;
+    // A pin may have changed (no window event says so, ADR 0006): every window
+    // is recolored after the next settled pass.
+    bool pinsChanged = false;
+  } borders;
+
   // Local space-related floats batched by the current user command, if any.
   std::vector<SpaceFloat>* commandReleases = nullptr;
 
-  // True when `hwnd` has a queued overflow request that has not run yet.
+  // The arrow-key hotkeys are unregistered while the task switcher, or a window
+  // a Leave Arrow Keys to App property matches, has focus, so Alt+Arrow
+  // reaches it; the close hotkey likewise for Leave Close Key to App
+  // (RuntimeLifecycle::FollowForegroundKeys).
+  bool arrowHotkeysPaused = false;
+  bool closeHotkeyPaused = false;
+
+  // The window in front, as focus was last followed
+  // (RuntimeLifecycle::FollowForeground), whether border colors are on or not.
+  // When it hides, cloaks, minimizes or closes, the WM thread asks what's in
+  // front (WM_APP_FOCUSED_WINDOW_GONE).
+  HWND front = nullptr;
+
+  // What is known about `hwnd`; every field at its default when nothing is.
+  const WindowSession& Window(HWND hwnd) const {
+    static const WindowSession kUnknown;
+    const auto entry = windows.find(hwnd);
+    return entry == windows.end() ? kUnknown : entry->second;
+  }
+
+  // `hwnd` was destroyed. Drops everything kept about it at once, managed or
+  // not: Windows can give its HWND value to a new window, which starts afresh.
+  // Its workspace, leases and drag samples go when the WM thread handles the
+  // posted destroy event.
+  void RetireWindow(HWND hwnd) {
+    CancelPendingWindowMoves(hwnd);
+    windows.erase(hwnd);
+    std::erase_if(ghosts, [hwnd](const auto& ghost) { return ghost.second == hwnd; });
+    std::erase(lifecycle.titleChanges, hwnd);
+    ruleRuns.pendingEvents.erase(hwnd);
+    std::erase(ruleRuns.masterOnRestore, hwnd);
+    if (ruleRuns.pendingFocus == hwnd) ruleRuns.pendingFocus = nullptr;
+    if (borders.focused == hwnd) borders.focused = nullptr;
+    if (front == hwnd) front = nullptr;
+  }
+
+  // MultiWM stopped managing `hwnd`, which still exists.
+  void StoppedManaging(HWND hwnd) {
+    if (const auto entry = windows.find(hwnd); entry != windows.end()) entry->second.ForgetRuleRuns();
+    ruleRuns.pendingEvents.erase(hwnd);
+    std::erase(ruleRuns.masterOnRestore, hwnd);
+  }
+
+  // A settings reload: every managed window runs its Discovered actions again.
+  // Events still waiting (for a desktop, or for admission) are dropped, so the
+  // reloaded rules act only on events that come after them.
+  void StartWindowsAfterReload() {
+    for (auto& [hwnd, window] : windows) window.StartAfterReload();
+    ruleRuns.pendingEvents.clear();
+    ruleRuns.pendingFocus = nullptr;
+  }
+
+  // True when `hwnd` has a queued overflow request that isn't settled yet.
   bool HasPendingOverflow(HWND hwnd) const {
     return std::any_of(overflow.queue.begin(), overflow.queue.end(),
                        [hwnd](const PendingWindowOverflow& request) { return request.hwnd == hwnd; });
   }
 
+  // True while nothing cancelled the overflow move of `hwnd`: it is queued, or
+  // done and its desktop is being followed.
+  bool IsOverflowMoveWanted(HWND hwnd) const { return HasPendingOverflow(hwnd) || overflow.follow.hwnd == hwnd; }
+
   // Drops any queued overflow request for `hwnd`. Does not touch desktop switches.
   void CancelPendingOverflow(HWND hwnd) {
-    overflow.windows.erase(hwnd);
     std::erase_if(overflow.queue,
                   [hwnd](const PendingWindowOverflow& request) { return request.hwnd == hwnd; });
   }
@@ -3454,7 +4623,8 @@ struct WmRuntime {
   // which outlive a settings reload.
   void ResetSession() {
     for (UINT_PTR* timer : {&timers.lifecycle, &timers.discoveryRetry, &timers.overflow,
-                            &timers.maintenance, &timers.conformance, &timers.constraintRetry}) {
+                            &timers.maintenance, &timers.conformance, &timers.titleChanges,
+                            &timers.foreground, &timers.borders}) {
       RuntimeLifecycle::CancelActorTimer(*timer);
     }
     lifecycle = {};
@@ -3463,6 +4633,14 @@ struct WmRuntime {
     overflow = {};
     routing = {};
     ghosts.clear();
+    StartWindowsAfterReload();
+    ruleRuns.onTopChecked = false;
+    ruleRuns.pinsChanged = true;
+    borders.focused = nullptr;
+    borders.pinsChanged = false;
+    arrowHotkeysPaused = false;
+    closeHotkeyPaused = false;
+    front = nullptr;
   }
 };
 static SettingsState g_settings;
@@ -3532,6 +4710,21 @@ struct MonitorIdentityCacheEntry {
 // generation. DPI and work-area observations deliberately aren't cached here.
 static std::vector<MonitorIdentityCacheEntry> g_monitorIdentityCache;
 
+// Where each monitor's taskbars dock, for Leave Room for Auto-hidden Taskbar:
+// how far in from each edge they reach, 0 where none (MergeTaskbarDock). Tiles
+// keep clear of this, not of where a bar is now, so a bar hiding, sliding or
+// vanishing (as in games) never moves them. `stale` after a display, work-area
+// or shell change: the next bar seen replaces it whole.
+struct TaskbarDock {
+  HMONITOR monitor = nullptr;
+  RECT cuts{};
+  bool stale = false;
+};
+static std::vector<TaskbarDock> g_taskbarDocks;
+// A taskbar change is queued to the WM thread and not yet handled
+// (WindowEvents::OnTaskbarEvent).
+static bool g_taskbarChangeQueued = false;
+
 } // namespace Platform::Monitors
 
 // The one repository of workspace state. WM thread only.
@@ -3571,6 +4764,7 @@ struct WinEventHooks {
   HWINEVENTHOOK state = nullptr;
   HWINEVENTHOOK foreground = nullptr;
   HWINEVENTHOOK locationChange = nullptr;
+  HWINEVENTHOOK titleChange = nullptr;  // Only while a window rule watches titles.
 };
 
 static WinEventHooks g_hooks;
@@ -3597,11 +4791,11 @@ struct PendingLayoutMutation {
   const wchar_t* action = L"Layout mutation";
 };
 
-// Admission recovery can move the pending member and reassign siblings before
+// Settling recovery can move a settling window and reassign siblings before
 // conformance has proved the resulting arrangement. Keep the pre-recovery order
-// until that member settles so a suspend/restore race cannot strand established
-// members in slots chosen only for the pending admission.
-struct PendingAdmissionRecovery {
+// until that window settles so a suspend/restore race cannot strand established
+// members in slots chosen only for the settling window.
+struct SettlingRecovery {
   DesktopMonitorKey key;
   Workspace baseline;
   uint64_t generation = 0;
@@ -3610,8 +4804,9 @@ struct PendingAdmissionRecovery {
 // What a conformance lease holds a window to, and what its deadline does.
 enum class ConformanceLeaseKind {
   Tiled,     // Its tile. A window still elsewhere at the deadline is floated.
-  Floating,  // The frame MultiWM gave it in the Floating layout. At the deadline
-             // the window keeps wherever the app left it.
+  Floating,  // The frame MultiWM gave a floating window, or a placement still
+             // to retry. At the deadline the window keeps wherever the app
+             // left it.
 };
 
 // A bounded period after placement during which a window is pushed back onto its
@@ -3619,6 +4814,7 @@ enum class ConformanceLeaseKind {
 struct ConformanceLease {
   ConformanceLeaseKind kind = ConformanceLeaseKind::Tiled;
   RECT expectedRect{};
+  bool followAppSize = false;  // The rectangle specifies the center; the app supplies the size.
   // Preserve the user action that produced this target through asynchronous
   // constraint discovery and its subsequent arrangement.
   HWND preferredTiledWindow = nullptr;
@@ -3658,12 +4854,13 @@ struct DueConformanceWork {
 };
 
 // Placement changes that have been applied but not yet proven: conformance
-// leases, user layout mutations awaiting settlement, and admission-recovery
+// leases, user layout mutations awaiting settlement, and settling-recovery
 // baselines. All three describe the same unproven arrangement, so they share one
 // owner and one reset (Clear). The store keeps generations and expiry rules;
-// repair, rollback and float policy stay in placement/arrangement.h and
-// placement/conformance.h, which define these members. WM thread only. Callers
-// pass `nowMs` so every decision in one operation uses the same tick.
+// repair, rollback and float policy stay in placement/user_layout_mutation.h,
+// placement/arrangement.h and placement/conformance.h (which defines these
+// members). WM thread only. Callers pass `nowMs` so every decision in one
+// operation uses the same tick.
 class PendingProofs {
  public:
   // --- Conformance leases ---
@@ -3676,7 +4873,9 @@ class PendingProofs {
   // a new lease was started.
   bool BeginLease(HWND hwnd, ConformanceLeaseKind kind, const RECT& expectedRect,
                   HWND preferredTiledWindow, bool scheduleRepair, ULONGLONG nowMs,
-                  const ConformanceLeaseTiming& timing);
+                  const ConformanceLeaseTiming& timing, bool followAppSize);
+  // Records the frame a placement settled on. Keeps the lease's deadline.
+  void SettleLeaseFrame(HWND hwnd, uint64_t generation, const RECT& expectedRect);
   // generation==0 cancels unconditionally; otherwise only that generation.
   bool CancelLease(HWND hwnd, uint64_t generation);
   // Moves an active lease's next repair earlier (never later).
@@ -3694,6 +4893,9 @@ class PendingProofs {
   size_t CountActiveLeases(ULONGLONG nowMs) const;
   // Earliest expiry or repair time over all leases; 0 when there are none.
   ULONGLONG NextLeaseDeadline() const;
+  // Goes up whenever a lease starts or ends, or the frame or size it holds
+  // changes: what the companion snapshot publishes of it.
+  uint64_t LeaseRevision() const { return leaseRevision_; }
 
   // --- User layout mutations (one per workspace) ---
   void RememberLayoutMutation(const DesktopMonitorKey& key,
@@ -3704,13 +4906,13 @@ class PendingProofs {
   void DiscardLayoutMutation(const DesktopMonitorKey& key);
   size_t LayoutMutationCount() const { return mutations_.size(); }
 
-  // --- Admission-recovery baselines (one per window) ---
+  // --- Settling-recovery baselines (one per window) ---
   // The pointer is valid until the next change to this store.
-  const PendingAdmissionRecovery* FindAdmissionRecovery(HWND hwnd) const;
-  void RememberAdmissionRecovery(HWND hwnd, PendingAdmissionRecovery recovery);
-  std::optional<PendingAdmissionRecovery> TakeAdmissionRecovery(HWND hwnd);
-  void DiscardAdmissionRecovery(HWND hwnd);
-  size_t AdmissionRecoveryCount() const { return recoveries_.size(); }
+  const SettlingRecovery* FindSettlingRecovery(HWND hwnd) const;
+  void RememberSettlingRecovery(HWND hwnd, SettlingRecovery recovery);
+  std::optional<SettlingRecovery> TakeSettlingRecovery(HWND hwnd);
+  void DiscardSettlingRecovery(HWND hwnd);
+  size_t SettlingRecoveryCount() const { return recoveries_.size(); }
 
   // Forgets every unproven change. Lease generations keep increasing, so an
   // observation copied before Clear can never match a later lease.
@@ -3724,61 +4926,44 @@ class PendingProofs {
 
   std::unordered_map<HWND, ConformanceLease> leases_;
   uint64_t nextGeneration_ = 1;
+  uint64_t leaseRevision_ = 0;
   std::unordered_map<DesktopMonitorKey, PendingLayoutMutation,
                      Model::DesktopMonitorKeyHash, Model::DesktopMonitorKeyEqual>
       mutations_;
-  std::unordered_map<HWND, PendingAdmissionRecovery> recoveries_;
+  std::unordered_map<HWND, SettlingRecovery> recoveries_;
 };
 
 static PendingProofs g_pendingProofs;
 
 }  // namespace Placement
-// WHAM@5 end 8
-// WHAM@5 begin 9: src/multiwm/core/forward_declarations.h
+// WHAM@5 end 11
+// WHAM@5 begin 12: src/multiwm/core/forward_declarations.h
 // Declarations of functions that earlier chapters call before the chapter that
 // defines them (see the include order in src/multiwm/multiwm.cpp). For example, layout
-// placement/arrangement.h starts conformance leases, but BeginConformanceLease is
-// defined later, in placement/conformance.h.
+// placement/user_layout_mutation.h arranges workspaces, but ArrangeWorkspace is defined
+// later, in placement/arrangement.h.
 //
 // When you get "use of undeclared identifier" for a function defined in a later
 // file, add its declaration here, next to its owner's namespace. Keep the
 // signature (including default arguments) identical to the definition.
 namespace Placement {
-// Where Placement::RepairFloatingGeometry (placement/floating.h) should put a
-// window that becomes floating.
-enum class FloatingPlacementIntent {
-  PassiveRestore,          // Reuse the remembered floating frame when it is on this monitor.
-  PreserveAnchor,          // Keep the window centered on `anchor` (where the user dropped it).
-  CenterWithFloatingSize,  // Center on the workspace at the remembered/default floating size.
-  NewWindowCenter,         // Center at the size a new floating window gets (rules apply).
-                           // Also what Reset Window Size does to a floating window.
-  RuleFloatedCenter,       // A window a floating rule admitted: centered at its own size, or
-                           // at the size its override_size rule names (Automatic mode).
-                           // Does nothing if the frame is unknown.
-  FailureCenter,           // Fallback after a failed tile: back to the remembered floating
-                           // frame, as PassiveRestore; without one (a new window), like
-                           // NewWindowCenter, but rules that preserve the app's size are ignored.
-};
-struct FloatingPlacementHint {
-  FloatingPlacementIntent intent = FloatingPlacementIntent::PassiveRestore;
-  POINT anchor{};  // Physical screen pixels; used only by PreserveAnchor.
-};
 // Defined in placement/arrangement.h.
-static void ArrangeWorkspace(const DesktopMonitorKey& key, HWND preferredTiledWindow = nullptr);
+static void ArrangeWorkspace(const DesktopMonitorKey& key, HWND preferredTiledWindow = nullptr,
+                             bool mayRebuildBspTree = false);
+static void MarkArrangeDue(const DesktopMonitorKey& key);
+static void ArrangeDueWorkspaces();
+static bool RefreshWorkspaceNativeConstraints(Workspace& workspace, bool forceAll, const wchar_t* reason);
+static std::wstring ProcessDisplayName(HWND hwnd);
+static void ShowWindowConstraintConflict(
+    const Workspace& workspace, const std::vector<RECT>& rects, HWND fallback, HMONITOR monitor);
 // Defined in placement/conformance.h.
-static void BeginConformanceLease(
-    HWND hwnd, const RECT& expectedRect, bool scheduleRepair = false,
-    HWND preferredTiledWindow = nullptr,
-    ConformanceLeaseKind kind = ConformanceLeaseKind::Tiled);
-static bool CancelConformanceLease(HWND hwnd, uint64_t generation = 0);
-static bool CancelTiledConformanceLease(HWND hwnd);
-static bool ClearSettledInsertionPlacements(const DesktopMonitorKey& key, Workspace& workspace);
+static bool MarkSettledWindows(const DesktopMonitorKey& key, Workspace& workspace);
 static bool HasOutstandingConformanceLease(const Workspace& workspace);
 }  // namespace Placement
 
 namespace Platform::Windows {
 // Defined in platform/native_windows.h.
-static HMONITOR GetCurrentManagedWindowMonitor(HWND hwnd, const GUID* expectedDesktop = nullptr);
+static HWND ReadForegroundWindow();
 static HMONITOR GetWindowPhysicalMonitor(HWND hwnd);
 static bool IsWindowTrackedInAnyState(HWND hwnd);
 static bool WindowCanBeManaged(HWND hwnd, bool allowFixedSize = false);
@@ -3789,7 +4974,14 @@ namespace Platform::WindowEvents {
 static bool HasTrackedMonitorOwnershipMismatch(HWND hwnd);
 }  // namespace Platform::WindowEvents
 
+namespace Platform::Monitors {
+struct WorkspaceMetrics;
+}
+
 namespace Reconcile {
+// Defined in reconcile/window_rule_commands.h.
+static HWND ApplyDeferredMasterActions(const DesktopMonitorKey& key, Workspace& workspace,
+                                       const Platform::Monitors::WorkspaceMetrics& metrics, HMONITOR monitor);
 // Defined in reconcile/reconcile.h.
 static void ScheduleLifecycleReconcile(HWND hwnd);
 // Defined in reconcile/window_routing.h.
@@ -3800,6 +4992,11 @@ static void ProcessWindowOverflow();
 static void EnumerateCurrentMonitors(std::vector<HMONITOR>& monitors);
 }  // namespace Reconcile
 
+namespace Commands {
+// Defined in commands/commands.h.
+static HWND SetMasterPartner(const Workspace& workspace, HWND focused, HMONITOR monitor);
+}  // namespace Commands
+
 namespace RuntimeLifecycle {
 // Defined in app/wm_thread.h.
 static WmMessageDisposition HandleWmThreadMessage(const MSG& msg);
@@ -3808,12 +5005,18 @@ static WmMessageDisposition HandleWmThreadMessage(const MSG& msg);
 // Defined in app/companion_snapshot.h.
 namespace CompanionSnapshot {
 static void NotifyDisplayChanged();
+static void NotifySuspendedFrameChanged();
 }  // namespace CompanionSnapshot
 
 // Defined in app/overlay.h.
 namespace Overlay {
 static bool IsOverlayThread(DWORD threadId);
 }  // namespace Overlay
+
+namespace WindowBorders {
+// Defined in app/window_borders.h.
+static void RefreshAfterSettledPass(const std::vector<HWND>& dirtyWindows);
+}  // namespace WindowBorders
 
 namespace DragPreview {
 // Defined in app/drag_preview.h.
@@ -3825,32 +5028,27 @@ namespace TrayUi {
 static void LoadSettings();
 static bool Initialize();
 static void Shutdown();
-static void UpdateIcon(TileLayout layout, HMONITOR monitor = nullptr);
-static void ShowLayoutFlyout(TileLayout layout, HMONITOR monitor = nullptr);
-static void ShowCommandFailureFlyout(const wchar_t* text, HMONITOR monitor = nullptr);
-static void ShowAppFlyout(const std::wstring& text, const std::vector<HWND>& apps, HMONITOR monitor = nullptr);
-static void ShowManagementModeFlyout(bool automatic);
-static void ShowDesktopSwitchFlyouts(const GUID& desktopId);
+// Shows `text` on `monitor` (else the command monitor), after the icons of `apps`.
+static void ShowStatusToast(const wchar_t* text, HMONITOR monitor = nullptr, const std::vector<HWND>& apps = {});
+static void ShowLayoutToast(TileLayout layout, HMONITOR monitor = nullptr);
+static void ShowCommandFailureToast(const wchar_t* text, HMONITOR monitor = nullptr);
+static void ShowAppToast(const std::wstring& text, const std::vector<HWND>& apps, HMONITOR monitor = nullptr);
+static void ShowManagementModeToast(bool automatic);
+static void ShowDesktopSwitchToasts(const GUID& desktopId);
 static void RefreshForMonitor(HMONITOR monitor);
 static void RefreshDisplayedMonitor();
-static void RefreshForCurrentWorkspace();
+static void RefreshForCurrentWorkspace(HWND foreground);
 }  // namespace TrayUi
-// WHAM@5 end 9
+// WHAM@5 end 12
 
 // Pure geometry and the observation/model layer.
-// WHAM@5 begin 10: src/multiwm/layout/algorithms.h
+// WHAM@5 begin 13: src/multiwm/layout/algorithms.h
 // Layout calculations use physical screen pixels and never query native windows.
 // Ratios and weights are preferences; callers own all model/placement changes.
 namespace Layout {
 
 static inline bool Differs(LONG a, LONG b, LONG tol = 1) {
     return (a > b) ? (a - b > tol) : (b - a > tol);
-}
-
-inline double ClampDouble(double value, double minVal, double maxVal) {
-  if (value < minVal) return minVal;
-  if (value > maxVal) return maxVal;
-  return value;
 }
 
 // Divider arithmetic lives in shared/split_geometry.h, so the companion sizes
@@ -4429,10 +5627,38 @@ bool LayoutMonocleConstrained(
   return true;
 }
 
+// The index of the candidate nearest `from` toward `direction`, by KWin's rule
+// for directional focus. Only a candidate whose centre lies past `from`'s
+// centre that way counts. With `distance` how far past, and `offset` how far
+// apart the centres are across the direction, the lowest
+// distance + offset + offset² / distance wins. Ties go to the earlier
+// candidate, so list them topmost first. No value when none lies that way.
+static std::optional<size_t> NearestInDirection(const RECT& from, std::span<const RECT> candidates,
+                                                Direction direction) {
+  const POINT origin = SharedGeometry::RectCenter(from);
+  std::optional<size_t> best;
+  long long bestScore = 0;
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    const POINT center = SharedGeometry::RectCenter(candidates[i]);
+    const long long dx = static_cast<long long>(center.x) - origin.x;
+    const long long dy = static_cast<long long>(center.y) - origin.y;
+    const long long along = IsHorizontal(direction) ? dx : dy;
+    const long long distance = IsForward(direction) ? along : -along;
+    if (distance <= 0) continue;
+    const long long offset = std::llabs(IsHorizontal(direction) ? dy : dx);
+    const long long score = distance + offset + offset * offset / distance;
+    if (!best || score < bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 }  // namespace Layout
 
-// WHAM@5 end 10
-// WHAM@5 begin 11: src/multiwm/layout/bsp_layout.h
+// WHAM@5 end 13
+// WHAM@5 begin 14: src/multiwm/layout/bsp_layout.h
 // Rectangles for the BSP layout's split tree (model/bsp_tree.h).
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -4673,8 +5899,8 @@ inline std::vector<SharedSplits::BspPathSplit> BspPathTo(
 }
 
 }  // namespace Layout
-// WHAM@5 end 11
-// WHAM@5 begin 12: src/multiwm/commands/gestures.h
+// WHAM@5 end 14
+// WHAM@5 begin 15: src/multiwm/commands/gestures.h
 // Classifying a user's completed drag or resize from WinEvent frame samples.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -4786,8 +6012,8 @@ static MoveSizeGesture ConsumeMoveSizeGesture(HWND hwnd) {
 }
 
 } // namespace Gestures
-// WHAM@5 end 12
-// WHAM@5 begin 13: src/multiwm/app/configuration.h
+// WHAM@5 end 15
+// WHAM@5 begin 16: src/multiwm/app/configuration.h
 // Settings parsing and loading.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -4824,6 +6050,7 @@ UINT ParseModifiers(PCWSTR str) {
   if (wcsstr(str, L"alt")) modifiers |= MOD_ALT;
   if (wcsstr(str, L"ctrl")) modifiers |= MOD_CONTROL;
   if (wcsstr(str, L"shift")) modifiers |= MOD_SHIFT;
+  if (wcsstr(str, L"win")) modifiers |= MOD_WIN;
   return modifiers;
 }
 
@@ -4884,6 +6111,29 @@ static std::wstring TrimSettingText(std::wstring_view text) {
   size_t last = text.size();
   while (last > first && std::iswspace(text[last - 1])) --last;
   return std::wstring(text.substr(first, last - first));
+}
+
+// A color written as #RRGGBB (the # optional, any letter case), as a COLORREF.
+static std::optional<COLORREF> ParseColorSetting(std::wstring_view text) {
+  if (text.starts_with(L'#')) text.remove_prefix(1);
+  if (text.size() != 6 || !std::ranges::all_of(text, [](wchar_t ch) { return std::iswxdigit(ch) != 0; })) {
+    return std::nullopt;
+  }
+  const unsigned long rgb = std::wcstoul(std::wstring(text).c_str(), nullptr, 16);
+  return RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+}
+
+// A Border Color setting: blank for no color of the user's (MultiWM chooses).
+// An unreadable one is noted and treated as blank.
+static std::optional<COLORREF> ReadBorderColorSetting(PCWSTR name, PCWSTR label) {
+  const std::wstring text = TrimSettingText(WindhawkUtils::StringSetting::make(name).get());
+  if (text.empty()) return std::nullopt;
+  const std::optional<COLORREF> color = ParseColorSetting(text);
+  if (!color) {
+    Wh_Log(L"Invalid %ls setting '%ls'; using the default color", name, text.c_str());
+    NoteSettingProblem(L"%ls needs a color like #0078D4; using the default", label);
+  }
+  return color;
 }
 
 UINT ParseHotkeyKey(PCWSTR str) {
@@ -5132,40 +6382,372 @@ static void LoadWorkspaceRules() {
   LoadWorkspaceInitializationRules();
 }
 
-// Fills the "Open on monitor / desktop" part of a window rule. False (after
-// logging) when the row is invalid; also false, silently, when it names no
+// --- Window rules --------------------------------------------------------------
+//
+// Rules come from rules.WindowRules. Each rule becomes one WindowRule per
+// usable command (see WindowRule).
+
+// Reads settings by their full name, so the rule loader can be tested with a
+// map instead of Windhawk's storage. Missing settings read as "" and 0.
+struct SettingsReader {
+  std::function<std::wstring(const std::wstring&)> text;
+  std::function<int(const std::wstring&)> number;
+};
+
+static SettingsReader WindhawkSettingsReader() {
+  return {[](const std::wstring& name) {
+            return std::wstring(WindhawkUtils::StringSetting::make(L"%s", name.c_str()).get());
+          },
+          [](const std::wstring& name) { return Wh_GetIntSetting(L"%s", name.c_str()); }};
+}
+
+static std::wstring FormatSettingName(PCWSTR format, ...) {
+  wchar_t name[160]{};
+  va_list args;
+  va_start(args, format);
+  _vsnwprintf_s(name, ARRAYSIZE(name), _TRUNCATE, format, args);
+  va_end(args);
+  return name;
+}
+
+// A regular expression compiled with the standard library.
+class StdRuleRegex final : public RuleRegex {
+ public:
+  explicit StdRuleRegex(std::wregex pattern) : pattern_(std::move(pattern)) {}
+  std::optional<bool> Search(const std::wstring& text) const override {
+    try {
+      return std::regex_search(text, pattern_);
+    } catch (const std::regex_error&) {
+      return std::nullopt;  // Too complex for this text.
+    }
+  }
+
+ private:
+  std::wregex pattern_;
+};
+
+// `pattern` compiled, ignoring case unless `caseSensitive`; null when invalid.
+static std::shared_ptr<const RuleRegex> CompileRuleRegex(const std::wstring& pattern, bool caseSensitive) {
+  auto flags = std::regex_constants::ECMAScript | std::regex_constants::optimize;
+  if (!caseSensitive) flags |= std::regex_constants::icase;
+  try {
+    return std::make_shared<StdRuleRegex>(std::wregex(pattern, flags));
+  } catch (const std::regex_error&) {
+    return nullptr;
+  }
+}
+
+// The comparison `text` names, `fallback` when it is blank, nothing when it is
+// unknown (typed YAML can hold any text).
+static std::optional<RuleTextMatch> ParseRuleTextMatch(const std::wstring& text, RuleTextMatch fallback) {
+  static constexpr std::pair<const wchar_t*, RuleTextMatch> kNames[] = {
+      {L"equals", RuleTextMatch::Equals},         {L"contains", RuleTextMatch::Contains},
+      {L"regex", RuleTextMatch::Regex},           {L"not_equals", RuleTextMatch::NotEquals},
+      {L"not_contains", RuleTextMatch::NotContains}, {L"not_regex", RuleTextMatch::NotRegex},
+  };
+  const std::wstring trimmed = TrimSettingText(text);
+  if (trimmed.empty()) return fallback;
+  for (const auto& [name, match] : kNames) {
+    if (_wcsicmp(trimmed.c_str(), name) == 0) return match;
+  }
+  return std::nullopt;
+}
+
+// One match field: comma-separated alternatives, or a single regular
+// expression. False when the expression doesn't compile.
+static bool ParseRuleCondition(const std::wstring& text, RuleTextMatch match, bool caseSensitive,
+                               RuleTextCondition* out) {
+  *out = {};
+  out->match = match;
+  if (match != RuleTextMatch::Regex && match != RuleTextMatch::NotRegex) {
+    out->values = ParseWindowRuleList(text.c_str());
+    return true;
+  }
+  std::wstring pattern = TrimSettingText(text);
+  if (pattern.empty()) return true;
+  out->regex = CompileRuleRegex(pattern, caseSensitive);
+  out->values.push_back(std::move(pattern));
+  return out->regex != nullptr;
+}
+
+// The fields of a "Move to monitor / desktop" command.
+struct RulePlacementFields {
+  std::wstring monitor;
+  std::wstring monitorId;
+  std::wstring desktopName;
+  int desktopNumber = 0;
+  bool followWindow = false;
+};
+
+// Fills a Move to monitor / desktop command. False (after noting why, as
+// `label`) when it is invalid; also false, silently, when it names no
 // destination at all.
-static bool ParseInitialPlacementRule(int i, PCWSTR monitor, PCWSTR monitorId,
-                                      PCWSTR desktopName, int desktopNumber, WindowRule* rule) {
-  const auto selector = ParseRuleMonitor(monitor, /*allowAny=*/true);
+static bool ParseRulePlacement(const RulePlacementFields& fields, const wchar_t* label, WindowRule* rule) {
+  const auto selector = ParseRuleMonitor(fields.monitor.c_str(), /*allowAny=*/true);
   if (!selector) {
-    Wh_Log(L"Ignoring invalid monitor selector at window rule %d", i + 1);
-    NoteSettingProblem(L"Window rule %d ignored: invalid monitor", i + 1);
+    Wh_Log(L"Ignoring invalid monitor selector in %s", label);
+    NoteSettingProblem(L"%s ignored: invalid monitor", label);
     return false;
   }
   rule->monitor = *selector;
   if (rule->monitor == RuleMonitor::Specific &&
-      ParseMonitorIdSetting(monitorId, &rule->monitorId) != MonitorIdParse::Valid) {
-    Wh_Log(L"Ignoring invalid monitor target at window rule %d", i + 1);
-    NoteSettingProblem(L"Window rule %d ignored: invalid monitor ID", i + 1);
+      ParseMonitorIdSetting(fields.monitorId.c_str(), &rule->monitorId) != MonitorIdParse::Valid) {
+    Wh_Log(L"Ignoring invalid monitor target in %s", label);
+    NoteSettingProblem(L"%s ignored: invalid monitor ID", label);
     return false;
   }
-  rule->desktopNumber = desktopNumber;
-  rule->desktopNameContains = TrimSettingText(desktopName);
-  if (desktopNumber < 0) {
-    Wh_Log(L"Ignoring invalid desktop number at window rule %d", i + 1);
-    NoteSettingProblem(L"Window rule %d ignored: invalid desktop number", i + 1);
+  if (fields.desktopNumber < 0) {
+    Wh_Log(L"Ignoring invalid desktop number in %s", label);
+    NoteSettingProblem(L"%s ignored: invalid desktop number", label);
     return false;
   }
-  rule->followWindow = Wh_GetIntSetting(L"windowRules.Rules[%d].FollowWindow", i) != 0;
-  return !(rule->monitor == RuleMonitor::Any && !desktopNumber && rule->desktopNameContains.empty());
+  rule->desktopNumber = fields.desktopNumber;
+  rule->desktopNameContains = TrimSettingText(fields.desktopName);
+  rule->followWindow = fields.followWindow;
+  return !(rule->monitor == RuleMonitor::Any && !rule->desktopNumber && rule->desktopNameContains.empty());
 }
 
-// Fills the treatment of window rule `i` from its Treatment value (`kind`) and
-// the fields that treatment uses. Unknown or blank values mean Exclude. False
-// (after logging, unless the row names no destination) when the row is invalid.
-static bool ParseWindowRuleTreatment(int i, PCWSTR kind, PCWSTR size, PCWSTR monitor, PCWSTR monitorId,
-                                     PCWSTR desktopName, int desktopNumber, WindowRule* rule) {
+// Fills a Floating Size property: blank or "App" keeps the app's size,
+// "Workspace" fills the work area, else width, height. False (after noting
+// why, naming `label`) when the size is invalid.
+static bool ParseRuleFloatingSize(const std::wstring& size, const wchar_t* label, WindowRule* rule) {
+  rule->treatment = WindowRuleTreatment::FloatingPlacementOverride;
+  const std::wstring text = TrimSettingText(size);
+  rule->preserveFloatingSize = text.empty() || _wcsicmp(text.c_str(), L"App") == 0;
+  if (rule->preserveFloatingSize) return true;
+  if (_wcsicmp(text.c_str(), L"Workspace") == 0) {
+    rule->useWorkspaceSize = true;
+    return true;
+  }
+  if (ParseFloatingDefaultSizeSetting(text.c_str(), &rule->floatingSizeDip)) return true;
+  Wh_Log(L"Ignoring invalid floating size in %s: %s", label, text.c_str());
+  NoteSettingProblem(L"%s ignored: invalid size", label);
+  return false;
+}
+
+// How messages name rules.WindowRules[i]: by its Name when it has one.
+static std::wstring WindowRuleLabel(int i, const std::wstring& name) {
+  const std::wstring trimmed = TrimSettingText(name);
+  if (trimmed.empty()) return FormatSettingName(L"Window rule %d", i + 1);
+  return L"Window rule \"" + ShortenedSettingValue(trimmed.c_str()) + L"\"";
+}
+
+// The properties rules.WindowRules[i] sets, one WindowRule each, in
+// kWindowRuleCommands order. `label` names the rule in messages.
+static std::vector<WindowRule> ReadRuleProperties(const SettingsReader& read, int i, const std::wstring& label) {
+  std::vector<WindowRule> properties;
+  for (const WindowRuleCommandInfo& info : kWindowRuleCommands) {
+    if (!info.property) continue;
+    const std::wstring key = FormatSettingName(L"rules.WindowRules[%d].Properties.", i) + info.settingName;
+    WindowRule property;
+    property.treatment = info.treatment;
+    if (info.treatment == WindowRuleTreatment::FloatingPlacementOverride) {
+      const std::wstring size = TrimSettingText(read.text(key));
+      if (size.empty() || !ParseRuleFloatingSize(size, (label + L" Floating Size").c_str(), &property)) continue;
+    } else if (!read.number(key)) {
+      continue;
+    }
+    properties.push_back(std::move(property));
+  }
+  return properties;
+}
+
+// Fills `command` from action `k` of rules.WindowRules[i]. False when it does
+// nothing: None, an unknown action, or one that is invalid (noted) or can never
+// run (logged). `label` names the rule in messages.
+static bool ReadRuleAction(const SettingsReader& read, int i, int k, const std::wstring& label, WindowRule* command) {
+  const std::wstring prefix = FormatSettingName(L"rules.WindowRules[%d].Actions.Commands[%d].", i, k);
+  const std::wstring action = TrimSettingText(read.text(prefix + L"Action"));
+  const WindowRuleCommandInfo* info = FindRuleAction(action);
+  if (!info) {
+    if (!action.empty() && _wcsicmp(action.c_str(), L"none") != 0) {
+      Wh_Log(L"%s: unknown action %s", label.c_str(), action.c_str());
+      NoteSettingProblem(L"%s: unknown action \"%s\"", label.c_str(), ShortenedSettingValue(action.c_str()).c_str());
+    }
+    return false;
+  }
+  command->treatment = info->treatment;
+  if (info->treatment == WindowRuleTreatment::InitialPlacement) {
+    const RulePlacementFields fields{read.text(prefix + L"Monitor"), read.text(prefix + L"MonitorId"),
+                                     read.text(prefix + L"DesktopName"), read.number(prefix + L"DesktopNumber"),
+                                     read.number(prefix + L"FollowWindow") != 0};
+    if (!ParseRulePlacement(fields, label.c_str(), command)) return false;
+  }
+  if (info->discoveryOnly && !(command->events & kRuleOnDiscovered)) {
+    Wh_Log(L"%s: an action runs only when MultiWM starts managing a window; enable that event", label.c_str());
+    NoteSettingProblem(L"%s: Move needs \"When MultiWM Starts Managing the Window\"", label.c_str());
+    return false;
+  }
+  if (!command->events) {
+    Wh_Log(L"%s: an action has no event to run on", label.c_str());
+    NoteSettingProblem(L"%s: choose when it runs under Run On", label.c_str());
+    return false;
+  }
+  return true;
+}
+
+// How many empty slots in a row end a list of rules or match groups. Windhawk's
+// editor stores every field of an item, but YAML typed in may leave out the
+// ones at their defaults, so an item can't be told apart from the list's end
+// by one field, and an item of defaults only reads as empty.
+inline constexpr int kEmptySlotsEndingList = 4;
+
+// True when the match group at `prefix` ("rules.WindowRules[0].Match[1].") has
+// any field set.
+static bool RuleMatchGroupPresent(const SettingsReader& read, const std::wstring& prefix) {
+  for (const wchar_t* key : {L"Process", L"ProcessMatch", L"Class", L"ClassMatch", L"Title", L"TitleMatch"}) {
+    if (!read.text(prefix + key).empty()) return true;
+  }
+  return read.number(prefix + L"CaseSensitive") != 0;
+}
+
+// True when the command at `prefix` ("rules.WindowRules[0].Actions.Commands[1].")
+// has any field set.
+static bool RuleCommandPresent(const SettingsReader& read, const std::wstring& prefix) {
+  for (const wchar_t* key : {L"Action", L"Monitor", L"MonitorId", L"DesktopName"}) {
+    if (!read.text(prefix + key).empty()) return true;
+  }
+  return read.number(prefix + L"DesktopNumber") != 0 || read.number(prefix + L"FollowWindow") != 0;
+}
+
+// The match groups of rules.WindowRules[i]. `*invalid` is set, after noting
+// why, when a regular expression doesn't compile or a comparison is unknown:
+// the rule is then ignored, as
+// dropping one field would make it match more windows than written. A missing
+// comparison is its default: Is for the app and class, Contains for the title.
+static std::vector<RuleMatchGroup> ReadRuleMatchGroups(const SettingsReader& read, int i, const std::wstring& label,
+                                                       bool* invalid) {
+  std::vector<RuleMatchGroup> groups;
+  for (int j = 0, emptySlots = 0; emptySlots < kEmptySlotsEndingList; ++j) {
+    const std::wstring prefix = FormatSettingName(L"rules.WindowRules[%d].Match[%d].", i, j);
+    if (!RuleMatchGroupPresent(read, prefix)) {
+      ++emptySlots;
+      continue;
+    }
+    emptySlots = 0;
+    const auto processMatch = ParseRuleTextMatch(read.text(prefix + L"ProcessMatch"), RuleTextMatch::Equals);
+    const auto classMatch = ParseRuleTextMatch(read.text(prefix + L"ClassMatch"), RuleTextMatch::Equals);
+    const auto titleMatch = ParseRuleTextMatch(read.text(prefix + L"TitleMatch"), RuleTextMatch::Contains);
+    if (!processMatch || !classMatch || !titleMatch) {
+      // Read as another comparison, the field could match the opposite windows.
+      Wh_Log(L"%s, match group %d: unknown comparison", label.c_str(), j + 1);
+      NoteSettingProblem(L"%s ignored: unknown comparison", label.c_str());
+      *invalid = true;
+      return {};
+    }
+    RuleMatchGroup group;
+    group.caseSensitive = read.number(prefix + L"CaseSensitive") != 0;
+    const bool compiled =
+        ParseRuleCondition(read.text(prefix + L"Process"), *processMatch, group.caseSensitive, &group.process) &&
+        ParseRuleCondition(read.text(prefix + L"Class"), *classMatch, group.caseSensitive, &group.windowClass) &&
+        ParseRuleCondition(read.text(prefix + L"Title"), *titleMatch, group.caseSensitive, &group.title);
+    if (!compiled) {
+      Wh_Log(L"%s, match group %d: invalid regular expression", label.c_str(), j + 1);
+      NoteSettingProblem(L"%s ignored: invalid regular expression", label.c_str());
+      *invalid = true;
+      return {};
+    }
+    if (!group.Blank()) groups.push_back(std::move(group));
+  }
+  return groups;
+}
+
+// True when rules.WindowRules[i] has any field set (see kEmptySlotsEndingList).
+static bool WindowRulePresent(const SettingsReader& read, int i) {
+  const std::wstring prefix = FormatSettingName(L"rules.WindowRules[%d].", i);
+  for (const wchar_t* key : {L"Enabled", L"Actions.RunOnce", L"Actions.On.Discovered", L"Actions.On.TitleChange",
+                             L"Actions.On.Focus"}) {
+    if (read.number(prefix + key)) return true;
+  }
+  for (const WindowRuleCommandInfo& info : kWindowRuleCommands) {
+    if (info.property && (read.number(prefix + L"Properties." + info.settingName) ||
+                          !read.text(prefix + L"Properties." + info.settingName).empty())) {
+      return true;
+    }
+  }
+  if (!read.text(prefix + L"Name").empty()) return true;
+  for (int j = 0; j < kEmptySlotsEndingList; ++j) {
+    if (RuleMatchGroupPresent(read, FormatSettingName(L"rules.WindowRules[%d].Match[%d].", i, j)) ||
+        RuleCommandPresent(read, FormatSettingName(L"rules.WindowRules[%d].Actions.Commands[%d].", i, j))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Appends the properties, then the actions, of rules.WindowRules[i] to `out`.
+// False when there is no rule `i` (WindowRulePresent).
+static bool ReadWindowRule(const SettingsReader& read, int i, std::vector<WindowRule>* out) {
+  if (!WindowRulePresent(read, i)) return false;
+  const std::wstring prefix = FormatSettingName(L"rules.WindowRules[%d].", i);
+  uint8_t events = 0;
+  if (read.number(prefix + L"Actions.On.Discovered")) events |= kRuleOnDiscovered;
+  if (read.number(prefix + L"Actions.On.TitleChange")) events |= kRuleOnTitleChange;
+  if (read.number(prefix + L"Actions.On.Focus")) events |= kRuleOnFocus;
+  const bool runOnce = read.number(prefix + L"Actions.RunOnce") != 0;
+  const std::wstring name = read.text(prefix + L"Name");
+  if (!read.number(prefix + L"Enabled")) return true;
+
+  const std::wstring label = WindowRuleLabel(i, name);
+  bool invalid = false;
+  std::vector<RuleMatchGroup> groups = ReadRuleMatchGroups(read, i, label, &invalid);
+  if (invalid) return true;
+  std::vector<WindowRule> commands = ReadRuleProperties(read, i, label);
+  bool namesAction = false;
+  for (int k = 0, emptySlots = 0; emptySlots < kEmptySlotsEndingList; ++k) {
+    if (!RuleCommandPresent(read, FormatSettingName(L"rules.WindowRules[%d].Actions.Commands[%d].", i, k))) {
+      ++emptySlots;
+      continue;
+    }
+    emptySlots = 0;
+    const std::wstring action =
+        TrimSettingText(read.text(FormatSettingName(L"rules.WindowRules[%d].Actions.Commands[%d].Action", i, k)));
+    namesAction |= !action.empty() && _wcsicmp(action.c_str(), L"none") != 0;
+    WindowRule command;
+    command.events = events;
+    command.runOnce = runOnce;
+    if (ReadRuleAction(read, i, k, label, &command)) commands.push_back(std::move(command));
+  }
+  if (commands.empty()) {
+    // A rule set to match windows but given nothing to do is a mistake worth
+    // naming (settings from another layout read as just that). A rejected
+    // action has already said why.
+    if (!groups.empty() && !namesAction) NoteSettingProblem(L"%s does nothing: set a property or an action", label.c_str());
+    return true;
+  }
+  if (groups.empty()) {
+    Wh_Log(L"Ignoring %s with no usable match values", label.c_str());
+    NoteSettingProblem(L"%s ignored: no app, class or title", label.c_str());
+    return true;
+  }
+  // Everything else needs a window MultiWM manages; Drag Moves Its Owner and
+  // Leave … to App work on windows it doesn't.
+  auto has = [&](auto&& test) { return std::any_of(commands.begin(), commands.end(), test); };
+  if (has([](const WindowRule& command) { return command.treatment == WindowRuleTreatment::Exclude; }) &&
+      has([](const WindowRule& command) {
+        return command.treatment != WindowRuleTreatment::Exclude &&
+               command.treatment != WindowRuleTreatment::TraceToOwner &&
+               command.treatment != WindowRuleTreatment::LeaveArrowKeysToApp &&
+               command.treatment != WindowRuleTreatment::LeaveCloseKeyToApp;
+      })) {
+    NoteSettingProblem(L"%s: Exclude stops all but Drag Moves Its Owner and Leave ... to App", label.c_str());
+  }
+  for (WindowRule& command : commands) {
+    command.ruleNumber = i + 1;
+    command.matchGroups = groups;
+    out->push_back(std::move(command));
+  }
+  return true;
+}
+
+// --- Old rule format: remove in 1.19, through LoadLegacyWindowRules ----------
+
+// Converts a Treatment of the old format and the fields it uses into the same
+// command a new rule would have. Unknown or blank values mean Exclude. False
+// (after noting why, unless the row names no destination) when invalid.
+static bool ConvertLegacyRuleTreatment(const SettingsReader& read, int i, PCWSTR kind, WindowRule* rule) {
+  const std::wstring prefix = FormatSettingName(L"windowRules.Rules[%d].", i);
+  const std::wstring label = FormatSettingName(L"Old window rule %d", i + 1);
   if (_wcsicmp(kind, L"default_to_floating") == 0) {
     rule->treatment = WindowRuleTreatment::DefaultToFloating;
   } else if (_wcsicmp(kind, L"always_floating") == 0) {
@@ -5174,65 +6756,154 @@ static bool ParseWindowRuleTreatment(int i, PCWSTR kind, PCWSTR size, PCWSTR mon
     rule->treatment = WindowRuleTreatment::TraceToOwner;
   } else if (_wcsicmp(kind, L"open_on_monitor") == 0) {
     rule->treatment = WindowRuleTreatment::InitialPlacement;
-    return ParseInitialPlacementRule(i, monitor, monitorId, desktopName, desktopNumber, rule);
+    const RulePlacementFields fields{read.text(prefix + L"Monitor"), read.text(prefix + L"MonitorId"),
+                                     read.text(prefix + L"DesktopNameContains"),
+                                     read.number(prefix + L"DesktopNumber"),
+                                     read.number(prefix + L"FollowWindow") != 0};
+    return ParseRulePlacement(fields, label.c_str(), rule);
   } else if (_wcsicmp(kind, L"preserve_size_when_centering") == 0) {
-    rule->treatment = WindowRuleTreatment::FloatingPlacementOverride;
-    rule->preserveFloatingSize = true;
+    return ParseRuleFloatingSize(L"", label.c_str(), rule);
   } else if (_wcsicmp(kind, L"override_size_when_centering") == 0) {
-    rule->treatment = WindowRuleTreatment::FloatingPlacementOverride;
-    if (_wcsicmp(size, L"Workspace") == 0) {
-      rule->useWorkspaceSize = true;
-    } else if (!ParseFloatingDefaultSizeSetting(size, &rule->floatingSizeDip)) {
-      Wh_Log(L"Ignoring invalid centered size override at rule %d: %s", i + 1, size);
-      NoteSettingProblem(L"Window rule %d ignored: invalid size", i + 1);
+    const std::wstring size = read.text(prefix + L"Size");
+    if (TrimSettingText(size).empty()) {
+      NoteSettingProblem(L"%s ignored: invalid size", label.c_str());
       return false;
     }
-    rule->preserveFloatingSize = false;
+    return ParseRuleFloatingSize(size, label.c_str(), rule);
   } else {
     rule->treatment = WindowRuleTreatment::Exclude;
   }
   return true;
 }
 
-// Window rules in settings order. Like the initialization rules, the whole row
-// is read before detecting the end: only a completely empty row ends the list,
-// and a row whose match fields were cleared is skipped. WM thread only.
-static void LoadWindowRules() {
-  using WindhawkUtils::StringSetting;
-  g_settings.windowRules.clear();
-  for (int i = 0;; ++i) {
-    auto process = StringSetting::make(L"windowRules.Rules[%d].Process", i);
-    auto className = StringSetting::make(L"windowRules.Rules[%d].Class", i);
-    auto titleContains = StringSetting::make(L"windowRules.Rules[%d].TitleContains", i);
-    auto treatment = StringSetting::make(L"windowRules.Rules[%d].Treatment", i);
-    auto size = StringSetting::make(L"windowRules.Rules[%d].Size", i);
-    auto monitor = StringSetting::make(L"windowRules.Rules[%d].Monitor", i);
-    auto monitorId = StringSetting::make(L"windowRules.Rules[%d].MonitorId", i);
-    auto desktopName = StringSetting::make(L"windowRules.Rules[%d].DesktopNameContains", i);
-    const int desktopNumber = Wh_GetIntSetting(L"windowRules.Rules[%d].DesktopNumber", i);
-    if (!*process.get() && !*className.get() && !*titleContains.get()) {
-      if (!*treatment.get() && !*size.get() && !*monitor.get() && !*monitorId.get() &&
-          !*desktopName.get() && desktopNumber == 0) {
-        break;
-      }
-      Wh_Log(L"Window rule %d has no match fields; skipping it", i + 1);
-      continue;
+// Reads row `i` of the old windowRules.Rules format into `out`, converted: an
+// exact app and class, a title fragment, and one command that runs when a
+// window is discovered. False when the list has ended: only a completely empty
+// row ends it, and a row whose match fields were cleared is skipped.
+static bool ReadLegacyWindowRule(const SettingsReader& read, int i, int ruleNumber, std::vector<WindowRule>* out) {
+  const std::wstring prefix = FormatSettingName(L"windowRules.Rules[%d].", i);
+  const std::wstring process = read.text(prefix + L"Process");
+  const std::wstring className = read.text(prefix + L"Class");
+  const std::wstring titleContains = read.text(prefix + L"TitleContains");
+  const std::wstring treatment = read.text(prefix + L"Treatment");
+  if (process.empty() && className.empty() && titleContains.empty()) {
+    if (treatment.empty() && read.text(prefix + L"Size").empty() && read.text(prefix + L"Monitor").empty() &&
+        read.text(prefix + L"MonitorId").empty() && read.text(prefix + L"DesktopNameContains").empty() &&
+        read.number(prefix + L"DesktopNumber") == 0) {
+      return false;
     }
+    Wh_Log(L"Old window rule %d has no match fields; skipping it", i + 1);
+    return true;
+  }
 
-    WindowRule rule;
-    if (!ParseWindowRuleTreatment(i, treatment.get(), size.get(), monitor.get(), monitorId.get(),
-                                  desktopName.get(), desktopNumber, &rule)) {
-      continue;
+  WindowRule rule;
+  rule.ruleNumber = ruleNumber;
+  if (!ConvertLegacyRuleTreatment(read, i, treatment.c_str(), &rule)) return true;
+  RuleMatchGroup group;
+  group.process.values = ParseWindowRuleList(process.c_str());
+  group.windowClass.values = ParseWindowRuleList(className.c_str());
+  group.title.match = RuleTextMatch::Contains;
+  group.title.values = ParseWindowRuleList(titleContains.c_str());
+  if (group.Blank()) {
+    Wh_Log(L"Ignoring old window rule %d with no usable match values", i + 1);
+    NoteSettingProblem(L"Old window rule %d ignored: no app, class or title", i + 1);
+    return true;
+  }
+  rule.matchGroups.push_back(std::move(group));
+  out->push_back(std::move(rule));
+  return true;
+}
+
+// Appends the old-format rules, numbered after every new one, and notes a
+// reminder while any remain: after any problem with the rules, which matters
+// more.
+static void LoadLegacyWindowRules(const SettingsReader& read) {
+  int ruleNumber = g_settings.windowRules.empty() ? 0 : g_settings.windowRules.back().ruleNumber;
+  size_t legacyRules = 0;
+  for (int i = 0;; ++i) {
+    const size_t before = g_settings.windowRules.size();
+    if (!ReadLegacyWindowRule(read, i, ruleNumber + 1, &g_settings.windowRules)) break;
+    if (g_settings.windowRules.size() != before) {
+      ++legacyRules;
+      ++ruleNumber;
     }
-    rule.processNames = ParseWindowRuleList(process.get());
-    rule.classNames = ParseWindowRuleList(className.get());
-    rule.titleFragments = ParseWindowRuleList(titleContains.get());
-    if (rule.processNames.empty() && rule.classNames.empty() && rule.titleFragments.empty()) {
-      Wh_Log(L"Ignoring window rule %d with no usable match values", i + 1);
-      NoteSettingProblem(L"Window rule %d ignored: no app, class or title", i + 1);
-      continue;
+  }
+  g_settings.legacyWindowRuleCount = legacyRules;
+  if (!legacyRules) return;
+  Wh_Log(L"%zu window rules use the old format", legacyRules);
+  g_settings.problems.push_back(FormatSettingName(
+      L"%zu window rule%s use%s the old format. Migrate %s before 1.19. Use the tray menu to convert %s to the "
+      L"output folder.",
+      legacyRules, legacyRules == 1 ? L"" : L"s", legacyRules == 1 ? L"s" : L"", legacyRules == 1 ? L"it" : L"them",
+      legacyRules == 1 ? L"it" : L"them"));
+}
+
+// --- End of the old rule format ----------------------------------------------
+
+// Sets each WindowRule's runKey from the content of the rule it came from: its
+// match groups, events, Run once and actions, but not its name. FNV-1a, so
+// equal rules get equal keys in every session. Each text is mixed after its
+// length and each list after its count, so moving text between fields changes
+// the key.
+static void AssignRuleRunKeys(std::vector<WindowRule>& rules) {
+  std::unordered_map<int, uint64_t> keys;
+  auto mix = [](uint64_t& hash, const std::wstring& text) {
+    for (wchar_t ch : std::to_wstring(text.size()) + L':' + text) {
+      hash ^= static_cast<uint16_t>(ch);
+      hash *= 1099511628211ull;
     }
-    g_settings.windowRules.push_back(std::move(rule));
+  };
+  for (const WindowRule& rule : rules) {
+    auto [entry, first] = keys.try_emplace(rule.ruleNumber, 14695981039346656037ull);
+    uint64_t& hash = entry->second;
+    if (first) {
+      mix(hash, std::to_wstring(rule.matchGroups.size()));
+      for (const RuleMatchGroup& group : rule.matchGroups) {
+        for (const RuleTextCondition* condition : {&group.process, &group.windowClass, &group.title}) {
+          mix(hash, std::to_wstring(static_cast<int>(condition->match)) + L"/" +
+                        std::to_wstring(condition->values.size()));
+          for (const std::wstring& value : condition->values) mix(hash, value);
+        }
+        mix(hash, group.caseSensitive ? L"cs" : L"ci");
+      }
+    }
+    // Properties come first and carry no events: take them from each action.
+    if (IsRuleProperty(rule.treatment)) continue;
+    mix(hash, std::to_wstring(rule.events) + (rule.runOnce ? L"once" : L"every"));
+    mix(hash, std::to_wstring(static_cast<int>(rule.treatment)));
+    mix(hash, std::to_wstring(static_cast<int>(rule.monitor)) + L"|" + rule.monitorId + L"|" +
+                  std::to_wstring(rule.desktopNumber) + L"|" + rule.desktopNameContains + L"|" +
+                  (rule.followWindow ? L"follow" : L"stay"));
+  }
+  for (WindowRule& rule : rules) rule.runKey = keys[rule.ruleNumber];
+}
+
+// Window rules in settings order. WM thread only.
+static void LoadWindowRules(const SettingsReader& read = WindhawkSettingsReader()) {
+  g_settings.windowRules.clear();
+  for (int i = 0, emptySlots = 0; emptySlots < kEmptySlotsEndingList; ++i) {
+    emptySlots = ReadWindowRule(read, i, &g_settings.windowRules) ? 0 : emptySlots + 1;
+  }
+  LoadLegacyWindowRules(read);  // Old rule format: remove in 1.19.
+  AssignRuleRunKeys(g_settings.windowRules);
+
+  g_settings.windowRulesWatchTitles = false;
+  g_settings.windowRulesWatchFocus = false;
+  g_settings.windowRulesKeepOnTop = false;
+  g_settings.windowRulesLeaveKeysByTitle = false;
+  for (const WindowRule& rule : g_settings.windowRules) {
+    if (rule.treatment == WindowRuleTreatment::KeepOnTop) g_settings.windowRulesKeepOnTop = true;
+    const bool property = IsRuleProperty(rule.treatment);
+    const bool matchesTitle = std::any_of(rule.matchGroups.begin(), rule.matchGroups.end(),
+                                          [](const RuleMatchGroup& group) { return !group.title.Blank(); });
+    if (matchesTitle && (rule.treatment == WindowRuleTreatment::LeaveArrowKeysToApp ||
+                         rule.treatment == WindowRuleTreatment::LeaveCloseKeyToApp)) {
+      g_settings.windowRulesLeaveKeysByTitle = true;
+    }
+    if ((property && matchesTitle) || (!property && (rule.events & kRuleOnTitleChange))) {
+      g_settings.windowRulesWatchTitles = true;
+    }
+    if (!property && (rule.events & kRuleOnFocus)) g_settings.windowRulesWatchFocus = true;
   }
 }
 
@@ -5264,6 +6935,38 @@ static std::vector<TileLayout> ReadLayoutCycleSetting() {
   return cycle;
 }
 
+// The arrow-key modifiers: all off unless the section is on. "off" turns one
+// action off; an action using the same modifiers as an earlier one is turned
+// off too, with a toast, since only one of them could have the keys.
+static void LoadArrowKeySettings() {
+  struct Setting {
+    PCWSTR name;
+    UINT SettingsState::*modifiers;
+    UINT fallback;
+    const wchar_t* label;
+  };
+  static constexpr Setting kSettings[] = {
+      {L"hotkeys.ArrowKeys.FocusModifier", &SettingsState::arrowFocusModifiers, MOD_ALT, L"Switch Focus"},
+      {L"hotkeys.ArrowKeys.MoveModifier", &SettingsState::arrowMoveModifiers, MOD_ALT | MOD_SHIFT, L"Move"},
+      {L"hotkeys.ArrowKeys.ResizeModifier", &SettingsState::arrowResizeModifiers, MOD_ALT | MOD_SHIFT | MOD_WIN,
+       L"Resize"},
+  };
+  const bool enabled = Wh_GetIntSetting(L"hotkeys.ArrowKeys.Enabled") != 0;
+  for (size_t i = 0; i < std::size(kSettings); ++i) {
+    const Setting& setting = kSettings[i];
+    UINT& modifiers = g_settings.*setting.modifiers;
+    modifiers = 0;
+    if (!enabled || StringSettingIs(setting.name, L"off")) continue;
+    modifiers = ReadModifierSetting(setting.name, setting.fallback);
+    for (size_t earlier = 0; earlier < i; ++earlier) {
+      if (g_settings.*kSettings[earlier].modifiers != modifiers) continue;
+      NoteSettingProblem(L"Arrow Key %ls off: it uses the same keys as %ls", setting.label, kSettings[earlier].label);
+      modifiers = 0;
+      break;
+    }
+  }
+}
+
 // Replaces configured policy on the WM thread. Reads stay in settings order.
 // Invalid numbers use the documented default; they are not clamped unless noted.
 void LoadSettings() {
@@ -5271,6 +6974,7 @@ void LoadSettings() {
   g_settings.problems.clear();
 
   g_settings.tilingModifiers = ReadModifierSetting(L"hotkeys.TilingModifier", MOD_ALT);
+  g_settings.tileWorkspaceToggles = Wh_GetIntSetting(L"hotkeys.TileToggles") != 0;
 
   // Geometry (DIP values; converted to physical pixels per monitor).
   auto insets = StringSetting::make(L"workspace.WorkspaceInsets");
@@ -5279,6 +6983,7 @@ void LoadSettings() {
     Wh_Log(L"Invalid WorkspaceInsets setting; using 6, 6, 6, 6");
     NoteSettingProblem(L"Insets need four values from 0 to 500; using 6, 6, 6, 6");
   }
+  g_settings.autoHideTaskbarSpace = Wh_GetIntSetting(L"workspace.AutoHideTaskbarSpace") != 0;
   g_settings.gapDip = ReadBoundedIntSetting(L"workspace.TileGap", L"Window Gap", 0, 100, 6);
   auto floatingSize = StringSetting::make(L"windowBehavior.FloatingDefaultSize");
   if (!ParseFloatingDefaultSizeSetting(floatingSize.get(), &g_settings.floatingDefaultSizeDip)) {
@@ -5311,6 +7016,7 @@ void LoadSettings() {
       ? MouseMoveBehavior::Swap : MouseMoveBehavior::Float;
   g_settings.bspSplitEdgePercent =
       ReadBoundedIntSetting(L"windowBehavior.BspSplitEdgePercent", L"BSP Split Edge Size", 0, 50, 25);
+  g_settings.keepPinnedOnTop = Wh_GetIntSetting(L"windowBehavior.KeepPinnedOnTop") != 0;
   g_settings.dragPreviewFillOpacity =
       ReadBoundedIntSetting(L"appearance.DragPreview.FillOpacity", L"Drag Preview Fill Opacity", 0, 100, 25);
   g_settings.dragPreviewOutlineOpacity =
@@ -5323,6 +7029,14 @@ void LoadSettings() {
       ReadBoundedIntSetting(L"appearance.DragPreview.AppIconSize", L"Drag Preview App Icon Size", 0, 64, 32);
   g_settings.dragPreviewFadeMs =
       ReadBoundedIntSetting(L"appearance.DragPreview.FadeDurationMs", L"Drag Preview Fade Duration", 0, 500, 96);
+  g_settings.borderColorsEnabled = Wh_GetIntSetting(L"appearance.BorderColor.Enabled") != 0;
+  g_settings.focusedBorderColor = g_settings.pinnedBorderColor = std::nullopt;
+  if (g_settings.borderColorsEnabled) {
+    g_settings.focusedBorderColor =
+        ReadBorderColorSetting(L"appearance.BorderColor.Focused", L"Focused Window Border Color");
+    g_settings.pinnedBorderColor =
+        ReadBorderColorSetting(L"appearance.BorderColor.Pinned", L"Pinned Window Border Color");
+  }
   g_settings.automaticNewWindowPosition =
       StringSettingIs(L"general.AutomaticNewWindowPosition", L"after_focused")
       ? AutomaticNewWindowPosition::AfterFocused : AutomaticNewWindowPosition::LastSlot;
@@ -5343,6 +7057,7 @@ void LoadSettings() {
     g_settings.*hotkey.key = ReadHotkeySetting<UINT>(hotkey.setting, hotkey.name, ParseHotkeyKey);
   }
   g_settings.resizeStepPercent = ReadBoundedIntSetting(L"hotkeys.WindowSize.StepPercent", L"Step Size", 1, 50, 5);
+  LoadArrowKeySettings();
 
   auto diagnosticsPath = StringSetting::make(L"diagnostics.DiagnosticsOutputPath");
   g_settings.diagnosticsOutputPath =
@@ -5351,8 +7066,8 @@ void LoadSettings() {
   TrayUi::LoadSettings();
 }
 } // namespace Configuration
-// WHAM@5 end 13
-// WHAM@5 begin 14: src/multiwm/platform/monitors.h
+// WHAM@5 end 16
+// WHAM@5 begin 17: src/multiwm/platform/monitors.h
 // Native monitor identity, DPI and workspace metrics.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -5428,14 +7143,13 @@ static HMONITOR GetCursorMonitor() {
   return MonitorFromPoint(cursorPos, MONITOR_DEFAULTTONEAREST);
 }
 
-static HMONITOR GetForegroundMonitor() {
-  HWND foregroundWindow = GetForegroundWindow();
+static HMONITOR GetForegroundMonitor(HWND foregroundWindow = Platform::Windows::ReadForegroundWindow()) {
   return foregroundWindow ? Platform::Windows::GetWindowPhysicalMonitor(foregroundWindow) : nullptr;
 }
 
 // Passive UI refreshes: the foreground window's monitor, else the cursor's.
-static HMONITOR GetForegroundOrCursorMonitor() {
-  HMONITOR monitor = GetForegroundMonitor();
+static HMONITOR GetForegroundOrCursorMonitor(HWND foregroundWindow = Platform::Windows::ReadForegroundWindow()) {
+  HMONITOR monitor = GetForegroundMonitor(foregroundWindow);
   return monitor ? monitor : GetCursorMonitor();
 }
 
@@ -5465,12 +7179,209 @@ struct WorkspaceMetrics {
   LONG gap = 0;
 };
 
+// Moves in the edge of `workArea` that a taskbar shows at, so tiles stay clear
+// of it when it slides out. The bar's window, seen where it is now, decides
+// everything:
+// - its edge is the monitor edge that needs the smallest cut to clear it, so a
+//   bar floating off the edge, or on an edge a taskbar mod moved it to, counts
+//   once, at the edge it shows at;
+// - the cut reaches the bar's inner side, but is never less than its thickness,
+//   for a bar that hides by sliding off screen (taskbar mods move it, leaving
+//   a sliver or nothing);
+// - the work area only shrinks, so a taskbar that doesn't auto-hide, which
+//   Windows already keeps out of the work area, changes nothing;
+// - no cut is more than half the monitor;
+// - a bar counts on the monitor it overlaps. One slid wholly off screen
+//   (`onAnyMonitor` false) counts on the monitor it lies just past: the
+//   monitor a hidden bar is mostly on is the wrong one to ask.
+static void ClipAutoHideBar(const RECT& barRect, const RECT& monitorRect, bool onAnyMonitor, RECT* workArea) {
+  const LONG width = barRect.right - barRect.left;
+  const LONG height = barRect.bottom - barRect.top;
+  if (width <= 0 || height <= 0) return;
+  const LONG monitorWidth = monitorRect.right - monitorRect.left;
+  const LONG monitorHeight = monitorRect.bottom - monitorRect.top;
+  const LONG cuts[] = {barRect.right - monitorRect.left, barRect.bottom - monitorRect.top,
+                       monitorRect.right - barRect.left, monitorRect.bottom - barRect.top};
+  const auto edge = std::min_element(std::begin(cuts), std::end(cuts)) - std::begin(cuts);
+  const bool vertical = edge == 0 || edge == 2;
+  const LONG thickness = vertical ? width : height;
+  RECT onMonitor{};
+  if (!IntersectRect(&onMonitor, &barRect, &monitorRect)) {
+    // Off this monitor: only a bar on no monitor, lying along this edge
+    // within its thickness, counts.
+    const bool alongEdge = vertical
+        ? std::min(barRect.bottom, monitorRect.bottom) > std::max(barRect.top, monitorRect.top)
+        : std::min(barRect.right, monitorRect.right) > std::max(barRect.left, monitorRect.left);
+    if (onAnyMonitor || !alongEdge || cuts[edge] < -thickness) return;
+  }
+  const LONG cut = std::min(std::max(cuts[edge], thickness), (vertical ? monitorWidth : monitorHeight) / 2);
+  switch (edge) {
+    case 0: workArea->left = std::max(workArea->left, monitorRect.left + cut); break;
+    case 1: workArea->top = std::max(workArea->top, monitorRect.top + cut); break;
+    case 2: workArea->right = std::min(workArea->right, monitorRect.right - cut); break;
+    default: workArea->bottom = std::min(workArea->bottom, monitorRect.bottom - cut); break;
+  }
+}
+
+// The main taskbar's window class, and each other monitor's.
+inline constexpr const wchar_t* kTaskbarClasses[] = {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"};
+
+static bool IsTaskbarWindow(HWND hwnd) {
+  wchar_t className[32];
+  if (!hwnd || !GetClassNameW(hwnd, className, ARRAYSIZE(className))) return false;
+  return std::ranges::any_of(kTaskbarClasses, [&](const wchar_t* name) { return wcscmp(className, name) == 0; });
+}
+
+// Clips `bars` out of `workArea` of the monitor at `monitorRect`, one of
+// `monitors` (ClipAutoHideBar). A bar over the edge this monitor shares with
+// another can be either one's: hidden, the bar of the monitor above shows as a
+// sliver there and lies over the monitor below, just as the lower one's own bar
+// would. Each monitor has one bar, so it is the other monitor's when this one
+// has a bar of its own, lying on no other monitor. Otherwise it is clipped
+// from both.
+static void ClipAutoHideBars(const std::vector<RECT>& bars, const std::vector<RECT>& monitors,
+                             const RECT& monitorRect, RECT* workArea) {
+  auto overlaps = [](const RECT& a, const RECT& b) {
+    RECT common{};
+    return IntersectRect(&common, &a, &b) != FALSE;
+  };
+  auto onOtherMonitor = [&](const RECT& bar) {
+    return std::ranges::any_of(monitors, [&](const RECT& monitor) {
+      return !EqualRect(&monitor, &monitorRect) && overlaps(bar, monitor);
+    });
+  };
+  const bool hasOwnBar = std::ranges::any_of(
+      bars, [&](const RECT& bar) { return overlaps(bar, monitorRect) && !onOtherMonitor(bar); });
+  for (const RECT& bar : bars) {
+    const bool onThisMonitor = overlaps(bar, monitorRect);
+    if (onThisMonitor && hasOwnBar && onOtherMonitor(bar)) continue;
+    ClipAutoHideBar(bar, monitorRect, onThisMonitor || onOtherMonitor(bar), workArea);
+  }
+}
+
+// The taskbars' window rectangles now. They are found by class, as Explorer's
+// answers about auto-hidden bars can be wrong (the same bar for any monitor and
+// edge), stale, or empty, and asking runs a nested message loop on this thread.
+// A bar hidden from view (cloaked, as "Disable taskbar per monitor" does) never
+// shows, so it is skipped.
+static std::vector<RECT> FindTaskbars() {
+  std::vector<RECT> bars;
+  for (const wchar_t* taskbarClass : kTaskbarClasses) {
+    for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, taskbarClass, nullptr)) != nullptr;) {
+      DWORD cloaked = 0;
+      RECT barRect{};
+      if (!IsWindowVisible(bar) ||
+          (SUCCEEDED(DwmGetWindowAttribute(bar, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) ||
+          !GetWindowRect(bar, &barRect)) {
+        continue;
+      }
+      bars.push_back(barRect);
+    }
+  }
+  return bars;
+}
+
+struct LiveMonitors {
+  std::vector<HMONITOR> handles;
+  std::vector<RECT> rects;
+};
+
+static LiveMonitors EnumLiveMonitors() {
+  LiveMonitors monitors;
+  EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT rect, LPARAM data) WINAPI -> BOOL {
+    auto* live = reinterpret_cast<LiveMonitors*>(data);
+    live->handles.push_back(monitor);
+    live->rects.push_back(*rect);
+    return TRUE;
+  }, reinterpret_cast<LPARAM>(&monitors));
+  return monitors;
+}
+
+// How far in from each edge of the monitor at `monitorRect`, one of `monitors`,
+// `bars` reach (ClipAutoHideBars): 0 at an edge with none.
+static RECT MeasureTaskbarCuts(const std::vector<RECT>& bars, const std::vector<RECT>& monitors,
+                               const RECT& monitorRect) {
+  RECT work = monitorRect;
+  ClipAutoHideBars(bars, monitors, monitorRect, &work);
+  return {work.left - monitorRect.left, work.top - monitorRect.top, monitorRect.right - work.right,
+          monitorRect.bottom - work.bottom};
+}
+
+// Takes the bars seen on a monitor now (`seen`, from MeasureTaskbarCuts) into
+// its dock. True when the dock's cuts changed:
+// - no bar seen keeps the dock: a bar hidden, cloaked or gone far off screen,
+//   as in games, still docks where it did;
+// - bars seen at other edges (moved) replace it, and so do any bars seen once
+//   it is stale;
+// - otherwise each edge keeps the larger cut, so a floating bar's gap, seen
+//   only while it shows, outlasts its slides.
+static bool MergeTaskbarDock(TaskbarDock* dock, const RECT& seen) {
+  auto edges = [](const RECT& cuts) {
+    return std::array{cuts.left > 0, cuts.top > 0, cuts.right > 0, cuts.bottom > 0};
+  };
+  if (edges(seen) == std::array<bool, 4>{}) return false;
+  RECT cuts = seen;
+  if (!dock->stale && edges(seen) == edges(dock->cuts)) {
+    cuts = {std::max(seen.left, dock->cuts.left), std::max(seen.top, dock->cuts.top),
+            std::max(seen.right, dock->cuts.right), std::max(seen.bottom, dock->cuts.bottom)};
+  }
+  dock->stale = false;
+  if (EqualRect(&cuts, &dock->cuts)) return false;
+  dock->cuts = cuts;
+  return true;
+}
+
+// Measures every monitor's taskbars into its dock (MergeTaskbarDock), and
+// forgets the docks of monitors gone. True when a dock changed, so tiles must
+// be laid out again.
+static bool ObserveTaskbarDocks() {
+  const std::vector<RECT> bars = FindTaskbars();
+  const LiveMonitors monitors = EnumLiveMonitors();
+  bool changed = false;
+  std::vector<TaskbarDock> docks;
+  for (size_t i = 0; i < monitors.handles.size(); ++i) {
+    const auto known = std::ranges::find(g_taskbarDocks, monitors.handles[i], &TaskbarDock::monitor);
+    TaskbarDock dock = known != g_taskbarDocks.end() ? *known : TaskbarDock{monitors.handles[i]};
+    changed |= MergeTaskbarDock(&dock, MeasureTaskbarCuts(bars, monitors.rects, monitors.rects[i]));
+    docks.push_back(dock);
+  }
+  g_taskbarDocks = std::move(docks);
+  return changed;
+}
+
+// A display, work-area or shell change can leave a bar thinner or gone: the
+// next bars seen replace the docks whole. Until then they stay.
+static void MarkTaskbarDocksStale() {
+  for (TaskbarDock& dock : g_taskbarDocks) dock.stale = true;
+}
+
+// How far in from each edge of `monitor` its taskbars dock. A monitor not yet
+// seen is measured now; only taskbar events measure it again
+// (ObserveTaskbarDocks).
+static RECT TaskbarDockCuts(HMONITOR monitor, const RECT& monitorRect) {
+  const auto known = std::ranges::find(g_taskbarDocks, monitor, &TaskbarDock::monitor);
+  if (known != g_taskbarDocks.end()) return known->cuts;
+  TaskbarDock dock{monitor};
+  MergeTaskbarDock(&dock, MeasureTaskbarCuts(FindTaskbars(), EnumLiveMonitors().rects, monitorRect));
+  g_taskbarDocks.push_back(dock);
+  return dock.cuts;
+}
+
 static bool GetWorkspaceMetrics(HMONITOR monitor, WorkspaceMetrics* out) {
   if (!monitor || !out) return false;
 
   MONITORINFO monitorInfo{sizeof(monitorInfo)};
   if (!GetMonitorInfoW(monitor, &monitorInfo)) return false;
-  const RECT& monitorWork = monitorInfo.rcWork;
+  RECT monitorWork = monitorInfo.rcWork;
+  if (g_settings.autoHideTaskbarSpace) {
+    // Only shrinks it: Windows already keeps a bar that doesn't auto-hide out.
+    const RECT& monitorRect = monitorInfo.rcMonitor;
+    const RECT cuts = TaskbarDockCuts(monitor, monitorRect);
+    monitorWork.left = std::max(monitorWork.left, monitorRect.left + cuts.left);
+    monitorWork.top = std::max(monitorWork.top, monitorRect.top + cuts.top);
+    monitorWork.right = std::min(monitorWork.right, monitorRect.right - cuts.right);
+    monitorWork.bottom = std::min(monitorWork.bottom, monitorRect.bottom - cuts.bottom);
+  }
 
   const UINT dpi = GetMonitorEffectiveDpi(monitor);
   const WorkspaceInsets insets{
@@ -5627,8 +7538,8 @@ std::vector<HMONITOR> WorkspaceRepository::MonitorsOnDesktop(
 }
 
 } // namespace Model
-// WHAM@5 end 14
-// WHAM@5 begin 15: src/multiwm/model/workspace_impl.h
+// WHAM@5 end 17
+// WHAM@5 begin 18: src/multiwm/model/workspace_impl.h
 // Workspace value-model operations and validation.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -5673,105 +7584,50 @@ bool Workspace::Validate(
     valid = false;
   };
 
-  std::unordered_set<HWND> active;
-  for (HWND hwnd : windows_) {
-    if (!hwnd) fail(L"null HWND in active tiled order");
-    if (!active.insert(hwnd).second) fail(L"duplicate HWND in active tiled order", hwnd);
-
-    auto recordIt = records_.find(hwnd);
-    if (recordIt == records_.end()) {
-      fail(L"active tiled HWND has no WindowRecord", hwnd);
-    } else if (recordIt->second.state != ManageState::Tiled) {
-      fail(L"active tiled HWND does not have Tiled state", hwnd);
-    }
+  std::unordered_set<HWND> slotWindows;
+  for (const LayoutSlot& slot : state_.slots) {
+    if (!slot.window) fail(L"null HWND in a layout slot");
+    if (!slotWindows.insert(slot.window).second) fail(L"two layout slots for one HWND", slot.window);
+    const WindowRecord* record = Find(slot.window);
+    if (!record) fail(L"layout slot has no WindowRecord", slot.window);
+    else if (record->state == ManageState::Floating) fail(L"Floating record has a layout slot", slot.window);
+    if (!std::isfinite(slot.size)) fail(L"slot size is not finite", slot.window);
   }
 
-  size_t suspendedCount = 0;
-  std::unordered_set<size_t> suspendedLogicalSlots;
-  for (const auto& kv : records_) {
-    HWND hwnd = kv.first;
-    const WindowRecord& record = kv.second;
-    const bool isActive = active.find(hwnd) != active.end();
-
+  for (const auto& [hwnd, record] : records_) {
     if (record.hwnd && record.hwnd != hwnd) {
       fail(L"WindowRecord hwnd field disagrees with record-map key", hwnd);
     }
-    if (record.hasFloatingRect &&
-        (record.floatingRect.right <= record.floatingRect.left ||
-         record.floatingRect.bottom <= record.floatingRect.top || !record.floatingDpi)) {
+    if (record.floatingFrame && (IsRectEmpty(&record.floatingFrame->rect) || !record.floatingFrame->dpi)) {
       fail(L"remembered floating geometry is invalid", hwnd);
+    }
+    if ((record.state == ManageState::Suspended) != (record.suspensionReason != SuspensionReason::None)) {
+      fail(L"suspension reason disagrees with the record's state", hwnd);
     }
     if (record.alwaysFloating && record.state != ManageState::Floating) {
       fail(L"Always-floating record is not Floating", hwnd);
     }
-
-    switch (record.state) {
-      case ManageState::Tiled:
-        if (!isActive) fail(L"Tiled record is absent from active tiled order", hwnd);
-        if (record.hasSavedSlot) fail(L"Tiled record retains a suspended slot", hwnd);
-        break;
-
-      case ManageState::Suspended:
-        ++suspendedCount;
-        if (isActive) fail(L"Suspended record appears in active tiled order", hwnd);
-        if (!record.hasSavedSlot) {
-          fail(L"Suspended record has no saved logical slot", hwnd);
-        } else if (!suspendedLogicalSlots.insert(record.savedSlot.index).second) {
-          fail(L"two suspended records share the same logical slot", hwnd);
-        }
-        break;
-
-      case ManageState::Floating:
-        if (isActive) fail(L"non-tiled record appears in active tiled order", hwnd);
-        if (record.hasSavedSlot) fail(L"non-suspended record retains a saved slot", hwnd);
-        break;
+    if (record.state != ManageState::Floating && !slotWindows.count(hwnd)) {
+      fail(L"Tiled or Suspended record has no layout slot", hwnd);
     }
   }
 
-  const size_t logicalCount = windows_.size() + suspendedCount;
-  for (const auto& kv : records_) {
-    const WindowRecord& record = kv.second;
-    if (record.state == ManageState::Suspended && record.hasSavedSlot &&
-        record.savedSlot.index >= logicalCount) {
-      fail(L"suspended logical slot is outside workspace logical order", kv.first);
-    }
-  }
-
-  if (!std::isfinite(masterRatio_) || masterRatio_ < 0.1 || masterRatio_ > 0.9) {
+  if (!std::isfinite(state_.masterRatio) || state_.masterRatio < 0.1 || state_.masterRatio > 0.9) {
     fail(L"master ratio is outside the supported range");
   }
+  if (state_.pausedLayout &&
+      (state_.layout != TileLayout::Floating || *state_.pausedLayout == TileLayout::Floating)) {
+    fail(L"a paused layout outside the Floating layout");
+  }
 
-  if (IsGridLayout(layout_)) {
-    if (gridWeights_.size() != windows_.size()) {
-      fail(L"grid weight count does not match active tiled count");
+  const bool masterStack = IsMasterStackLayout(state_.layout);
+  for (size_t i = 0; i < state_.slots.size(); ++i) {
+    const double size = state_.slots[i].size;
+    if (state_.layout == TileLayout::Dwindle) {
+      if (size < 0.1 || size > 0.9) fail(L"Dwindle ratio is outside the supported range", state_.slots[i].window);
+    } else if ((masterStack ? i == 0 : !IsGridLayout(state_.layout)) && size != DefaultSlotSize()) {
+      fail(L"a slot the layout doesn't size keeps a size", state_.slots[i].window);
     }
-    if (!stackWeights_.empty()) fail(L"grid layout retains stack weights");
-    if (!dwindleRatios_.empty()) fail(L"grid layout retains Dwindle ratios");
-  } else if (IsMasterStackLayout(layout_)) {
-    const size_t expected = windows_.empty() ? 0 : windows_.size() - 1;
-    if (stackWeights_.size() != expected) {
-      fail(L"stack weight count does not match non-master tiled count");
-    }
-    if (!gridWeights_.empty()) fail(L"master/stack layout retains grid weights");
-    if (!dwindleRatios_.empty()) fail(L"master/stack layout retains Dwindle ratios");
-  } else if (layout_ == TileLayout::Dwindle) {
-    const size_t expected = windows_.size();
-    if (dwindleRatios_.size() != expected) {
-      fail(L"Dwindle outgoing ratio count does not match active slot count");
-    }
-    for (double ratio : dwindleRatios_) {
-      if (!std::isfinite(ratio) || ratio < 0.1 || ratio > 0.9) {
-        fail(L"Dwindle ratio is outside the supported range");
-        break;
-      }
-    }
-    if (!stackWeights_.empty() || !gridWeights_.empty()) {
-      fail(L"Dwindle layout retains unrelated layout weights");
-    }
-  } else if (!stackWeights_.empty() || !gridWeights_.empty() ||
-             !dwindleRatios_.empty()) {
-    fail(layout_ == TileLayout::Bsp ? L"BSP layout retains unrelated layout weights"
-                                    : L"weightless layout retains layout weights");
   }
   for (const wchar_t* problem : BspTreeProblems()) fail(problem);
 
@@ -5822,13 +7678,16 @@ static WindowConstraints RescaleConstraintsToDpi(WindowConstraints constraints, 
 }
 
 Workspace::PlacementAction Workspace::ApplyPlacementObservation(
-    HWND hwnd, const PlacementObservation& observation) {
+    HWND hwnd, const PlacementObservation& observation, std::optional<SizeOrigin> origin) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::ApplyPlacementObservation");
   WindowRecord* record = FindMutable(hwnd);
   if (!record) return PlacementAction::Forget;
 
   record->lastRequestedRect = observation.requested;
-  record->lastObservedRect = observation.observed;
+  if ((observation.result == PlacementResult::Success || origin) && !IsRectEmpty(&observation.observed)) {
+    record->lastObservedRect = observation.observed;
+  }
+  if (origin) record->sizeOrigin = *origin;
   record->lastPlacementResult = observation.result;
   DebugValidateMutation(L"Workspace::ApplyPlacementObservation");
 
@@ -5869,29 +7728,48 @@ WindowRecord* Workspace::FindMutable(HWND hwnd) {
   return it == records_.end() ? nullptr : &it->second;
 }
 
+bool Workspace::SetPinned(HWND hwnd, bool pinned) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::SetPinned");
+  WindowRecord* record = FindMutable(hwnd);
+  if (!record || record->pinned == pinned) return false;
+  record->pinned = pinned;
+  // Pinning drops placements meant for the tile; unpinning, the pin's own.
+  record->pendingFloatingPlacement.reset();
+  return true;
+}
+
 bool Workspace::IsTiled(HWND hwnd) const {
   const WindowRecord* record = Find(hwnd);
-  return record && record->state == ManageState::Tiled &&
-         std::find(windows_.begin(), windows_.end(), hwnd) != windows_.end();
+  return record && record->state == ManageState::Tiled;
+}
+
+std::vector<HWND> Workspace::TiledWindows() const {
+  std::vector<HWND> tiled;
+  tiled.reserve(state_.slots.size());
+  for (const LayoutSlot& slot : state_.slots) {
+    if (IsTiled(slot.window)) tiled.push_back(slot.window);
+  }
+  return tiled;
+}
+
+size_t Workspace::ActiveCount() const {
+  return static_cast<size_t>(std::ranges::count_if(
+      state_.slots, [this](const LayoutSlot& slot) { return IsTiled(slot.window); }));
 }
 
 size_t Workspace::TiledIndex(HWND hwnd) const {
-  auto it = std::find(windows_.begin(), windows_.end(), hwnd);
-  return it == windows_.end() ? kNotFound
-                              : static_cast<size_t>(it - windows_.begin());
+  if (!IsTiled(hwnd)) return kNotFound;
+  size_t index = 0;
+  for (const LayoutSlot& slot : state_.slots) {
+    if (slot.window == hwnd) return index;
+    if (IsTiled(slot.window)) ++index;
+  }
+  return kNotFound;
 }
 
 size_t Workspace::LogicalIndex(HWND hwnd) const {
-  const WindowRecord* record = Find(hwnd);
-  if (!record) return kNotFound;
-  if (record->state == ManageState::Suspended && record->hasSavedSlot) {
-    return record->savedSlot.index;
-  }
-  if (record->state == ManageState::Tiled) {
-    const size_t activeIndex = TiledIndex(hwnd);
-    if (activeIndex != kNotFound) {
-      return ActiveIndexToLogicalIndex(activeIndex);
-    }
+  for (size_t i = 0; i < state_.slots.size(); ++i) {
+    if (state_.slots[i].window == hwnd) return i;
   }
   return kNotFound;
 }
@@ -5899,7 +7777,7 @@ size_t Workspace::LogicalIndex(HWND hwnd) const {
 HWND Workspace::LastFocusedTiledWindow(HWND excluded) const {
   HWND focused = nullptr;
   uint64_t latestSequence = 0;
-  for (HWND hwnd : windows_) {
+  for (HWND hwnd : TiledWindows()) {
     if (hwnd == excluded) continue;
     const WindowRecord* record = Find(hwnd);
     if (record && record->state == ManageState::Tiled && record->lastFocusSequence > latestSequence) {
@@ -5966,72 +7844,45 @@ bool Workspace::HasSuspended() const {
 }
 
 bool Workspace::AllTiledVisible(const std::vector<HWND>& snapshot) const {
-  return std::all_of(
-      windows_.begin(), windows_.end(),
-      [&](HWND hwnd) { return ContainsWindow(snapshot, hwnd); });
+  return std::ranges::all_of(TiledWindows(), [&](HWND hwnd) { return ContainsWindow(snapshot, hwnd); });
 }
 
-// Refresh observation-owned fields only. Participation, saved slots, admission
-// bookkeeping and previous placement outcomes belong to the model, not the probe.
-// Keep a valid cached constraint report and remembered floating frame when an
-// incoming observation cannot replace them.
-WindowRecord& Workspace::UpsertRecord(WindowRecord record) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::UpsertRecord");
-  auto [it, inserted] = records_.emplace(record.hwnd, record);
-  if (inserted) return it->second;
-
-  WindowRecord& existing = it->second;
-  existing.hwnd = record.hwnd;
-  if (record.pid) existing.pid = record.pid;
-  existing.canMove = record.canMove;
-  existing.canResize = record.canResize;
-  existing.topmost = record.topmost;
-  existing.automaticOverflowMonitorFixed = record.automaticOverflowMonitorFixed;
-  if (record.constraints.valid || !existing.constraints.valid) {
-    if (IsSameDpiMinimumGrowth(existing.constraints, record.constraints)) {
-      existing.minimumGrowthGeneration = NextTilingGeneration();
-    }
-    existing.constraints = record.constraints;
-  }
-  if (!existing.hasFloatingRect) {
-    existing.floatingRect = record.floatingRect;
-    existing.floatingDpi = record.floatingDpi;
-    existing.hasFloatingRect = record.hasFloatingRect;
-  }
-  return existing;
+void Workspace::UpdateWindowTraits(const WindowRecord& live) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::UpdateWindowTraits");
+  WindowRecord* record = FindMutable(live.hwnd);
+  if (!record) return;
+  record->pid = live.pid;
+  record->canMove = live.canMove;
+  record->canResize = live.canResize;
+  record->topmost = live.topmost;
 }
 
 bool Workspace::ActivateTiled(HWND hwnd) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::ActivateTiled");
   WindowRecord* record = FindMutable(hwnd);
-  if (!record || record->alwaysFloating) return false;
+  if (!record || record->pinned || record->alwaysFloating) return false;
 
-  const ManageState previousState = record->state;
   bool changed = false;
-  if (record->pendingDefaultFloatingCenter) {
-    record->pendingDefaultFloatingCenter = false;
+  if (record->pendingFloatingPlacement) {
+    record->pendingFloatingPlacement.reset();
     changed = true;
   }
-  if (record->state != ManageState::Tiled || record->hasSavedSlot ||
-      record->suspensionReason != SuspensionReason::None) {
-    record->state = ManageState::Tiled;
-    record->suspensionReason = SuspensionReason::None;
-    record->savedSlot = {};
-    record->hasSavedSlot = false;
-    if (previousState == ManageState::Floating) {
-      record->tilingGeneration = NextTilingGeneration();
-      record->pendingInsertionPlacement = true;
-      // Explicitly re-tiling a floating window is a new placement attempt, but
-      // the app's last valid native minimum remains authoritative. If it changed
-      // while floating, a corrected placement will trigger a bounded re-probe.
-    } else if (!record->tilingGeneration) {
+  if (record->state != ManageState::Tiled || LogicalIndex(hwnd) == kNotFound) {
+    // Explicitly re-tiling a floating window is a new placement attempt, but
+    // the app's last valid native minimum remains authoritative. If it changed
+    // while floating, a corrected placement will trigger a bounded re-probe.
+    if (record->state == ManageState::Floating || !record->tilingGeneration) {
       record->tilingGeneration = NextTilingGeneration();
     }
-    changed = true;
-  }
-  if (!ContainsWindow(windows_, hwnd)) {
-    AppendTiledWithDefaultWeight(hwnd);
-    record->pendingInsertionPlacement = true;
+    record->state = ManageState::Tiled;
+    record->suspensionReason = SuspensionReason::None;
+    record->settling = true;
+    EraseSlot(hwnd);  // A suspended window returns at the end, not to its slot.
+    InsertSlot(state_.slots.size(), hwnd);
+    if (state_.layout == TileLayout::Bsp) {
+      InsertBspLeaf(hwnd, true, true);  // A maximized window keeps the leaf it has.
+      OrderTiledByBspLeaves();
+    }
     changed = true;
   }
   if (changed) DebugValidateMutation(L"Workspace::ActivateTiled");
@@ -6045,80 +7896,67 @@ bool Workspace::AdmitFloating(WindowRecord record) {
 
   record.state = ManageState::Floating;
   record.tilingGeneration = 0;
-  record.pendingInsertionPlacement = false;
+  record.settling = false;
   record.suspensionReason = SuspensionReason::None;
-  record.savedSlot = {};
-  record.hasSavedSlot = false;
   records_.emplace(hwnd, std::move(record));
   DebugValidateMutation(L"Workspace::AdmitFloating");
   return true;
 }
 
-bool Workspace::AdmitTiled(WindowRecord record) {
+bool Workspace::AdmitTiled(WindowRecord record, HWND anchor, SuspensionReason suspended) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::AdmitTiled");
-  if (!record.hwnd) return false;
   const HWND hwnd = record.hwnd;
-  const bool existed = HasRecord(hwnd);
-  if (!existed && !record.tilingGeneration) {
-    record.tilingGeneration = NextTilingGeneration();
+  if (!hwnd || HasRecord(hwnd)) return false;
+
+  if (!record.tilingGeneration) record.tilingGeneration = NextTilingGeneration();
+  record.state = suspended == SuspensionReason::None ? ManageState::Tiled : ManageState::Suspended;
+  record.suspensionReason = suspended;
+  record.settling = true;
+  record.pendingFloatingPlacement.reset();
+  const bool keepsBspLeaf = KeepsBspLeaf(record);
+  records_.emplace(hwnd, std::move(record));
+
+  const bool afterAnchor = IsTiled(anchor);
+  InsertSlot(afterAnchor ? LogicalIndex(anchor) + 1 : state_.slots.size(), hwnd);
+  if (state_.layout == TileLayout::Bsp && keepsBspLeaf) {
+    if (!afterAnchor || !state_.bsp.SplitLeaf(anchor, hwnd, true)) InsertBspLeaf(hwnd, true, true);
+    if (suspended != SuspensionReason::None) state_.bsp.ClearPendingDirection(hwnd);
+    OrderTiledByBspLeaves();
   }
-  UpsertRecord(std::move(record));
-  const bool activated = ActivateTiled(hwnd);
-  return !existed || activated;
+  DebugValidateMutation(L"Workspace::AdmitTiled");
+  return true;
 }
 
-// Fresh Automatic admission can insert relative to the retained managed focus.
-// Shift suspended logical slots first so every member keeps a unique position.
-bool Workspace::AdmitTiledAfter(WindowRecord record, HWND anchor) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::AdmitTiledAfter");
-  const HWND hwnd = record.hwnd;
-  if (!hwnd || HasRecord(hwnd) || !IsTiled(anchor)) {
-    return AdmitTiled(std::move(record));
-  }
-
-  const size_t anchorActiveIndex = TiledIndex(anchor);
-  if (anchorActiveIndex == kNotFound) {
-    return AdmitTiled(std::move(record));
-  }
-
-  const size_t insertionLogicalIndex =
-      ActiveIndexToLogicalIndex(anchorActiveIndex) + 1;
-  OpenLogicalGapAt(insertionLogicalIndex);
-
-  SyncLayoutState();
-  const size_t insertionActiveIndex =
-      std::min(anchorActiveIndex + 1, windows_.size());
-  windows_.insert(windows_.begin() + insertionActiveIndex, hwnd);
-
-  if (IsGridLayout(layout_)) {
-    gridWeights_.insert(
-        gridWeights_.begin() + std::min(insertionActiveIndex, gridWeights_.size()),
-        NewSlotWeight(insertionActiveIndex));
-  } else if (IsMasterStackLayout(layout_) &&
-             insertionActiveIndex > 0) {
-    const size_t stackIndex =
-        std::min(insertionActiveIndex - 1, stackWeights_.size());
-    stackWeights_.insert(stackWeights_.begin() + stackIndex, NewSlotWeight(stackIndex));
-  } else if (layout_ == TileLayout::Dwindle) {
-    const size_t ratioIndex =
-        std::min(insertionActiveIndex, dwindleRatios_.size());
-    dwindleRatios_.insert(dwindleRatios_.begin() + ratioIndex, NewSlotWeight(ratioIndex));
-  } else if (layout_ == TileLayout::Bsp) {
-    bspTree_.SplitLeaf(anchor, hwnd, true);
-  }
-
-  record.state = ManageState::Tiled;
-  record.pendingInsertionPlacement = true;
-  record.suspensionReason = SuspensionReason::None;
-  record.savedSlot = {};
-  record.hasSavedSlot = false;
-  if (!record.tilingGeneration) {
-    record.tilingGeneration = NextTilingGeneration();
-  }
-  records_.emplace(hwnd, std::move(record));
-  SyncLayoutState();
-  DebugValidateMutation(L"Workspace::AdmitTiledAfter");
+bool Workspace::AcceptSizeChange(HWND hwnd, const RECT& before, const RECT& after, SizeOrigin origin) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::AcceptSizeChange");
+  WindowRecord* record = FindMutable(hwnd);
+  if (!record || IsRectEmpty(&before) || IsRectEmpty(&after) || SharedGeometry::SameSize(before, after)) return false;
+  record->sizeOrigin = origin;
+  record->lastObservedRect = after;
+  if (origin == SizeOrigin::App) ObserveAppFrame(hwnd, {after, GetDpiForWindow(hwnd)});
   return true;
+}
+
+void Workspace::ObserveAppFrame(HWND hwnd, const AppFrame::Sample& sample) {
+  if (auto* record = FindMutable(hwnd); record && sample.dpi && !IsRectEmpty(&sample.frame)) {
+    ImportAppFrame(hwnd);
+    record->appFrame = sample;
+  }
+}
+
+void Workspace::ImportAppFrame(HWND hwnd) {
+  auto* record = FindMutable(hwnd);
+  if (!record) return;
+  const auto published = AppFrame::Read(hwnd);
+  if (!published || published->revision == record->companionAppFrameRevision) return;
+  record->appFrame = published->sample;
+  record->companionAppFrameRevision = published->revision;
+}
+
+void Workspace::KeepSizeWhenFloating(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::KeepSizeWhenFloating");
+  WindowRecord* record = FindMutable(hwnd);
+  if (record && record->sizeOrigin == SizeOrigin::Tile) record->sizeOrigin = SizeOrigin::Chosen;
 }
 
 bool Workspace::RememberFloatingGeometry(HWND hwnd, const RECT& frame, UINT dpi) {
@@ -6127,156 +7965,144 @@ bool Workspace::RememberFloatingGeometry(HWND hwnd, const RECT& frame, UINT dpi)
   if (!record || frame.right <= frame.left || frame.bottom <= frame.top) return false;
 
   const UINT normalizedDpi = dpi ? dpi : 96;
-  if (record->hasFloatingRect && EqualRect(&record->floatingRect, &frame) &&
-      record->floatingDpi == normalizedDpi) {
+  if (record->floatingFrame && EqualRect(&record->floatingFrame->rect, &frame) &&
+      record->floatingFrame->dpi == normalizedDpi) {
     return false;
   }
 
-  record->floatingRect = frame;
-  record->floatingDpi = normalizedDpi;
-  record->hasFloatingRect = true;
+  record->floatingFrame = FloatingFrame{frame, normalizedDpi};
   DebugValidateMutation(L"Workspace::RememberFloatingGeometry");
   return true;
 }
 
-// Logical slots, suspension, layout changes and rollback.
-void Workspace::SyncLayoutState() {
-  if (layout_ != TileLayout::Bsp) bspTree_.Clear();
-  if (IsMasterStackLayout(layout_)) {
-    const size_t stackCount = windows_.empty() ? 0 : windows_.size() - 1;
-    if (stackWeights_.size() != stackCount) stackWeights_ = Layout::DefaultWeights(stackCount);
-    gridWeights_.clear();
-    dwindleRatios_.clear();
-  } else if (IsGridLayout(layout_)) {
-    if (gridWeights_.size() != windows_.size()) gridWeights_ = Layout::DefaultWeights(windows_.size());
-    stackWeights_.clear();
-    dwindleRatios_.clear();
-  } else if (layout_ == TileLayout::Bsp) {
-    stackWeights_.clear();
-    gridWeights_.clear();
-    dwindleRatios_.clear();
-    SyncBspTree();
-  } else if (layout_ == TileLayout::Dwindle) {
-    // Keep one outgoing ratio per active slot, including a dormant ratio on the
-    // final slot. The dormant value is what lets the predecessor's divider survive
-    // when its successor is suspended, then become active again on restoration.
-    dwindleRatios_.resize(windows_.size(), 0.5);
-    stackWeights_.clear();
-    gridWeights_.clear();
-  } else {
-    stackWeights_.clear();
-    gridWeights_.clear();
-    dwindleRatios_.clear();
+// Slots, suspension, layout changes and rollback.
+void Workspace::InsertSlot(size_t index, HWND hwnd) {
+  state_.slots.insert(state_.slots.begin() + index, {hwnd, NewSlotSize(index)});
+}
+
+void Workspace::EraseSlot(HWND hwnd) {
+  std::erase_if(state_.slots, [&](const LayoutSlot& slot) { return slot.window == hwnd; });
+  ClearMasterSlotSize();
+}
+
+
+void Workspace::SetTiledOrder(const std::vector<HWND>& windows) {
+  size_t next = 0;
+  for (LayoutSlot& slot : state_.slots) {
+    if (IsTiled(slot.window)) slot.window = windows[next++];
   }
 }
 
-void Workspace::RemoveActiveAt(size_t index, SuspendedSlot* saved) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::RemoveActiveAt");
-  if (index >= windows_.size()) return;
-
-  SuspendedSlot slot{};
-  slot.index = index;
-  if (IsGridLayout(layout_)) {
-    if (index < gridWeights_.size()) {
-      slot.weight = gridWeights_[index];
-      slot.hasWeight = true;
-      gridWeights_.erase(gridWeights_.begin() + index);
-    }
-  } else if (IsMasterStackLayout(layout_)) {
-    if (index == 0) {
-      slot.wasMaster = true;
-      if (!stackWeights_.empty()) {
-        slot.weight = stackWeights_.front();
-        slot.hasWeight = true;
-        stackWeights_.erase(stackWeights_.begin());
-      }
-    } else if (index - 1 < stackWeights_.size()) {
-      slot.weight = stackWeights_[index - 1];
-      slot.hasWeight = true;
-      stackWeights_.erase(stackWeights_.begin() + (index - 1));
-    }
-  } else if (layout_ == TileLayout::Dwindle && !dwindleRatios_.empty()) {
-    // Save the suspended logical slot's outgoing ratio. Because SyncLayoutState
-    // retains the final dormant ratio, removing the last active member does not
-    // accidentally consume the divider owned by its predecessor.
-    const size_t ratioIndex = index;
-    slot.weight = dwindleRatios_[ratioIndex];
-    slot.hasWeight = true;
-    dwindleRatios_.erase(dwindleRatios_.begin() + ratioIndex);
-  }
-
-  windows_.erase(windows_.begin() + index);
-  if (saved) *saved = slot;
-  SyncLayoutState();
+void Workspace::ClearMasterSlotSize() {
+  if (IsMasterStackLayout(state_.layout) && !state_.slots.empty()) state_.slots.front().size = DefaultSlotSize();
 }
 
-bool Workspace::IsBspLeafTiled(HWND window) const {
-  return ContainsWindow(windows_, window);
+double Workspace::NewSlotSize(size_t index) const {
+  const bool masterStack = IsMasterStackLayout(state_.layout);
+  if (masterStack && index == 0) return DefaultSlotSize();
+  const size_t position = masterStack ? index - 1 : index;
+  return position < state_.inheritedSizes.size() ? state_.inheritedSizes[position] : DefaultSlotSize();
+}
+
+std::vector<double> Workspace::TiledSizes() const {
+  std::vector<double> sizes;
+  if (!IsGridLayout(state_.layout) && !IsMasterStackLayout(state_.layout) && state_.layout != TileLayout::Dwindle) {
+    return sizes;
+  }
+  for (const LayoutSlot& slot : state_.slots) {
+    if (IsTiled(slot.window)) sizes.push_back(slot.size);
+  }
+  if (IsMasterStackLayout(state_.layout) && !sizes.empty()) sizes.erase(sizes.begin());
+  return sizes;
+}
+
+void Workspace::SetTiledSizes(const std::vector<double>& sizes) {
+  const size_t first = IsMasterStackLayout(state_.layout) ? 1 : 0;
+  for (size_t i = 0; i < sizes.size(); ++i) TiledSize(first + i) = sizes[i];
+}
+
+double& Workspace::TiledSize(size_t tiledIndex) {
+  auto slot = state_.slots.begin();
+  while (!IsTiled(slot->window) || tiledIndex-- > 0) ++slot;
+  return slot->size;
+}
+
+std::vector<double> Workspace::StackWeights() const {
+  return IsMasterStackLayout(state_.layout) ? TiledSizes() : std::vector<double>{};
+}
+
+std::vector<double> Workspace::GridWeights() const {
+  return IsGridLayout(state_.layout) ? TiledSizes() : std::vector<double>{};
+}
+
+std::vector<double> Workspace::DwindleRatios() const {
+  std::vector<double> ratios;
+  if (state_.layout == TileLayout::Dwindle) ratios = TiledSizes();
+  if (!ratios.empty()) ratios.pop_back();
+  return ratios;
 }
 
 bool Workspace::KeepsBspLeaf(const WindowRecord& record) {
-  // A tiled record outside windows_ is on its way to suspension, and is
-  // settled once its suspension reason is known.
   return record.state == ManageState::Tiled ||
-         (record.state == ManageState::Suspended && record.hasSavedSlot &&
-          record.suspensionReason == SuspensionReason::Maximized);
+         (record.state == ManageState::Suspended && record.suspensionReason == SuspensionReason::Maximized);
 }
 
 void Workspace::InsertBspLeaf(HWND hwnd, bool followFocus, bool allowAlternateDirection) {
-  if (bspTree_.Contains(hwnd)) return;
+  if (state_.bsp.Contains(hwnd)) return;
   // The model's one settings read: After focused is BSP's arrival rule itself,
   // for every admission path (AdmitTiled, Restore), not a caller's choice.
   if (followFocus && g_settings.automaticNewWindowPosition == AutomaticNewWindowPosition::AfterFocused) {
     const HWND anchor = LastFocusedTiledWindow(hwnd);
-    if (anchor && bspTree_.SplitLeaf(anchor, hwnd, allowAlternateDirection)) return;
+    if (anchor && state_.bsp.SplitLeaf(anchor, hwnd, allowAlternateDirection)) return;
   }
-  const HWND largest = bspTree_.LargestLeaf([this](HWND window) { return IsBspLeafTiled(window); });
-  if (largest && bspTree_.SplitLeaf(largest, hwnd, allowAlternateDirection)) return;
+  const HWND largest = state_.bsp.LargestLeaf([this](HWND window) { return IsTiled(window); });
+  if (largest && state_.bsp.SplitLeaf(largest, hwnd, allowAlternateDirection)) return;
   // Nothing tiled to split: beside a maximized window, or alone.
-  const std::vector<HWND> leaves = bspTree_.Leaves();
-  if (leaves.empty()) bspTree_.AddRoot(hwnd);
-  else bspTree_.SplitLeaf(leaves.front(), hwnd, allowAlternateDirection);
+  const std::vector<HWND> leaves = state_.bsp.Leaves();
+  if (leaves.empty()) state_.bsp.AddRoot(hwnd);
+  else state_.bsp.SplitLeaf(leaves.front(), hwnd, allowAlternateDirection);
 }
 
 void Workspace::SyncBspTree() {
-  for (HWND leaf : bspTree_.Leaves()) {
+  if (state_.layout != TileLayout::Bsp) return;
+  for (HWND leaf : state_.bsp.Leaves()) {
     const WindowRecord* record = Find(leaf);
-    if (!record || !KeepsBspLeaf(*record)) bspTree_.Remove(leaf);  // Its sibling takes its space.
+    if (!record || !KeepsBspLeaf(*record)) state_.bsp.Remove(leaf);  // Its sibling takes its space.
   }
-  // Windows that got here without an arrival (a layout switch, a repair) fill
-  // the largest leaves in turn, which lays a fresh tree out evenly.
-  for (HWND hwnd : windows_) InsertBspLeaf(hwnd, false);
-  std::vector<std::pair<size_t, HWND>> maximized;
-  for (const auto& [hwnd, record] : records_) {
-    if (record.state == ManageState::Suspended && KeepsBspLeaf(record) && !bspTree_.Contains(hwnd)) {
-      maximized.emplace_back(record.savedSlot.index, hwnd);
-    }
+  // Windows that got here without an arrival (a layout switch back to a
+  // remembered tree, a rebuilt one) fill the largest leaves in turn, which lays
+  // a fresh tree out evenly. A switch to a fresh tree has given them leaves
+  // already (LayOutFreshBspTreeInOrder).
+  for (HWND hwnd : TiledWindows()) InsertBspLeaf(hwnd, false);
+  for (const LayoutSlot& slot : state_.slots) {
+    if (KeepsBspLeaf(*Find(slot.window))) InsertBspLeaf(slot.window, false);  // The maximized windows.
   }
-  std::sort(maximized.begin(), maximized.end());
-  for (const auto& entry : maximized) InsertBspLeaf(entry.second, false);
   OrderTiledByBspLeaves();
+}
+
+void Workspace::LayOutFreshBspTreeInOrder() {
+  if (!state_.bsp.Empty()) return;
+  const std::vector<HWND> tiled = TiledWindows();
+  for (HWND hwnd : tiled) InsertBspLeaf(hwnd, false);
+  state_.bsp.AssignLeaves(tiled);
 }
 
 void Workspace::OrderTiledByBspLeaves() {
   std::vector<HWND> ordered;
-  ordered.reserve(windows_.size());
-  for (HWND leaf : bspTree_.Leaves()) {
-    if (IsBspLeafTiled(leaf)) ordered.push_back(leaf);
+  for (HWND leaf : state_.bsp.Leaves()) {
+    if (IsTiled(leaf)) ordered.push_back(leaf);
   }
-  // Every tiled window has a leaf by now; if one somehow doesn't, keep the
-  // order rather than drop it. An order that already matches is left alone,
-  // so callers' positions in it stay valid.
-  if (ordered.size() == windows_.size() && ordered != windows_) windows_ = std::move(ordered);
+  SetTiledOrder(ordered);
 }
 
 std::vector<const wchar_t*> Workspace::BspTreeProblems() const {
   std::vector<const wchar_t*> problems;
-  if (layout_ != TileLayout::Bsp) {
-    if (!bspTree_.Empty()) problems.push_back(L"non-BSP layout retains a BSP tree");
+  if (state_.layout != TileLayout::Bsp) {
+    if (!state_.bsp.Empty()) problems.push_back(L"non-BSP layout retains a BSP tree");
     return problems;
   }
-  const std::vector<BspNode>& nodes = bspTree_.Nodes();
-  if (!nodes.empty() && bspTree_.SubtreeEnd(0) != nodes.size()) problems.push_back(L"BSP tree is malformed");
+  const std::vector<BspNode>& nodes = state_.bsp.Nodes();
+  if (!nodes.empty() && state_.bsp.SubtreeEnd(0) != nodes.size()) problems.push_back(L"BSP tree is malformed");
   std::unordered_set<HWND> leaves;
   std::vector<HWND> tiledLeaves;
   for (const BspNode& node : nodes) {
@@ -6289,9 +8115,9 @@ std::vector<const wchar_t*> Workspace::BspTreeProblems() const {
     if (!leaves.insert(node.window).second) problems.push_back(L"BSP tree has two leaves for one window");
     const WindowRecord* record = Find(node.window);
     if (!record || !KeepsBspLeaf(*record)) problems.push_back(L"BSP leaf is neither tiled nor maximized");
-    if (IsBspLeafTiled(node.window)) tiledLeaves.push_back(node.window);
+    if (IsTiled(node.window)) tiledLeaves.push_back(node.window);
   }
-  if (tiledLeaves != windows_) problems.push_back(L"BSP leaves disagree with the tiled order");
+  if (tiledLeaves != TiledWindows()) problems.push_back(L"BSP leaves disagree with the tiled order");
   for (const auto& [hwnd, record] : records_) {
     if (KeepsBspLeaf(record) && !leaves.count(hwnd)) {
       problems.push_back(L"tiled or maximized BSP window has no leaf");
@@ -6301,290 +8127,87 @@ std::vector<const wchar_t*> Workspace::BspTreeProblems() const {
   return problems;
 }
 
-size_t Workspace::ActiveIndexToLogicalIndex(size_t activeIndex) const {
-  std::vector<size_t> suspendedIndices;
-  for (const auto& kv : records_) {
-    const WindowRecord& record = kv.second;
-    if (record.state == ManageState::Suspended && record.hasSavedSlot) {
-      suspendedIndices.push_back(record.savedSlot.index);
-    }
-  }
-  std::sort(suspendedIndices.begin(), suspendedIndices.end());
-
-  size_t logicalIndex = activeIndex;
-  for (size_t suspendedIndex : suspendedIndices) {
-    if (suspendedIndex <= logicalIndex) ++logicalIndex;
-    else break;
-  }
-  return logicalIndex;
-}
-
-size_t Workspace::LogicalIndexToActiveIndex(
-    size_t logicalIndex, HWND restoringHwnd) const {
-  size_t suspendedBefore = 0;
-  for (const auto& kv : records_) {
-    const WindowRecord& record = kv.second;
-    if (kv.first != restoringHwnd &&
-        record.state == ManageState::Suspended &&
-        record.hasSavedSlot &&
-        record.savedSlot.index < logicalIndex) {
-      ++suspendedBefore;
-    }
-  }
-  return logicalIndex >= suspendedBefore ? logicalIndex - suspendedBefore : 0;
-}
-
-void Workspace::CloseLogicalGapAfterRemoval(
-    size_t removedLogicalIndex, HWND exceptHwnd) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::CloseLogicalGapAfterRemoval");
-  for (auto& kv : records_) {
-    WindowRecord& record = kv.second;
-    if (kv.first != exceptHwnd &&
-        record.state == ManageState::Suspended &&
-        record.hasSavedSlot &&
-        record.savedSlot.index > removedLogicalIndex) {
-      --record.savedSlot.index;
-    }
-  }
-}
-
-void Workspace::OpenLogicalGapAt(size_t logicalIndex) {
-  for (auto& kv : records_) {
-    WindowRecord& existing = kv.second;
-    if (existing.state == ManageState::Suspended && existing.hasSavedSlot &&
-        existing.savedSlot.index >= logicalIndex) {
-      ++existing.savedSlot.index;
-    }
-  }
-}
-
 bool Workspace::Suspend(HWND hwnd, SuspensionReason reason) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::Suspend");
-  WindowRecord* existing = FindMutable(hwnd);
-  if (existing && existing->state == ManageState::Suspended) {
-    if (existing->suspensionReason == reason) return false;
-    if (reason == SuspensionReason::Maximized &&
-        (existing->suspensionReason == SuspensionReason::Minimized ||
-         existing->suspensionReason == SuspensionReason::Hidden)) {
-      existing->tilingGeneration = NextTilingGeneration();
-    }
-    existing->suspensionReason = reason;
-    SyncLayoutState();  // BSP: a window minimized from maximized gives up its leaf.
-    DebugValidateMutation(L"Workspace::Suspend(reason update)");
-    return true;
-  }
-
-  auto it = std::find(windows_.begin(), windows_.end(), hwnd);
-  if (it == windows_.end()) return false;
-
   WindowRecord* record = FindMutable(hwnd);
-  if (!record) return false;
-  SuspendedSlot slot{};
-  const size_t activeIndex = static_cast<size_t>(it - windows_.begin());
-  const size_t logicalIndex = ActiveIndexToLogicalIndex(activeIndex);
-  RemoveActiveAt(activeIndex, &slot);
-  slot.index = logicalIndex;
-
+  if (!record || record->state == ManageState::Floating) return false;
+  if (record->state == ManageState::Suspended) {
+    if (record->suspensionReason == reason) return false;
+    if (reason == SuspensionReason::Maximized &&
+        (record->suspensionReason == SuspensionReason::Minimized ||
+         record->suspensionReason == SuspensionReason::Hidden)) {
+      record->tilingGeneration = NextTilingGeneration();
+    }
+  }
   record->state = ManageState::Suspended;
-  bspTree_.ClearPendingDirection(hwnd);
   record->suspensionReason = reason;
-  record->savedSlot = slot;
-  record->hasSavedSlot = true;
-  SyncLayoutState();  // BSP: only a maximized window keeps its leaf.
+  state_.bsp.ClearPendingDirection(hwnd);
+  SyncBspTree();  // Only a maximized window keeps its leaf.
   DebugValidateMutation(L"Workspace::Suspend");
   return true;
 }
 
-size_t Workspace::LogicalWindowCount() const {
-  size_t count = windows_.size();
-  for (const auto& kv : records_) {
-    if (kv.second.state == ManageState::Suspended && kv.second.hasSavedSlot) ++count;
-  }
-  return count;
-}
-
 size_t Workspace::VisibleWindowCount() const {
-  if (layout_ == TileLayout::Floating) return 0;
-  size_t count = windows_.size();
-  for (const auto& member : records_) {
+  if (state_.layout == TileLayout::Floating) return 0;
+  return static_cast<size_t>(std::ranges::count_if(records_, [](const auto& member) {
     const WindowRecord& record = member.second;
-    if (record.state == ManageState::Suspended && record.hasSavedSlot &&
-        record.suspensionReason == SuspensionReason::Maximized) ++count;
-  }
-  return count;
+    return record.state == ManageState::Tiled ||
+           (!record.pinned && record.state == ManageState::Suspended &&
+            record.suspensionReason == SuspensionReason::Maximized);
+  }));
 }
 
 Workspace Workspace::EmptyWithInheritedLayoutSettings() const {
   Workspace empty;
-  empty.layout_ = layout_;
-  empty.masterRatio_ = masterRatio_;
-  if (const std::vector<double>* weights = CurrentLayoutWeights()) {
-    empty.inheritedSlotWeights_ = *weights;
-  }
-  if (empty.inheritedSlotWeights_.size() < inheritedSlotWeights_.size()) {
-    empty.inheritedSlotWeights_.insert(empty.inheritedSlotWeights_.end(),
-        inheritedSlotWeights_.begin() + empty.inheritedSlotWeights_.size(), inheritedSlotWeights_.end());
+  empty.state_.layout = state_.layout;
+  empty.state_.masterRatio = state_.masterRatio;
+  std::vector<double>& sizes = empty.state_.inheritedSizes;
+  sizes = TiledSizes();
+  if (sizes.size() < state_.inheritedSizes.size()) {
+    sizes.insert(sizes.end(), state_.inheritedSizes.begin() + sizes.size(), state_.inheritedSizes.end());
   }
   return empty;
 }
 
-bool Workspace::AdmitInitial(
-    WindowRecord record, SuspensionReason reason) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::AdmitInitial");
-  const HWND hwnd = record.hwnd;
-  if (!hwnd || HasRecord(hwnd) || reason == SuspensionReason::Hidden) return false;
-  if (!record.tilingGeneration) {
-    record.tilingGeneration = NextTilingGeneration();
-  }
-
-  record.state = reason == SuspensionReason::None
-                     ? ManageState::Tiled
-                     : ManageState::Suspended;
-  record.pendingInsertionPlacement = true;
-  if (reason == SuspensionReason::None) {
-    AppendTiledWithDefaultWeight(hwnd, false);
-  } else {
-    record.suspensionReason = reason;
-    record.savedSlot = MakeAppendedSuspendedSlot();
-    record.hasSavedSlot = true;
-  }
-
-  records_.emplace(hwnd, std::move(record));
-  SyncLayoutState();
-  DebugValidateMutation(L"Workspace::AdmitInitial");
-  return true;
-}
-
-bool Workspace::AdmitInitialAfter(
-    WindowRecord record, SuspensionReason reason, HWND anchor) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::AdmitInitialAfter");
-  if (reason == SuspensionReason::None) {
-    return AdmitTiledAfter(std::move(record), anchor);
-  }
-
-  const HWND hwnd = record.hwnd;
-  if (!hwnd || HasRecord(hwnd) || reason == SuspensionReason::Hidden ||
-      !IsTiled(anchor)) {
-    return AdmitInitial(std::move(record), reason);
-  }
-
-  const size_t anchorActiveIndex = TiledIndex(anchor);
-  if (anchorActiveIndex == kNotFound) {
-    return AdmitInitial(std::move(record), reason);
-  }
-
-  const size_t insertionLogicalIndex =
-      ActiveIndexToLogicalIndex(anchorActiveIndex) + 1;
-  OpenLogicalGapAt(insertionLogicalIndex);
-
-  if (!record.tilingGeneration) {
-    record.tilingGeneration = NextTilingGeneration();
-  }
-  record.state = ManageState::Suspended;
-  record.pendingInsertionPlacement = true;
-  record.suspensionReason = reason;
-  record.savedSlot.index = insertionLogicalIndex;
-  if (IsGridLayout(layout_) || IsMasterStackLayout(layout_)) {
-    record.savedSlot.weight = 1.0;
-    record.savedSlot.hasWeight = true;
-  } else if (layout_ == TileLayout::Dwindle) {
-    record.savedSlot.weight = 0.5;
-    record.savedSlot.hasWeight = true;
-  } else if (layout_ == TileLayout::Bsp && reason == SuspensionReason::Maximized) {
-    bspTree_.SplitLeaf(anchor, hwnd);  // Only a maximized window keeps a leaf.
-  }
-  record.hasSavedSlot = true;
-
-  records_.emplace(hwnd, std::move(record));
-  SyncLayoutState();
-  DebugValidateMutation(L"Workspace::AdmitInitialAfter");
-  return true;
-}
 
 bool Workspace::Restore(HWND hwnd) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::Restore");
   WindowRecord* record = FindMutable(hwnd);
-  if (!record || record->state != ManageState::Suspended || !record->hasSavedSlot) {
-    return false;
-  }
+  if (!record || record->pinned || record->state != ManageState::Suspended) return false;
 
-  const SuspendedSlot slot = record->savedSlot;
   const bool returnedToVisibleSet = record->suspensionReason == SuspensionReason::Minimized ||
                                    record->suspensionReason == SuspensionReason::Hidden;
   if (returnedToVisibleSet || !record->tilingGeneration) {
     record->tilingGeneration = NextTilingGeneration();
   }
-  const size_t index = std::min(
-      LogicalIndexToActiveIndex(slot.index, hwnd), windows_.size());
-  windows_.insert(windows_.begin() + index, hwnd);
-
-  if (IsGridLayout(layout_)) {
-    if (gridWeights_.size() + 1 == windows_.size()) {
-      gridWeights_.insert(
-          gridWeights_.begin() + std::min(index, gridWeights_.size()),
-          slot.hasWeight ? slot.weight : 1.0);
-    }
-  } else if (IsMasterStackLayout(layout_)) {
-    if (slot.wasMaster) {
-      if (stackWeights_.size() + 1 == windows_.size() - 1) {
-        stackWeights_.insert(
-            stackWeights_.begin(), slot.hasWeight ? slot.weight : 1.0);
-      }
-    } else if (index > 0 && stackWeights_.size() + 1 == windows_.size() - 1) {
-      const size_t stackIndex = std::min(index - 1, stackWeights_.size());
-      stackWeights_.insert(
-          stackWeights_.begin() + stackIndex,
-          slot.hasWeight ? slot.weight : 1.0);
-    }
-  } else if (layout_ == TileLayout::Dwindle) {
-    // Reinsert the logical slot's outgoing ratio before SyncLayoutState. The vector
-    // deliberately includes the final dormant ratio, so a one-window intermediate
-    // restore cannot discard split state needed by a later restored successor.
-    const size_t ratioIndex = std::min(index, dwindleRatios_.size());
-    dwindleRatios_.insert(
-        dwindleRatios_.begin() + ratioIndex,
-        slot.hasWeight ? Layout::ClampSplitRatio(slot.weight) : 0.5);
-  } else if (layout_ == TileLayout::Bsp) {
-    // A maximized window returns to its leaf; a minimized or hidden one
-    // arrives like a new window.
-    InsertBspLeaf(hwnd, true, true);
-  }
-
   record->state = ManageState::Tiled;
-  // Keep the restored member pending until it settles so it can use admission recovery.
-  record->pendingInsertionPlacement = layout_ != TileLayout::Floating;
+  // Keep the restored member settling so it can use settling recovery.
+  record->settling = state_.layout != TileLayout::Floating;
   record->suspensionReason = SuspensionReason::None;
-  record->savedSlot = {};
-  record->hasSavedSlot = false;
-  SyncLayoutState();
+  // It may have been suspended before this workspace entered the Floating
+  // layout, so it missed that layout's restore of remembered frames.
+  if (state_.layout == TileLayout::Floating && !record->pendingFloatingPlacement) {
+    record->pendingFloatingPlacement =
+        Placement::FloatingPlacementHint{Placement::FloatingPlacementIntent::RestoreWorkspaceFrame};
+  }
+  // A maximized window returns to its leaf. Other restores arrive like a new window.
+  if (state_.layout == TileLayout::Bsp) InsertBspLeaf(hwnd, true, true);
+  SyncBspTree();
   DebugValidateMutation(L"Workspace::Restore");
   return true;
 }
 
 bool Workspace::Float(HWND hwnd) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::Float");
-  WindowRecord* existing = FindMutable(hwnd);
-  if (existing && existing->state == ManageState::Floating) return false;
-
-  auto activeIt = std::find(windows_.begin(), windows_.end(), hwnd);
-  if (activeIt != windows_.end()) {
-    const size_t activeIndex = static_cast<size_t>(activeIt - windows_.begin());
-    const size_t logicalIndex = ActiveIndexToLogicalIndex(activeIndex);
-    RemoveActiveAt(activeIndex);
-    CloseLogicalGapAfterRemoval(logicalIndex);
-  } else if (existing && existing->state == ManageState::Suspended && existing->hasSavedSlot) {
-    CloseLogicalGapAfterRemoval(existing->savedSlot.index, hwnd);
-  }
-
   WindowRecord* record = FindMutable(hwnd);
-  if (!record) return false;
+  if (!record || record->pinned || record->state == ManageState::Floating) return false;
+
   record->state = ManageState::Floating;
-  record->pendingInsertionPlacement = false;
-  record->pendingDefaultFloatingCenter = false;
+  record->settling = false;
+  record->pendingFloatingPlacement.reset();
   record->suspensionReason = SuspensionReason::None;
-  record->savedSlot = {};
-  record->hasSavedSlot = false;
-  SyncLayoutState();
+  EraseSlot(hwnd);
+  SyncBspTree();
   DebugValidateMutation(L"Workspace::Float");
   return true;
 }
@@ -6592,102 +8215,20 @@ bool Workspace::Float(HWND hwnd) {
 bool Workspace::Forget(HWND hwnd) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::Forget");
   if (lastFocusedWindow_ == hwnd) lastFocusedWindow_ = nullptr;
-  auto activeIt = std::find(windows_.begin(), windows_.end(), hwnd);
-  if (activeIt != windows_.end()) {
-    const size_t activeIndex = static_cast<size_t>(activeIt - windows_.begin());
-    const size_t logicalIndex = ActiveIndexToLogicalIndex(activeIndex);
-    RemoveActiveAt(activeIndex);
-    CloseLogicalGapAfterRemoval(logicalIndex);
-    records_.erase(hwnd);
-    SyncLayoutState();  // BSP: the record is gone, so its leaf goes too.
-    DebugValidateMutation(L"Workspace::Forget(active)");
-    return true;
-  }
-
-  auto recordIt = records_.find(hwnd);
-  if (recordIt == records_.end()) return false;
-  if (recordIt->second.state == ManageState::Suspended && recordIt->second.hasSavedSlot) {
-    const size_t logicalIndex = recordIt->second.savedSlot.index;
-    records_.erase(recordIt);
-    CloseLogicalGapAfterRemoval(logicalIndex);
-  } else {
-    records_.erase(recordIt);
-  }
-  SyncLayoutState();
+  if (!records_.erase(hwnd)) return false;
+  EraseSlot(hwnd);
+  SyncBspTree();
   DebugValidateMutation(L"Workspace::Forget");
   return true;
 }
 
-void Workspace::AppendTiledWithDefaultWeight(HWND hwnd, bool followFocus) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::AppendTiledWithDefaultWeight");
-  SyncLayoutState();
-  const size_t oldCount = windows_.size();
-  windows_.push_back(hwnd);
-  if (IsGridLayout(layout_)) {
-    gridWeights_.push_back(NewSlotWeight(oldCount));
-  } else if (IsMasterStackLayout(layout_) &&
-             oldCount > 0) {
-    stackWeights_.push_back(NewSlotWeight(oldCount - 1));
-  } else if (layout_ == TileLayout::Dwindle) {
-    dwindleRatios_.push_back(NewSlotWeight(oldCount));
-  } else if (layout_ == TileLayout::Bsp) {
-    InsertBspLeaf(hwnd, followFocus, true);  // A maximized window keeps the leaf it has.
-    OrderTiledByBspLeaves();  // The record may not be stored yet, so no full sync.
-  }
-}
-
-double Workspace::NewSlotWeight(size_t weightIndex) const {
-  if (weightIndex < inheritedSlotWeights_.size()) return inheritedSlotWeights_[weightIndex];
-  return layout_ == TileLayout::Dwindle ? 0.5 : 1.0;
-}
-
-const std::vector<double>* Workspace::CurrentLayoutWeights() const {
-  if (IsMasterStackLayout(layout_)) return &stackWeights_;
-  if (IsGridLayout(layout_)) return &gridWeights_;
-  if (layout_ == TileLayout::Dwindle) return &dwindleRatios_;
+std::vector<LayoutSlot>* Workspace::RememberedSizesForCurrentLayout() {
+  if (IsMasterStackLayout(state_.layout)) return &state_.rememberedMasterStack;
+  if (IsGridLayout(state_.layout)) return &state_.rememberedGrid;
+  if (state_.layout == TileLayout::Dwindle) return &state_.rememberedDwindle;
   return nullptr;
 }
 
-std::vector<double>* Workspace::CurrentLayoutWeights() {
-  return const_cast<std::vector<double>*>(std::as_const(*this).CurrentLayoutWeights());
-}
-
-size_t Workspace::ExpectedWeightCount() const {
-  if (IsMasterStackLayout(layout_)) return windows_.empty() ? 0 : windows_.size() - 1;
-  if (IsGridLayout(layout_) || layout_ == TileLayout::Dwindle) return windows_.size();
-  return 0;
-}
-
-Workspace::RememberedGeometry* Workspace::RememberedGeometryForCurrentLayout() {
-  if (IsMasterStackLayout(layout_)) return &rememberedMasterStack_;
-  if (IsGridLayout(layout_)) return &rememberedGrid_;
-  if (layout_ == TileLayout::Dwindle) return &rememberedDwindle_;
-  return nullptr;
-}
-
-SuspendedSlot Workspace::MakeAppendedSuspendedSlot() const {
-  SuspendedSlot slot{};
-  slot.index = LogicalWindowCount();
-  if (IsGridLayout(layout_) || layout_ == TileLayout::Dwindle) {
-    slot.weight = NewSlotWeight(slot.index);
-    slot.hasWeight = true;
-  } else if (IsMasterStackLayout(layout_)) {
-    if (slot.index == 0) slot.wasMaster = true;
-    else {
-      slot.weight = NewSlotWeight(slot.index - 1);
-      slot.hasWeight = true;
-    }
-  }
-  return slot;
-}
-
-bool Workspace::ExtractForMigration(HWND hwnd, WindowRecord* outRecord) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::ExtractForMigration");
-  const WindowRecord* record = Find(hwnd);
-  if (!record) return false;
-  if (outRecord) *outRecord = *record;
-  return Forget(hwnd);
-}
 
 void Workspace::AdmitMigrated(WindowRecord record, HWND anchor) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::AdmitMigrated");
@@ -6695,118 +8236,96 @@ void Workspace::AdmitMigrated(WindowRecord record, HWND anchor) {
   if (!hwnd) return;
   // Focus recency belongs to the workspace where it was observed.
   record.lastFocusSequence = 0;
+  if (record.pendingFloatingPlacement &&
+      record.pendingFloatingPlacement->intent == Placement::FloatingPlacementIntent::RetryFrame) {
+    // The resolved target was on the old workspace. A late app answer must
+    // not move a window back after the user or shell has migrated it.
+    record.pendingFloatingPlacement.reset();
+  }
   if (record.state == ManageState::Tiled ||
       record.state == ManageState::Suspended) {
     // A destination workspace admission is newer than its existing members and
     // receives the first opportunity to find a viable destination slot.
     record.tilingGeneration = NextTilingGeneration();
-    record.pendingInsertionPlacement = true;
-  }
-  Forget(hwnd);
-
-  // Every tiled arrival uses the same insertion operation as fresh admission.
-  // A suspended arrival reserves that position by suspending the inserted copy;
-  // this includes hidden members, which used to silently append instead.
-  if (record.state == ManageState::Tiled || record.state == ManageState::Suspended) {
-    const SuspensionReason reason = record.state == ManageState::Suspended
-                                        ? record.suspensionReason : SuspensionReason::None;
-    record.state = ManageState::Tiled;
-    record.suspensionReason = SuspensionReason::None;
-    record.savedSlot = {};
-    record.hasSavedSlot = false;
-    if (anchor && anchor != hwnd) AdmitTiledAfter(std::move(record), anchor);
-    else AdmitTiled(std::move(record));
-    if (reason != SuspensionReason::None) Suspend(hwnd, reason);
+    // AdmitTiled drops a floating placement it waited for, which belonged to
+    // the source's Floating layout: the destination decides its frame afresh.
+    const SuspensionReason suspended =
+        record.state == ManageState::Suspended ? record.suspensionReason : SuspensionReason::None;
+    Forget(hwnd);
+    AdmitTiled(std::move(record), anchor, suspended);
     return;
   }
+  Forget(hwnd);
   records_[hwnd] = std::move(record);
-  SyncLayoutState();
   DebugValidateMutation(L"Workspace::AdmitMigrated");
 }
 
-void Workspace::MergeRememberedFloatingGeometryFrom(const Workspace& source) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::MergeRememberedFloatingGeometryFrom");
-  for (const auto& kv : source.records_) {
-    const WindowRecord& sourceRecord = kv.second;
-    if (!sourceRecord.hasFloatingRect) continue;
-    WindowRecord* targetRecord = FindMutable(kv.first);
-    if (!targetRecord) continue;
-    targetRecord->floatingRect = sourceRecord.floatingRect;
-    targetRecord->floatingDpi = sourceRecord.floatingDpi;
-    targetRecord->hasFloatingRect = true;
+void Workspace::RememberLayoutSizes() {
+  if (std::vector<LayoutSlot>* remembered = RememberedSizesForCurrentLayout()) {
+    *remembered = state_.slots;
+    std::erase_if(*remembered, [this](const LayoutSlot& slot) { return !IsTiled(slot.window); });
   }
-  DebugValidateMutation(L"Workspace::MergeRememberedFloatingGeometryFrom");
-}
-
-void Workspace::MergeRememberedLayoutGeometryFrom(const Workspace& source) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::MergeRememberedLayoutGeometryFrom");
-  rememberedMasterStack_ = source.rememberedMasterStack_;
-  rememberedGrid_ = source.rememberedGrid_;
-  rememberedDwindle_ = source.rememberedDwindle_;
-  rememberedBsp_ = source.rememberedBsp_;
-  if (!IsMasterStackLayout(layout_)) masterRatio_ = source.masterRatio_;
-  DebugValidateMutation(L"Workspace::MergeRememberedLayoutGeometryFrom");
-}
-
-void Workspace::MergeNonTiledRecordsFrom(const Workspace& source) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::MergeNonTiledRecordsFrom");
-  for (const auto& kv : source.records_) {
-    if (kv.second.state != ManageState::Tiled) records_[kv.first] = kv.second;
-  }
-  DebugValidateMutation(L"Workspace::MergeNonTiledRecordsFrom");
-}
-
-void Workspace::RememberCurrentLayoutGeometry() {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::RememberCurrentLayoutGeometry");
-  if (RememberedGeometry* remembered = RememberedGeometryForCurrentLayout()) {
-    *remembered = {windows_, *CurrentLayoutWeights()};
-  }
-  if (layout_ == TileLayout::Bsp) {
-    rememberedBsp_ = {windows_, bspTree_};
-    rememberedBsp_.tree.ClearPendingDirection();
+  if (state_.layout == TileLayout::Bsp) {
+    state_.rememberedBspOrder = TiledWindows();
+    state_.rememberedBsp = state_.bsp;
+    state_.rememberedBsp.ClearPendingDirection();
   }
 }
 
-void Workspace::RestoreRememberedLayoutGeometry() {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::RestoreRememberedLayoutGeometry");
-  if (layout_ == TileLayout::Bsp) {
-    // SyncLayoutState then drops leaves of windows that left meanwhile and adds
-    // ones for windows that arrived.
-    bspTree_ = rememberedBsp_.order == windows_ ? rememberedBsp_.tree : BspTree{};
-    return;
+// True when `remembered` and `current` have windows in common, in the same
+// order in each: only windows that left or arrived tell them apart.
+static bool KeepsSharedOrder(const std::vector<HWND>& remembered, const std::vector<HWND>& current) {
+  std::vector<HWND> shared;
+  for (HWND hwnd : remembered) {
+    if (ContainsWindow(current, hwnd)) shared.push_back(hwnd);
   }
-  const RememberedGeometry* remembered = RememberedGeometryForCurrentLayout();
+  if (shared.empty()) return false;
+  size_t next = 0;
+  for (HWND hwnd : current) {
+    if (!ContainsWindow(remembered, hwnd)) continue;
+    if (next >= shared.size() || shared[next] != hwnd) return false;
+    ++next;
+  }
+  return next == shared.size();
+}
+
+void Workspace::RestoreRememberedSizes() {
+  for (LayoutSlot& slot : state_.slots) slot.size = DefaultSlotSize();
+  const std::vector<LayoutSlot>* remembered = RememberedSizesForCurrentLayout();
   if (!remembered) return;
-  std::vector<double>& weights = *CurrentLayoutWeights();
-  if (remembered->order == windows_ && remembered->weights.size() == ExpectedWeightCount()) {
-    weights = remembered->weights;
-  } else {
-    weights.clear();
+  std::vector<HWND> order;
+  for (const LayoutSlot& slot : *remembered) order.push_back(slot.window);
+  if (!KeepsSharedOrder(order, TiledWindows())) return;
+  for (LayoutSlot& slot : state_.slots) {
+    const auto was = std::ranges::find(*remembered, slot.window, &LayoutSlot::window);
+    if (was != remembered->end()) slot.size = was->size;
   }
-}
-
-void Workspace::ResetSuspendedLayoutHints() {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::ResetSuspendedLayoutHints");
-  for (auto& kv : records_) {
-    WindowRecord& record = kv.second;
-    if (record.state == ManageState::Suspended && record.hasSavedSlot) {
-      record.savedSlot.weight = 1.0;
-      record.savedSlot.hasWeight = false;
-      record.savedSlot.wasMaster = false;
-    }
-  }
+  ClearMasterSlotSize();
 }
 
 void Workspace::SetLayout(TileLayout layout) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::SetLayout");
-  if (layout_ == layout) return;
+  state_.pausedLayout.reset();
+  if (state_.layout == layout) return;
 
-  RememberCurrentLayoutGeometry();
-  layout_ = layout;
-  inheritedSlotWeights_.clear();
-  ResetSuspendedLayoutHints();
-  RestoreRememberedLayoutGeometry();
-  SyncLayoutState();
+  if (state_.layout == TileLayout::Floating) {
+    // Tiling places these windows afresh; per-window floats keep theirs.
+    for (auto& [hwnd, record] : records_) {
+      if (record.state != ManageState::Floating) record.pendingFloatingPlacement.reset();
+    }
+  }
+  RememberLayoutSizes();
+  state_.layout = layout;
+  state_.inheritedSizes.clear();
+  RestoreRememberedSizes();
+  state_.bsp.Clear();
+  if (layout == TileLayout::Bsp) {
+    // SyncBspTree then drops leaves of windows that left meanwhile and adds ones
+    // for windows that arrived.
+    if (KeepsSharedOrder(state_.rememberedBspOrder, TiledWindows())) state_.bsp = state_.rememberedBsp;
+    LayOutFreshBspTreeInOrder();
+    SyncBspTree();
+  }
   DebugValidateMutation(L"Workspace::SetLayout");
 }
 
@@ -6814,29 +8333,35 @@ bool Workspace::CycleLayout(const std::vector<TileLayout>& cycle) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::CycleLayout");
   if (cycle.empty()) return false;
 
-  auto it = std::find(cycle.begin(), cycle.end(), layout_);
+  auto it = std::find(cycle.begin(), cycle.end(), state_.layout);
   TileLayout nextLayout = cycle.front();
   if (it != cycle.end()) {
     ++it;
     if (it != cycle.end()) nextLayout = *it;
   }
-  if (nextLayout == layout_) return false;
+  if (nextLayout == state_.layout) return false;
 
   SetLayout(nextLayout);
   return true;
 }
 
+bool Workspace::Pause() {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::Pause");
+  if (state_.layout == TileLayout::Floating) return false;
+  const TileLayout tiled = state_.layout;
+  SetLayout(TileLayout::Floating);
+  state_.pausedLayout = tiled;
+  return true;
+}
+
 void Workspace::SetMasterRatio(double ratio) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::SetMasterRatio");
-  masterRatio_ = Layout::ClampSplitRatio(ratio);
+  state_.masterRatio = Layout::ClampSplitRatio(ratio);
   DebugValidateMutation(L"Workspace::SetMasterRatio");
 }
 
 bool Workspace::HasSameWindowMembershipAs(const Workspace& other) const {
-  if (windows_.size() != other.windows_.size() ||
-      records_.size() != other.records_.size()) {
-    return false;
-  }
+  if (records_.size() != other.records_.size()) return false;
   for (const auto& [hwnd, record] : records_) {
     auto otherIt = other.records_.find(hwnd);
     if (otherIt == other.records_.end() ||
@@ -6844,8 +8369,7 @@ bool Workspace::HasSameWindowMembershipAs(const Workspace& other) const {
         record.tilingGeneration != otherIt->second.tilingGeneration ||
         record.state != otherIt->second.state ||
         record.alwaysFloating != otherIt->second.alwaysFloating ||
-        record.suspensionReason != otherIt->second.suspensionReason ||
-        record.hasSavedSlot != otherIt->second.hasSavedSlot) {
+        record.suspensionReason != otherIt->second.suspensionReason) {
       return false;
     }
   }
@@ -6853,243 +8377,194 @@ bool Workspace::HasSameWindowMembershipAs(const Workspace& other) const {
 }
 
 bool Workspace::HasSameLayoutStateAs(const Workspace& other) const {
-  if (!HasSameWindowMembershipAs(other)) return false;
-  for (const auto& [hwnd, record] : records_) {
-    const auto& saved = other.records_.at(hwnd).savedSlot;
-    if (record.hasSavedSlot &&
-        (record.savedSlot.index != saved.index ||
-         record.savedSlot.weight != saved.weight ||
-         record.savedSlot.hasWeight != saved.hasWeight ||
-         record.savedSlot.wasMaster != saved.wasMaster)) return false;
-  }
-  return windows_ == other.windows_ &&
-      layout_ == other.layout_ && masterRatio_ == other.masterRatio_ &&
-      inheritedSlotWeights_ == other.inheritedSlotWeights_ &&
-      stackWeights_ == other.stackWeights_ &&
-      gridWeights_ == other.gridWeights_ &&
-      dwindleRatios_ == other.dwindleRatios_ &&
-      rememberedMasterStack_ == other.rememberedMasterStack_ &&
-      rememberedGrid_ == other.rememberedGrid_ &&
-      rememberedDwindle_ == other.rememberedDwindle_ &&
-      bspTree_ == other.bspTree_ && rememberedBsp_ == other.rememberedBsp_;
+  return HasSameWindowMembershipAs(other) && state_ == other.state_;
 }
 
-// Both rollback policies validate membership before copying geometry. Window
-// identity, constraints, placement outcomes and floating frames stay live.
-void Workspace::CopyLayoutGeometryFrom(const Workspace& source) {
-  windows_ = source.windows_;
-  layout_ = source.layout_;
-  masterRatio_ = source.masterRatio_;
-  inheritedSlotWeights_ = source.inheritedSlotWeights_;
-  stackWeights_ = source.stackWeights_;
-  gridWeights_ = source.gridWeights_;
-  dwindleRatios_ = source.dwindleRatios_;
-  rememberedMasterStack_ = source.rememberedMasterStack_;
-  rememberedGrid_ = source.rememberedGrid_;
-  rememberedDwindle_ = source.rememberedDwindle_;
-  dwindlePushes_ = source.dwindlePushes_;
-  bspTree_ = source.bspTree_;
-  rememberedBsp_ = source.rememberedBsp_;
-}
-
+// Both rollback policies validate membership before copying the layout state.
+// Window identity, constraints, placement outcomes and floating frames stay live.
 bool Workspace::RestoreLayoutStateFrom(const Workspace& source) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::RestoreLayoutStateFrom");
   if (!HasSameWindowMembershipAs(source)) return false;
-
-  CopyLayoutGeometryFrom(source);
-  for (auto& [hwnd, record] : records_) {
-    const WindowRecord& sourceRecord = source.records_.find(hwnd)->second;
-    if (record.state == ManageState::Suspended) {
-      record.savedSlot = sourceRecord.savedSlot;
-    }
-  }
+  state_ = source.state_;
   DebugValidateMutation(L"Workspace::RestoreLayoutStateFrom");
   return true;
 }
 
-// Restore only the active layout/order geometry from a compatible snapshot.
 // Unlike RestoreLayoutStateFrom, this intentionally tolerates extra/missing
-// inactive records. It is used when a pending admission has already left active
-// participation: the established tiled membership must match, while the pending
+// inactive records. It is used when a settling window has already left active
+// participation: the established tiled membership must match, while the settling
 // HWND itself may now be Suspended instead of Tiled.
 bool Workspace::RestoreCompatibleActiveLayoutStateFrom(
     const Workspace& source) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::RestoreCompatibleActiveLayoutStateFrom");
-  if (layout_ != source.layout_ || windows_.size() != source.windows_.size()) {
-    return false;
-  }
-
-  for (HWND hwnd : windows_) {
-    const WindowRecord* currentRecord = Find(hwnd);
+  const std::vector<HWND> tiled = TiledWindows();
+  if (state_.layout != source.state_.layout || tiled.size() != source.ActiveCount()) return false;
+  for (HWND hwnd : tiled) {
     const WindowRecord* sourceRecord = source.Find(hwnd);
-    if (!currentRecord || !sourceRecord ||
-        currentRecord->state != ManageState::Tiled ||
-        sourceRecord->state != ManageState::Tiled ||
-        currentRecord->pid != sourceRecord->pid ||
-        currentRecord->tilingGeneration != sourceRecord->tilingGeneration) {
+    if (!sourceRecord || sourceRecord->state != ManageState::Tiled || sourceRecord->pid != Find(hwnd)->pid ||
+        sourceRecord->tilingGeneration != Find(hwnd)->tilingGeneration) {
       return false;
     }
   }
-  for (HWND hwnd : source.windows_) {
-    if (!IsTiled(hwnd)) return false;
-  }
 
-  CopyLayoutGeometryFrom(source);
-
-  // Undo logical-index shifts caused by the provisional admission for suspended
-  // members that existed in both snapshots. Current-only inactive records are
-  // deliberately preserved.
-  for (auto& [hwnd, record] : records_) {
-    if (record.state != ManageState::Suspended) continue;
-    const WindowRecord* sourceRecord = source.Find(hwnd);
-    if (!sourceRecord || sourceRecord->state != ManageState::Suspended ||
-        !sourceRecord->hasSavedSlot) {
-      continue;
+  // Suspended windows return to their places in `source`. One it had no slot
+  // for keeps the place it has here.
+  LayoutState restored = source.state_;
+  std::erase_if(restored.slots, [this](const LayoutSlot& slot) { return LogicalIndex(slot.window) == kNotFound; });
+  for (size_t i = 0; i < state_.slots.size(); ++i) {
+    if (source.LogicalIndex(state_.slots[i].window) == kNotFound) {
+      restored.slots.insert(restored.slots.begin() + std::min(i, restored.slots.size()), state_.slots[i]);
     }
-    record.savedSlot = sourceRecord->savedSlot;
-    record.hasSavedSlot = true;
   }
-
-  SyncLayoutState();
+  state_ = std::move(restored);
+  ClearMasterSlotSize();
+  SyncBspTree();
   DebugValidateMutation(L"Workspace::RestoreCompatibleActiveLayoutStateFrom");
   return true;
 }
 
 bool Workspace::MakeMaster(HWND hwnd, HWND* oldMaster) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::MakeMaster");
-  if (layout_ == TileLayout::Floating || windows_.size() < 2) return false;
-  auto it = std::find(windows_.begin(), windows_.end(), hwnd);
-  if (it == windows_.end() || it == windows_.begin()) return false;
-  if (oldMaster) *oldMaster = windows_.front();
-  bspTree_.SwapWindows(windows_.front(), hwnd);  // BSP: the leaves trade windows too.
-  std::iter_swap(windows_.begin(), it);
-  DebugValidateMutation(L"Workspace::MakeMaster");
+  if (state_.layout == TileLayout::Floating || !IsTiled(hwnd)) return false;
+  const HWND master = TiledWindows().front();
+  if (!SwapTiled(master, hwnd)) return false;
+  if (oldMaster) *oldMaster = master;
   return true;
 }
 
 bool Workspace::SwapTiled(HWND first, HWND second) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::SwapTiled");
-  auto firstIt = std::find(windows_.begin(), windows_.end(), first);
-  auto secondIt = std::find(windows_.begin(), windows_.end(), second);
-  if (firstIt == windows_.end() || secondIt == windows_.end() || firstIt == secondIt) {
-    return false;
-  }
-  bspTree_.SwapWindows(first, second);  // BSP: the leaves trade windows too.
-  std::iter_swap(firstIt, secondIt);
+  if (first == second || !IsTiled(first) || !IsTiled(second)) return false;
+  std::swap(state_.slots[LogicalIndex(first)].window, state_.slots[LogicalIndex(second)].window);
+  state_.bsp.SwapWindows(first, second);  // BSP: the leaves trade windows too.
   DebugValidateMutation(L"Workspace::SwapTiled");
   return true;
 }
 
 size_t Workspace::BspSiblingDivider(HWND first, HWND second) const {
-  if (layout_ != TileLayout::Bsp || first == second) return BspTree::kNotFound;
-  const size_t firstLeaf = bspTree_.FindLeaf(first);
-  const size_t secondLeaf = bspTree_.FindLeaf(second);
+  if (state_.layout != TileLayout::Bsp || first == second) return BspTree::kNotFound;
+  const size_t firstLeaf = state_.bsp.FindLeaf(first);
+  const size_t secondLeaf = state_.bsp.FindLeaf(second);
   if (firstLeaf == BspTree::kNotFound || secondLeaf == BspTree::kNotFound) return BspTree::kNotFound;
-  const size_t divider = bspTree_.Parent(firstLeaf);
-  return divider == bspTree_.Parent(secondLeaf) ? divider : BspTree::kNotFound;
+  const size_t divider = state_.bsp.Parent(firstLeaf);
+  return divider == state_.bsp.Parent(secondLeaf) ? divider : BspTree::kNotFound;
 }
 
 bool Workspace::SwapBspSiblingTiles(HWND first, HWND second) {
   const size_t divider = BspSiblingDivider(first, second);
   if (divider == BspTree::kNotFound || !SwapTiled(first, second)) return false;
 
-  double& ratio = bspTree_.SplitRatio(divider);
+  double& ratio = state_.bsp.SplitRatio(divider);
   ratio = Layout::ClampSplitRatio(1.0 - ratio);
+  return true;
+}
+
+bool Workspace::SwapBspSplitSides(size_t split) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::SwapBspSplitSides");
+  if (state_.layout != TileLayout::Bsp || !state_.bsp.SwapSides(split)) return false;
+  double& ratio = state_.bsp.SplitRatio(split);
+  ratio = Layout::ClampSplitRatio(1.0 - ratio);
+  OrderTiledByBspLeaves();
+  DebugValidateMutation(L"Workspace::SwapBspSplitSides");
   return true;
 }
 
 void Workspace::SetBspSplitDirection(size_t node, std::optional<Layout::Axis> direction) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::SetBspSplitDirection");
-  bspTree_.SetSplitDirection(node, direction);
+  state_.bsp.SetSplitDirection(node, direction);
 }
 
 bool Workspace::MoveBspLeaf(HWND source, HWND target, bool allowAlternateDirection) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::MoveBspLeaf");
-  if (layout_ != TileLayout::Bsp || source == target || !IsTiled(source) || !IsTiled(target)) return false;
-  const size_t sourceLeaf = bspTree_.FindLeaf(source);
-  const size_t targetLeaf = bspTree_.FindLeaf(target);
+  if (state_.layout != TileLayout::Bsp || source == target || !IsTiled(source) || !IsTiled(target)) return false;
+  const size_t sourceLeaf = state_.bsp.FindLeaf(source);
+  const size_t targetLeaf = state_.bsp.FindLeaf(target);
   if (sourceLeaf == BspTree::kNotFound || targetLeaf == BspTree::kNotFound ||
-      bspTree_.Parent(sourceLeaf) == bspTree_.Parent(targetLeaf)) {
+      state_.bsp.Parent(sourceLeaf) == state_.bsp.Parent(targetLeaf)) {
     return false;
   }
 
-  BspTree moved = bspTree_;
+  BspTree moved = state_.bsp;
   if (!moved.Remove(source) || !moved.SplitLeaf(target, source, allowAlternateDirection)) return false;
-  bspTree_ = std::move(moved);
+  state_.bsp = std::move(moved);
   OrderTiledByBspLeaves();
   DebugValidateMutation(L"Workspace::MoveBspLeaf");
   return true;
 }
 
-bool Workspace::MovePendingAdmissionToIndex(HWND hwnd, size_t targetIndex) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::MovePendingAdmissionToIndex");
-  if (layout_ == TileLayout::Bsp) return false;
-  auto current = std::find(windows_.begin(), windows_.end(), hwnd);
-  if (current == windows_.end()) return false;
+bool Workspace::RebuildBspTree() {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::RebuildBspTree");
+  if (state_.layout != TileLayout::Bsp) return false;
+  state_.bsp.Clear();
+  SyncBspTree();
+  DebugValidateMutation(L"Workspace::RebuildBspTree");
+  return true;
+}
 
-  WindowRecord* record = FindMutable(hwnd);
-  const size_t currentIndex =
-      static_cast<size_t>(std::distance(windows_.begin(), current));
-  if (!record || !record->pendingInsertionPlacement ||
-      targetIndex >= windows_.size() || targetIndex == currentIndex) {
+bool Workspace::MoveSettlingWindowToIndex(HWND hwnd, size_t targetIndex) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::MoveSettlingWindowToIndex");
+  const WindowRecord* record = Find(hwnd);
+  if (state_.layout == TileLayout::Bsp || !IsTiled(hwnd) || !record->settling ||
+      targetIndex >= ActiveCount() || targetIndex == TiledIndex(hwnd)) {
     return false;
   }
 
-  SyncLayoutState();
-  const size_t oldCount = windows_.size();
-  const size_t oldLogicalIndex = ActiveIndexToLogicalIndex(currentIndex);
-  windows_.erase(current);
-
-  if (IsGridLayout(layout_) &&
-      gridWeights_.size() == oldCount) {
-    gridWeights_.erase(gridWeights_.begin() + currentIndex);
-  } else if (IsMasterStackLayout(layout_) &&
-             oldCount > 1 && stackWeights_.size() == oldCount - 1) {
-    const size_t stackIndex = currentIndex == 0 ? 0 : currentIndex - 1;
-    stackWeights_.erase(stackWeights_.begin() + stackIndex);
-  }
-  CloseLogicalGapAfterRemoval(oldLogicalIndex, hwnd);
-
-  const size_t insertionLogicalIndex = ActiveIndexToLogicalIndex(targetIndex);
-  OpenLogicalGapAt(insertionLogicalIndex);
-
-  windows_.insert(windows_.begin() + targetIndex, hwnd);
-  if (IsGridLayout(layout_)) {
-    gridWeights_.insert(gridWeights_.begin() + targetIndex, 1.0);
-  } else if (IsMasterStackLayout(layout_) &&
-             oldCount > 1) {
-    const size_t stackIndex = targetIndex == 0 ? 0 : targetIndex - 1;
-    stackWeights_.insert(stackWeights_.begin() + stackIndex, 1.0);
-  }
-
-  SyncLayoutState();
-  DebugValidateMutation(L"Workspace::MovePendingAdmissionToIndex");
+  const std::vector<double> sizes = TiledSizes();
+  EraseSlot(hwnd);
+  const std::vector<HWND> others = TiledWindows();
+  InsertSlot(targetIndex < others.size() ? LogicalIndex(others[targetIndex]) : state_.slots.size(), hwnd);
+  if (state_.layout == TileLayout::Dwindle) SetTiledSizes(sizes);
+  DebugValidateMutation(L"Workspace::MoveSettlingWindowToIndex");
   return true;
 }
 
-bool Workspace::ClearInsertionPlacement(HWND hwnd) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::ClearInsertionPlacement");
+bool Workspace::MarkSettled(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::MarkSettled");
   WindowRecord* record = FindMutable(hwnd);
-  if (!record || !record->pendingInsertionPlacement) return false;
-  record->pendingInsertionPlacement = false;
-  bspTree_.ClearPendingDirection(hwnd);
-  DebugValidateMutation(L"Workspace::ClearInsertionPlacement");
+  if (!record || !record->settling) return false;
+  record->settling = false;
+  state_.bsp.ClearPendingDirection(hwnd);
+  DebugValidateMutation(L"Workspace::MarkSettled");
   return true;
 }
 
-bool Workspace::ClearDefaultFloatingCenter(HWND hwnd) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::ClearDefaultFloatingCenter");
+bool Workspace::AwaitFloatingPlacement(HWND hwnd, const Placement::FloatingPlacementHint& hint) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::AwaitFloatingPlacement");
   WindowRecord* record = FindMutable(hwnd);
-  if (!record || !record->pendingDefaultFloatingCenter) return false;
-  record->pendingDefaultFloatingCenter = false;
-  DebugValidateMutation(L"Workspace::ClearDefaultFloatingCenter");
+  const bool suspendedPin = record && record->pinned && record->state == ManageState::Suspended;
+  if (!record || (record->state != ManageState::Floating && state_.layout != TileLayout::Floating && !suspendedPin)) return false;
+  record->pendingFloatingPlacement = hint;
+  DebugValidateMutation(L"Workspace::AwaitFloatingPlacement");
   return true;
+}
+
+bool Workspace::ClearPendingFloatingPlacement(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::ClearPendingFloatingPlacement");
+  WindowRecord* record = FindMutable(hwnd);
+  if (!record || !record->pendingFloatingPlacement) return false;
+  record->pendingFloatingPlacement.reset();
+  DebugValidateMutation(L"Workspace::ClearPendingFloatingPlacement");
+  return true;
+}
+
+std::vector<HWND> Workspace::WindowsAwaitingFloatingPlacement() const {
+  std::vector<HWND> waiting;
+  for (const auto& [hwnd, record] : records_) {
+    if (!record.pendingFloatingPlacement) continue;
+    if (record.pinned ? record.state == ManageState::Suspended
+                      : record.state == ManageState::Floating ||
+                            (record.state == ManageState::Tiled && state_.layout == TileLayout::Floating)) {
+      waiting.push_back(hwnd);
+    }
+  }
+  return waiting;
 }
 
 bool Workspace::EnforceAlwaysFloating(HWND hwnd) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::EnforceAlwaysFloating");
   WindowRecord* record = FindMutable(hwnd);
-  if (!record) return false;
+  // A pin keeps its rule until it is unpinned.
+  if (!record || record->pinned) return false;
 
   bool changed = !record->alwaysFloating;
   record->alwaysFloating = true;
@@ -7100,163 +8575,30 @@ bool Workspace::EnforceAlwaysFloating(HWND hwnd) {
   return changed;
 }
 
-void Workspace::RepairForArrangement(
-    const std::vector<HWND>& invalidWindows,
-    const std::vector<WindowRecord>& missingActiveRecords) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::RepairForArrangement");
-  for (HWND hwnd : invalidWindows) Forget(hwnd);
-
-  for (WindowRecord record : missingActiveRecords) {
-    if (!record.hwnd || !ContainsWindow(windows_, record.hwnd)) continue;
-    if (!record.tilingGeneration) {
-      record.tilingGeneration = NextTilingGeneration();
-    }
-    record.state = ManageState::Tiled;
-    record.suspensionReason = SuspensionReason::None;
-    record.savedSlot = {};
-    record.hasSavedSlot = false;
-    UpsertRecord(std::move(record));
-  }
-  SyncLayoutState();
-  DebugValidateMutation(L"Workspace::RepairForArrangement");
-}
-
-// Import preferences from captured geometry; never queries live windows.
-Workspace Workspace::AdoptGeometry(
-    TileLayout layout, const RECT& workArea, LONG gap,
-    double fallbackMasterRatio,
-    const std::vector<WorkspaceGeometryItem>& items, HWND preferredFirstWin) {
-  RuntimeLifecycle::AssertWmThread(L"Workspace::AdoptGeometry");
-  Workspace workspace;
-  workspace.layout_ = layout;
-  for (const auto& item : items) {
-    WindowRecord record = item.record;
-    if (!record.tilingGeneration) {
-      record.tilingGeneration = NextTilingGeneration();
-    }
-    workspace.windows_.push_back(record.hwnd);
-    workspace.records_.emplace(record.hwnd, std::move(record));
-  }
-  if (items.empty()) return workspace;
-
-  if (IsMasterStackLayout(layout)) {
-    const bool horizontal = layout == TileLayout::MasterStackH;
-    struct WindowInfo {
-      HWND hwnd;
-      RECT rect;
-    };
-    std::vector<WindowInfo> infos;
-    infos.reserve(items.size());
-    for (const auto& item : items) infos.push_back({item.record.hwnd, item.frame});
-
-    struct Candidate {
-      long long score;
-      long long axisPos;
-      size_t index;
-    };
-    std::vector<Candidate> candidates;
-    candidates.reserve(infos.size());
-
-    for (size_t i = 0; i < infos.size(); ++i) {
-      const RECT& r = infos[i].rect;
-      long long d[4] = {
-          std::llabs(static_cast<long long>(r.left) - workArea.left),
-          std::llabs(static_cast<long long>(r.top) - workArea.top),
-          std::llabs(static_cast<long long>(r.right) - workArea.right),
-          std::llabs(static_cast<long long>(r.bottom) - workArea.bottom),
-      };
-      std::sort(d, d + 4);
-      Candidate candidate{
-          d[0] + d[1] + d[2],
-          horizontal
-              ? std::llabs(static_cast<long long>(r.top) - workArea.top)
-              : std::llabs(static_cast<long long>(r.left) - workArea.left),
-          i};
-      candidates.push_back(candidate);
-    }
-
-    std::stable_sort(
-        candidates.begin(), candidates.end(),
-        [preferredFirstWin, &infos](const Candidate& a, const Candidate& b) {
-          const bool aPreferred = preferredFirstWin && infos[a.index].hwnd == preferredFirstWin;
-          const bool bPreferred = preferredFirstWin && infos[b.index].hwnd == preferredFirstWin;
-          if (aPreferred != bPreferred) return aPreferred;
-          if (a.score != b.score) return a.score < b.score;
-          return a.axisPos < b.axisPos;
-        });
-
-    const size_t masterIndex = candidates.front().index;
-    const WindowInfo master = infos[masterIndex];
-    std::vector<WindowInfo> stack;
-    stack.reserve(infos.size() - 1);
-    for (size_t i = 0; i < infos.size(); ++i) {
-      if (i != masterIndex) stack.push_back(infos[i]);
-    }
-    std::stable_sort(
-        stack.begin(), stack.end(), [horizontal](const WindowInfo& a, const WindowInfo& b) {
-          return horizontal ? a.rect.left < b.rect.left : a.rect.top < b.rect.top;
-        });
-
-    workspace.windows_.clear();
-    workspace.windows_.push_back(master.hwnd);
-    for (const auto& item : stack) workspace.windows_.push_back(item.hwnd);
-
-    const LONG totalSize = horizontal ? workArea.bottom - workArea.top
-                                      : workArea.right - workArea.left;
-    if (totalSize > gap + 1) {
-      LONG masterSize = horizontal ? master.rect.bottom - master.rect.top
-                                   : master.rect.right - master.rect.left;
-      if (masterSize < 1) masterSize = 1;
-      workspace.masterRatio_ = Layout::ClampSplitRatio(static_cast<double>(masterSize) / static_cast<double>(totalSize - gap));
-    } else {
-      workspace.masterRatio_ = Layout::ClampSplitRatio(fallbackMasterRatio);
-    }
-
-    workspace.stackWeights_.clear();
-    for (const auto& item : stack) {
-      LONG size = horizontal ? item.rect.right - item.rect.left
-                             : item.rect.bottom - item.rect.top;
-      if (size < 1) size = 1;
-      workspace.stackWeights_.push_back(static_cast<double>(size));
-    }
-  } else if (IsGridLayout(layout)) {
-    const bool horizontal = layout == TileLayout::Rows;
-    struct WindowInfo {
-      HWND hwnd;
-      RECT rect;
-    };
-    std::vector<WindowInfo> infos;
-    infos.reserve(items.size());
-    for (const auto& item : items) infos.push_back({item.record.hwnd, item.frame});
-
-    std::stable_sort(
-        infos.begin(), infos.end(), [horizontal](const WindowInfo& a, const WindowInfo& b) {
-          return horizontal ? a.rect.top < b.rect.top : a.rect.left < b.rect.left;
-        });
-
-    workspace.windows_.clear();
-    workspace.gridWeights_.clear();
-    for (const auto& item : infos) {
-      workspace.windows_.push_back(item.hwnd);
-      LONG size = horizontal ? item.rect.bottom - item.rect.top
-                             : item.rect.right - item.rect.left;
-      if (size < 1) size = 1;
-      workspace.gridWeights_.push_back(static_cast<double>(size));
-    }
-  }
-
-  workspace.SyncLayoutState();
-  workspace.DebugValidateMutation(L"Workspace::AdoptGeometry");
-  return workspace;
+bool Workspace::ClearAlwaysFloating(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::ClearAlwaysFloating");
+  WindowRecord* record = FindMutable(hwnd);
+  if (!record || !record->alwaysFloating) return false;
+  record->alwaysFloating = false;
+  DebugValidateMutation(L"Workspace::ClearAlwaysFloating");
+  return true;
 }
 
 } // namespace Model
-// WHAM@5 end 15
-// WHAM@5 begin 16: src/multiwm/platform/native_windows.h
+// WHAM@5 end 18
+// WHAM@5 begin 19: src/multiwm/platform/native_windows.h
 // Native window observations, eligibility and checked placement.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
 namespace Platform::Windows {
+
+// Commands can read Windows at execution time. The WM thread uses the same
+// observation when it updates all the consumers of a foreground change.
+static HWND (*g_foregroundWindow)() = [] { return GetForegroundWindow(); };
+
+static HWND ReadForegroundWindow() {
+  return g_foregroundWindow();
+}
 
 bool GetWindowFrameRect(HWND hwnd, RECT* outRect) {
   if (!hwnd || !outRect) return false;
@@ -7346,7 +8688,8 @@ static WindowConstraints ProbeWindowConstraints(HWND hwnd) {
     ++Diagnostics::g_runtime.counters.constraintProbeFailures;
     return constraints;
   }
-  if (IsHungAppWindow(hwnd)) {
+  // A window of this thread gets the query as a direct call, which can't hang.
+  if (GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId() && IsHungAppWindow(hwnd)) {
     constraints.lastProbeError = ERROR_TIMEOUT;
     ++Diagnostics::g_runtime.counters.constraintProbeTimeouts;
     return constraints;
@@ -7466,6 +8809,17 @@ static HWND HungWindowOfGhost(HWND ghost) {
   return hung && hung != ghost && IsWindow(hung) ? hung : nullptr;
 }
 
+// Whether Windows snapped `hwnd` (user32 IsWindowArranged): a size the user
+// chose, not the app. False where user32 doesn't export it.
+static bool IsWindowSnapped(HWND hwnd) {
+  using ArrangedLookup = BOOL(WINAPI*)(HWND);
+  static const ArrangedLookup isArranged = [] {
+    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    return user32 ? reinterpret_cast<ArrangedLookup>(GetProcAddress(user32, "IsWindowArranged")) : nullptr;
+  }();
+  return isArranged && hwnd && isArranged(hwnd);
+}
+
 static bool GetDisplayedWindowFrameRect(HWND hwnd, RECT* frame) {
   const HWND ghost = GhostWindowOf(hwnd);
   return GetWindowFrameRect(ghost ? ghost : hwnd, frame);
@@ -7492,6 +8846,15 @@ static SIZE GetRestoredGhostSize(HWND hwnd) {
 // ERROR_ACCESS_DENIED, even elevated, while messages still get through
 // (measured on 26100). Only the ghost moves itself, when the user drags it.
 
+// A window that is only cloaked for its animation counts as shown
+// (AnimationProtocol::kCloakProperty). Only a cloak the app set itself is
+// discounted, so a window on another desktop still reads as cloaked.
+static DWORD EffectiveCloak(HWND hwnd, DWORD cloaked) {
+  if (cloaked != DWM_CLOAKED_APP) return cloaked;
+  const auto mark = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(hwnd, AnimationProtocol::kCloakProperty)));
+  return mark && GetTickCount() - mark < AnimationProtocol::kCloakMaxAgeMs ? 0 : cloaked;
+}
+
 static SuspensionReason GetPhysicalSuspensionReason(HWND hwnd) {
   if (!hwnd || !IsWindow(hwnd)) return SuspensionReason::None;
   if (IsIconic(hwnd)) return SuspensionReason::Minimized;
@@ -7509,7 +8872,7 @@ static SuspensionReason GetPhysicalSuspensionReason(HWND hwnd) {
   // that can simply be retried, so there a failure means "incomplete".
   DWORD cloaked = 0;
   DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-  if (cloaked & DWM_CLOAKED_APP) return SuspensionReason::Hidden;
+  if (EffectiveCloak(hwnd, cloaked) & DWM_CLOAKED_APP) return SuspensionReason::Hidden;
   if (IsZoomed(hwnd)) return SuspensionReason::Maximized;
 
   // Fullscreen and native maximize have identical suspend/save-slot/restore
@@ -7526,54 +8889,11 @@ static bool IsSuspendedOrCloaked(HWND hwnd) {
   if (IsIconic(hwnd) || !IsWindowVisible(hwnd)) return true;
   DWORD cloaked = 0;
   DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-  if (cloaked) return true;
+  if (EffectiveCloak(hwnd, cloaked)) return true;
   if (const HWND ghost = GhostWindowOf(hwnd)) return GhostSuspensionReason(ghost) != SuspensionReason::None;
   return IsZoomed(hwnd) || CoversItsMonitor(hwnd);
 }
 
-// Workspace initialization needs a broader physical snapshot than normal layout
-// participation. A visible top-level window can already belong to this workspace
-// while minimized, maximized, or fullscreen, even though active collection
-// correctly excludes it from placement.
-static std::vector<HWND> CollectWorkspaceWindowsForInitialization(
-    HMONITOR monitor, const GUID& desktopId) {
-  std::vector<HWND> windows;
-  if (!monitor) return windows;
-
-  struct EnumContext {
-    HMONITOR targetMonitor;
-    GUID desktopId;
-    std::vector<HWND>* windowList;
-  } context = {monitor, desktopId, &windows};
-
-  ++Diagnostics::g_runtime.counters.enumWindowsPasses;
-  EnumWindows(
-      [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
-        ++Diagnostics::g_runtime.counters.enumWindowsVisited;
-        auto* ctx = reinterpret_cast<EnumContext*>(lParam);
-        if (!IsWindowVisible(hwnd)) return TRUE;
-        if (!WindowCanBeManaged(hwnd)) return TRUE;
-        if (!IsWindowTrackedInAnyState(hwnd) && !IsWindowEnabled(hwnd)) return TRUE;
-
-        // Monitor first: a local read, unlike the shell desktop query.
-        if (GetWindowPhysicalMonitor(hwnd) != ctx->targetMonitor) {
-          return TRUE;
-        }
-
-        GUID windowDesktop{};
-        if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &windowDesktop) ||
-            !IsEqualGUID(windowDesktop, ctx->desktopId)) {
-          return TRUE;
-        }
-
-        ctx->windowList->push_back(hwnd);
-        ++Diagnostics::g_runtime.counters.tileCandidatesCollected;
-        return TRUE;
-      },
-      reinterpret_cast<LPARAM>(&context));
-
-  return windows;
-}
 
 static WindowRecord MakeWindowRecord(HWND hwnd, ManageState state = ManageState::Tiled) {
   WindowRecord record;
@@ -7587,10 +8907,15 @@ static WindowRecord MakeWindowRecord(HWND hwnd, ManageState state = ManageState:
     record.canMove = (GetAncestor(hwnd, GA_ROOT) == hwnd) && !(style & WS_CHILD);
     record.canResize = (style & WS_SIZEBOX) != 0;
     record.topmost = (exStyle & WS_EX_TOPMOST) != 0;
-    // No floating frame yet. The frame a window has when it is first recorded
-    // is often a placeholder (shown at the system minimum, sized afterwards) or,
-    // with the companion, already its tile. Its first float uses an
-    // override-size rule or the configured default (RepairFloatingGeometry).
+    if (const auto app = AppFrame::Read(hwnd)) {
+      record.appFrame = app->sample;
+      record.companionAppFrameRevision = app->revision;
+    } else if (!AppFrame::HasCompanionPlacement(hwnd) && !IsSuspendedOrCloaked(hwnd)) {
+      AppFrame::Sample sample{{}, GetDpiForWindow(hwnd)};
+      if (GetWindowFrameRect(hwnd, &sample.frame) && AppFrame::IsUsefulLaunchFrame(sample)) {
+        record.appFrame = sample;
+      }
+    }
   }
 
   return record;
@@ -7621,69 +8946,58 @@ HWND ResolveToTiledWindow(HWND hwnd, const std::vector<HWND>& candidates) {
   return nullptr;
 }
 
-// Deferred reconciliation often needs snapshots for several monitors at once.
-// Enumerate top-level HWNDs once and bucket each eligible window by monitor instead
-// of repeating EnumWindows (and its DWM/VD checks) once per monitor.
-static std::vector<std::vector<HWND>> CollectTileWindowsForMonitors(
-    const std::vector<HMONITOR>& monitors, const GUID& desktopId) {
-  std::vector<std::vector<HWND>> snapshots(monitors.size());
-  if (monitors.empty()) return snapshots;
-
-  struct EnumContext {
-    const std::vector<HMONITOR>* monitors;
-    GUID desktopId;
-    std::vector<std::vector<HWND>>* snapshots;
-  } context = {&monitors, desktopId, &snapshots};
-
-  ++Diagnostics::g_runtime.counters.enumWindowsPasses;
-  EnumWindows(
-      [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
-        ++Diagnostics::g_runtime.counters.enumWindowsVisited;
-        auto* ctx = reinterpret_cast<EnumContext*>(lParam);
-        const HMONITOR monitor =
-            GetCurrentManagedWindowMonitor(hwnd, &ctx->desktopId);
-        if (!monitor) return TRUE;
-
-        auto it = std::find(ctx->monitors->begin(), ctx->monitors->end(), monitor);
-        if (it == ctx->monitors->end()) return TRUE;
-
-        const size_t index = static_cast<size_t>(it - ctx->monitors->begin());
-        (*ctx->snapshots)[index].push_back(hwnd);
-        ++Diagnostics::g_runtime.counters.tileCandidatesCollected;
-        return TRUE;
-      },
-      reinterpret_cast<LPARAM>(&context));
-
-  return snapshots;
-}
-
-// CollectTileWindowsForMonitors for one monitor.
-static std::vector<HWND> CollectTileWindows(HMONITOR monitor, const GUID& desktopId) {
-  if (!monitor) return {};
-  return std::move(CollectTileWindowsForMonitors({monitor}, desktopId).front());
-}
-
-// Captures Win32 geometry/capability observations before the pure Workspace
-// importer interprets them as ordering and layout weights.
-static std::vector<WorkspaceGeometryItem> CaptureWorkspaceGeometry(
-    const std::vector<HWND>& windows, HMONITOR monitor, const RECT& workArea) {
-  std::vector<WorkspaceGeometryItem> items;
-  items.reserve(windows.size());
-  for (HWND hwnd : windows) {
-    RECT rect{};
-    if (!GetWindowFrameRect(hwnd, &rect) ||
-        MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) != monitor) {
-      rect = workArea;
-    }
-    items.push_back({MakeWindowRecord(hwnd, ManageState::Tiled), rect});
-  }
-  return items;
-}
 
 bool IsWindowCloaked(HWND hwnd) {
-  BOOL cloaked = FALSE;
+  DWORD cloaked = 0;
   DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-  return cloaked;
+  return EffectiveCloak(hwnd, cloaked) != 0;
+}
+
+// True for the Alt+Tab task switcher: Windows 11's (whose class Task View and
+// some other shell views share), Windows 10's, or the classic one.
+static bool IsTaskSwitcher(HWND hwnd) {
+  static constexpr const wchar_t* kSwitcherClasses[] = {
+      L"XamlExplorerHostIslandWindow", L"MultitaskingViewFrame", L"TaskSwitcherWnd"};
+  wchar_t className[64];
+  if (!hwnd || !GetClassNameW(hwnd, className, ARRAYSIZE(className))) return false;
+  return std::ranges::any_of(kSwitcherClasses,
+                             [&](const wchar_t* name) { return _wcsicmp(className, name) == 0; });
+}
+
+// A window arrow-key focus can reach, with the frame the user sees.
+struct FocusableWindow {
+  HWND hwnd;
+  RECT frame;
+};
+
+// True, with its frame, when the user can see and focus `hwnd`: a visible,
+// enabled, unminimized and uncloaked window on some monitor, not a child, tool
+// or shell window. Owned windows such as dialogs count; a window a dialog
+// disables doesn't, so focus reaches the dialog instead.
+static bool IsFocusableWindow(HWND hwnd, RECT* frame) {
+  if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !IsWindowEnabled(hwnd) ||
+      (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CHILD) || SharedRules::RejectToolOrShellWindow(hwnd) ||
+      IsWindowCloaked(hwnd)) {
+    return false;
+  }
+  return GetDisplayedWindowFrameRect(hwnd, frame) && !IsRectEmpty(frame) &&
+         MonitorFromRect(frame, MONITOR_DEFAULTTONULL) != nullptr;
+}
+
+// Every window the user can focus on the current desktop (other desktops'
+// windows are cloaked), topmost first.
+static std::vector<FocusableWindow> FocusableWindows() {
+  std::vector<FocusableWindow> windows;
+  EnumWindows(
+      [](HWND hwnd, LPARAM parameter) WINAPI -> BOOL {
+        RECT frame{};
+        if (IsFocusableWindow(hwnd, &frame)) {
+          reinterpret_cast<std::vector<FocusableWindow>*>(parameter)->push_back({hwnd, frame});
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&windows));
+  return windows;
 }
 
 static bool IsWindowTrackedInAnyState(HWND hwnd) {
@@ -7696,16 +9010,47 @@ static bool ContainsInsensitive(const std::wstring& text, const std::wstring& ne
   return SharedRules::ContainsInsensitive(text, needle);
 }
 
+// Each window's app file name, by HWND and process ID (an HWND value can come
+// back for another process). A window's app never changes, so rules that ask
+// again skip the OpenProcess. Forgotten when the window is destroyed, and
+// cleared whole past kMaxCachedProcessNames in case a destroy was missed.
+// Locked: the name is asked for from more than one thread.
+struct ProcessNameCache {
+  SRWLOCK lock = SRWLOCK_INIT;
+  std::unordered_map<HWND, std::pair<DWORD, std::wstring>> names;
+};
+static ProcessNameCache g_processNames;
+static constexpr size_t kMaxCachedProcessNames = 4096;
+
 static std::wstring GetWindowProcessName(HWND hwnd) {
   DWORD pid = 0;
   GetWindowThreadProcessId(hwnd, &pid);
   if (!pid) return {};
 
+  AcquireSRWLockShared(&g_processNames.lock);
+  const auto cached = g_processNames.names.find(hwnd);
+  std::optional<std::wstring> known;
+  if (cached != g_processNames.names.end() && cached->second.first == pid) known = cached->second.second;
+  ReleaseSRWLockShared(&g_processNames.lock);
+  if (known) return *known;
+
   HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
   if (!process) return {};
   std::wstring result = SharedRules::ProcessImageFileName(process);
   CloseHandle(process);
+  if (result.empty()) return result;  // Not kept: a later read may succeed.
+
+  AcquireSRWLockExclusive(&g_processNames.lock);
+  if (g_processNames.names.size() >= kMaxCachedProcessNames) g_processNames.names.clear();
+  g_processNames.names[hwnd] = {pid, result};
+  ReleaseSRWLockExclusive(&g_processNames.lock);
   return result;
+}
+
+static void ForgetWindowProcessName(HWND hwnd) {
+  AcquireSRWLockExclusive(&g_processNames.lock);
+  g_processNames.names.erase(hwnd);
+  ReleaseSRWLockExclusive(&g_processNames.lock);
 }
 
 // The first configured rule with `treatment` that matches `hwnd`, or nullptr.
@@ -7726,18 +9071,13 @@ static const WindowRule* FindMatchingWindowRule(
   return FindMatchingWindowRule(facts, treatment);
 }
 
-// Discovery waits for initial placement before assigning workspace ownership. Explicit
-// admission bypasses this policy and overrides pending initial placement.
-static bool IsWindowAwaitingInitialPlacement(HWND hwnd) {
-  return g_wm.routing.ready &&
-         (g_wm.routing.pending.count(hwnd) ||
-          (!g_wm.routing.evaluated.count(hwnd) &&
-           FindMatchingWindowRule(hwnd, WindowRuleTreatment::InitialPlacement)));
-}
-
-static bool HasMonitorPlacementRule(HWND hwnd) {
-  const WindowRule* rule = FindMatchingWindowRule(hwnd, WindowRuleTreatment::InitialPlacement);
-  return rule && (rule->monitor != RuleMonitor::Any || !rule->monitorId.empty());
+// True for the spare frame Windows keeps, shown but cloaked and untitled, for
+// the next Store app to open in: not a window of any app yet.
+static bool IsSpareUwpFrame(HWND hwnd) {
+  wchar_t className[32];
+  wchar_t title[2];
+  return GetClassNameW(hwnd, className, ARRAYSIZE(className)) && wcscmp(className, L"ApplicationFrameWindow") == 0 &&
+         !InternalGetWindowText(hwnd, title, ARRAYSIZE(title)) && IsWindowCloaked(hwnd);
 }
 
 static bool IsWindowExcludedByRules(HWND hwnd) {
@@ -7752,7 +9092,7 @@ static bool ShouldWindowAlwaysFloat(HWND hwnd) {
 static bool ShouldWindowStartFloating(SharedRules::LazyWindowFacts& facts, bool* alwaysFloating) {
   const bool always = FindMatchingWindowRule(facts, WindowRuleTreatment::AlwaysFloating) != nullptr;
   if (alwaysFloating) *alwaysFloating = always;
-  return always || FindMatchingWindowRule(facts, WindowRuleTreatment::DefaultToFloating) != nullptr;
+  return always || SharedRules::FloatsAtDiscovery(g_settings.windowRules, facts);
 }
 
 static bool ShouldWindowStartFloating(HWND hwnd, bool* alwaysFloating = nullptr) {
@@ -7774,8 +9114,8 @@ static bool WindowCanBeManaged(HWND hwnd, bool allowFixedSize) {
 
   // window could temporarily lose its WS_SizeBox.
   // (example: Office save/discard dialog)
-  // A Default-to-floating rule is also an explicit Automatic-mode admission
-  // policy for naturally fixed-size top-level windows. Always-floating is also
+  // A Float action is also an explicit Automatic-mode admission
+  // policy for naturally fixed-size top-level windows. Always Float is also
   // eligible during explicit Manual admission; centering never resizes either.
   if (!allowFixedSize && !(GetWindowLongPtr(hwnd, GWL_STYLE) & WS_SIZEBOX) &&
       !IsWindowTrackedInAnyState(hwnd)) {
@@ -7788,39 +9128,93 @@ static bool WindowCanBeManaged(HWND hwnd, bool allowFixedSize) {
   return !FindMatchingWindowRule(facts, WindowRuleTreatment::Exclude);
 }
 
-// Returns the monitor on which an HWND can actively participate right now.
-// A null result means the window is not currently tile-eligible.
-static HMONITOR GetCurrentManagedWindowMonitor(
-    HWND hwnd, const GUID* expectedDesktop) {
+// Which windows of a workspace a snapshot lists.
+enum class SnapshotWindows {
+  Active,           // Restored and not cloaked: a layout can place them now.
+  ActiveOrCloaked,  // Restored ones, cloaked or not.
+  Visible,          // Also minimized, maximized and fullscreen ones.
+};
+
+// True when `hwnd`, wherever it is, belongs in a snapshot of `which` windows.
+static bool IsSnapshotWindow(HWND hwnd, SnapshotWindows which) {
   // window might become temporarily disabled
   // (example: VSCode unstaged commit dialog)
-  if (!IsWindowTrackedInAnyState(hwnd) && !IsWindowEnabled(hwnd)) return nullptr;
+  if (!IsWindowTrackedInAnyState(hwnd) && !IsWindowEnabled(hwnd)) return false;
+  if (which == SnapshotWindows::Visible ? !IsWindowVisible(hwnd)
+                                        : GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) {
+    return false;
+  }
+  return WindowCanBeManaged(hwnd) && (which != SnapshotWindows::Active || !IsWindowCloaked(hwnd));
+}
 
-  // Minimized, hidden, maximized, and fullscreen windows are not active layout
-  // participants. Their logical records retain enough state to restore in place.
-  if (GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) return nullptr;
-  if (!WindowCanBeManaged(hwnd)) return nullptr;
-  if (IsWindowCloaked(hwnd)) return nullptr;
+// The `which` windows on `desktopId` for each of `monitors`, from one top-level
+// enumeration. Other desktops' windows may not be cloaked yet during a switch,
+// so the desktop is always asked. A failed query leaves the window out; the
+// runtime-maintenance path recovers the COM service and retries.
+static std::vector<std::vector<HWND>> CollectWindowsByMonitor(
+    const std::vector<HMONITOR>& monitors, const GUID& desktopId, SnapshotWindows which) {
+  std::vector<std::vector<HWND>> snapshots(monitors.size());
+  if (monitors.empty()) return snapshots;
 
-  // Virtual desktop filter: other desktops' windows may not yet be cloaked
-  // at the moment we enumerate (race between uncloak/cloak during switch).
-  // Fail closed when the desktop predicate is temporarily unavailable; the
-  // centralized runtime-maintenance path will recover the COM service and retry.
-  if (expectedDesktop) {
-    // Bind enumeration to one desktop, rather than a moving "current" predicate.
-    GUID windowDesktop{};
-    if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &windowDesktop) ||
-        !IsEqualGUID(windowDesktop, *expectedDesktop)) {
-      return nullptr;
-    }
-  } else {
-    BOOL onCurrent = FALSE;
-    if (!Platform::VirtualDesktop::IsWindowOnCurrentDesktopSafe(hwnd, &onCurrent) || !onCurrent) {
-      return nullptr;
+  struct EnumContext {
+    const std::vector<HMONITOR>& monitors;
+    const GUID& desktopId;
+    SnapshotWindows which;
+    std::vector<std::vector<HWND>>& snapshots;
+  } context = {monitors, desktopId, which, snapshots};
+
+  ++Diagnostics::g_runtime.counters.enumWindowsPasses;
+  EnumWindows(
+      [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
+        ++Diagnostics::g_runtime.counters.enumWindowsVisited;
+        auto& context = *reinterpret_cast<EnumContext*>(lParam);
+        if (!IsSnapshotWindow(hwnd, context.which)) return TRUE;
+        // Monitor first: a local read, while the desktop query is a synchronous
+        // call into the shell.
+        const HMONITOR monitor = GetWindowPhysicalMonitor(hwnd);
+        const auto it = std::ranges::find(context.monitors, monitor);
+        if (!monitor || it == context.monitors.end() ||
+            !Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, context.desktopId)) {
+          return TRUE;
+        }
+        context.snapshots[static_cast<size_t>(it - context.monitors.begin())].push_back(hwnd);
+        ++Diagnostics::g_runtime.counters.tileCandidatesCollected;
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&context));
+
+  return snapshots;
+}
+
+// CollectWindowsByMonitor for one monitor.
+static std::vector<HWND> CollectWindowsOnMonitor(HMONITOR monitor, const GUID& desktopId, SnapshotWindows which) {
+  return std::move(CollectWindowsByMonitor({monitor}, desktopId, which).front());
+}
+
+// The monitor `hwnd` is on, or nullptr when a layout couldn't place it now: it
+// isn't an Active window of the current desktop (a pin is on none).
+static HMONITOR GetCurrentManagedWindowMonitor(HWND hwnd) {
+  GUID currentDesktop{};
+  if (!IsSnapshotWindow(hwnd, SnapshotWindows::Active) ||
+      !Platform::VirtualDesktop::GetCurrentDesktopId(&currentDesktop) ||
+      !Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, currentDesktop)) {
+    return nullptr;
+  }
+  return GetWindowPhysicalMonitor(hwnd);
+}
+
+// Tells MultiWM Animations, where it runs, that MultiWM is about to move `hwnd`.
+// Posts and returns at once.
+static void AnnounceMove(HWND hwnd) {
+  DWORD processId = 0;
+  if (!GetWindowThreadProcessId(hwnd, &processId)) return;
+  for (HWND animator = nullptr; (animator = FindWindowExW(HWND_MESSAGE, animator, AnimationProtocol::kAnimatorClass, nullptr));) {
+    DWORD animatorProcessId = 0;
+    if (GetWindowThreadProcessId(animator, &animatorProcessId) && animatorProcessId == processId) {
+      PostMessageW(animator, AnimationProtocol::kPrepareMoveMsg, reinterpret_cast<WPARAM>(hwnd), 0);
+      return;
     }
   }
-
-  return GetWindowPhysicalMonitor(hwnd);
 }
 
 // Positions one observed HWND without mutating logical workspace state. The
@@ -7828,9 +9222,13 @@ static HMONITOR GetCurrentManagedWindowMonitor(
 // WM thread only. Input/output frames are physical screen pixels. A non-success
 // result can follow an issued native placement; inspect placementIssued and the
 // observed frame rather than assuming failure left the HWND untouched.
+// `limitsQuery`: the window's size-limit report (ProbeWindowConstraints) asked
+// just before, for this placement. It stands in for the responsiveness check, so
+// a resize costs one message to the app: a report that came back proves the app
+// answers, and one that timed out makes the placement Unresponsive.
 static PlacementObservation PlaceWindowChecked(
     HWND hwnd, bool canMove, const RECT& targetRect,
-    bool positionOnly = false) {
+    bool positionOnly = false, const WindowConstraints* limitsQuery = nullptr) {
   ++Diagnostics::g_runtime.counters.placementChecks;
   PlacementObservation observation;
   observation.requested = targetRect;
@@ -7880,23 +9278,20 @@ static PlacementObservation PlaceWindowChecked(
   }
   RECT currentFrame{};
   if (GetWindowFrameRect(hwnd, &currentFrame)) {
-    observation.observed = currentFrame;
+    observation.before = observation.observed = currentFrame;
     if (Layout::RectsNear(currentFrame, targetRect)) {
       ++Diagnostics::g_runtime.counters.placementNoOps;
       return finish(PlacementResult::Success);
     }
   }
 
-  RECT windowRect{}, extendedFrame{};
-  LONG offsetLeft = 0, offsetTop = 0, offsetRight = 0, offsetBottom = 0;
+  RECT windowRect{}, extendedFrame{}, margins{};
   if (GetWindowRect(hwnd, &windowRect) &&
       SUCCEEDED(DwmGetWindowAttribute(
           hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &extendedFrame, sizeof(extendedFrame)))) {
-    offsetLeft = extendedFrame.left - windowRect.left;
-    offsetTop = extendedFrame.top - windowRect.top;
-    offsetRight = windowRect.right - extendedFrame.right;
-    offsetBottom = windowRect.bottom - extendedFrame.bottom;
+    margins = SharedGeometry::FrameMargins(windowRect, extendedFrame);
   }
+  const RECT target = SharedGeometry::AddFrameMargins(targetRect, margins);
 
   // IsHungAppWindow lags behind a stopped message pump. Check that a foreign
   // thread answers before attempting a placement that can call into that thread.
@@ -7907,14 +9302,21 @@ static PlacementObservation PlaceWindowChecked(
     return finish(PlacementResult::Dead);
   }
   if (windowThread != GetCurrentThreadId()) {
-    const bool hung = IsHungAppWindow(hwnd);
-    DWORD_PTR ignored = 0;
-    SetLastError(ERROR_SUCCESS);
-    const bool responds = !hung &&
-        SendMessageTimeoutW(hwnd, WM_NULL, 0, 0,
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT,
-                            kAppResponseTimeoutMs, &ignored);
-    const DWORD probeError = GetLastError();
+    bool responds = false;
+    DWORD probeError = ERROR_SUCCESS;
+    if (limitsQuery) {
+      responds = limitsQuery->valid;
+      probeError = limitsQuery->lastProbeError;
+    } else {
+      const bool hung = IsHungAppWindow(hwnd);
+      DWORD_PTR ignored = 0;
+      SetLastError(ERROR_SUCCESS);
+      responds = !hung &&
+          SendMessageTimeoutW(hwnd, WM_NULL, 0, 0,
+                              SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT,
+                              kAppResponseTimeoutMs, &ignored);
+      probeError = GetLastError();
+    }
     const bool sameWindow = IsSameLiveWindow(hwnd, processId);
     if (!sameWindow || !responds) {
       ++Diagnostics::g_runtime.counters.placementPreflightStops;
@@ -7937,15 +9339,9 @@ static PlacementObservation PlaceWindowChecked(
   ++Diagnostics::g_runtime.counters.setWindowPosCalls;
   observation.placementIssued = true;
   BOOL placed = SetWindowPos(
-      hwnd, nullptr,
-      targetRect.left - offsetLeft,
-      targetRect.top - offsetTop,
-      positionOnly
-          ? 0
-          : targetRect.right - targetRect.left + offsetLeft + offsetRight,
-      positionOnly
-          ? 0
-          : targetRect.bottom - targetRect.top + offsetTop + offsetBottom,
+      hwnd, nullptr, target.left, target.top,
+      positionOnly ? 0 : target.right - target.left,
+      positionOnly ? 0 : target.bottom - target.top,
       SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE |
           SWP_NOSENDCHANGING | (positionOnly ? SWP_NOSIZE : 0));
   if (!placed) {
@@ -7980,8 +9376,442 @@ static bool SnapshotLooksTiled(const std::vector<HWND>& windows, const RECT& wor
 }
 
 } // namespace Platform::Windows
-// WHAM@5 end 16
-// WHAM@5 begin 17: src/multiwm/placement/floating.h
+// WHAM@5 end 19
+// WHAM@5 begin 20: src/multiwm/placement/leased_placement.h
+// Leased placements: every frame MultiWM gives a workspace's window, tiled or
+// floating, goes through PlaceUnderLease. It places the window, folds the result
+// into its record, and starts, retries or ends the conformance lease that holds
+// it there (the rules are at the top of placement/conformance.h). A window that
+// leaves its place loses that lease when its workspace is saved
+// (DiscardProofsOfDepartures).
+// Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+
+namespace Placement {
+
+// --- The window's side -------------------------------------------------------
+
+// Where leased placements meet the window: placing it, and asking its size
+// limits, which is also how MultiWM learns whether the app answers. Windows
+// in production (Platform::Windows); tests put a scripted window here
+// (ScriptedWindows in tests/reconciliation_tests.cpp), which can refuse, adjust
+// or not answer on cue. Reading where a window is stays with Windows.
+struct WindowPort {
+  // Platform::Windows::PlaceWindowChecked.
+  PlacementObservation (*place)(HWND hwnd, bool canMove, const RECT& target, bool positionOnly,
+                                const WindowConstraints* limitsQuery);
+  // Platform::Windows::ProbeWindowConstraints.
+  WindowConstraints (*askLimits)(HWND hwnd);
+};
+static WindowPort g_windowPort{Platform::Windows::PlaceWindowChecked, Platform::Windows::ProbeWindowConstraints};
+
+// --- Learning that a busy app answers again ----------------------------------
+//
+// A window that doesn't answer a placement or a size-limit query in time gets
+// one WM_NULL through SendMessageCallback. The call returns at once; Windows
+// calls back on this thread once the app has processed the message, however
+// long that takes, and the callback posts WM_APP_WINDOW_ANSWERED so the WM
+// thread retries what waited on the window (RetryAfterAnswer). Nothing runs
+// while the app is busy, and an app Windows never marks hung is caught too. As
+// Linux window managers' ping, but per window and only after a timeout.
+// Callbacks arrive only while this thread retrieves messages, so none can
+// outlive the WM thread.
+
+static VOID CALLBACK OnWindowAnswered(HWND hwnd, UINT, ULONG_PTR, LRESULT) {
+  PostThreadMessageW(GetCurrentThreadId(), WM_APP_WINDOW_ANSWERED, 0, reinterpret_cast<LPARAM>(hwnd));
+}
+
+// Watches for `hwnd`'s answer, which MultiWM just didn't get (AnswerWatch).
+// A window of this thread can't keep MultiWM waiting, so it isn't watched.
+static void WatchForAnswer(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"WatchForAnswer");
+  if (!hwnd || GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) return;
+  if (!g_wm.windows[hwnd].answers.Await()) return;
+  if (!SendMessageCallbackW(hwnd, WM_NULL, 0, 0, OnWindowAnswered, 0)) g_wm.windows[hwnd].answers.Answered(false);
+}
+
+// --- The lease store ---------------------------------------------------------
+
+// What leases measure time by, in milliseconds: GetTickCount64 in production.
+// Tests move it forward to reach a repair or a deadline (AdvanceLeaseClockTo
+// in tests/reconciliation_tests.cpp).
+static ULONGLONG (*g_leaseClock)() = [] { return GetTickCount64(); };
+
+// Reads lease state without consuming expiry. Expired leases stay present until
+// the WM actor performs the final passive conformance verdict; WinEvent
+// observations must never silently erase the evidence needed for that action.
+static ConformanceLeaseReadResult ReadConformanceLease(
+    HWND hwnd, ConformanceLease* outLease) {
+  RuntimeLifecycle::AssertWmThread(L"ReadConformanceLease");
+  if (!hwnd) return ConformanceLeaseReadResult::Missing;
+  return g_pendingProofs.ReadLease(hwnd, g_leaseClock(), outLease);
+}
+
+// generation==0 means an unconditional cancellation (explicit user intent,
+// topology/lifecycle teardown, migration, etc.). A nonzero generation lets a
+// stale WM-thread observation avoid deleting a newer lease.
+static bool CancelConformanceLease(HWND hwnd, uint64_t generation = 0) {
+  RuntimeLifecycle::AssertWmThread(L"CancelConformanceLease");
+  if (!hwnd) return false;
+  return g_pendingProofs.CancelLease(hwnd, generation);
+}
+
+static void ScheduleNextConformanceTimer() {
+  RuntimeLifecycle::AssertWmThread(L"ScheduleNextConformanceTimer");
+  RuntimeLifecycle::CancelActorTimer(g_wm.timers.conformance);
+
+  const ULONGLONG now = g_leaseClock();
+  const ULONGLONG earliestDue = g_pendingProofs.NextLeaseDeadline();
+  if (!earliestDue) return;
+  const ULONGLONG remaining = earliestDue > now ? earliestDue - now : 1;
+  const UINT delayMs = static_cast<UINT>(std::min<ULONGLONG>(remaining, 0x7FFFFFFFULL));
+  g_wm.timers.conformance = SetTimer(nullptr, 0, std::max<UINT>(1, delayMs), nullptr);
+  if (!g_wm.timers.conformance) {
+    Wh_Log(L"Failed to schedule conformance repair/deadline timer");
+  }
+}
+
+static bool DeferConformanceLeaseRepair(
+    HWND hwnd, uint64_t generation, ULONGLONG dueTickMs) {
+  RuntimeLifecycle::AssertWmThread(L"DeferConformanceLeaseRepair");
+  if (!hwnd) return false;
+  const bool retained = g_pendingProofs.DeferLeaseRepair(
+      hwnd, generation, dueTickMs, g_leaseClock());
+  if (retained) ScheduleNextConformanceTimer();
+  return retained;
+}
+
+static void BeginConformanceLease(
+    HWND hwnd, const RECT& expectedRect, bool scheduleRepair = false,
+    HWND preferredTiledWindow = nullptr, ConformanceLeaseKind kind = ConformanceLeaseKind::Tiled,
+    bool followAppSize = false) {
+  RuntimeLifecycle::AssertWmThread(L"BeginConformanceLease");
+  if (!hwnd || g_settings.conformanceLeaseMs == 0 ||
+      expectedRect.right <= expectedRect.left ||
+      expectedRect.bottom <= expectedRect.top) {
+    CancelConformanceLease(hwnd);
+    return;
+  }
+
+  const ConformanceLeaseTiming timing{g_settings.conformanceLeaseMs,
+                                      g_settings.conformanceRepairIntervalMs};
+  if (g_pendingProofs.BeginLease(hwnd, kind, expectedRect, preferredTiledWindow,
+                                 scheduleRepair, g_leaseClock(), timing, followAppSize)) {
+    ++Diagnostics::g_runtime.counters.conformanceLeasesStarted;
+  }
+  ScheduleNextConformanceTimer();
+}
+
+static bool RecordConformanceLeaseAttempt(
+    HWND hwnd, uint64_t generation, unsigned* outAttemptNumber = nullptr) {
+  RuntimeLifecycle::AssertWmThread(L"RecordConformanceLeaseAttempt");
+  if (!hwnd) return false;
+  return g_pendingProofs.RecordLeaseAttempt(
+      hwnd, generation, g_leaseClock(), outAttemptNumber);
+}
+
+// How long until a lease's next repair after attempt `attemptNumber` gave
+// `result`: the repair interval, doubled after each attempt the window didn't
+// answer (up to 16 times the interval), since each costs a response timeout.
+static ULONGLONG ConformanceRetryDelayMs(PlacementResult result, unsigned attemptNumber) {
+  const ULONGLONG interval = g_settings.conformanceRepairIntervalMs;
+  if (result != PlacementResult::Unresponsive) return interval;
+  return interval << std::min(attemptNumber, 4u);
+}
+
+// A placement at `target` didn't land: the app didn't answer, refused, or (a
+// tile) adjusted it. A lease of `kind` retries it at the repair cadence,
+// backing off while the app doesn't answer: the lease already holding the
+// window there, or a new one. A retry that fails again keeps the deadline.
+static void ScheduleLeaseRetry(
+    HWND hwnd, ConformanceLeaseKind kind, const RECT& target, PlacementResult result, HWND preferredTiledWindow,
+    bool followAppSize) {
+  ConformanceLease lease;
+  if (ReadConformanceLease(hwnd, &lease) == ConformanceLeaseReadResult::Active && lease.kind == kind &&
+      EqualRect(&lease.expectedRect, &target)) {
+    if (lease.followAppSize != followAppSize) {
+      BeginConformanceLease(hwnd, target, false, preferredTiledWindow, kind, followAppSize);
+    }
+    DeferConformanceLeaseRepair(
+        hwnd, lease.generation,
+        std::min(lease.expiresAtTickMs, g_leaseClock() + ConformanceRetryDelayMs(result, lease.attempts)));
+    return;
+  }
+  BeginConformanceLease(hwnd, target, true, preferredTiledWindow, kind, followAppSize);
+}
+
+// --- Where a workspace places a window ---------------------------------------
+
+// True when `workspace` places `record` as a floating window: a per-window float
+// or a member of the Floating layout. Not a pin, which is placed only once, as
+// it leaves its tile.
+static bool IsFloatingPlacementMember(const Workspace& workspace, const WindowRecord& record) {
+  if (record.pinned) return false;
+  return record.state == ManageState::Floating ||
+         (record.state == ManageState::Tiled && workspace.Layout() == TileLayout::Floating);
+}
+
+// The kind of lease that can hold `hwnd` where `workspace` places it: Tiled on
+// a tile, Floating as a floating member, none when the workspace doesn't place
+// it (no record, suspended, or a pin).
+static std::optional<ConformanceLeaseKind> PlacementLeaseKind(const Workspace& workspace, HWND hwnd) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record) return std::nullopt;
+  if (IsFloatingPlacementMember(workspace, *record)) return ConformanceLeaseKind::Floating;
+  if (record->state == ManageState::Tiled && !record->pinned) return ConformanceLeaseKind::Tiled;
+  return std::nullopt;
+}
+
+// Called by WorkspaceRepository::Save, after it saved `after` over `before`.
+// A window that left its place there (its tile, its floating place, or the
+// workspace) loses the proofs tied to that place: a lease of another kind than
+// its new place takes (rule 2), and, off a tile, its settling recovery.
+static void DiscardProofsOfDepartures(const Workspace& before, const Workspace& after) {
+  for (const auto& [hwnd, record] : before.Records()) {
+    const std::optional<ConformanceLeaseKind> was = PlacementLeaseKind(before, hwnd);
+    const std::optional<ConformanceLeaseKind> now = PlacementLeaseKind(after, hwnd);
+    if (!was || was == now) continue;
+    ConformanceLease lease;
+    if (ReadConformanceLease(hwnd, &lease) != ConformanceLeaseReadResult::Missing && lease.kind != now) {
+      CancelConformanceLease(hwnd, lease.generation);
+    }
+    if (was == ConformanceLeaseKind::Tiled) g_pendingProofs.DiscardSettlingRecovery(hwnd);
+  }
+}
+
+// --- Size limits -------------------------------------------------------------
+
+// A window's answer to a size-limit query, merged with what its record held.
+struct ConstraintProbeRefresh {
+  WindowConstraints fresh;     // The reply itself: invalid when the app didn't answer.
+  WindowConstraints merged;    // What the record should hold now.
+  bool reportChanged = false;  // A valid fresh report changed the cached limits.
+};
+
+// Probes `hwnd`'s native size limits and merges the reply with `cached`: a failed
+// probe keeps the last valid report. The probe sends WM_GETMINMAXINFO, which runs
+// application code, so callers recheck identity/physical state when that matters.
+// Changes nothing but the answer watch; callers store `merged` with
+// Workspace::UpdateConstraints. A window that doesn't answer is asked again
+// once it answers (WatchForAnswer).
+static ConstraintProbeRefresh ProbeConstraintsAgainstCache(HWND hwnd, WindowConstraints cached) {
+  ConstraintProbeRefresh refresh;
+  refresh.fresh = g_windowPort.askLimits(hwnd);
+  if (refresh.fresh.lastProbeError == ERROR_TIMEOUT) WatchForAnswer(hwnd);
+  refresh.merged = Model::MergeConstraintProbeWithCache(cached, refresh.fresh);
+  refresh.reportChanged = refresh.fresh.valid && !Model::SameConstraintGeometry(cached, refresh.merged);
+  return refresh;
+}
+
+// Asks `hwnd`, a member of `workspace`, for its size limits and stores the
+// answer in its record. Pass the result to a placement right after
+// (LeasedPlacementRequest::limits). The query runs application code.
+static ConstraintProbeRefresh AskSizeLimits(Workspace& workspace, HWND hwnd) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  ConstraintProbeRefresh answer = ProbeConstraintsAgainstCache(hwnd, record ? record->constraints : WindowConstraints{});
+  if (record) workspace.UpdateConstraints(hwnd, answer.merged);
+  return answer;
+}
+
+// True when placing `hwnd` at `target` changes its size. Such a placement asks
+// the window for its size limits first: an app can raise its minimum at any
+// time, and SWP_NOSENDCHANGING skips Windows' own clamp, so a cached report
+// would let MultiWM force the window below it.
+static bool PlacementResizes(HWND hwnd, const RECT& target) {
+  RECT current{};
+  if (!Platform::Windows::GetWindowFrameRect(hwnd, &current)) return true;
+  return std::abs(Layout::RectWidth(current) - Layout::RectWidth(target)) > Model::kPlacementTolerancePx ||
+         std::abs(Layout::RectHeight(current) - Layout::RectHeight(target)) > Model::kPlacementTolerancePx;
+}
+
+// --- Placing a window under a lease ------------------------------------------
+
+struct LeasedPlacementRequest {
+  RECT target{};
+  // The lease that holds the window at `target`. None places it unheld: a pin,
+  // placed once as it leaves its tile (ADR 0006).
+  std::optional<ConformanceLeaseKind> lease;
+  bool positionOnly = false;
+  bool followAppSize = false;
+  // The window's size limits, asked just before (AskSizeLimits). Required when
+  // the placement resizes it (PlacementResizes); also taken as the check that
+  // the app answers.
+  const ConstraintProbeRefresh* limits = nullptr;
+  HWND preferredTiledWindow = nullptr;  // Tiled: whom the deadline's arrangement prefers.
+  // The lease this placement repairs, which counts the attempt. None for a new
+  // placement.
+  const ConformanceLease* repairing = nullptr;
+  // False for a placement tried before: one that fails schedules no new retry.
+  // One that lands is held, also after its first lease ended, as a tile is.
+  bool mayRetry = true;
+};
+
+struct LeasedPlacementOutcome {
+  PlacementObservation observation;
+  std::optional<RECT> centeredAppFrame;  // A synchronous app resize can need another move.
+  // What the caller does with the window: Float or Forget it when MultiWM may
+  // not move it or it is gone. Its lease has ended then.
+  Workspace::PlacementAction action = Workspace::PlacementAction::None;
+};
+
+// Places `hwnd`, a member of `workspace`, as `request` asks, records the result
+// on its record and settles its lease:
+//  - placed where asked: a new placement starts a lease, which holds it there,
+//    also a window's first one that finds it there already;
+//  - not answered, refused, or (a tile) adjusted by the app: the lease retries
+//    it at the repair cadence, backing off while the app doesn't answer;
+//  - a floating window the app adjusted keeps the app's frame. An app resize
+//    during a center-only placement keeps its lease and is centered again;
+//  - may not be moved, or gone: the lease ends.
+// A window being dragged must not be passed: the caller leaves it alone.
+// WM thread only; physical screen pixels. Doesn't save `workspace`.
+static LeasedPlacementOutcome PlaceUnderLease(
+    Workspace& workspace, HWND hwnd, const LeasedPlacementRequest& request) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record) return {.action = Workspace::PlacementAction::Forget};
+  // MultiWM never placed it: a new window. Already where it goes (the companion
+  // put it there before it showed), it is held there all the same, as the app
+  // may still move it to where it last closed. A later placement that moves
+  // nothing starts no lease, or a floating window would be held for good.
+  const bool firstPlacement = IsRectEmpty(&record->lastRequestedRect);
+  if (firstPlacement && !AppFrame::HasCompanionPlacement(hwnd)) {
+    AppFrame::Sample sample{{}, GetDpiForWindow(hwnd)};
+    if (!record->appFrame && !Platform::Windows::IsSuspendedOrCloaked(hwnd) &&
+        Platform::Windows::GetWindowFrameRect(hwnd, &sample.frame) && AppFrame::IsUsefulLaunchFrame(sample)) {
+      workspace.ImportAppFrame(hwnd);
+      if (!record->appFrame) workspace.ObserveAppFrame(hwnd, sample);
+    }
+  }
+  LeasedPlacementOutcome outcome;
+  outcome.observation = g_windowPort.place(
+      hwnd, record->canMove, request.target, request.positionOnly,
+      request.limits ? &request.limits->fresh : nullptr);
+  const PlacementResult result = outcome.observation.result;
+  if (result == PlacementResult::Unresponsive) {
+    WatchForAnswer(hwnd);
+  } else if ((result == PlacementResult::Success || result == PlacementResult::AdjustedByWindow) &&
+             outcome.observation.placementIssued) {
+    // It answers placements again. One that found it in place sent it nothing,
+    // which proves nothing: counting afresh then, a window whose size limits
+    // never come in time would be asked again after every answer.
+    g_wm.windows[hwnd].answers.retries = 0;
+  }
+
+  unsigned attemptNumber = 0;
+  bool leaseRetained = false;
+  if (request.repairing) {
+    // Every issued repair counts, not only one that lands. It doesn't extend
+    // the deadline.
+    attemptNumber = request.repairing->attempts + 1;
+    leaseRetained = RecordConformanceLeaseAttempt(hwnd, request.repairing->generation, &attemptNumber);
+  }
+  const RECT& observed = outcome.observation.observed;
+  const RECT& before = outcome.observation.before;
+  const bool sizeChanged = !IsRectEmpty(&before) && !IsRectEmpty(&observed) &&
+                           !SharedGeometry::SameSize(before, observed);
+  const bool acceptedAppResize = result == PlacementResult::AdjustedByWindow &&
+      request.lease != ConformanceLeaseKind::Tiled && !SharedGeometry::SameSize(request.target, observed) &&
+      !Platform::Windows::IsSuspendedOrCloaked(hwnd);
+
+  std::optional<Model::SizeOrigin> origin;
+  if (result == PlacementResult::Success) {
+    // It has the size asked for, also when it had it before: the companion can
+    // give a new window its frame first.
+    if (request.lease == ConformanceLeaseKind::Tiled) {
+      origin = Model::SizeOrigin::Tile;
+    } else if (request.followAppSize) {
+      origin = Model::SizeOrigin::App;
+    } else if (!request.positionOnly) {
+      origin = Model::SizeOrigin::Chosen;
+    } else if (sizeChanged) {
+      origin = Model::SizeOrigin::App;
+    }
+  } else if (sizeChanged && acceptedAppResize) {
+    origin = Model::SizeOrigin::App;
+  } else if (sizeChanged && result == PlacementResult::AdjustedByWindow &&
+             request.lease == ConformanceLeaseKind::Tiled) {
+    // Resized in answer to its tile, to a size near it (whole text cells, say):
+    // still the tile's size, not one the app chose.
+    origin = Model::SizeOrigin::Tile;
+  }
+  outcome.action = workspace.ApplyPlacementObservation(hwnd, outcome.observation, origin);
+  if (acceptedAppResize && sizeChanged && !IsRectEmpty(&observed)) {
+    workspace.ObserveAppFrame(hwnd, {observed, GetDpiForWindow(hwnd)});
+  }
+  if (request.repairing) {
+    ++Diagnostics::g_runtime.counters.conformanceLeaseRepairs;
+    Diagnostics::RecordEvent(
+        request.lease == ConformanceLeaseKind::Floating ? L"floating lease reinforced hwnd=%p attempt=%u result=%d"
+                                                        : L"conformance lease reinforced hwnd=%p attempt=%u result=%d",
+        hwnd, attemptNumber, static_cast<int>(result));
+  }
+
+  if (outcome.action != Workspace::PlacementAction::None) {
+    CancelConformanceLease(hwnd);
+    return outcome;
+  }
+  if (!request.lease) return outcome;
+  const ConformanceLeaseKind kind = *request.lease;
+  if (acceptedAppResize && kind == ConformanceLeaseKind::Floating && g_settings.conformanceLeaseMs &&
+      request.followAppSize && !IsRectEmpty(&observed)) {
+    outcome.centeredAppFrame = SharedGeometry::CenteredRect(
+        SharedGeometry::RectCenter(request.target), Layout::RectWidth(observed), Layout::RectHeight(observed));
+  }
+
+  if (result == PlacementResult::Success || outcome.centeredAppFrame) {
+    const RECT frame = outcome.centeredAppFrame.value_or(request.target);
+    const bool needsRepair = outcome.centeredAppFrame && !Layout::RectsNear(observed, frame);
+    if (leaseRetained) {
+      g_pendingProofs.SettleLeaseFrame(hwnd, request.repairing->generation, frame);
+      if (needsRepair) {
+        DeferConformanceLeaseRepair(hwnd, request.repairing->generation,
+            std::min(request.repairing->expiresAtTickMs, g_leaseClock() + g_settings.conformanceRepairIntervalMs));
+      }
+    } else if (!request.repairing) {
+      ConformanceLease current;
+      const bool replacingHold = ReadConformanceLease(hwnd, &current) == ConformanceLeaseReadResult::Active &&
+        (current.kind != kind || current.followAppSize != request.followAppSize ||
+         !EqualRect(&current.expectedRect, &frame));
+      if (outcome.observation.placementIssued || firstPlacement || replacingHold) {
+        BeginConformanceLease(hwnd, frame, needsRepair, request.preferredTiledWindow, kind, request.followAppSize);
+      }
+    }
+    return outcome;
+  }
+
+  switch (result) {
+    case PlacementResult::Success:
+      break;
+    case PlacementResult::AdjustedByWindow:
+      // A floating window's answer to its placement is the app's own frame.
+      if (kind == ConformanceLeaseKind::Floating) {
+        CancelConformanceLease(hwnd);
+        break;
+      }
+      [[fallthrough]];
+    case PlacementResult::Refused:
+    case PlacementResult::Unresponsive:
+      // The app may already sit at the frame it chose, so no later move of its
+      // own will prompt another try: schedule one.
+      if (!request.repairing && request.mayRetry) {
+        ScheduleLeaseRetry(hwnd, kind, request.target, result, request.preferredTiledWindow, request.followAppSize);
+      } else if (leaseRetained) {
+        DeferConformanceLeaseRepair(
+            hwnd, request.repairing->generation,
+            std::min(request.repairing->expiresAtTickMs,
+                     g_leaseClock() + ConformanceRetryDelayMs(result, attemptNumber)));
+      }
+      break;
+    case PlacementResult::SuppressedByPhysicalState:
+    case PlacementResult::AccessDenied:
+    case PlacementResult::Dead:
+      break;
+  }
+  return outcome;
+}
+
+} // namespace Placement
+// WHAM@5 end 20
+// WHAM@5 begin 21: src/multiwm/placement/floating.h
 // Remembered floating geometry and placement policy.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -8004,55 +9834,104 @@ static FloatingPlacementHint MakeFloatingPlacementHintFromGesture(
   return hint;
 }
 
-// Places a floating window at `target` and remembers the frame it ends up with,
-// captured at `dpi`. A Floating-layout member placed exactly where asked gets a
-// floating lease, so an app that snaps back right afterwards is put back
-// (placement/conformance.h). False when the placement failed; nothing is
-// remembered then.
-static bool PlaceFloatingWindow(
-    Workspace& workspace, HWND hwnd, UINT dpi, const RECT& target, bool positionOnly) {
-  const WindowRecord* record = workspace.Find(hwnd);
-  if (!record) return false;
-  const bool floatingLayoutMember =
-      workspace.Layout() == TileLayout::Floating && record->state == ManageState::Tiled;
-  PlacementObservation observation =
-      Platform::Windows::PlaceWindowChecked(hwnd, record->canMove, target, positionOnly);
-  if (observation.result != PlacementResult::Success &&
-      observation.result != PlacementResult::AdjustedByWindow) {
-    return false;
-  }
+// Where a floating placement puts a window (PlanFloatingTarget).
+struct FloatingTarget {
+  RECT frame{};
+  bool moveOnly = false;       // Only moved: the window keeps its size.
+  bool followAppSize = false;  // Its lease keeps the app's size centred where `frame` is.
+};
 
-  const RECT remembered =
-      observation.observed.right > observation.observed.left &&
-              observation.observed.bottom > observation.observed.top
-          ? observation.observed
-          : target;
-  workspace.RememberFloatingGeometry(hwnd, remembered, dpi);
-  ++Diagnostics::g_runtime.counters.floatingGeometryRepairs;
-  if (floatingLayoutMember && observation.result == PlacementResult::Success &&
-      observation.placementIssued) {
-    BeginConformanceLease(hwnd, remembered, false, nullptr, ConformanceLeaseKind::Floating);
+// Tries a floating placement once: places the window at `target` under a
+// floating lease, as a tile is placed (PlaceUnderLease). The one place that
+// settles whether the window still waits for a placement:
+//  - placed, or adjusted by the app: it waits no more, and the frame it ends up
+//    with is remembered, captured at `dpi`;
+//  - not answered or refused: it waits for `owed`, which the lease retries;
+//  - refused with no lease (leases off, or a retry after it ended), or MultiWM
+//    may not move it: it waits no more. Nothing else would give up a refusal,
+//    and each arrangement would send it again.
+// A window being dragged isn't placed, and what it waits for stays. `limits`:
+// its size limits, asked just before for a placement that resizes it. Returns
+// how it went; SuppressedByPhysicalState when nothing was tried.
+static PlacementResult PlaceFloatingWindow(
+    Workspace& workspace, HWND hwnd, UINT dpi, const FloatingTarget& target, FloatingPlacementHint owed,
+    const ConstraintProbeRefresh* limits, const ConformanceLease* repairing) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  // A pin is placed only once, as it leaves its tile; a floating one never.
+  if (!record || (record->pinned && record->state != ManageState::Suspended)) {
+    return PlacementResult::SuppressedByPhysicalState;
   }
-  return true;
+  // The user is dragging or resizing it: placing it now would snap it back
+  // mid-gesture. The gesture's end decides where it goes.
+  if (Gestures::IsMoveSizeGestureInProgress(hwnd)) return PlacementResult::SuppressedByPhysicalState;
+  const bool member = IsFloatingPlacementMember(workspace, *record);
+  const PlacementObservation observation =
+      PlaceUnderLease(workspace, hwnd,
+                      {.target = target.frame,
+                       .lease = member ? std::optional{ConformanceLeaseKind::Floating} : std::nullopt,
+                       .positionOnly = target.moveOnly,
+                       .followAppSize = target.followAppSize,
+                       .limits = limits,
+                       .repairing = repairing,
+                       .mayRetry = !owed.alreadyAttempted})
+          .observation;
+  switch (observation.result) {
+    case PlacementResult::Success:
+    case PlacementResult::AdjustedByWindow:
+      workspace.ClearPendingFloatingPlacement(hwnd);
+      workspace.RememberFloatingGeometry(
+          hwnd, IsRectEmpty(&observation.observed) ? target.frame : observation.observed, dpi);
+      ++Diagnostics::g_runtime.counters.floatingGeometryRepairs;
+      break;
+    case PlacementResult::AccessDenied:
+      workspace.ClearPendingFloatingPlacement(hwnd);
+      break;
+    case PlacementResult::Refused:
+      if (ReadConformanceLease(hwnd, nullptr) == ConformanceLeaseReadResult::Missing) {
+        workspace.ClearPendingFloatingPlacement(hwnd);
+        break;
+      }
+      [[fallthrough]];
+    case PlacementResult::Unresponsive:
+      owed.alreadyAttempted = true;
+      if (member) workspace.AwaitFloatingPlacement(hwnd, owed);
+      break;
+    case PlacementResult::SuppressedByPhysicalState:
+    case PlacementResult::Dead:
+      break;
+  }
+  return observation.result;
 }
 
-// `hwnd`'s size limits as visible-frame sizes at `dpi`: its cached report, or a
-// fresh one (stored in `workspace`) when none was taken at that DPI. No value
-// when the window has never answered. The probe runs application code.
-static std::optional<SharedGeometry::FrameLimits> FloatingSizeLimits(
-    Workspace& workspace, HWND hwnd, UINT dpi) {
-  const WindowRecord* record = workspace.Find(hwnd);
-  if (!record) return std::nullopt;
-  WindowConstraints constraints = record->constraints;
-  if (!constraints.valid || constraints.dpi != dpi) {
-    constraints = Model::MergeConstraintProbeWithCache(
-        constraints, Platform::Windows::ProbeWindowConstraints(hwnd));
-    workspace.UpdateConstraints(hwnd, constraints);
-  }
+static std::optional<SharedGeometry::FrameLimits> FloatingFrameLimits(
+    WindowConstraints constraints, UINT dpi) {
   if (!constraints.valid || !constraints.dpi) return std::nullopt;
   constraints = Model::RescaleConstraintsToDpi(constraints, dpi);
   return SharedGeometry::FrameLimits{
       constraints.minWidth, constraints.minHeight, constraints.maxWidth, constraints.maxHeight};
+}
+
+// Asks `hwnd` for its size limits before a placement that resizes it
+// (AskSizeLimits), and returns them as visible-frame sizes at `dpi`: the last
+// ones it gave when it doesn't answer now. Pass `answer` to the placement
+// (PlaceFloatingWindow's `limits`). The query runs application code.
+static std::optional<SharedGeometry::FrameLimits> AskFloatingSizeLimits(
+    Workspace& workspace, HWND hwnd, UINT dpi, ConstraintProbeRefresh* answer) {
+  *answer = AskSizeLimits(workspace, hwnd);
+  if (!workspace.Find(hwnd)) return std::nullopt;
+  return FloatingFrameLimits(answer->merged, dpi);
+}
+
+// True when `frame`'s size is within `limits`.
+static bool FrameWithinLimits(const RECT& frame, const SharedGeometry::FrameLimits& limits) {
+  const SIZE size{Layout::RectWidth(frame), Layout::RectHeight(frame)};
+  const SIZE fitted = SharedGeometry::ClampSizeToLimits(size, limits);
+  return fitted.cx == size.cx && fitted.cy == size.cy;
+}
+
+static SIZE FloatingDefaultSizeAtDpi(UINT dpi) {
+  return {SharedGeometry::ScaleDip(g_settings.floatingDefaultSizeDip.width, dpi),
+          SharedGeometry::ScaleDip(g_settings.floatingDefaultSizeDip.height, dpi)};
 }
 
 // What `intent` sizes a floating window by (SharedGeometry::FloatingSizeSource).
@@ -8063,6 +9942,8 @@ static SharedGeometry::FloatingSizeSource FloatingSizeSourceFor(FloatingPlacemen
     case FloatingPlacementIntent::RuleFloatedCenter:
       return SharedGeometry::FloatingSizeSource::Own;
     case FloatingPlacementIntent::PassiveRestore:
+    case FloatingPlacementIntent::RestoreWorkspaceFrame:
+    case FloatingPlacementIntent::RetryFrame:
     case FloatingPlacementIntent::PreserveAnchor:
     case FloatingPlacementIntent::CenterWithFloatingSize:
     case FloatingPlacementIntent::FailureCenter:
@@ -8071,13 +9952,163 @@ static SharedGeometry::FloatingSizeSource FloatingSizeSourceFor(FloatingPlacemen
   return SharedGeometry::FloatingSizeSource::Remembered;
 }
 
-// Places a floating window as `hint` asks, by the rule both mods share
+// Whether the current rules ask to keep the app's size on restore.
+static bool RulesPreserveAppSize(HWND hwnd) {
+  if (!RuntimeLifecycle::IsAutomaticMode()) return false;
+  const WindowRule* rule =
+      Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::FloatingPlacementOverride);
+  return rule ? rule->preserveFloatingSize : Platform::Windows::ShouldWindowStartFloating(hwnd);
+}
+
+// Keep enough of the top edge reachable to drag the window, including a window
+// that spans displays. Use native work areas so insets don't count as obstacles.
+static bool CanGrabFloatingFrame(const RECT& frame, UINT dpi) {
+  const LONG captionHeight = GetSystemMetricsForDpi(SM_CYCAPTION, dpi);
+  const LONG gripY = frame.top + std::min(SharedGeometry::Height(frame), captionHeight) / 2;
+  struct GripCheck {
+    RECT line;
+    LONG minimumWidth;
+    bool reachable = false;
+  } check{{frame.left, gripY, frame.right, gripY + 1},
+          std::min(SharedGeometry::Width(frame), 2 * captionHeight)};
+  EnumDisplayMonitors(
+      nullptr, &check.line,
+      [](HMONITOR monitor, HDC, LPRECT, LPARAM parameter) WINAPI -> BOOL {
+        auto& grip = *reinterpret_cast<GripCheck*>(parameter);
+        MONITORINFO info{sizeof(info)};
+        RECT visible{};
+        grip.reachable = GetMonitorInfoW(monitor, &info) && IntersectRect(&visible, &grip.line, &info.rcWork) &&
+                         SharedGeometry::Width(visible) >= grip.minimumWidth;
+        return !grip.reachable;
+      },
+      reinterpret_cast<LPARAM>(&check));
+  return check.reachable;
+}
+
+
+// Plans the floating placement `hint` (not RetryFrame) asks for `hwnd`, a
+// window of `workspace` on `monitor`, by the rule both mods share
 // (SharedGeometry::PlanFloatingPlacement). A drag keeps the user's drop point;
 // a passive restore or a failed tile keeps a remembered frame's center on its
-// own monitor; every other placement is centered on the work area.
-static bool RepairFloatingGeometry(
+// own monitor. Returning to the Floating layout can reuse a reachable frame
+// outside the work area. Other placements are centered on the work area.
+// `sizeLimits()` gives the window's size limits as frames at `metrics.dpi`, or
+// nothing; it is called only when they apply. Reads the window's frame and
+// records the app's frame it learns in `workspace`, but places nothing. No
+// value when the size it needs is unknown.
+template <class SizeLimits>
+static std::optional<FloatingTarget> PlanFloatingTarget(
+    Workspace& workspace, HWND hwnd, const FloatingPlacementHint& hint, HMONITOR monitor,
+    const Platform::Monitors::WorkspaceMetrics& metrics, SizeLimits&& sizeLimits) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record) return std::nullopt;
+  const RECT& workArea = metrics.workArea;
+  const UINT targetDpi = metrics.dpi;
+
+  SharedGeometry::FloatingRequest request;
+  workspace.ImportAppFrame(hwnd);
+  request.source = FloatingSizeSourceFor(hint.intent);
+  request.workArea = workArea;
+  request.canResize = record->canResize;
+  request.honorPreserveSize = hint.intent != FloatingPlacementIntent::FailureCenter;
+  request.defaultSize = FloatingDefaultSizeAtDpi(targetDpi);
+  RECT current{};
+  const bool hasCurrent = Platform::Windows::GetWindowFrameRect(hwnd, &current) && !IsRectEmpty(&current);
+  const AppFrame::Sample live{current, GetDpiForWindow(hwnd)};
+  if (hasCurrent && !IsIconic(hwnd) && record->sizeOrigin == Model::SizeOrigin::App &&
+      !AppFrame::HasCompanionPlacement(hwnd) && AppFrame::IsUsefulLaunchFrame(live)) {
+    workspace.ObserveAppFrame(hwnd, live);
+  }
+  if (hasCurrent && !request.canResize) {
+    request.current = SIZE{SharedGeometry::Width(current), SharedGeometry::Height(current)};
+  } else if (record->appFrame) {
+    // Use the physical size the app asked for. The app can supply a different
+    // size for the new monitor when it receives the DPI change.
+    const RECT& app = record->appFrame->frame;
+    request.current = SIZE{SharedGeometry::Width(app), SharedGeometry::Height(app)};
+  }
+  if (record->floatingFrame) {
+    const int sourceDpi = static_cast<int>(record->floatingFrame->dpi);
+    const int dpi = static_cast<int>(targetDpi);
+    request.remembered = SIZE{MulDiv(SharedGeometry::Width(record->floatingFrame->rect), dpi, sourceDpi),
+                              MulDiv(SharedGeometry::Height(record->floatingFrame->rect), dpi, sourceDpi)};
+  }
+  // A remembered size wins over rules, so they are only looked up when needed.
+  const bool usesRules =
+      request.source != SharedGeometry::FloatingSizeSource::Remembered || !record->floatingFrame;
+  if (usesRules && RuntimeLifecycle::IsAutomaticMode()) {
+    if (const WindowRule* rule =
+            Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::FloatingPlacementOverride)) {
+      request.rule = SharedGeometry::ResolveFloatingSizeRule(*rule, workArea, targetDpi);
+    }
+  }
+  const bool restoreWorkspaceFrame = hint.intent == FloatingPlacementIntent::RestoreWorkspaceFrame;
+  if (request.source == SharedGeometry::FloatingSizeSource::Own && !request.current) {
+    request.source = request.rule && !request.rule->preserveSize ? SharedGeometry::FloatingSizeSource::Fallback
+                                                                 : SharedGeometry::FloatingSizeSource::Remembered;
+  }
+  const bool restoresAppSize = hint.intent == FloatingPlacementIntent::RestoreWorkspaceFrame &&
+      record->sizeOrigin == Model::SizeOrigin::App && request.current && RulesPreserveAppSize(hwnd);
+  if (restoresAppSize) {
+    request.source = SharedGeometry::FloatingSizeSource::Own;
+    request.rule.reset();
+  }
+  std::optional<RECT> savedFrame;
+  if (hint.intent == FloatingPlacementIntent::PreserveAnchor) {
+    request.center = hint.anchor;
+  } else if ((restoreWorkspaceFrame || hint.intent == FloatingPlacementIntent::PassiveRestore ||
+              hint.intent == FloatingPlacementIntent::FailureCenter) &&
+             record->floatingFrame &&
+             MonitorFromRect(&record->floatingFrame->rect, MONITOR_DEFAULTTONULL) == monitor) {
+    const POINT center = SharedGeometry::RectCenter(record->floatingFrame->rect);
+    if (!restoresAppSize ||
+        CanGrabFloatingFrame(SharedGeometry::CenteredRect(center, request.current->cx, request.current->cy), targetDpi)) {
+      request.center = center;
+    }
+    if (restoreWorkspaceFrame && !restoresAppSize && record->floatingFrame->dpi == targetDpi &&
+        (request.canResize || hasCurrent)) {
+      savedFrame = record->floatingFrame->rect;
+    }
+  }
+
+  const std::optional<SharedGeometry::FloatingPlacement> placement =
+      SharedGeometry::PlanFloatingPlacement(request);
+  if (!placement) return std::nullopt;
+  // Fit the app's size limits, asked now (PlacementResizes): SWP_NOSENDCHANGING
+  // skips Windows' own clamp, so without this the window is forced past them.
+  // Only asked when they apply.
+  std::optional<SharedGeometry::FrameLimits> frameLimits;
+  const bool restoresAppDimensions = placement->moveOnly && request.canResize &&
+                                     PlacementResizes(hwnd, placement->frame);
+  if (placement->appliesLimits || restoresAppDimensions) frameLimits = sizeLimits();
+  RECT target = frameLimits ? SharedGeometry::FitFloatingPlacementToLimits(*placement, *frameLimits)
+                            : placement->frame;
+  bool moveOnly = placement->moveOnly && !restoresAppDimensions;
+  if (restoresAppDimensions && frameLimits) {
+    const SIZE size = SharedGeometry::ClampSizeToLimits(*request.current, *frameLimits);
+    target = SharedGeometry::CenteredRect(placement->center, size.cx, size.cy);
+  }
+  if (savedFrame) {
+    SIZE size = request.canResize ? *request.remembered
+                                  : SIZE{SharedGeometry::Width(current), SharedGeometry::Height(current)};
+    if (frameLimits) size = SharedGeometry::ClampSizeToLimits(size, *frameLimits);
+    savedFrame->right = savedFrame->left + size.cx;
+    savedFrame->bottom = savedFrame->top + size.cy;
+    if (CanGrabFloatingFrame(*savedFrame, targetDpi)) {
+      target = *savedFrame;
+      moveOnly = !request.canResize;
+    }
+  }
+  return FloatingTarget{target, moveOnly, placement->moveOnly};
+}
+
+// Places a floating window as `hint` asks (PlanFloatingTarget). A retry goes
+// where its placement went before (RetryFrame), unless the window has outgrown
+// that frame. True when it was placed; PlaceFloatingWindow settles whether it
+// still waits for the placement.
+static bool PlaceFloatingWindowByHint(
     const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd,
-    const FloatingPlacementHint& hint) {
+    const FloatingPlacementHint& hint, const ConformanceLease* repairing = nullptr) {
   const WindowRecord* record = workspace.Find(hwnd);
   // A hung window shown by its ghost can't be placed (see PlaceTiledWindow);
   // the ghost stays wherever it is, or wherever the user drags it.
@@ -8092,108 +10123,258 @@ static bool RepairFloatingGeometry(
 
   Platform::Monitors::WorkspaceMetrics metrics;
   if (!Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) return false;
-  const RECT& workArea = metrics.workArea;
-  const UINT targetDpi = metrics.dpi;
 
-  SharedGeometry::FloatingRequest request;
-  request.source = FloatingSizeSourceFor(hint.intent);
-  request.workArea = workArea;
-  request.canResize = record->canResize;
-  request.honorPreserveSize = hint.intent != FloatingPlacementIntent::FailureCenter;
-  request.defaultSize = SIZE{SharedGeometry::ScaleDip(g_settings.floatingDefaultSizeDip.width, targetDpi),
-                             SharedGeometry::ScaleDip(g_settings.floatingDefaultSizeDip.height, targetDpi)};
-  RECT current{};
-  if (Platform::Windows::GetWindowFrameRect(hwnd, &current) && current.right > current.left &&
-      current.bottom > current.top) {
-    request.current = SIZE{SharedGeometry::Width(current), SharedGeometry::Height(current)};
-  }
-  if (record->hasFloatingRect) {
-    const int sourceDpi = static_cast<int>(record->floatingDpi ? record->floatingDpi : 96);
-    const int dpi = static_cast<int>(targetDpi);
-    request.remembered = SIZE{MulDiv(SharedGeometry::Width(record->floatingRect), dpi, sourceDpi),
-                              MulDiv(SharedGeometry::Height(record->floatingRect), dpi, sourceDpi)};
-  }
-  // A remembered size wins over rules, so they are only looked up when needed.
-  const bool usesRules =
-      request.source != SharedGeometry::FloatingSizeSource::Remembered || !record->hasFloatingRect;
-  if (usesRules && RuntimeLifecycle::IsAutomaticMode()) {
-    if (const WindowRule* rule =
-            Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::FloatingPlacementOverride)) {
-      request.rule = SharedGeometry::ResolveFloatingSizeRule(*rule, workArea, targetDpi);
+  ConstraintProbeRefresh limits;
+  const ConstraintProbeRefresh* asked = nullptr;
+  auto askLimits = [&] {
+    asked = &limits;
+    return AskFloatingSizeLimits(workspace, hwnd, metrics.dpi, &limits);
+  };
+  FloatingPlacementHint owed = hint;
+  std::optional<FloatingTarget> target;
+  if (hint.intent == FloatingPlacementIntent::RetryFrame) {
+    owed.alreadyAttempted = true;
+    target = FloatingTarget{hint.retryFrame, hint.followAppSize, hint.followAppSize};
+    if (hint.followAppSize) {
+      RECT current{};
+      if (!Platform::Windows::GetWindowFrameRect(hwnd, &current)) return false;
+      target->frame = SharedGeometry::CenteredRect(SharedGeometry::RectCenter(hint.retryFrame),
+                                                   SharedGeometry::Width(current), SharedGeometry::Height(current));
+    } else if (PlacementResizes(hwnd, hint.retryFrame)) {
+      const auto frameLimits = askLimits();
+      if (frameLimits && !FrameWithinLimits(hint.retryFrame, *frameLimits)) {
+        workspace.ClearPendingFloatingPlacement(hwnd);
+        CancelConformanceLease(hwnd);
+        return false;
+      }
     }
-  }
-  if (hint.intent == FloatingPlacementIntent::PreserveAnchor) {
-    request.center = hint.anchor;
-  } else if ((hint.intent == FloatingPlacementIntent::PassiveRestore ||
-              hint.intent == FloatingPlacementIntent::FailureCenter) &&
-             record->hasFloatingRect &&
-             MonitorFromRect(&record->floatingRect, MONITOR_DEFAULTTONULL) == monitor) {
-    request.center = SharedGeometry::RectCenter(record->floatingRect);
-  }
-
-  const std::optional<SharedGeometry::FloatingPlacement> placement =
-      SharedGeometry::PlanFloatingPlacement(request);
-  if (!placement) return false;
-  // Fit the app's size limits: SWP_NOSENDCHANGING skips Windows' own clamp, so
-  // without this the window is forced past them. Only probed when they apply.
-  RECT target = placement->frame;
-  if (placement->appliesLimits) {
-    if (const auto limits = FloatingSizeLimits(workspace, hwnd, targetDpi)) {
-      target = SharedGeometry::FitFloatingPlacementToLimits(*placement, *limits);
-    }
+  } else {
+    target = PlanFloatingTarget(workspace, hwnd, hint, monitor, metrics, askLimits);
+    if (!target) return false;
   }
   // The window can enter a non-participating physical state while the placement
   // target is being calculated. Never overwrite it.
   if (Platform::Windows::GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) {
     return false;
   }
-  return PlaceFloatingWindow(workspace, hwnd, targetDpi, target, placement->moveOnly);
+  const PlacementResult result = PlaceFloatingWindow(workspace, hwnd, metrics.dpi, *target, owed, asked, repairing);
+  return result == PlacementResult::Success || result == PlacementResult::AdjustedByWindow;
 }
 
-// Grows (direction > 0) or shrinks a floating window (a Floating-layout member
-// or a per-window floating record) by one step around its center. Each dimension changes by the step percentage of the work area's,
-// within the app's size limits and the work area. A window already past a limit
-// is not pushed further in that direction. False when nothing changes.
-static bool StepFloatingWindowSize(
-    const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd, int direction) {
+// Where PlaceFloatingWindowByHint will put `hwnd`, a window of `trial` on
+// `monitor` waiting for `hint`, planned with its cached size limits instead of
+// asking the window, so nothing is sent to it. Published to the companion.
+// Changes `trial` as the placement would (the app's frame it learns). No value
+// for a retry (it goes where it went before), a window MultiWM can't move, or
+// a placement whose limits apply but aren't cached.
+static std::optional<FloatingTarget> PredictFloatingTarget(
+    Workspace& trial, HWND hwnd, const FloatingPlacementHint& hint, HMONITOR monitor,
+    const Platform::Monitors::WorkspaceMetrics& metrics) {
+  const WindowRecord* record = trial.Find(hwnd);
+  if (!record || !record->canMove || hint.intent == FloatingPlacementIntent::RetryFrame) return std::nullopt;
+  bool limitsUnknown = false;
+  const std::optional<FloatingTarget> target = PlanFloatingTarget(trial, hwnd, hint, monitor, metrics, [&] {
+    const auto limits = FloatingFrameLimits(trial.Find(hwnd)->constraints, metrics.dpi);
+    limitsUnknown = !limits;
+    return limits;
+  });
+  if (limitsUnknown) return std::nullopt;
+  return target;
+}
+
+// A floating window's span after one grow (`direction` > 0) or shrink step of
+// the step percentage of `areaSpan`. It stays within the window's `minimum` and
+// `maximum` (0: none), at least `smallest` and at most `areaSpan`, and never
+// moves further outside them.
+static LONG StepFloatingSpan(LONG span, LONG areaSpan, LONG minimum, LONG maximum, LONG smallest, int direction) {
+  const LONG step = std::max<LONG>(1, MulDiv(areaSpan, static_cast<int>(g_settings.resizeStepPercent), 100));
+  const LONG lowest = std::max(smallest, minimum);
+  LONG highest = areaSpan;
+  if (maximum > 0) highest = std::min(highest, maximum);
+  return direction > 0 ? std::max(span, std::min(span + step, highest))
+                       : std::min(span, std::max(span - step, lowest));
+}
+
+// One grow or shrink step around the current center. Each dimension changes by
+// a percentage of the work area's span, within the app and work-area limits.
+static std::optional<RECT> PlanFloatingSizeStep(
+    const RECT& current, const Platform::Monitors::WorkspaceMetrics& metrics,
+    const std::optional<SharedGeometry::FrameLimits>& limits, int direction) {
+  const RECT& workArea = metrics.workArea;
+  const LONG smallest = SharedGeometry::ScaleDip(100, metrics.dpi);
+  const LONG width = Layout::RectWidth(current);
+  const LONG height = Layout::RectHeight(current);
+  const SharedGeometry::FrameLimits none{};
+  const SharedGeometry::FrameLimits& frame = limits ? *limits : none;
+  const LONG newWidth =
+      StepFloatingSpan(width, Layout::RectWidth(workArea), frame.minWidth, frame.maxWidth, smallest, direction);
+  const LONG newHeight =
+      StepFloatingSpan(height, Layout::RectHeight(workArea), frame.minHeight, frame.maxHeight, smallest, direction);
+  if (newWidth == width && newHeight == height) return std::nullopt;
+
+  return SharedGeometry::ClampToArea(
+      SharedGeometry::CenteredRect(SharedGeometry::RectCenter(current), newWidth, newHeight), workArea);
+}
+
+// One arrow-key step for a floating frame. A move shifts it by the step
+// percentage of the work area toward `direction`. A resize makes it wider
+// (Right), narrower (Left), taller (Down) or shorter (Up) by the same step, as
+// Grow and Shrink do, keeping its left or top edge. Either way it stays in the
+// work area. No value when nothing would change.
+static std::optional<RECT> PlanFloatingArrowStep(
+    const RECT& current, const Platform::Monitors::WorkspaceMetrics& metrics,
+    const std::optional<SharedGeometry::FrameLimits>& limits, Direction direction, bool resize) {
+  const bool horizontal = IsHorizontal(direction);
+  const LONG areaSpan = horizontal ? Layout::RectWidth(metrics.workArea) : Layout::RectHeight(metrics.workArea);
+  RECT target = current;
+  if (resize) {
+    const SharedGeometry::FrameLimits none{};
+    const SharedGeometry::FrameLimits& frame = limits ? *limits : none;
+    const LONG span = horizontal ? Layout::RectWidth(current) : Layout::RectHeight(current);
+    const LONG newSpan = StepFloatingSpan(span, areaSpan, horizontal ? frame.minWidth : frame.minHeight,
+                                          horizontal ? frame.maxWidth : frame.maxHeight,
+                                          SharedGeometry::ScaleDip(100, metrics.dpi), IsForward(direction) ? 1 : -1);
+    if (horizontal) {
+      target.right = target.left + newSpan;
+    } else {
+      target.bottom = target.top + newSpan;
+    }
+    target = SharedGeometry::ClampToArea(target, metrics.workArea);
+  } else {
+    // A move keeps the size; a frame larger than the work area stays at its
+    // left or top edge.
+    LONG step = std::max<LONG>(1, MulDiv(areaSpan, static_cast<int>(g_settings.resizeStepPercent), 100));
+    if (!IsForward(direction)) step = -step;
+    OffsetRect(&target, horizontal ? step : 0, horizontal ? 0 : step);
+    target = SharedGeometry::MoveInsideArea(target, metrics.workArea);
+  }
+  if (EqualRect(&target, &current)) return std::nullopt;
+  return target;
+}
+
+// Plans a floating step from the window's frame, its work area's metrics and
+// its size limits (no value for those when it isn't resized).
+using FloatingStepPlanner = std::function<std::optional<RECT>(
+    const RECT& current, const Platform::Monitors::WorkspaceMetrics& metrics,
+    const std::optional<SharedGeometry::FrameLimits>& limits)>;
+
+// How a floating step went: done, nothing to change (at the edge or a size
+// limit), or the window couldn't be placed.
+enum class StepResult { Done, Unchanged, Failed };
+
+// Places a member of `workspace` sized as a floating window where `plan` says.
+// Failed when it can't be moved. One without a resize border is resized too:
+// the step is the user's, and it stays within the window's size limits. A step
+// the app didn't answer, or refused, is Done: the window waits for the step's
+// frame (RetryFrame) and a lease retries it, as for any other floating placement.
+static StepResult StepFloatingWindow(
+    const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd, bool resizes, const FloatingStepPlanner& plan) {
   const WindowRecord* record = workspace.Find(hwnd);
-  if (!record || !record->canMove || !record->canResize || !IsWindow(hwnd) ||
+  if (!record || !record->canMove || !IsWindow(hwnd) ||
       Platform::Windows::GhostWindowOf(hwnd) ||
       Platform::Windows::GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) {
-    return false;
+    return StepResult::Failed;
   }
   HMONITOR monitor = key.ResolveMonitor();
   Platform::Monitors::WorkspaceMetrics metrics;
   RECT current{};
   if (!monitor || !Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics) ||
       !Platform::Windows::GetWindowFrameRect(hwnd, &current)) {
-    return false;
+    return StepResult::Failed;
   }
 
-  const RECT& workArea = metrics.workArea;
-  // The app's limits at this monitor's DPI, probed when the cached report is
-  // from another one: placement skips the app's own clamp (SWP_NOSENDCHANGING).
-  const std::optional<SharedGeometry::FrameLimits> limits = FloatingSizeLimits(workspace, hwnd, metrics.dpi);
-  const LONG smallest = SharedGeometry::ScaleDip(100, metrics.dpi);
-  auto stepSpan = [&](LONG span, LONG areaSpan, LONG minimum, LONG maximum) {
-    const LONG step = std::max<LONG>(1, MulDiv(areaSpan, static_cast<int>(g_settings.resizeStepPercent), 100));
-    const LONG lowest = std::max(smallest, limits ? minimum : 1);
-    LONG highest = areaSpan;
-    if (limits && maximum > 0) highest = std::min(highest, maximum);
-    return direction > 0 ? std::max(span, std::min(span + step, highest))
-                         : std::min(span, std::max(span - step, lowest));
-  };
-  const LONG width = Layout::RectWidth(current);
-  const LONG height = Layout::RectHeight(current);
-  const SharedGeometry::FrameLimits none{};
-  const SharedGeometry::FrameLimits& frame = limits ? *limits : none;
-  const LONG newWidth = stepSpan(width, Layout::RectWidth(workArea), frame.minWidth, frame.maxWidth);
-  const LONG newHeight = stepSpan(height, Layout::RectHeight(workArea), frame.minHeight, frame.maxHeight);
-  if (newWidth == width && newHeight == height) return false;
+  ConstraintProbeRefresh asked;
+  const auto limits = resizes ? AskFloatingSizeLimits(workspace, hwnd, metrics.dpi, &asked) : std::nullopt;
+  const auto target = plan(current, metrics, limits);
+  if (!target) return StepResult::Unchanged;
+  const bool followAppSize = !resizes && record->sizeOrigin == Model::SizeOrigin::App;
+  workspace.ClearPendingFloatingPlacement(hwnd);  // The step replaces it.
+  const PlacementResult result = PlaceFloatingWindow(
+      workspace, hwnd, metrics.dpi, {*target, !resizes, followAppSize},
+      {.intent = FloatingPlacementIntent::RetryFrame, .retryFrame = *target, .followAppSize = followAppSize},
+      resizes ? &asked : nullptr, nullptr);
+  if (result == PlacementResult::Success || result == PlacementResult::AdjustedByWindow) return StepResult::Done;
+  return (result == PlacementResult::Unresponsive || result == PlacementResult::Refused) &&
+                 IsFloatingPlacementMember(workspace, *workspace.Find(hwnd))
+             ? StepResult::Done
+             : StepResult::Failed;
+}
 
-  const RECT target = SharedGeometry::ClampToArea(
-      SharedGeometry::CenteredRect(SharedGeometry::RectCenter(current), newWidth, newHeight), workArea);
-  return PlaceFloatingWindow(workspace, hwnd, metrics.dpi, target, false);
+// False when it can't be placed, or nothing changed.
+static bool StepFloatingWindowSize(
+    const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd, int direction) {
+  return StepFloatingWindow(key, workspace, hwnd, true, [direction](const RECT& current, const auto& metrics,
+                                                                    const auto& limits) {
+    return PlanFloatingSizeStep(current, metrics, limits, direction);
+  }) == StepResult::Done;
+}
+
+// One arrow-key move or resize of a floating window (PlanFloatingArrowStep).
+static StepResult StepFloatingWindowToward(
+    const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd, Direction direction, bool resize) {
+  return StepFloatingWindow(key, workspace, hwnd, resize, [direction, resize](const RECT& current, const auto& metrics,
+                                                                             const auto& limits) {
+    return PlanFloatingArrowStep(current, metrics, limits, direction, resize);
+  });
+}
+
+// Places a window outside any workspace where `plan` says, on `monitor`'s work
+// area. Failed when it can't be moved; one without a resize border is resized
+// too (StepFloatingWindow).
+static StepResult StepWindowDirectly(HWND hwnd, HMONITOR monitor, bool resizes, const FloatingStepPlanner& plan) {
+  const WindowRecord window = Platform::Windows::MakeWindowRecord(hwnd);
+  Platform::Monitors::WorkspaceMetrics metrics;
+  RECT current{};
+  if (!window.canMove || Platform::Windows::GhostWindowOf(hwnd) ||
+      !Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics) ||
+      !Platform::Windows::GetWindowFrameRect(hwnd, &current)) {
+    return StepResult::Failed;
+  }
+
+  const WindowConstraints limitsReply = resizes ? Platform::Windows::ProbeWindowConstraints(hwnd) : WindowConstraints{};
+  const auto limits = resizes ? FloatingFrameLimits(limitsReply, metrics.dpi) : std::nullopt;
+  const std::optional<RECT> target = plan(current, metrics, limits);
+  if (!target) return StepResult::Unchanged;
+  if (!Platform::Windows::IsSameLiveWindow(hwnd, window.pid)) return StepResult::Failed;
+
+  const PlacementObservation placed = Platform::Windows::PlaceWindowChecked(
+      hwnd, window.canMove, *target, !resizes, resizes ? &limitsReply : nullptr);
+  if (placed.result != PlacementResult::Success && placed.result != PlacementResult::AdjustedByWindow) {
+    return StepResult::Failed;
+  }
+  // Pins still have records when commands place them directly.
+  if (!SharedGeometry::SameSize(placed.before, placed.observed)) {
+    const auto origin = resizes && (placed.result == PlacementResult::Success ||
+                                   SharedGeometry::SameSize(*target, placed.observed))
+        ? Model::SizeOrigin::Chosen : Model::SizeOrigin::App;
+    g_workspaces.UpdateOwner(hwnd, [&](Workspace& owner) {
+      const WindowRecord* record = owner.Find(hwnd);
+      return record->pinned && record->pid == window.pid &&
+             owner.AcceptSizeChange(hwnd, placed.before, placed.observed, origin);
+    });
+  }
+  return StepResult::Done;
+}
+
+// An explicit resize independent of the saved layout. A zero direction
+// resets it to the configured floating size at the center of its work area.
+static StepResult ResizeWindowDirectly(HWND hwnd, HMONITOR monitor, int direction) {
+  return StepWindowDirectly(hwnd, monitor, true, [direction](const RECT& current, const auto& metrics,
+                                                             const auto& limits) -> std::optional<RECT> {
+    if (direction) return PlanFloatingSizeStep(current, metrics, limits, direction);
+    const auto placement = SharedGeometry::PlanFloatingPlacement({
+        .workArea = metrics.workArea, .defaultSize = FloatingDefaultSizeAtDpi(metrics.dpi)});
+    if (!placement) return std::nullopt;
+    return limits ? SharedGeometry::FitFloatingPlacementToLimits(*placement, *limits) : placement->frame;
+  });
+}
+
+// One arrow-key move or resize of a window outside any workspace.
+static StepResult StepWindowDirectlyToward(HWND hwnd, HMONITOR monitor, Direction direction, bool resize) {
+  return StepWindowDirectly(hwnd, monitor, resize, [direction, resize](const RECT& current, const auto& metrics,
+                                                                      const auto& limits) {
+    return PlanFloatingArrowStep(current, metrics, limits, direction, resize);
+  });
 }
 
 static bool RememberCurrentFloatingGeometry(
@@ -8216,40 +10397,84 @@ static bool RememberCurrentFloatingGeometry(
   return workspace.RememberFloatingGeometry(hwnd, frame, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
 }
 
+// Remembers where `hwnd` is shown, captured at `dpi`, as its floating frame.
+// Nothing for a minimized, maximized, hidden or cloaked window, whose frame
+// isn't where it shows, or one whose frame can't be read.
+static void RememberShownFrame(Workspace& workspace, HWND hwnd, UINT dpi) {
+  RECT frame{};
+  if (Platform::Windows::IsSuspendedOrCloaked(hwnd) || !Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &frame)) {
+    return;
+  }
+  workspace.RememberFloatingGeometry(hwnd, frame, dpi);
+}
+
 // Leaving the Floating layout: remembers each active member's current frame,
 // captured at `dpi`, so returning to the layout restores where the windows
 // really were. A frame the app chose, or a keyboard snap, is not recorded
 // otherwise. Minimized, maximized, hidden and cloaked members keep theirs.
 static void RememberFloatingLayoutFrames(Workspace& workspace, UINT dpi) {
   for (HWND hwnd : workspace.TiledWindows()) {
-    RECT frame{};
-    if (Platform::Windows::IsSuspendedOrCloaked(hwnd) || !Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &frame)) {
-      continue;
-    }
-    workspace.RememberFloatingGeometry(hwnd, frame, dpi);
+    if (workspace.Find(hwnd)->sizeOrigin != Model::SizeOrigin::Tile) RememberShownFrame(workspace, hwnd, dpi);
   }
 }
 
-// Entering the workspace-level Floating layout is a state restoration, not a
-// per-window drag/float command. Restore each active tiled member's complete
-// remembered floating rectangle; windows without memory use the configured
-// centered fallback. Per-window Floating records are already user-positioned and
-// deliberately remain untouched.
-static void RestoreWorkspaceFloatingGeometry(
-    const DesktopMonitorKey& key, Workspace& workspace) {
-  if (workspace.Layout() != TileLayout::Floating) return;
+// Places each window of the workspace at `key` that waits for a floating
+// placement (WindowRecord::pendingFloatingPlacement) and can be placed now, and
+// saves the workspace if it tried any. One that
+// can't be placed yet (minimized, cloaked or hung) keeps waiting for a later
+// arrangement; one that doesn't answer is also retried by its lease
+// (PlaceUnderLease); one MultiWM can't move stops waiting.
+// Called by ArrangeWorkspace once the layout is settled, so it works on the
+// saved workspace.
+static void PlaceWindowsAwaitingFloatingPlacement(const DesktopMonitorKey& key) {
+  Workspace workspace;
+  if (!g_workspaces.Load(key, &workspace)) return;
+  bool changed = false;
+  for (HWND hwnd : workspace.WindowsAwaitingFloatingPlacement()) {
+    const WindowRecord* record = workspace.Find(hwnd);
+    if (!record || !record->pendingFloatingPlacement) continue;
+    if (!record->canMove) {
+      changed |= workspace.ClearPendingFloatingPlacement(hwnd);
+      continue;
+    }
+    if (Platform::Windows::IsSuspendedOrCloaked(hwnd)) continue;
+    const FloatingPlacementHint hint = *record->pendingFloatingPlacement;
+    ConformanceLease lease;
+    const auto* repairing = (record->lastPlacementResult == PlacementResult::Unresponsive ||
+                             record->lastPlacementResult == PlacementResult::Refused) &&
+                                    ReadConformanceLease(hwnd, &lease) == ConformanceLeaseReadResult::Active &&
+                                    lease.kind == ConformanceLeaseKind::Floating ? &lease : nullptr;
+    PlaceFloatingWindowByHint(key, workspace, hwnd, hint, repairing);
+    changed = true;  // Placed, or its result recorded.
+  }
+  if (changed) g_workspaces.Save(key, workspace);
+}
 
-  const std::vector<HWND> active = workspace.TiledWindows();
-  const FloatingPlacementHint passiveRestore{};
-  for (HWND hwnd : active) {
-    RepairFloatingGeometry(key, workspace, hwnd, passiveRestore);
+// Entering the workspace-level Floating layout, by any path (a layout choice,
+// a pause, a rollback), is a state restoration, not a per-window float: each
+// member with a remembered floating frame waits for it, which arranging the
+// workspace applies. One without stays where it is, which is remembered for it
+// (captured at `dpi`), so a restore while floating returns it there: centring
+// every such window, as a single float does, would stack them. Its tile's size
+// is its floating size then, so floating it later leaves it there too. Per-window
+// Floating records are already user-positioned and deliberately remain untouched.
+static void AwaitRememberedFloatingFrames(Workspace& workspace, UINT dpi) {
+  if (workspace.Layout() != TileLayout::Floating) return;
+  for (HWND hwnd : workspace.TiledWindows()) {
+    const WindowRecord* record = workspace.Find(hwnd);
+    if (record && record->floatingFrame) {
+      workspace.AwaitFloatingPlacement(hwnd, {FloatingPlacementIntent::RestoreWorkspaceFrame});
+    } else {
+      RememberShownFrame(workspace, hwnd, dpi);
+      if (record && record->floatingFrame) workspace.KeepSizeWhenFloating(hwnd);
+    }
   }
 }
 
 } // namespace Placement
-// WHAM@5 end 17
-// WHAM@5 begin 18: src/multiwm/model/repository.h
-// Workspace snapshots and reverse ownership index.
+// WHAM@5 end 21
+// WHAM@5 begin 22: src/multiwm/model/repository.h
+// Workspace snapshots and which one owns each window.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
 namespace Model {
@@ -8273,91 +10498,71 @@ std::optional<TileLayout> WorkspaceRepository::LayoutOf(const DesktopMonitorKey&
   return it->second.Layout();
 }
 
+bool WorkspaceRepository::HasLayoutMembers(const DesktopMonitorKey& key) const {
+  const auto it = states_.find(key);
+  return it != states_.end() && it->second.HasLayoutMembers();
+}
+
+std::optional<TileLayout> WorkspaceRepository::PausedLayoutOf(const DesktopMonitorKey& key) const {
+  const auto it = states_.find(key);
+  if (it == states_.end()) return std::nullopt;
+  return it->second.PausedLayout();
+}
+
 void WorkspaceRepository::Save(
     const DesktopMonitorKey& key, const Workspace& workspace) {
   RuntimeLifecycle::AssertWmThread(L"WorkspaceRepository::Save");
   ++Diagnostics::g_runtime.counters.workspaceSaves;
   workspace.Validate(key, L"repository save");
 
-  // Remove this workspace key from the reverse index for the previous snapshot.
-  // Re-indexing the whole small workspace keeps the code simple and guarantees the
-  // index follows every semantic mutation made through Workspace.
-  auto oldStateIt = states_.find(key);
-  if (oldStateIt != states_.end()) {
-    for (const auto& record : oldStateIt->second.Records()) {
-      auto ownersIt = ownersByWindow_.find(record.first);
-      if (ownersIt == ownersByWindow_.end()) continue;
-
-      auto& owners = ownersIt->second;
-      std::erase_if(owners, [&](const DesktopMonitorKey& ownerKey) {
-        return ownerKey == key;
-      });
-      if (owners.empty()) ownersByWindow_.erase(ownersIt);
-    }
+  Workspace saved = workspace;
+  for (const auto& [hwnd, record] : workspace.Records()) {
+    const auto owner = ownerByWindow_.find(hwnd);
+    if (owner == ownerByWindow_.end() || owner->second == key) continue;
+    Diagnostics::RecordEvent(L"out-of-date workspace copy saved without a window that moved hwnd=%p", hwnd);
+    saved.Forget(hwnd);
   }
 
-  states_[key] = workspace;
+  std::optional<Workspace> before;
+  if (const auto old = states_.find(key); old != states_.end()) before = std::move(old->second);
+  if (before) {
+    for (const auto& [hwnd, record] : before->Records()) ownerByWindow_.erase(hwnd);
+  }
+  for (const auto& [hwnd, record] : saved.Records()) ownerByWindow_[hwnd] = key;
+  const Workspace& after = states_[key] = std::move(saved);
   ++revision_;
+  if (before) Placement::DiscardProofsOfDepartures(*before, after);
+}
 
-  // Add the replacement snapshot to the reverse index. Preserve multiple owner
-  // keys if they exist so EnsureUniqueWindowOwnership can still repair old bugs.
-  for (const auto& record : workspace.Records()) {
-    auto& owners = ownersByWindow_[record.first];
-    if (std::none_of(
-            owners.begin(), owners.end(),
-            [&](const DesktopMonitorKey& ownerKey) {
-              return ownerKey == key;
-            })) {
-      owners.push_back(key);
-    }
-  }
+std::optional<DesktopMonitorKey> WorkspaceRepository::OwnerOf(HWND hwnd) const {
+  const auto owner = ownerByWindow_.find(hwnd);
+  if (owner == ownerByWindow_.end()) return std::nullopt;
+  return owner->second;
+}
+
+const WindowRecord* WorkspaceRepository::RecordOf(HWND hwnd) const {
+  const auto owner = ownerByWindow_.find(hwnd);
+  return owner == ownerByWindow_.end() ? nullptr : states_.at(owner->second).Find(hwnd);
 }
 
 bool WorkspaceRepository::IsTracked(HWND hwnd) const {
-  if (!hwnd) return false;
-  auto it = ownersByWindow_.find(hwnd);
-  return it != ownersByWindow_.end() && !it->second.empty();
+  return ownerByWindow_.contains(hwnd);
 }
 
 bool WorkspaceRepository::IsTiled(HWND hwnd) const {
-  if (!hwnd) return false;
-  auto ownersIt = ownersByWindow_.find(hwnd);
-  if (ownersIt == ownersByWindow_.end()) return false;
-  for (const auto& key : ownersIt->second) {
-    auto stateIt = states_.find(key);
-    if (stateIt != states_.end() && stateIt->second.IsTiled(hwnd)) return true;
-  }
-  return false;
+  const auto owner = ownerByWindow_.find(hwnd);
+  return owner != ownerByWindow_.end() && states_.at(owner->second).IsTiled(hwnd);
 }
 
 bool WorkspaceRepository::IsSuspendedMaximized(HWND hwnd) const {
-  if (!hwnd) return false;
-  auto ownersIt = ownersByWindow_.find(hwnd);
-  if (ownersIt == ownersByWindow_.end()) return false;
-  for (const auto& key : ownersIt->second) {
-    auto stateIt = states_.find(key);
-    if (stateIt == states_.end()) continue;
-    const WindowRecord* record = stateIt->second.Find(hwnd);
-    if (record && record->state == ManageState::Suspended &&
-        record->suspensionReason == SuspensionReason::Maximized) {
-      return true;
-    }
-  }
-  return false;
-}
-
-std::vector<DesktopMonitorKey> WorkspaceRepository::OwnersOf(HWND hwnd) const {
-  if (!hwnd) return {};
-  auto it = ownersByWindow_.find(hwnd);
-  return it != ownersByWindow_.end() ? it->second : std::vector<DesktopMonitorKey>{};
+  const WindowRecord* record = RecordOf(hwnd);
+  return record && record->state == ManageState::Suspended && record->suspensionReason == SuspensionReason::Maximized;
 }
 
 std::vector<HWND> WorkspaceRepository::KnownWindows() const {
   std::vector<HWND> known;
-  known.reserve(ownersByWindow_.size());
-  for (const auto& entry : ownersByWindow_) {
-    if (!entry.second.empty()) known.push_back(entry.first);
-  }
+  known.reserve(ownerByWindow_.size());
+  for (const auto& entry : ownerByWindow_) known.push_back(entry.first);
   return known;
 }
 
@@ -8366,26 +10571,21 @@ WorkspaceRepository::Snapshot() const {
   return {states_.begin(), states_.end()};
 }
 
-std::vector<std::pair<HWND, std::vector<DesktopMonitorKey>>>
-WorkspaceRepository::OwnershipIndexSnapshot() const {
-  return {ownersByWindow_.begin(), ownersByWindow_.end()};
-}
-
 uint64_t WorkspaceRepository::Revision() const {
   return revision_;
 }
 
 } // namespace Model
-// WHAM@5 end 18
+// WHAM@5 end 22
 
 // Planning and placing tiled windows.
-// WHAM@5 begin 19: src/multiwm/layout/planning.h
+// WHAM@5 begin 23: src/multiwm/layout/planning.h
 // Model-aware layout planning and constraint candidate searches.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
 namespace Layout {
 
-struct AdmissionRecoveryPlan {
+struct SettlingRecoveryPlan {
   Workspace workspace;
   HWND window = nullptr;
   size_t fromIndex = 0;
@@ -8429,7 +10629,7 @@ static std::vector<WindowConstraints> ActiveWindowConstraints(
 // True when `slot` is at least the window's reported minimum size. A window
 // without a valid minimum-size report fits any slot.
 //
-// This is the single fit predicate for the planner: admission recovery,
+// This is the single fit predicate for the planner: settling recovery,
 // conflict reporting and plan validation all use it so they can never disagree
 // about whether a slot is usable.
 static bool WindowConstraintFitsSlot(
@@ -8512,40 +10712,6 @@ static bool BuildAdaptiveDwindleLayout(
   }
 
   const LONG maximumSpan = std::max(RectWidth(workArea), RectHeight(workArea));
-  auto requiredSpan = [&](LONG first, LONG tail, size_t splitIndex,
-                          bool adaptive) {
-    const double fixedRatio = ClampSplitRatio(ratios[splitIndex]);
-    auto fits = [&](LONG span) {
-      if (span < 2) return false;
-      const LONG usable = UsableSplitSpan(span, gap);
-      if (usable < 2) return false;
-
-      const LONG currentAllocated = SplitLeadingSpan(usable, fixedRatio);
-      if (currentAllocated >= first && usable - currentAllocated >= tail) {
-        return true;
-      }
-      if (!adaptive) return false;
-
-      const auto [minimumAdaptive, maximumAdaptive] = AdaptiveSplitSpanBounds(usable, fixedRatio, adaptiveDeviation);
-      const LONG lower = std::max(first, minimumAdaptive);
-      const LONG upper = std::min(usable - tail, maximumAdaptive);
-      return lower <= upper;
-    };
-
-    if (!fits(maximumSpan)) return maximumSpan + 1;
-    LONG low = 2;
-    LONG high = maximumSpan;
-    while (low < high) {
-      const LONG middle = low + (high - low) / 2;
-      if (fits(middle)) {
-        high = middle;
-      } else {
-        low = middle + 1;
-      }
-    }
-    return low;
-  };
-
   // Minimum extent of each recursive tail. Fixed descendants preserve their
   // current ratios; adaptive descendants contribute only the space they need
   // within the permitted distance from their saved ratios.
@@ -8556,11 +10722,11 @@ static bool BuildAdaptiveDwindleLayout(
     SIZE combined{
         std::max(first.cx, tail.cx),
         std::max(first.cy, tail.cy)};
-    const bool adaptive = splitIndex < adaptiveSplitCount;
+    const SharedSplits::SplitFit fit{ratios[splitIndex], splitIndex < adaptiveSplitCount, adaptiveDeviation};
     if (AlternatingAxis(FirstSplitAxis(workArea), splitIndex) == Axis::X) {
-      combined.cx = requiredSpan(first.cx, tail.cx, splitIndex, adaptive);
+      combined.cx = SharedSplits::RequiredSplitSpan(fit, gap, first.cx, tail.cx, maximumSpan);
     } else {
-      combined.cy = requiredSpan(first.cy, tail.cy, splitIndex, adaptive);
+      combined.cy = SharedSplits::RequiredSplitSpan(fit, gap, first.cy, tail.cy, maximumSpan);
     }
     subtreeMinimums[splitIndex] = combined;
   }
@@ -8586,17 +10752,10 @@ static bool BuildAdaptiveDwindleLayout(
     const LONG tailMinimum = vertical
         ? subtreeMinimums[splitIndex + 1].cx
         : subtreeMinimums[splitIndex + 1].cy;
-    const LONG desired = SplitLeadingSpan(usable, ClampSplitRatio(ratios[splitIndex]));
-    LONG firstSpan = desired;
-    if (desired < firstMinimum || usable - desired < tailMinimum) {
-      const auto [minimumAdaptive, maximumAdaptive] =
-          AdaptiveSplitSpanBounds(usable, ratios[splitIndex], adaptiveDeviation);
-      const LONG lower = std::max(firstMinimum, minimumAdaptive);
-      const LONG upper = std::min(usable - tailMinimum, maximumAdaptive);
-      if (lower > upper) return false;
-      firstSpan = std::clamp<LONG>(desired, lower, upper);
-    }
-    ratios[splitIndex] = static_cast<double>(firstSpan) / usable;
+    const std::optional<LONG> firstSpan =
+        SharedSplits::FitSplitFirstSpan({ratios[splitIndex], true, adaptiveDeviation}, usable, firstMinimum, tailMinimum);
+    if (!firstSpan) return false;
+    ratios[splitIndex] = static_cast<double>(*firstSpan) / usable;
     LayoutDwindle(
         workArea, gap, 0, windows.size(), ratios,
         g_settings.reverseDwindle, FirstSplitAxis(workArea), rects, &splits);
@@ -8719,7 +10878,7 @@ static void TurnBspSplit(Workspace& workspace, size_t node, const RECT& workArea
 }
 
 // Plans `workspace` (BuildWorkspaceLayoutPlan). In BSP, when that is
-// unsatisfiable, turns the split of a still-settling arrival to its
+// unsatisfiable, turns the split of a settling window to its
 // perpendicular direction, trying the newest first, and keeps the first turn
 // that fits: `workspace` then holds the turned split. Unchanged otherwise. An
 // explicit edge drop (`merge`) never turns: it keeps its direction and must
@@ -8881,7 +11040,7 @@ static bool CompleteSlotMatching(
 }
 
 // Applies an already-decided active-slot permutation without changing membership.
-// Suspended logical slots remain anchored; swapping active leaves changes only which
+// Suspended slots remain anchored; swapping active windows changes only which
 // active window occupies each currently available logical position.
 static bool ApplyTiledWindowOrder(
     Workspace& workspace, const std::vector<HWND>& desiredOrder) {
@@ -9191,65 +11350,108 @@ static bool TryNearbyIndices(size_t origin, size_t count, TryIndex&& tryIndex) {
   return false;
 }
 
-// Moves BSP arrival `arrival` from the tile it split to a split of the largest
-// other tile, measured without the arrival. False, changing nothing, when that
-// is the tile it already split (MoveBspLeaf refuses its sibling) or there is
-// none. The new split may still turn (PlanOrTurnNewBspSplit).
-static bool MoveBspArrivalToLargestTile(Workspace& workspace, HWND arrival) {
-  BspTree without = workspace.Bsp();
+// The tiles BSP arrival `arrival` tries after the one it split, in order
+// (ADR 0004). Following focus (After focused, with a focused tile): outward
+// through the tree from the arrival, its sibling's subtree first, then each
+// level up, tiles equally near largest first. Otherwise every other tile,
+// largest first. Sizes are measured without the arrival. Never its sibling
+// leaf: that is the tile it already split (MoveBspLeaf refuses it anyway).
+static std::vector<HWND> BspFallbackTiles(const Workspace& workspace, HWND arrival) {
+  const BspTree& tree = workspace.Bsp();
+  const size_t leaf = tree.FindLeaf(arrival);
+  const size_t parent = leaf == BspTree::kNotFound ? BspTree::kNotFound : tree.Parent(leaf);
+  if (parent == BspTree::kNotFound) return {};
+
+  BspTree without = tree;
   without.Remove(arrival);
-  const HWND largest = without.LargestLeaf([&](HWND window) { return window != arrival && workspace.IsTiled(window); });
-  return largest && workspace.MoveBspLeaf(arrival, largest, true);
+  const auto shares = without.LeafShares([&](HWND window) { return window != arrival && workspace.IsTiled(window); });
+  auto shareOf = [&](HWND window) {
+    for (const auto& [shown, share] : shares) {
+      if (shown == window) return share;
+    }
+    return -1.0;  // Not tiled: not a tile to try.
+  };
+  auto largestFirst = [&](std::vector<HWND>& windows) {
+    std::stable_sort(windows.begin(), windows.end(), [&](HWND a, HWND b) { return shareOf(a) > shareOf(b); });
+  };
+  auto keep = [&](HWND window) { return shareOf(window) >= 0.0; };
+
+  std::vector<HWND> order;
+  const bool nearestFirst = g_settings.automaticNewWindowPosition == AutomaticNewWindowPosition::AfterFocused &&
+                            workspace.LastFocusedTiledWindow(arrival);
+  if (!nearestFirst) {
+    for (const auto& [window, share] : shares) order.push_back(window);
+    largestFirst(order);
+  } else {
+    // At each ancestor of the arrival, the leaves of the side it isn't on.
+    for (size_t child = leaf, split = parent; split != BspTree::kNotFound; child = split, split = tree.Parent(split)) {
+      const size_t other = child == split + 1 ? tree.SecondChild(split) : split + 1;
+      std::vector<HWND> level;
+      for (size_t i = other, end = tree.SubtreeEnd(other); i < end; ++i) {
+        if (!BspTree::IsSplit(tree.Nodes()[i]) && keep(tree.Nodes()[i].window)) level.push_back(tree.Nodes()[i].window);
+      }
+      largestFirst(level);
+      order.insert(order.end(), level.begin(), level.end());
+    }
+  }
+
+  const size_t sibling = leaf == parent + 1 ? tree.SecondChild(parent) : parent + 1;
+  if (!BspTree::IsSplit(tree.Nodes()[sibling])) {
+    std::erase(order, tree.Nodes()[sibling].window);
+  }
+  return order;
 }
 
 // BSP's fallback for an arrival that fits neither direction of the tile it
-// split (the focused or the largest): the largest other tile, once, in either
-// direction. When that tile is the one it already split, or doesn't fit
-// either, the window floats. Same contract as TryRecoverPendingAdmission.
-static bool TryRecoverPendingBspAdmission(
+// split (the focused or the largest): each tile of BspFallbackTiles in turn,
+// in either direction. When none fits, the window goes to overflow. Same
+// contract as TryRecoverSettlingWindow.
+static bool TryRecoverSettlingBspWindow(
     const Workspace& workspace, const RECT& workArea, LONG gap,
     const std::vector<ConstraintCandidate>& candidates, HWND preferredTiledWindow,
-    AdmissionRecoveryPlan* outPlan) {
+    SettlingRecoveryPlan* outPlan) {
   for (const ConstraintCandidate& candidate : candidates) {
     const WindowRecord* record = workspace.Find(candidate.hwnd);
-    if (!record || !record->pendingInsertionPlacement || candidate.hwnd == preferredTiledWindow ||
+    if (!record || !record->settling || candidate.hwnd == preferredTiledWindow ||
         !workspace.IsTiled(candidate.hwnd)) {
       continue;
     }
-    Workspace trial = workspace;
-    std::vector<RECT> rects;
-    if (!MoveBspArrivalToLargestTile(trial, candidate.hwnd) ||
-        PlanOrTurnNewBspSplit(trial, workArea, gap, &rects) != LayoutPlanStatus::Success) {
-      continue;
+    for (HWND tile : BspFallbackTiles(workspace, candidate.hwnd)) {
+      Workspace trial = workspace;
+      std::vector<RECT> rects;
+      if (!trial.MoveBspLeaf(candidate.hwnd, tile, true) ||
+          PlanOrTurnNewBspSplit(trial, workArea, gap, &rects) != LayoutPlanStatus::Success) {
+        continue;
+      }
+      const size_t fromIndex = workspace.TiledIndex(candidate.hwnd);
+      const size_t toIndex = trial.TiledIndex(candidate.hwnd);
+      *outPlan = {std::move(trial), candidate.hwnd, fromIndex, toIndex, std::move(rects)};
+      return true;
     }
-    const size_t fromIndex = workspace.TiledIndex(candidate.hwnd);
-    const size_t toIndex = trial.TiledIndex(candidate.hwnd);
-    *outPlan = {std::move(trial), candidate.hwnd, fromIndex, toIndex, std::move(rects)};
-    return true;
   }
   return false;
 }
 
 // Precondition: the current order already failed its ordinary layout plan.
-// Search nearby slots for each pending admission, preserving the other windows' order.
-// BSP tries the largest other tile instead (TryRecoverPendingBspAdmission).
+// Search nearby slots for each settling window, preserving the other windows' order.
+// BSP tries its other tiles instead (TryRecoverSettlingBspWindow).
 // The input workspace and native windows are untouched.
 // A failed search leaves outPlan untouched. ArrangeWorkspace commits a
 // successful trial after preserving rollback state.
-static bool TryRecoverPendingAdmission(
+static bool TryRecoverSettlingWindow(
     const Workspace& workspace, const RECT& workArea, LONG gap,
     const std::vector<ConstraintCandidate>& candidates, HWND preferredTiledWindow,
-    AdmissionRecoveryPlan* outPlan) {
+    SettlingRecoveryPlan* outPlan) {
   const TileLayout layout = workspace.Layout();
   if (layout == TileLayout::Bsp) {
-    return TryRecoverPendingBspAdmission(workspace, workArea, gap, candidates, preferredTiledWindow, outPlan);
+    return TryRecoverSettlingBspWindow(workspace, workArea, gap, candidates, preferredTiledWindow, outPlan);
   }
   if (!IsMasterStackLayout(layout) && !IsGridLayout(layout) && layout != TileLayout::Dwindle) return false;
 
   const size_t preferredTiledIndex = workspace.TiledIndex(preferredTiledWindow);
   for (const ConstraintCandidate& candidate : candidates) {
     const WindowRecord* record = workspace.Find(candidate.hwnd);
-    if (!record || !record->pendingInsertionPlacement || candidate.hwnd == preferredTiledWindow) {
+    if (!record || !record->settling || candidate.hwnd == preferredTiledWindow) {
       continue;
     }
 
@@ -9258,7 +11460,7 @@ static bool TryRecoverPendingAdmission(
 
     auto trySlot = [&](size_t targetIndex) {
       Workspace trial = workspace;
-      const bool moved = trial.MovePendingAdmissionToIndex(candidate.hwnd, targetIndex);
+      const bool moved = trial.MoveSettlingWindowToIndex(candidate.hwnd, targetIndex);
       if (!moved || (preferredTiledIndex < workspace.ActiveCount() &&
                      trial.TiledIndex(preferredTiledWindow) != preferredTiledIndex)) {
         return false;
@@ -9282,8 +11484,8 @@ static bool TryRecoverPendingAdmission(
 }
 
 } // namespace Layout
-// WHAM@5 end 19
-// WHAM@5 begin 20: src/multiwm/layout/resize_learning.h
+// WHAM@5 end 23
+// WHAM@5 begin 24: src/multiwm/layout/resize_learning.h
 // Learns divider and weight preferences from completed user resize gestures.
 // Turns a before/after frame pair into updated ratios or weights on the Workspace.
 
@@ -9302,8 +11504,7 @@ static bool IsMeaningfulResizeDelta(LONG delta) {
 // preferred allocation, or the constrained one when native minimums displace
 // it. Resizes start from these, so a step or drag begins where the user sees the
 // divider. `outWeightPerPixel` (optional) receives the constrained allocation's
-// weight scale, or 0 when the preferred allocation fits. Weights must already be
-// sized for the active windows.
+// weight scale, or 0 when the preferred allocation fits.
 
 // Grid and Master + Stack. Keeps the preferred cells when no constrained
 // allocation fits, so a resize can still start from what is shown.
@@ -9374,6 +11575,22 @@ static void MoveRatioToward(double& ratio, double target, const std::function<bo
   }
 }
 
+// Drags the divider of a split of `usableSpan` pixels by `delta`, from where it
+// shows, its first side `firstSpan` long: saves in `ratio` how far it gets. It
+// stops where the accepted layout runs out of room (`fits`), so adaptive fitting
+// never has to move another divider to make the drag fit. False, leaving `ratio`
+// alone, when not even a pixel moves.
+static bool DragSplitDivider(
+    double& ratio, LONG usableSpan, LONG firstSpan, LONG delta, const std::function<bool()>& fits) {
+  const LONG minimumSpan = std::min<LONG>(kMinLearnedResizeSpan, std::max<LONG>(1, (usableSpan - 1) / 2));
+  const LONG newFirstSpan = std::clamp<LONG>(firstSpan + delta, minimumSpan, usableSpan - minimumSpan);
+  const double saved = ratio;
+  MoveRatioToward(ratio, Layout::ClampSplitRatio(static_cast<double>(newFirstSpan) / usableSpan), fits);
+  if (Layout::SplitLeadingSpan(usableSpan, Layout::ClampSplitRatio(ratio)) != firstSpan) return true;
+  ratio = saved;
+  return false;
+}
+
 // Transfer a drag between the adjacent spans from the rendered layout. When
 // minimums displaced the divider, use the constrained allocation's weight scale
 // to remember the new visible spans without changing unrelated preferences.
@@ -9433,9 +11650,8 @@ bool Workspace::LearnMasterStackResize(
     const RECT& workArea, LONG gap, size_t resizedIndex,
     const MoveSizeGesture& gesture) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::LearnMasterStackResize");
-  SyncLayoutState();
   // Callers dispatch here only for Master + Stack layouts.
-  const auto axis = layout_ == TileLayout::MasterStackH ? Layout::Axis::Y : Layout::Axis::X;
+  const auto axis = state_.layout == TileLayout::MasterStackH ? Layout::Axis::Y : Layout::Axis::X;
   const bool alongY = axis == Layout::Axis::Y;
   const std::vector<WindowConstraints> constraints =
       Layout::ActiveWindowConstraints(*this);
@@ -9455,7 +11671,7 @@ bool Workspace::LearnMasterStackResize(
       : (resizedIndex == 0 ? gesture.end.right - gesture.start.right
                            : gesture.end.left - gesture.start.left);
 
-  if (windows_.size() > 1 && IsMeaningfulResizeDelta(mainDelta)) {
+  if (expectedRects.size() > 1 && IsMeaningfulResizeDelta(mainDelta)) {
     const LONG totalSize = alongY ? workArea.bottom - workArea.top
                                       : workArea.right - workArea.left;
     const LONG usableSize = totalSize - gap;
@@ -9466,15 +11682,16 @@ bool Workspace::LearnMasterStackResize(
       const LONG newMasterSpan = std::clamp<LONG>(
           oldMasterSpan + mainDelta, 1, usableSize - 1);
       const double newRatio = Layout::ClampSplitRatio(static_cast<double>(newMasterSpan) / static_cast<double>(usableSize));
-      if (std::abs(newRatio - masterRatio_) > 1e-9) {
-        masterRatio_ = newRatio;
+      if (std::abs(newRatio - state_.masterRatio) > 1e-9) {
+        state_.masterRatio = newRatio;
         changed = true;
       }
     }
   }
 
   // Stack-axis dividers.
-  if (resizedIndex > 0 && stackWeights_.size() + 1 == windows_.size()) {
+  if (resizedIndex > 0) {
+    std::vector<double> weights = TiledSizes();
     const auto stackAxis = alongY ? Layout::Axis::X : Layout::Axis::Y;
     const size_t stackIndex = resizedIndex - 1;
     const LONG leadingDelta = alongY
@@ -9486,18 +11703,19 @@ bool Workspace::LearnMasterStackResize(
 
     if (stackIndex > 0) {
       changed |= TransferPairResizeDelta(
-          stackWeights_, stackIndex - 1,
+          weights, stackIndex - 1,
           expectedRects[resizedIndex - 1], expectedRects[resizedIndex],
           constraints[resizedIndex - 1], constraints[resizedIndex],
           stackAxis, leadingDelta, constrainedWeightPerPixel);
     }
-    if (stackIndex + 1 < stackWeights_.size()) {
+    if (stackIndex + 1 < weights.size()) {
       changed |= TransferPairResizeDelta(
-          stackWeights_, stackIndex,
+          weights, stackIndex,
           expectedRects[resizedIndex], expectedRects[resizedIndex + 1],
           constraints[resizedIndex], constraints[resizedIndex + 1],
           stackAxis, trailingDelta, constrainedWeightPerPixel);
     }
+    SetTiledSizes(weights);
   }
 
   if (changed) DebugValidateMutation(L"Workspace::LearnMasterStackResize");
@@ -9508,8 +11726,7 @@ bool Workspace::LearnGridResize(
     const RECT& workArea, LONG gap, size_t resizedIndex,
     const MoveSizeGesture& gesture) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::LearnGridResize");
-  SyncLayoutState();
-  const auto axis = layout_ == TileLayout::Rows ? Layout::Axis::Y : Layout::Axis::X;
+  const auto axis = state_.layout == TileLayout::Rows ? Layout::Axis::Y : Layout::Axis::X;
   const bool alongY = axis == Layout::Axis::Y;
   const std::vector<WindowConstraints> constraints =
       Layout::ActiveWindowConstraints(*this);
@@ -9521,6 +11738,7 @@ bool Workspace::LearnGridResize(
   }
 
   bool changed = false;
+  std::vector<double> weights = TiledSizes();
   const LONG leadingDelta = alongY
       ? gesture.end.top - gesture.start.top
       : gesture.end.left - gesture.start.left;
@@ -9530,20 +11748,66 @@ bool Workspace::LearnGridResize(
 
   if (resizedIndex > 0) {
     changed |= TransferPairResizeDelta(
-        gridWeights_, resizedIndex - 1,
+        weights, resizedIndex - 1,
         expectedRects[resizedIndex - 1], expectedRects[resizedIndex],
         constraints[resizedIndex - 1], constraints[resizedIndex],
         axis, leadingDelta, constrainedWeightPerPixel);
   }
-  if (resizedIndex + 1 < windows_.size()) {
+  if (resizedIndex + 1 < weights.size()) {
     changed |= TransferPairResizeDelta(
-        gridWeights_, resizedIndex,
+        weights, resizedIndex,
         expectedRects[resizedIndex], expectedRects[resizedIndex + 1],
         constraints[resizedIndex], constraints[resizedIndex + 1],
         axis, trailingDelta, constrainedWeightPerPixel);
   }
+  SetTiledSizes(weights);
   if (changed) DebugValidateMutation(L"Workspace::LearnGridResize");
   return changed;
+}
+
+void Workspace::LearnTiledFrames(const RECT& workArea, LONG gap, const std::vector<RECT>& frames) {
+  RuntimeLifecycle::AssertWmThread(L"Workspace::LearnTiledFrames");
+  const bool masterStack = IsMasterStackLayout(state_.layout);
+  std::vector<HWND> order = TiledWindows();
+  if ((!masterStack && !IsGridLayout(state_.layout)) || frames.empty() || frames.size() != order.size()) return;
+
+  // Columns and the horizontal stack run left to right, the others top to bottom.
+  const bool alongX = state_.layout == TileLayout::Columns || state_.layout == TileLayout::MasterStackH;
+  struct Tile {
+    HWND hwnd;
+    LONG start;
+    LONG size;
+  };
+  std::vector<Tile> tiles;
+  for (size_t i = masterStack ? 1 : 0; i < order.size(); ++i) {
+    const RECT& frame = frames[i];
+    tiles.push_back({order[i], alongX ? frame.left : frame.top,
+                     std::max<LONG>(1, alongX ? SharedGeometry::Width(frame) : SharedGeometry::Height(frame))});
+  }
+  if (tiles.empty()) return;  // A lone master fills the work area, whatever its share.
+  std::stable_sort(tiles.begin(), tiles.end(), [](const Tile& a, const Tile& b) { return a.start < b.start; });
+
+  // The weights keep their sum, as in a drag, so a new slot's weight still
+  // means the same share.
+  std::vector<double> weights = TiledSizes();
+  double weightSum = 0.0, sizeSum = 0.0;
+  for (double weight : weights) weightSum += weight;
+  for (const Tile& tile : tiles) sizeSum += tile.size;
+  order.resize(masterStack ? 1 : 0);
+  weights.clear();
+  for (const Tile& tile : tiles) {
+    order.push_back(tile.hwnd);
+    weights.push_back(tile.size * weightSum / sizeSum);
+  }
+  SetTiledOrder(order);
+  SetTiledSizes(weights);
+
+  if (masterStack) {
+    const LONG span = (alongX ? SharedGeometry::Height(workArea) : SharedGeometry::Width(workArea)) - gap;
+    const LONG master = alongX ? SharedGeometry::Height(frames.front()) : SharedGeometry::Width(frames.front());
+    if (span > 1) state_.masterRatio = Layout::ClampSplitRatio(static_cast<double>(std::max<LONG>(1, master)) / span);
+  }
+  DebugValidateMutation(L"Workspace::LearnTiledFrames");
 }
 
 // How far a drag of the window at `resizedIndex` (visible cell `resizedRect`)
@@ -9573,21 +11837,21 @@ bool Workspace::LearnDwindleResize(
     const RECT& workArea, LONG gap, size_t resizedIndex,
     const MoveSizeGesture& gesture) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::LearnDwindleResize");
-  SyncLayoutState();
-  if (layout_ != TileLayout::Dwindle || windows_.size() < 2 ||
-      resizedIndex >= windows_.size()) {
+  const std::vector<HWND> windows = TiledWindows();
+  if (state_.layout != TileLayout::Dwindle || windows.size() < 2 ||
+      resizedIndex >= windows.size()) {
     return false;
   }
 
   // A drag that changes a divider accepts the shown layout, as size commands
   // do (layout/resize_steps.h). A gesture that changes nothing saves nothing.
-  DwindleState before = SaveDwindleState();
+  const LayoutState before = state_;
   AcceptShownDwindleLayout(workArea, gap);
 
   std::vector<RECT> expectedRects;
   std::vector<Layout::DwindleSplit> splits;
   if (!PlanDwindleCells(*this, workArea, gap, &expectedRects, &splits)) {
-    RestoreDwindleState(std::move(before));
+    state_ = before;
     return false;
   }
 
@@ -9618,8 +11882,6 @@ bool Workspace::LearnDwindleResize(
     }
   }
 
-  // The dragged divider stops where the accepted layout runs out of room, so
-  // adaptive fitting never has to move another divider to make the drag fit.
   auto fits = [&] {
     std::vector<RECT> rects;
     return PlanSavedCells(*this, workArea, gap, &rects);
@@ -9628,20 +11890,8 @@ bool Workspace::LearnDwindleResize(
   auto applySelectedDivider = [&](size_t splitIndex, LONG firstSpanDelta) {
     if (splitIndex >= splits.size()) return;
     const Layout::DwindleSplit& split = splits[splitIndex];
-    const LONG minimumSpan = std::min<LONG>(
-        kMinLearnedResizeSpan,
-        std::max<LONG>(1, (split.usableSpan - 1) / 2));
-    const LONG newFirstSpan = std::clamp<LONG>(
-        split.firstSpan + firstSpanDelta,
-        minimumSpan, split.usableSpan - minimumSpan);
-    const double newRatio = Layout::ClampSplitRatio(static_cast<double>(newFirstSpan) / static_cast<double>(split.usableSpan));
-    double& ratio = dwindleRatios_[splitIndex];
-    const double shownRatio = ratio;
-    MoveRatioToward(ratio, newRatio, fits);
-    if (Layout::SplitLeadingSpan(split.usableSpan, Layout::ClampSplitRatio(ratio)) == split.firstSpan) {
-      ratio = shownRatio;  // No room: not even a pixel moved.
-      return;
-    }
+    double& ratio = TiledSize(splitIndex);
+    if (!DragSplitDivider(ratio, split.usableSpan, split.firstSpan, firstSpanDelta, fits)) return;
 
     KeepDwindleDivider(splitIndex);  // A dragged divider stays where it was put.
     changed = true;
@@ -9650,12 +11900,12 @@ bool Workspace::LearnDwindleResize(
         splitIndex, ratio);
     Diagnostics::RecordEvent(
         L"dwindle divider updated hwnd=%p slot=%zu ratio=%.6f",
-        windows_[resizedIndex], splitIndex, ratio);
+        windows[resizedIndex], splitIndex, ratio);
   };
   applySelectedDivider(selectedVerticalSplit, selectedVerticalDelta);
   applySelectedDivider(selectedHorizontalSplit, selectedHorizontalDelta);
   if (!changed) {
-    RestoreDwindleState(std::move(before));
+    state_ = before;
     return false;
   }
 
@@ -9682,10 +11932,10 @@ static Layout::BspLayoutResult PlanBspCells(const Workspace& workspace, const RE
 // Accepts the BSP layout as shown, as AcceptShownDwindleLayout does: every
 // divider adaptive fitting holds away from its ratio is saved where it shows.
 bool Workspace::AcceptShownBspLayout(const RECT& workArea, LONG gap) {
-  if (layout_ != TileLayout::Bsp) return false;
+  if (state_.layout != TileLayout::Bsp) return false;
   bool changed = false;
   for (const Layout::BspSplit& split : PlanBspCells(*this, workArea, gap).splits) {
-    double& ratio = bspTree_.SplitRatio(split.node);
+    double& ratio = state_.bsp.SplitRatio(split.node);
     if (split.usableSpan < 2 || Layout::SplitLeadingSpan(split.usableSpan, Layout::ClampSplitRatio(ratio)) == split.firstSpan) {
       continue;
     }
@@ -9720,15 +11970,15 @@ static std::vector<BspSplitAround> BspSplitsAround(
 bool Workspace::LearnBspResize(
     const RECT& workArea, LONG gap, size_t resizedIndex, const MoveSizeGesture& gesture) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::LearnBspResize");
-  SyncLayoutState();
-  if (layout_ != TileLayout::Bsp || windows_.size() < 2 || resizedIndex >= windows_.size()) return false;
+  const std::vector<HWND> windows = TiledWindows();
+  if (state_.layout != TileLayout::Bsp || windows.size() < 2 || resizedIndex >= windows.size()) return false;
 
   // A drag that changes a divider accepts the shown layout, as in Dwindle.
-  const BspTree before = bspTree_;
+  const LayoutState before = state_;
   AcceptShownBspLayout(workArea, gap);
   const Layout::BspLayoutResult shown = PlanBspCells(*this, workArea, gap);
   const std::vector<BspSplitAround> around =
-      BspSplitsAround(bspTree_, bspTree_.FindLeaf(windows_[resizedIndex]), shown.splits);
+      BspSplitsAround(state_.bsp, state_.bsp.FindLeaf(windows[resizedIndex]), shown.splits);
 
   struct Edge {
     Layout::Axis axis;
@@ -9741,8 +11991,6 @@ bool Workspace::LearnBspResize(
       {Layout::Axis::Y, false, gesture.end.top - gesture.start.top},
       {Layout::Axis::Y, true, gesture.end.bottom - gesture.start.bottom},
   };
-  // The dragged divider stops where the accepted layout runs out of room, so
-  // adaptive fitting never has to move another divider to make the drag fit.
   auto fits = [&] {
     std::vector<RECT> rects;
     return PlanSavedCells(*this, workArea, gap, &rects);
@@ -9757,22 +12005,15 @@ bool Workspace::LearnBspResize(
     if (match == around.end()) continue;  // An edge of the work area.
     const Layout::BspSplit& split = match->split;
     if (split.usableSpan < 2) continue;
-    const LONG minimumSpan = std::min<LONG>(kMinLearnedResizeSpan, std::max<LONG>(1, (split.usableSpan - 1) / 2));
     // Either edge moving by `delta` grows the first side by it.
-    const LONG newFirstSpan = std::clamp<LONG>(split.firstSpan + edge.delta, minimumSpan, split.usableSpan - minimumSpan);
-    double& ratio = bspTree_.SplitRatio(split.node);
-    const double saved = ratio;
-    MoveRatioToward(ratio, Layout::ClampSplitRatio(static_cast<double>(newFirstSpan) / split.usableSpan), fits);
-    if (Layout::SplitLeadingSpan(split.usableSpan, Layout::ClampSplitRatio(ratio)) == split.firstSpan) {
-      ratio = saved;  // No room: not even a pixel moved.
-      continue;
-    }
+    double& ratio = state_.bsp.SplitRatio(split.node);
+    if (!DragSplitDivider(ratio, split.usableSpan, split.firstSpan, edge.delta, fits)) continue;
     changed = true;
     Diagnostics::RecordEvent(L"bsp divider updated hwnd=%p node=%zu ratio=%.6f",
-                             windows_[resizedIndex], split.node, ratio);
+                             windows[resizedIndex], split.node, ratio);
   }
   if (!changed) {
-    bspTree_ = before;
+    state_ = before;
     return false;
   }
   DebugValidateMutation(L"Workspace::LearnBspResize");
@@ -9780,8 +12021,8 @@ bool Workspace::LearnBspResize(
 }
 
 } // namespace Model
-// WHAM@5 end 20
-// WHAM@5 begin 21: src/multiwm/layout/resize_steps.h
+// WHAM@5 end 24
+// WHAM@5 begin 25: src/multiwm/layout/resize_steps.h
 // Window-size commands: grow, shrink or reset the preference that sizes one tiled
 // window. Part of MultiWM's single source file; see the include order in
 // src/multiwm/multiwm.cpp. Uses the visible-cell helpers in layout/resize_learning.h.
@@ -9955,26 +12196,26 @@ static void FitDeeperDwindleRatios(
 // ratios alone reproduce what is on screen. Does nothing for other layouts.
 // True when a ratio changed.
 bool Workspace::AcceptShownDwindleLayout(const RECT& workArea, LONG gap) {
-  if (layout_ != TileLayout::Dwindle || windows_.size() < 2) return false;
+  if (state_.layout != TileLayout::Dwindle || ActiveCount() < 2) return false;
   std::vector<RECT> rects;
   std::vector<Layout::DwindleSplit> splits;
   if (!PlanDwindleCells(*this, workArea, gap, &rects, &splits)) return false;
   bool changed = false;
-  for (size_t k = 0; k < splits.size() && k < dwindleRatios_.size(); ++k) {
+  for (size_t k = 0; k < splits.size(); ++k) {
     const Layout::DwindleSplit& split = splits[k];
+    double& ratio = TiledSize(k);
     if (split.usableSpan < 2 ||
-        Layout::SplitLeadingSpan(split.usableSpan, Layout::ClampSplitRatio(dwindleRatios_[k])) == split.firstSpan) {
+        Layout::SplitLeadingSpan(split.usableSpan, Layout::ClampSplitRatio(ratio)) == split.firstSpan) {
       continue;
     }
-    dwindleRatios_[k] = static_cast<double>(split.firstSpan) / static_cast<double>(split.usableSpan);
+    ratio = static_cast<double>(split.firstSpan) / static_cast<double>(split.usableSpan);
     changed = true;
   }
   return changed;
 }
 
 bool Workspace::IsDwindlePushCurrent(const DwindlePush& push) const {
-  if (layout_ != TileLayout::Dwindle || push.split + 1 >= windows_.size() ||
-      windows_[push.split] != push.owner) {
+  if (state_.layout != TileLayout::Dwindle || push.split + 1 >= ActiveCount() || TiledIndex(push.owner) != push.split) {
     return false;
   }
   const WindowRecord* owner = Find(push.owner);
@@ -9984,20 +12225,21 @@ bool Workspace::IsDwindlePushCurrent(const DwindlePush& push) const {
 // Remembers the earlier ratio of every divider other than `ownSplit` that
 // differs from `before`. A divider pushed again keeps its first ratio.
 void Workspace::RecordDwindlePushes(const std::vector<double>& before, size_t ownSplit) {
-  std::erase_if(dwindlePushes_, [&](const DwindlePush& push) { return !IsDwindlePushCurrent(push); });
-  for (size_t k = 0; k + 1 < windows_.size() && k < before.size(); ++k) {
-    if (k == ownSplit || std::abs(dwindleRatios_[k] - before[k]) <= 1e-9) continue;
-    const bool known = std::any_of(dwindlePushes_.begin(), dwindlePushes_.end(),
+  std::erase_if(state_.dwindlePushes, [&](const DwindlePush& push) { return !IsDwindlePushCurrent(push); });
+  const std::vector<HWND> windows = TiledWindows();
+  const std::vector<double> ratios = TiledSizes();
+  for (size_t k = 0; k + 1 < windows.size() && k < before.size(); ++k) {
+    if (k == ownSplit || std::abs(ratios[k] - before[k]) <= 1e-9) continue;
+    const bool known = std::any_of(state_.dwindlePushes.begin(), state_.dwindlePushes.end(),
                                    [&](const DwindlePush& push) { return push.split == k; });
     if (known) continue;
-    const WindowRecord* owner = Find(windows_[k]);
-    dwindlePushes_.push_back({k, windows_[k], owner ? owner->tilingGeneration : 0, before[k]});
+    state_.dwindlePushes.push_back({k, windows[k], Find(windows[k])->tilingGeneration, before[k]});
   }
 }
 
 // The user placed this divider; it no longer springs back.
 void Workspace::KeepDwindleDivider(size_t split) {
-  std::erase_if(dwindlePushes_, [&](const DwindlePush& push) { return push.split == split; });
+  std::erase_if(state_.dwindlePushes, [&](const DwindlePush& push) { return push.split == split; });
 }
 
 // Lets dividers after split `afterSplit` that a step pushed move back toward
@@ -10005,9 +12247,9 @@ void Workspace::KeepDwindleDivider(size_t split) {
 // the window at `keepIndex` (the one the user is acting on) keeps its
 // rectangle. A divider that gets all the way back is forgotten.
 void Workspace::RelaxDwindlePushes(const RECT& workArea, LONG gap, size_t afterSplit, size_t keepIndex) {
-  std::erase_if(dwindlePushes_, [&](const DwindlePush& push) { return !IsDwindlePushCurrent(push); });
-  if (dwindlePushes_.empty() || keepIndex >= windows_.size()) return;
-  std::sort(dwindlePushes_.begin(), dwindlePushes_.end(),
+  std::erase_if(state_.dwindlePushes, [&](const DwindlePush& push) { return !IsDwindlePushCurrent(push); });
+  if (state_.dwindlePushes.empty() || keepIndex >= ActiveCount()) return;
+  std::sort(state_.dwindlePushes.begin(), state_.dwindlePushes.end(),
             [](const DwindlePush& a, const DwindlePush& b) { return a.split < b.split; });
   std::vector<RECT> rects;
   if (!PlanSavedCells(*this, workArea, gap, &rects)) return;
@@ -10018,9 +12260,9 @@ void Workspace::RelaxDwindlePushes(const RECT& workArea, LONG gap, size_t afterS
   };
 
   std::vector<size_t> restored;
-  for (const DwindlePush& push : dwindlePushes_) {
+  for (const DwindlePush& push : state_.dwindlePushes) {
     if (push.split <= afterSplit) continue;
-    double& ratio = dwindleRatios_[push.split];
+    double& ratio = TiledSize(push.split);
     MoveRatioToward(ratio, push.ratio, keepsWindow);
     if (std::abs(ratio - push.ratio) <= 1e-9) restored.push_back(push.split);
   }
@@ -10030,16 +12272,13 @@ void Workspace::RelaxDwindlePushes(const RECT& workArea, LONG gap, size_t afterS
 bool Workspace::StepTiledSize(
     const RECT& workArea, LONG gap, size_t index, bool grow, LONG stepPercent) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::StepTiledSize");
-  SyncLayoutState();
-  // A Dwindle step works on the layout as shown. A step that changes nothing
-  // puts back what accepting it changed.
-  DwindleState before = SaveDwindleState();
+  // A Dwindle or BSP step works on the layout as shown. A step that changes
+  // nothing puts back what accepting it changed.
+  const LayoutState before = state_;
   AcceptShownDwindleLayout(workArea, gap);
-  const BspTree bspBefore = bspTree_;
   AcceptShownBspLayout(workArea, gap);
   if (ApplyTiledStep(workArea, gap, index, grow, stepPercent)) return true;
-  RestoreDwindleState(std::move(before));
-  bspTree_ = bspBefore;
+  state_ = before;
   return false;
 }
 
@@ -10068,11 +12307,11 @@ struct Workspace::TiledStepTarget {
 std::optional<Workspace::TiledStepTarget> Workspace::ChooseTiledStepTarget(
     const RECT& workArea, LONG gap, size_t index, bool grow, const std::vector<RECT>& rects,
     const std::vector<Layout::DwindleSplit>& splits, const std::vector<WindowConstraints>& constraints) const {
-  const size_t count = windows_.size();
+  const size_t count = rects.size();
   TiledStepTarget target;
-  target.axis = Layout::LayoutAxis(layout_);
+  target.axis = Layout::LayoutAxis(state_.layout);
   // Bounds and a weight range for the window among peers [first, count).
-  auto usePeers = [&](const std::vector<double>& weights, size_t first) {
+  auto usePeers = [&](size_t first) {
     LONG available = 0;
     LONG othersMinimum = 0;
     for (size_t i = first; i < count; ++i) {
@@ -10081,20 +12320,19 @@ std::optional<Workspace::TiledStepTarget> Workspace::ChooseTiledStepTarget(
     }
     target.minimum = StepMinimum(constraints[index], target.axis);
     target.maximum = available - othersMinimum;
-    const double mean = MeanOfOtherWeights(weights, index - first).value_or(1.0);
+    const double mean = MeanOfOtherWeights(TiledSizes(), index - first).value_or(1.0);
     target.low = mean * 1e-3;
     target.high = mean * 1e3;
     target.geometric = true;
+    target.preference = [index](Workspace& w) -> double& { return w.TiledSize(index); };
   };
 
-  if (IsGridLayout(layout_)) {
-    usePeers(gridWeights_, 0);
-    target.preference = [index](Workspace& w) -> double& { return w.gridWeights_[index]; };
-  } else if (IsMasterStackLayout(layout_) && index > 0 && count > 2) {
+  if (IsGridLayout(state_.layout)) {
+    usePeers(0);
+  } else if (IsMasterStackLayout(state_.layout) && index > 0 && count > 2) {
     target.axis = target.axis == Layout::Axis::X ? Layout::Axis::Y : Layout::Axis::X;
-    usePeers(stackWeights_, 1);
-    target.preference = [index](Workspace& w) -> double& { return w.stackWeights_[index - 1]; };
-  } else if (IsMasterStackLayout(layout_)) {
+    usePeers(1);
+  } else if (IsMasterStackLayout(state_.layout)) {
     // The master divider sizes the master and a lone stack window alike.
     const LONG totalSpan = SpanAlong(workArea, target.axis);
     if (totalSpan < 2) return std::nullopt;
@@ -10109,8 +12347,8 @@ std::optional<Workspace::TiledStepTarget> Workspace::ChooseTiledStepTarget(
     target.maximum = usableSpan - (target.increasing ? stackMinimum : masterMinimum);
     target.visibleStart = Layout::ClampSplitRatio(
         static_cast<double>(SpanAlong(rects[0], target.axis)) / static_cast<double>(usableSpan));
-    target.preference = [](Workspace& w) -> double& { return w.masterRatio_; };
-  } else if (layout_ == TileLayout::Dwindle) {
+    target.preference = [](Workspace& w) -> double& { return w.state_.masterRatio; };
+  } else if (state_.layout == TileLayout::Dwindle) {
     // A window is the first side of its own split; the last one is the second
     // side of the split before it.
     target.increasing = index + 1 < count;
@@ -10123,15 +12361,17 @@ std::optional<Workspace::TiledStepTarget> Workspace::ChooseTiledStepTarget(
     // The other side may give way by pushing its own dividers, so the split's
     // whole span is the bound; the solver finds how far the layout still fits.
     target.maximum = split.usableSpan;
-    target.preference = [splitIndex](Workspace& w) -> double& { return w.dwindleRatios_[splitIndex]; };
+    target.preference = [splitIndex](Workspace& w) -> double& { return w.TiledSize(splitIndex); };
     // Only growing a first side squeezes the windows after it.
     if (target.increasing && grow) {
       target.fitDeeper = [splitIndex, constraints, flexible = FlexibleDwindleMinimums(constraints, gap, Layout::FirstSplitAxis(workArea)),
                           workArea, gap](Workspace& w) {
-        FitDeeperDwindleRatios(w.dwindleRatios_, splitIndex, constraints, flexible, workArea, gap);
+        std::vector<double> ratios = w.TiledSizes();
+        FitDeeperDwindleRatios(ratios, splitIndex, constraints, flexible, workArea, gap);
+        w.SetTiledSizes(ratios);
       };
     }
-  } else if (layout_ == TileLayout::Bsp) {
+  } else if (state_.layout == TileLayout::Bsp) {
     return ChooseBspStepTarget(workArea, gap, index, constraints);
   } else {
     return std::nullopt;  // Monocle.
@@ -10143,7 +12383,7 @@ std::optional<Workspace::TiledStepTarget> Workspace::ChooseTiledStepTarget(
 std::optional<Workspace::TiledStepTarget> Workspace::ChooseBspStepTarget(
     const RECT& workArea, LONG gap, size_t index, const std::vector<WindowConstraints>& constraints) const {
   const std::vector<BspSplitAround> around =
-      BspSplitsAround(bspTree_, bspTree_.FindLeaf(windows_[index]), PlanBspCells(*this, workArea, gap).splits);
+      BspSplitsAround(state_.bsp, state_.bsp.FindLeaf(TiledWindows()[index]), PlanBspCells(*this, workArea, gap).splits);
   if (around.empty() || around.front().split.usableSpan < 2) return std::nullopt;
   const Layout::BspSplit& split = around.front().split;
   TiledStepTarget target;
@@ -10151,22 +12391,22 @@ std::optional<Workspace::TiledStepTarget> Workspace::ChooseBspStepTarget(
   target.increasing = around.front().leafFirst;
   target.minimum = StepMinimum(constraints[index], target.axis);
   target.maximum = split.usableSpan;  // The solver finds how far the layout still fits.
-  target.preference = [node = split.node](Workspace& w) -> double& { return w.bspTree_.SplitRatio(node); };
+  target.preference = [node = split.node](Workspace& w) -> double& { return w.state_.bsp.SplitRatio(node); };
   return target;
 }
 
 // The step itself (see StepTiledSize). Changes nothing when it returns false.
 bool Workspace::ApplyTiledStep(
     const RECT& workArea, LONG gap, size_t index, bool grow, LONG stepPercent) {
-  const size_t count = windows_.size();
+  const size_t count = ActiveCount();
   if (count < 2 || index >= count || stepPercent <= 0) return false;
 
   // Visible cells of `workspace`, which has this layout and these windows.
   // Dwindle has no adaptive fitting here: its saved ratios are the layout.
   auto plan = [&](const Workspace& workspace, std::vector<RECT>* rects,
                   std::vector<Layout::DwindleSplit>* splits) {
-    if (IsGridLayout(layout_) || IsMasterStackLayout(layout_)) return PlanWeightedCells(workspace, workArea, gap, rects);
-    if (layout_ == TileLayout::Dwindle || layout_ == TileLayout::Bsp) return PlanSavedCells(workspace, workArea, gap, rects, splits);
+    if (IsGridLayout(state_.layout) || IsMasterStackLayout(state_.layout)) return PlanWeightedCells(workspace, workArea, gap, rects);
+    if (state_.layout == TileLayout::Dwindle || state_.layout == TileLayout::Bsp) return PlanSavedCells(workspace, workArea, gap, rects, splits);
     return false;
   };
   std::vector<RECT> rects;
@@ -10186,10 +12426,10 @@ bool Workspace::ApplyTiledStep(
   if (target == span) return false;
 
   Workspace probe = *this;
-  const std::vector<double> savedDwindleRatios = dwindleRatios_;
+  const std::vector<double> savedSizes = TiledSizes();
   // Sets the preference (and pushes deeper dividers) on `workspace`.
   auto apply = [&](Workspace& workspace, double value) {
-    if (fitDeeper) workspace.dwindleRatios_ = savedDwindleRatios;
+    if (fitDeeper) workspace.SetTiledSizes(savedSizes);
     preference(workspace) = value;
     if (fitDeeper) fitDeeper(workspace);
   };
@@ -10217,7 +12457,7 @@ bool Workspace::ApplyTiledStep(
     // pushed; shrinking frees room for pushed dividers after it.
     KeepDwindleDivider(*dwindleSplit);
     if (fitDeeper) {
-      RecordDwindlePushes(savedDwindleRatios, *dwindleSplit);
+      RecordDwindlePushes(savedSizes, *dwindleSplit);
     } else {
       RelaxDwindlePushes(workArea, gap, *dwindleSplit, index);
     }
@@ -10228,24 +12468,21 @@ bool Workspace::ApplyTiledStep(
 
 bool Workspace::ResetTiledSize(const RECT& workArea, LONG gap, size_t index, double defaultMasterRatio) {
   RuntimeLifecycle::AssertWmThread(L"Workspace::ResetTiledSize");
-  SyncLayoutState();
-  const size_t count = windows_.size();
+  const size_t count = ActiveCount();
   if (count < 2 || index >= count) return false;
 
   bool changed = false;
-  if (IsGridLayout(layout_)) {
-    const auto mean = MeanOfOtherWeights(gridWeights_, index);
-    changed = mean && SetPreference(gridWeights_[index], *mean);
-  } else if (IsMasterStackLayout(layout_)) {
+  if (IsGridLayout(state_.layout)) {
+    changed = SetPreference(TiledSize(index), *MeanOfOtherWeights(TiledSizes(), index));
+  } else if (IsMasterStackLayout(state_.layout)) {
     if (index == 0 || count == 2) {
-      changed = SetPreference(masterRatio_, Layout::ClampSplitRatio(defaultMasterRatio));
+      changed = SetPreference(state_.masterRatio, Layout::ClampSplitRatio(defaultMasterRatio));
     } else {
-      const auto mean = MeanOfOtherWeights(stackWeights_, index - 1);
-      changed = mean && SetPreference(stackWeights_[index - 1], *mean);
+      changed = SetPreference(TiledSize(index), *MeanOfOtherWeights(TiledSizes(), index - 1));
     }
-  } else if (layout_ == TileLayout::Dwindle) {
+  } else if (state_.layout == TileLayout::Dwindle) {
     changed = ResetDwindleSplit(workArea, gap, index);
-  } else if (layout_ == TileLayout::Bsp) {
+  } else if (state_.layout == TileLayout::Bsp) {
     changed = ResetBspSplit(workArea, gap, index);
   }
 
@@ -10256,12 +12493,12 @@ bool Workspace::ResetTiledSize(const RECT& workArea, LONG gap, size_t index, dou
 // Evens the split that sizes the BSP window at `index` (see ChooseTiledStepTarget),
 // accepting the shown layout first as a step does. Changes nothing when it returns false.
 bool Workspace::ResetBspSplit(const RECT& workArea, LONG gap, size_t index) {
-  const BspTree before = bspTree_;
+  const LayoutState before = state_;
   AcceptShownBspLayout(workArea, gap);
   const std::vector<BspSplitAround> around =
-      BspSplitsAround(bspTree_, bspTree_.FindLeaf(windows_[index]), PlanBspCells(*this, workArea, gap).splits);
-  if (!around.empty() && SetPreference(bspTree_.SplitRatio(around.front().split.node), 0.5)) return true;
-  bspTree_ = before;
+      BspSplitsAround(state_.bsp, state_.bsp.FindLeaf(TiledWindows()[index]), PlanBspCells(*this, workArea, gap).splits);
+  if (!around.empty() && SetPreference(state_.bsp.SplitRatio(around.front().split.node), 0.5)) return true;
+  state_ = before;
   return false;
 }
 
@@ -10270,19 +12507,19 @@ bool Workspace::ResetBspSplit(const RECT& workArea, LONG gap, size_t index) {
 // far as that layout has room, so no other divider moves, and dividers it had
 // pushed may spring back. Changes nothing when it returns false.
 bool Workspace::ResetDwindleSplit(const RECT& workArea, LONG gap, size_t index) {
-  DwindleState before = SaveDwindleState();
+  const LayoutState before = state_;
   AcceptShownDwindleLayout(workArea, gap);
   std::vector<RECT> shown;
   if (!PlanSavedCells(*this, workArea, gap, &shown)) {
-    RestoreDwindleState(std::move(before));
+    state_ = before;
     return false;
   }
   auto fits = [&] {
     std::vector<RECT> rects;
     return PlanSavedCells(*this, workArea, gap, &rects);
   };
-  const size_t split = std::min(index, windows_.size() - 2);
-  MoveRatioToward(dwindleRatios_[split], 0.5, fits);
+  const size_t split = std::min(index, ActiveCount() - 2);
+  MoveRatioToward(TiledSize(split), 0.5, fits);
   KeepDwindleDivider(split);
   RelaxDwindlePushes(workArea, gap, split, index);
 
@@ -10291,13 +12528,449 @@ bool Workspace::ResetDwindleSplit(const RECT& workArea, LONG gap, size_t index) 
   const bool changed = PlanSavedCells(*this, workArea, gap, &reset) &&
                        !std::equal(shown.begin(), shown.end(), reset.begin(), reset.end(),
                                    [](const RECT& a, const RECT& b) { return EqualRect(&a, &b) != FALSE; });
-  if (!changed) RestoreDwindleState(std::move(before));
+  if (!changed) state_ = before;
   return changed;
 }
 
 }  // namespace Model
-// WHAM@5 end 21
-// WHAM@5 begin 22: src/multiwm/placement/arrangement.h
+// WHAM@5 end 25
+// WHAM@5 begin 26: src/multiwm/placement/user_layout_mutation.h
+// User layout mutations: changes the user asks for to a workspace's order,
+// weights or layout. Each applies at once, but is rolled back if the windows
+// refuse their new tiles (see the Vocabulary in CONTRIBUTING.md).
+// Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+//
+// Commands build the candidate workspace and call CommitUserLayoutMutation; the
+// drag preview calls PlanUserLayoutMutation. Arrangement and conformance call the
+// rest, which keeps or rolls back the mutation pending on a workspace.
+
+namespace Placement {
+
+// The edge of a tile that a BSP drop splits.
+enum class TileEdge { Left, Right, Top, Bottom };
+
+// A drop near a tile's edge (BSP Split Edge Size): splits `target` at `edge`.
+struct BspEdgeDrop {
+  HWND target = nullptr;
+  TileEdge edge = TileEdge::Left;
+};
+
+// One user layout mutation of the workspace at `key`. The drag preview's plan
+// reads only `previous`, `subject`, `kind` and `edgeDrop`.
+struct UserLayoutMutation {
+  DesktopMonitorKey key;
+  HMONITOR monitor = nullptr;
+  Workspace previous;      // The committed state the user acted on; restored on rollback.
+  HWND subject = nullptr;  // The window the user acted on, if any; arranged first.
+  UserLayoutMutationKind kind = UserLayoutMutationKind::Resize;
+  const wchar_t* action = L"Layout mutation";  // Names it in toasts, logs and diagnostics.
+  std::optional<BspEdgeDrop> edgeDrop;         // BspMerge only.
+  // The caller asked every tiled window for its size limits just before and
+  // saved them, so the commit doesn't ask again (each ask can cost a busy app
+  // a response timeout).
+  bool limitsJustAsked = false;
+};
+
+// A tiled window whose cell `candidate` (planned as `candidateRects`) would move
+// while the window is hung and shown by its ghost, or nullptr. MultiWM can't
+// move a ghost: dwm.exe owns it and refuses positioning from other processes, so
+// only the ghost itself can move, when the user drags it. A cell may stay where
+// `current` plans it, or land exactly where the ghost is shown.
+static HWND FindGhostAUserChangeWouldMove(
+    const Workspace* current, const Workspace& candidate, const std::vector<RECT>& candidateRects,
+    const Platform::Monitors::WorkspaceMetrics& metrics) {
+  std::vector<RECT> currentRects;
+  bool currentPlanned = false;
+  for (size_t i = 0; i < candidate.TiledWindows().size() && i < candidateRects.size(); ++i) {
+    const HWND hwnd = candidate.TiledWindows()[i];
+    const WindowRecord* record = candidate.Find(hwnd);
+    if (!record || record->ghostSize.cx <= 0 || record->ghostSize.cy <= 0) continue;
+    const RECT& planned = candidateRects[i];
+    if (current && !currentPlanned) {
+      currentPlanned = true;
+      if (Layout::BuildWorkspaceLayoutPlan(*current, metrics.workArea, metrics.gap, &currentRects) !=
+          Layout::LayoutPlanStatus::Success) {
+        currentRects.clear();
+      }
+    }
+    const size_t was = current ? current->TiledIndex(hwnd) : Workspace::kNotFound;
+    if (was < currentRects.size() && Layout::RectsNear(planned, currentRects[was])) continue;
+    RECT shown{};
+    if (Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &shown) && Layout::RectsNear(planned, shown)) continue;
+    return hwnd;
+  }
+  return nullptr;
+}
+
+// True, after telling the user, when `candidate` would move a hung window's
+// ghost (FindGhostAUserChangeWouldMove).
+static bool RefuseMovingAGhost(
+    const Workspace* current, const Workspace& candidate, const std::vector<RECT>& rects,
+    const Platform::Monitors::WorkspaceMetrics& metrics, HMONITOR monitor, const wchar_t* action) {
+  const HWND ghosted = FindGhostAUserChangeWouldMove(current, candidate, rects, metrics);
+  if (!ghosted) return false;
+  std::wstring name = ProcessDisplayName(ghosted);
+  if (name.empty()) name = L"A window";
+  TrayUi::ShowAppToast(name + L" isn't responding and can't be moved", {ghosted}, monitor);
+  Diagnostics::RecordEvent(L"layout mutation rejected action=%ls: hung window can't move hwnd=%p",
+                           action ? action : L"Layout mutation", ghosted);
+  return true;
+}
+
+// Plans the BSP edge drop of `source` onto `drop.target` into `rects`, keeping
+// the requested edge of the target's tile in `previous` in `bspDropEdge`.
+static Layout::LayoutPlanStatus PlanBspDrop(
+    Workspace& candidate, const Workspace& previous, HWND source, const BspEdgeDrop& drop,
+    const Platform::Monitors::WorkspaceMetrics& metrics, std::vector<RECT>& rects,
+    std::optional<RECT>& bspDropEdge) {
+  const auto cells = Model::PlanBspCells(previous, metrics.workArea, metrics.gap).rects;
+  const size_t targetIndex = previous.TiledIndex(drop.target);
+  if (targetIndex >= cells.size() || IsRectEmpty(&cells[targetIndex])) {
+    return Layout::LayoutPlanStatus::Unsatisfiable;
+  }
+
+  RECT edge = cells[targetIndex];
+  const bool horizontal = drop.edge == TileEdge::Left || drop.edge == TileEdge::Right;
+  const LONG span = horizontal ? Layout::RectWidth(edge) : Layout::RectHeight(edge);
+  const LONG edgeSize = static_cast<LONG>((static_cast<int64_t>(span) * g_settings.bspSplitEdgePercent + 99) / 100);
+  switch (drop.edge) {
+    case TileEdge::Left: edge.right = edge.left + edgeSize; break;
+    case TileEdge::Right: edge.left = edge.right - edgeSize; break;
+    case TileEdge::Top: edge.bottom = edge.top + edgeSize; break;
+    case TileEdge::Bottom: edge.top = edge.bottom - edgeSize; break;
+  }
+  bspDropEdge = edge;
+  return Layout::PlanOrTurnNewBspSplit(candidate, metrics.workArea, metrics.gap, &rects,
+                                       Layout::BspMergeDestination{source, *bspDropEdge});
+}
+
+// The plan of a user layout mutation's candidate.
+struct UserLayoutMutationPlan {
+  Layout::LayoutPlanStatus status = Layout::LayoutPlanStatus::Unsatisfiable;
+  std::vector<RECT> rects;
+  // A Dwindle reassignment (see PlanCandidate) that can't then be planned.
+  bool acceptAsIs = false;
+  // The requested edge of a BSP edge drop, kept while the drop settles.
+  std::optional<RECT> bspDropEdge;
+};
+
+// Plans `candidate`, the result of `mutation`. A layout change to Dwindle that
+// doesn't fit as is may reassign windows to slots that fit, which replaces
+// `candidate`. That reassignment was always accepted unplanned, so `acceptAsIs`
+// is set when it can't then be planned for the checks that follow.
+static UserLayoutMutationPlan PlanCandidate(
+    const UserLayoutMutation& mutation, Workspace& candidate, const Platform::Monitors::WorkspaceMetrics& metrics) {
+  UserLayoutMutationPlan plan;
+  if (mutation.edgeDrop) {
+    plan.status = PlanBspDrop(candidate, mutation.previous, mutation.subject, *mutation.edgeDrop, metrics, plan.rects,
+                              plan.bspDropEdge);
+    return plan;
+  }
+  plan.status = Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, &plan.rects);
+  if (plan.status != Layout::LayoutPlanStatus::Unsatisfiable || candidate.Layout() != TileLayout::Dwindle ||
+      mutation.kind != UserLayoutMutationKind::LayoutChange) {
+    return plan;
+  }
+  Workspace reassigned = candidate;
+  size_t movedWindowCount = 0;
+  if (!Layout::ReassignDwindleLayoutConversionForConstraints(reassigned, metrics.workArea, metrics.gap,
+                                                              &movedWindowCount)) {
+    return plan;
+  }
+  candidate = std::move(reassigned);
+  Diagnostics::RecordEvent(L"dwindle layout conversion reassigned windows action=%ls moved=%zu",
+                           mutation.action ? mutation.action : L"Change layout", movedWindowCount);
+  plan.status = Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, &plan.rects);
+  plan.acceptAsIs = plan.status != Layout::LayoutPlanStatus::Success;
+  return plan;
+}
+
+// The drag preview's plan of `candidate`, the result of `mutation`, using cached
+// native minimums (the drop itself refreshes them). No value when it can't be
+// planned or would move a hung window's ghost.
+static std::optional<std::vector<RECT>> PlanUserLayoutMutation(
+    const UserLayoutMutation& mutation, Workspace& candidate, const Platform::Monitors::WorkspaceMetrics& metrics) {
+  UserLayoutMutationPlan plan = PlanCandidate(mutation, candidate, metrics);
+  if (plan.status != Layout::LayoutPlanStatus::Success ||
+      FindGhostAUserChangeWouldMove(&mutation.previous, candidate, plan.rects, metrics)) {
+    return std::nullopt;
+  }
+  return std::move(plan.rects);
+}
+
+static void RememberPendingLayoutMutation(
+    const DesktopMonitorKey& key, const Workspace& previous,
+    const Workspace& candidate, HWND subject, UserLayoutMutationKind kind,
+    const wchar_t* action, std::optional<RECT> bspDropEdge = std::nullopt) {
+  PendingLayoutMutation mutation;
+  mutation.previous = previous;
+  mutation.candidate = candidate;
+  mutation.subject = subject;
+  mutation.kind = kind;
+  mutation.bspDropEdge = bspDropEdge;
+  mutation.action = action ? action : L"Layout mutation";
+  g_pendingProofs.RememberLayoutMutation(key, std::move(mutation));
+}
+
+static void ReportRejectedLayoutMutation(
+    const DesktopMonitorKey& key, HMONITOR monitor,
+    UserLayoutMutationKind kind, const wchar_t* action, HWND subject,
+    const Workspace& rejectedWorkspace, const std::vector<RECT>& rejectedRects,
+    HWND culpritHint = nullptr) {
+  switch (kind) {
+    case UserLayoutMutationKind::Resize:
+      ++Diagnostics::g_runtime.counters.rejectedResizeGestures;
+      break;
+    case UserLayoutMutationKind::Order:
+    case UserLayoutMutationKind::BspMerge:
+    case UserLayoutMutationKind::BspRotate:
+      ++Diagnostics::g_runtime.counters.rejectedOrderCommands;
+      break;
+    case UserLayoutMutationKind::LayoutChange:
+      ++Diagnostics::g_runtime.counters.rejectedLayoutChanges;
+      break;
+  }
+
+  HWND culprit = Layout::FindConstraintCulprit(
+      rejectedWorkspace, rejectedRects, subject);
+  if (!culprit) culprit = culpritHint;
+  if (kind == UserLayoutMutationKind::BspMerge) {
+    TrayUi::ShowCommandFailureToast(L"Not enough space to split that tile", monitor);
+  } else {
+    ShowWindowConstraintConflict(rejectedWorkspace, rejectedRects, culprit, monitor);
+  }
+  Wh_Log(
+      L"%ls rejected by layout constraints subject=%p culprit=%p",
+      action, subject, culprit);
+  Diagnostics::RecordEvent(
+      L"layout mutation rejected action=%ls subject=%p culprit=%p desktop=%08X",
+      action, subject, culprit, key.desktopId.Data1);
+}
+
+// User-authored geometry changes are rejected before commit when cached native
+// constraints already make them impossible. A short-lived transaction handles a
+// minimum that an application changes only during the resulting placement.
+// May update `candidate` (refreshed native minimums, or a Dwindle reassignment).
+static bool ValidateUserLayoutMutation(
+    const UserLayoutMutation& mutation, Workspace& candidate, std::optional<RECT>& bspDropEdge) {
+  const DesktopMonitorKey& key = mutation.key;
+  const HMONITOR monitor = mutation.monitor;
+  // A same-DPI native minimum can change while no placement is occurring.
+  // Refresh the committed workspace first, persist that application-owned state,
+  // then mirror it into the geometry-mutated candidate before deciding whether
+  // the user's operation is feasible.
+  Workspace current;
+  bool committedConstraintsChanged = false;
+  const bool haveCurrent = g_workspaces.Load(key, &current);
+  if (haveCurrent) {
+    committedConstraintsChanged =
+        !mutation.limitsJustAsked && RefreshWorkspaceNativeConstraints(current, true, L"user mutation");
+    if (committedConstraintsChanged) {
+      g_workspaces.Save(key, current);
+    }
+    for (HWND hwnd : candidate.TiledWindows()) {
+      const WindowRecord* currentRecord = current.Find(hwnd);
+      if (currentRecord) {
+        candidate.UpdateConstraints(hwnd, currentRecord->constraints);
+        candidate.UpdateGhostSize(hwnd, currentRecord->ghostSize);
+      }
+    }
+  }
+
+  Platform::Monitors::WorkspaceMetrics metrics;
+  UserLayoutMutationPlan plan;
+  if (Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) {
+    plan = PlanCandidate(mutation, candidate, metrics);
+  }
+  bspDropEdge = plan.bspDropEdge;
+  if (plan.acceptAsIs || plan.status == Layout::LayoutPlanStatus::NotApplicable) return true;
+  if (plan.status == Layout::LayoutPlanStatus::Success) {
+    return !RefuseMovingAGhost(haveCurrent ? &current : nullptr, candidate, plan.rects, metrics, monitor,
+                               mutation.action);
+  }
+
+  ReportRejectedLayoutMutation(
+      key, monitor, mutation.kind, mutation.action ? mutation.action : L"Layout mutation", mutation.subject,
+      candidate, plan.rects);
+  // If the rejection exposed a changed native contract, reconcile the committed
+  // layout only when that existing layout is itself no longer feasible. Avoid an
+  // unnecessary reflow merely because the rejected candidate needed fresh data.
+  if (committedConstraintsChanged) {
+    Platform::Monitors::WorkspaceMetrics committedMetrics;
+    std::vector<RECT> committedRects;
+    if (Platform::Monitors::GetWorkspaceMetrics(monitor, &committedMetrics)) {
+      if (Layout::BuildWorkspaceLayoutPlan(
+              current, committedMetrics.workArea, committedMetrics.gap,
+              &committedRects) == Layout::LayoutPlanStatus::Unsatisfiable) {
+        ArrangeWorkspace(key);
+      }
+    }
+  }
+  return false;
+}
+
+// The windows whose tiles `candidate` moves from where `previous` has them:
+// tiled in only one of the two, or planned elsewhere. Every tiled window when
+// either can't be planned (the Floating layout has no tiles).
+static std::vector<HWND> WindowsWhoseTilesChange(
+    const Workspace& previous, const Workspace& candidate, HMONITOR monitor) {
+  Platform::Monitors::WorkspaceMetrics metrics;
+  std::vector<RECT> before;
+  std::vector<RECT> after;
+  const bool planned =
+      Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics) &&
+      Layout::BuildWorkspaceLayoutPlan(previous, metrics.workArea, metrics.gap, &before) ==
+          Layout::LayoutPlanStatus::Success &&
+      Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, &after) ==
+          Layout::LayoutPlanStatus::Success;
+  std::vector<HWND> moved;
+  for (size_t i = 0; i < candidate.TiledWindows().size(); ++i) {
+    const HWND hwnd = candidate.TiledWindows()[i];
+    const size_t was = previous.TiledIndex(hwnd);
+    if (!planned || was >= before.size() || i >= after.size() || !Layout::RectsNear(before[was], after[i])) {
+      moved.push_back(hwnd);
+    }
+  }
+  for (HWND hwnd : previous.TiledWindows()) {
+    if (!candidate.IsTiled(hwnd)) moved.push_back(hwnd);
+  }
+  return moved;
+}
+
+// Commits `candidate`, the result of `mutation`. First refreshes the tiled
+// windows' native minimums, saving the committed workspace if they changed, and
+// plans the candidate with them. A plan that fails, or that would move a hung
+// window's ghost, is rejected: the user is told why, nothing else is saved and
+// nothing is arranged. Otherwise keeps `mutation.previous` so the change can be
+// rolled back if the windows refuse their new tiles, applies entering or leaving
+// the Floating layout, saves the candidate, ends any drag or resize in progress
+// on a window whose tile it moves (that gesture started from the old tile, so
+// the window goes to its new one and the gesture's drop is ignored), and arranges
+// with `mutation.subject` preferred. Validation may replace `candidate`
+// (refreshed minimums, or a Dwindle reassignment for a layout change). True when
+// committed. WM thread only.
+static bool CommitUserLayoutMutation(const UserLayoutMutation& mutation, Workspace candidate) {
+  const DesktopMonitorKey& key = mutation.key;
+  std::optional<RECT> bspDropEdge;
+  if (!ValidateUserLayoutMutation(mutation, candidate, bspDropEdge)) return false;
+  RememberPendingLayoutMutation(key, mutation.previous, candidate, mutation.subject, mutation.kind, mutation.action,
+                                bspDropEdge);
+  const std::vector<HWND> movedTiles = WindowsWhoseTilesChange(mutation.previous, candidate, mutation.monitor);
+
+  const bool wasFloating = mutation.previous.Layout() == TileLayout::Floating;
+  const bool isFloating = candidate.Layout() == TileLayout::Floating;
+  if (wasFloating && !isFloating) {
+    RememberFloatingLayoutFrames(candidate, Platform::Monitors::GetMonitorEffectiveDpi(mutation.monitor));
+  } else if (!wasFloating && isFloating) {
+    // Placed by the arrangement below.
+    AwaitRememberedFloatingFrames(candidate, Platform::Monitors::GetMonitorEffectiveDpi(mutation.monitor));
+  }
+
+  g_workspaces.Save(key, candidate);
+  for (HWND hwnd : movedTiles) Gestures::ClearMoveSizeSamples(hwnd);
+  ArrangeWorkspace(key, mutation.subject);
+  return true;
+}
+
+// --- Keeping or rolling back the pending mutation -----------------------------
+
+// Discards the user layout mutation pending on `key` if its windows have changed
+// since (`workspace` no longer has its candidate's membership), which makes it
+// unsafe to roll back, and logs the discard as found during `stage`. Returns
+// the mutation still pending, or nullptr.
+static const PendingLayoutMutation* DropStaleLayoutMutation(
+    const DesktopMonitorKey& key, const Workspace& workspace, const wchar_t* stage) {
+  const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
+  if (!pending || workspace.HasSameWindowMembershipAs(pending->candidate)) return pending;
+  Diagnostics::RecordEvent(
+      L"discarded stale layout mutation %ls after membership change action=%ls desktop=%08X",
+      stage, pending->action, key.desktopId.Data1);
+  g_pendingProofs.DiscardLayoutMutation(key);
+  return nullptr;
+}
+
+// Plans `workspace` for arrangement as the mutation pending on `key` requires. A
+// rotated split is planned as it is, without turning a new split; an edge drop
+// must keep overlapping its requested edge. Otherwise, in BSP, a settling
+// window's split may be turned to fit (Layout::PlanOrTurnNewBspSplit).
+static Layout::LayoutPlanStatus PlanWithPendingLayoutMutation(
+    const DesktopMonitorKey& key, Workspace& workspace, const RECT& workArea, LONG gap, std::vector<RECT>* rects) {
+  const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
+  if (pending && pending->kind == UserLayoutMutationKind::BspRotate) {
+    return Layout::BuildWorkspaceLayoutPlan(workspace, workArea, gap, rects);
+  }
+  std::optional<Layout::BspMergeDestination> merge;
+  if (pending && pending->bspDropEdge) merge = Layout::BspMergeDestination{pending->subject, *pending->bspDropEdge};
+  return Layout::PlanOrTurnNewBspSplit(workspace, workArea, gap, rects, merge);
+}
+
+static bool TryRollbackPendingLayoutMutation(
+    const DesktopMonitorKey& key, HMONITOR monitor, Workspace* workspace,
+    const std::vector<RECT>& rejectedRects, HWND culpritHint = nullptr) {
+  if (!workspace) return false;
+  // Constraint learning and settling recovery are allowed to adjust ratios or
+  // reorder settling windows downstream of the user's command. Those are part
+  // of the same delayed transaction, not evidence that the transaction is stale.
+  // Only a membership/participation change makes the saved rollback snapshot
+  // unsafe to apply.
+  const PendingLayoutMutation* pending = DropStaleLayoutMutation(key, *workspace, L"rollback");
+  if (!pending) return false;
+
+  // Work from a copy: every exit below discards the stored mutation.
+  const PendingLayoutMutation mutation = *pending;
+  Workspace restored = *workspace;
+  if (!restored.RestoreLayoutStateFrom(mutation.previous)) {
+    g_pendingProofs.DiscardLayoutMutation(key);
+    return false;
+  }
+
+  Platform::Monitors::WorkspaceMetrics rollbackMetrics;
+  if (!Platform::Monitors::GetWorkspaceMetrics(monitor, &rollbackMetrics)) {
+    g_pendingProofs.DiscardLayoutMutation(key);
+    return false;
+  }
+  // A rejected split change restores its previous geometry even if that
+  // layout now needs constraint recovery of its own.
+  if (mutation.kind != UserLayoutMutationKind::BspMerge && mutation.kind != UserLayoutMutationKind::BspRotate) {
+    std::vector<RECT> restoredRects;
+    const auto restoredStatus = Layout::BuildWorkspaceLayoutPlan(
+        restored, rollbackMetrics.workArea, rollbackMetrics.gap, &restoredRects);
+    if (restoredStatus == Layout::LayoutPlanStatus::Unsatisfiable) {
+      Diagnostics::RecordEvent(
+          L"layout mutation rollback no longer feasible action=%ls desktop=%08X",
+          mutation.action, key.desktopId.Data1);
+      g_pendingProofs.DiscardLayoutMutation(key);
+      return false;
+    }
+  }
+
+  for (HWND hwnd : workspace->TiledWindows()) CancelConformanceLease(hwnd);
+  // Rolled back to Floating: the arrangement that follows a rollback places them.
+  AwaitRememberedFloatingFrames(restored, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
+  ReportRejectedLayoutMutation(
+      key, monitor, mutation.kind, mutation.action, mutation.subject,
+      *workspace, rejectedRects, culpritHint);
+  g_workspaces.Save(key, restored);
+  *workspace = std::move(restored);
+  g_pendingProofs.DiscardLayoutMutation(key);
+  TrayUi::RefreshForMonitor(monitor);  // A rollback can return to a paused workspace.
+  return true;
+}
+
+static void ClearSettledLayoutMutation(
+    const DesktopMonitorKey& key, const Workspace& workspace) {
+  const PendingLayoutMutation* pending = DropStaleLayoutMutation(key, workspace, L"settle");
+  if (!pending) return;
+  if (HasOutstandingConformanceLease(workspace)) return;
+  Diagnostics::RecordEvent(
+      L"layout mutation settled action=%ls desktop=%08X",
+      pending->action, key.desktopId.Data1);
+  g_pendingProofs.DiscardLayoutMutation(key);
+}
+
+}  // namespace Placement
+// WHAM@5 end 26
+// WHAM@5 begin 27: src/multiwm/placement/arrangement.h
 // Workspace transactions, arrangement and placement outcomes.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -10322,133 +12995,13 @@ static bool IsWorkspaceOnActiveDesktop(const DesktopMonitorKey& key) {
   return RuntimeLifecycle::GetActiveDesktopId(&activeDesktop) && IsEqualGUID(activeDesktop, key.desktopId);
 }
 
-// Repairs only model-local arrangement preconditions. OS lifecycle/ownership
-// reconciliation belongs elsewhere; this function handles missed destruction and
-// legacy states whose active-order record marker drifted.
-static void ObserveAndRepairWorkspaceForArrangement(Workspace& workspace) {
-  std::vector<HWND> invalidWindows;
-  std::vector<WindowRecord> missingActiveRecords;
-
-  for (const auto& kv : workspace.Records()) {
-    if (!IsWindow(kv.first)) invalidWindows.push_back(kv.first);
+// Forgets windows destroyed without MultiWM seeing it.
+static void ForgetDestroyedWindows(Workspace& workspace) {
+  std::vector<HWND> destroyed;
+  for (const auto& [hwnd, record] : workspace.Records()) {
+    if (!IsWindow(hwnd)) destroyed.push_back(hwnd);
   }
-  for (HWND hwnd : workspace.TiledWindows()) {
-    if (!workspace.HasRecord(hwnd) && IsWindow(hwnd)) {
-      missingActiveRecords.push_back(Platform::Windows::MakeWindowRecord(hwnd, ManageState::Tiled));
-    }
-  }
-  workspace.RepairForArrangement(invalidWindows, missingActiveRecords);
-}
-
-// A fresh native size-limit report merged with the cached one.
-struct ConstraintProbeRefresh {
-  WindowConstraints merged;    // What the record should hold now.
-  bool reportChanged = false;  // A valid fresh report changed the cached limits.
-};
-
-// Probes `hwnd`'s native size limits and merges the reply with `cached`: a failed
-// probe keeps the last valid report. The probe sends WM_GETMINMAXINFO, which runs
-// application code, so callers recheck identity/physical state when that matters.
-// Changes nothing; callers store `merged` with Workspace::UpdateConstraints.
-static ConstraintProbeRefresh ProbeConstraintsAgainstCache(HWND hwnd, WindowConstraints cached) {
-  const WindowConstraints fresh = Platform::Windows::ProbeWindowConstraints(hwnd);
-  ConstraintProbeRefresh refresh;
-  refresh.merged = Model::MergeConstraintProbeWithCache(cached, fresh);
-  refresh.reportChanged = fresh.valid && !Model::SameConstraintGeometry(cached, refresh.merged);
-  return refresh;
-}
-
-// --- Retrying size limits a window didn't report ------------------------------
-//
-// A busy app (often one that has just appeared) may not answer the size-limit
-// query in time, and is then tiled with no known minimum. Without a retry the
-// next query waits for an unrelated arrangement, so the layout reshuffles for
-// it when some other window opens. Instead it is asked again shortly, a bounded
-// number of times, each gap twice the last (with the default 250 ms: 250, 500,
-// 1000 and 2000 ms, inside the default Keep Windows in Place). Each retry
-// arranges its workspace, which queries it again.
-
-inline constexpr unsigned kMaxConstraintRetries = 4;
-
-static void ArmConstraintRetryTimer() {
-  RuntimeLifecycle::CancelActorTimer(g_wm.timers.constraintRetry);
-  auto& retries = g_wm.lifecycle.constraintRetries;
-  ULONGLONG earliest = 0;
-  for (const PendingConstraintRetry& retry : retries) {
-    if (retry.dueTickMs && (!earliest || retry.dueTickMs < earliest)) earliest = retry.dueTickMs;
-  }
-  if (!earliest) return;
-  const ULONGLONG now = GetTickCount64();
-  const UINT delayMs = earliest > now ? static_cast<UINT>(earliest - now) : 1;
-  g_wm.timers.constraintRetry = SetTimer(nullptr, 0, delayMs, nullptr);
-  if (!g_wm.timers.constraintRetry) {
-    Wh_Log(L"Failed to schedule a size-limit retry");
-    retries.clear();
-  }
-}
-
-// `hwnd`, a tiled member, didn't report its size limits: ask again after the
-// New Window Retry Delay, doubled for each retry already made, unless one is
-// already scheduled or it has had kMaxConstraintRetries. A delay of 0 disables
-// retries, as it does for new windows. An exhausted entry stays until the window
-// answers (ClearConstraintRetry) or is gone, so a window that never answers gets
-// its retries once, not again after every arrangement.
-static void ScheduleConstraintRetry(HWND hwnd, DWORD processId) {
-  if (!hwnd || !g_settings.slowApplicationDelayMs) return;
-  auto& retries = g_wm.lifecycle.constraintRetries;
-  std::erase_if(retries, [](const PendingConstraintRetry& retry) {
-    return !retry.dueTickMs && !Platform::Windows::IsSameLiveWindow(retry.hwnd, retry.processId);
-  });
-  auto it = std::find_if(retries.begin(), retries.end(),
-                         [&](const PendingConstraintRetry& retry) { return retry.hwnd == hwnd; });
-  if (it == retries.end()) {
-    retries.push_back({hwnd, processId, 0, 0});
-    it = retries.end() - 1;
-  } else if (it->processId != processId) {
-    *it = {hwnd, processId, 0, 0};  // A reused HWND value: a new window.
-  }
-  if (it->dueTickMs || it->attempts >= kMaxConstraintRetries) return;
-  const ULONGLONG delayMs = static_cast<ULONGLONG>(g_settings.slowApplicationDelayMs) << it->attempts;
-  ++it->attempts;
-  it->dueTickMs = GetTickCount64() + delayMs;
-  Diagnostics::RecordEvent(L"size limits unknown; retry %u scheduled hwnd=%p", it->attempts, hwnd);
-  ArmConstraintRetryTimer();
-}
-
-// `hwnd` reported its size limits: its retries, scheduled or exhausted, are over.
-static void ClearConstraintRetry(HWND hwnd) {
-  std::erase_if(g_wm.lifecycle.constraintRetries,
-                [hwnd](const PendingConstraintRetry& retry) { return retry.hwnd == hwnd; });
-}
-
-// Runs the due retries: arranges each window's workspace, which queries it
-// again. A retry the arrangement doesn't reschedule (the window answered, or
-// is gone or no longer tiled) is finished; one that has had every retry and
-// still didn't answer stays, exhausted.
-static void ProcessConstraintRetryTimer() {
-  RuntimeLifecycle::AssertWmThread(L"ProcessConstraintRetryTimer");
-  RuntimeLifecycle::CancelActorTimer(g_wm.timers.constraintRetry);
-  const ULONGLONG now = GetTickCount64();
-  std::vector<PendingConstraintRetry> due;
-  for (PendingConstraintRetry& retry : g_wm.lifecycle.constraintRetries) {
-    if (retry.dueTickMs && retry.dueTickMs <= now) {
-      retry.dueTickMs = 0;
-      due.push_back(retry);
-    }
-  }
-  std::vector<DesktopMonitorKey> arranged;
-  for (const PendingConstraintRetry& retry : due) {
-    if (!Platform::Windows::IsSameLiveWindow(retry.hwnd, retry.processId)) continue;
-    for (const DesktopMonitorKey& key : g_workspaces.OwnersOf(retry.hwnd)) {
-      if (std::find(arranged.begin(), arranged.end(), key) != arranged.end()) continue;
-      arranged.push_back(key);
-      ArrangeWorkspace(key);
-    }
-  }
-  std::erase_if(g_wm.lifecycle.constraintRetries, [](const PendingConstraintRetry& retry) {
-    return !retry.dueTickMs && retry.attempts < kMaxConstraintRetries;
-  });
-  ArmConstraintRetryTimer();
+  for (HWND hwnd : destroyed) workspace.Forget(hwnd);
 }
 
 static bool RefreshWorkspaceGhostSizes(Workspace& workspace) {
@@ -10461,7 +13014,7 @@ static bool RefreshWorkspaceGhostSizes(Workspace& workspace) {
 
 // Refreshes the application-owned native minimum contract without introducing a
 // second solver notion of "proof". Normal arrangement probes only records that
-// are missing, stale-DPI, or still resolving an admission/restore. User-authored
+// are missing, stale-DPI, or still settling. User-authored
 // mutations and explicit Tile Workspace operations can force a refresh so a
 // relaxed same-DPI minimum cannot remain cached indefinitely.
 static bool RefreshWorkspaceNativeConstraints(
@@ -10479,19 +13032,15 @@ static bool RefreshWorkspaceNativeConstraints(
         ? Platform::Monitors::GetMonitorEffectiveDpi(windowMonitor)
         : 0;
     const bool needsProbe =
-        forceAll || record->pendingInsertionPlacement ||
+        forceAll || record->settling ||
         !record->constraints.valid ||
         (currentDpi && currentDpi != record->constraints.dpi);
     if (!needsProbe) continue;
 
     const ConstraintProbeRefresh refresh = ProbeConstraintsAgainstCache(hwnd, record->constraints);
+    // A window that doesn't answer is tiled without a known minimum until it
+    // answers, which arranges its workspace again (WatchForAnswer).
     changed |= workspace.UpdateConstraints(hwnd, refresh.merged);
-    // No answer and nothing cached: the window is tiled without a known minimum.
-    if (!refresh.merged.valid) {
-      ScheduleConstraintRetry(hwnd, record->pid);
-    } else {
-      ClearConstraintRetry(hwnd);
-    }
     if (refresh.reportChanged) {
       Diagnostics::RecordEvent(
           L"native constraint report refreshed reason=%ls hwnd=%p min=%ldx%ld dpi=%u",
@@ -10502,61 +13051,47 @@ static bool RefreshWorkspaceNativeConstraints(
   return changed;
 }
 
-static void RememberPendingLayoutMutation(
-    const DesktopMonitorKey& key, const Workspace& previous,
-    const Workspace& candidate, HWND subject, UserLayoutMutationKind kind,
-    const wchar_t* action, std::optional<RECT> bspDropEdge = std::nullopt) {
-  PendingLayoutMutation mutation;
-  mutation.previous = previous;
-  mutation.candidate = candidate;
-  mutation.subject = subject;
-  mutation.kind = kind;
-  mutation.bspDropEdge = bspDropEdge;
-  mutation.action = action ? action : L"Layout mutation";
-  g_pendingProofs.RememberLayoutMutation(key, std::move(mutation));
+static void DiscardPendingSettlingRecovery(HWND hwnd) {
+  if (hwnd) g_pendingProofs.DiscardSettlingRecovery(hwnd);
 }
 
-static void DiscardPendingAdmissionRecovery(HWND hwnd) {
-  if (hwnd) g_pendingProofs.DiscardAdmissionRecovery(hwnd);
-}
-
-static void RememberPendingAdmissionRecovery(
+static void RememberPendingSettlingRecovery(
     const DesktopMonitorKey& key, HWND hwnd, const Workspace& baseline) {
   if (!hwnd) return;
   const WindowRecord* record = baseline.Find(hwnd);
   if (!record || record->state != ManageState::Tiled ||
-      !record->pendingInsertionPlacement) {
+      !record->settling) {
     return;
   }
 
-  const PendingAdmissionRecovery* existing =
-      g_pendingProofs.FindAdmissionRecovery(hwnd);
+  const SettlingRecovery* existing =
+      g_pendingProofs.FindSettlingRecovery(hwnd);
   if (existing && existing->generation == record->tilingGeneration &&
       existing->key == key) {
     // Keep the earliest pre-recovery snapshot for this unsettled admission.
     return;
   }
 
-  PendingAdmissionRecovery recovery;
+  SettlingRecovery recovery;
   recovery.key = key;
   recovery.baseline = baseline;
   recovery.generation = record->tilingGeneration;
-  g_pendingProofs.RememberAdmissionRecovery(hwnd, std::move(recovery));
+  g_pendingProofs.RememberSettlingRecovery(hwnd, std::move(recovery));
 }
 
-// If an admission/restore leaves active participation before its recovery has
+// If a settling window leaves active participation before its recovery has
 // settled, derive the no-longer-active state from the pre-recovery snapshot and
 // restore that established order/geometry into the live workspace. This keeps
 // sibling reassignment provisional instead of leaking into the N-1 layout after
 // a minimize/hidden participation race.
-static bool RestorePendingAdmissionRecoveryAfterSuspension(
+static bool RestorePendingSettlingRecoveryAfterSuspension(
     const DesktopMonitorKey& key, HWND hwnd, Workspace* workspace) {
   if (!workspace || !hwnd) return false;
-  std::optional<PendingAdmissionRecovery> taken =
-      g_pendingProofs.TakeAdmissionRecovery(hwnd);
+  std::optional<SettlingRecovery> taken =
+      g_pendingProofs.TakeSettlingRecovery(hwnd);
   if (!taken) return false;
 
-  const PendingAdmissionRecovery recovery = std::move(*taken);
+  const SettlingRecovery recovery = std::move(*taken);
   if (recovery.key != key) return false;
 
   const WindowRecord* currentRecord = workspace->Find(hwnd);
@@ -10573,13 +13108,13 @@ static bool RestorePendingAdmissionRecoveryAfterSuspension(
   if (!restored.Suspend(hwnd, currentRecord->suspensionReason) ||
       !workspace->RestoreCompatibleActiveLayoutStateFrom(restored)) {
     Diagnostics::RecordEvent(
-        L"pending admission recovery snapshot became incompatible hwnd=%p desktop=%08X",
+        L"settling recovery snapshot became incompatible hwnd=%p desktop=%08X",
         hwnd, key.desktopId.Data1);
     return false;
   }
 
   Diagnostics::RecordEvent(
-      L"pending admission recovery rolled back after suspension hwnd=%p desktop=%08X",
+      L"settling recovery rolled back after suspension hwnd=%p desktop=%08X",
       hwnd, key.desktopId.Data1);
   return true;
 }
@@ -10637,7 +13172,7 @@ struct AppToast {
 };
 
 static void ShowAppToast(const AppToast& toast, HMONITOR monitor) {
-  TrayUi::ShowAppFlyout(toast.text, toast.apps, monitor);
+  TrayUi::ShowAppToast(toast.text, toast.apps, monitor);
 }
 
 // The first of `windows` from each app (process name; the unnamed count as
@@ -10677,8 +13212,9 @@ static std::wstring SpaceFloatMessage(const std::vector<SpaceFloat>& floats) {
                                            : std::to_wstring(floats.size()) + L" windows";
   if (message.empty()) message = L"A window";
   message += L" floated";
-  if (floats.size() == 1 && floats.front().reason == SpaceFloatReason::NoBspTileFits) {
-    return message + L" because no tile fits";
+  if (floats.size() == 1 && floats.front().reason == SpaceFloatReason::CannotFit) {
+    if (floats.front().shortSide == ShortSide::Width) return message + L": no tile is wide enough";
+    if (floats.front().shortSide == ShortSide::Height) return message + L": no tile is tall enough";
   }
   if (countLimited == floats.size()) return message + L" at the auto-tiling limit";
   if (countLimited) return message + L" due to space or the auto-tiling limit";
@@ -10724,130 +13260,11 @@ static void ShowWindowConstraintConflict(
   ShowAppToast(ConstraintConflictToast(workspace, FindConflictingWindows(workspace, rects), fallback), monitor);
 }
 
-static void ReportRejectedLayoutMutation(
-    const DesktopMonitorKey& key, HMONITOR monitor,
-    UserLayoutMutationKind kind, const wchar_t* action, HWND subject,
-    const Workspace& rejectedWorkspace, const std::vector<RECT>& rejectedRects,
-    HWND culpritHint = nullptr) {
-  switch (kind) {
-    case UserLayoutMutationKind::Resize:
-      ++Diagnostics::g_runtime.counters.rejectedResizeGestures;
-      break;
-    case UserLayoutMutationKind::Order:
-    case UserLayoutMutationKind::BspMerge:
-    case UserLayoutMutationKind::BspRotate:
-      ++Diagnostics::g_runtime.counters.rejectedOrderCommands;
-      break;
-    case UserLayoutMutationKind::LayoutChange:
-      ++Diagnostics::g_runtime.counters.rejectedLayoutChanges;
-      break;
-  }
-
-  HWND culprit = Layout::FindConstraintCulprit(
-      rejectedWorkspace, rejectedRects, subject);
-  if (!culprit) culprit = culpritHint;
-  if (kind == UserLayoutMutationKind::BspMerge) {
-    TrayUi::ShowCommandFailureFlyout(L"Not enough space to split that tile", monitor);
-  } else {
-    ShowWindowConstraintConflict(rejectedWorkspace, rejectedRects, culprit, monitor);
-  }
-  Wh_Log(
-      L"%ls rejected by layout constraints subject=%p culprit=%p",
-      action, subject, culprit);
-  Diagnostics::RecordEvent(
-      L"layout mutation rejected action=%ls subject=%p culprit=%p desktop=%08X",
-      action, subject, culprit, key.desktopId.Data1);
-}
-
-static bool TryRollbackPendingLayoutMutation(
-    const DesktopMonitorKey& key, HMONITOR monitor, Workspace* workspace,
-    const std::vector<RECT>& rejectedRects, HWND culpritHint = nullptr) {
-  if (!workspace) return false;
-  const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
-  if (!pending) return false;
-  // Constraint learning and admission recovery are allowed to adjust ratios or
-  // reorder pending admissions downstream of the user's command. Those are part
-  // of the same delayed transaction, not evidence that the transaction is stale.
-  // Only a membership/participation change makes the saved rollback snapshot
-  // unsafe to apply.
-  if (!workspace->HasSameWindowMembershipAs(pending->candidate)) {
-    Diagnostics::RecordEvent(
-        L"discarded stale layout mutation rollback after membership change action=%ls desktop=%08X",
-        pending->action, key.desktopId.Data1);
-    g_pendingProofs.DiscardLayoutMutation(key);
-    return false;
-  }
-
-  // Work from a copy: every exit below discards the stored mutation.
-  const PendingLayoutMutation mutation = *pending;
-  Workspace restored = *workspace;
-  if (!restored.RestoreLayoutStateFrom(mutation.previous)) {
-    g_pendingProofs.DiscardLayoutMutation(key);
-    return false;
-  }
-
-  Platform::Monitors::WorkspaceMetrics rollbackMetrics;
-  if (!Platform::Monitors::GetWorkspaceMetrics(monitor, &rollbackMetrics)) {
-    g_pendingProofs.DiscardLayoutMutation(key);
-    return false;
-  }
-  // A rejected split change restores its previous geometry even if that
-  // layout now needs constraint recovery of its own.
-  if (mutation.kind != UserLayoutMutationKind::BspMerge && mutation.kind != UserLayoutMutationKind::BspRotate) {
-    std::vector<RECT> restoredRects;
-    const auto restoredStatus = Layout::BuildWorkspaceLayoutPlan(
-        restored, rollbackMetrics.workArea, rollbackMetrics.gap, &restoredRects);
-    if (restoredStatus == Layout::LayoutPlanStatus::Unsatisfiable) {
-      Diagnostics::RecordEvent(
-          L"layout mutation rollback no longer feasible action=%ls desktop=%08X",
-          mutation.action, key.desktopId.Data1);
-      g_pendingProofs.DiscardLayoutMutation(key);
-      return false;
-    }
-  }
-
-  for (HWND hwnd : workspace->TiledWindows()) CancelConformanceLease(hwnd);
-  if (restored.Layout() == TileLayout::Floating) {
-    RestoreWorkspaceFloatingGeometry(key, restored);
-  }
-  ReportRejectedLayoutMutation(
-      key, monitor, mutation.kind, mutation.action, mutation.subject,
-      *workspace, rejectedRects, culpritHint);
-  g_workspaces.Save(key, restored);
-  *workspace = std::move(restored);
-  g_pendingProofs.DiscardLayoutMutation(key);
-  TrayUi::UpdateIcon(workspace->Layout(), monitor);
-  return true;
-}
-
-static void ClearSettledLayoutMutation(
-    const DesktopMonitorKey& key, const Workspace& workspace) {
-  const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
-  if (!pending) return;
-  if (!workspace.HasSameWindowMembershipAs(pending->candidate)) {
-    Diagnostics::RecordEvent(
-        L"discarded stale layout mutation settle after membership change action=%ls desktop=%08X",
-        pending->action, key.desktopId.Data1);
-    g_pendingProofs.DiscardLayoutMutation(key);
-    return;
-  }
-  if (HasOutstandingConformanceLease(workspace)) return;
-  Diagnostics::RecordEvent(
-      L"layout mutation settled action=%ls desktop=%08X",
-      pending->action, key.desktopId.Data1);
-  g_pendingProofs.DiscardLayoutMutation(key);
-}
-
-static bool FloatWindowAfterFailure(
-    const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd) {
+// Floats a window that lost its tile. It waits for its floating place, which the
+// arrangement gives it as it ends, or a later one if it can't be placed yet.
+static bool FloatWindowAfterFailure(Workspace& workspace, HWND hwnd) {
   if (!workspace.Float(hwnd)) return false;
-  FloatingPlacementHint hint;
-  hint.intent = FloatingPlacementIntent::FailureCenter;
-  if (!RepairFloatingGeometry(key, workspace, hwnd, hint)) {
-    Diagnostics::RecordEvent(
-        L"failure float geometry reset failed hwnd=%p desktop=%08X",
-        hwnd, key.desktopId.Data1);
-  }
+  workspace.AwaitFloatingPlacement(hwnd, {FloatingPlacementIntent::FailureCenter});
   return true;
 }
 
@@ -10873,12 +13290,12 @@ static size_t AutomaticWindowLimitForMonitor(const Model::MonitorId& monitor) {
 // True when Automatic overflow routes a window it releases to another monitor or
 // an allowed new desktop (it floats in place meanwhile). Otherwise it floats
 // and centres the window. The companion snapshot publishes this policy.
-static bool AutomaticOverflowRoutes(bool allowNewDesktop = true) {
+static bool AutomaticOverflowRoutes() {
   // With exactly one display, monitor-only routing has no destination. The
   // inexpensive count query also keeps the publisher current after hot-plug.
   // A zero/unknown count retains routing rather than promising a float hint.
   return RuntimeLifecycle::IsAutomaticMode() && Platform::WindowEvents::g_hooks.hideDestroy &&
-         ((allowNewDesktop && g_settings.overflowCreateDesktop) ||
+         (g_settings.overflowCreateDesktop ||
           (g_settings.overflowTryOtherMonitors && GetSystemMetrics(SM_CMONITORS) != 1));
 }
 
@@ -10887,27 +13304,22 @@ static bool AutomaticOverflowRoutes(bool allowNewDesktop = true) {
 // midway through admission. A failed route therefore already has a safe fallback.
 static bool FloatAutomaticOverflowWindow(
     const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd,
-    SpaceFloatReason reason, std::vector<SpaceFloat>& localFloats) {
+    SpaceFloatReason reason, std::vector<SpaceFloat>& localFloats, ShortSide shortSide = ShortSide::Unknown) {
   const WindowRecord* record = workspace.Find(hwnd);
   if (!record) return false;
   const DWORD processId = record->pid;
   const bool monitorFixed = record->automaticOverflowMonitorFixed;
   const uint64_t generation = record->tilingGeneration;
-  const LayoutPolicy& policy = LayoutPolicyOf(workspace.Layout());
-  const bool allowNewDesktop = policy.overflowMayCreateDesktop;
-  const bool route = AutomaticOverflowRoutes(allowNewDesktop);
-  const bool announce = policy.announcesSpaceFloats && reason != SpaceFloatReason::CountLimit;
-  CancelConformanceLease(hwnd);
-  DiscardPendingAdmissionRecovery(hwnd);
-  if (!(route ? workspace.Float(hwnd) : FloatWindowAfterFailure(key, workspace, hwnd))) return false;
+  const bool route = AutomaticOverflowRoutes();
+  const bool announce = LayoutPolicyOf(workspace.Layout()).announcesSpaceFloats && reason != SpaceFloatReason::CountLimit;
+  if (!(route ? workspace.Float(hwnd) : FloatWindowAfterFailure(workspace, hwnd))) return false;
   if (route) {
-    g_wm.overflow.windows.insert(hwnd);
     g_wm.overflow.queue.push_back(
-        {hwnd, processId, key.desktopId, key.monitor.deviceId, monitorFixed, generation, allowNewDesktop, reason,
-         announce});
+        {hwnd, processId, key.desktopId, key.monitor.deviceId, monitorFixed, generation, reason, announce,
+         shortSide});
     Reconcile::ScheduleLifecycleReconcile(nullptr);
   } else {
-    localFloats.push_back({hwnd, reason, announce});
+    localFloats.push_back({hwnd, reason, announce, shortSide});
   }
   Diagnostics::RecordEvent(L"automatic overflow hwnd=%p reason=%ls route=%d", hwnd,
                            reason == SpaceFloatReason::CountLimit ? L"count limit" : L"cannot fit", route ? 1 : 0);
@@ -10926,8 +13338,8 @@ struct LimitOccupant {
 
 // Everything that counts against the automatic window limit, in arrival order:
 // visible tiled members, visible maximized members that keep a slot, and
-// maximized windows still awaiting initial placement here. Minimized, hidden and
-// cloaked members don't count. EnforceAutomaticWindowLimit floats the occupants
+// maximized windows still awaiting initial placement here. Pinned, minimized,
+// hidden and cloaked members don't count. EnforceAutomaticWindowLimit floats the occupants
 // past the limit; the companion snapshot uses the same list to tell whether a
 // new window would overflow, so the two can never disagree.
 // Reads only; native queries, including one desktop COM call per pending
@@ -10937,8 +13349,9 @@ static std::vector<LimitOccupant> CollectAutomaticLimitOccupants(
   std::vector<LimitOccupant> occupants;
   for (const auto& member : workspace.Records()) {
     const WindowRecord& record = member.second;
+    if (record.pinned) continue;
     if (record.state == ManageState::Tiled ||
-        (record.state == ManageState::Suspended && record.hasSavedSlot &&
+        (record.state == ManageState::Suspended &&
          record.suspensionReason == SuspensionReason::Maximized)) {
       const SuspensionReason physicalReason = Platform::Windows::GetPhysicalSuspensionReason(record.hwnd);
       if (physicalReason == SuspensionReason::Minimized ||
@@ -10948,10 +13361,10 @@ static std::vector<LimitOccupant> CollectAutomaticLimitOccupants(
   }
   // Copy pending identities before desktop queries, which can deliver lifecycle events.
   std::vector<LimitOccupant> pendingWindows;
-  for (const auto& pending : g_wm.routing.pending) {
-    const auto& request = pending.second;
-    if (request.visibleGeneration && IsEqualGUID(request.sourceDesktop, key.desktopId)) {
-      pendingWindows.push_back({pending.first, request.processId, request.visibleGeneration, true});
+  for (const auto& [hwnd, window] : g_wm.windows) {
+    if (window.route && window.route->visibleGeneration &&
+        IsEqualGUID(window.route->sourceDesktop, key.desktopId)) {
+      pendingWindows.push_back({hwnd, window.route->processId, window.route->visibleGeneration, true});
     }
   }
   for (const LimitOccupant& candidate : pendingWindows) {
@@ -10962,9 +13375,9 @@ static std::vector<LimitOccupant> CollectAutomaticLimitOccupants(
         Platform::Windows::GetWindowPhysicalMonitor(candidate.hwnd) != monitor ||
         Platform::Windows::ShouldWindowStartFloating(candidate.hwnd)) continue;
     // Recheck after the queries above: the request may have been replaced meanwhile.
-    const auto pending = g_wm.routing.pending.find(candidate.hwnd);
-    if (pending == g_wm.routing.pending.end() || pending->second.processId != candidate.processId ||
-        pending->second.visibleGeneration != candidate.generation) continue;
+    const auto& pending = g_wm.Window(candidate.hwnd).route;
+    if (!pending || pending->processId != candidate.processId ||
+        pending->visibleGeneration != candidate.generation) continue;
     occupants.push_back(candidate);
   }
   std::sort(occupants.begin(), occupants.end(),
@@ -11018,11 +13431,14 @@ struct ArrangementContext {
   HWND preferredTiledWindow;
   std::vector<SpaceFloat> localFloats;
   AppToast unresolvedConstraint;  // Shown once the arrangement ends, unless something floated.
+  // Tile Workspace: BSP may lay its tree out afresh, once, before a window
+  // goes to overflow (TryRebuildBspTree).
+  bool mayRebuildBspTree = false;
 };
 
 enum class ArrangementStep { Replan, Finished };
 enum class ConstraintRemovalReason {
-  IntrinsicMinimum, PendingAdmission, MinimumGrowth, SingleRemoval, AggregateConflict
+  IntrinsicMinimum, SettlingWindow, MinimumGrowth, SingleRemoval, AggregateConflict
 };
 
 // WM thread only. The snapshot contains victim and its matching record. Records
@@ -11039,13 +13455,13 @@ static void RecordConstraintRemoval(
       L"Native minimum exceeds workspace; floating HWND %p (generation=%llu)",
       static_cast<void*>(victim),
       static_cast<unsigned long long>(generation));
-  } else if (reason == ConstraintRemovalReason::PendingAdmission) {
+  } else if (reason == ConstraintRemovalReason::SettlingWindow) {
     Wh_Log(
-        L"Constraint conflict; rejecting pending admission HWND %p (generation=%llu)",
+        L"Constraint conflict; rejecting settling window HWND %p (generation=%llu)",
         static_cast<void*>(victim),
         static_cast<unsigned long long>(generation));
     Diagnostics::RecordEvent(
-        L"pending admission rejected hwnd=%p generation=%llu",
+        L"settling window rejected hwnd=%p generation=%llu",
         victim, static_cast<unsigned long long>(generation));
   } else if (reason == ConstraintRemovalReason::MinimumGrowth) {
     Wh_Log(
@@ -11154,13 +13570,13 @@ static std::vector<Layout::ConstraintCandidate> OrderRemovalCandidates(
   return candidates;
 }
 
-// Returns the still-settling admission that introduced this conflict, or null.
-// That is the newest pending admission, unless a settled sibling raised its
+// Returns the settling window that introduced this conflict, or null.
+// That is the newest settling window, unless a settled sibling raised its
 // minimum after it (the likelier cause), and only if the established windows
-// fit once every removable pending admission is gone. Otherwise the conflict is
+// fit once every removable settling window is gone. Otherwise the conflict is
 // among settled windows (a sibling left, or a minimum grew), and an unrelated
-// pending window that merely has not settled yet is not blamed.
-static HWND FindIntroducingPendingAdmission(
+// settling window is not blamed.
+static HWND FindIntroducingSettlingWindow(
     const Workspace& workspace, const std::vector<Layout::ConstraintCandidate>& candidates,
     const RECT& workArea, LONG gap) {
   const Layout::ConstraintCandidate* newest = nullptr;
@@ -11168,7 +13584,7 @@ static HWND FindIntroducingPendingAdmission(
   for (const Layout::ConstraintCandidate& candidate : candidates) {
     const WindowRecord* record = workspace.Find(candidate.hwnd);
     if (!record) continue;
-    if (record->pendingInsertionPlacement) {
+    if (record->settling) {
       if (!newest || candidate.demandGeneration > newest->demandGeneration) newest = &candidate;
     } else if (Model::MinimumGrewSinceAdmission(*record)) {
       newestSettledGrowth = std::max(newestSettledGrowth, record->minimumGrowthGeneration);
@@ -11179,7 +13595,7 @@ static HWND FindIntroducingPendingAdmission(
   Workspace established = workspace;
   for (const Layout::ConstraintCandidate& candidate : candidates) {
     const WindowRecord* record = workspace.Find(candidate.hwnd);
-    if (record && record->pendingInsertionPlacement) established.Float(candidate.hwnd);
+    if (record && record->settling) established.Float(candidate.hwnd);
   }
   std::vector<RECT> rects;
   return Layout::BuildWorkspaceLayoutPlan(established, workArea, gap, &rects) ==
@@ -11189,7 +13605,7 @@ static HWND FindIntroducingPendingAdmission(
 }
 
 // Picks the window to float once no recovery keeps everyone, in this order:
-//  1. `introducingAdmission` (see FindIntroducingPendingAdmission): it caused
+//  1. `introducingSettlingWindow` (see FindIntroducingSettlingWindow): it caused
 //     the failure, so it goes, never an already-settled sibling.
 //  2. The newest-demand candidate whose removal alone makes the current order
 //     fit, so a window that just raised its minimum goes before the siblings
@@ -11199,9 +13615,9 @@ static HWND FindIntroducingPendingAdmission(
 // No value of `hwnd` means: leave membership unchanged.
 static ConstraintVictim ChooseConstraintVictim(
     const Workspace& workspace, const std::vector<Layout::ConstraintCandidate>& candidates,
-    HWND introducingAdmission, const RECT& workArea, LONG gap) {
-  if (introducingAdmission) {
-    return {introducingAdmission, ConstraintRemovalReason::PendingAdmission};
+    HWND introducingSettlingWindow, const RECT& workArea, LONG gap) {
+  if (introducingSettlingWindow) {
+    return {introducingSettlingWindow, ConstraintRemovalReason::SettlingWindow};
   }
   for (const Layout::ConstraintCandidate& candidate : candidates) {
     Workspace trial = workspace;
@@ -11209,10 +13625,10 @@ static ConstraintVictim ChooseConstraintVictim(
     std::vector<RECT> trialRects;
     if (Layout::BuildWorkspaceLayoutPlan(trial, workArea, gap, &trialRects) == Layout::LayoutPlanStatus::Success) {
       const WindowRecord* record = workspace.Find(candidate.hwnd);
-      const bool grew = record && !record->pendingInsertionPlacement &&
+      const bool grew = record && !record->settling &&
           Model::MinimumGrewSinceAdmission(*record);
-      return {candidate.hwnd, record && record->pendingInsertionPlacement
-                                  ? ConstraintRemovalReason::PendingAdmission
+      return {candidate.hwnd, record && record->settling
+                                  ? ConstraintRemovalReason::SettlingWindow
                                   : grew ? ConstraintRemovalReason::MinimumGrowth
                                          : ConstraintRemovalReason::SingleRemoval};
     }
@@ -11223,23 +13639,44 @@ static ConstraintVictim ChooseConstraintVictim(
   return {};
 }
 
-// Commits a successful admission recovery (a pending window moved to a slot it
+// Commits a successful settling recovery (a settling window moved to a slot it
 // fits). Keep the pre-recovery order until the window settles so a suspension
 // during placement can restore the previous slot preferences.
-static void ApplyAdmissionRecovery(
+static void ApplySettlingRecovery(
     const DesktopMonitorKey& key, Workspace& workspace, const Workspace& baseline,
-    Layout::AdmissionRecoveryPlan& recovery) {
-  RememberPendingAdmissionRecovery(key, recovery.window, baseline);
+    Layout::SettlingRecoveryPlan& recovery) {
+  RememberPendingSettlingRecovery(key, recovery.window, baseline);
   workspace = std::move(recovery.workspace);
-  Wh_Log(L"Constraint-aware admission repositioned HWND %p from slot %zu to %zu",
+  Wh_Log(L"Settling window HWND %p repositioned from slot %zu to %zu",
          static_cast<void*>(recovery.window), recovery.fromIndex, recovery.toIndex);
-  Diagnostics::RecordEvent(L"constraint-aware admission repositioned hwnd=%p from=%zu to=%zu",
+  Diagnostics::RecordEvent(L"settling window repositioned hwnd=%p from=%zu to=%zu",
                            recovery.window, recovery.fromIndex, recovery.toIndex);
   g_workspaces.Save(key, workspace);
 }
 
-// Floats the chosen window and saves. In a layout whose rejected arrivals
-// float in place (BSP), an admission does so once all candidate tiles failed.
+// Which of `hwnd`'s minimums keeps it out of `workspace`: Width when it would
+// fit, by the same plan and tile search arrangement uses, with no minimum width,
+// Height likewise; Unknown when either or neither would do. Plans only.
+static ShortSide FindShortSide(const Workspace& workspace, HWND hwnd, const RECT& workArea, LONG gap) {
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record || !record->constraints.valid) return ShortSide::Unknown;
+  auto fitsWithout = [&](LONG WindowConstraints::*minimum) {
+    Workspace trial = workspace;
+    WindowConstraints relaxed = record->constraints;
+    relaxed.*minimum = 1;
+    trial.UpdateConstraints(hwnd, relaxed);
+    std::vector<RECT> rects;
+    Layout::SettlingRecoveryPlan recovery;
+    return Layout::PlanOrTurnNewBspSplit(trial, workArea, gap, &rects) == Layout::LayoutPlanStatus::Success ||
+           Layout::TryRecoverSettlingWindow(trial, workArea, gap, {{hwnd, 0}}, nullptr, &recovery);
+  };
+  const bool tooWide = fitsWithout(&WindowConstraints::minWidth);
+  if (tooWide == fitsWithout(&WindowConstraints::minHeight)) return ShortSide::Unknown;
+  return tooWide ? ShortSide::Width : ShortSide::Height;
+}
+
+// Floats the chosen window and saves: through Automatic overflow in Automatic
+// mode, in place in Manual mode.
 static ArrangementStep ReleaseConstraintVictim(
     Workspace& workspace, ArrangementContext& context, const std::vector<RECT>& rects,
     const std::vector<WindowConstraints>& activeConstraints, const ConstraintVictim& victim,
@@ -11247,30 +13684,57 @@ static ArrangementStep ReleaseConstraintVictim(
   const auto& key = context.key;
   RecordConstraintRemoval(workspace, rects, activeConstraints, victimRecord, victim.hwnd,
                           victim.reason, context.preferredTiledWindow);
-  CancelConformanceLease(victim.hwnd);
-  const bool rejectedArrival = LayoutPolicyOf(workspace.Layout()).rejectedArrivalFloatsInPlace &&
-                               victimRecord.pendingInsertionPlacement;
-  const bool useOverflow = RuntimeLifecycle::IsAutomaticMode() && !rejectedArrival;
-  DiscardPendingAdmissionRecovery(victim.hwnd);
+  const bool useOverflow = RuntimeLifecycle::IsAutomaticMode();
+  const ShortSide shortSide = FindShortSide(workspace, victim.hwnd, context.metrics.workArea, context.metrics.gap);
   const bool floated = useOverflow
-      ? FloatAutomaticOverflowWindow(key, workspace, victim.hwnd, SpaceFloatReason::CannotFit, context.localFloats)
-      : FloatWindowAfterFailure(key, workspace, victim.hwnd);
+      ? FloatAutomaticOverflowWindow(key, workspace, victim.hwnd, SpaceFloatReason::CannotFit, context.localFloats,
+                                     shortSide)
+      : FloatWindowAfterFailure(workspace, victim.hwnd);
   if (!floated) {
     g_workspaces.Save(key, workspace);
     return ArrangementStep::Finished;
   }
   if (!useOverflow) {
-    const auto reason = rejectedArrival ? SpaceFloatReason::NoBspTileFits : SpaceFloatReason::CannotFit;
-    context.localFloats.push_back({victim.hwnd, reason});
+    context.localFloats.push_back({victim.hwnd, SpaceFloatReason::CannotFit, true, shortSide});
   }
   ++Diagnostics::g_runtime.counters.constraintFloats;
   g_workspaces.Save(key, workspace);
-  return workspace.Empty() ? ArrangementStep::Finished : ArrangementStep::Replan;
+  return workspace.NoTiledWindows() ? ArrangementStep::Finished : ArrangementStep::Replan;
+}
+
+// Tile Workspace's last try in BSP before a window goes to overflow (ADR 0004):
+// the tree laid out afresh (Workspace::RebuildBspTree), kept only if every
+// window then fits, moving settling windows to other tiles if need be. It resets
+// the user's splits, so only when the alternative is losing a window. Once per
+// arrangement. Saves when it keeps the new tree.
+static bool TryRebuildBspTree(Workspace& workspace, ArrangementContext& context) {
+  if (!context.mayRebuildBspTree || workspace.Layout() != TileLayout::Bsp) return false;
+  context.mayRebuildBspTree = false;
+  const RECT& workArea = context.metrics.workArea;
+  const LONG gap = context.metrics.gap;
+  Workspace rebuilt = workspace;
+  if (!rebuilt.RebuildBspTree()) return false;
+  std::vector<RECT> rects;
+  if (Layout::PlanOrTurnNewBspSplit(rebuilt, workArea, gap, &rects) != Layout::LayoutPlanStatus::Success) {
+    Layout::SettlingRecoveryPlan recovery;
+    if (!Layout::TryRecoverSettlingWindow(rebuilt, workArea, gap,
+                                          OrderRemovalCandidates(rebuilt, context.preferredTiledWindow),
+                                          context.preferredTiledWindow, &recovery)) {
+      return false;
+    }
+    rebuilt = std::move(recovery.workspace);
+  }
+  workspace = std::move(rebuilt);
+  Wh_Log(L"Tile Workspace rebuilt the BSP tree so every window fits");
+  Diagnostics::RecordEvent(L"bsp tree rebuilt by Tile Workspace desktop=%08X", context.key.desktopId.Data1);
+  g_workspaces.Save(context.key, workspace);
+  return true;
 }
 
 // Handles one failed plan, trying in order: roll back a provisional user change;
-// float a window that can never fit; move a pending admission to a slot it fits;
-// unless a pending admission introduced the conflict, reorder the existing
+// float a window that can never fit; move a settling window to a slot it fits;
+// in Tile Workspace's BSP, rebuild the tree (TryRebuildBspTree);
+// unless a settling window introduced the conflict, reorder the existing
 // windows so all of them fit; float one window chosen by ChooseConstraintVictim. Saves are explicit; Replan
 // means the next arrangement pass must plan again from the resulting workspace.
 // WM thread only; rects are physical screen pixels from the rejected plan.
@@ -11292,26 +13756,27 @@ static ArrangementStep RecoverUnsatisfiableLayout(
   }
 
   // Keep order changes provisional until admission conformance settles.
-  const Workspace pendingAdmissionRecoveryBaseline = workspace;
+  const Workspace settlingRecoveryBaseline = workspace;
   const std::vector<WindowConstraints> activeConstraints = Layout::ActiveWindowConstraints(workspace);
 
   ConstraintVictim victim{FindWindowLargerThanWorkArea(workspace, activeConstraints, workArea),
                           ConstraintRemovalReason::IntrinsicMinimum};
   if (!victim.hwnd) {
     const auto candidates = OrderRemovalCandidates(workspace, context.preferredTiledWindow);
-    Layout::AdmissionRecoveryPlan recovery;
-    if (Layout::TryRecoverPendingAdmission(
+    Layout::SettlingRecoveryPlan recovery;
+    if (Layout::TryRecoverSettlingWindow(
             workspace, workArea, gap, candidates, context.preferredTiledWindow, &recovery)) {
-      ApplyAdmissionRecovery(key, workspace, pendingAdmissionRecoveryBaseline, recovery);
+      ApplySettlingRecovery(key, workspace, settlingRecoveryBaseline, recovery);
       return ArrangementStep::Replan;
     }
-    const HWND introducingAdmission =
-        FindIntroducingPendingAdmission(workspace, candidates, workArea, gap);
+    if (TryRebuildBspTree(workspace, context)) return ArrangementStep::Replan;
+    const HWND introducingSettlingWindow =
+        FindIntroducingSettlingWindow(workspace, candidates, workArea, gap);
     // Not a newcomer's fault: reorder the windows already here rather than float
     // one that fitted. A newcomer that cannot fit is still rejected instead.
     Workspace reordered;
     size_t movedWindowCount = 0;
-    if (!introducingAdmission &&
+    if (!introducingSettlingWindow &&
         Layout::TryReorderForConstraints(
             workspace, workArea, gap, context.preferredTiledWindow, &reordered, &movedWindowCount)) {
       Wh_Log(L"Constraint conflict resolved by reordering %zu windows", movedWindowCount);
@@ -11321,7 +13786,7 @@ static ArrangementStep RecoverUnsatisfiableLayout(
       g_workspaces.Save(key, workspace);
       return ArrangementStep::Replan;
     }
-    victim = ChooseConstraintVictim(workspace, candidates, introducingAdmission, workArea, gap);
+    victim = ChooseConstraintVictim(workspace, candidates, introducingSettlingWindow, workArea, gap);
   }
 
   const WindowRecord* victimRecord = victim.hwnd ? workspace.Find(victim.hwnd) : nullptr;
@@ -11360,7 +13825,7 @@ static TiledPlacementOutcome PlaceTiledWindow(
   using Stop = TiledPlacementOutcome::Stop;
   const WindowRecord* record = IsWindow(hwnd) ? workspace.Find(hwnd) : nullptr;
   if (!record) return {Workspace::PlacementAction::Forget};
-  if (Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
+  if (record->pinned || Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
     return {};
   }
   // The user is dragging or resizing it: placing it now would snap it back
@@ -11374,12 +13839,30 @@ static TiledPlacementOutcome PlaceTiledWindow(
     return {};
   }
 
-  const PlacementObservation observation =
-      Platform::Windows::PlaceWindowChecked(hwnd, record->canMove, target);
-  TiledPlacementOutcome outcome{workspace.ApplyPlacementObservation(hwnd, observation)};
-  if (observation.result == PlacementResult::AdjustedByWindow) {
-    const ConstraintProbeRefresh refresh = ProbeConstraintsAgainstCache(hwnd, record->constraints);
-    workspace.UpdateConstraints(hwnd, refresh.merged);
+  // A tile that resizes the window is checked against the limits it reports
+  // now (PlacementResizes); limits that changed since planning plan again.
+  ConstraintProbeRefresh limits;
+  const bool resizes = PlacementResizes(hwnd, target);
+  if (resizes) {
+    limits = AskSizeLimits(workspace, hwnd);
+    if (limits.reportChanged) {
+      CancelConformanceLease(hwnd);
+      Diagnostics::RecordEvent(
+          L"placement asked native constraints; changed hwnd=%p min=%ldx%ld dpi=%u",
+          hwnd, limits.merged.minWidth, limits.merged.minHeight, limits.merged.dpi);
+      return {Workspace::PlacementAction::None, Stop::NativeConstraints};
+    }
+  }
+  const LeasedPlacementOutcome placed =
+      PlaceUnderLease(workspace, hwnd,
+                      {.target = target,
+                       .lease = ConformanceLeaseKind::Tiled,
+                       .limits = resizes ? &limits : nullptr,
+                       .preferredTiledWindow = context.preferredTiledWindow});
+  const PlacementResult result = placed.observation.result;
+  TiledPlacementOutcome outcome{placed.action};
+  if (result == PlacementResult::AdjustedByWindow) {
+    const ConstraintProbeRefresh refresh = AskSizeLimits(workspace, hwnd);
     if (refresh.reportChanged) {
       CancelConformanceLease(hwnd);
       Diagnostics::RecordEvent(
@@ -11389,31 +13872,33 @@ static TiledPlacementOutcome PlaceTiledWindow(
     }
   }
 
-  if (outcome.action != Workspace::PlacementAction::None) {
-    CancelConformanceLease(hwnd);
-    return outcome;
-  }
-  switch (observation.result) {
-    case PlacementResult::Success:
-      if (observation.placementIssued) BeginConformanceLease(hwnd, target, false, context.preferredTiledWindow);
-      break;
-    case PlacementResult::Unresponsive:
-      BeginConformanceLease(hwnd, target, true, context.preferredTiledWindow);
-      break;
-    case PlacementResult::AdjustedByWindow:
-    case PlacementResult::Refused:
-      BeginConformanceLease(hwnd, target, true, context.preferredTiledWindow);
-      if (g_settings.conformanceLeaseMs == 0 &&
-          TryRollbackPendingLayoutMutation(context.key, context.monitor, &workspace, rects, hwnd)) {
-        outcome.stop = Stop::LayoutRollback;
-      }
-      break;
-    case PlacementResult::SuppressedByPhysicalState:
-    case PlacementResult::AccessDenied:
-    case PlacementResult::Dead:
-      break;
+  // With leases disabled nothing retries a refused tile: roll back the layout
+  // change that asked for it, if any.
+  if (outcome.action == Workspace::PlacementAction::None &&
+      (result == PlacementResult::AdjustedByWindow || result == PlacementResult::Refused) &&
+      g_settings.conformanceLeaseMs == 0 &&
+      TryRollbackPendingLayoutMutation(context.key, context.monitor, &workspace, rects, hwnd)) {
+    outcome.stop = Stop::LayoutRollback;
   }
   return outcome;
+}
+
+// Announces to the animation mod the windows PlaceTiledWindow is about to move,
+// all before the first one moves (Platform::Windows::AnnounceMove). One it
+// leaves alone, or finds in place, isn't announced. Changes nothing.
+static void AnnounceTileMoves(
+    const Workspace& workspace, const std::vector<HWND>& active, const std::vector<RECT>& rects) {
+  for (size_t i = 0; i < std::min(active.size(), rects.size()); ++i) {
+    const HWND hwnd = active[i];
+    const WindowRecord* record = workspace.Find(hwnd);
+    RECT frame{};
+    if (!record || record->pinned || !record->canMove || Platform::Windows::IsSuspendedOrCloaked(hwnd) ||
+        Gestures::IsMoveSizeGestureInProgress(hwnd) || Platform::Windows::GhostWindowOf(hwnd) ||
+        !Platform::Windows::GetWindowFrameRect(hwnd, &frame) || Layout::RectsNear(frame, rects[i])) {
+      continue;
+    }
+    Platform::Windows::AnnounceMove(hwnd);
+  }
 }
 
 // Places current targets, observes the application's response, then commits
@@ -11428,6 +13913,7 @@ static ArrangementStep ApplyWorkspacePlacements(
   std::vector<HWND> toForget;
   const std::vector<HWND> active = workspace.TiledWindows();
   const size_t count = std::min(active.size(), rects.size());
+  AnnounceTileMoves(workspace, active, rects);
   for (size_t i = 0; i < count; ++i) {
     const TiledPlacementOutcome outcome = PlaceTiledWindow(workspace, context, rects, active[i], rects[i]);
     if (outcome.stop == Stop::LayoutRollback) return ArrangementStep::Replan;
@@ -11440,10 +13926,7 @@ static ArrangementStep ApplyWorkspacePlacements(
   }
 
   bool participationChanged = false;
-  for (HWND hwnd : toForget) {
-    CancelConformanceLease(hwnd);
-    participationChanged |= workspace.Forget(hwnd);
-  }
+  for (HWND hwnd : toForget) participationChanged |= workspace.Forget(hwnd);
   for (HWND hwnd : toFloat) {
     const WindowRecord* record = workspace.Find(hwnd);
     if (!record || record->state != ManageState::Tiled) continue;
@@ -11453,15 +13936,14 @@ static ArrangementStep ApplyWorkspacePlacements(
     Diagnostics::RecordEvent(
         L"placement failure forced hwnd=%p to per-window Floating (result=%d)",
         hwnd, static_cast<int>(record->lastPlacementResult));
-    CancelConformanceLease(hwnd);
-    participationChanged |= FloatWindowAfterFailure(key, workspace, hwnd);
+    participationChanged |= FloatWindowAfterFailure(workspace, hwnd);
   }
 
   if (!participationChanged) {
-    ClearSettledInsertionPlacements(key, workspace);
+    MarkSettledWindows(key, workspace);
   }
   g_workspaces.Save(key, workspace);
-  if (!participationChanged || workspace.Empty()) {
+  if (!participationChanged || workspace.NoTiledWindows()) {
     ClearSettledLayoutMutation(key, workspace);
     return ArrangementStep::Finished;
   }
@@ -11474,10 +13956,12 @@ static ArrangementStep ApplyWorkspacePlacements(
 // refresh a native constraint or select one constraint-removal candidate.
 // WM thread only. Commits snapshots and native placement; a failed pass may have
 // repaired ownership/geometry or released a member before the next replan.
+// `mayRebuildBspTree`: Tile Workspace (ArrangementContext::mayRebuildBspTree).
 static void ArrangeWorkspace(
-    const DesktopMonitorKey& key, HWND preferredTiledWindow) {
+    const DesktopMonitorKey& key, HWND preferredTiledWindow, bool mayRebuildBspTree) {
   ++Diagnostics::g_runtime.counters.arrangeCalls;
   if (!IsWorkspaceOnActiveDesktop(key)) return;
+  std::erase(g_wm.lifecycle.arrangeDue, key);
 
   Workspace workspace;
   if (!g_workspaces.Load(key, &workspace)) return;
@@ -11490,45 +13974,34 @@ static void ArrangeWorkspace(
   const RECT& workArea = metrics.workArea;
   const LONG gap = metrics.gap;
 
-  ObserveAndRepairWorkspaceForArrangement(workspace);
+  ForgetDestroyedWindows(workspace);
   ArrangementContext context{key, monitor, metrics, preferredTiledWindow};
+  context.mayRebuildBspTree = mayRebuildBspTree;
   EnforceAutomaticWindowLimit(key, workspace, monitor, context.localFloats);
-  if (const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
-      pending && !workspace.HasSameWindowMembershipAs(pending->candidate)) {
-    Diagnostics::RecordEvent(
-        L"discarded stale layout mutation before arrangement after membership change action=%ls desktop=%08X",
-        pending->action, key.desktopId.Data1);
-    g_pendingProofs.DiscardLayoutMutation(key);
-  }
+  DropStaleLayoutMutation(key, workspace, L"before arrangement");
   // Native reports are cached between arrangements. The first pass below probes
-  // missing/stale reports and pending admissions/restores before geometry is solved.
+  // missing/stale reports and settling windows before geometry is solved.
   const size_t maxPasses = workspace.ActiveCount() * 5 + 8;
   size_t pass = 0;
   for (; pass < maxPasses; ++pass) {
     ++Diagnostics::g_runtime.counters.arrangePasses;
-    if (workspace.Layout() == TileLayout::Floating || workspace.Empty()) {
+    if (pass == 0) {
+      if (workspace.Layout() != TileLayout::Floating) RefreshWorkspaceNativeConstraints(workspace, false, L"arrange");
+      if (HWND promoted = Reconcile::ApplyDeferredMasterActions(key, workspace, metrics, monitor)) {
+        context.preferredTiledWindow = promoted;
+      }
+    }
+    if (workspace.Layout() == TileLayout::Floating || workspace.NoTiledWindows()) {
       if (workspace.Layout() == TileLayout::Floating) {
-        for (HWND hwnd : workspace.TiledWindows()) {
-          CancelTiledConformanceLease(hwnd);
-          workspace.ClearInsertionPlacement(hwnd);
-        }
+        for (HWND hwnd : workspace.TiledWindows()) workspace.MarkSettled(hwnd);
       }
       g_workspaces.Save(key, workspace);
       ClearSettledLayoutMutation(key, workspace);
       break;
     }
 
-    if (pass == 0) {
-      RefreshWorkspaceNativeConstraints(workspace, false, L"arrange");
-    }
-
     std::vector<RECT> rects;
-    const PendingLayoutMutation* pending = g_pendingProofs.FindLayoutMutation(key);
-    std::optional<Layout::BspMergeDestination> merge;
-    if (pending && pending->bspDropEdge) merge = Layout::BspMergeDestination{pending->subject, *pending->bspDropEdge};
-    const auto planStatus = pending && pending->kind == UserLayoutMutationKind::BspRotate
-        ? Layout::BuildWorkspaceLayoutPlan(workspace, workArea, gap, &rects)
-        : Layout::PlanOrTurnNewBspSplit(workspace, workArea, gap, &rects, merge);
+    const auto planStatus = PlanWithPendingLayoutMutation(key, workspace, workArea, gap, &rects);
     if (planStatus == Layout::LayoutPlanStatus::NotApplicable) {
       g_workspaces.Save(key, workspace);
       break;
@@ -11546,6 +14019,9 @@ static void ArrangeWorkspace(
     g_workspaces.Save(key, workspace);
     ClearSettledLayoutMutation(key, workspace);
   }
+  // Floating windows waiting for a placement get it now their desktop is active,
+  // in the layout the passes settled on: a rollback may have restored Floating.
+  PlaceWindowsAwaitingFloatingPlacement(key);
   if (context.localFloats.empty()) {
     ShowAppToast(context.unresolvedConstraint, monitor);
   } else {
@@ -11553,11 +14029,63 @@ static void ArrangeWorkspace(
   }
 }
 
+static bool IsArrangeDue(const DesktopMonitorKey& key) {
+  return std::ranges::find(g_wm.lifecycle.arrangeDue, key) != g_wm.lifecycle.arrangeDue.end();
+}
+
+// Notes that `key`'s workspace changed and its windows are yet to be arranged.
+// Whoever changes a workspace without arranging it marks it, so no caller has to
+// pass on what changed.
+static void MarkArrangeDue(const DesktopMonitorKey& key) {
+  if (!IsArrangeDue(key)) g_wm.lifecycle.arrangeDue.push_back(key);
+}
+
+// Arranges the marked workspaces on the active desktop, which ends their marks
+// (ArrangeWorkspace). The others stay marked.
+static void ArrangeDueWorkspaces() {
+  // A copy: arranging changes the list, and events it lets in may add to it.
+  const std::vector<DesktopMonitorKey> due = g_wm.lifecycle.arrangeDue;
+  GUID activeDesktop{};
+  if (due.empty() || !RuntimeLifecycle::GetActiveDesktopId(&activeDesktop)) return;
+  for (const DesktopMonitorKey& key : due) {
+    if (IsEqualGUID(key.desktopId, activeDesktop)) ArrangeWorkspace(key);
+  }
+}
+
 } // namespace Placement
-// WHAM@5 end 22
-// WHAM@5 begin 23: src/multiwm/placement/conformance.h
+// WHAM@5 end 27
+// WHAM@5 begin 28: src/multiwm/placement/conformance.h
 // Placement leases, repair cadence and final conformance checks.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+//
+// Invariants, for the windows of a workspace, tiled or floating alike:
+//  1. Every frame MultiWM gives a window is followed by a conformance lease. A
+//     placement the app didn't answer, or refused, is retried within it; one
+//     that lands is held against the app moving the window away, also to
+//     another monitor, until the deadline's verdict. Only a drag is the
+//     user's: users move and resize windows with the mouse, and a keyboard
+//     move within the lease is rare enough to be undone, each time. A window
+//     floated at the app's own size is held centred, not at a size: one the
+//     app resizes keeps its new size and is centred again (FollowAppSize).
+//  2. A lease ends early only for a reason: the window closed, left its
+//     desktop, changed state, or was dragged; its
+//     layout or its tile changed, and it is placed again; the displays or the
+//     shell changed, or settings reloaded; MultiWM may not move it; or the
+//     frame it is held to is outside the limits it reports now (3). Leaving
+//     its tile or floating place ends it when the workspace is saved
+//     (DiscardProofsOfDepartures), however the window left.
+//  3. A frame that resizes a window is within the size limits the window
+//     reports just before (Placement::PlacementResizes): its placements skip
+//     Windows' own clamp, and an app can raise its minimum at any time.
+//  4. A window taken off its tile gets a floating spot, as one floated by a
+//     command does (ADR 0005).
+//  5. A window that didn't answer is retried once it answers again, however
+//     long after its lease (WatchForAnswer).
+// Not covered, by design: moves that only carry a window elsewhere (an initial
+// route or an overflow changing its monitor, and their rollbacks), as the
+// destination's arrangement places it afterwards; pins, placed once as they
+// leave their tile (ADR 0006); and windows outside any workspace
+// (StepWindowDirectly), whose frame no workspace owns.
 
 namespace Placement {
 
@@ -11590,7 +14118,7 @@ uint64_t PendingProofs::AllocateGeneration() {
 bool PendingProofs::BeginLease(
     HWND hwnd, ConformanceLeaseKind kind, const RECT& expectedRect,
     HWND preferredTiledWindow, bool scheduleRepair, ULONGLONG nowMs,
-    const ConformanceLeaseTiming& timing) {
+    const ConformanceLeaseTiming& timing, bool followAppSize) {
   const auto it = leases_.find(hwnd);
 
   // Re-observing the same authoritative target while its lease is still active
@@ -11598,6 +14126,8 @@ bool PendingProofs::BeginLease(
   if (it != leases_.end() && nowMs < it->second.expiresAtTickMs &&
       it->second.kind == kind && EqualRect(&it->second.expectedRect, &expectedRect)) {
     ConformanceLease& lease = it->second;
+    if (lease.followAppSize != followAppSize) ++leaseRevision_;
+    lease.followAppSize = followAppSize;
     if (preferredTiledWindow) lease.preferredTiledWindow = preferredTiledWindow;
     if (scheduleRepair && !lease.repairDueTickMs) {
       lease.repairDueTickMs =
@@ -11609,6 +14139,7 @@ bool PendingProofs::BeginLease(
   ConformanceLease lease;
   lease.kind = kind;
   lease.expectedRect = expectedRect;
+  lease.followAppSize = followAppSize;
   lease.preferredTiledWindow = preferredTiledWindow;
   lease.expiresAtTickMs = nowMs + timing.durationMs;
   if (scheduleRepair) {
@@ -11617,7 +14148,17 @@ bool PendingProofs::BeginLease(
   }
   lease.generation = AllocateGeneration();
   leases_[hwnd] = lease;
+  ++leaseRevision_;
   return true;
+}
+
+void PendingProofs::SettleLeaseFrame(HWND hwnd, uint64_t generation, const RECT& expectedRect) {
+  const auto it = leases_.find(hwnd);
+  if (it != leases_.end() && it->second.generation == generation &&
+      !EqualRect(&it->second.expectedRect, &expectedRect)) {
+    it->second.expectedRect = expectedRect;
+    ++leaseRevision_;
+  }
 }
 
 bool PendingProofs::CancelLease(HWND hwnd, uint64_t generation) {
@@ -11627,6 +14168,7 @@ bool PendingProofs::CancelLease(HWND hwnd, uint64_t generation) {
     return false;
   }
   leases_.erase(it);
+  ++leaseRevision_;
   return true;
 }
 
@@ -11671,6 +14213,7 @@ std::optional<ConformanceLease> PendingProofs::TakeExpiredLease(
   }
   ConformanceLease lease = it->second;
   leases_.erase(it);
+  ++leaseRevision_;
   return lease;
 }
 
@@ -11722,31 +14265,32 @@ void PendingProofs::DiscardLayoutMutation(const DesktopMonitorKey& key) {
   mutations_.erase(key);
 }
 
-const PendingAdmissionRecovery* PendingProofs::FindAdmissionRecovery(
+const SettlingRecovery* PendingProofs::FindSettlingRecovery(
     HWND hwnd) const {
   const auto it = recoveries_.find(hwnd);
   return it == recoveries_.end() ? nullptr : &it->second;
 }
 
-void PendingProofs::RememberAdmissionRecovery(
-    HWND hwnd, PendingAdmissionRecovery recovery) {
+void PendingProofs::RememberSettlingRecovery(
+    HWND hwnd, SettlingRecovery recovery) {
   recoveries_[hwnd] = std::move(recovery);
 }
 
-std::optional<PendingAdmissionRecovery> PendingProofs::TakeAdmissionRecovery(
+std::optional<SettlingRecovery> PendingProofs::TakeSettlingRecovery(
     HWND hwnd) {
   const auto it = recoveries_.find(hwnd);
   if (it == recoveries_.end()) return std::nullopt;
-  PendingAdmissionRecovery recovery = std::move(it->second);
+  SettlingRecovery recovery = std::move(it->second);
   recoveries_.erase(it);
   return recovery;
 }
 
-void PendingProofs::DiscardAdmissionRecovery(HWND hwnd) {
+void PendingProofs::DiscardSettlingRecovery(HWND hwnd) {
   recoveries_.erase(hwnd);
 }
 
 void PendingProofs::Clear() noexcept {
+  if (!leases_.empty()) ++leaseRevision_;
   leases_.clear();
   mutations_.clear();
   recoveries_.clear();
@@ -11756,42 +14300,15 @@ void PendingProofs::Clear() noexcept {
 // Lease operations used by placement, reconciliation and commands
 //-----------------------------------------------------------------------------
 
-// Reads lease state without consuming expiry. Expired leases stay present until
-// the WM actor performs the final passive conformance verdict; WinEvent
-// observations must never silently erase the evidence needed for that action.
-static ConformanceLeaseReadResult ReadConformanceLease(
-    HWND hwnd, ConformanceLease* outLease) {
-  RuntimeLifecycle::AssertWmThread(L"ReadConformanceLease");
-  if (!hwnd) return ConformanceLeaseReadResult::Missing;
-  return g_pendingProofs.ReadLease(hwnd, GetTickCount64(), outLease);
-}
+// The lease store itself (ReadConformanceLease, BeginConformanceLease, ...) is in
+// placement/leased_placement.h.
 
 static bool HasActiveConformanceLease(HWND hwnd) {
   return ReadConformanceLease(hwnd, nullptr) == ConformanceLeaseReadResult::Active;
 }
 
-// generation==0 means an unconditional cancellation (explicit user intent,
-// topology/lifecycle teardown, migration, etc.). A nonzero generation lets a
-// stale WM-thread observation avoid deleting a newer lease.
-static bool CancelConformanceLease(HWND hwnd, uint64_t generation) {
-  RuntimeLifecycle::AssertWmThread(L"CancelConformanceLease");
-  if (!hwnd) return false;
-  return g_pendingProofs.CancelLease(hwnd, generation);
-}
-
-// Cancels a tiled lease and leaves a floating one alone. Arranging the Floating
-// layout uses this: that layout has no tiles, but its floating leases outlive it.
-static bool CancelTiledConformanceLease(HWND hwnd) {
-  ConformanceLease lease;
-  if (ReadConformanceLease(hwnd, &lease) == ConformanceLeaseReadResult::Missing ||
-      lease.kind != ConformanceLeaseKind::Tiled) {
-    return false;
-  }
-  return CancelConformanceLease(hwnd, lease.generation);
-}
-
 // Forgets every unproven placement change (conformance leases, pending layout
-// mutations and admission-recovery baselines) and stops the conformance timer,
+// mutations and settling-recovery baselines) and stops the conformance timer,
 // which has nothing left to wait for.
 static void DiscardAllPendingProofs() {
   RuntimeLifecycle::AssertWmThread(L"DiscardAllPendingProofs");
@@ -11801,52 +14318,15 @@ static void DiscardAllPendingProofs() {
 
 static size_t CountActiveConformanceLeases() {
   RuntimeLifecycle::AssertWmThread(L"CountActiveConformanceLeases");
-  return g_pendingProofs.CountActiveLeases(GetTickCount64());
+  return g_pendingProofs.CountActiveLeases(g_leaseClock());
 }
 
-static void ScheduleNextConformanceTimer() {
-  RuntimeLifecycle::AssertWmThread(L"ScheduleNextConformanceTimer");
-  RuntimeLifecycle::CancelActorTimer(g_wm.timers.conformance);
-
-  const ULONGLONG now = GetTickCount64();
-  const ULONGLONG earliestDue = g_pendingProofs.NextLeaseDeadline();
-  if (!earliestDue) return;
-  const ULONGLONG remaining = earliestDue > now ? earliestDue - now : 1;
-  const UINT delayMs = static_cast<UINT>(std::min<ULONGLONG>(remaining, 0x7FFFFFFFULL));
-  g_wm.timers.conformance = SetTimer(nullptr, 0, std::max<UINT>(1, delayMs), nullptr);
-  if (!g_wm.timers.conformance) {
-    Wh_Log(L"Failed to schedule conformance repair/deadline timer");
-  }
-}
-
-static bool DeferConformanceLeaseRepair(
-    HWND hwnd, uint64_t generation, ULONGLONG dueTickMs) {
-  RuntimeLifecycle::AssertWmThread(L"DeferConformanceLeaseRepair");
-  if (!hwnd) return false;
-  const bool retained = g_pendingProofs.DeferLeaseRepair(
-      hwnd, generation, dueTickMs, GetTickCount64());
-  if (retained) ScheduleNextConformanceTimer();
-  return retained;
-}
-
-static void BeginConformanceLease(
-    HWND hwnd, const RECT& expectedRect, bool scheduleRepair,
-    HWND preferredTiledWindow, ConformanceLeaseKind kind) {
-  RuntimeLifecycle::AssertWmThread(L"BeginConformanceLease");
-  if (!hwnd || g_settings.conformanceLeaseMs == 0 ||
-      expectedRect.right <= expectedRect.left ||
-      expectedRect.bottom <= expectedRect.top) {
-    CancelConformanceLease(hwnd);
-    return;
-  }
-
-  const ConformanceLeaseTiming timing{g_settings.conformanceLeaseMs,
-                                      g_settings.conformanceRepairIntervalMs};
-  if (g_pendingProofs.BeginLease(hwnd, kind, expectedRect, preferredTiledWindow,
-                                 scheduleRepair, GetTickCount64(), timing)) {
-    ++Diagnostics::g_runtime.counters.conformanceLeasesStarted;
-  }
-  ScheduleNextConformanceTimer();
+// Leases whose timer couldn't be set (SetTimer failed) would wait for an
+// unrelated lease event, and an expired lease nothing settles keeps its
+// workspace from settling. Called between WM messages, so a timer that keeps
+// failing costs one attempt per message, never a loop.
+static void RearmLostConformanceTimer() {
+  if (!g_wm.timers.conformance && g_pendingProofs.NextLeaseDeadline()) ScheduleNextConformanceTimer();
 }
 
 static bool IsCurrentConformanceLease(HWND hwnd, uint64_t generation) {
@@ -11854,14 +14334,6 @@ static bool IsCurrentConformanceLease(HWND hwnd, uint64_t generation) {
   ConformanceLease current;
   return ReadConformanceLease(hwnd, &current) == ConformanceLeaseReadResult::Active &&
          current.generation == generation;
-}
-
-static bool RecordConformanceLeaseAttempt(
-    HWND hwnd, uint64_t generation, unsigned* outAttemptNumber = nullptr) {
-  RuntimeLifecycle::AssertWmThread(L"RecordConformanceLeaseAttempt");
-  if (!hwnd) return false;
-  return g_pendingProofs.RecordLeaseAttempt(
-      hwnd, generation, GetTickCount64(), outAttemptNumber);
 }
 
 // Tiled leases only: a floating lease proves no tile and settles no layout change.
@@ -11910,14 +14382,14 @@ static bool GetCurrentAuthoritativeTiledRect(
 // An admission remains movable until every placement produced by its reflow has
 // survived conformance. This matters because an existing sibling, not only the
 // new HWND, can reveal the constraint that requires an alternate insertion slot.
-static bool ClearSettledInsertionPlacements(
+static bool MarkSettledWindows(
     const DesktopMonitorKey& key, Workspace& workspace) {
   if (HasOutstandingConformanceLease(workspace)) return false;
 
   bool changed = false;
   for (HWND hwnd : workspace.TiledWindows()) {
     const WindowRecord* record = workspace.Find(hwnd);
-    if (!record || !record->pendingInsertionPlacement ||
+    if (!record || !record->settling ||
         Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
       continue;
     }
@@ -11928,9 +14400,9 @@ static bool ClearSettledInsertionPlacements(
             key, workspace, hwnd, &authoritative) &&
         Platform::Windows::GetWindowFrameRect(hwnd, &current) &&
         Layout::RectsNear(current, authoritative)) {
-      if (workspace.ClearInsertionPlacement(hwnd)) {
+      if (workspace.MarkSettled(hwnd)) {
         changed = true;
-        DiscardPendingAdmissionRecovery(hwnd);
+        DiscardPendingSettlingRecovery(hwnd);
       }
     }
   }
@@ -11945,14 +14417,14 @@ static bool ConformanceWindowMatchesRecordIdentity(
   return hwnd && record.pid && Platform::Windows::IsSameLiveWindow(hwnd, record.pid);
 }
 
-// WM thread only. Returns a local copy of the sole owner on the active desktop,
-// or no value if ownership cannot be established. Retains no HWND/record pointers.
+// WM thread only. Returns a local copy of the window's workspace, or no value
+// when it has none or that one isn't on the active desktop. Retains no HWND/record pointers.
 // Physical eligibility and target checks stay with each caller's preflight.
 static std::optional<ConformanceWorkspace> LoadConformanceWorkspace(HWND hwnd) {
-  const auto owners = g_workspaces.OwnersOf(hwnd);
-  if (owners.size() != 1 || !IsWorkspaceOnActiveDesktop(owners.front())) return std::nullopt;
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  if (!owner || !IsWorkspaceOnActiveDesktop(*owner)) return std::nullopt;
   ConformanceWorkspace current;
-  current.key = owners.front();
+  current.key = *owner;
   if (!g_workspaces.Load(current.key, &current.workspace)) return std::nullopt;
   return current;
 }
@@ -11961,9 +14433,12 @@ static std::optional<ConformanceWorkspace> LoadConformanceWorkspace(HWND hwnd) {
 // The probe executes application code, so recheck identity and physical state
 // afterward. Stale leaves workspace unchanged; other outcomes refresh its cache.
 // Changed means a valid native report changed geometry and requires replanning.
+// `answer` receives the report, for a placement right after
+// (LeasedPlacementRequest::limits).
 static ConformanceConstraintRefresh RefreshConformanceConstraints(
-    HWND hwnd, Workspace& workspace, const WindowRecord& record) {
+    HWND hwnd, Workspace& workspace, const WindowRecord& record, ConstraintProbeRefresh* answer = nullptr) {
   const ConstraintProbeRefresh refresh = ProbeConstraintsAgainstCache(hwnd, record.constraints);
+  if (answer) *answer = refresh;
   if (!ConformanceWindowMatchesRecordIdentity(hwnd, record) ||
       Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
     return ConformanceConstraintRefresh::Stale;
@@ -12024,7 +14499,7 @@ static void FinalizeExpiredConformanceLease(
     Diagnostics::RecordEvent(
         L"conformance lease completed compliant hwnd=%p attempts=%u",
         hwnd, lease.attempts);
-    if (ClearSettledInsertionPlacements(key, workspace)) {
+    if (MarkSettledWindows(key, workspace)) {
       g_workspaces.Save(key, workspace);
     }
     ClearSettledLayoutMutation(key, workspace);
@@ -12064,7 +14539,10 @@ static void FinalizeExpiredConformanceLease(
     return;
   }
   if (record->lastPlacementResult == PlacementResult::Unresponsive) {
-    // The window answered again. Give it a placement before judging its frame.
+    // The window answered again. Give it a placement before judging its frame,
+    // keeping the size limits it just reported: arrangement reloads the saved
+    // workspace.
+    g_workspaces.Save(key, workspace);
     ArrangeWorkspace(key, lease.preferredTiledWindow);
     return;
   }
@@ -12077,7 +14555,7 @@ static void FinalizeExpiredConformanceLease(
     return;
   }
 
-  if (!FloatWindowAfterFailure(key, workspace, hwnd)) {
+  if (!FloatWindowAfterFailure(workspace, hwnd)) {
     stale();
     return;
   }
@@ -12146,7 +14624,7 @@ enum class ConformanceRepairTiming {
 // snap-back events inside that window is not dropped: one delayed re-check is
 // scheduled so the app's final move still gets corrected.
 static ConformanceRepairTiming CheckConformanceRepairTiming(HWND hwnd, const ConformanceLease& lease) {
-  const ULONGLONG now = GetTickCount64();
+  const ULONGLONG now = g_leaseClock();
   if (lease.repairDueTickMs && now < lease.repairDueTickMs) return ConformanceRepairTiming::Waiting;
   if (!lease.lastRepairTickMs || now - lease.lastRepairTickMs >= g_settings.conformanceRepairIntervalMs) {
     return ConformanceRepairTiming::RepairNow;
@@ -12155,15 +14633,6 @@ static ConformanceRepairTiming CheckConformanceRepairTiming(HWND hwnd, const Con
   if (!DeferConformanceLeaseRepair(hwnd, lease.generation, due)) return ConformanceRepairTiming::DeferFailed;
   ++Diagnostics::g_runtime.counters.conformanceLeaseDeferredRepairs;
   return ConformanceRepairTiming::Waiting;
-}
-
-// How long until a lease's next repair after attempt `attemptNumber` gave
-// `result`: the repair interval, doubled after each attempt the window didn't
-// answer (up to 16 times the interval), since each costs a response timeout.
-static ULONGLONG ConformanceRetryDelayMs(PlacementResult result, unsigned attemptNumber) {
-  const ULONGLONG interval = g_settings.conformanceRepairIntervalMs;
-  if (result != PlacementResult::Unresponsive) return interval;
-  return interval << std::min(attemptNumber, 4u);
 }
 
 // Moves the window back onto its tile once more, after re-checking everything
@@ -12194,12 +14663,10 @@ static bool ReinforceConformanceTile(
   // SetWindowPos, in case that contract changed dynamically.
   // WM_GETMINMAXINFO executes target window code. Revalidate physical state
   // after that bounded call before either learning policy or reinforcing a tile.
-  // A window that didn't answer the last placement skips it: the placement's own
-  // responsiveness check comes first, and once that answers the next repair
-  // re-probes. Otherwise a busy app costs two timeouts per repair.
-  const auto constraintRefresh = record->lastPlacementResult == PlacementResult::Unresponsive
-      ? ConformanceConstraintRefresh::Unchanged
-      : RefreshConformanceConstraints(hwnd, workspace, *record);
+  // The report stands in for the placement's responsiveness check, so a busy
+  // app costs one timeout per repair.
+  ConstraintProbeRefresh limits;
+  const auto constraintRefresh = RefreshConformanceConstraints(hwnd, workspace, *record, &limits);
   if (constraintRefresh == ConformanceConstraintRefresh::Stale) {
     CancelConformanceLease(hwnd, lease.generation);
     return false;
@@ -12216,92 +14683,119 @@ static bool ReinforceConformanceTile(
     return true;
   }
 
-  PlacementObservation placement =
-      Platform::Windows::PlaceWindowChecked(hwnd, record->canMove, observed.authoritative);
-
-  // Count every issued reinforcement attempt, not only successful ones. A failed
-  // checked placement is still part of the lease's cadence and must not look like
-  // repeated "repair=1" telemetry. This does not extend the original deadline.
-  unsigned attemptNumber = lease.attempts + 1;
-  const bool leaseRetained =
-      RecordConformanceLeaseAttempt(hwnd, lease.generation, &attemptNumber);
-
-  const Workspace::PlacementAction action = workspace.ApplyPlacementObservation(hwnd, placement);
-
-  ++Diagnostics::g_runtime.counters.conformanceLeaseRepairs;
-  Diagnostics::RecordEvent(
-      L"conformance lease reinforced hwnd=%p attempt=%u result=%d",
-      hwnd, attemptNumber, static_cast<int>(placement.result));
-
+  // An adjusted or refused repair is retried at the repair cadence: the app may
+  // already sit at its own final frame, so no later move would prompt one. The
+  // deadline floats the window only if it is still off its current tile.
+  const Workspace::PlacementAction action =
+      PlaceUnderLease(workspace, hwnd,
+                      {.target = observed.authoritative,
+                       .lease = ConformanceLeaseKind::Tiled,
+                       .limits = &limits,
+                       .preferredTiledWindow = lease.preferredTiledWindow,
+                       .repairing = &lease})
+          .action;
   if (action == Workspace::PlacementAction::Forget) {
-    CancelConformanceLease(hwnd, lease.generation);
     workspace.Forget(hwnd);
     g_workspaces.Save(key, workspace);
     ArrangeWorkspace(key, lease.preferredTiledWindow);
     return true;
   }
   if (action == Workspace::PlacementAction::Float) {
-    CancelConformanceLease(hwnd, lease.generation);
-    FloatWindowAfterFailure(key, workspace, hwnd);
+    FloatWindowAfterFailure(workspace, hwnd);
     g_workspaces.Save(key, workspace);
     ArrangeWorkspace(key, lease.preferredTiledWindow);
     return true;
   }
 
   g_workspaces.Save(key, workspace);
-  if (placement.result != PlacementResult::Success && leaseRetained) {
-    // Adjusted/refused placements are exactly the cases where relying on another
-    // LOCATIONCHANGE is unsafe: the application may already be sitting at its
-    // final self-selected rectangle. Keep the lease alive and schedule one more
-    // checked attempt at the configured cadence. The hard deadline performs the
-    // passive final verdict and Floats only if the HWND is still materially off
-    // its current tile. AccessDenied remains an immediate terminal result above.
-    const ULONGLONG due = std::min(
-        lease.expiresAtTickMs,
-        GetTickCount64() + ConformanceRetryDelayMs(placement.result, attemptNumber));
-    DeferConformanceLeaseRepair(hwnd, lease.generation, due);
-  }
   return true;
 }
 
 // --- Floating leases ---------------------------------------------------------
 //
-// In the Floating layout MultiWM owns a window's frame only right after placing
-// it (RepairFloatingGeometry, the window-size commands). An app that snaps back
-// within the lease is put back; one that answers the placement with its own
-// adjustment keeps it, and at the deadline the window keeps wherever it is. A
-// floating lease never floats a window or rolls back a layout.
+// MultiWM owns a floating window's frame only right after placing it
+// (PlaceFloatingWindowByHint, the window-size and step commands). An app that
+// snaps back within the lease is put back. An app's adjustment ends a fixed
+// hold, but an app-owned size is centered again until the deadline. A placement
+// the app didn't answer, or refused, is retried within the lease. A floating
+// lease never floats a window or rolls back a layout.
+
+// A floating placement the app didn't answer, or refused, is retried by its
+// lease (PlaceUnderLease). The window keeps what to retry: it waits for its
+// placement (PlaceFloatingWindowByHint), with the resolved target when a step
+// or a repair already knows exactly where the window goes.
+
+// True when an active floating lease holds `record`'s window to its frame.
+static bool IsHeldByFloatingLease(const WindowRecord& record) {
+  ConformanceLease lease;
+  return (record.pendingFloatingPlacement || !IsRectEmpty(&record.lastRequestedRect)) &&
+         ReadConformanceLease(record.hwnd, &lease) == ConformanceLeaseReadResult::Active &&
+         lease.kind == ConformanceLeaseKind::Floating;
+}
 
 // Loads the workspace a floating lease still applies to: the sole owner on the
-// active desktop, in the Floating layout, with the window a member whose
-// remembered frame is still the lease's target. No value means the lease is stale.
-static std::optional<ConformanceWorkspace> LoadFloatingLeaseWorkspace(
-    HWND hwnd, const ConformanceLease& lease) {
+// active desktop, which still places the window as a floating window.
+static std::optional<ConformanceWorkspace> LoadFloatingLeaseWorkspace(HWND hwnd) {
   if (!IsWindow(hwnd) ||
       Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
     return std::nullopt;
   }
   auto owner = LoadConformanceWorkspace(hwnd);
-  if (!owner || owner->workspace.Layout() != TileLayout::Floating) return std::nullopt;
+  if (!owner) return std::nullopt;
   const WindowRecord* record = owner->workspace.Find(hwnd);
-  if (!record || record->state != ManageState::Tiled || !record->hasFloatingRect ||
-      !Layout::RectsNear(record->floatingRect, lease.expectedRect) ||
-      !ConformanceWindowMatchesRecordIdentity(hwnd, *record)) {
+  if (!record || !IsFloatingPlacementMember(owner->workspace, *record) ||
+      !ConformanceWindowMatchesRecordIdentity(hwnd, *record) ||
+      (!record->pendingFloatingPlacement && IsRectEmpty(&record->lastRequestedRect))) {
     return std::nullopt;
   }
   return owner;
 }
 
-// The app moved a window inside its floating lease. Put it back at the lease's
-// repair cadence. Returns true when handled; false after cancelling a stale lease.
-static bool HandleFloatingLeaseLocationChange(HWND hwnd, const ConformanceLease& lease) {
-  auto owner = LoadFloatingLeaseWorkspace(hwnd, lease);
+// Tries again a floating placement that didn't happen
+// (PlaceUnderLease), counting the attempt. Saves the workspace.
+static void RetryFloatingPlacement(HWND hwnd, const ConformanceLease& lease, ConformanceWorkspace& owner) {
+  Workspace& workspace = owner.workspace;
+  const FloatingPlacementHint hint = *workspace.Find(hwnd)->pendingFloatingPlacement;
+  PlaceFloatingWindowByHint(owner.key, workspace, hwnd, hint, &lease);
+  // One that stopped before placing anything still counts.
+  ConformanceLease after;
+  if (ReadConformanceLease(hwnd, &after) == ConformanceLeaseReadResult::Active &&
+      after.generation == lease.generation && after.attempts == lease.attempts) {
+    RecordConformanceLeaseAttempt(hwnd, lease.generation);
+  }
+  g_workspaces.Save(owner.key, workspace);
+}
+
+// A window whose size is the app's, now at
+// `current`: if the app resized it, `lease` (also the stored one, if it still
+// runs) and the remembered frame take the new size, centred again. Saves the
+// workspace then. Moves nothing.
+static void FollowAppSize(HWND hwnd, const RECT& current, ConformanceWorkspace& owner, ConformanceLease& lease) {
+  if (!lease.followAppSize || SharedGeometry::SameSize(current, lease.expectedRect)) return;
+  const HMONITOR monitor = owner.key.ResolveMonitor();
+  if (!monitor) return;
+  owner.workspace.AcceptSizeChange(hwnd, lease.expectedRect, current, Model::SizeOrigin::App);
+  lease.expectedRect = SharedGeometry::CenteredRect(
+      SharedGeometry::RectCenter(lease.expectedRect), Layout::RectWidth(current), Layout::RectHeight(current));
+  g_pendingProofs.SettleLeaseFrame(hwnd, lease.generation, lease.expectedRect);
+  owner.workspace.RememberFloatingGeometry(hwnd, current, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
+  g_workspaces.Save(owner.key, owner.workspace);
+}
+
+// The app moved a window inside its floating lease, or a retry is due. Put it
+// back, or try its placement again, at the lease's repair cadence. Returns true
+// when handled; false after cancelling a stale lease.
+static bool HandleFloatingLeaseLocationChange(HWND hwnd, ConformanceLease lease) {
+  auto owner = LoadFloatingLeaseWorkspace(hwnd);
   RECT current{};
   if (!owner || !Platform::Windows::GetWindowFrameRect(hwnd, &current)) {
     CancelConformanceLease(hwnd, lease.generation);
     return false;
   }
-  if (Layout::RectsNear(current, lease.expectedRect)) return true;
+  const WindowRecord* record = owner->workspace.Find(hwnd);
+  const bool waiting = record->pendingFloatingPlacement.has_value();
+  if (!waiting) FollowAppSize(hwnd, current, *owner, lease);
+  if (!waiting && Layout::RectsNear(current, lease.expectedRect)) return true;
 
   switch (CheckConformanceRepairTiming(hwnd, lease)) {
     case ConformanceRepairTiming::Waiting: return true;
@@ -12309,59 +14803,121 @@ static bool HandleFloatingLeaseLocationChange(HWND hwnd, const ConformanceLease&
     case ConformanceRepairTiming::RepairNow: break;
   }
   if (!IsCurrentConformanceLease(hwnd, lease.generation)) return false;
+  if (waiting) {
+    RetryFloatingPlacement(hwnd, lease, *owner);
+    return true;
+  }
 
   Workspace& workspace = owner->workspace;
-  const WindowRecord* record = workspace.Find(hwnd);
-  const PlacementObservation placement =
-      Platform::Windows::PlaceWindowChecked(hwnd, record->canMove, lease.expectedRect);
-  unsigned attemptNumber = lease.attempts + 1;
-  const bool leaseRetained =
-      RecordConformanceLeaseAttempt(hwnd, lease.generation, &attemptNumber);
-  const Workspace::PlacementAction action = workspace.ApplyPlacementObservation(hwnd, placement);
-  ++Diagnostics::g_runtime.counters.conformanceLeaseRepairs;
-  Diagnostics::RecordEvent(
-      L"floating lease reinforced hwnd=%p attempt=%u result=%d",
-      hwnd, attemptNumber, static_cast<int>(placement.result));
-
-  if (action == Workspace::PlacementAction::Forget) {
-    CancelConformanceLease(hwnd, lease.generation);
+  // Putting it back resizes it: check the frame against the limits the app
+  // reports now (PlacementResizes). One it has outgrown isn't held: the app's
+  // own frame stands.
+  ConstraintProbeRefresh limits;
+  const bool followsAppSize = lease.followAppSize;
+  const bool resizes = !followsAppSize && PlacementResizes(hwnd, lease.expectedRect);
+  if (resizes) {
+    const auto frameLimits = AskFloatingSizeLimits(
+        workspace, hwnd, Platform::Monitors::GetMonitorEffectiveDpi(owner->key.ResolveMonitor()), &limits);
+    if (limits.fresh.valid && frameLimits && !FrameWithinLimits(lease.expectedRect, *frameLimits)) {
+      CancelConformanceLease(hwnd, lease.generation);
+      workspace.AcceptSizeChange(hwnd, record->lastObservedRect, current, Model::SizeOrigin::App);
+      RememberCurrentFloatingGeometry(owner->key, workspace, hwnd);
+      g_workspaces.Save(owner->key, workspace);
+      Diagnostics::RecordEvent(L"floating lease ended; its frame is outside the window's size limits hwnd=%p", hwnd);
+      return true;
+    }
+  }
+  const LeasedPlacementOutcome placed =
+      PlaceUnderLease(workspace, hwnd,
+                      {.target = lease.expectedRect,
+                       .lease = ConformanceLeaseKind::Floating,
+                       .positionOnly = followsAppSize,
+                       .followAppSize = followsAppSize,
+                       .limits = resizes ? &limits : nullptr,
+                       .repairing = &lease});
+  if (placed.action == Workspace::PlacementAction::Forget) {
     workspace.Forget(hwnd);
-  } else if (placement.result == PlacementResult::AdjustedByWindow) {
-    // The app's answer to this placement is its own frame. Keep it.
-    CancelConformanceLease(hwnd, lease.generation);
+  } else if (placed.observation.result == PlacementResult::Success ||
+             placed.observation.result == PlacementResult::AdjustedByWindow) {
     RememberCurrentFloatingGeometry(owner->key, workspace, hwnd);
-  } else if ((placement.result == PlacementResult::Refused ||
-              placement.result == PlacementResult::Unresponsive) && leaseRetained) {
-    const ULONGLONG due = std::min(
-        lease.expiresAtTickMs, GetTickCount64() + ConformanceRetryDelayMs(placement.result, attemptNumber));
-    DeferConformanceLeaseRepair(hwnd, lease.generation, due);
-  } else if (placement.result != PlacementResult::Success) {
-    CancelConformanceLease(hwnd, lease.generation);  // Access denied or suppressed.
+  } else if (placed.observation.result == PlacementResult::Unresponsive) {
+    workspace.AwaitFloatingPlacement(hwnd, {.intent = FloatingPlacementIntent::RetryFrame,
+                                            .retryFrame = lease.expectedRect, .followAppSize = followsAppSize});
   }
   g_workspaces.Save(owner->key, workspace);
   return true;
 }
 
-// The deadline of a floating lease: a window that left its frame keeps where the
+// The deadline of a floating lease, as a tile's (FinalizeExpiredConformanceLease):
+// a window the last placement got no answer from is placed now if it answers
+// again, and otherwise keeps waiting, or keeps its remembered frame. Any other
+// window that left its frame, or whose placement was refused, keeps where the
 // app put it, which becomes its remembered floating frame.
-static void FinalizeExpiredFloatingLease(HWND hwnd, const ConformanceLease& lease) {
+static void FinalizeExpiredFloatingLease(HWND hwnd, ConformanceLease lease) {
   RuntimeLifecycle::AssertWmThread(L"FinalizeExpiredFloatingLease");
+  auto stale = [] { ++Diagnostics::g_runtime.counters.conformanceLeaseExpiredStale; };
   auto owner = Gestures::IsMoveSizeGestureInProgress(hwnd)
-      ? std::nullopt : LoadFloatingLeaseWorkspace(hwnd, lease);
+      ? std::nullopt : LoadFloatingLeaseWorkspace(hwnd);
   RECT current{};
   if (!owner || !Platform::Windows::GetWindowFrameRect(hwnd, &current)) {
-    ++Diagnostics::g_runtime.counters.conformanceLeaseExpiredStale;
+    stale();
     return;
   }
-  if (Layout::RectsNear(current, lease.expectedRect)) {
+  Workspace& workspace = owner->workspace;
+  const WindowRecord* record = workspace.Find(hwnd);
+  const bool waiting = record->pendingFloatingPlacement.has_value();
+  if (!waiting) FollowAppSize(hwnd, current, *owner, lease);
+  if (!waiting && Layout::RectsNear(current, lease.expectedRect)) {
     ++Diagnostics::g_runtime.counters.conformanceLeaseExpiredCompliant;
     Diagnostics::RecordEvent(
         L"floating lease completed compliant hwnd=%p attempts=%u", hwnd, lease.attempts);
     return;
   }
-  if (RememberCurrentFloatingGeometry(owner->key, owner->workspace, hwnd)) {
-    g_workspaces.Save(owner->key, owner->workspace);
+  if (record->lastPlacementResult == PlacementResult::Unresponsive) {
+    ConstraintProbeRefresh limits;
+    if (RefreshConformanceConstraints(hwnd, workspace, *record, &limits) ==
+        ConformanceConstraintRefresh::Stale) {
+      stale();
+      return;
+    }
+    // A window that still cannot answer has given no evidence that it rejects
+    // its frame: it keeps waiting for its placement, or its remembered frame.
+    if (record->constraints.lastProbeError == ERROR_TIMEOUT) {
+      g_workspaces.Save(owner->key, workspace);
+      stale();
+      return;
+    }
+    // The window answered again. Give it a placement before judging its frame,
+    // unless the frame it waits for is outside the limits it reports now: then
+    // it keeps the app's frame, as below.
+    if (waiting) {
+      const FloatingPlacementHint hint = *record->pendingFloatingPlacement;
+      PlaceFloatingWindowByHint(owner->key, workspace, hwnd, hint, &lease);
+      g_workspaces.Save(owner->key, workspace);
+      return;
+    }
+    const UINT dpi = Platform::Monitors::GetMonitorEffectiveDpi(owner->key.ResolveMonitor());
+    const auto frameLimits = FloatingFrameLimits(record->constraints, dpi);
+    if (lease.followAppSize || !frameLimits || FrameWithinLimits(lease.expectedRect, *frameLimits)) {
+      // Busy again: it waits for this frame until it answers (RetryAfterAnswer).
+      PlaceFloatingWindow(workspace, hwnd, dpi, {lease.expectedRect, lease.followAppSize, lease.followAppSize},
+                          {.intent = FloatingPlacementIntent::RetryFrame, .retryFrame = lease.expectedRect,
+                           .followAppSize = lease.followAppSize},
+                          &limits, &lease);
+      g_workspaces.Save(owner->key, workspace);
+      return;
+    }
   }
+  // A placement refused at every retry is given up, as a tile that never
+  // conforms is. Any other placement the window waits for is still to come.
+  if (waiting && record->lastPlacementResult != PlacementResult::Refused) {
+    stale();
+    return;
+  }
+  bool changed = waiting && workspace.ClearPendingFloatingPlacement(hwnd);
+  changed |= workspace.AcceptSizeChange(hwnd, record->lastObservedRect, current, Model::SizeOrigin::App);
+  changed |= RememberCurrentFloatingGeometry(owner->key, workspace, hwnd);
+  if (changed) g_workspaces.Save(owner->key, workspace);
   ++Diagnostics::g_runtime.counters.conformanceLeaseExpiredAdopted;
   Diagnostics::RecordEvent(
       L"floating lease expired; kept the app's frame hwnd=%p attempts=%u", hwnd, lease.attempts);
@@ -12400,6 +14956,18 @@ static bool HandleTiledWindowLocationChange(HWND hwnd) {
     return true;  // Our own placement/event echo; nothing to repair.
   }
 
+  // A new size is the app's, unless Windows snapped the window, or rescaled it
+  // for another monitor's DPI: only on its own monitor is that ruled out.
+  const auto* record = observed->workspace.Find(hwnd);
+  if (Platform::Windows::GetWindowPhysicalMonitor(hwnd) == observed->key.ResolveMonitor() &&
+      !Platform::Windows::IsWindowSnapped(hwnd) &&
+      !SharedGeometry::SameSize(observed->current, observed->authoritative) &&
+      !SharedGeometry::SameSize(observed->current, record->lastObservedRect) &&
+      (!record->appFrame || !SharedGeometry::SameSize(record->appFrame->frame, observed->current))) {
+    observed->workspace.ObserveAppFrame(hwnd, {observed->current, GetDpiForWindow(hwnd)});
+    g_workspaces.Save(observed->key, observed->workspace);
+  }
+
   // Off its tile. Without a lease for this exact tile, start a fresh one.
   if (!hasLease || !Layout::RectsNear(observed->authoritative, lease.expectedRect)) {
     if (hasLease) CancelConformanceLease(hwnd, lease.generation);
@@ -12418,12 +14986,12 @@ static void ProcessConformanceTimer() {
   RuntimeLifecycle::AssertWmThread(L"ProcessConformanceTimer");
   RuntimeLifecycle::CancelActorTimer(g_wm.timers.conformance);
 
-  const DueConformanceWork work = g_pendingProofs.TakeDueLeaseWork(GetTickCount64());
+  const DueConformanceWork work = g_pendingProofs.TakeDueLeaseWork(g_leaseClock());
   for (const DueConformanceWork::ExpiredLease& candidate : work.expired) {
     // Consumes one expired generation. A user gesture, migration, or new
     // authoritative placement that cancelled/replaced it wins if it happened first.
     const std::optional<ConformanceLease> lease =
-        g_pendingProofs.TakeExpiredLease(candidate.hwnd, candidate.generation, GetTickCount64());
+        g_pendingProofs.TakeExpiredLease(candidate.hwnd, candidate.generation, g_leaseClock());
     if (!lease) continue;
     if (lease->kind == ConformanceLeaseKind::Floating) {
       FinalizeExpiredFloatingLease(candidate.hwnd, *lease);
@@ -12437,9 +15005,29 @@ static void ProcessConformanceTimer() {
   ScheduleNextConformanceTimer();
 }
 
+// `hwnd` answered at last, after a placement or a size-limit query got no
+// answer (WatchForAnswer). What waited on it is retried now,
+// however long after any lease ended: its tile, the floating placement it waits
+// for, or the floating frame it didn't get (a keyboard step, a hold), and size
+// limits it never reported. Its workspace is arranged if its desktop is active,
+// which places it and asks for its limits again.
+static void RetryAfterAnswer(HWND hwnd) {
+  RuntimeLifecycle::AssertWmThread(L"RetryAfterAnswer");
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+  const bool waiting = record && Platform::Windows::IsSameLiveWindow(hwnd, record->pid) &&
+                       (record->lastPlacementResult == PlacementResult::Unresponsive ||
+                        record->pendingFloatingPlacement || !record->constraints.valid);
+  // Counted before arranging: a placement that goes through clears the count.
+  g_wm.windows[hwnd].answers.Answered(waiting);
+  if (!waiting) return;
+  Diagnostics::RecordEvent(L"window answered again; retrying hwnd=%p", hwnd);
+  ArrangeWorkspace(*owner);
+}
+
 } // namespace Placement
-// WHAM@5 end 23
-// WHAM@5 begin 24: src/multiwm/placement/admission_prediction.h
+// WHAM@5 end 28
+// WHAM@5 begin 29: src/multiwm/placement/admission_prediction.h
 // Predicts where Automatic admission would put one more window. Published to the
 // companion mod, which moves a new window there before it is first shown.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
@@ -12458,9 +15046,8 @@ struct AdmissionPrediction {
   // new window goes in the Floating layout (NewWindowCenter), and where a window
   // that overflow floats is centred (FailureCenter), before size rules.
   std::optional<RECT> floatingFrame;
-  // Non-Floating layouts: a new window will float regardless of its size.
-  // BSP floats locally when it finds no fitting tile. Automatic overflow can
-  // route other releases (AutomaticOverflowRoutes).
+  // Non-Floating layouts: a new window will go to overflow regardless of its
+  // size, which floats it or routes it (AutomaticOverflowRoutes).
   bool newWindowFloats = false;
 };
 
@@ -12470,15 +15057,14 @@ static bool AdmitPredictedWindow(Workspace& trial, bool insertAfterFocused) {
   WindowRecord record;
   record.hwnd = kPredictedWindow;
   record.state = ManageState::Tiled;
-  const HWND anchor = insertAfterFocused ? trial.LastFocusedTiledWindow() : nullptr;
-  return anchor ? trial.AdmitTiledAfter(std::move(record), anchor) : trial.AdmitTiled(std::move(record));
+  return trial.AdmitTiled(std::move(record), insertAfterFocused ? trial.LastFocusedTiledWindow() : nullptr);
 }
 
 // Where Automatic discovery would place an unknown, resizable window that has no
 // reported minimum size and matches no window rule, if it were admitted into
 // `workspace` now.
 //
-// - Tiled layouts run the real admission (AdmitTiled, or AdmitTiledAfter the
+// - Tiled layouts run the real admission (AdmitTiled, after the
 //   retained focus when `insertAfterFocused`) on a copy and plan it with
 //   the same planner as arrangement, including alternate BSP tiles. No tiled
 //   frame when `windowLimitReached` (the caller asks
@@ -12487,7 +15073,7 @@ static bool AdmitPredictedWindow(Workspace& trial, bool insertAfterFocused) {
 //   (`newWindowFloats`), except an unsatisfiable plan that recovery resolves
 //   some other way.
 // - The floating frame centres the configured default size in the work area,
-//   as RepairFloatingGeometry does for NewWindowCenter and FailureCenter.
+//   as PlaceFloatingWindowByHint does for NewWindowCenter and FailureCenter.
 //
 // Pure model and geometry work: never queries or moves a window, never changes
 // `workspace`. Tiled migrations use these same insertion operations, so their
@@ -12519,10 +15105,10 @@ static AdmissionPrediction PredictAutomaticAdmission(
     // for a slot. Otherwise it blames the admission if the settled tiles fit.
     if (FindWindowLargerThanWorkArea(trial, Layout::ActiveWindowConstraints(trial), metrics.workArea)) return prediction;
     const auto candidates = OrderRemovalCandidates(trial, nullptr);
-    Layout::AdmissionRecoveryPlan recovery;
-    if (!Layout::TryRecoverPendingAdmission(trial, metrics.workArea, metrics.gap, candidates, nullptr, &recovery)) {
+    Layout::SettlingRecoveryPlan recovery;
+    if (!Layout::TryRecoverSettlingWindow(trial, metrics.workArea, metrics.gap, candidates, nullptr, &recovery)) {
       prediction.newWindowFloats =
-          FindIntroducingPendingAdmission(trial, candidates, metrics.workArea, metrics.gap) == kPredictedWindow;
+          FindIntroducingSettlingWindow(trial, candidates, metrics.workArea, metrics.gap) == kPredictedWindow;
       return prediction;
     }
     if (!LayoutPolicyOf(trial.Layout()).predictsRecoveredTile) return prediction;
@@ -12560,17 +15146,18 @@ static std::optional<CompanionAbi::BspArrivalTile> MeasureBspArrivalTile(
 // True when every tiled window but kPredictedWindow holds its tile: none can
 // still have its new split turned to make room (PlanOrTurnNewBspSplit).
 static bool BspArrivalsSettled(const Workspace& workspace) {
-  return std::none_of(workspace.TiledWindows().begin(), workspace.TiledWindows().end(), [&](HWND hwnd) {
+  return std::ranges::none_of(workspace.TiledWindows(), [&](HWND hwnd) {
     const WindowRecord* record = workspace.Find(hwnd);
-    return hwnd != kPredictedWindow && record && record->pendingInsertionPlacement;
+    return hwnd != kPredictedWindow && record && record->settling;
   });
 }
 
 // The tiles the next Automatic arrival in BSP `workspace` tries, in
 // arrangement's order (CompanionAbi::BspArrivalTiles): the tile admission
-// splits, then that split turned (PlanOrTurnNewBspSplit), then the same
-// two at the largest other tile (TryRecoverPendingBspAdmission). Empty for
-// other layouts. Pure; a few plans, published for the companion. WM thread only.
+// splits, then that split turned (PlanOrTurnNewBspSplit), then the same two at
+// each tile of Layout::BspFallbackTiles (TryRecoverSettlingBspWindow), as many
+// as fit (`truncated` when some don't). Empty for other layouts. Pure; two
+// plans a tile, published for the companion. WM thread only.
 static CompanionAbi::BspArrivalTiles PredictBspArrivalTiles(
     const Workspace& workspace, const Platform::Monitors::WorkspaceMetrics& metrics, bool insertAfterFocused) {
   CompanionAbi::BspArrivalTiles tiles{};
@@ -12595,7 +15182,14 @@ static CompanionAbi::BspArrivalTiles PredictBspArrivalTiles(
     add(turned);
   };
   addBothDirections(admitted);
-  if (Layout::MoveBspArrivalToLargestTile(admitted, kPredictedWindow)) addBothDirections(admitted);
+  for (HWND tile : Layout::BspFallbackTiles(admitted, kPredictedWindow)) {
+    if (tiles.count + 2 > CompanionAbi::kMaxBspArrivalTiles) {
+      tiles.truncated = 1;
+      break;
+    }
+    Workspace moved = admitted;
+    if (moved.MoveBspLeaf(kPredictedWindow, tile, true)) addBothDirections(moved);
+  }
   return tiles;
 }
 
@@ -12618,10 +15212,10 @@ static std::optional<RECT> PredictRestoredFrame(
   std::vector<RECT> rects;
   if (Layout::PlanOrTurnNewBspSplit(trial, metrics.workArea, metrics.gap, &rects) !=
       Layout::LayoutPlanStatus::Success) {
-    Layout::AdmissionRecoveryPlan recovery;
+    Layout::SettlingRecoveryPlan recovery;
     if (!LayoutPolicyOf(trial.Layout()).predictsRecoveredTile ||
-        !Layout::TryRecoverPendingAdmission(trial, metrics.workArea, metrics.gap, OrderRemovalCandidates(trial, nullptr),
-                                            nullptr, &recovery)) {
+        !Layout::TryRecoverSettlingWindow(trial, metrics.workArea, metrics.gap, OrderRemovalCandidates(trial, nullptr),
+                                          nullptr, &recovery)) {
       return std::nullopt;
     }
     trial = std::move(recovery.workspace);
@@ -12633,10 +15227,439 @@ static std::optional<RECT> PredictRestoredFrame(
 }
 
 }  // namespace Placement
-// WHAM@5 end 24
+// WHAM@5 end 29
 
 // Turning observed OS state into model changes, and user commands.
-// WHAM@5 begin 25: src/multiwm/reconcile/reconcile.h
+// WHAM@5 begin 30: src/multiwm/reconcile/window_rule_commands.h
+// Window rules' actions, run on the events a rule names for windows MultiWM
+// manages. When a window is discovered, Float, Tile and Move to monitor /
+// desktop are part of its admission instead (Platform::Windows::
+// ShouldWindowStartFloating, TryQueueInitialWindowRoute); properties are asked
+// about wherever MultiWM decides (see kWindowRuleCommands).
+// Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+
+namespace Reconcile {
+
+// Floats `hwnd`, a layout member of `workspace` (at `key`), minimized or
+// maximized too, and arranges the rest. Float Focused, a rule's Float and a drag
+// that floats share it. In a tiled layout it is placed as `hint` says, by the
+// arrangement (ADR 0005), so a window that can't be placed yet gets it later.
+// In the Floating layout an already floated window keeps its frame and lease.
+// False when it isn't a member there.
+static bool FloatTiledWindow(const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd,
+                             Placement::FloatingPlacementHint hint) {
+  const bool floatingLayout = workspace.Layout() == TileLayout::Floating;
+  const WindowRecord* member = workspace.Find(hwnd);
+  const std::optional<Placement::FloatingPlacementHint> waiting =
+      member ? member->pendingFloatingPlacement : std::nullopt;
+  const bool hasTileSize = member && member->sizeOrigin == Model::SizeOrigin::Tile;
+  if (!workspace.Float(hwnd)) return false;
+  const bool ruleReplacesTile = hasTileSize && hint.intent == Placement::FloatingPlacementIntent::RuleFloatedCenter;
+  if (floatingLayout && !ruleReplacesTile && (waiting || !hasTileSize)) {
+    if (waiting) {
+      workspace.AwaitFloatingPlacement(hwnd, *waiting);
+    } else if (!Placement::IsHeldByFloatingLease(*workspace.Find(hwnd))) {
+      // A held window remembers its lease's frame already, which stays its
+      // frame if the app has just moved it.
+      Placement::RememberShownFrame(workspace, hwnd, Platform::Monitors::GetMonitorEffectiveDpi(key.ResolveMonitor()));
+    }
+  } else {
+    workspace.AwaitFloatingPlacement(hwnd, hint);
+  }
+  g_workspaces.Save(key, workspace);
+  Placement::ArrangeWorkspace(key);
+  return true;
+}
+
+// Tiles `hwnd`, a per-window floating window, as Tile Workspace does: where it
+// shows is remembered first, so it floats back there if it can't fit (nothing
+// for a minimized one, whose frame is offscreen). False when it isn't floating
+// or must always float.
+static bool TileFloatingWindow(HWND hwnd) {
+  auto owner = Placement::LoadConformanceWorkspace(hwnd);
+  if (!owner) return false;
+  Workspace& workspace = owner->workspace;
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record || record->state != ManageState::Floating) return false;
+  Placement::RememberShownFrame(workspace, hwnd,
+                                Platform::Monitors::GetMonitorEffectiveDpi(owner->key.ResolveMonitor()));
+  if (!workspace.ActivateTiled(hwnd)) return false;
+  // A minimized or maximized window joins out of the layout with its slot kept,
+  // as discovery admits one (AdmitSnapshot), so no tile is planned for it until
+  // it is restored.
+  const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
+  if (reason != SuspensionReason::None) workspace.Suspend(hwnd, reason);
+  g_workspaces.Save(owner->key, workspace);
+  Placement::ArrangeWorkspace(owner->key, hwnd);
+  return true;
+}
+
+static bool PromoteRuleWindow(Workspace& workspace, HWND hwnd, HMONITOR monitor) {
+  const OrderKeys orderKeys = LayoutPolicyOf(workspace.Layout()).orderKeys;
+  if (!workspace.IsTiled(hwnd) || orderKeys == OrderKeys::None) return false;
+  const HWND partner = Commands::SetMasterPartner(workspace, hwnd, monitor);
+  if (!partner || partner == hwnd) return false;
+  return orderKeys == OrderKeys::SplitTree ? workspace.SwapTiled(hwnd, partner) : workspace.MakeMaster(hwnd);
+}
+
+// A suspended window's promotion joins its first restored arrangement.
+static void MakeWindowMaster(HWND hwnd) {
+  auto owner = Placement::LoadConformanceWorkspace(hwnd);
+  if (!owner) return;
+  const Workspace& workspace = owner->workspace;
+  const WindowRecord* record = workspace.Find(hwnd);
+  if (!record || record->state == ManageState::Floating) return;
+  if (record->state == ManageState::Suspended ||
+      Platform::Windows::GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) {
+    if (std::ranges::find(g_wm.ruleRuns.masterOnRestore, hwnd) == g_wm.ruleRuns.masterOnRestore.end()) {
+      g_wm.ruleRuns.masterOnRestore.push_back(hwnd);
+    }
+    return;
+  }
+  std::erase(g_wm.ruleRuns.masterOnRestore, hwnd);
+  const HMONITOR monitor = owner->key.ResolveMonitor();
+  Workspace candidate = workspace;
+  if (!PromoteRuleWindow(candidate, hwnd, monitor)) return;
+  Placement::CommitUserLayoutMutation(
+      {owner->key, monitor, workspace, hwnd, Placement::UserLayoutMutationKind::Order, L"Make master (rule)"},
+      std::move(candidate));
+}
+
+// Uses the same fit check as a user order change. If several windows return
+// together, the last queued promotion that fits wins the single master slot.
+static HWND ApplyDeferredMasterActions(const DesktopMonitorKey& key, Workspace& workspace,
+                                       const Platform::Monitors::WorkspaceMetrics& metrics, HMONITOR monitor) {
+  if (g_wm.ruleRuns.masterOnRestore.empty()) return nullptr;
+  const auto queued = g_wm.ruleRuns.masterOnRestore;
+  std::optional<Workspace> previous;
+  HWND promoted = nullptr;
+  for (HWND hwnd : queued) {
+    const auto* record = workspace.Find(hwnd);
+    if (!record || record->state == ManageState::Suspended || record->pinned ||
+        !Platform::Windows::IsSameLiveWindow(hwnd, record->pid) ||
+        Platform::Windows::IsSuspendedOrCloaked(hwnd)) continue;
+    std::erase(g_wm.ruleRuns.masterOnRestore, hwnd);
+    Workspace candidate = workspace;
+    if (!PromoteRuleWindow(candidate, hwnd, monitor)) continue;
+    const Placement::UserLayoutMutation mutation{
+        key, monitor, workspace, hwnd, Placement::UserLayoutMutationKind::Order, L"Make master (rule)"};
+    const Placement::UserLayoutMutationPlan plan = Placement::PlanCandidate(mutation, candidate, metrics);
+    if (plan.status == Layout::LayoutPlanStatus::Unsatisfiable) {
+      // Told as an immediate Make master is (ValidateUserLayoutMutation).
+      Placement::ReportRejectedLayoutMutation(key, monitor, mutation.kind, mutation.action, hwnd, candidate,
+                                              plan.rects);
+      continue;
+    }
+    if (plan.status != Layout::LayoutPlanStatus::Success ||
+        Placement::RefuseMovingAGhost(&mutation.previous, candidate, plan.rects, metrics, monitor, mutation.action)) {
+      continue;
+    }
+    if (!previous) previous = workspace;
+    workspace = std::move(candidate);
+    promoted = hwnd;
+  }
+  if (promoted) {
+    Placement::RememberPendingLayoutMutation(key, *previous, workspace, promoted, Placement::UserLayoutMutationKind::Order,
+                                              L"Make master (rule)");
+    for (HWND hwnd : Placement::WindowsWhoseTilesChange(*previous, workspace, monitor)) {
+      Gestures::ClearMoveSizeSamples(hwnd);
+    }
+  }
+  return promoted;
+}
+
+// Runs one command of a matching rule on the managed window `hwnd`.
+// `admitted`: MultiWM has just taken the window in, and admission already
+// applied Float or Tile (not so when Discovered actions run again after a
+// settings reload).
+static void RunRuleCommand(const WindowRule& rule, HWND hwnd, bool admitted) {
+  switch (rule.treatment) {
+    case WindowRuleTreatment::DefaultToFloating:
+      if (admitted) return;
+      // Does nothing to one that floats already.
+      if (auto owner = Placement::LoadConformanceWorkspace(hwnd)) {
+        FloatTiledWindow(owner->key, owner->workspace, hwnd,
+                         Placement::FloatingPlacementHint{Placement::FloatingPlacementIntent::RuleFloatedCenter});
+      }
+      return;
+    case WindowRuleTreatment::Tile:
+      if (!admitted) TileFloatingWindow(hwnd);
+      return;
+    case WindowRuleTreatment::Minimize:
+      ShowWindowAsync(hwnd, SW_MINIMIZE);
+      return;
+    case WindowRuleTreatment::Maximize:
+      ShowWindowAsync(hwnd, SW_MAXIMIZE);  // MultiWM keeps its tile until it is restored.
+      return;
+    case WindowRuleTreatment::MakeMaster:
+      MakeWindowMaster(hwnd);
+      return;
+    case WindowRuleTreatment::Close:
+      PostMessageW(hwnd, WM_CLOSE, 0, 0);
+      return;
+    default:
+      return;  // Properties, and Move, which only admission runs.
+  }
+}
+
+// Keeps `hwnd` above other windows while a Keep on Top property matches it and
+// MultiWM manages it, or, with Keep Pinned Windows on Top, while it is pinned
+// to all desktops. Puts it back if the app cleared it, and makes it ordinary
+// again once none of that holds. Only an "on top" MultiWM set is removed: an
+// app's own (a picture-in-picture window's) stays. WM thread only.
+static VOID CALLBACK OnNotOnTopAnswered(HWND hwnd, UINT, ULONG_PTR ask, LRESULT) {
+  PostThreadMessageW(GetCurrentThreadId(), WM_APP_NOT_ON_TOP_ANSWERED, ask, reinterpret_cast<LPARAM>(hwnd));
+}
+
+static void ApplyKeepOnTop(HWND hwnd) {
+  if (!IsWindow(hwnd)) {
+    if (const auto entry = g_wm.windows.find(hwnd); entry != g_wm.windows.end()) {
+      entry->second.onTop = false;
+      entry->second.leavingTop = 0;
+    }
+    return;
+  }
+  const bool wanted =
+      (g_settings.windowRulesKeepOnTop && Platform::Windows::IsWindowTrackedInAnyState(hwnd) &&
+       Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::KeepOnTop)) ||
+      // A hidden window is checked again when it shows (KeepPinnedWindowsOnTopAfterSettledPass).
+      (g_settings.keepPinnedOnTop && Platform::VirtualDesktop::IsVisibleWindowPinned(hwnd));
+  // Asked without waiting (SWP_ASYNCWINDOWPOS): an app that is busy, even one
+  // Windows reports hung, applies the change once it handles its messages, in
+  // the order asked. So "not on top" is asked even while the window doesn't
+  // show "on top" yet: an earlier ask may still be waiting. Likewise "on top"
+  // is asked again of a window still showing it while "not on top" may wait.
+  // A WM_NULL sent after "not on top" is answered only once the app applied
+  // it (measured, the app busy or hung inside or outside a handler), so until
+  // that answer (NotOnTopLanded) "on top" is MultiWM's, not the app's own.
+  const bool topmost = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+  constexpr UINT kFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+  if (wanted) {
+    if (topmost && !g_wm.Window(hwnd).leavingTop) return;  // Ours already, or the app's own.
+    WindowSession& window = g_wm.windows[hwnd];
+    window.onTop = true;
+    window.leavingTop = 0;
+    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, kFlags);
+  } else if (g_wm.Window(hwnd).onTop) {
+    const ULONG_PTR ask = ++g_wm.ruleRuns.notOnTopAsks;
+    WindowSession& window = g_wm.windows[hwnd];
+    window.onTop = false;
+    window.leavingTop = ask;
+    SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, kFlags);
+    SendMessageCallbackW(hwnd, WM_NULL, 0, 0, OnNotOnTopAnswered, ask);
+  }
+}
+
+// WM_APP_NOT_ON_TOP_ANSWERED: `hwnd` applied MultiWM's ask number `ask` to be
+// ordinary. Forgotten unless a later ask is still waiting.
+static void NotOnTopLanded(HWND hwnd, ULONG_PTR ask) {
+  if (g_wm.Window(hwnd).leavingTop == ask) g_wm.windows[hwnd].leavingTop = 0;
+}
+
+// After a settled pass, for Keep Pinned Windows on Top: every window when a pin
+// may have changed (no window event says so, ADR 0006), else the windows the
+// pass looked at, so one that opens or shows pinned is caught. With the setting
+// off, only the windows MultiWM put on top are checked, to make them ordinary.
+static void KeepPinnedWindowsOnTopAfterSettledPass(const std::vector<HWND>& dirtyWindows) {
+  std::unordered_set<HWND> windows;
+  if (std::exchange(g_wm.ruleRuns.pinsChanged, false)) {
+    // Also set after a settings reload, whose old WM thread took the answers
+    // still due to it along: ask again, from this one.
+    for (const auto& [hwnd, window] : g_wm.windows) {
+      if (window.leavingTop) SendMessageCallbackW(hwnd, WM_NULL, 0, 0, OnNotOnTopAnswered, window.leavingTop);
+      if (window.onTop) windows.insert(hwnd);
+    }
+    if (g_settings.keepPinnedOnTop) {
+      EnumWindows(
+          [](HWND hwnd, LPARAM parameter) WINAPI -> BOOL {
+            reinterpret_cast<std::unordered_set<HWND>*>(parameter)->insert(hwnd);
+            return TRUE;
+          },
+          reinterpret_cast<LPARAM>(&windows));
+    }
+  } else if (g_settings.keepPinnedOnTop) {
+    windows.insert(dirtyWindows.begin(), dirtyWindows.end());
+  }
+  for (HWND hwnd : windows) ApplyKeepOnTop(hwnd);
+}
+
+static void RunWindowRules(HWND hwnd, WindowRuleEvent event, bool admitted = false);
+
+// Whether the workspace at `key` is on the active desktop. During a sweep of
+// RunDiscoveredWindowRules the desktop is asked for once: while a switch is
+// pending, each ask goes to Explorer, and actions don't switch desktops.
+static bool IsRuleWorkspaceActive(const DesktopMonitorKey& key) {
+  if (!g_wm.ruleRuns.sweeping) return Placement::IsWorkspaceOnActiveDesktop(key);
+  std::optional<GUID>& active = g_wm.ruleRuns.sweepDesktop;
+  if (!active) {
+    GUID desktop{};
+    if (!RuntimeLifecycle::GetActiveDesktopId(&desktop)) desktop = {};
+    active = desktop;
+  }
+  constexpr GUID kNone{};
+  return !IsEqualGUID(*active, kNone) && IsEqualGUID(*active, key.desktopId);
+}
+
+// Runs `hwnd`'s Discovered actions unless they have run since MultiWM started
+// managing it, and checks its Keep on Top property then. A window just taken
+// in whose title changed (to one no Exclude rule matches, say) or that came to
+// the front first also runs those actions now: the events found it unmanaged.
+static void RunDiscoveredCommandsOnce(HWND hwnd) {
+  WindowSession& window = g_wm.windows[hwnd];
+  if (std::exchange(window.discovered, true)) return;
+  const bool admitted = !std::exchange(window.managedBeforeReload, false);
+  const bool titleChanged = std::exchange(window.titleManageable, std::nullopt).value_or(false);
+  ApplyKeepOnTop(hwnd);
+  RunWindowRules(hwnd, kRuleOnDiscovered, admitted);
+  if (admitted && titleChanged) RunWindowRules(hwnd, kRuleOnTitleChange);
+  if (g_wm.ruleRuns.pendingFocus == hwnd) {
+    g_wm.ruleRuns.pendingFocus = nullptr;
+    if (g_settings.windowRulesWatchFocus) RunWindowRules(hwnd, kRuleOnFocus);
+  }
+}
+
+// Runs, in settings order, the actions of every rule that runs on `event` and
+// matches the managed window `hwnd`. A Run once rule runs at most once per
+// window, on whichever of its events comes first; a window's Discovered
+// actions always come before any other. Of Float and Tile, only the first
+// matching one runs, as when a window is admitted. `admitted`: see
+// RunRuleCommand. WM thread only.
+static void RunWindowRules(HWND hwnd, WindowRuleEvent event, bool admitted) {
+  // Nothing to run, or to wait for, when no action runs on `event`.
+  if (std::ranges::none_of(g_settings.windowRules, [&](const WindowRule& rule) {
+        return !IsRuleProperty(rule.treatment) && rule.treatment != WindowRuleTreatment::InitialPlacement &&
+               (rule.events & event);
+      }) ||
+      !IsWindow(hwnd) || Platform::Windows::IsWindowExcludedByRules(hwnd)) {
+    return;
+  }
+  // Actions change the window's workspace, which must be on the active desktop
+  // first. Until it is, the event waits rather than spend a Run once rule on
+  // nothing (RunPendingRuleEvents).
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  if (!owner) return;
+  if (!IsRuleWorkspaceActive(*owner)) {
+    g_wm.ruleRuns.pendingEvents[hwnd] |= event;
+    return;
+  }
+  // A pin runs no actions (ADR 0006). Its Discovered actions wait until it is
+  // unpinned, as for an inactive desktop, rather than count as run; its other
+  // events are dropped.
+  GUID desktopId{};
+  const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+  if ((record && record->pinned) ||
+      (Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &desktopId) &&
+       Platform::VirtualDesktop::IsPinnedDesktopId(desktopId))) {
+    if (event == kRuleOnDiscovered) g_wm.ruleRuns.pendingEvents[hwnd] |= event;
+    return;
+  }
+  if (event != kRuleOnDiscovered) RunDiscoveredCommandsOnce(hwnd);
+  DWORD processId = 0;
+  if (!GetWindowThreadProcessId(hwnd, &processId)) return;
+  SharedRules::LazyWindowFacts facts(hwnd, Platform::Windows::GetWindowProcessName);
+  // A copy: actions call into Windows, where a window's destruction can be
+  // handled and its entry erased.
+  const std::vector<uint64_t> ranBefore = g_wm.Window(hwnd).ran;
+  // Commands of one rule share its match groups: match each rule once.
+  std::vector<std::pair<int, bool>> matched;
+  std::vector<uint64_t> ranOnce;
+  bool placed = false;  // A Float or Tile ran.
+  for (const WindowRule& rule : g_settings.windowRules) {
+    if (IsRuleProperty(rule.treatment) || rule.treatment == WindowRuleTreatment::InitialPlacement ||
+        !(rule.events & event)) continue;
+    if (rule.runOnce && std::ranges::find(ranBefore, rule.runKey) != ranBefore.end()) continue;
+    const bool placement =
+        rule.treatment == WindowRuleTreatment::DefaultToFloating || rule.treatment == WindowRuleTreatment::Tile;
+    if (placement && placed) continue;
+    auto known = std::find_if(matched.begin(), matched.end(),
+                              [&](const auto& entry) { return entry.first == rule.ruleNumber; });
+    if (known == matched.end()) {
+      matched.emplace_back(rule.ruleNumber, SharedRules::RuleMatchesWindow(rule, facts));
+      known = matched.end() - 1;
+    }
+    if (!known->second) continue;
+    if (!Platform::Windows::IsSameLiveWindow(hwnd, processId) ||
+        !Platform::Windows::IsWindowTrackedInAnyState(hwnd) ||
+        Platform::Windows::IsWindowExcludedByRules(hwnd)) break;
+    // Reserve before dispatch. Arrangement and native calls can re-enter rule
+    // handling; nested events must see the reservation, while this event can
+    // still run the remaining commands of the same rule.
+    if (rule.runOnce && std::ranges::find(ranOnce, rule.runKey) == ranOnce.end()) {
+      std::vector<uint64_t>& accepted = g_wm.windows[hwnd].ran;
+      if (std::ranges::find(accepted, rule.runKey) != accepted.end()) continue;
+      accepted.push_back(rule.runKey);
+      ranOnce.push_back(rule.runKey);
+    }
+    placed |= placement;
+    RunRuleCommand(rule, hwnd, admitted);
+    ++Diagnostics::g_runtime.counters.windowRuleCommands;
+    Diagnostics::RecordEvent(L"window rule %d command %d hwnd=%p event=%u", rule.ruleNumber,
+                             static_cast<int>(rule.treatment), hwnd, static_cast<unsigned>(event));
+  }
+}
+
+// Runs the events that waited for their window's desktop (RunWindowRules), for
+// each window whose desktop is now active. Discovered first, as always. A
+// waiting Discovered event runs as after a settings reload: admission may not
+// have applied Float or Tile, and both do nothing if already so.
+static void RunPendingRuleEvents(HWND onlyWindow = nullptr) {
+  // A copy: the desktop check and the actions call into Windows, where a
+  // window's destruction can be handled and its entry erased.
+  std::vector<HWND> waiting;
+  for (const auto& entry : g_wm.ruleRuns.pendingEvents) {
+    if (!onlyWindow || entry.first == onlyWindow) waiting.push_back(entry.first);
+  }
+  for (HWND hwnd : waiting) {
+    const auto owner = g_workspaces.OwnerOf(hwnd);
+    if (!owner || !IsRuleWorkspaceActive(*owner)) continue;
+    const auto entry = g_wm.ruleRuns.pendingEvents.find(hwnd);
+    if (entry == g_wm.ruleRuns.pendingEvents.end()) continue;
+    const uint8_t events = entry->second;
+    g_wm.ruleRuns.pendingEvents.erase(entry);
+    for (const WindowRuleEvent event : {kRuleOnDiscovered, kRuleOnTitleChange, kRuleOnFocus}) {
+      if (events & event) RunWindowRules(hwnd, event);
+    }
+  }
+}
+
+// Runs the Discovered commands of every managed window that hasn't had them.
+// A window MultiWM stopped managing is discovered afresh if it comes back, as
+// admission floats it afresh, and loses an "on top" MultiWM gave it. After a
+// settings change, every window's Keep on Top is checked again. Called once
+// windows may have been admitted: after a settled pass, and after Tile
+// Workspace. WM thread only.
+static void RunDiscoveredWindowRules() {
+  // Windows MultiWM stopped managing by other paths than ForgetWindow.
+  auto unmanaged = [](HWND hwnd) { return !Platform::Windows::IsWindowTrackedInAnyState(hwnd); };
+  std::vector<HWND> onTop;
+  for (auto& [hwnd, window] : g_wm.windows) {
+    if (unmanaged(hwnd)) window.ForgetRuleRuns();
+    if (window.onTop) onTop.push_back(hwnd);
+  }
+  std::erase_if(g_wm.ruleRuns.pendingEvents, [&](const auto& entry) { return unmanaged(entry.first); });
+  std::erase_if(g_wm.ruleRuns.masterOnRestore, unmanaged);
+  for (HWND hwnd : onTop) {
+    if (unmanaged(hwnd)) ApplyKeepOnTop(hwnd);
+  }
+  const std::vector<HWND> known = g_workspaces.KnownWindows();
+  if (!g_wm.ruleRuns.onTopChecked) {
+    g_wm.ruleRuns.onTopChecked = true;
+    for (HWND hwnd : onTop) ApplyKeepOnTop(hwnd);
+    for (HWND hwnd : known) ApplyKeepOnTop(hwnd);
+  }
+  const bool outermost = !g_wm.ruleRuns.sweeping;
+  g_wm.ruleRuns.sweeping = true;
+  for (HWND hwnd : known) RunDiscoveredCommandsOnce(hwnd);
+  RunPendingRuleEvents();
+  if (outermost) {
+    g_wm.ruleRuns.sweeping = false;
+    g_wm.ruleRuns.sweepDesktop.reset();
+  }
+}
+
+}  // namespace Reconcile
+// WHAM@5 end 30
+// WHAM@5 begin 31: src/multiwm/reconcile/reconcile.h
 // Effectful reconciliation runs on the serialized WM thread. Native calls can
 // outlive HWND/request observations; copy pending values and revalidate identity
 // and physical state at the mutation boundaries documented below.
@@ -12665,15 +15688,9 @@ constexpr bool HasReconcileScope(ReconcileScope value, ReconcileScope flag) {
   return (value & flag) != ReconcileScope::None;
 }
 
-static void ReconcileKnownWindows(
-    ReconcileScope scope, std::vector<DesktopMonitorKey>* changedKeys,
-    HWND onlyHwnd = nullptr);
-static bool EnsureUniqueWindowOwnership(
-    HWND hwnd, const DesktopMonitorKey& targetKey,
-    std::vector<DesktopMonitorKey>* changedKeys = nullptr);
-static void ForgetWindowFromOwners(
-    HWND hwnd, const std::vector<DesktopMonitorKey>& ownerKeys,
-    std::vector<DesktopMonitorKey>* changedKeys);
+static void ReconcileKnownWindows(ReconcileScope scope, HWND onlyHwnd = nullptr);
+static bool MigrateManagedWindow(HWND hwnd, const DesktopMonitorKey& targetKey);
+static void ForgetWindow(HWND hwnd);
 static void RequeueDirtyWindows(const std::vector<HWND>& dirtyWindows);
 
 // Commit boundary for desktop-bound discovery. False schedules a settled retry
@@ -12699,14 +15716,14 @@ static bool ValidateSnapshotDesktop(const GUID& expectedDesktop) {
 // reconciled or, before any was, a native notification (only it proves a switch
 // happened). On a switch, drops the old desktop's pending proofs, since a lease
 // never carries across DWM's cloak/uncloak transition, and queues the switch
-// flyouts for the end of the next settled pass.
+// toasts for the end of the next settled pass.
 static bool ObserveCurrentDesktop(const GUID& currentDesktop, bool notified) {
   const bool switched = g_wm.desktop.state == ReconciledDesktopState::Unknown
                             ? notified
                             : !IsEqualGUID(g_wm.desktop.reconciled, currentDesktop);
   if (switched) {
     Placement::DiscardAllPendingProofs();
-    g_wm.desktop.pendingSwitchFlyouts = true;
+    g_wm.desktop.pendingSwitchToasts = true;
   }
   g_wm.desktop.reconciled = currentDesktop;
   g_wm.desktop.state = ReconciledDesktopState::Settled;
@@ -12751,11 +15768,18 @@ static TileLayout ResolveInitialWorkspaceLayout(
   return g_settings.defaultLayout;
 }
 
-static Workspace MakeDefaultWorkspace(const DesktopMonitorKey& key) {
+// What `key`'s workspace is before anything creates it: empty, in the layout it
+// will start with. MakeDefaultWorkspace creates it.
+static Workspace UnusedWorkspace(const DesktopMonitorKey& key, int* matchedRuleIndex = nullptr) {
   Workspace workspace;
-  int matchedRuleIndex = 0;
-  workspace.SetLayout(ResolveInitialWorkspaceLayout(key, &matchedRuleIndex));
+  workspace.SetLayout(ResolveInitialWorkspaceLayout(key, matchedRuleIndex));
   workspace.SetMasterRatio(g_settings.masterPercent / 100.0);
+  return workspace;
+}
+
+static Workspace MakeDefaultWorkspace(const DesktopMonitorKey& key) {
+  int matchedRuleIndex = 0;
+  Workspace workspace = UnusedWorkspace(key, &matchedRuleIndex);
   if (matchedRuleIndex != 0) {
     Diagnostics::RecordEvent(
         L"workspace initial layout desktop=%08X monitorId=%ls rule=%d layout=%d",
@@ -12766,8 +15790,7 @@ static Workspace MakeDefaultWorkspace(const DesktopMonitorKey& key) {
 }
 
 static bool ReconcileTrackedSnapshotOwnership(
-    const DesktopMonitorKey& key, const std::vector<HWND>& snapshot,
-    std::vector<DesktopMonitorKey>* changedKeys) {
+    const DesktopMonitorKey& key, const std::vector<HWND>& snapshot) {
   bool changed = false;
   for (HWND hwnd : snapshot) {
     if (!Platform::Windows::IsWindowTrackedInAnyState(hwnd)) continue;
@@ -12780,16 +15803,16 @@ static bool ReconcileTrackedSnapshotOwnership(
         !IsEqualGUID(windowDesktop, key.desktopId)) {
       continue;
     }
-    const auto owners = g_workspaces.OwnersOf(hwnd);
-    if (RuntimeLifecycle::IsManualMode() && std::any_of(
-            owners.begin(), owners.end(), [&](const DesktopMonitorKey& owner) {
-              return !IsEqualGUID(owner.desktopId, windowDesktop);
-            })) {
-      ForgetWindowFromOwners(hwnd, owners, changedKeys);
+    // A pin that just got a real desktop is still owned until the desktop pass.
+    const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+    if (!record || record->pinned) continue;
+    if (RuntimeLifecycle::IsManualMode() &&
+        !IsEqualGUID(g_workspaces.OwnerOf(hwnd)->desktopId, windowDesktop)) {
+      ForgetWindow(hwnd);
       changed = true;
       continue;
     }
-    if (EnsureUniqueWindowOwnership(hwnd, key, changedKeys)) changed = true;
+    if (MigrateManagedWindow(hwnd, key)) changed = true;
   }
   return changed;
 }
@@ -12798,7 +15821,16 @@ static bool ReconcileTrackedSnapshotOwnership(
 //
 // "Automatic admission policy" means the window appeared by itself while in
 // Automatic mode (as opposed to an explicit Tile Workspace command). Only that
-// policy honours default-to-floating rules and waits for initial-placement rules.
+// policy honours Float actions and waits for Move actions.
+
+// Discovery waits for initial placement before assigning workspace ownership. Explicit
+// admission bypasses this policy and overrides pending initial placement.
+static bool IsWindowAwaitingInitialPlacement(HWND hwnd) {
+  return g_wm.routing.ready &&
+         (g_wm.Window(hwnd).route ||
+          (!g_wm.Window(hwnd).routeEvaluated &&
+           Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::InitialPlacement)));
+}
 
 // True when `hwnd` is unknown to every workspace and is ready to be admitted.
 static bool IsAdmissionCandidate(
@@ -12807,27 +15839,31 @@ static bool IsAdmissionCandidate(
       Platform::Windows::IsWindowCloaked(hwnd)) {
     return false;
   }
-  // An initial-placement rule will move this window first; admit it at its destination.
-  return !(useAutomaticAdmissionPolicy && Platform::Windows::IsWindowAwaitingInitialPlacement(hwnd));
+  // A Move action will move this window first; admit it at its destination.
+  return !(useAutomaticAdmissionPolicy && IsWindowAwaitingInitialPlacement(hwnd));
 }
 
 // Returns a Floating record when a window rule says this window starts floating,
-// or no value when it should be tiled. Always-floating rules apply under every
-// policy; default-to-floating rules apply only to automatic admission.
+// or no value when it should be tiled. Always Float applies under every
+// policy; Float actions apply only to automatic admission.
 static std::optional<WindowRecord> MakeFloatingAdmissionRecord(
     HWND hwnd, bool useAutomaticAdmissionPolicy) {
   bool alwaysFloating = false;
   const bool startsFloating = Platform::Windows::ShouldWindowStartFloating(hwnd, &alwaysFloating);
   if (!alwaysFloating && !(useAutomaticAdmissionPolicy && startsFloating)) return std::nullopt;
   WindowRecord record = Platform::Windows::MakeWindowRecord(hwnd, ManageState::Floating);
-  record.pendingDefaultFloatingCenter = true;
+  // Automatic discovery owns its first floating geometry: centered once it can be
+  // placed (arrangement does it). Manual Tile Workspace leaves it where it is.
+  if (RuntimeLifecycle::IsAutomaticMode()) {
+    record.pendingFloatingPlacement = Placement::FloatingPlacementHint{Placement::FloatingPlacementIntent::RuleFloatedCenter};
+  }
   record.alwaysFloating = alwaysFloating;
   return record;
 }
 
 static WindowRecord MakeTiledAdmissionRecord(HWND hwnd) {
   WindowRecord record = Platform::Windows::MakeWindowRecord(hwnd, ManageState::Tiled);
-  record.automaticOverflowMonitorFixed = Platform::Windows::HasMonitorPlacementRule(hwnd);
+  record.automaticOverflowMonitorFixed = g_wm.Window(hwnd).monitorPlaced;
   return record;
 }
 
@@ -12838,30 +15874,44 @@ static bool InsertsAfterFocusedWindow(bool useAutomaticAdmissionPolicy) {
       g_settings.automaticNewWindowPosition == AutomaticNewWindowPosition::AfterFocused;
 }
 
-// Admits one window found while creating a brand-new workspace. Hidden windows are
-// skipped; minimized/maximized windows are admitted as Suspended.
-static bool AdmitInitialObservedWindow(
-    Workspace& workspace, HWND hwnd, bool useAutomaticAdmissionPolicy) {
-  if (!hwnd || !IsWindow(hwnd) || !IsAdmissionCandidate(workspace, hwnd, useAutomaticAdmissionPolicy)) {
-    return false;
-  }
-  const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
-  if (reason == SuspensionReason::Hidden) return false;
-  if (auto floating = MakeFloatingAdmissionRecord(hwnd, useAutomaticAdmissionPolicy)) {
-    return workspace.AdmitFloating(std::move(*floating));
-  }
-  return workspace.AdmitInitial(MakeTiledAdmissionRecord(hwnd), reason);
-}
+// Admits the windows of `snapshot` that no workspace knows, each as it is now:
+// floating when a rule says so, suspended with its slot reserved when minimized
+// or maximized, else tiled. Hidden ones are left out. New slots go to the end or
+// after the focused tile (InsertsAfterFocusedWindow). Returns the windows it
+// admitted.
+static std::vector<HWND> AdmitSnapshot(
+    Workspace& workspace, const std::vector<HWND>& snapshot, bool useAutomaticAdmissionPolicy) {
+  std::vector<HWND> admitted;
+  const bool afterFocused = InsertsAfterFocusedWindow(useAutomaticAdmissionPolicy);
+  const HWND focused = afterFocused ? workspace.LastFocusedTiledWindow() : nullptr;
+  HWND anchor = focused;
 
-static bool SeedInitialSnapshot(
-    Workspace& workspace, const std::vector<HWND>& initialSnapshot,
-    bool useAutomaticAdmissionPolicy) {
-  bool changed = false;
-  for (HWND hwnd : initialSnapshot) {
-    changed |= AdmitInitialObservedWindow(
-        workspace, hwnd, useAutomaticAdmissionPolicy);
+  auto admit = [&](HWND hwnd, HWND after, SuspensionReason reason) {
+    auto floating = MakeFloatingAdmissionRecord(hwnd, useAutomaticAdmissionPolicy);
+    if (floating ? workspace.AdmitFloating(std::move(*floating))
+                 : workspace.AdmitTiled(MakeTiledAdmissionRecord(hwnd), after, reason)) {
+      admitted.push_back(hwnd);
+    }
+  };
+
+  std::vector<std::pair<HWND, SuspensionReason>> suspended;
+  for (HWND hwnd : snapshot) {
+    if (!IsAdmissionCandidate(workspace, hwnd, useAutomaticAdmissionPolicy)) continue;
+    const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
+    if (reason == SuspensionReason::Hidden) continue;
+    if (focused && reason != SuspensionReason::None) {
+      suspended.emplace_back(hwnd, reason);
+      continue;
+    }
+    admit(hwnd, anchor, reason);
+    if (afterFocused && workspace.IsTiled(hwnd) && LayoutPolicyOf(workspace.Layout()).burstChainsArrivals) {
+      anchor = hwnd;
+    }
   }
-  return changed;
+  // These all go right after the focused tile, so the last goes in first to
+  // keep the snapshot's order.
+  for (auto it = suspended.rbegin(); it != suspended.rend(); ++it) admit(it->first, focused, it->second);
+  return admitted;
 }
 
 static bool RestoreSuspendedSnapshot(
@@ -12887,88 +15937,33 @@ static bool ReadoptFloatingSnapshot(
   bool changed = false;
   for (HWND hwnd : snapshot) {
     const WindowRecord* record = workspace.Find(hwnd);
-    if (record && record->state == ManageState::Floating) {
-      RECT frame{};
-      if (Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &frame)) {
-        workspace.RememberFloatingGeometry(hwnd, frame, dpi);
-      }
+    if (record && !record->pinned && record->state == ManageState::Floating) {
+      Placement::RememberShownFrame(workspace, hwnd, dpi);
       changed |= workspace.ActivateTiled(hwnd);
     }
   }
   return changed;
 }
 
-static bool AdmitUntrackedSnapshot(
-    Workspace& workspace, const std::vector<HWND>& snapshot, bool allowAdmission,
-    bool useAutomaticAdmissionPolicy = false,
-    std::vector<HWND>* admittedWindows = nullptr) {
-  if (!allowAdmission) return false;
-
-  const bool afterFocused = InsertsAfterFocusedWindow(useAutomaticAdmissionPolicy);
-  HWND anchor = afterFocused ? workspace.LastFocusedTiledWindow() : nullptr;
-
-  bool changed = false;
-  for (HWND hwnd : snapshot) {
-    if (!IsAdmissionCandidate(workspace, hwnd, useAutomaticAdmissionPolicy)) continue;
-
-    if (auto floating = MakeFloatingAdmissionRecord(hwnd, useAutomaticAdmissionPolicy)) {
-      if (workspace.AdmitFloating(std::move(*floating))) {
-        changed = true;
-        if (admittedWindows) admittedWindows->push_back(hwnd);
-      }
-      continue;
-    }
-
-    WindowRecord record = MakeTiledAdmissionRecord(hwnd);
-    const bool admitted = anchor ? workspace.AdmitTiledAfter(std::move(record), anchor)
-                                 : workspace.AdmitTiled(std::move(record));
-    if (!admitted) continue;
-    changed = true;
-    if (admittedWindows) admittedWindows->push_back(hwnd);
-
-    if (afterFocused && LayoutPolicyOf(workspace.Layout()).burstChainsArrivals) anchor = hwnd;
-  }
-  return changed;
+// True when Tile Workspace on a tiled workspace puts its windows back where they
+// were (Tile Workspace Toggles, Manual mode only).
+static bool TileWorkspaceToggles() {
+  return g_settings.tileWorkspaceToggles && RuntimeLifecycle::IsManualMode();
 }
 
-// Automatic discovery can observe a new window while Windows still reports it as
-// minimized, maximized, or fullscreen. Such HWNDs belong to the workspace
-// logically but must not enter the active tiling set until restored.
-static bool AdmitUntrackedSuspendedSnapshot(
-    Workspace& workspace, const std::vector<HWND>& snapshot, bool allowAdmission,
-    bool useAutomaticAdmissionPolicy = false) {
-  if (!allowAdmission) return false;
-
-  const HWND anchor = InsertsAfterFocusedWindow(useAutomaticAdmissionPolicy)
-      ? workspace.LastFocusedTiledWindow() : nullptr;
-
-  auto admitOne = [&](HWND hwnd) {
-    if (!IsAdmissionCandidate(workspace, hwnd, useAutomaticAdmissionPolicy)) return false;
-
-    const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
-    if (reason != SuspensionReason::Minimized && reason != SuspensionReason::Maximized) {
-      return false;
-    }
-
-    if (auto floating = MakeFloatingAdmissionRecord(hwnd, useAutomaticAdmissionPolicy)) {
-      return workspace.AdmitFloating(std::move(*floating));
-    }
-    WindowRecord record = MakeTiledAdmissionRecord(hwnd);
-    return anchor ? workspace.AdmitInitialAfter(std::move(record), reason, anchor)
-                  : workspace.AdmitInitial(std::move(record), reason);
-  };
-
-  bool changed = false;
-  if (anchor) {
-    // Each suspended member targets the same logical point after the anchor.
-    // Reverse traversal preserves the snapshot's original order.
-    for (auto it = snapshot.rbegin(); it != snapshot.rend(); ++it) {
-      changed |= admitOne(*it);
-    }
-  } else {
-    for (HWND hwnd : snapshot) changed |= admitOne(hwnd);
+// Tile Workspace in Manual mode, or windows first discovered as a pause ends
+// (paused Automatic workspaces admit new windows as Floating-layout members,
+// so this catches only those not yet seen): remembers the current frame,
+// captured at `dpi`, of each tiled
+// window not in `known`: where the user left it untiled. Pausing (by either
+// key) or floating it then puts it back there. Windows it already knew were
+// remembered when they last left a tile. Automatic admission otherwise tiles a
+// window as it opens, so where it was before is the app's choice, not the user's.
+static void RememberFramesBeforeTiling(
+    Workspace& workspace, const std::unordered_set<HWND>& known, UINT dpi) {
+  for (HWND hwnd : workspace.TiledWindows()) {
+    if (!known.count(hwnd)) Placement::RememberShownFrame(workspace, hwnd, dpi);
   }
-  return changed;
 }
 
 // Tile Workspace: learns the order and weights of Master + Stack and the grid
@@ -12985,55 +15980,51 @@ static bool AdoptSnapshotGeometryIfEligible(
     return false;
   }
 
-  const HWND preferredMaster = workspace.Empty() ? nullptr
-                                                 : workspace.TiledWindows().front();
-  std::vector<WorkspaceGeometryItem> geometry = Platform::Windows::CaptureWorkspaceGeometry(
-      workspace.TiledWindows(), monitor, workArea);
-  for (auto& item : geometry) {
-    const WindowRecord* previous = workspace.Find(item.record.hwnd);
-    if (previous && previous->pid == item.record.pid) {
-      item.record.lastFocusSequence = previous->lastFocusSequence;
+  const std::vector<HWND> tiled = workspace.TiledWindows();
+  std::vector<RECT> frames;
+  for (HWND hwnd : tiled) {
+    // What the window allows may have changed since it was admitted.
+    workspace.UpdateWindowTraits(Platform::Windows::MakeWindowRecord(hwnd));
+    workspace.ImportAppFrame(hwnd);
+
+    RECT frame{};
+    if (!Platform::Windows::GetWindowFrameRect(hwnd, &frame) ||
+        MonitorFromRect(&frame, MONITOR_DEFAULTTONULL) != monitor) {
+      frame = workArea;
     }
+    frames.push_back(frame);
   }
-  Workspace captured = Workspace::AdoptGeometry(
-      workspace.Layout(), workArea, gap, g_settings.masterPercent / 100.0,
-      geometry, preferredMaster);
-  const HWND retainedFocus = workspace.LastFocusedWindow();
-  captured.MergeRememberedFloatingGeometryFrom(workspace);
-  captured.MergeRememberedLayoutGeometryFrom(workspace);
-  captured.MergeNonTiledRecordsFrom(workspace);
-  captured.RememberFocusedWindow(retainedFocus);
-  workspace = std::move(captured);
+  workspace.LearnTiledFrames(workArea, gap, frames);
   return true;
 }
 
-// Reconciles a monitor snapshot into the current workspace while preserving known
-// order and inactive records. Explicit adoption can re-tile floated windows and
-// learn complete tiled geometry before persisting and arranging the result.
-static bool EnsureWorkspaceFromSnapshot(
-    HMONITOR monitor, bool adoptCurrentGeometry,
-    std::vector<DesktopMonitorKey>* ownershipChangedKeys = nullptr) {
+// Tile Workspace only: admits what `monitor` shows whatever the Float and Move
+// rules say, re-tiles its floating windows and learns their geometry, keeping
+// known order and inactive records, then saves and arranges. Everything else
+// finds windows through DiscoverWorkspaceWindows.
+static bool AdoptMonitorWindows(HMONITOR monitor) {
   DesktopMonitorKey key{};
   if (!Platform::Monitors::GetCurrentWorkspaceKey(monitor, &key)) return false;
   Platform::Monitors::WorkspaceMetrics metrics;
   if (!Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) return false;
 
-  const std::vector<HWND> snapshot = Platform::Windows::CollectTileWindows(monitor, key.desktopId);
+  using Platform::Windows::SnapshotWindows;
+  const std::vector<HWND> snapshot =
+      Platform::Windows::CollectWindowsOnMonitor(monitor, key.desktopId, SnapshotWindows::Active);
   Workspace workspace;
   const bool workspaceExisted = g_workspaces.Load(key, &workspace);
   const std::vector<HWND> initialSnapshot = workspaceExisted
       ? std::vector<HWND>{}
-      : Platform::Windows::CollectWorkspaceWindowsForInitialization(monitor, key.desktopId);
+      : Platform::Windows::CollectWindowsOnMonitor(monitor, key.desktopId, SnapshotWindows::Visible);
 
   if (!ValidateSnapshotDesktop(key.desktopId)) return false;
-  ReconcileTrackedSnapshotOwnership(
-      key, workspaceExisted ? snapshot : initialSnapshot, ownershipChangedKeys);
+  ReconcileTrackedSnapshotOwnership(key, workspaceExisted ? snapshot : initialSnapshot);
 
   if (!g_workspaces.Load(key, &workspace)) workspace = MakeDefaultWorkspace(key);
+  std::unordered_set<HWND> known;
+  for (const auto& [hwnd, record] : workspace.Records()) known.insert(hwnd);
   if (!workspaceExisted) {
-    SeedInitialSnapshot(
-        workspace, initialSnapshot,
-        RuntimeLifecycle::IsAutomaticMode() && !adoptCurrentGeometry);
+    AdmitSnapshot(workspace, initialSnapshot, false);
   }
 
   // Tile Workspace may readopt current geometry, but it never bypasses native
@@ -13041,61 +16032,68 @@ static bool EnsureWorkspaceFromSnapshot(
   // not in the tiling solver.
 
   RestoreSuspendedSnapshot(workspace, snapshot);
-  if (adoptCurrentGeometry) ReadoptFloatingSnapshot(workspace, snapshot, metrics.dpi);
-  AdmitUntrackedSnapshot(workspace, snapshot, true, false);
+  ReadoptFloatingSnapshot(workspace, snapshot, metrics.dpi);
+  AdmitSnapshot(workspace, snapshot, false);
+  if (RuntimeLifecycle::IsManualMode()) RememberFramesBeforeTiling(workspace, known, metrics.dpi);
 
-  if (adoptCurrentGeometry) {
-    Placement::RefreshWorkspaceNativeConstraints(workspace, true, L"Tile Workspace");
-    AdoptSnapshotGeometryIfEligible(
-        workspace, snapshot, metrics.workArea, metrics.gap, monitor);
-  }
+  Placement::RefreshWorkspaceNativeConstraints(workspace, true, L"Tile Workspace");
+  AdoptSnapshotGeometryIfEligible(workspace, snapshot, metrics.workArea, metrics.gap, monitor);
 
   g_workspaces.Save(key, workspace);
-  Placement::ArrangeWorkspace(key);
+  Placement::ArrangeWorkspace(key, nullptr, true);
   return true;
 }
 
-// Forgets a destroyed (or, in Manual mode, minimized) window in every workspace
-// that knows it, then arranges the workspaces it left.
+// Forgets a destroyed (or, in Manual mode, minimized) window, then arranges the
+// workspace it left.
 static void ForgetManagedWindow(HWND hwnd) {
-  std::vector<DesktopMonitorKey> changedKeys;
-  ForgetWindowFromOwners(hwnd, g_workspaces.OwnersOf(hwnd), &changedKeys);
-  for (const auto& key : changedKeys) Placement::ArrangeWorkspace(key);
+  ForgetWindow(hwnd);
+  Placement::ArrangeDueWorkspaces();
 }
 
-static void AddUniqueWorkspaceKey(
-    std::vector<DesktopMonitorKey>& keys, const DesktopMonitorKey& key) {
-  if (!key.monitor) return;
-  if (std::none_of(keys.begin(), keys.end(),
-                   [&](const DesktopMonitorKey& existing) {
-                     return existing == key;
-                   })) {
-    keys.push_back(key);
-  }
+// Whether a window moving into a Floating-layout workspace from one in
+// `sourceLayout` is placed there (`record` as it was at its source): one
+// tiled, or still at a tile's size. A floating window, or one at its own frame
+// in the Floating layout, stays where it is.
+static bool ArrivalNeedsFloatingFrame(TileLayout sourceLayout, const WindowRecord& record) {
+  return (sourceLayout != TileLayout::Floating || record.sizeOrigin == Model::SizeOrigin::Tile) &&
+         record.state != ManageState::Floating;
 }
 
-// Transfers one managed record between repositories while allowing Workspace to
-// rebase its layout-specific logical slot/weight at the destination.
-static bool MigrateManagedWindow(
-    HWND hwnd, const DesktopMonitorKey& sourceKey, const DesktopMonitorKey& targetKey) {
-  if (!hwnd || sourceKey == targetKey) return false;
-  Placement::CancelConformanceLease(hwnd);
-  Placement::DiscardPendingAdmissionRecovery(hwnd);
+// Whether `record`, a window of `workspace` an Always Float rule now floats, is
+// centred (RuleFloatedCenter): one floated out of a tiled layout, or out of a
+// tile's size. In the Floating layout one at its own frame stays there.
+static bool AlwaysFloatNeedsFloatingFrame(const Workspace& workspace, const WindowRecord& record) {
+  return record.state != ManageState::Floating &&
+         (workspace.Layout() != TileLayout::Floating || record.sizeOrigin == Model::SizeOrigin::Tile);
+}
 
-  Workspace source;
-  if (!g_workspaces.Load(sourceKey, &source)) return false;
-  const TileLayout sourceLayout = source.Layout();
-  const bool wasFocused = source.LastFocusedWindow() == hwnd;
-
-  WindowRecord record;
-  if (!source.ExtractForMigration(hwnd, &record)) return false;
-  const ManageState sourceState = record.state;
-  g_workspaces.Save(sourceKey, source);
+// Moves `hwnd` from the workspace that owns it to the one it was observed on,
+// whose layout decides its slot and weight there, and marks both to be arranged
+// (Placement::MarkArrangeDue). False, moving nothing, when it is unmanaged or
+// already there, for the pin marker desktop, and for a pin, which stays with its
+// workspace (Workspace::AdmitMigrated).
+static bool MigrateManagedWindow(HWND hwnd, const DesktopMonitorKey& targetKey) {
+  if (Platform::VirtualDesktop::IsPinnedDesktopId(targetKey.desktopId)) return false;
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  if (!owner || *owner == targetKey || g_workspaces.RecordOf(hwnd)->pinned) return false;
+  const DesktopMonitorKey& sourceKey = *owner;
 
   Workspace target;
   if (!g_workspaces.Load(targetKey, &target)) {
     target = MakeDefaultWorkspace(targetKey);
   }
+
+  Workspace source;
+  g_workspaces.Load(sourceKey, &source);
+  const TileLayout sourceLayout = source.Layout();
+  const bool wasFocused = source.LastFocusedWindow() == hwnd;
+
+  const WindowRecord* owned = source.Find(hwnd);
+  if (!owned) return false;
+  WindowRecord record = *owned;
+  source.Forget(hwnd);
+  const bool needsFloatingFrame = ArrivalNeedsFloatingFrame(sourceLayout, record);
 
   HWND insertionAnchor = nullptr;
   if (InsertsAfterFocusedWindow(RuntimeLifecycle::IsAutomaticMode())) {
@@ -13106,26 +16104,28 @@ static bool MigrateManagedWindow(
   target.AdmitMigrated(std::move(record), insertionAnchor);
   if (wasFocused) target.RememberFocusedWindow(hwnd);
 
-  if (sourceLayout != TileLayout::Floating &&
-      sourceState != ManageState::Floating &&
-      target.Layout() == TileLayout::Floating) {
+  if (needsFloatingFrame && target.Layout() == TileLayout::Floating) {
     const MoveSizeGesture gesture = Gestures::PeekMoveSizeGesture(hwnd);
-    const Placement::FloatingPlacementHint hint = Placement::MakeFloatingPlacementHintFromGesture(gesture);
+    Placement::FloatingPlacementHint hint = Placement::MakeFloatingPlacementHintFromGesture(gesture);
     // Automatic migration owns passive geometry. Manual cross-desktop moves
     // never reach this path; same-desktop Manual monitor drags may repair only
     // when the completed user gesture supplies an explicit anchor.
     if (RuntimeLifecycle::IsAutomaticMode() ||
         hint.intent == Placement::FloatingPlacementIntent::PreserveAnchor) {
-      const bool repaired = Placement::RepairFloatingGeometry(targetKey, target, hwnd, hint);
-      if (repaired && hint.intent == Placement::FloatingPlacementIntent::PreserveAnchor) {
-        // The completed gesture has already served as migration context. Clear it
-        // so a deferred desktop migration cannot leave an old drag sample behind.
-        Gestures::ClearMoveSizeSamples(hwnd);
-      }
+      // Arrangement places it. A desktop move can be reconciled before the
+      // switch that follows it, while the window is still cloaked and its
+      // desktop inactive, so placing it here could be refused for good.
+      target.AwaitFloatingPlacement(hwnd, hint);
+      // The hint holds the drop point now. Clear the gesture so a deferred
+      // desktop migration cannot leave an old drag sample behind.
+      if (hint.intent == Placement::FloatingPlacementIntent::PreserveAnchor) Gestures::ClearMoveSizeSamples(hwnd);
     }
   }
 
+  g_workspaces.Save(sourceKey, source);
   g_workspaces.Save(targetKey, target);
+  Placement::MarkArrangeDue(sourceKey);
+  Placement::MarkArrangeDue(targetKey);
   ++Diagnostics::g_runtime.counters.workspaceMigrations;
   Diagnostics::RecordEvent(
       L"workspace migration hwnd=%p sourceDesktop=%08X targetDesktop=%08X sourceMonitorId=%ls targetMonitorId=%ls",
@@ -13134,132 +16134,55 @@ static bool MigrateManagedWindow(
   return true;
 }
 
-// Reconcile one tracked HWND to a single logical workspace. This mirrors the
-// mature WM model: physical ownership is queried/observed globally, while the
-// layout tree keeps one logical owner. If an older path already duplicated the
-// HWND, prefer the record that is already in the observed workspace and remove
-// every stale copy.
-static bool EnsureUniqueWindowOwnership(
-    HWND hwnd, const DesktopMonitorKey& targetKey,
-    std::vector<DesktopMonitorKey>* changedKeys) {
-  const std::vector<DesktopMonitorKey> owners = g_workspaces.OwnersOf(hwnd);
-  if (owners.empty()) return false;
-
-  const bool targetAlreadyOwns = std::any_of(
-      owners.begin(), owners.end(), [&](const DesktopMonitorKey& key) {
-        return key == targetKey;
-      });
-
-  bool changed = false;
-  if (!targetAlreadyOwns) {
-    const DesktopMonitorKey sourceKey = owners.front();
-    if (!MigrateManagedWindow(hwnd, sourceKey, targetKey)) {
-      Wh_Log(L"Failed to reconcile HWND %p to observed workspace", hwnd);
-      return false;
-    }
-
-    changed = true;
-    if (changedKeys) {
-      AddUniqueWorkspaceKey(*changedKeys, sourceKey);
-      AddUniqueWorkspaceKey(*changedKeys, targetKey);
-    }
-  }
-
-  // MigrateManagedWindow removes its selected source and any pre-existing
-  // destination record, but an old bug may have left more than two copies.
-  // Remove every remaining non-target owner explicitly.
-  g_workspaces.UpdateEach(
-      owners,
-      [&](const DesktopMonitorKey& ownerKey, Workspace& ownerState) {
-        return ownerKey != targetKey && ownerState.Forget(hwnd);
-      },
-      [&](const DesktopMonitorKey& ownerKey) {
-        changed = true;
-        if (changedKeys) AddUniqueWorkspaceKey(*changedKeys, ownerKey);
-      });
-
-  if (owners.size() > 1) {
-    Wh_Log(L"Repaired duplicate HWND ownership for %p (%zu logical owners)",
-           hwnd, owners.size());
-  }
-
-  return changed;
+// Removes `hwnd` from the workspace that owns it, which it marks to be arranged.
+static void ForgetWindow(HWND hwnd) {
+  const auto owner = g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) { return workspace.Forget(hwnd); });
+  if (owner) Placement::MarkArrangeDue(*owner);
+  Gestures::ClearMoveSizeSamples(hwnd);
+  // At once, not at the next discovery sweep: the same pass may admit it again.
+  g_wm.StoppedManaging(hwnd);
 }
 
-// Refreshes only the requested ownership aspects from physical window state.
-static bool GetObservedWorkspaceKey(
-    HWND hwnd, const DesktopMonitorKey& fallback, ReconcileScope scope,
-    DesktopMonitorKey* outKey) {
-  if (!outKey) return false;
+// Brings the workspace that owns `hwnd` in line with the desktop and monitor
+// the window is on, as far as `scope` asks: marks or unmarks a pin, moves the
+// window, or in Manual mode forgets it when it changed desktop.
+static void ReconcileWindowOwnership(HWND hwnd, ReconcileScope scope) {
+  if (!HasReconcileScope(scope, ReconcileScope::Desktop | ReconcileScope::Monitor)) return;
 
-  DesktopMonitorKey observed = fallback;
-  bool observedAnything = false;
-
-  if (HasReconcileScope(scope, ReconcileScope::Desktop)) {
-    // A window shown moments ago can report GUID_NULL until the shell assigns
-    // its desktop (about 10 ms, traced). That is no desktop to move it to.
-    GUID desktopId{};
-    if (Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &desktopId) &&
-        !IsEqualGUID(desktopId, GUID_NULL)) {
-      observed.desktopId = desktopId;
-      observedAnything = true;
+  GUID desktopId{};
+  // A newly shown window can report GUID_NULL until the shell assigns it a desktop.
+  const bool desktopObserved = HasReconcileScope(scope, ReconcileScope::Desktop) &&
+                               Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &desktopId) &&
+                               !IsEqualGUID(desktopId, GUID_NULL);
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  if (!owner) return;
+  DesktopMonitorKey observedKey = *owner;
+  if (desktopObserved) {
+    const bool pinned = Platform::VirtualDesktop::IsPinnedDesktopId(desktopId);
+    if (g_workspaces.RecordOf(hwnd)->pinned != pinned) {
+      if (pinned) Gestures::ClearMoveSizeSamples(hwnd);
+      g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) { return workspace.SetPinned(hwnd, pinned); });
+      Placement::MarkArrangeDue(*owner);
     }
+    if (pinned) return;
+    observedKey.desktopId = desktopId;
   }
 
   if (HasReconcileScope(scope, ReconcileScope::Monitor)) {
     HMONITOR monitor = Platform::Windows::GetWindowPhysicalMonitor(hwnd);
     Model::MonitorId monitorId;
-    if (monitor && Model::MonitorId::FromHMonitor(monitor, &monitorId)) {
-      observed.monitor = std::move(monitorId);
-      observedAnything = true;
-    }
+    if (monitor && Model::MonitorId::FromHMonitor(monitor, &monitorId)) observedKey.monitor = std::move(monitorId);
   }
 
-  if (!observedAnything || !observed.monitor) return false;
-  *outKey = observed;
-  return true;
-}
-
-static void ForgetWindowFromOwners(
-    HWND hwnd, const std::vector<DesktopMonitorKey>& ownerKeys,
-    std::vector<DesktopMonitorKey>* changedKeys) {
-  Placement::CancelConformanceLease(hwnd);
-  Placement::DiscardPendingAdmissionRecovery(hwnd);
-  g_workspaces.UpdateEach(
-      ownerKeys,
-      [&](const DesktopMonitorKey&, Workspace& workspace) { return workspace.Forget(hwnd); },
-      [&](const DesktopMonitorKey& ownerKey) {
-        if (changedKeys) AddUniqueWorkspaceKey(*changedKeys, ownerKey);
-      });
-  Gestures::ClearMoveSizeSamples(hwnd);
-}
-
-static std::vector<DesktopMonitorKey> ReconcileWindowOwnership(
-    HWND hwnd, ReconcileScope scope,
-    std::vector<DesktopMonitorKey> ownerKeys,
-    std::vector<DesktopMonitorKey>* changedKeys) {
-  const ReconcileScope ownershipScope = scope & (ReconcileScope::Desktop | ReconcileScope::Monitor);
-  if (ownershipScope == ReconcileScope::None || ownerKeys.empty()) return ownerKeys;
-
-  DesktopMonitorKey observedKey{};
-  if (GetObservedWorkspaceKey(hwnd, ownerKeys.front(), ownershipScope, &observedKey)) {
-    const bool desktopChanged =
-        HasReconcileScope(ownershipScope, ReconcileScope::Desktop) &&
-        !IsEqualGUID(ownerKeys.front().desktopId, observedKey.desktopId);
-
-    // Manual groups are deliberately inert. Moving a member to another virtual
-    // desktop breaks its membership instead of transplanting it into that
-    // desktop's workspace. Monitor-only moves retain the existing migration
-    // behavior; Automatic mode continues to migrate across both dimensions.
-    if (RuntimeLifecycle::IsManualMode() && desktopChanged) {
-      ForgetWindowFromOwners(hwnd, ownerKeys, changedKeys);
-      return {};
-    }
-
-    EnsureUniqueWindowOwnership(hwnd, observedKey, changedKeys);
-    ownerKeys = g_workspaces.OwnersOf(hwnd);
+  // Manual groups are deliberately inert. Moving a member to another virtual
+  // desktop breaks its membership instead of transplanting it into that
+  // desktop's workspace. Monitor-only moves retain the existing migration
+  // behavior; Automatic mode continues to migrate across both dimensions.
+  if (RuntimeLifecycle::IsManualMode() && !IsEqualGUID(owner->desktopId, observedKey.desktopId)) {
+    ForgetWindow(hwnd);
+    return;
   }
-  return ownerKeys;
+  MigrateManagedWindow(hwnd, observedKey);
 }
 
 // True when a suspended window that is visible again is on another desktop than
@@ -13298,9 +16221,7 @@ static SuspensionReason EffectiveSuspensionReason(
 // schedule (each ReconcileDelayMs apart). The shell assigns one in about 10 ms.
 inline constexpr unsigned kMaxDesktopOwnershipWaits = 5;
 
-static void ReconcileWindowParticipation(
-    HWND hwnd, const std::vector<DesktopMonitorKey>& ownerKeys,
-    std::vector<DesktopMonitorKey>* changedKeys) {
+static void ReconcileWindowParticipation(HWND hwnd) {
   const SuspensionReason physicalReason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
 
   // In Manual mode, minimizing is an explicit departure from the managed group.
@@ -13308,86 +16229,90 @@ static void ReconcileWindowParticipation(
   // because Manual discovery remains closed. Maximization is intentionally
   // different: suspend it so restore returns to the exact saved slot/weight.
   if (RuntimeLifecycle::IsManualMode() && physicalReason == SuspensionReason::Minimized) {
-    ForgetWindowFromOwners(hwnd, ownerKeys, changedKeys);
+    ForgetWindow(hwnd);
     return;
   }
 
-  for (const auto& ownerKey : ownerKeys) {
-    Workspace workspace;
-    if (!g_workspaces.Load(ownerKey, &workspace)) continue;
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  if (!owner) return;
+  const DesktopMonitorKey& ownerKey = *owner;
+  Workspace workspace;
+  g_workspaces.Load(ownerKey, &workspace);
+  const WindowRecord* record = workspace.Find(hwnd);
 
-    const WindowRecord* record = workspace.Find(hwnd);
-    if (!record) continue;
+  SuspensionReason reason =
+      EffectiveSuspensionReason(ownerKey, workspace, hwnd, record->state, physicalReason);
+  if (reason == SuspensionReason::None && record->pinned) reason = SuspensionReason::Pinned;
 
-    const SuspensionReason reason =
-        EffectiveSuspensionReason(ownerKey, workspace, hwnd, record->state, physicalReason);
+  bool changed = false;
+  const bool settlingBeforeSuspension =
+      record->state == ManageState::Tiled &&
+      record->settling;
+  // A pin still at its tile's size gets the frame Float would give it (ADR 0006).
+  const bool pinLeavesTile = reason == SuspensionReason::Pinned && record->sizeOrigin == Model::SizeOrigin::Tile &&
+      (record->state == ManageState::Tiled ||
+       (record->state == ManageState::Suspended && record->suspensionReason != SuspensionReason::Pinned));
 
-    bool changed = false;
-    bool restoredIntoFloatingLayout = false;
-    const bool pendingInsertionBeforeSuspension =
-        record->state == ManageState::Tiled &&
-        record->pendingInsertionPlacement;
-
-    if (record->state == ManageState::Tiled &&
-        reason != SuspensionReason::None) {
-      Placement::CancelConformanceLease(hwnd);
-      Gestures::ClearMoveSizeSamples(hwnd);
-      const bool suspended = workspace.Suspend(hwnd, reason);
-      changed |= suspended;
-      if (suspended && pendingInsertionBeforeSuspension) {
-        changed |= Placement::RestorePendingAdmissionRecoveryAfterSuspension(
-            ownerKey, hwnd, &workspace);
+  if (record->state == ManageState::Tiled &&
+      reason != SuspensionReason::None) {
+    Gestures::ClearMoveSizeSamples(hwnd);
+    const bool suspended = workspace.Suspend(hwnd, reason);
+    changed |= suspended;
+    if (suspended && settlingBeforeSuspension) {
+      changed |= Placement::RestorePendingSettlingRecoveryAfterSuspension(
+          ownerKey, hwnd, &workspace);
+    }
+  } else if (record->state == ManageState::Suspended) {
+    if (reason == SuspensionReason::None) {
+      if (AwaitsDesktopOwnership(hwnd, ownerKey)) {
+        // The next settled pass moves it to its desktop's workspace first,
+        // then restores it there (ReconcileSettledKnownWindows). Schedule
+        // that pass rather than wait for an unrelated event, a few times:
+        // a window that never reports a desktop must not poll forever.
+        unsigned& waits = g_wm.windows[hwnd].desktopOwnershipWaits;
+        if (waits < kMaxDesktopOwnershipWaits) {
+          ++waits;
+          ScheduleLifecycleReconcile(hwnd);
+        } else {
+          RequeueDirtyWindows({hwnd});
+        }
+        return;
       }
-    } else if (record->state == ManageState::Suspended) {
-      if (reason == SuspensionReason::None) {
-        if (AwaitsDesktopOwnership(hwnd, ownerKey)) {
-          // The next settled pass moves it to its desktop's workspace first,
-          // then restores it there (ReconcileSettledKnownWindows). Schedule
-          // that pass rather than wait for an unrelated event, a few times:
-          // a window that never reports a desktop must not poll forever.
-          unsigned& waits = g_wm.lifecycle.desktopOwnershipWaits[hwnd];
-          if (waits < kMaxDesktopOwnershipWaits) {
-            ++waits;
-            ScheduleLifecycleReconcile(hwnd);
-          } else {
-            RequeueDirtyWindows({hwnd});
-          }
-          continue;
-        }
-        g_wm.lifecycle.desktopOwnershipWaits.erase(hwnd);
-        const bool restored = workspace.Restore(hwnd);
-        changed |= restored;
-        restoredIntoFloatingLayout =
-            restored && workspace.Layout() == TileLayout::Floating;
-      } else {
-        if (workspace.Suspend(hwnd, reason)) {
-          changed = true;
-        }
+      g_wm.windows[hwnd].desktopOwnershipWaits = 0;
+      // Keep where the pin was left, if its size actually changed from the tile's.
+      RECT pinFrame{};
+      if (record->suspensionReason == SuspensionReason::Pinned && record->sizeOrigin != Model::SizeOrigin::Tile &&
+          Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &pinFrame)) {
+        changed |= workspace.RememberFloatingGeometry(
+            hwnd, pinFrame,
+            Platform::Monitors::GetMonitorEffectiveDpi(Platform::Windows::GetWindowPhysicalMonitor(hwnd)));
+      }
+      // In the Floating layout it now waits for its floating frame, which
+      // arranging its workspace applies.
+      changed |= workspace.Restore(hwnd);
+    } else {
+      if (workspace.Suspend(hwnd, reason)) {
+        changed = true;
       }
     }
+  }
+  const WindowRecord* suspended = workspace.Find(hwnd);
+  if (pinLeavesTile && suspended && suspended->state == ManageState::Suspended &&
+      suspended->suspensionReason == SuspensionReason::Pinned) {
+    changed |= workspace.AwaitFloatingPlacement(hwnd, {Placement::FloatingPlacementIntent::CenterWithFloatingSize});
+  }
 
-    if (changed) {
-      // A member that was suspended while its workspace entered Floating missed
-      // the layout-transition restore. Apply the same passive remembered-geometry
-      // policy when it becomes active again.
-      if (restoredIntoFloatingLayout) {
-        Placement::RepairFloatingGeometry(
-            ownerKey, workspace, hwnd, Placement::FloatingPlacementHint{});
-      }
-      g_workspaces.Save(ownerKey, workspace);
-      if (changedKeys) AddUniqueWorkspaceKey(*changedKeys, ownerKey);
-    }
+  if (changed) {
+    g_workspaces.Save(ownerKey, workspace);
+    Placement::MarkArrangeDue(ownerKey);
   }
 }
 
-static void ReconcileKnownWindow(
-    HWND hwnd, ReconcileScope scope,
-    std::vector<DesktopMonitorKey>* changedKeys) {
-  std::vector<DesktopMonitorKey> ownerKeys = g_workspaces.OwnersOf(hwnd);
-  if (ownerKeys.empty()) return;
+static void ReconcileKnownWindow(HWND hwnd, ReconcileScope scope) {
+  if (!g_workspaces.IsTracked(hwnd)) return;
 
   if (!IsWindow(hwnd) || Platform::Windows::IsWindowExcludedByRules(hwnd)) {
-    ForgetWindowFromOwners(hwnd, ownerKeys, changedKeys);
+    ForgetWindow(hwnd);
     return;
   }
 
@@ -13396,77 +16321,57 @@ static void ReconcileKnownWindow(
   // Never let the old logical record silently attach itself to that new window.
   DWORD livePid = 0;
   GetWindowThreadProcessId(hwnd, &livePid);
-  bool pidMismatch = false;
-  for (const auto& ownerKey : ownerKeys) {
-    Workspace workspace;
-    if (!g_workspaces.Load(ownerKey, &workspace)) continue;
-    const WindowRecord* record = workspace.Find(hwnd);
-    if (record && record->pid != 0 && livePid != 0 && record->pid != livePid) {
-      pidMismatch = true;
-      break;
-    }
-  }
-  if (pidMismatch) {
+  const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+  if (record && record->pid != 0 && livePid != 0 && record->pid != livePid) {
     Diagnostics::RecordEvent(
         L"discarded stale HWND ownership after PID reuse hwnd=%p livePid=%lu",
         hwnd, livePid);
-    ForgetWindowFromOwners(hwnd, ownerKeys, changedKeys);
+    ForgetWindow(hwnd);
     return;
   }
 
-  ownerKeys = ReconcileWindowOwnership(hwnd, scope, std::move(ownerKeys), changedKeys);
-  if (ownerKeys.empty()) return;
+  ReconcileWindowOwnership(hwnd, scope);
 
-  // Rules normally classify a window at admission. Also enforce Always floating
-  // for an already-managed window after a settings reload; once applied, retain
-  // it for that HWND's lifetime even if a title-based match later changes.
-  if (Platform::Windows::ShouldWindowAlwaysFloat(hwnd)) {
-    bool policyChanged = false;
-    g_workspaces.UpdateEach(
-        ownerKeys,
-        [&](const DesktopMonitorKey&, Workspace& workspace) { return workspace.EnforceAlwaysFloating(hwnd); },
-        [&](const DesktopMonitorKey& ownerKey) {
-          policyChanged = true;
-          if (changedKeys) AddUniqueWorkspaceKey(*changedKeys, ownerKey);
-        });
-    if (policyChanged) Placement::CancelConformanceLease(hwnd);
+  // Always Float follows the match. Clear the flag when the match ends so
+  // the window can be tiled later. The workspace is updated only if its record
+  // would change: this runs for every known window on a desktop switch, and
+  // updating means copying the workspace.
+  const bool alwaysFloat = Platform::Windows::ShouldWindowAlwaysFloat(hwnd);
+  record = g_workspaces.RecordOf(hwnd);
+  if (!record) return;
+  if (alwaysFloat && !record->pinned && (!record->alwaysFloating || record->state != ManageState::Floating)) {
+    const auto owner = g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) {
+      const bool needsFloatingFrame = AlwaysFloatNeedsFloatingFrame(workspace, *workspace.Find(hwnd));
+      if (!workspace.EnforceAlwaysFloating(hwnd)) return false;
+      if (needsFloatingFrame) {
+        workspace.AwaitFloatingPlacement(hwnd, {Placement::FloatingPlacementIntent::RuleFloatedCenter});
+      }
+      return true;
+    });
+    if (owner) Placement::MarkArrangeDue(*owner);
+  } else if (!alwaysFloat && record->alwaysFloating) {
+    g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) { return workspace.ClearAlwaysFloating(hwnd); });
   }
 
-  if (HasReconcileScope(scope, ReconcileScope::Participation)) {
-    ReconcileWindowParticipation(hwnd, ownerKeys, changedKeys);
-  }
+  if (HasReconcileScope(scope, ReconcileScope::Participation)) ReconcileWindowParticipation(hwnd);
 }
 
 // Orchestration only: choose the known HWND set, then run the explicitly scoped
-// ownership/participation phases for each one.
-static void ReconcileKnownWindows(
-    ReconcileScope scope, std::vector<DesktopMonitorKey>* changedKeys,
-    HWND onlyHwnd) {
+// ownership/participation phases for each one. Marks the workspaces it changes to
+// be arranged; places nothing.
+static void ReconcileKnownWindows(ReconcileScope scope, HWND onlyHwnd) {
   ++Diagnostics::g_runtime.counters.reconcileCalls;
   const std::vector<HWND> known = onlyHwnd
                                       ? std::vector<HWND>{onlyHwnd}
                                       : g_workspaces.KnownWindows();
   Diagnostics::g_runtime.counters.reconcileWindowsExamined += known.size();
-  for (HWND hwnd : known) ReconcileKnownWindow(hwnd, scope, changedKeys);
+  for (HWND hwnd : known) ReconcileKnownWindow(hwnd, scope);
 }
 
 static void AddUniqueMonitor(std::vector<HMONITOR>& monitors, HMONITOR monitor) {
   if (Platform::Monitors::IsLiveMonitorHandle(monitor) &&
       std::find(monitors.begin(), monitors.end(), monitor) == monitors.end()) {
     monitors.push_back(monitor);
-  }
-}
-
-static void AddPendingWorkspaceArrange(const GUID& desktopId, HMONITOR monitor) {
-  if (!Platform::Monitors::IsLiveMonitorHandle(monitor)) return;
-  // Only if not scheduled already
-  auto it = std::find_if(
-      g_wm.lifecycle.pendingArranges.begin(), g_wm.lifecycle.pendingArranges.end(),
-      [&](const PendingWorkspaceArrange& pending) {
-        return pending.monitor == monitor && IsEqualGUID(pending.desktopId, desktopId);
-      });
-  if (it == g_wm.lifecycle.pendingArranges.end()) {
-    g_wm.lifecycle.pendingArranges.push_back({desktopId, monitor});
   }
 }
 
@@ -13480,8 +16385,8 @@ static std::vector<std::vector<HWND>> CollectDirtySuspendedWindowsForMonitors(
   }
 
   for (HWND hwnd : dirtyWindows) {
-    if (!hwnd || !IsWindow(hwnd) || Platform::Windows::IsWindowTrackedInAnyState(hwnd)) continue;
-    if (!IsWindowVisible(hwnd) || !Platform::Windows::WindowCanBeManaged(hwnd) || !IsWindowEnabled(hwnd)) {
+    if (!hwnd || !IsWindow(hwnd) || Platform::Windows::IsWindowTrackedInAnyState(hwnd) ||
+        !Platform::Windows::IsSnapshotWindow(hwnd, Platform::Windows::SnapshotWindows::Visible)) {
       continue;
     }
 
@@ -13512,30 +16417,32 @@ enum class WorkspaceDiscoveryStatus { Unavailable, DesktopChanged, Unchanged, Sa
 struct WorkspaceDiscovery {
   DesktopMonitorKey key{}; // Resolved unless status is Unavailable.
   WorkspaceDiscoveryStatus status = WorkspaceDiscoveryStatus::Unavailable;
-  // Ownership repair may save other workspaces even when this one is Unchanged.
-  std::vector<DesktopMonitorKey> ownershipChanges;
 };
 
 // WM thread only. Merges a desktop-bound snapshot; absence never removes a record.
 // Tracked ownership is verified separately from Automatic-only new admission.
 // DesktopChanged schedules a retry without importing this snapshot. Other outcomes
-// may query/place native floating windows and save ownership repairs; Saved means
-// the requested workspace itself was saved. Input snapshots are never retained.
+// may query native windows and save ownership repairs, which mark the workspaces
+// they change to be arranged; nothing is placed here (arrangement places new
+// floating windows). Saved means the requested workspace itself was saved. Input
+// snapshots are never retained. `suspendedSnapshot` lists minimized and maximized
+// windows to admit too: otherwise only a new workspace takes those in. With
+// `rememberArrivalFrames` (as a pause ends), each window it newly tiles keeps its
+// current frame, where it was before it was tiled, for the next pause to return
+// it to (RememberFramesBeforeTiling).
 static WorkspaceDiscovery DiscoverWorkspaceWindows(
     HMONITOR monitor, const GUID& desktopId, const std::vector<HWND>& snapshot,
-    const std::vector<HWND>* suspendedSnapshot = nullptr) {
+    const std::vector<HWND>& suspendedSnapshot = {}, bool rememberArrivalFrames = false) {
   WorkspaceDiscovery result;
   if (!Platform::Monitors::IsLiveMonitorHandle(monitor)) return result;
 
   DesktopMonitorKey& key = result.key;
   if (!DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) return result;
 
-  Workspace workspace;
-  const bool workspaceExisted = g_workspaces.Load(key, &workspace);
   const bool admitUntracked = RuntimeLifecycle::IsAutomaticMode();
-  const bool initializing = !workspaceExisted && admitUntracked;
+  const bool initializing = admitUntracked && !g_workspaces.Contains(key);
   const std::vector<HWND> initialSnapshot = initializing
-      ? Platform::Windows::CollectWorkspaceWindowsForInitialization(monitor, desktopId)
+      ? Platform::Windows::CollectWindowsOnMonitor(monitor, desktopId, Platform::Windows::SnapshotWindows::Visible)
       : std::vector<HWND>{};
 
   if (!ValidateSnapshotDesktop(desktopId)) {
@@ -13543,77 +16450,53 @@ static WorkspaceDiscovery DiscoverWorkspaceWindows(
     return result;
   }
   result.status = WorkspaceDiscoveryStatus::Unchanged;
-  bool changed = ReconcileTrackedSnapshotOwnership(
-      key, initializing ? initialSnapshot : snapshot, &result.ownershipChanges);
+  bool changed = ReconcileTrackedSnapshotOwnership(key, initializing ? initialSnapshot : snapshot);
 
+  Workspace workspace;
   bool hasState = g_workspaces.Load(key, &workspace);
   if (!hasState) workspace = MakeDefaultWorkspace(key);
+  std::unordered_set<HWND> known;
+  if (rememberArrivalFrames) {
+    for (const auto& [hwnd, record] : workspace.Records()) known.insert(hwnd);
+  }
 
-  if (initializing &&
-      SeedInitialSnapshot(workspace, initialSnapshot, true)) {
+  if (initializing && !AdmitSnapshot(workspace, initialSnapshot, true).empty()) {
     hasState = true;
     changed = true;
   }
   changed |= RestoreSuspendedSnapshot(workspace, snapshot);
 
   std::vector<HWND> newlyAdmittedWindows;
-  if (AdmitUntrackedSnapshot(
-          workspace, snapshot, admitUntracked, true,
-          &newlyAdmittedWindows)) {
+  if (admitUntracked) {
+    std::vector<HWND> arrivals = snapshot;
+    arrivals.insert(arrivals.end(), suspendedSnapshot.begin(), suspendedSnapshot.end());
+    newlyAdmittedWindows = AdmitSnapshot(workspace, arrivals, true);
+  }
+  if (!newlyAdmittedWindows.empty()) {
     hasState = true;
     changed = true;
   }
-  if (suspendedSnapshot &&
-      AdmitUntrackedSuspendedSnapshot(
-          workspace, *suspendedSnapshot, admitUntracked, true)) {
-    hasState = true;
-    changed = true;
-  }
-
-  // A default-floating HWND can be admitted during initial seeding or while it
-  // is suspended. Once it appears in the active snapshot, route the retained
-  // centering request through the same placement pass.
-  for (HWND hwnd : snapshot) {
-    const WindowRecord* record = workspace.Find(hwnd);
-    if (record && record->state == ManageState::Floating &&
-        record->pendingDefaultFloatingCenter &&
-        !Model::ContainsWindow(newlyAdmittedWindows, hwnd)) {
-      newlyAdmittedWindows.push_back(hwnd);
-    }
+  if (rememberArrivalFrames && !newlyAdmittedWindows.empty()) {
+    RememberFramesBeforeTiling(workspace, known, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
   }
 
   // Automatic discovery owns the first floating geometry of a genuinely new
-  // restored window. A rule-floated admission keeps its application-selected
-  // size unless a size rule overrides it, including when the whole workspace is
-  // already Floating. Other Floating-workspace admissions use the configured
-  // sizing policy.
-  if (admitUntracked) {
+  // window; arrangement applies it. A rule-floated admission already waits to be
+  // centered (MakeFloatingAdmissionRecord), including when the whole workspace is
+  // Floating. Other Floating-layout admissions get the configured sizing policy.
+  if (workspace.Layout() == TileLayout::Floating) {
     for (HWND hwnd : newlyAdmittedWindows) {
       const WindowRecord* record = workspace.Find(hwnd);
-      const bool pendingDefaultCenter =
-          record && record->state == ManageState::Floating &&
-          record->pendingDefaultFloatingCenter;
-      if (!record ||
-          (workspace.Layout() != TileLayout::Floating &&
-           !pendingDefaultCenter)) {
-        continue;
-      }
-
-      Placement::FloatingPlacementHint newWindowHint;
-      newWindowHint.intent =
-          pendingDefaultCenter
-              ? Placement::FloatingPlacementIntent::RuleFloatedCenter
-              : Placement::FloatingPlacementIntent::NewWindowCenter;
-      if (Placement::RepairFloatingGeometry(key, workspace, hwnd, newWindowHint)) {
-        workspace.ClearDefaultFloatingCenter(hwnd);
-        changed = true;
+      if (record && record->state == ManageState::Tiled && !record->pendingFloatingPlacement) {
+        workspace.AwaitFloatingPlacement(
+            hwnd, Placement::FloatingPlacementHint{Placement::FloatingPlacementIntent::NewWindowCenter});
       }
     }
   }
 
   // Selection used the retained pre-admission focus. Once membership is stable,
   // let a newly admitted foreground HWND become the next retained focus anchor.
-  HWND foreground = GetForegroundWindow();
+  HWND foreground = Platform::Windows::ReadForegroundWindow();
   if (foreground && workspace.HasRecord(foreground)) {
     workspace.RememberFocusedWindow(foreground);
   }
@@ -13627,88 +16510,34 @@ static WorkspaceDiscovery DiscoverWorkspaceWindows(
 // Runs the normal discovery path for one monitor. The pipeline is always active;
 // DiscoverWorkspaceWindows() alone decides whether unknown HWNDs may be admitted;
 // Manual-mode retention decisions are handled by the reconciliation policy.
-static bool DiscoverCurrentWorkspaceOnMonitor(HMONITOR monitor) {
-  if (!monitor) return false;
+// `rememberArrivalFrames`: see DiscoverWorkspaceWindows.
+static void DiscoverCurrentWorkspaceOnMonitor(HMONITOR monitor, bool rememberArrivalFrames = false) {
+  if (!monitor) return;
 
   GUID currentDesktop{};
   if (!Platform::VirtualDesktop::InitializeVirtualDesktopAPI() || !Platform::VirtualDesktop::GetCurrentDesktopId(&currentDesktop)) {
-    return false;
+    return;
   }
 
   std::vector<HMONITOR> monitors{monitor};
   RouteNewWindows(monitors);
-  const auto snapshots = Platform::Windows::CollectTileWindowsForMonitors(monitors, currentDesktop);
-  bool arranged = false;
+  const auto snapshots = Platform::Windows::CollectWindowsByMonitor(
+      monitors, currentDesktop, Platform::Windows::SnapshotWindows::Active);
   for (size_t i = 0; i < monitors.size(); ++i) {
-    DesktopMonitorKey key{};
-    if (!DesktopMonitorKey::FromHMonitor(currentDesktop, monitors[i], &key)) continue;
     const auto discovery =
-        DiscoverWorkspaceWindows(monitors[i], currentDesktop, snapshots[i]);
-
-    // An unchanged workspace may still need its existing layout reinforced.
-    if (discovery.status != WorkspaceDiscoveryStatus::Saved && !g_workspaces.Contains(key)) continue;
-    Placement::ArrangeWorkspace(key);
-    arranged = true;
+        DiscoverWorkspaceWindows(monitors[i], currentDesktop, snapshots[i], {}, rememberArrivalFrames);
+    // An unchanged workspace may still need its layout applied again.
+    if (g_workspaces.Contains(discovery.key)) Placement::MarkArrangeDue(discovery.key);
+    // Before arranging, as in DiscoverAndArrangeMonitors: Make master places a
+    // window once.
+    if (discovery.status == WorkspaceDiscoveryStatus::Saved) RunDiscoveredWindowRules();
   }
-  return arranged;
+  Placement::ArrangeDueWorkspaces();
 }
 
 static void EnumerateCurrentMonitors(std::vector<HMONITOR>& monitors) {
   // This helper means "current OS topology", not "merge more monitor handles".
-  monitors.clear();
-  EnumDisplayMonitors(
-      nullptr, nullptr,
-      [](HMONITOR monitor, HDC, LPRECT, LPARAM lParam) WINAPI -> BOOL {
-        auto* list = reinterpret_cast<std::vector<HMONITOR>*>(lParam);
-        AddUniqueMonitor(*list, monitor);
-        return TRUE;
-      },
-      reinterpret_cast<LPARAM>(&monitors));
-}
-
-// During a virtual-desktop switch, DWM cloaks and uncloaks windows one at a time.
-// Snapshot otherwise eligible windows by desktop GUID while deliberately ignoring
-// that transient cloak bit. Known membership therefore survives the transition;
-// the admission boundary defers unknown cloaked HWNDs to the settled pass.
-static std::vector<HWND> GetTileWindowsAfterDesktopSwitch(
-    HMONITOR monitor, const GUID& desktopId) {
-  std::vector<HWND> windows;
-  if (!monitor) return windows;
-
-  struct EnumContext {
-    HMONITOR targetMonitor;
-    GUID desktopId;
-    std::vector<HWND>* windowList;
-  } context = {monitor, desktopId, &windows};
-
-  ++Diagnostics::g_runtime.counters.enumWindowsPasses;
-  EnumWindows(
-      [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
-        ++Diagnostics::g_runtime.counters.enumWindowsVisited;
-        auto* ctx = reinterpret_cast<EnumContext*>(lParam);
-
-        if (Platform::Windows::GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None) return TRUE;
-        if (!Platform::Windows::WindowCanBeManaged(hwnd)) return TRUE;
-        if (!Platform::Windows::IsWindowTrackedInAnyState(hwnd) && !IsWindowEnabled(hwnd)) return TRUE;
-
-        // Monitor first: it is a local read, while the desktop query is a
-        // synchronous call into the shell. Each window is on one monitor, so a
-        // per-monitor scan asks the shell about it once, not once per monitor.
-        if (Platform::Windows::GetWindowPhysicalMonitor(hwnd) != ctx->targetMonitor) return TRUE;
-
-        GUID windowDesktop{};
-        if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &windowDesktop) ||
-            !IsEqualGUID(windowDesktop, ctx->desktopId)) {
-          return TRUE;
-        }
-
-        ctx->windowList->push_back(hwnd);
-        ++Diagnostics::g_runtime.counters.tileCandidatesCollected;
-        return TRUE;
-      },
-      reinterpret_cast<LPARAM>(&context));
-
-  return windows;
+  monitors = Platform::Monitors::EnumLiveMonitors().handles;
 }
 
 // Native CurrentVirtualDesktopChanged is the authoritative workspace transition
@@ -13733,47 +16562,43 @@ static void HandleVirtualDesktopChanged() {
   Diagnostics::RecordEvent(
       L"virtual desktop changed currentDesktop=%08X", currentDesktop.Data1);
   // Duplicate callbacks for the desktop already reconciled are not a switch, so
-  // they queue no second flyout. The incoming settled pass establishes fresh
+  // they queue no second toast. The incoming settled pass establishes fresh
   // leases for any placements it has to issue.
   ObserveCurrentDesktop(currentDesktop, true);
 
   // A native VD transition is an authoritative reason to repair desktop ownership.
   // Do not infer monitor migration here; defer visibility/window-state participation
   // until the shell's cloak/show burst has settled.
-  std::vector<DesktopMonitorKey> changedKeys;
-  ReconcileKnownWindows(ReconcileScope::Desktop, &changedKeys);
-  for (const auto& key : changedKeys) {
-    if (IsEqualGUID(key.desktopId, currentDesktop)) {
-      AddPendingWorkspaceArrange(key.desktopId, key.ResolveMonitor());
-    }
-  }
-
-  std::vector<HMONITOR> monitors;
-  EnumerateCurrentMonitors(monitors);
+  ReconcileKnownWindows(ReconcileScope::Desktop);
 
   // FancyWM refreshes ownership and then unconditionally invalidates the incoming
   // desktop layout. Do the equivalent here, but defer actual placement until the
-  // shell's cloak/uncloak burst settles. Existing workspaces are reinforced even
+  // shell's cloak/uncloak burst settles. Existing workspaces are arranged even
   // when their bookkeeping did not change.
-  for (HMONITOR monitor : monitors) {
-    DesktopMonitorKey knownKey{};
-    if (!DesktopMonitorKey::FromHMonitor(currentDesktop, monitor, &knownKey)) continue;
-    if (g_workspaces.Contains(knownKey)) {
-      AddPendingWorkspaceArrange(currentDesktop, monitor);
-    }
-  }
+  g_wm.lifecycle.rearrangeDesktop = true;
 
-  for (HMONITOR monitor : monitors) {
-    std::vector<HWND> snapshot = GetTileWindowsAfterDesktopSwitch(monitor, currentDesktop);
-    const auto discovery = DiscoverWorkspaceWindows(monitor, currentDesktop, snapshot);
-    if (discovery.status == WorkspaceDiscoveryStatus::Saved) {
-      // New/migrated membership is also reinforced by the same settled pass.
-      AddPendingWorkspaceArrange(currentDesktop, monitor);
-    }
+  std::vector<HMONITOR> monitors;
+  EnumerateCurrentMonitors(monitors);
+  // DWM cloaks and uncloaks windows one at a time during a switch, so known
+  // windows count whether cloaked or not. Admission leaves unknown cloaked ones
+  // to the settled pass.
+  const auto snapshots = Platform::Windows::CollectWindowsByMonitor(
+      monitors, currentDesktop, Platform::Windows::SnapshotWindows::ActiveOrCloaked);
+  for (size_t i = 0; i < monitors.size(); ++i) {
+    DiscoverWorkspaceWindows(monitors[i], currentDesktop, snapshots[i]);
   }
 
   // Coalesce the remaining shell burst for discovery/fallback and the unconditional
-  // incoming-desktop reinforcement. The settled pass may also repair physical state.
+  // arrangement of the incoming desktop. The settled pass may also repair physical state.
+  ScheduleLifecycleReconcile(nullptr);
+}
+
+static void HandleViewVirtualDesktopChanged() {
+  InterlockedExchange(&g_vd.viewChangeQueued, 0);
+  // Pinning an app can change the desktop reported for several known windows.
+  RequeueDirtyWindows(g_workspaces.KnownWindows());
+  g_wm.borders.pinsChanged = true;  // Of any window, managed or not.
+  g_wm.ruleRuns.pinsChanged = true;
   ScheduleLifecycleReconcile(nullptr);
 }
 
@@ -13886,35 +16711,44 @@ static void RecordMissedDesktopSwitch(const GUID& currentDesktop) {
   }
 }
 
+// True for an unknown window this pass's discovery can't admit, told by local
+// reads alone: hidden, not its own top-level root, or a tool window or shell
+// surface (WindowCanBeManaged rejects these whatever the rules say). It can't
+// start a workspace, so there is no need to ask the shell where it is. Explorer
+// shows such windows at every desktop switch. A window still acquiring its final
+// styles is looked at again by its discovery retry.
+static bool CannotStartWorkspace(HWND hwnd) {
+  return !IsWindowVisible(hwnd) || SharedRules::RejectNonTopLevel(hwnd) ||
+         SharedRules::RejectToolOrShellWindow(hwnd);
+}
+
 // Chooses the monitors this pass must discover on. After a desktop switch or a
-// display change, that is every connected monitor (and existing workspaces are
-// re-arranged); otherwise only monitors with a known workspace. Either way, add
-// monitors showing a dirty window, so a new desktop+monitor workspace can start.
-// May reconcile monitor ownership (topology changes) into `globallyChanged`.
+// display change, that is every connected monitor (and every workspace on them is
+// arranged again); otherwise only monitors with a known workspace. Either way, add
+// monitors showing a dirty window, so a new desktop+monitor workspace can start:
+// a tracked one, or an unknown one that could be admitted (CannotStartWorkspace).
+// May reconcile monitor ownership (topology changes).
 static std::vector<HMONITOR> CollectMonitorsForPass(
-    const GUID& currentDesktop, bool desktopSwitched, const std::vector<HWND>& dirtyWindows,
-    std::vector<DesktopMonitorKey>* globallyChanged) {
+    const GUID& currentDesktop, bool desktopSwitched, const std::vector<HWND>& dirtyWindows) {
   std::vector<HMONITOR> monitors;
   if (desktopSwitched || g_wm.lifecycle.forceMonitorReconcile) {
     // Authoritative desktop/topology passes derive their boundary set from the OS,
     // not from whatever workspace keys happened to exist before the transition.
     EnumerateCurrentMonitors(monitors);
-    for (HMONITOR monitor : monitors) {
-      DesktopMonitorKey key{};
-      if (!DesktopMonitorKey::FromHMonitor(currentDesktop, monitor, &key)) continue;
-      if (g_workspaces.Contains(key)) AddPendingWorkspaceArrange(currentDesktop, monitor);
-    }
+    g_wm.lifecycle.rearrangeDesktop = true;
   } else {
     monitors = g_workspaces.MonitorsOnDesktop(currentDesktop);
   }
 
   if (g_wm.lifecycle.forceMonitorReconcile) {
-    ReconcileKnownWindows(ReconcileScope::Monitor, globallyChanged);
+    ReconcileKnownWindows(ReconcileScope::Monitor);
     g_wm.lifecycle.forceMonitorReconcile = false;
   }
 
   for (HWND hwnd : dirtyWindows) {
     if (!hwnd || !IsWindow(hwnd)) continue;
+    // Local reads first: the desktop query is a synchronous call into the shell.
+    if (!Platform::Windows::IsWindowTrackedInAnyState(hwnd) && CannotStartWorkspace(hwnd)) continue;
     BOOL onCurrent = FALSE;
     if (!Platform::VirtualDesktop::IsWindowOnCurrentDesktopSafe(hwnd, &onCurrent) || !onCurrent) continue;
     AddUniqueMonitor(monitors, Platform::Windows::GetWindowPhysicalMonitor(hwnd));
@@ -13922,31 +16756,26 @@ static std::vector<HMONITOR> CollectMonitorsForPass(
   return monitors;
 }
 
-// Runs discovery for each monitor's snapshot and arranges every workspace that
-// was saved or has a pending arrange request. Returns the keys it arranged;
-// ownership repairs found along the way are added to `globallyChanged`.
-static std::vector<DesktopMonitorKey> DiscoverAndArrangeMonitors(
+// Runs discovery for each monitor's snapshot, then arranges the workspaces on the
+// current desktop that changed; after a desktop switch or a display change, all
+// of them (Lifecycle::rearrangeDesktop).
+static void DiscoverAndArrangeMonitors(
     const GUID& currentDesktop, const std::vector<HMONITOR>& monitors,
     const std::vector<std::vector<HWND>>& snapshots,
-    const std::vector<std::vector<HWND>>& suspendedSnapshots,
-    std::vector<DesktopMonitorKey>* globallyChanged) {
-  std::vector<DesktopMonitorKey> arrangedKeys;
+    const std::vector<std::vector<HWND>>& suspendedSnapshots) {
   for (size_t monitorIndex = 0; monitorIndex < monitors.size(); ++monitorIndex) {
-    const HMONITOR monitor = monitors[monitorIndex];
     const auto discovery = DiscoverWorkspaceWindows(
-        monitor, currentDesktop, snapshots[monitorIndex], &suspendedSnapshots[monitorIndex]);
-    for (const auto& key : discovery.ownershipChanges) AddUniqueWorkspaceKey(*globallyChanged, key);
-    const bool pendingArrange = std::any_of(
-        g_wm.lifecycle.pendingArranges.begin(), g_wm.lifecycle.pendingArranges.end(),
-        [&](const PendingWorkspaceArrange& pending) {
-          return pending.monitor == monitor && IsEqualGUID(pending.desktopId, currentDesktop);
-        });
-    if (discovery.status == WorkspaceDiscoveryStatus::Saved || pendingArrange) {
-      Placement::ArrangeWorkspace(discovery.key);
-      AddUniqueWorkspaceKey(arrangedKeys, discovery.key);
+        monitors[monitorIndex], currentDesktop, snapshots[monitorIndex], suspendedSnapshots[monitorIndex]);
+    const bool saved = discovery.status == WorkspaceDiscoveryStatus::Saved;
+    if (saved || (g_wm.lifecycle.rearrangeDesktop && g_workspaces.Contains(discovery.key))) {
+      Placement::MarkArrangeDue(discovery.key);
     }
+    // New windows run their Discovered actions before the first arrangement,
+    // so Make master places a window once, in the master slot, rather than
+    // moving it there afterwards.
+    if (saved) RunDiscoveredWindowRules();
   }
-  return arrangedKeys;
+  Placement::ArrangeDueWorkspaces();
 }
 
 // Admission is intentionally decided only after the settled snapshot. If a
@@ -13962,7 +16791,7 @@ static void ScheduleDiscoveryRetries(const std::vector<HWND>& dirtyWindows) {
   const ULONGLONG dueTickMs = GetTickCount64() + g_settings.slowApplicationDelayMs;
   for (HWND hwnd : dirtyWindows) {
     if (!hwnd || !IsWindow(hwnd) || Platform::Windows::IsWindowTrackedInAnyState(hwnd) ||
-        !(RuntimeLifecycle::IsAutomaticMode() || !g_wm.routing.evaluated.count(hwnd)) ||
+        !(RuntimeLifecycle::IsAutomaticMode() || !g_wm.Window(hwnd).routeEvaluated) ||
         Platform::Windows::GetPhysicalSuspensionReason(hwnd) != SuspensionReason::None ||
         GetAncestor(hwnd, GA_ROOT) != hwnd) {
       continue;
@@ -13990,20 +16819,25 @@ static void ScheduleDiscoveryRetries(const std::vector<HWND>& dirtyWindows) {
 // since per-window moves emit no desktop change. A hidden window shown on
 // another desktop then moves to that desktop's workspace before participation
 // restores it there, never at its old workspace's geometry first.
-static void ReconcileSettledKnownWindows(
-    const std::vector<HWND>& dirtyWindows, bool desktopSwitched,
-    std::vector<DesktopMonitorKey>* changedKeys) {
-  if (desktopSwitched) ReconcileKnownWindows(ReconcileScope::Desktop, changedKeys);
+static void ReconcileSettledKnownWindows(const std::vector<HWND>& dirtyWindows, bool desktopSwitched) {
+  if (desktopSwitched) ReconcileKnownWindows(ReconcileScope::Desktop);
   for (HWND hwnd : dirtyWindows) {
     if (!hwnd || !Platform::Windows::IsWindowTrackedInAnyState(hwnd)) continue;
-    ReconcileKnownWindows(ReconcileScope::Desktop, changedKeys, hwnd);
+    ReconcileKnownWindows(ReconcileScope::Desktop, hwnd);
   }
-  ReconcileKnownWindows(ReconcileScope::Participation, changedKeys);
+  ReconcileKnownWindows(ReconcileScope::Participation);
+  // A dirty window still waiting for a floating placement (it was cloaked when
+  // its workspace was last arranged, say) may be placeable now. Arranging its
+  // workspace tries again; its own events are the retries, so nothing polls.
+  for (HWND hwnd : dirtyWindows) {
+    const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+    if (record && record->pendingFloatingPlacement) Placement::MarkArrangeDue(*g_workspaces.OwnerOf(hwnd));
+  }
 }
 
 // After a lifecycle burst settles, reconcile tracked-window physical and desktop
 // state, discover eligible windows only on the current desktop, then arrange each
-// changed or pending workspace once and refresh the tray.
+// marked workspace once and refresh the tray.
 //
 // If the active desktop changes while this runs, the pass stops and requeues its
 // work; nothing it already committed is lost. WM thread only.
@@ -14013,7 +16847,7 @@ static void ReconcileDeferredLifecycle() {
 
   std::vector<HWND> dirtyWindows;
   dirtyWindows.swap(g_wm.lifecycle.dirtyWindows);
-  Diagnostics::RecordLifecycleBurst(dirtyWindows.size(), g_wm.lifecycle.pendingArranges.size());
+  Diagnostics::RecordLifecycleBurst(dirtyWindows.size(), g_wm.lifecycle.arrangeDue.size());
 
   // 1. Resolve desktop identity before mutating model state. If Explorer is still
   // coming up (or restarting), preserve the dirty set and let the single runtime
@@ -14037,53 +16871,47 @@ static void ReconcileDeferredLifecycle() {
 
   // 2. Repair ownership, liveness/exclusions and participation globally before
   // doing current-desktop discovery.
-  std::vector<DesktopMonitorKey> globallyChanged;
-  ReconcileSettledKnownWindows(dirtyWindows, missedDesktopSwitch, &globallyChanged);
+  ReconcileSettledKnownWindows(dirtyWindows, missedDesktopSwitch);
 
   // 3. Snapshot the monitors involved (one top-level enumeration for all).
   std::vector<HMONITOR> monitors =
-      CollectMonitorsForPass(currentDesktop, missedDesktopSwitch, dirtyWindows, &globallyChanged);
+      CollectMonitorsForPass(currentDesktop, missedDesktopSwitch, dirtyWindows);
   RouteNewWindows(monitors);
   const std::vector<std::vector<HWND>> snapshots =
-      Platform::Windows::CollectTileWindowsForMonitors(monitors, currentDesktop);
+      Platform::Windows::CollectWindowsByMonitor(monitors, currentDesktop, Platform::Windows::SnapshotWindows::Active);
   const std::vector<std::vector<HWND>> suspendedSnapshots =
       CollectDirtySuspendedWindowsForMonitors(dirtyWindows, monitors, currentDesktop);
 
   // The snapshots are only valid while the desktop has not changed. On a change,
-  // retain dirty suspended admissions and already-committed ownership changes.
+  // retain dirty suspended admissions; changed workspaces stay marked.
   auto snapshotStillCurrent = [&] {
     if (ValidateSnapshotDesktop(currentDesktop)) return true;
     RequeueDirtyWindows(dirtyWindows);
-    for (const auto& key : globallyChanged) AddPendingWorkspaceArrange(key.desktopId, key.ResolveMonitor());
     return false;
   };
   if (!snapshotStillCurrent()) return;
 
   // 4. Discover, arrange, and give slow new windows one more look.
-  const std::vector<DesktopMonitorKey> arrangedKeys = DiscoverAndArrangeMonitors(
-      currentDesktop, monitors, snapshots, suspendedSnapshots, &globallyChanged);
+  // A now-active window's queued rule can change its first restored frame.
+  RunPendingRuleEvents();
+  if (!snapshotStillCurrent()) return;
+  DiscoverAndArrangeMonitors(currentDesktop, monitors, snapshots, suspendedSnapshots);
   ScheduleDiscoveryRetries(dirtyWindows);
-  for (const auto& key : globallyChanged) {
-    if (std::none_of(arrangedKeys.begin(), arrangedKeys.end(),
-                     [&](const DesktopMonitorKey& arranged) { return arranged == key; })) {
-      Placement::ArrangeWorkspace(key);
-    }
-  }
 
   // 5. Discovery/placement can itself take time. Do not consume pending work for
   // a pass overtaken by another switch.
   if (!snapshotStillCurrent()) return;
-  std::erase_if(g_wm.lifecycle.pendingArranges, [&](const PendingWorkspaceArrange& pending) {
-    return IsEqualGUID(pending.desktopId, currentDesktop);
-  });
-
+  g_wm.lifecycle.rearrangeDesktop = false;
   g_wm.lifecycle.retryAfterPlatformRecovery = false;
-  if (g_wm.desktop.pendingSwitchFlyouts) {
-    g_wm.desktop.pendingSwitchFlyouts = false;
-    TrayUi::ShowDesktopSwitchFlyouts(currentDesktop);
+  if (g_wm.desktop.pendingSwitchToasts) {
+    g_wm.desktop.pendingSwitchToasts = false;
+    TrayUi::ShowDesktopSwitchToasts(currentDesktop);
   }
   ProcessWindowOverflow();
   FollowInitiallyPlacedWindow();
+  RunDiscoveredWindowRules();
+  KeepPinnedWindowsOnTopAfterSettledPass(dirtyWindows);
+  WindowBorders::RefreshAfterSettledPass(dirtyWindows);
   // Ordinary lifecycle work updates the icon/tooltip for the monitor the tray is
   // already representing. Only a foreground event or explicit workspace command
   // retargets that single shell icon to another monitor.
@@ -14091,9 +16919,101 @@ static void ReconcileDeferredLifecycle() {
 }
 static void ReconcileManagedWindowStateNow(
     HWND hwnd, ReconcileScope scope = ReconcileScope::Participation) {
-  std::vector<DesktopMonitorKey> changedKeys;
-  ReconcileKnownWindows(scope, &changedKeys, hwnd);
-  for (const auto& key : changedKeys) Placement::ArrangeWorkspace(key);
+  ReconcileKnownWindows(scope, hwnd);
+  if (g_wm.ruleRuns.pendingEvents.contains(hwnd)) {
+    const auto owner = g_workspaces.OwnerOf(hwnd);
+    if (owner && Placement::IsArrangeDue(*owner)) RunPendingRuleEvents(hwnd);
+  }
+  Placement::ArrangeDueWorkspaces();
+}
+
+// True when Exclude or Always Float now decide differently for the managed
+// window `hwnd` than its record says. Checked without copying a workspace, so
+// a title that keeps changing costs only rule matching.
+static bool TitleChangeAffectsProperties(HWND hwnd) {
+  if (Platform::Windows::IsWindowExcludedByRules(hwnd)) return true;
+  const bool alwaysFloat = Platform::Windows::ShouldWindowAlwaysFloat(hwnd);
+  const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+  return record && (record->alwaysFloating != alwaysFloat ||
+                    (alwaysFloat && record->state != ManageState::Floating));
+}
+
+// Records whether the unmanaged window `hwnd` could be managed after a title
+// change. True the first time it can, and whenever it can after it couldn't:
+// only then is discovery worth running again.
+static bool BecameManageableAfterTitleChange(HWND hwnd, bool manageable) {
+  const bool couldBefore = std::exchange(g_wm.windows[hwnd].titleManageable, manageable).value_or(false);
+  return manageable && !couldBefore;
+}
+
+// A title change can make a window match a rule or stop matching one. A managed
+// window is reconciled first if that changes Exclude or Always Float, so its
+// title-change actions see the window as those properties left it; an excluded
+// one runs none. Keep on Top is checked either way. An unmanaged window is
+// discovered again the first time, and when it could be managed but couldn't
+// before (its title stopped matching an Exclude rule, say); its title-change
+// actions run once it is admitted (RunDiscoveredCommandsOnce).
+static void HandleWindowTitleChange(HWND hwnd) {
+  if (!IsWindow(hwnd)) return;
+  if (Platform::Windows::IsWindowTrackedInAnyState(hwnd)) {
+    g_wm.windows[hwnd].titleManageable.reset();
+    if (TitleChangeAffectsProperties(hwnd)) ReconcileManagedWindowStateNow(hwnd);
+    if (Platform::Windows::IsWindowTrackedInAnyState(hwnd)) RunWindowRules(hwnd, kRuleOnTitleChange);
+    ApplyKeepOnTop(hwnd);
+    return;
+  }
+  if (!RuntimeLifecycle::IsAutomaticMode() || !IsWindowVisible(hwnd) || Platform::Windows::IsWindowCloaked(hwnd)) {
+    return;
+  }
+  if (BecameManageableAfterTitleChange(hwnd, Platform::Windows::WindowCanBeManaged(hwnd))) {
+    ScheduleLifecycleReconcile(hwnd);
+  }
+}
+
+// Ends a title-change cooldown: handles the windows whose title changed during
+// it, and starts another cooldown if there were any.
+static void ProcessTitleChangeTimer() {
+  RuntimeLifecycle::CancelActorTimer(g_wm.timers.titleChanges);
+  std::vector<HWND> windows;
+  windows.swap(g_wm.lifecycle.titleChanges);
+  if (windows.empty()) return;
+  for (HWND hwnd : windows) HandleWindowTitleChange(hwnd);
+  g_wm.timers.titleChanges = SetTimer(nullptr, 0, g_settings.reconcileDelayMs, nullptr);
+}
+
+// Handles a title change at once, then batches the ones that follow for
+// ReconcileDelayMs, so rules see a single change without delay while a title
+// that keeps changing (a terminal's progress) is handled once per delay.
+static void QueueWindowTitleChange(HWND hwnd) {
+  if (g_wm.timers.titleChanges) {
+    std::vector<HWND>& windows = g_wm.lifecycle.titleChanges;
+    if (std::find(windows.begin(), windows.end(), hwnd) == windows.end()) windows.push_back(hwnd);
+    return;
+  }
+  HandleWindowTitleChange(hwnd);
+  g_wm.timers.titleChanges = SetTimer(nullptr, 0, g_settings.reconcileDelayMs, nullptr);
+}
+
+// Records an app resize once a floating window or pin is free to size itself.
+static void RecordUnheldAppResize(HWND hwnd) {
+  RECT current{};
+  if (!g_workspaces.IsTracked(hwnd) || Platform::Windows::IsSuspendedOrCloaked(hwnd) || Platform::Windows::GhostWindowOf(hwnd) ||
+      !Platform::Windows::GetWindowFrameRect(hwnd, &current)) {
+    return;
+  }
+  g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) {
+    const WindowRecord* record = workspace.Find(hwnd);
+    if (record->pendingFloatingPlacement || (!record->pinned && !Placement::IsFloatingPlacementMember(workspace, *record)) ||
+        !Placement::ConformanceWindowMatchesRecordIdentity(hwnd, *record)) return false;
+    if (!IsRectEmpty(&record->lastObservedRect)) {
+      return workspace.AcceptSizeChange(hwnd, record->lastObservedRect, current, Model::SizeOrigin::App);
+    }
+    if (record->appFrame) {
+      return workspace.AcceptSizeChange(hwnd, record->appFrame->frame, current, Model::SizeOrigin::App);
+    }
+    workspace.ObserveAppFrame(hwnd, {current, GetDpiForWindow(hwnd)});
+    return true;
+  });
 }
 
 // Converts queued lifecycle events into model actions: destruction is authoritative,
@@ -14129,11 +17049,18 @@ static void ProcessWindowLifecycleEvent(DWORD event, HWND hwnd) {
     case EVENT_OBJECT_UNCLOAKED:
       ++Diagnostics::g_runtime.counters.lifecycleUncloaked;
       break;
+    case EVENT_OBJECT_NAMECHANGE:
+      ++Diagnostics::g_runtime.counters.lifecycleTitleChange;
+      break;
   }
 
   switch (event) {
     case EVENT_OBJECT_DESTROY:
       ForgetManagedWindow(hwnd);
+      break;
+
+    case EVENT_OBJECT_NAMECHANGE:
+      QueueWindowTitleChange(hwnd);
       break;
 
     case EVENT_SYSTEM_MINIMIZESTART:
@@ -14149,16 +17076,22 @@ static void ProcessWindowLifecycleEvent(DWORD event, HWND hwnd) {
       break;
 
     case EVENT_OBJECT_LOCATIONCHANGE:
-      // Cross-monitor movement remains ownership migration, not conformance drift.
-      // Otherwise a tiled HWND that leaves its authoritative rectangle opens or
-      // reuses one bounded lease; expected SetWindowPos echoes are consumed there.
+      // Cross-monitor movement remains ownership migration, not conformance
+      // drift, unless a lease holds the window: a move other than the user's
+      // drag (which cancels the lease) is then the app's, which the lease puts
+      // back, as on its own monitor. Otherwise a tiled HWND that leaves its
+      // authoritative rectangle opens or reuses one bounded lease; expected
+      // SetWindowPos echoes are consumed there.
       // A native drag remains authoritative until MOVESIZEEND reconciles monitor
       // ownership for this HWND. Never probe or migrate underneath the user.
       if (Gestures::IsMoveSizeGestureInProgress(hwnd)) break;
-      if (!Platform::WindowEvents::HasTrackedMonitorOwnershipMismatch(hwnd) &&
+      if ((!Platform::WindowEvents::HasTrackedMonitorOwnershipMismatch(hwnd) ||
+           Placement::HasActiveConformanceLease(hwnd)) &&
           Placement::HandleTiledWindowLocationChange(hwnd)) {
         break;
       }
+
+      RecordUnheldAppResize(hwnd);
 
       // Non-tiled/state transitions and monitor migration retain ordinary
       // participation/ownership reconciliation.
@@ -14205,8 +17138,8 @@ static void ProcessWindowLifecycleEvent(DWORD event, HWND hwnd) {
 
 }  // namespace Reconcile
 
-// WHAM@5 end 25
-// WHAM@5 begin 26: src/multiwm/reconcile/window_routing.h
+// WHAM@5 end 31
+// WHAM@5 begin 32: src/multiwm/reconcile/window_routing.h
 // Initial-placement rules and automatic overflow routing.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -14216,25 +17149,38 @@ namespace Reconcile {
 // destination desktop before the move is treated as failed and rolled back.
 constexpr ULONGLONG kOverflowFollowTimeoutMs = 2000;
 
-// Says that `hwnd`'s "Open on monitor / desktop" rule couldn't place it: its
+// Says that `hwnd`'s Move action couldn't place it: its
 // `target` ("desktop", "monitor") isn't there, so the window opens where it is.
 static void ReportMissingRouteTarget(HWND hwnd, const wchar_t* target) {
   std::wstring name = Placement::ProcessDisplayName(hwnd);
   if (name.empty()) name = L"A window";
-  TrayUi::ShowAppFlyout(name + L": rule's " + target + L" not found", {hwnd},
-                        Platform::Windows::GetWindowPhysicalMonitor(hwnd));
+  TrayUi::ShowAppToast(name + L": rule's " + target + L" not found", {hwnd},
+                       Platform::Windows::GetWindowPhysicalMonitor(hwnd));
 }
 
-// Freezes a matching initial-placement rule into a pending request. Native
+// Marks every window open now, hidden or on another desktop too, as checked for
+// Move actions, which are for new windows. A spare UWP frame isn't marked: the
+// app that opens in it is new. False when the windows can't be listed.
+static bool MarkOpenWindowsRouted() {
+  ++Diagnostics::g_runtime.counters.enumWindowsPasses;
+  return EnumWindows(
+             [](HWND hwnd, LPARAM) WINAPI -> BOOL {
+               ++Diagnostics::g_runtime.counters.enumWindowsVisited;
+               if (!Platform::Windows::IsSpareUwpFrame(hwnd)) g_wm.windows[hwnd].routeEvaluated = true;
+               return TRUE;
+             }, 0) != FALSE;
+}
+
+// Freezes a matching Move action into a pending request. Native
 // calls may deliver events, so rule data is copied and HWND identity rechecked.
 // False can mean deferred observation or an evaluated rule with no destination;
-// the existing evaluated/pending sets retain that distinction. WM thread only.
+// `routeEvaluated` and `route` keep that distinction. WM thread only.
 static bool TryQueueInitialWindowRoute(HWND hwnd, DWORD processId, const GUID& sourceDesktop) {
-  if (g_wm.routing.evaluated.count(hwnd) || !IsWindow(hwnd)) return false;
+  if (g_wm.Window(hwnd).routeEvaluated || !IsWindow(hwnd)) return false;
   const WindowRule* rule = Platform::Windows::FindMatchingWindowRule(hwnd, WindowRuleTreatment::InitialPlacement);
-  if (g_wm.routing.evaluated.count(hwnd) || !IsWindow(hwnd)) return false;
+  if (g_wm.Window(hwnd).routeEvaluated || !IsWindow(hwnd)) return false;
   if (!rule) {
-    g_wm.routing.evaluated.insert(hwnd);
+    g_wm.windows[hwnd].routeEvaluated = true;
     return false;
   }
   // Copy the rule before COM calls, which may deliver lifecycle events.
@@ -14261,15 +17207,15 @@ static bool TryQueueInitialWindowRoute(HWND hwnd, DWORD processId, const GUID& s
       break;
     }
   }
-  if (g_wm.routing.evaluated.count(hwnd) || !Platform::Windows::IsSameLiveWindow(hwnd, processId) ||
+  if (g_wm.Window(hwnd).routeEvaluated || !Platform::Windows::IsSameLiveWindow(hwnd, processId) ||
       !Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, sourceDesktop)) return false;
-  g_wm.routing.evaluated.insert(hwnd);
+  g_wm.windows[hwnd].routeEvaluated = true;
   if (IsEqualGUID(request.targetDesktop, GUID_NULL)) {
     Wh_Log(L"Initial placement desktop unavailable for HWND %p", hwnd);
     ReportMissingRouteTarget(hwnd, L"desktop");
     return false;
   }
-  g_wm.routing.pending.emplace(hwnd, std::move(request));
+  g_wm.windows[hwnd].route = std::move(request);
   return true;
 }
 
@@ -14337,27 +17283,31 @@ struct InitialRouteAttempt {
 // Re-check after every native call: they can run application or shell code.
 static bool IsInitialRouteStillValid(const InitialRouteAttempt& route) {
   const HWND hwnd = route.hwnd;
-  const auto pending = g_wm.routing.pending.find(hwnd);
-  if (pending == g_wm.routing.pending.end() || pending->second.processId != route.processId) return false;
+  const auto& pending = g_wm.Window(hwnd).route;
+  if (!pending || pending->processId != route.processId) return false;
   return Platform::Windows::IsSameLiveWindow(hwnd, route.processId) &&
       !Platform::Windows::IsWindowTrackedInAnyState(hwnd) &&
+      Platform::Windows::WindowCanBeManaged(hwnd, true) &&
       !Gestures::IsMoveSizeGestureInProgress(hwnd) && !Platform::Windows::IsWindowCloaked(hwnd) &&
       Platform::Windows::GetPhysicalSuspensionReason(hwnd) == SuspensionReason::None &&
       Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, route.sourceDesktop) &&
       Platform::VirtualDesktop::IsCurrentDesktop(route.sourceDesktop) &&
-      g_wm.routing.pending.count(hwnd);  // COM calls above may have cancelled the route.
+      g_wm.Window(hwnd).route.has_value();  // COM calls above may have cancelled the route.
 }
 
 // A minimized or maximized window is routed once it is restored. Meanwhile a
 // maximized one gets an arrival generation so its source workspace can count it.
 static void DeferSuspendedInitialRoute(const InitialRouteAttempt& route, SuspensionReason reason) {
-  const auto pending = g_wm.routing.pending.find(route.hwnd);
-  if (pending == g_wm.routing.pending.end()) return;
+  auto& pending = g_wm.windows[route.hwnd].route;
+  if (!pending) return;
   if (reason == SuspensionReason::Maximized) {
-    if (!pending->second.visibleGeneration) pending->second.visibleGeneration = Model::NextTilingGeneration();
-    AddPendingWorkspaceArrange(route.sourceDesktop, route.sourceMonitor);
+    if (!pending->visibleGeneration) pending->visibleGeneration = Model::NextTilingGeneration();
+    DesktopMonitorKey sourceKey{};
+    if (DesktopMonitorKey::FromHMonitor(route.sourceDesktop, route.sourceMonitor, &sourceKey)) {
+      Placement::MarkArrangeDue(sourceKey);
+    }
   } else {
-    pending->second.visibleGeneration = 0;
+    pending->visibleGeneration = 0;
   }
 }
 
@@ -14373,7 +17323,8 @@ static RouteStep CheckRouteDesktopExists(const InitialRouteAttempt& route) {
 }
 
 // Centers the window on the target monitor, keeping its size, and confirms it
-// arrived. `sourceFrame` receives the original frame for rollback.
+// arrived, also when the app resized itself there (for the monitor's scaling,
+// say). `sourceFrame` receives the original frame for rollback.
 static RouteStep MoveToRouteMonitor(
     const InitialRouteAttempt& route, RECT* sourceFrame, std::vector<HMONITOR>& monitors) {
   const HWND hwnd = route.hwnd;
@@ -14389,7 +17340,7 @@ static RouteStep MoveToRouteMonitor(
   if (placed.result == PlacementResult::SuppressedByPhysicalState ||
       placed.result == PlacementResult::Unresponsive) return RouteStep::Retry;
   AddUniqueMonitor(monitors, Platform::Windows::GetWindowPhysicalMonitor(hwnd));
-  if (placed.result != PlacementResult::Success ||
+  if ((placed.result != PlacementResult::Success && placed.result != PlacementResult::AdjustedByWindow) ||
       Platform::Windows::GetWindowPhysicalMonitor(hwnd) != route.targetMonitor) {
     Diagnostics::RecordEvent(L"initial placement monitor refused hwnd=%p target=%p result=%d",
                              hwnd, route.targetMonitor, static_cast<int>(placed.result));
@@ -14401,9 +17352,20 @@ static RouteStep MoveToRouteMonitor(
 // After a failed desktop move, puts the window back on its original monitor, but
 // only if we moved it, the user has not acted since, and the request is still live.
 static void UndoRouteMonitorMove(const InitialRouteAttempt& route, const RECT& sourceFrame, DWORD inputTickMs) {
-  if (route.ChangesMonitor() && Platform::Input::NoInputSince(inputTickMs) &&
-      IsInitialRouteStillValid(route)) {
-    Platform::Windows::PlaceWindowChecked(route.hwnd, true, sourceFrame, true);
+  const HWND hwnd = route.hwnd;
+  if (!route.ChangesMonitor() || IsRectEmpty(&sourceFrame) || !Platform::Input::NoInputSince(inputTickMs) ||
+      !IsInitialRouteStillValid(route)) return;
+  Platform::Windows::PlaceWindowChecked(hwnd, true, sourceFrame, true);
+  if (Platform::Windows::GetWindowPhysicalMonitor(hwnd) == route.sourceMonitor) return;
+  RECT current{}, workArea{};
+  if (Platform::Input::NoInputSince(inputTickMs) && IsInitialRouteStillValid(route) &&
+      Platform::Windows::GetWindowFrameRect(hwnd, &current) &&
+      Platform::Monitors::GetWorkspaceWorkArea(route.sourceMonitor, &workArea)) {
+    const RECT target = SharedGeometry::CenteredIn(workArea, Layout::RectWidth(current), Layout::RectHeight(current));
+    Platform::Windows::PlaceWindowChecked(hwnd, true, target, true);
+  }
+  if (Platform::Windows::GetWindowPhysicalMonitor(hwnd) != route.sourceMonitor) {
+    Diagnostics::RecordEvent(L"initial placement rollback left hwnd=%p off monitor=%p", hwnd, route.sourceMonitor);
   }
 }
 
@@ -14412,11 +17374,10 @@ static void UndoRouteMonitorMove(const InitialRouteAttempt& route, const RECT& s
 // even when several windows arrive together. Optionally follow it.
 static void PrepareRouteDestination(const InitialRouteAttempt& route, HWND foregroundWindow, DWORD inputTickMs) {
   DesktopMonitorKey targetKey{};
-  if (DesktopMonitorKey::FromHMonitor(route.request.targetDesktop, route.targetMonitor, &targetKey) &&
-      !g_workspaces.Contains(targetKey)) {
-    g_workspaces.Save(targetKey, MakeDefaultWorkspace(targetKey));
+  if (DesktopMonitorKey::FromHMonitor(route.request.targetDesktop, route.targetMonitor, &targetKey)) {
+    if (!g_workspaces.Contains(targetKey)) g_workspaces.Save(targetKey, MakeDefaultWorkspace(targetKey));
+    Placement::MarkArrangeDue(targetKey);
   }
-  AddPendingWorkspaceArrange(route.request.targetDesktop, route.targetMonitor);
   if (route.request.followWindow &&
       (!g_wm.routing.follow.hwnd || route.hwnd == foregroundWindow)) {
     g_wm.routing.follow = {route.hwnd, route.processId, route.sourceDesktop,
@@ -14433,37 +17394,37 @@ static void PrepareRouteDestination(const InitialRouteAttempt& route, HWND foreg
 static std::optional<InitialRouteAttempt> BeginInitialRoute(HWND hwnd, std::vector<HMONITOR>& monitors) {
   // Explicit admission and user gestures override pending initial placement.
   if (Platform::Windows::IsWindowTrackedInAnyState(hwnd) || Gestures::IsMoveSizeGestureInProgress(hwnd)) {
-    g_wm.routing.evaluated.insert(hwnd);
-    g_wm.routing.pending.erase(hwnd);
+    g_wm.windows[hwnd].routeEvaluated = true;
+    g_wm.windows[hwnd].route.reset();
     return std::nullopt;
   }
-  if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || !IsWindowEnabled(hwnd) || IsHungAppWindow(hwnd)) {
+  if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || !IsWindowEnabled(hwnd) || IsHungAppWindow(hwnd) ||
+      Platform::Windows::IsWindowCloaked(hwnd)) {
     return std::nullopt;
   }
   if (!Platform::Windows::WindowCanBeManaged(hwnd, true)) {
     // Exclusion wins. Ineligible framework HWNDs may become eligible later.
-    g_wm.routing.pending.erase(hwnd);
+    g_wm.windows[hwnd].route.reset();
     return std::nullopt;
   }
   DWORD processId = 0;
   GUID sourceDesktop{};
   GetWindowThreadProcessId(hwnd, &processId);
   if (!processId || !Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &sourceDesktop) ||
-      IsEqualGUID(sourceDesktop, GUID_NULL)) {
+      IsEqualGUID(sourceDesktop, GUID_NULL) || Platform::VirtualDesktop::IsPinnedDesktopId(sourceDesktop)) {
     return std::nullopt;
   }
 
   // 1. Find (or create, by matching rules) the pending request.
-  if (!g_wm.routing.pending.count(hwnd) &&
+  if (!g_wm.Window(hwnd).route &&
       !TryQueueInitialWindowRoute(hwnd, processId, sourceDesktop)) {
     return std::nullopt;
   }
-  // Never retain map iterators or references across native calls.
-  const auto pending = g_wm.routing.pending.find(hwnd);
-  if (pending == g_wm.routing.pending.end()) return std::nullopt;
-  InitialRouteAttempt route{hwnd, processId, sourceDesktop, pending->second};
+  const std::optional<PendingWindowRoute> pending = g_wm.Window(hwnd).route;
+  if (!pending) return std::nullopt;
+  InitialRouteAttempt route{hwnd, processId, sourceDesktop, *pending};
   if (route.request.processId != processId || !IsEqualGUID(route.request.sourceDesktop, sourceDesktop)) {
-    g_wm.routing.pending.erase(hwnd);  // The app or user relocated it.
+    g_wm.windows[hwnd].route.reset();  // The app or user relocated it.
     return std::nullopt;
   }
   if (!Platform::VirtualDesktop::IsCurrentDesktop(sourceDesktop) ||
@@ -14478,13 +17439,16 @@ static std::optional<InitialRouteAttempt> BeginInitialRoute(HWND hwnd, std::vect
   if (!route.targetMonitor) {
     Wh_Log(L"Initial placement monitor unavailable for HWND %p", hwnd);
     ReportMissingRouteTarget(hwnd, L"monitor");
-    g_wm.routing.pending.erase(hwnd);
+    g_wm.windows[hwnd].route.reset();
     return std::nullopt;
   }
   if (!route.ChangesDesktop() && !route.ChangesMonitor()) {
     // Already at its destination: normal suspended admission must still count
     // maximized windows, without waiting for an unnecessary physical move.
-    g_wm.routing.pending.erase(hwnd);
+    g_wm.windows[hwnd].route.reset();
+    if (route.request.monitor != RuleMonitor::Any || !route.request.monitorId.empty()) {
+      g_wm.windows[hwnd].monitorPlaced = true;
+    }
     return std::nullopt;
   }
   const SuspensionReason suspensionReason = Platform::Windows::GetPhysicalSuspensionReason(hwnd);
@@ -14495,9 +17459,9 @@ static std::optional<InitialRouteAttempt> BeginInitialRoute(HWND hwnd, std::vect
   return route;
 }
 
-// Processes one observed HWND: matches an initial-placement rule (once), then
-// moves the window to the rule's monitor and/or desktop. Updates the
-// pending/evaluated routing sets and may move the native window. Admission is
+// Processes one observed HWND: matches a Move action (once), then
+// moves the window to the rule's monitor and/or desktop. Updates its
+// `routeEvaluated` and `route` and may move the native window. Admission is
 // left to ordinary discovery at the destination. WM thread only.
 static void ProcessInitialWindowRoute(
     HWND hwnd, HWND foregroundWindow, std::vector<HMONITOR>& monitors) {
@@ -14508,7 +17472,7 @@ static void ProcessInitialWindowRoute(
   const GUID sourceDesktop = route.sourceDesktop;
   // Continue keeps going; Retry keeps the request for a later pass; Abandon drops it.
   auto proceed = [&](RouteStep step) {
-    if (step == RouteStep::Abandon) g_wm.routing.pending.erase(hwnd);
+    if (step == RouteStep::Abandon) g_wm.windows[hwnd].route.reset();
     return step == RouteStep::Continue;
   };
   if (route.ChangesDesktop() && !proceed(CheckRouteDesktopExists(route))) return;
@@ -14517,20 +17481,28 @@ static void ProcessInitialWindowRoute(
   const std::optional<DWORD> inputTick = Platform::Input::LastInputTick();
   if (!inputTick || !IsInitialRouteStillValid(route)) return;
   RECT sourceFrame{};
-  if (route.ChangesMonitor() && !proceed(MoveToRouteMonitor(route, &sourceFrame, monitors))) return;
+  if (route.ChangesMonitor()) {
+    const RouteStep step = MoveToRouteMonitor(route, &sourceFrame, monitors);
+    if (step == RouteStep::Abandon) UndoRouteMonitorMove(route, sourceFrame, *inputTick);
+    if (!proceed(step)) return;
+  }
   if (!IsInitialRouteStillValid(route)) return;
   if (route.ChangesDesktop() && !Platform::VirtualDesktop::MoveWindowToDesktop(
           hwnd, processId, sourceDesktop, route.request.targetDesktop,
-          Platform::VirtualDesktop::WindowMovePurpose::InitialPlacement)) {
+          [&] { return IsInitialRouteStillValid(route); })) {
     UndoRouteMonitorMove(route, sourceFrame, *inputTick);
-    g_wm.routing.pending.erase(hwnd);
+    g_wm.windows[hwnd].route.reset();
     return;
   }
 
   // 4. Confirm and commit.
   if (!Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, route.request.targetDesktop)) return;
-  if (!g_wm.routing.pending.count(hwnd) || !Platform::Windows::IsSameLiveWindow(hwnd, processId)) return;
-  g_wm.routing.pending.erase(hwnd);  // Overflow must never reapply this rule.
+  if (!g_wm.Window(hwnd).route || !Platform::Windows::IsSameLiveWindow(hwnd, processId)) return;
+  if ((route.request.monitor != RuleMonitor::Any || !route.request.monitorId.empty()) &&
+      Platform::Windows::GetWindowPhysicalMonitor(hwnd) == route.targetMonitor) {
+    g_wm.windows[hwnd].monitorPlaced = true;
+  }
+  g_wm.windows[hwnd].route.reset();  // Overflow must never reapply this rule.
   AddUniqueMonitor(monitors, route.targetMonitor);
   if (route.ChangesDesktop()) PrepareRouteDestination(route, foregroundWindow, *inputTick);
   Diagnostics::RecordEvent(L"initial placement hwnd=%p targetDesktop=%08X monitor=%p follow=%d",
@@ -14542,13 +17514,13 @@ static void ProcessInitialWindowRoute(
 static void RouteNewWindows(std::vector<HMONITOR>& monitors) {
   if (!g_wm.routing.ready) return;
 
-  const HWND foregroundWindow = GetForegroundWindow();
+  const HWND foregroundWindow = Platform::Windows::ReadForegroundWindow();
   std::vector<HWND> candidates;
   ++Diagnostics::g_runtime.counters.enumWindowsPasses;
   EnumWindows(
       [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
         ++Diagnostics::g_runtime.counters.enumWindowsVisited;
-        if (!g_wm.routing.evaluated.count(hwnd) || g_wm.routing.pending.count(hwnd)) {
+        if (!g_wm.Window(hwnd).routeEvaluated || g_wm.Window(hwnd).route) {
           reinterpret_cast<std::vector<HWND>*>(lParam)->push_back(hwnd);
         }
         return TRUE;
@@ -14559,13 +17531,27 @@ static void RouteNewWindows(std::vector<HMONITOR>& monitors) {
   }
 }
 
+// True while the desktop switch `follow` is still wanted: `stored`, the pending
+// follow it was copied from, wasn't cancelled or replaced, its window is on the
+// target desktop, and the user is on the source desktop and did nothing since.
+static bool IsFollowWanted(const PendingDesktopFollow& follow, const PendingDesktopFollow& stored) {
+  // Desktop queries can deliver events that cancel the follow: check that last.
+  return Platform::VirtualDesktop::IsWindowOnDesktop(follow.hwnd, follow.targetDesktop) &&
+         Platform::VirtualDesktop::IsCurrentDesktop(follow.sourceDesktop) &&
+         stored.hwnd == follow.hwnd && stored.processId == follow.processId &&
+         stored.inputTickMs == follow.inputTickMs && IsEqualGUID(stored.sourceDesktop, follow.sourceDesktop) &&
+         IsEqualGUID(stored.targetDesktop, follow.targetDesktop) &&
+         !Gestures::IsMoveSizeGestureInProgress(follow.hwnd) &&
+         Platform::Windows::IsSameLiveWindow(follow.hwnd, follow.processId) &&
+         Platform::Input::NoInputSince(follow.inputTickMs);
+}
+
 // Switch only after snapshots have finished. No forced HWND activation is needed.
 static void FollowInitiallyPlacedWindow() {
   const PendingDesktopFollow pending = g_wm.routing.follow;
   if (!pending.hwnd) return;
   if (Platform::VirtualDesktop::SwitchToDesktop(
-          pending.hwnd, pending.processId, pending.targetDesktop, pending.sourceDesktop, pending.inputTickMs,
-          Platform::VirtualDesktop::WindowMovePurpose::InitialPlacement)) {
+          pending.targetDesktop, [&] { return IsFollowWanted(pending, g_wm.routing.follow); })) {
     RuntimeLifecycle::MarkDesktopTransitionPending();
     ScheduleLifecycleReconcile(nullptr);
   }
@@ -14579,9 +17565,8 @@ static void ReconcileOverflowWindowOwnership(HWND hwnd) {
   DesktopMonitorKey observedKey{};
   if (Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &observedDesktop) &&
       DesktopMonitorKey::FromHMonitor(observedDesktop, Platform::Windows::GetWindowPhysicalMonitor(hwnd), &observedKey)) {
-    std::vector<DesktopMonitorKey> changed;
-    EnsureUniqueWindowOwnership(hwnd, observedKey, &changed);
-    for (const auto& key : changed) Placement::ArrangeWorkspace(key);
+    MigrateManagedWindow(hwnd, observedKey);
+    Placement::ArrangeDueWorkspaces();
   }
 }
 
@@ -14590,7 +17575,7 @@ static void ReconcileOverflowWindowOwnership(HWND hwnd) {
 static void RollbackOverflowMove(const PendingDesktopFollow& pending) {
   GUID observed{};
   if (!Platform::Windows::IsSameLiveWindow(pending.hwnd, pending.processId) ||
-      !g_wm.overflow.windows.count(pending.hwnd)) {
+      !g_wm.IsOverflowMoveWanted(pending.hwnd)) {
     Platform::VirtualDesktop::RemoveEmptyOverflowDesktop(pending.targetDesktop, pending.sourceDesktop);
     return;
   }
@@ -14609,24 +17594,29 @@ static void RollbackOverflowMove(const PendingDesktopFollow& pending) {
     return;
   }
   const bool alreadyHome = IsEqualGUID(observed, pending.sourceDesktop);
+  auto wanted = [&] { return g_wm.IsOverflowMoveWanted(pending.hwnd); };
   const bool returned = alreadyHome || Platform::VirtualDesktop::MoveWindowToDesktop(
-      pending.hwnd, pending.processId, pending.targetDesktop, pending.sourceDesktop);
-  if (returned && Platform::VirtualDesktop::IsWindowOnDesktop(pending.hwnd, pending.sourceDesktop)) {
+      pending.hwnd, pending.processId, pending.targetDesktop, pending.sourceDesktop, wanted);
+  if (returned && Platform::VirtualDesktop::IsWindowOnDesktop(pending.hwnd, pending.sourceDesktop) && wanted()) {
     Platform::Windows::PlaceWindowChecked(pending.hwnd, true, pending.sourceFrame);
   }
   ReconcileOverflowWindowOwnership(pending.hwnd);
   // A failed native follow uses the configured floating fallback, including
-  // when rollback cannot return the window home.
-  g_workspaces.UpdateEach(
-      g_workspaces.OwnersOf(pending.hwnd),
-      [&](const DesktopMonitorKey&, Workspace& workspace) { return workspace.Float(pending.hwnd); },
-      [](const DesktopMonitorKey& key) { Placement::ArrangeWorkspace(key); });
+  // when rollback cannot return the window home: it floats, centered as a window
+  // that failed its tile is. Overflow floated it in place before routing it, so
+  // it may float already, still at its old tile.
+  const auto owner = g_workspaces.UpdateOwner(pending.hwnd, [&](Workspace& workspace) {
+    if (workspace.Find(pending.hwnd)->pinned) return false;
+    workspace.Float(pending.hwnd);
+    return workspace.AwaitFloatingPlacement(pending.hwnd, {Placement::FloatingPlacementIntent::FailureCenter});
+  });
+  if (owner) Placement::ArrangeWorkspace(*owner);
   Platform::VirtualDesktop::RemoveEmptyOverflowDesktop(pending.targetDesktop, pending.sourceDesktop);
   Diagnostics::RecordEvent(L"overflow rollback hwnd=%p returned=%d", pending.hwnd, returned ? 1 : 0);
   if (!returned) {
     std::wstring name = Placement::ProcessDisplayName(pending.hwnd);
     if (name.empty()) name = L"a window";
-    TrayUi::ShowAppFlyout(L"Couldn't return " + name + L" to its desktop", {pending.hwnd});
+    TrayUi::ShowAppToast(L"Couldn't return " + name + L" to its desktop", {pending.hwnd});
   }
 }
 
@@ -14634,35 +17624,28 @@ static void RollbackOverflowMove(const PendingDesktopFollow& pending) {
 // A user desktop change cancels the follow and is never reversed.
 static bool UpdateOverflowDesktopFollow(
     const GUID& currentDesktop, bool desktopKnown, ULONGLONG now) {
-  bool waitForSwitch = false;
-  PendingDesktopFollow transition = g_wm.overflow.follow;
-  if (transition.hwnd) {
-    if (!Platform::Windows::IsSameLiveWindow(transition.hwnd, transition.processId) ||
-        !g_wm.overflow.windows.count(transition.hwnd) ||
-        !Platform::Input::NoInputSince(transition.inputTickMs) ||
-        !Platform::VirtualDesktop::IsWindowOnDesktop(transition.hwnd, transition.targetDesktop)) {
-      transition = {}; // User input or a changed lifetime cancels the follow.
-    } else if (desktopKnown && IsEqualGUID(currentDesktop, transition.targetDesktop)) {
-      // Desktop arrival is enough. Let the shell reveal and focus application
-      // views; neither a cloaking sample nor SetForegroundWindow proves readiness.
-      Diagnostics::RecordEvent(L"overflow desktop arrived target=%08X hwnd=%p",
-                               transition.targetDesktop.Data1, transition.hwnd);
-      ScheduleLifecycleReconcile(transition.hwnd);
-      transition = {};
-    } else if ((desktopKnown && !IsEqualGUID(currentDesktop, transition.sourceDesktop)) ||
-               now >= transition.deadlineTickMs) {
-      const PendingDesktopFollow failed = transition;
-      transition = {};
-      // A user-initiated desktop change should never be reversed.
-      if (desktopKnown && IsEqualGUID(currentDesktop, failed.sourceDesktop)) {
-        RollbackOverflowMove(failed);
-      }
-    } else {
-      waitForSwitch = true;
-    }
+  const PendingDesktopFollow follow = g_wm.overflow.follow;
+  if (!follow.hwnd) return false;
+  if (!Platform::Windows::IsSameLiveWindow(follow.hwnd, follow.processId) ||
+      !Platform::Input::NoInputSince(follow.inputTickMs) ||
+      !Platform::VirtualDesktop::IsWindowOnDesktop(follow.hwnd, follow.targetDesktop)) {
+    // User input or a changed lifetime cancels the follow.
+  } else if (desktopKnown && IsEqualGUID(currentDesktop, follow.targetDesktop)) {
+    // Desktop arrival is enough. Let the shell reveal and focus application
+    // views; neither a cloaking sample nor SetForegroundWindow proves readiness.
+    Diagnostics::RecordEvent(L"overflow desktop arrived target=%08X hwnd=%p",
+                             follow.targetDesktop.Data1, follow.hwnd);
+    ScheduleLifecycleReconcile(follow.hwnd);
+  } else if (desktopKnown && !IsEqualGUID(currentDesktop, follow.sourceDesktop)) {
+    // A user-initiated desktop change should never be reversed.
+  } else if (now >= follow.deadlineTickMs) {
+    // The follow stays set meanwhile, so a drag still cancels the rollback.
+    if (desktopKnown) RollbackOverflowMove(follow);
+  } else {
+    return g_wm.overflow.follow.hwnd != nullptr;  // The queries above can deliver a cancelling event.
   }
-  g_wm.overflow.follow = transition;
-  return waitForSwitch;
+  g_wm.overflow.follow = {};
+  return false;
 }
 
 // The workspace a desktop that overflow created starts with on `key`: an
@@ -14688,27 +17671,32 @@ struct OverflowDestination {
 // Brings a destination trial up to date with what its saved members are doing
 // now: forgets windows that are gone or have moved to another desktop or
 // monitor, and suspends or restores members as their physical state requires.
-// False when a desktop query fails, so the destination can't be judged.
+// False when a desktop query fails or a pin still needs reconciliation.
 static bool RefreshOverflowTrialMembers(const DesktopMonitorKey& key, HMONITOR monitor, Workspace& trial) {
   const auto oldRecords = trial.Records();
   for (const auto& member : oldRecords) {
-    GUID owner{};
     if (!Platform::Windows::IsSameLiveWindow(member.first, member.second.pid)) {
       trial.Forget(member.first);
-    } else if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(member.first, &owner)) {
-      return false;
-    } else if (!IsEqualGUID(owner, key.desktopId) || Platform::Windows::GetWindowPhysicalMonitor(member.first) != monitor) {
+      continue;
+    }
+    GUID owner{};
+    if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(member.first, &owner)) return false;
+    const bool pinned = Platform::VirtualDesktop::IsPinnedDesktopId(owner);
+    // A saved trial becomes the real workspace, so retain its pinned members.
+    if (pinned != member.second.pinned || (pinned && member.second.state == ManageState::Tiled)) return false;
+    if (pinned) continue;
+    if (!IsEqualGUID(owner, key.desktopId) || Platform::Windows::GetWindowPhysicalMonitor(member.first) != monitor) {
       trial.Forget(member.first);
-    } else {
-      const SuspensionReason reason = EffectiveSuspensionReason(
-          key, trial, member.first, member.second.state,
-          Platform::Windows::GetPhysicalSuspensionReason(member.first));
-      if (member.second.state == ManageState::Tiled && reason != SuspensionReason::None) {
-        trial.Suspend(member.first, reason);
-      } else if (member.second.state == ManageState::Suspended) {
-        if (reason == SuspensionReason::None) trial.Restore(member.first);
-        else trial.Suspend(member.first, reason);
-      }
+      continue;
+    }
+    const SuspensionReason reason = EffectiveSuspensionReason(
+        key, trial, member.first, member.second.state,
+        Platform::Windows::GetPhysicalSuspensionReason(member.first));
+    if (member.second.state == ManageState::Tiled && reason != SuspensionReason::None) {
+      trial.Suspend(member.first, reason);
+    } else if (member.second.state == ManageState::Suspended) {
+      if (reason == SuspensionReason::None) trial.Restore(member.first);
+      else trial.Suspend(member.first, reason);
     }
   }
   return true;
@@ -14716,11 +17704,11 @@ static bool RefreshOverflowTrialMembers(const DesktopMonitorKey& key, HMONITOR m
 
 // Adds to a destination trial the manageable windows on `monitor` and the
 // destination desktop that no workspace knows yet, admitted by discovery's own
-// Automatic admission (AdmitUntrackedSnapshot, AdmitUntrackedSuspendedSnapshot):
-// the trial is saved as the destination, so these become their real records.
+// Automatic admission (AdmitSnapshot): the trial is saved as the destination, so
+// these become their real records.
 // Skips `incoming`. False, with the trial unchanged, when a window can't be
 // judged: a failed cloak or desktop query, or a window another workspace still
-// claims or an initial-placement rule will move.
+// claims or a Move action will move.
 static bool ImportUntrackedDestinationWindows(
     const DesktopMonitorKey& key, HMONITOR monitor, HWND incoming, Workspace& trial) {
   struct CandidateEnumeration {
@@ -14728,8 +17716,8 @@ static bool ImportUntrackedDestinationWindows(
     HMONITOR monitor;
     const Workspace* trial;
     HWND incoming;
-    std::vector<HWND> active;     // Restored: discovery's active snapshot.
-    std::vector<HWND> suspended;  // Minimized or maximized: its suspended one.
+    std::vector<HWND> active;     // Restored.
+    std::vector<HWND> suspended;  // Minimized or maximized: admitted after those, as discovery does.
     bool complete = true;
   } context{&key, monitor, &trial, incoming, {}, {}};
   const BOOL enumerated = EnumWindows([](HWND candidate, LPARAM parameter) WINAPI -> BOOL {
@@ -14743,7 +17731,7 @@ static bool ImportUntrackedDestinationWindows(
       context.complete = false;
       return TRUE;
     }
-    if (cloaked) return TRUE; // Only source-desktop monitors are scanned.
+    if (Platform::Windows::EffectiveCloak(candidate, cloaked)) return TRUE; // Only source-desktop monitors are scanned.
     GUID desktop{};
     if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(candidate, &desktop)) {
       context.complete = false;
@@ -14751,9 +17739,9 @@ static bool ImportUntrackedDestinationWindows(
     }
     if (!IsEqualGUID(desktop, context.key->desktopId)) return TRUE;
     if (context.trial->HasRecord(candidate)) return TRUE;
-    // A stale owner must be reconciled before importing this destination;
-    // copying it here would duplicate ownership or lose its floating policy.
-    if (Platform::Windows::IsWindowTrackedInAnyState(candidate) || Platform::Windows::IsWindowAwaitingInitialPlacement(candidate)) {
+    // Its present owner must be reconciled before importing this destination:
+    // it can't be admitted here as well.
+    if (Platform::Windows::IsWindowTrackedInAnyState(candidate) || IsWindowAwaitingInitialPlacement(candidate)) {
       context.complete = false;
       return TRUE;
     }
@@ -14766,8 +17754,8 @@ static bool ImportUntrackedDestinationWindows(
     return TRUE;
   }, reinterpret_cast<LPARAM>(&context));
   if (!enumerated || !context.complete) return false;
-  AdmitUntrackedSnapshot(trial, context.active, true, true);
-  AdmitUntrackedSuspendedSnapshot(trial, context.suspended, true, true);
+  context.active.insert(context.active.end(), context.suspended.begin(), context.suspended.end());
+  AdmitSnapshot(trial, context.active, true);
   return true;
 }
 
@@ -14790,7 +17778,7 @@ static std::optional<OverflowDestination> PlanOverflowDestination(
   if (trial.Layout() == TileLayout::Floating) {
     if (!initial) return std::nullopt; // Another monitor must have room to tile.
     WindowRecord record = incoming;
-    record.pendingInsertionPlacement = false;
+    record.settling = false;
     trial.AdmitFloating(std::move(record));
     destination.frame = sourceFrame;
     return destination;
@@ -14806,8 +17794,7 @@ static std::optional<OverflowDestination> PlanOverflowDestination(
   // Predict monitor-DPI constraints, then probe again after a physical move.
   record.constraints = Model::RescaleConstraintsToDpi(record.constraints, metrics.dpi);
   const HWND anchor = InsertsAfterFocusedWindow(true) ? trial.LastFocusedTiledWindow() : nullptr;
-  if (anchor) trial.AdmitTiledAfter(std::move(record), anchor);
-  else trial.AdmitTiled(std::move(record));
+  trial.AdmitTiled(std::move(record), anchor);
   // Members' size limits, by the rule arrangement uses: the cached report,
   // unless there is none, it was taken at another DPI, or the window is still
   // settling into its slot. Windows imported above are unknown to MultiWM and
@@ -14819,7 +17806,7 @@ static std::optional<OverflowDestination> PlanOverflowDestination(
     if (member == hwnd) continue;
     const WindowRecord* cached = trial.Find(member);
     if (cached && cached->constraints.valid && cached->constraints.dpi == metrics.dpi &&
-        !cached->pendingInsertionPlacement) {
+        !cached->settling) {
       continue;
     }
     const WindowConstraints constraints = Platform::Windows::ProbeWindowConstraints(member);
@@ -14836,13 +17823,13 @@ static std::optional<OverflowDestination> PlanOverflowDestination(
   };
   if (fits(trial)) return destination;
   // Otherwise what arrangement's recovery does with the saved destination
-  // (RecoverUnsatisfiableLayout): move a pending admission, this one or a newer
+  // (RecoverUnsatisfiableLayout): move a settling window, this one or a newer
   // one, to a slot where everyone fits while preserving the other windows' order.
   // Its later steps aren't modelled: when this fails, the incoming window is
   // normally the admission that introduced the conflict, and would be floated.
-  Layout::AdmissionRecoveryPlan recovery;
-  if (!Layout::TryRecoverPendingAdmission(trial, metrics.workArea, metrics.gap,
-                                          Placement::OrderRemovalCandidates(trial, nullptr), nullptr, &recovery)) {
+  Layout::SettlingRecoveryPlan recovery;
+  if (!Layout::TryRecoverSettlingWindow(trial, metrics.workArea, metrics.gap,
+                                        Placement::OrderRemovalCandidates(trial, nullptr), nullptr, &recovery)) {
     return std::nullopt;
   }
   const size_t index = recovery.workspace.TiledIndex(hwnd);
@@ -14886,7 +17873,7 @@ static bool OverflowMoveStillWanted(const PendingWindowOverflow& request, const 
                                     const GUID& desktop, HMONITOR monitor) {
   const HWND hwnd = request.hwnd;
   return Platform::Windows::IsSameLiveWindow(hwnd, request.processId) &&
-         g_wm.overflow.windows.count(hwnd) && !Gestures::IsMoveSizeGestureInProgress(hwnd) &&
+         g_wm.HasPendingOverflow(hwnd) && !Gestures::IsMoveSizeGestureInProgress(hwnd) &&
          Platform::Windows::GetPhysicalSuspensionReason(hwnd) == SuspensionReason::None &&
          (hwnd == batch.foreground ? Platform::Input::NoInputSince(batch.inputTick)
                                    : Platform::Input::LastInputTick().has_value()) &&
@@ -14949,8 +17936,8 @@ static OverflowRequestResult TryCommitOverflowDestination(
   auto canMoveIncoming = [&] {
     const std::optional<DWORD> liveTick = Platform::Input::LastInputTick();
     return liveTick &&
-        (hwnd != batch.foreground || (GetForegroundWindow() == hwnd && *liveTick == batch.inputTick)) &&
-        Platform::Windows::IsSameLiveWindow(hwnd, processId) && g_wm.overflow.windows.count(hwnd) &&
+        (hwnd != batch.foreground || (Platform::Windows::ReadForegroundWindow() == hwnd && *liveTick == batch.inputTick)) &&
+        Platform::Windows::IsSameLiveWindow(hwnd, processId) && g_wm.HasPendingOverflow(hwnd) &&
         Platform::VirtualDesktop::IsCurrentDesktop(request.sourceDesktop) &&
         Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, request.sourceDesktop) &&
         Platform::Windows::GetWindowPhysicalMonitor(hwnd) == source.monitor &&
@@ -14995,10 +17982,11 @@ static OverflowRequestResult TryCommitOverflowDestination(
   // Change monitors while the HWND is still visible. Off-desktop placement
   // is suppressed by the ordinary safety gate. Verify the app's real DPI
   // contract before committing its virtual-desktop ownership.
+  PlacementObservation monitorPlacement;
   if (monitor != source.monitor) {
-    const PlacementObservation placed = Platform::Windows::PlaceWindowChecked(hwnd, source.incoming.canMove, destination->frame);
+    monitorPlacement = Platform::Windows::PlaceWindowChecked(hwnd, source.incoming.canMove, destination->frame);
     source.incoming.constraints = Platform::Windows::ProbeWindowConstraints(hwnd);
-    bool moveAccepted = placed.result == PlacementResult::Success &&
+    bool moveAccepted = monitorPlacement.result == PlacementResult::Success &&
         Platform::Windows::GetWindowPhysicalMonitor(hwnd) == monitor && source.incoming.constraints.valid;
     if (moveAccepted) {
       destination = PlanOverflowDestination(
@@ -15011,7 +17999,7 @@ static OverflowRequestResult TryCommitOverflowDestination(
   }
   const bool differentDesktop = !IsEqualGUID(desktop, request.sourceDesktop);
   if (differentDesktop && !Platform::VirtualDesktop::MoveWindowToDesktop(
-          hwnd, processId, request.sourceDesktop, desktop)) {
+          hwnd, processId, request.sourceDesktop, desktop, [&] { return g_wm.HasPendingOverflow(hwnd); })) {
     return rollBackAndFail();
   }
   if (!Platform::VirtualDesktop::IsWindowOnDesktop(hwnd, desktop) ||
@@ -15022,7 +18010,7 @@ static OverflowRequestResult TryCommitOverflowDestination(
   const WindowRecord* liveRecord = sourceLoaded ? source.workspace.Find(hwnd) : nullptr;
   if (!liveRecord || liveRecord->pid != processId ||
       liveRecord->tilingGeneration != request.tilingGeneration ||
-      !g_wm.overflow.windows.count(hwnd)) {
+      !g_wm.HasPendingOverflow(hwnd)) {
     return repairOwnershipAndFail();
   }
   // Destination membership can change during the native calls. Repeat the
@@ -15044,9 +18032,12 @@ static OverflowRequestResult TryCommitOverflowDestination(
   if (!OverflowMoveStillWanted(request, batch, desktop, monitor)) return repairOwnershipAndFail();
   source.workspace.Forget(hwnd);
   g_workspaces.Save(source.key, source.workspace);
+  if (destination->workspace.Layout() != TileLayout::Floating) {
+    destination->workspace.AcceptSizeChange(hwnd, monitorPlacement.before, monitorPlacement.observed, Model::SizeOrigin::Tile);
+  }
   g_workspaces.Save(targetKey, destination->workspace);
   if (createDesktop) SeedOverflowDesktopOnOtherMonitors(desktop, request.sourceDesktop, monitor, metadata);
-  AddPendingWorkspaceArrange(desktop, monitor);
+  Placement::MarkArrangeDue(targetKey);
   if (!differentDesktop) Placement::ArrangeWorkspace(targetKey);
   OverflowRequestResult result{OverflowOutcome::Placed};
   result.placedFloating = destination->workspace.Layout() == TileLayout::Floating;
@@ -15066,13 +18057,14 @@ static OverflowRequestResult ProcessOverflowRequest(
   const HWND hwnd = request.hwnd;
   const DWORD processId = request.processId;
   if (!processId || !Platform::Windows::IsSameLiveWindow(hwnd, processId) ||
-      !g_wm.overflow.windows.count(hwnd) || Gestures::IsMoveSizeGestureInProgress(hwnd)) return {OverflowOutcome::Ignored};
+      !g_wm.HasPendingOverflow(hwnd) || Gestures::IsMoveSizeGestureInProgress(hwnd)) return {OverflowOutcome::Ignored};
   GUID observedDesktop{};
   source.monitor = Platform::Windows::GetWindowPhysicalMonitor(hwnd);
-  if (!batch.desktopKnown || !Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &observedDesktop) ||
-      !DesktopMonitorKey::FromHMonitor(observedDesktop, source.monitor, &source.key)) {
+  if (!batch.desktopKnown || !Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &observedDesktop)) {
     return {OverflowOutcome::Retry};
   }
+  if (Platform::VirtualDesktop::IsPinnedDesktopId(observedDesktop)) return {OverflowOutcome::Ignored};
+  if (!DesktopMonitorKey::FromHMonitor(observedDesktop, source.monitor, &source.key)) return {OverflowOutcome::Retry};
   if (!IsEqualGUID(observedDesktop, request.sourceDesktop) ||
       source.key.monitor.deviceId != request.sourceMonitorId) {
     // An app or the shell can relocate a queued window. Preserve its overflow
@@ -15083,9 +18075,9 @@ static OverflowRequestResult ProcessOverflowRequest(
   }
   if (!g_workspaces.Load(source.key, &source.workspace)) return {OverflowOutcome::Ignored};
   const WindowRecord* sourceRecord = source.workspace.Find(hwnd);
-  if (!sourceRecord || sourceRecord->pid != processId ||
+  if (!sourceRecord || sourceRecord->pinned || sourceRecord->pid != processId ||
       sourceRecord->tilingGeneration != request.tilingGeneration ||
-      !g_wm.overflow.windows.count(hwnd) ||
+      !g_wm.HasPendingOverflow(hwnd) ||
       sourceRecord->state != ManageState::Floating || sourceRecord->alwaysFloating ||
       source.workspace.Layout() == TileLayout::Floating || Platform::Windows::IsWindowExcludedByRules(hwnd) ||
       Platform::Windows::ShouldWindowAlwaysFloat(hwnd)) return {OverflowOutcome::Ignored};
@@ -15101,7 +18093,7 @@ static OverflowRequestResult ProcessOverflowRequest(
 
   source.incoming = *sourceRecord;
   source.incoming.state = ManageState::Tiled;
-  source.incoming.pendingDefaultFloatingCenter = false;
+  source.incoming.pendingFloatingPlacement.reset();
   source.incoming.constraints = Platform::Windows::ProbeWindowConstraints(hwnd);
   if (!source.incoming.constraints.valid || !source.incoming.constraints.dpi) {
     // A missing startup constraint report is not evidence that the app cannot
@@ -15132,10 +18124,7 @@ static OverflowRequestResult ProcessOverflowRequest(
 
   OverflowRequestResult result{OverflowOutcome::NoDestination};
   // Try source capacity first, then other monitors, then at most one new desktop.
-  // The source may have changed layout since the release.
-  const bool allowNewDesktop =
-      request.allowNewDesktop && LayoutPolicyOf(source.workspace.Layout()).overflowMayCreateDesktop;
-  const size_t candidateCount = monitors.size() + (allowNewDesktop && g_settings.overflowCreateDesktop ? 1 : 0);
+  const size_t candidateCount = monitors.size() + (g_settings.overflowCreateDesktop ? 1 : 0);
   for (size_t index = 0; index < candidateCount; ++index) {
     const bool createDesktop = index == monitors.size();
     const HMONITOR monitor = createDesktop ? source.monitor : monitors[index];
@@ -15143,17 +18132,17 @@ static OverflowRequestResult ProcessOverflowRequest(
     if (result.outcome != OverflowOutcome::NoDestination) break;
   }
 
-  if (result.outcome != OverflowOutcome::Placed && IsWindow(hwnd) && g_wm.overflow.windows.count(hwnd) &&
+  if (result.outcome != OverflowOutcome::Placed && IsWindow(hwnd) && g_wm.HasPendingOverflow(hwnd) &&
       (result.outcome == OverflowOutcome::Retry || Platform::Windows::IsSuspendedOrCloaked(hwnd))) {
     return {OverflowOutcome::Retry};
   }
   if (result.outcome == OverflowOutcome::NoDestination) {
     Diagnostics::RecordEvent(L"overflow fallback hwnd=%p reason=no viable destination", hwnd);
     Workspace fallback;
-    if (g_workspaces.Load(source.key, &fallback)) {
-      Placement::FloatingPlacementHint hint;
-      hint.intent = Placement::FloatingPlacementIntent::FailureCenter;
-      if (Placement::RepairFloatingGeometry(source.key, fallback, hwnd, hint)) g_workspaces.Save(source.key, fallback);
+    if (g_workspaces.Load(source.key, &fallback) &&
+        fallback.AwaitFloatingPlacement(hwnd, {Placement::FloatingPlacementIntent::FailureCenter})) {
+      g_workspaces.Save(source.key, fallback);
+      Placement::PlaceWindowsAwaitingFloatingPlacement(source.key);
     }
   }
   if (result.outcome == OverflowOutcome::Retry) result.outcome = OverflowOutcome::Failed;
@@ -15166,13 +18155,10 @@ static HMONITOR FinishedOverflowFloatMonitor(const PendingWindowOverflow& reques
   if (result.outcome != OverflowOutcome::NoDestination && result.outcome != OverflowOutcome::Failed &&
       !result.placedFloating) return nullptr;
   if (!Platform::Windows::IsSameLiveWindow(request.hwnd, request.processId)) return nullptr;
-  const auto owners = g_workspaces.OwnersOf(request.hwnd);
-  Workspace workspace;
-  if (owners.size() != 1 || !g_workspaces.Load(owners.front(), &workspace)) return nullptr;
-  const WindowRecord* record = workspace.Find(request.hwnd);
+  const WindowRecord* record = g_workspaces.RecordOf(request.hwnd);
   if (!record || record->pid != request.processId || record->state != ManageState::Floating || record->alwaysFloating ||
       (!result.placedFloating && record->tilingGeneration != request.tilingGeneration)) return nullptr;
-  return owners.front().ResolveMonitor();
+  return g_workspaces.OwnerOf(request.hwnd)->ResolveMonitor();
 }
 
 // Overflow work runs only after admission/arrangement has saved every source.
@@ -15193,37 +18179,56 @@ static void ProcessWindowOverflow() {
   batch.desktopKnown = Platform::VirtualDesktop::GetCurrentDesktopId(&batch.desktop);
   bool waitForSwitch = UpdateOverflowDesktopFollow(batch.desktop, batch.desktopKnown, now);
 
-  std::vector<PendingWindowOverflow> pending;
-  pending.swap(g_wm.overflow.queue);
-  batch.foreground = GetForegroundWindow();
+  const std::vector<PendingWindowOverflow> pending = g_wm.overflow.queue;
+  batch.foreground = Platform::Windows::ReadForegroundWindow();
   batch.inputTick = Platform::Input::LastInputTick().value_or(0);
-  PendingDesktopFollow follow{};
+  const PendingDesktopFollow earlierFollow = g_wm.overflow.follow;
+  bool newFollow = false;
   std::unordered_map<HMONITOR, std::vector<SpaceFloat>> floatsByMonitor;
   for (PendingWindowOverflow request : pending) {
     const auto result = ProcessOverflowRequest(request, batch);
-    if (result.outcome == OverflowOutcome::Retry) {
-      g_wm.overflow.queue.push_back(std::move(request));
-    } else if (HMONITOR monitor = FinishedOverflowFloatMonitor(request, result)) {
-      floatsByMonitor[monitor].push_back({request.hwnd, request.reason, request.announceLocalFloat});
+    // The request stayed queued meanwhile; gone now, it was cancelled. A newer
+    // one, for a window released again at its destination, comes after it.
+    const auto queued = std::ranges::find_if(g_wm.overflow.queue, [&](const PendingWindowOverflow& other) {
+      return other.hwnd == request.hwnd && other.tilingGeneration == request.tilingGeneration;
+    });
+    if (queued != g_wm.overflow.queue.end()) {
+      if (result.follow.hwnd) {
+        g_wm.overflow.follow = result.follow;
+        newFollow = true;
+      }
+      if (result.outcome == OverflowOutcome::Retry) {
+        *queued = request;  // With the ownership it was rebased to.
+      } else {
+        g_wm.overflow.queue.erase(queued);
+      }
     }
-    if (result.follow.hwnd) follow = result.follow;
+    if (result.outcome == OverflowOutcome::Retry) continue;
+    if (HMONITOR monitor = FinishedOverflowFloatMonitor(request, result)) {
+      floatsByMonitor[monitor].push_back({request.hwnd, request.reason, request.announceLocalFloat, request.shortSide});
+    }
   }
   for (const auto& [monitor, floats] : floatsByMonitor) Placement::ReportSpaceFloats(floats, monitor);
 
-  if (follow.hwnd) {
-    if (Platform::Input::NoInputSince(follow.inputTickMs) && IsWindow(follow.hwnd) &&
-        g_wm.overflow.windows.count(follow.hwnd) &&
+  if (newFollow) {
+    const PendingDesktopFollow follow = g_wm.overflow.follow;  // Empty when cancelled since.
+    bool switching = false;
+    if (follow.hwnd && Platform::Input::NoInputSince(follow.inputTickMs) && IsWindow(follow.hwnd) &&
         Platform::VirtualDesktop::IsCurrentDesktop(follow.sourceDesktop)) {
-      if (Platform::VirtualDesktop::SwitchToDesktop(follow.hwnd, follow.processId, follow.targetDesktop, follow.sourceDesktop, follow.inputTickMs)) {
-        follow.deadlineTickMs = GetTickCount64() + kOverflowFollowTimeoutMs;
-        g_wm.overflow.follow = follow;
-        RuntimeLifecycle::MarkDesktopTransitionPending();
-        waitForSwitch = true;
-        ScheduleLifecycleReconcile(nullptr);
-      } else {
-        if (Platform::Input::NoInputSince(follow.inputTickMs) &&
-            Platform::VirtualDesktop::IsCurrentDesktop(follow.sourceDesktop)) RollbackOverflowMove(follow);
+      switching = Platform::VirtualDesktop::SwitchToDesktop(
+          follow.targetDesktop, [&] { return IsFollowWanted(follow, g_wm.overflow.follow); });
+      if (!switching && Platform::Input::NoInputSince(follow.inputTickMs) &&
+          Platform::VirtualDesktop::IsCurrentDesktop(follow.sourceDesktop)) {
+        RollbackOverflowMove(follow);
       }
+    }
+    if (switching) {
+      g_wm.overflow.follow.deadlineTickMs = GetTickCount64() + kOverflowFollowTimeoutMs;
+      RuntimeLifecycle::MarkDesktopTransitionPending();
+      waitForSwitch = true;
+      ScheduleLifecycleReconcile(nullptr);
+    } else {
+      g_wm.overflow.follow = earlierFollow;  // Its next poll drops it if it ended meanwhile.
     }
   }
   ULONGLONG nextDue = waitForSwitch ? GetTickCount64() + 50 : 0;
@@ -15238,8 +18243,8 @@ static void ProcessWindowOverflow() {
 }
 
 } // namespace Reconcile
-// WHAM@5 end 26
-// WHAM@5 begin 27: src/multiwm/commands/commands.h
+// WHAM@5 end 32
+// WHAM@5 begin 33: src/multiwm/commands/commands.h
 // Hotkey and tray commands, and the policy for completed user drags and resizes.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -15253,184 +18258,18 @@ struct TiledDropTarget {
   bool operator==(const TiledDropTarget&) const = default;
 };
 
-// A tiled window whose cell `candidate` (planned as `candidateRects`) would move
-// while the window is hung and shown by its ghost, or nullptr. MultiWM can't
-// move a ghost: dwm.exe owns it and refuses positioning from other processes, so
-// only the ghost itself can move, when the user drags it. A cell may stay where
-// `current` plans it, or land exactly where the ghost is shown.
-static HWND FindGhostAUserChangeWouldMove(
-    const Workspace* current, const Workspace& candidate, const std::vector<RECT>& candidateRects,
-    const Platform::Monitors::WorkspaceMetrics& metrics) {
-  std::vector<RECT> currentRects;
-  bool currentPlanned = false;
-  for (size_t i = 0; i < candidate.TiledWindows().size() && i < candidateRects.size(); ++i) {
-    const HWND hwnd = candidate.TiledWindows()[i];
-    const WindowRecord* record = candidate.Find(hwnd);
-    if (!record || record->ghostSize.cx <= 0 || record->ghostSize.cy <= 0) continue;
-    const RECT& planned = candidateRects[i];
-    if (current && !currentPlanned) {
-      currentPlanned = true;
-      if (Layout::BuildWorkspaceLayoutPlan(*current, metrics.workArea, metrics.gap, &currentRects) !=
-          Layout::LayoutPlanStatus::Success) {
-        currentRects.clear();
-      }
-    }
-    const size_t was = current ? current->TiledIndex(hwnd) : Workspace::kNotFound;
-    if (was < currentRects.size() && Layout::RectsNear(planned, currentRects[was])) continue;
-    RECT shown{};
-    if (Platform::Windows::GetDisplayedWindowFrameRect(hwnd, &shown) && Layout::RectsNear(planned, shown)) continue;
-    return hwnd;
-  }
-  return nullptr;
-}
-
-// True, after telling the user, when `candidate` would move a hung window's
-// ghost (FindGhostAUserChangeWouldMove).
-static bool RefuseMovingAGhost(
-    const Workspace* current, const Workspace& candidate, const std::vector<RECT>& rects,
-    const Platform::Monitors::WorkspaceMetrics& metrics, HMONITOR monitor, const wchar_t* action) {
-  const HWND ghosted = FindGhostAUserChangeWouldMove(current, candidate, rects, metrics);
-  if (!ghosted) return false;
-  std::wstring name = Placement::ProcessDisplayName(ghosted);
-  if (name.empty()) name = L"A window";
-  TrayUi::ShowAppFlyout(name + L" isn't responding and can't be moved", {ghosted}, monitor);
-  Diagnostics::RecordEvent(L"layout mutation rejected action=%ls: hung window can't move hwnd=%p",
-                           action ? action : L"Layout mutation", ghosted);
-  return true;
-}
-
-// Plans `candidate`, a user change of `kind`, into `rects`. A layout change to
-// Dwindle that doesn't fit as is may reassign windows to slots that fit, which
-// replaces `candidate`. That reassignment was always accepted unplanned, so
-// `*acceptAsIs` is set when it can't then be planned for the checks that follow.
-static Layout::LayoutPlanStatus PlanUserLayoutMutation(
-    Workspace& candidate, Placement::UserLayoutMutationKind kind, const wchar_t* action,
-    const Platform::Monitors::WorkspaceMetrics& metrics, std::vector<RECT>* rects, bool* acceptAsIs) {
-  Layout::LayoutPlanStatus status = Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, rects);
-  if (status != Layout::LayoutPlanStatus::Unsatisfiable || candidate.Layout() != TileLayout::Dwindle ||
-      kind != Placement::UserLayoutMutationKind::LayoutChange) {
-    return status;
-  }
-  Workspace reassigned = candidate;
-  size_t movedWindowCount = 0;
-  if (!Layout::ReassignDwindleLayoutConversionForConstraints(reassigned, metrics.workArea, metrics.gap,
-                                                              &movedWindowCount)) {
-    return status;
-  }
-  candidate = std::move(reassigned);
-  Diagnostics::RecordEvent(L"dwindle layout conversion reassigned windows action=%ls moved=%zu",
-                           action ? action : L"Change layout", movedWindowCount);
-  status = Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, rects);
-  *acceptAsIs = status != Layout::LayoutPlanStatus::Success;
-  return status;
-}
-
-static Layout::LayoutPlanStatus PlanBspDrop(
-    Workspace& candidate, const Workspace& previous, HWND source, const TiledDropTarget& target,
-    const Platform::Monitors::WorkspaceMetrics& metrics, std::vector<RECT>& rects,
-    std::optional<RECT>& bspDropEdge) {
-  const auto cells = Model::PlanBspCells(previous, metrics.workArea, metrics.gap).rects;
-  const size_t targetIndex = previous.TiledIndex(target.window);
-  if (targetIndex >= cells.size() || IsRectEmpty(&cells[targetIndex])) {
-    return Layout::LayoutPlanStatus::Unsatisfiable;
-  }
-
-  RECT edge = cells[targetIndex];
-  const bool horizontal = target.zone == TileDropZone::Left || target.zone == TileDropZone::Right;
-  const LONG span = horizontal ? Layout::RectWidth(edge) : Layout::RectHeight(edge);
-  const LONG edgeSize = static_cast<LONG>((static_cast<int64_t>(span) * g_settings.bspSplitEdgePercent + 99) / 100);
+// The edge a drop onto `target` splits, as a merge's edge drop. No value for a
+// center drop, which never merges.
+static std::optional<Placement::BspEdgeDrop> MergeEdgeDrop(const TiledDropTarget& target) {
+  using Placement::TileEdge;
   switch (target.zone) {
-    case TileDropZone::Left: edge.right = edge.left + edgeSize; break;
-    case TileDropZone::Right: edge.left = edge.right - edgeSize; break;
-    case TileDropZone::Top: edge.bottom = edge.top + edgeSize; break;
-    case TileDropZone::Bottom: edge.top = edge.bottom - edgeSize; break;
-    case TileDropZone::Center: return Layout::LayoutPlanStatus::Unsatisfiable;
+    case TileDropZone::Left: return Placement::BspEdgeDrop{target.window, TileEdge::Left};
+    case TileDropZone::Right: return Placement::BspEdgeDrop{target.window, TileEdge::Right};
+    case TileDropZone::Top: return Placement::BspEdgeDrop{target.window, TileEdge::Top};
+    case TileDropZone::Bottom: return Placement::BspEdgeDrop{target.window, TileEdge::Bottom};
+    case TileDropZone::Center: break;
   }
-  bspDropEdge = edge;
-  return Layout::PlanOrTurnNewBspSplit(candidate, metrics.workArea, metrics.gap, &rects,
-                                            Layout::BspMergeDestination{source, *bspDropEdge});
-}
-
-// User-authored geometry changes are rejected before commit when cached native
-// constraints already make them impossible. A short-lived transaction handles a
-// minimum that an application changes only during the resulting placement.
-static bool ValidateUserLayoutMutation(
-    const DesktopMonitorKey& key, HMONITOR monitor, const Workspace& previous,
-    Workspace& candidate, HWND subject, Placement::UserLayoutMutationKind kind,
-    const wchar_t* action, const TiledDropTarget* mergeTarget, std::optional<RECT>& bspDropEdge) {
-  // A same-DPI native minimum can change while no placement is occurring.
-  // Refresh the committed workspace first, persist that application-owned state,
-  // then mirror it into the geometry-mutated candidate before deciding whether
-  // the user's operation is feasible.
-  Workspace current;
-  bool committedConstraintsChanged = false;
-  const bool haveCurrent = g_workspaces.Load(key, &current);
-  if (haveCurrent) {
-    committedConstraintsChanged =
-        Placement::RefreshWorkspaceNativeConstraints(current, true, L"user mutation");
-    if (committedConstraintsChanged) {
-      g_workspaces.Save(key, current);
-    }
-    for (HWND hwnd : candidate.TiledWindows()) {
-      const WindowRecord* currentRecord = current.Find(hwnd);
-      if (currentRecord) {
-        candidate.UpdateConstraints(hwnd, currentRecord->constraints);
-        candidate.UpdateGhostSize(hwnd, currentRecord->ghostSize);
-      }
-    }
-  }
-
-  Platform::Monitors::WorkspaceMetrics metrics;
-  std::vector<RECT> rects;
-  bool acceptAsIs = false;
-  Layout::LayoutPlanStatus status = Layout::LayoutPlanStatus::Unsatisfiable;
-  if (Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) {
-    if (mergeTarget) {
-      status = PlanBspDrop(candidate, previous, subject, *mergeTarget, metrics, rects, bspDropEdge);
-    } else {
-      status = PlanUserLayoutMutation(candidate, kind, action, metrics, &rects, &acceptAsIs);
-    }
-  }
-  if (acceptAsIs || status == Layout::LayoutPlanStatus::NotApplicable) return true;
-  if (status == Layout::LayoutPlanStatus::Success) {
-    return !RefuseMovingAGhost(haveCurrent ? &current : nullptr, candidate, rects, metrics, monitor, action);
-  }
-
-  Placement::ReportRejectedLayoutMutation(
-      key, monitor, kind, action ? action : L"Layout mutation", subject,
-      candidate, rects);
-  // If the rejection exposed a changed native contract, reconcile the committed
-  // layout only when that existing layout is itself no longer feasible. Avoid an
-  // unnecessary reflow merely because the rejected candidate needed fresh data.
-  if (committedConstraintsChanged) {
-    Platform::Monitors::WorkspaceMetrics committedMetrics;
-    std::vector<RECT> committedRects;
-    if (Platform::Monitors::GetWorkspaceMetrics(monitor, &committedMetrics)) {
-      if (Layout::BuildWorkspaceLayoutPlan(
-              current, committedMetrics.workArea, committedMetrics.gap,
-              &committedRects) == Layout::LayoutPlanStatus::Unsatisfiable) {
-        Placement::ArrangeWorkspace(key);
-      }
-    }
-  }
-  return false;
-}
-
-// Validates `candidate`, a user change to `previous`, and on success keeps
-// `previous` so the change can be rolled back if the windows refuse their new
-// tiles. Validation may update `candidate` (refreshed native minimums, or a
-// Dwindle reassignment for a layout change). Saving the candidate stays with
-// the caller. False when the change is rejected; the user was told why.
-static bool AcceptUserLayoutMutation(
-    const DesktopMonitorKey& key, HMONITOR monitor, const Workspace& previous,
-    Workspace& candidate, HWND subject, Placement::UserLayoutMutationKind kind,
-    const wchar_t* action, const TiledDropTarget* mergeTarget = nullptr) {
-  std::optional<RECT> bspDropEdge;
-  if (!ValidateUserLayoutMutation(key, monitor, previous, candidate, subject, kind, action, mergeTarget, bspDropEdge)) {
-    return false;
-  }
-  Placement::RememberPendingLayoutMutation(key, previous, candidate, subject, kind, action, bspDropEdge);
-  return true;
+  return std::nullopt;
 }
 
 // The foreground window with a copy of the workspace that owns its desktop and
@@ -15442,7 +18281,8 @@ struct ForegroundWorkspace {
   Workspace workspace;
 };
 
-static std::optional<ForegroundWorkspace> LoadForegroundWorkspace(HWND foreground = GetForegroundWindow()) {
+static std::optional<ForegroundWorkspace> LoadForegroundWorkspace(
+    HWND foreground = Platform::Windows::ReadForegroundWindow()) {
   ForegroundWorkspace current;
   if (!foreground) return std::nullopt;
   const HWND hung = Platform::Windows::HungWindowOfGhost(foreground);
@@ -15455,13 +18295,15 @@ static std::optional<ForegroundWorkspace> LoadForegroundWorkspace(HWND foregroun
       !g_workspaces.Load(current.key, &current.workspace)) {
     return std::nullopt;
   }
+  const WindowRecord* record = g_workspaces.RecordOf(current.foreground);
+  if (record && record->pinned) return std::nullopt;
   return current;
 }
 
 // A window command that does nothing says why, rather than failing silently
 // (Show Toasts permitting). On the focused window's monitor when known.
 static void ReportCommandRefused(const wchar_t* text, const std::optional<ForegroundWorkspace>& current) {
-  TrayUi::ShowCommandFailureFlyout(text, current ? current->monitor : nullptr);
+  TrayUi::ShowCommandFailureToast(text, current ? current->monitor : nullptr);
 }
 
 // The command found no window to act on: MultiWM doesn't manage the focused
@@ -15471,71 +18313,126 @@ static void ReportNoTargetWindow(const std::optional<ForegroundWorkspace>& curre
   ReportCommandRefused(known ? L"This window isn't tiled" : L"This window isn't managed", current);
 }
 
-static constexpr const wchar_t* kNotInFloatingLayout = L"Not available in the Floating layout";
+// True when `workspace`'s layout keeps no order to change (the Floating
+// layout); `*why` is what the refused command says: a paused workspace is in
+// the Floating layout too, but the user sees its paused layout.
+static bool HasNoTiledOrder(const Workspace& workspace, const wchar_t** why) {
+  if (LayoutPolicyOf(workspace.Layout()).orderKeys != OrderKeys::None) return false;
+  *why = workspace.PausedLayout() ? L"Tiling is paused" : L"Not available in the Floating layout";
+  return true;
+}
 
-// Promote the focused window, or rotate its immediate divider in BSP.
-void ApplyLayoutAction(HWND foreground = GetForegroundWindow()) {
-  ++Diagnostics::g_runtime.counters.layoutActionCommands;
+// BSP has no master, so Set Master trades places with the largest window as
+// shown. `focused`, a tiled window, is returned when it is the largest or
+// within 1% of it, so two even halves don't swap for nothing; ties go to the
+// first. Pure; `workArea` and `gap` are physical.
+static HWND LargestBspWindow(const Workspace& workspace, HWND focused, const RECT& workArea, LONG gap) {
+  const std::vector<RECT> cells = Model::PlanBspCells(workspace, workArea, gap).rects;
+  const size_t focusedIndex = workspace.TiledIndex(focused);
+  if (cells.empty() || focusedIndex >= cells.size()) return nullptr;
+  size_t largest = 0;
+  for (size_t i = 1; i < cells.size(); ++i) {
+    if (Layout::RectAreaLL(cells[i]) > Layout::RectAreaLL(cells[largest])) largest = i;
+  }
+  if (Layout::RectAreaLL(cells[focusedIndex]) * 100 >= Layout::RectAreaLL(cells[largest]) * 99) return focused;
+  return workspace.TiledWindows()[largest];
+}
+
+// The window Set Master swaps `focused` with: the master (the first window),
+// or in a split tree the largest one. Null when the work area can't be read.
+static HWND SetMasterPartner(const Workspace& workspace, HWND focused, HMONITOR monitor) {
+  if (LayoutPolicyOf(workspace.Layout()).orderKeys != OrderKeys::SplitTree) return workspace.TiledWindows().front();
+  Platform::Monitors::WorkspaceMetrics metrics;
+  if (!Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) return nullptr;
+  return LargestBspWindow(workspace, focused, metrics.workArea, metrics.gap);
+}
+
+// Moves the focused window to the master slot (in BSP, the largest window's place).
+void SwapMaster(HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.swapMasterCommands;
   auto current = LoadForegroundWorkspace(foreground);
   if (!current) return ReportNoTargetWindow(current);
   const Workspace& workspace = current->workspace;
-  const LayoutAction layoutAction = LayoutPolicyOf(workspace.Layout()).layoutAction;
-  if (layoutAction == LayoutAction::None) return ReportCommandRefused(kNotInFloatingLayout, current);
+  const wchar_t* refused = nullptr;
+  if (HasNoTiledOrder(workspace, &refused)) return ReportCommandRefused(refused, current);
+  const OrderKeys orderKeys = LayoutPolicyOf(workspace.Layout()).orderKeys;
 
   const HWND focused = Platform::Windows::ResolveToTiledWindow(current->foreground, workspace.TiledWindows());
   if (!focused) return ReportNoTargetWindow(current);
+  const bool tree = orderKeys == OrderKeys::SplitTree;
+  const HWND oldMaster = SetMasterPartner(workspace, focused, current->monitor);
+  if (!oldMaster) return;
+  if (focused == oldMaster) {
+    return ReportCommandRefused(tree ? L"Already the largest window" : L"Already the master window", current);
+  }
   Workspace candidate = workspace;
-  using Kind = Placement::UserLayoutMutationKind;
-  const bool rotate = layoutAction == LayoutAction::RotateSplit;
-  const auto kind = rotate ? Kind::BspRotate : Kind::Order;
-  const wchar_t* action = rotate ? L"Rotate split" : L"Set master";
+  if (tree ? !candidate.SwapTiled(focused, oldMaster) : !candidate.MakeMaster(focused)) return;
+  if (!Placement::CommitUserLayoutMutation({current->key, current->monitor, workspace, focused,
+                                            Placement::UserLayoutMutationKind::Order, L"Set master"},
+                                           std::move(candidate))) {
+    return;
+  }
+  Diagnostics::RecordEvent(L"Swap Master old=%p new=%p", oldMaster, focused);
+}
+
+// In a split tree, rotates the focused window's parent split a quarter turn:
+// clockwise, A|B becomes A over B; counter-clockwise, B over A. Each side keeps
+// its share. When the quarter turn doesn't fit, rotates a half turn instead
+// (B|A). False, doing nothing, when the layout has no split tree or the focused
+// window shares no shown split.
+static bool RotateFocusedSplit(bool clockwise, HWND foreground) {
+  auto current = LoadForegroundWorkspace(foreground);
+  if (!current || LayoutPolicyOf(current->workspace.Layout()).orderKeys != OrderKeys::SplitTree) return false;
+  const Workspace& workspace = current->workspace;
+  const HWND focused = Platform::Windows::ResolveToTiledWindow(current->foreground, workspace.TiledWindows());
+  if (!focused) return false;
+  Platform::Monitors::WorkspaceMetrics metrics;
+  if (!Platform::Monitors::GetWorkspaceMetrics(current->monitor, &metrics)) return true;
   const BspTree& tree = workspace.Bsp();
-  size_t divider = BspTree::kNotFound;
-  HWND oldMaster = nullptr;
-  if (rotate) {
-    Platform::Monitors::WorkspaceMetrics metrics;
-    if (!Platform::Monitors::GetWorkspaceMetrics(current->monitor, &metrics)) return;
-    const size_t leaf = tree.FindLeaf(focused);
-    if (leaf != BspTree::kNotFound) divider = tree.Parent(leaf);
-    const auto shown = Model::PlanBspCells(workspace, metrics.workArea, metrics.gap);
-    if (std::ranges::none_of(shown.splits, [divider](const Layout::BspSplit& split) { return split.node == divider; })) {
-      return ReportCommandRefused(L"No shared split to rotate", current);
-    }
-    Layout::TurnBspSplit(candidate, divider, metrics.workArea);
-  } else {
-    if (focused == workspace.TiledWindows().front()) return ReportCommandRefused(L"Already the master window", current);
-    if (!candidate.MakeMaster(focused, &oldMaster)) return;
+  const size_t leaf = tree.FindLeaf(focused);
+  const size_t divider = leaf == BspTree::kNotFound ? BspTree::kNotFound : tree.Parent(leaf);
+  const auto shown = Model::PlanBspCells(workspace, metrics.workArea, metrics.gap);
+  if (std::ranges::none_of(shown.splits, [divider](const Layout::BspSplit& split) { return split.node == divider; })) {
+    return false;
   }
 
-  const DesktopMonitorKey& key = current->key;
-  if (!AcceptUserLayoutMutation(key, current->monitor, workspace, candidate, focused, kind, action)) return;
-  g_workspaces.Save(key, candidate);
-  if (rotate) {
-    for (size_t i = divider + 1, end = tree.SubtreeEnd(divider); i < end; ++i) {
-      if (HWND window = tree.Nodes()[i].window) Gestures::ClearMoveSizeSamples(window);
-    }
-    Diagnostics::RecordEvent(L"BSP split rotated hwnd=%p", focused);
-  } else {
-    Gestures::ClearMoveSizeSamples(oldMaster);
-    Gestures::ClearMoveSizeSamples(focused);
-    Diagnostics::RecordEvent(L"Swap Master old=%p new=%p", oldMaster, focused);
+  // Choose between the quarter and the half turn with the windows' current
+  // minimum sizes. The commit refreshes them too, and would otherwise refuse a
+  // quarter turn planned with outdated ones instead of falling back.
+  Workspace refreshed = workspace;
+  if (Placement::RefreshWorkspaceNativeConstraints(refreshed, true, L"rotate split")) {
+    g_workspaces.Save(current->key, refreshed);
   }
-  Placement::ArrangeWorkspace(key, focused);
+  using Kind = Placement::UserLayoutMutationKind;
+  Placement::UserLayoutMutation mutation{current->key, current->monitor, refreshed, focused, Kind::BspRotate,
+                                         L"Rotate split"};
+  mutation.limitsJustAsked = true;
+  const Layout::Axis axis =
+      tree.Nodes()[divider].direction.value_or(Layout::DefaultBspSplitAxis(tree, divider, metrics.workArea));
+  Workspace candidate = refreshed;
+  Layout::TurnBspSplit(candidate, divider, metrics.workArea);
+  // Clockwise, the left side goes on top and the top side goes right.
+  if (clockwise == (axis == Layout::Axis::Y)) candidate.SwapBspSplitSides(divider);
+  const bool halfTurn = !Placement::PlanUserLayoutMutation(mutation, candidate, metrics);
+  if (halfTurn) {
+    candidate = refreshed;
+    candidate.SwapBspSplitSides(divider);
+    mutation.kind = Kind::Order;
+  }
+  if (Placement::CommitUserLayoutMutation(mutation, std::move(candidate))) {
+    Diagnostics::RecordEvent(L"BSP split rotated hwnd=%p clockwise=%d half=%d", focused, clockwise, halfTurn);
+  }
+  return true;
 }
 
 // Moves the focused tiled window one slot toward or away from the front of the
 // workspace's logical order. The operation is deliberately non-wrapping so the
 // first and last slots remain stable boundaries.
 static void MoveFocusedWindowOneSlot(bool promote, HWND foreground) {
-  if (promote) {
-    ++Diagnostics::g_runtime.counters.promoteWindowCommands;
-  } else {
-    ++Diagnostics::g_runtime.counters.demoteWindowCommands;
-  }
-
   auto current = LoadForegroundWorkspace(foreground);
   if (!current) return ReportNoTargetWindow(current);
-  if (current->workspace.Layout() == TileLayout::Floating) return ReportCommandRefused(kNotInFloatingLayout, current);
+  const wchar_t* refused = nullptr;
+  if (HasNoTiledOrder(current->workspace, &refused)) return ReportCommandRefused(refused, current);
   const DesktopMonitorKey& key = current->key;
   const Workspace& workspace = current->workspace;
 
@@ -15553,15 +18450,12 @@ static void MoveFocusedWindowOneSlot(bool promote, HWND foreground) {
   HWND other = workspace.TiledWindows()[otherIndex];
   Workspace candidate = workspace;
   if (!candidate.SwapTiled(resolved, other)) return;
-  if (!AcceptUserLayoutMutation(key, current->monitor, workspace, candidate, resolved,
-                                Placement::UserLayoutMutationKind::Order,
-                                promote ? L"Promote" : L"Demote")) {
+  if (!Placement::CommitUserLayoutMutation(
+          {key, current->monitor, workspace, resolved, Placement::UserLayoutMutationKind::Order,
+           promote ? L"Promote" : L"Demote"},
+          std::move(candidate))) {
     return;
   }
-  g_workspaces.Save(key, candidate);
-  Gestures::ClearMoveSizeSamples(resolved);
-  Gestures::ClearMoveSizeSamples(other);
-  Placement::ArrangeWorkspace(key, resolved);
 
   Diagnostics::RecordEvent(
       promote ? L"Promote Window hwnd=%p from=%zu to=%zu"
@@ -15569,12 +18463,26 @@ static void MoveFocusedWindowOneSlot(bool promote, HWND foreground) {
       resolved, index, otherIndex);
 }
 
-void PromoteFocusedWindow(HWND foreground = GetForegroundWindow()) {
-  MoveFocusedWindowOneSlot(true, foreground);
+// In BSP, Promote rotates the focused split counter-clockwise and Demote
+// clockwise; without a split to rotate, both move the window one slot.
+void PromoteFocusedWindow(HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.promoteWindowCommands;
+  if (!RotateFocusedSplit(false, foreground)) MoveFocusedWindowOneSlot(true, foreground);
 }
 
-void DemoteFocusedWindow(HWND foreground = GetForegroundWindow()) {
-  MoveFocusedWindowOneSlot(false, foreground);
+void DemoteFocusedWindow(HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.demoteWindowCommands;
+  if (!RotateFocusedSplit(true, foreground)) MoveFocusedWindowOneSlot(false, foreground);
+}
+
+// Where Float Focused puts a tiled window. In Manual mode, back where the user
+// left it before tiling (its remembered frame, if still on this monitor and
+// reachable), as a second Tile Workspace would: the user placed it there.
+// In Automatic mode the remembered frame may be old or one the app chose, so
+// the window is centered at its floating size.
+static Placement::FloatingPlacementHint FloatFocusedPlacement() {
+  using Intent = Placement::FloatingPlacementIntent;
+  return {RuntimeLifecycle::IsAutomaticMode() ? Intent::CenterWithFloatingSize : Intent::RestoreWorkspaceFrame};
 }
 
 void FloatFocusedWindow() {
@@ -15593,17 +18501,33 @@ void FloatFocusedWindow() {
     return ReportNoTargetWindow(current);
   }
 
-  Placement::FloatingPlacementHint hint;
-  hint.intent = Placement::FloatingPlacementIntent::CenterWithFloatingSize;
-
-  Placement::CancelConformanceLease(tiled);
-  Placement::DiscardPendingAdmissionRecovery(tiled);
-  if (!workspace.Float(tiled)) return;
-  Placement::RepairFloatingGeometry(key, workspace, tiled, hint);
-  g_workspaces.Save(key, workspace);
-  Placement::ArrangeWorkspace(key);
+  // In the Floating layout (a paused workspace too) the window already floats:
+  // it isn't moved, only marked to stay floating when the workspace tiles again.
+  const bool floatingLayout = workspace.Layout() == TileLayout::Floating;
+  if (!Reconcile::FloatTiledWindow(key, workspace, tiled, FloatFocusedPlacement())) return;
+  if (floatingLayout) TrayUi::ShowStatusToast(L"Marked as floating", current->monitor);
   Wh_Log(L"Focused window floated %p", tiled);
   Diagnostics::RecordEvent(L"Float Focused hwnd=%p", tiled);
+}
+
+// Asks the focused window to close, as Alt+F4 does: the app may still ask to
+// save, and a hung app's ghost offers to end it. Never the desktop or taskbar,
+// where Alt+F4 would open Shut Down Windows, nor the Alt+Tab switcher; with
+// those focused, nothing happens.
+void CloseFocusedWindow(HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  wchar_t className[64];
+  if (!foreground || Platform::Windows::IsTaskSwitcher(foreground) ||
+      (GetClassNameW(foreground, className, ARRAYSIZE(className)) &&
+       SharedRules::IsIgnoredWindowClass(className) && !Platform::Windows::HungWindowOfGhost(foreground))) {
+    return;
+  }
+  if (!PostMessageW(foreground, WM_SYSCOMMAND, SC_CLOSE, 0)) {
+    // An administrator's window, which explorer.exe may not send to.
+    TrayUi::ShowCommandFailureToast(L"Windows didn't let MultiWM close that window",
+                                    Platform::Windows::GetWindowPhysicalMonitor(foreground));
+    return;
+  }
+  Diagnostics::RecordEvent(L"Close window hwnd=%p", foreground);
 }
 
 // The window a size command acts on, or nullptr. A focused per-window floating
@@ -15627,15 +18551,16 @@ struct FocusedMember {
   bool floating = false;
 };
 
-static std::optional<FocusedMember> LoadFocusedMember() {
-  auto current = LoadForegroundWorkspace();
+static std::optional<FocusedMember> LoadFocusedMember(std::optional<ForegroundWorkspace>& current) {
   if (!current) return std::nullopt;
+  const HWND target = ResolveSizeCommandTarget(current->workspace, current->foreground);
+  if (!target) return std::nullopt;
+
   FocusedMember focused;
   focused.key = std::move(current->key);
   focused.monitor = current->monitor;
   focused.workspace = std::move(current->workspace);
-  focused.hwnd = ResolveSizeCommandTarget(focused.workspace, current->foreground);
-  if (!focused.hwnd) return std::nullopt;
+  focused.hwnd = target;
   const WindowRecord* record = focused.workspace.Find(focused.hwnd);
   focused.floating = focused.workspace.Layout() == TileLayout::Floating ||
                      (record && record->state == ManageState::Floating);
@@ -15643,15 +18568,54 @@ static std::optional<FocusedMember> LoadFocusedMember() {
   return focused;
 }
 
+// Runs `step` (a Placement::…Directly function) on the focused window outside
+// any workspace. `move` when it moves the window rather than resizing it, for
+// the toasts.
+static void StepFocusedWindowDirectly(
+    HWND foreground, const wchar_t* action, bool move,
+    const std::optional<ForegroundWorkspace>& current,
+    const std::function<Placement::StepResult(HWND, HMONITOR)>& step) {
+  // An explicit size or move command also applies to pins and windows excluded from tiling.
+  // Keep ordinary tracked windows on the workspace path even during a desktop switch.
+  GUID desktop{};
+  if (!foreground || !Platform::VirtualDesktop::GetWindowDesktopIdSafe(foreground, &desktop) ||
+      (!Platform::VirtualDesktop::IsPinnedDesktopId(desktop) &&
+       (Platform::Windows::IsWindowTrackedInAnyState(foreground) ||
+        !Platform::VirtualDesktop::IsCurrentDesktop(desktop)))) {
+    return ReportNoTargetWindow(current);
+  }
+  const HMONITOR monitor = Platform::Windows::GetWindowPhysicalMonitor(foreground);
+  if (!monitor || !IsWindowEnabled(foreground) || Platform::Windows::HungWindowOfGhost(foreground) ||
+      Platform::Windows::IsSuspendedOrCloaked(foreground)) {
+    return ReportCommandRefused(move ? L"This window can't be moved" : L"This window can't be resized", current);
+  }
+
+  const Placement::StepResult result = step(foreground, monitor);
+  if (result == Placement::StepResult::Done) {
+    Diagnostics::RecordEvent(L"%ls hwnd=%p", action, foreground);
+  } else if (!move || result == Placement::StepResult::Failed) {  // A move at the edge is silent.
+    TrayUi::ShowCommandFailureToast(move ? L"Couldn't move this window" : L"Couldn't resize this window", monitor);
+  }
+}
+
+// Grow, Shrink (`direction` 1 or -1) or Reset Size (0) outside any workspace.
+static void ResizeFocusedWindowDirectly(
+    HWND foreground, int direction, const wchar_t* action,
+    const std::optional<ForegroundWorkspace>& current) {
+  StepFocusedWindowDirectly(foreground, action, false, current, [direction](HWND hwnd, HMONITOR monitor) {
+    return Placement::ResizeWindowDirectly(hwnd, monitor, direction);
+  });
+}
+
 // Commits a tiled window-size change like a resize drag: validated against
 // cached minimums, kept for rollback, then arranged with the window preferred.
 static void CommitWindowSizeChange(FocusedMember& focused, Workspace candidate, const wchar_t* action) {
-  if (!AcceptUserLayoutMutation(focused.key, focused.monitor, focused.workspace, candidate,
-                                focused.hwnd, Placement::UserLayoutMutationKind::Resize, action)) {
+  if (!Placement::CommitUserLayoutMutation(
+          {focused.key, focused.monitor, focused.workspace, focused.hwnd, Placement::UserLayoutMutationKind::Resize,
+           action},
+          std::move(candidate))) {
     return;
   }
-  g_workspaces.Save(focused.key, candidate);
-  Placement::ArrangeWorkspace(focused.key, focused.hwnd);
   Diagnostics::RecordEvent(L"%ls hwnd=%p", action, focused.hwnd);
 }
 
@@ -15662,20 +18626,22 @@ void StepFocusedWindowSize(bool grow) {
   } else {
     ++Diagnostics::g_runtime.counters.shrinkWindowCommands;
   }
-  auto focused = LoadFocusedMember();
-  if (!focused) return ReportNoTargetWindow(LoadForegroundWorkspace());
   const wchar_t* action = grow ? L"Grow window" : L"Shrink window";
+  const HWND foreground = Platform::Windows::ReadForegroundWindow();
+  auto current = LoadForegroundWorkspace(foreground);
+  auto focused = LoadFocusedMember(current);
+  if (!focused) return ResizeFocusedWindowDirectly(foreground, grow ? 1 : -1, action, current);
+
   // A press that can't move the window says why, rather than doing nothing
   // silently. Rejections by the layout check report their own message.
   auto reportNoRoom = [&] {
-    TrayUi::ShowCommandFailureFlyout(grow ? L"No room to grow" : L"Already at its smallest size",
-                                     focused->monitor);
+    TrayUi::ShowCommandFailureToast(grow ? L"No room to grow" : L"Already at its smallest size",
+                                    focused->monitor);
   };
 
   if (focused->floating) {
-    const WindowRecord* record = focused->workspace.Find(focused->hwnd);
-    if ((record && !record->canResize) || Platform::Windows::GhostWindowOf(focused->hwnd)) {
-      TrayUi::ShowCommandFailureFlyout(L"This window can't be resized", focused->monitor);
+    if (Platform::Windows::GhostWindowOf(focused->hwnd)) {
+      TrayUi::ShowCommandFailureToast(L"This window can't be resized", focused->monitor);
     } else if (Placement::StepFloatingWindowSize(focused->key, focused->workspace, focused->hwnd, grow ? 1 : -1)) {
       g_workspaces.Save(focused->key, focused->workspace);
       Diagnostics::RecordEvent(L"%ls floating hwnd=%p", action, focused->hwnd);
@@ -15685,7 +18651,7 @@ void StepFocusedWindowSize(bool grow) {
     return;
   }
   if (focused->workspace.Layout() == TileLayout::Monocle) {
-    TrayUi::ShowCommandFailureFlyout(L"Nothing to resize in Monocle", focused->monitor);
+    TrayUi::ShowCommandFailureToast(L"Nothing to resize in Monocle", focused->monitor);
     return;
   }
 
@@ -15703,25 +18669,27 @@ void StepFocusedWindowSize(bool grow) {
 
 // Returns the focused window to its default size. A tiled window gets the
 // layout default and keeps its position. A floating window is placed as if it
-// were newly admitted (NewWindowCenter): centered at its override-size rule's
-// size, else the default floating size; a preserve-size rule keeps its size.
+// were newly admitted (NewWindowCenter): centered at its rule's Floating Size,
+// else the default floating size; a Floating Size of "App" keeps its size.
 void ResetFocusedWindowSize() {
   ++Diagnostics::g_runtime.counters.resetWindowSizeCommands;
-  auto focused = LoadFocusedMember();
-  if (!focused) return ReportNoTargetWindow(LoadForegroundWorkspace());
+  const HWND foreground = Platform::Windows::ReadForegroundWindow();
+  auto current = LoadForegroundWorkspace(foreground);
+  auto focused = LoadFocusedMember(current);
+  if (!focused) return ResizeFocusedWindowDirectly(foreground, 0, L"Reset window size", current);
 
   if (focused->floating) {
     Placement::FloatingPlacementHint hint;
     hint.intent = Placement::FloatingPlacementIntent::NewWindowCenter;
-    if (Placement::RepairFloatingGeometry(focused->key, focused->workspace, focused->hwnd, hint)) {
-      g_workspaces.Save(focused->key, focused->workspace);
-      Diagnostics::RecordEvent(L"Reset window size floating hwnd=%p", focused->hwnd);
-    }
+    // Saved either way: a placement the app didn't answer waits for its retry.
+    const bool placed = Placement::PlaceFloatingWindowByHint(focused->key, focused->workspace, focused->hwnd, hint);
+    g_workspaces.Save(focused->key, focused->workspace);
+    if (placed) Diagnostics::RecordEvent(L"Reset window size floating hwnd=%p", focused->hwnd);
     return;
   }
 
   if (focused->workspace.Layout() == TileLayout::Monocle) {
-    TrayUi::ShowCommandFailureFlyout(L"Nothing to resize in Monocle", focused->monitor);
+    TrayUi::ShowCommandFailureToast(L"Nothing to resize in Monocle", focused->monitor);
     return;
   }
   Platform::Monitors::WorkspaceMetrics metrics;
@@ -15731,7 +18699,7 @@ void ResetFocusedWindowSize() {
           metrics.workArea, metrics.gap, candidate.TiledIndex(focused->hwnd),
           g_settings.masterPercent / 100.0)) {
     // Nothing to reset: already at the layout's default, or the only window.
-    TrayUi::ShowCommandFailureFlyout(L"Already at its default size", focused->monitor);
+    TrayUi::ShowCommandFailureToast(L"Already at its default size", focused->monitor);
     return;
   }
   CommitWindowSizeChange(*focused, std::move(candidate), L"Reset window size");
@@ -15750,60 +18718,128 @@ class CommandReleaseScope {
   std::vector<SpaceFloat> released_;
 };
 
+// Pauses `workspace`, tiled at `key` (see the Vocabulary in CONTRIBUTING.md):
+// it enters the Floating layout as any layout change does, so each window goes
+// to its remembered frame or stays where it is
+// (Placement::AwaitRememberedFloatingFrames), and keeps the layout it was in.
+// `action` names the command in logs. True when paused.
+static bool EnterPause(const DesktopMonitorKey& key, HMONITOR monitor, const Workspace& workspace,
+                       const wchar_t* action) {
+  Workspace candidate = workspace;
+  if (!candidate.Pause()) return false;
+  const TileLayout layout = *candidate.PausedLayout();
+  if (!Placement::CommitUserLayoutMutation(
+          {key, monitor, workspace, nullptr, Placement::UserLayoutMutationKind::LayoutChange, action},
+          std::move(candidate))) {
+    return false;
+  }
+  TrayUi::RefreshForMonitor(monitor);
+  Diagnostics::RecordEvent(L"workspace paused action=%ls desktop=%08X monitorId=%ls layout=%d", action,
+                           key.desktopId.Data1, key.monitor.deviceId.c_str(), static_cast<int>(layout));
+  return true;
+}
+
+// True when a workspace that isn't paused, in `layout` and with or without
+// layout members (Workspace::HasLayoutMembers), has nothing to pause: nothing
+// tiles there. Pause Tiling and the Alt+T toggle both ask. An empty Automatic
+// workspace still pauses: it would tile its next window.
+static bool NothingToPause(TileLayout layout, bool hasLayoutMembers) {
+  return layout == TileLayout::Floating || (RuntimeLifecycle::IsManualMode() && !hasLayoutMembers);
+}
+
+// Leaves the Floating layout of `workspace`, paused at `key`, for the layout it
+// was paused from, and saves it. Each window's current frame is remembered
+// first, so the next toggle puts it back there. Tile Workspace then tiles it as
+// usual; the toggle that paused it can no longer roll back.
+static void PrepareToTileAgain(const DesktopMonitorKey& key, HMONITOR monitor, Workspace workspace) {
+  const std::optional<TileLayout> layout = workspace.PausedLayout();
+  if (!layout) return;
+  Placement::g_pendingProofs.DiscardLayoutMutation(key);
+  Placement::RememberFloatingLayoutFrames(workspace, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
+  workspace.SetLayout(*layout);
+  g_workspaces.Save(key, workspace);
+}
+
 // Tile Workspace (hotkey or tray): reconcile membership and explicitly adopt the
-// user's current geometry. Automatic events never call this with
-// adoptCurrentGeometry=true. Like every user command, the WM thread reports any
-// window it tried to tile but had to float.
+// user's current geometry, which nothing else does. Like every user command, the
+// WM thread reports any window it tried to tile but had to float.
+//
+// With Tile Workspace Toggles in Manual mode, a workspace with tiled windows is
+// paused instead, which puts its windows back where they were before Tile
+// Workspace tiled them. A paused workspace, however it was paused, is tiled again
+// in its earlier layout, whatever the mode or setting.
 void TileWindows(HMONITOR monitor = nullptr) {
   ++Diagnostics::g_runtime.counters.tileCommands;
   if (!monitor) monitor = Platform::Monitors::GetWorkspaceCommandMonitor();
   if (!monitor) return;
 
-  std::vector<DesktopMonitorKey> changedKeys;
-  Reconcile::ReconcileKnownWindows(Reconcile::ReconcileScope::All, &changedKeys);
-
-  DesktopMonitorKey targetKey{};
-  if (!Platform::Monitors::GetCurrentWorkspaceKey(monitor, &targetKey)) return;
-  if (!Reconcile::EnsureWorkspaceFromSnapshot(monitor, true, &changedKeys)) return;
-
-  // Ensure other affected current workspaces also lose stale slots. Keep the
-  // target workspace until after geometry adoption so manual tiling does not
-  // overwrite the user's geometry before capturing it.
-  for (const auto& key : changedKeys) {
-    if (key != targetKey) Placement::ArrangeWorkspace(key);
+  DesktopMonitorKey currentKey{};
+  Workspace current;
+  if (Platform::Monitors::GetCurrentWorkspaceKey(monitor, &currentKey) && g_workspaces.Load(currentKey, &current)) {
+    if (current.PausedLayout()) {
+      PrepareToTileAgain(currentKey, monitor, current);
+    } else if (Reconcile::TileWorkspaceToggles() && !NothingToPause(current.Layout(), current.HasLayoutMembers())) {
+      EnterPause(currentKey, monitor, current, L"Tile Workspace toggle");
+      return;
+    }
   }
 
+  Reconcile::ReconcileKnownWindows(Reconcile::ReconcileScope::All);
+  const bool tiled = Reconcile::AdoptMonitorWindows(monitor);
+  // The other workspaces this changed also lose their stale slots, but only once
+  // the target has adopted its windows' geometry, which arranging could overwrite.
+  Placement::ArrangeDueWorkspaces();
+  if (!tiled) return;
+
+  Reconcile::RunDiscoveredWindowRules();
   TrayUi::RefreshForMonitor(monitor);
   Wh_Log(L"Manual tile/global reconcile completed");
   Diagnostics::RecordEvent(L"Tile Workspace command completed monitor=%p", monitor);
 }
 
-// Validate the candidate, retain rollback geometry, then commit and present it.
-// Rejection keeps the user's layout; validation may still refresh native reports.
+// Commits `candidate`, `workspace` in another layout, as a user layout mutation
+// that `action` names, then shows `toast`, or the layout's name without one. When
+// that ends a pause, also catches windows that have yet to be discovered: if they
+// tile now, their current frames are remembered for the next pause. Rejection
+// keeps the user's layout; validation may still refresh native reports.
 static bool CommitWorkspaceLayoutChange(
-    const DesktopMonitorKey& key, HMONITOR monitor,
-    Workspace& workspace, Workspace candidate) {
-  const TileLayout previousLayout = workspace.Layout();
-  if (!AcceptUserLayoutMutation(key, monitor, workspace, candidate, nullptr,
-                                Placement::UserLayoutMutationKind::LayoutChange, L"Change layout")) {
+    const DesktopMonitorKey& key, HMONITOR monitor, const Workspace& workspace, Workspace candidate,
+    const wchar_t* action = L"Change layout", const wchar_t* toast = nullptr) {
+  const TileLayout layout = candidate.Layout();
+  if (!Placement::CommitUserLayoutMutation(
+          {key, monitor, workspace, nullptr, Placement::UserLayoutMutationKind::LayoutChange, action},
+          std::move(candidate))) {
     return false;
   }
-  if (previousLayout == TileLayout::Floating && candidate.Layout() != TileLayout::Floating) {
-    Placement::RememberFloatingLayoutFrames(candidate, Platform::Monitors::GetMonitorEffectiveDpi(monitor));
+  TrayUi::RefreshForMonitor(monitor);
+  if (toast) {
+    TrayUi::ShowStatusToast(toast, monitor);
+  } else {
+    TrayUi::ShowLayoutToast(layout, monitor);
   }
-  workspace = std::move(candidate);
-  if (previousLayout != TileLayout::Floating &&
-      workspace.Layout() == TileLayout::Floating) {
-    Placement::RestoreWorkspaceFloatingGeometry(key, workspace);
-  } else if (previousLayout == TileLayout::Floating &&
-             workspace.Layout() != TileLayout::Floating) {
-    // Floating leases end with the layout; tiling places every window afresh.
-    for (HWND hwnd : workspace.TiledWindows()) Placement::CancelConformanceLease(hwnd);
+  if (workspace.PausedLayout() && RuntimeLifecycle::IsAutomaticMode()) {
+    Reconcile::DiscoverCurrentWorkspaceOnMonitor(monitor, true);
   }
-  g_workspaces.Save(key, workspace);
-  Placement::ArrangeWorkspace(key);
-  TrayUi::UpdateIcon(workspace.Layout(), monitor);
-  TrayUi::ShowLayoutFlyout(workspace.Layout(), monitor);
+  return true;
+}
+
+// Loads `key`, the current workspace on `monitor`, for a workspace command. One
+// not saved yet is made: in Automatic mode by discovering its windows, as when
+// they arrive by themselves. With none, and in Manual mode, it is an empty
+// default, which only `*created` (optional) marks, for the caller to save if it
+// keeps it. False when the desktop changed during discovery.
+static bool LoadCommandWorkspace(HMONITOR monitor, const DesktopMonitorKey& key, Workspace* state,
+                                 bool* created = nullptr) {
+  if (created) *created = false;
+  if (g_workspaces.Load(key, state)) return true;
+  if (RuntimeLifecycle::IsAutomaticMode()) {
+    Reconcile::DiscoverCurrentWorkspaceOnMonitor(monitor);
+    if (g_workspaces.Load(key, state)) return true;
+    DesktopMonitorKey current{};
+    if (!Platform::Monitors::GetCurrentWorkspaceKey(monitor, &current) || !(current == key)) return false;
+  }
+  *state = Reconcile::MakeDefaultWorkspace(key);
+  if (created) *created = true;
   return true;
 }
 
@@ -15817,26 +18853,21 @@ void CycleCurrentWorkspaceLayout(HMONITOR monitor = nullptr) {
   if (!Platform::Monitors::GetCurrentWorkspaceKey(monitor, &key)) return;
 
   Workspace state;
-  if (!g_workspaces.Load(key, &state)) {
-    if (RuntimeLifecycle::IsAutomaticMode()) {
-      if (!Reconcile::EnsureWorkspaceFromSnapshot(monitor, false) ||
-          !g_workspaces.Load(key, &state)) {
-        return;
-      }
-    } else {
-      state = Reconcile::MakeDefaultWorkspace(key);
-    }
-  }
+  if (!LoadCommandWorkspace(monitor, key, &state)) return;
 
   const TileLayout previousLayout = state.Layout();
   Workspace candidate = state;
-  if (!candidate.CycleLayout(g_settings.layoutCycle)) return;
+  // Paused: tiles again, in the layout after the one it was paused from.
+  const std::optional<TileLayout> paused = state.PausedLayout();
+  if (paused) candidate.SetLayout(*paused);
+  if (!candidate.CycleLayout(g_settings.layoutCycle) && !paused) return;
+  const TileLayout layout = candidate.Layout();
   if (!CommitWorkspaceLayoutChange(key, monitor, state, std::move(candidate))) return;
-  Wh_Log(L"Workspace layout changed to %d", static_cast<int>(state.Layout()));
+  Wh_Log(L"Workspace layout changed to %d", static_cast<int>(layout));
   Diagnostics::RecordEvent(
       L"layout cycle desktop=%08X monitorId=%ls from=%d to=%d", key.desktopId.Data1,
       key.monitor.deviceId.c_str(), static_cast<int>(previousLayout),
-      static_cast<int>(state.Layout()));
+      static_cast<int>(layout));
 }
 
 // Direct layout selection used by the tray context menu. This is intentionally
@@ -15852,23 +18883,15 @@ void SetCurrentWorkspaceLayout(TileLayout layout, HMONITOR monitor = nullptr) {
 
   Workspace state;
   bool workspaceCreated = false;
-  if (!g_workspaces.Load(key, &state)) {
-    if (RuntimeLifecycle::IsAutomaticMode()) {
-      if (!Reconcile::EnsureWorkspaceFromSnapshot(monitor, false) ||
-          !g_workspaces.Load(key, &state)) {
-        return;
-      }
-    } else {
-      state = Reconcile::MakeDefaultWorkspace(key);
-      workspaceCreated = true;
-    }
-  }
+  if (!LoadCommandWorkspace(monitor, key, &state, &workspaceCreated)) return;
 
   const TileLayout previousLayout = state.Layout();
-  if (previousLayout == layout) {
+  // A paused workspace is in the Floating layout already; choosing Floating
+  // still ends the pause.
+  if (previousLayout == layout && !state.PausedLayout()) {
     if (workspaceCreated) g_workspaces.Save(key, state);
     // Keep the tray view coherent even if the selected item was already active.
-    TrayUi::UpdateIcon(layout, monitor);
+    TrayUi::RefreshForMonitor(monitor);
     return;
   }
 
@@ -15880,6 +18903,37 @@ void SetCurrentWorkspaceLayout(TileLayout layout, HMONITOR monitor = nullptr) {
       L"layout set desktop=%08X monitorId=%ls from=%d to=%d", key.desktopId.Data1,
       key.monitor.deviceId.c_str(), static_cast<int>(previousLayout),
       static_cast<int>(layout));
+}
+
+// Pause Tiling: pauses the current workspace, or resumes it if it is
+// paused, however it was paused (see the Vocabulary in CONTRIBUTING.md). Each
+// window goes back to where it was when the workspace last left the Floating
+// layout (a resume remembers it), or before Tile Workspace first tiled it, so
+// pausing and resuming switch between the tiles and the user's own arrangement.
+void TogglePauseWorkspace(HMONITOR monitor = nullptr) {
+  ++Diagnostics::g_runtime.counters.pauseCommands;
+  if (!monitor) monitor = Platform::Monitors::GetWorkspaceCommandMonitor();
+  if (!monitor) return;
+  DesktopMonitorKey key{};
+  if (!Platform::Monitors::GetCurrentWorkspaceKey(monitor, &key)) return;
+
+  Workspace state;
+  if (!LoadCommandWorkspace(monitor, key, &state)) return;
+  if (const std::optional<TileLayout> layout = state.PausedLayout()) {
+    // With the order and sizes that layout remembers. Windows admitted during the
+    // pause can now tile.
+    Workspace candidate = state;
+    candidate.SetLayout(*layout);
+    if (!CommitWorkspaceLayoutChange(key, monitor, state, std::move(candidate), L"Resume tiling", L"Tiling resumed")) {
+      return;
+    }
+    Diagnostics::RecordEvent(L"workspace resumed desktop=%08X monitorId=%ls layout=%d", key.desktopId.Data1,
+                             key.monitor.deviceId.c_str(), static_cast<int>(*layout));
+  } else if (NothingToPause(state.Layout(), state.HasLayoutMembers())) {
+    TrayUi::ShowCommandFailureToast(L"Nothing to pause", monitor);
+  } else if (EnterPause(key, monitor, state, L"Pause tiling")) {
+    TrayUi::ShowStatusToast(L"Tiling paused", monitor);
+  }
 }
 
 static TileDropZone PickTileDropZone(const RECT& tile, POINT cursor, LONG edgePercent) {
@@ -15966,40 +19020,35 @@ static std::optional<TiledDropPreview> PlanTiledDropPreview(
   Workspace candidate = workspace;
   const auto kind = PrepareTiledDrop(candidate, source, target, metrics.workArea);
   if (!kind) return std::nullopt;
-  std::vector<RECT> rects;
-  std::optional<RECT> bspDropEdge;
-  const auto status = *kind == Placement::UserLayoutMutationKind::BspMerge
-      ? PlanBspDrop(candidate, workspace, source, target, metrics, rects, bspDropEdge)
-      : Layout::BuildWorkspaceLayoutPlan(candidate, metrics.workArea, metrics.gap, &rects);
+  const bool merge = *kind == Placement::UserLayoutMutationKind::BspMerge;
+  const auto rects = Placement::PlanUserLayoutMutation(
+      {.previous = workspace, .subject = source, .kind = *kind,
+       .edgeDrop = merge ? MergeEdgeDrop(target) : std::nullopt},
+      candidate, metrics);
+  if (!rects) return std::nullopt;
   const size_t sourceIndex = candidate.TiledIndex(source);
   const size_t targetIndex = candidate.TiledIndex(target.window);
-  if (status != Layout::LayoutPlanStatus::Success || sourceIndex >= rects.size() || targetIndex >= rects.size() ||
-      IsRectEmpty(&rects[sourceIndex]) || IsRectEmpty(&rects[targetIndex]) ||
-      FindGhostAUserChangeWouldMove(&workspace, candidate, rects, metrics)) {
+  if (sourceIndex >= rects->size() || targetIndex >= rects->size() ||
+      IsRectEmpty(&(*rects)[sourceIndex]) || IsRectEmpty(&(*rects)[targetIndex])) {
     return std::nullopt;
   }
-  return TiledDropPreview{rects[sourceIndex], rects[targetIndex], source, target.window};
+  return TiledDropPreview{(*rects)[sourceIndex], (*rects)[targetIndex], source, target.window};
 }
 
 static void HandleUserMove(
     const DesktopMonitorKey& key, Workspace& workspace, HWND hwnd,
     const MoveSizeGesture& gesture, const RECT& workArea) {
   if (g_settings.mouseMoveBehavior == MouseMoveBehavior::Float) {
-    Placement::CancelConformanceLease(hwnd);
-    Placement::DiscardPendingAdmissionRecovery(hwnd);
-    if (workspace.Float(hwnd)) {
-      Placement::RepairFloatingGeometry(
-          key, workspace, hwnd, Placement::MakeFloatingPlacementHintFromGesture(gesture));
-      g_workspaces.Save(key, workspace);
+    if (Reconcile::FloatTiledWindow(key, workspace, hwnd, Placement::MakeFloatingPlacementHintFromGesture(gesture))) {
       ++Diagnostics::g_runtime.counters.tiledFloatActions;
       Wh_Log(L"User move floated managed window %p", hwnd);
       Diagnostics::RecordEvent(L"user drag floated hwnd=%p", hwnd);
+    } else {
+      Placement::ArrangeWorkspace(key);  // Not floated: it snaps back to its tile.
     }
-    Placement::ArrangeWorkspace(key);
     return;
   }
 
-  HWND preferredTiledWindow = nullptr;
   const auto target = workspace.IsTiled(hwnd) && gesture.hasDropPoint
       ? FindTiledDropTarget(TiledDropFrames(workspace, hwnd), workspace.Layout(), gesture.dropPoint) : std::nullopt;
   if (target) {
@@ -16008,19 +19057,43 @@ static void HandleUserMove(
     using Kind = Placement::UserLayoutMutationKind;
     const bool merge = kind == Kind::BspMerge;
     const wchar_t* action = merge ? L"Merge to target tile" : kind == Kind::BspRotate ? L"Rotate split" : L"Swap";
-    if (kind && AcceptUserLayoutMutation(key, key.ResolveMonitor(), workspace, candidate, hwnd, *kind, action,
-                                         merge ? &*target : nullptr)) {
-      workspace = std::move(candidate);
-      preferredTiledWindow = hwnd;
-      g_workspaces.Save(key, workspace);
+    if (kind && Placement::CommitUserLayoutMutation(
+                    {key, key.ResolveMonitor(), workspace, hwnd, *kind, action,
+                     merge ? MergeEdgeDrop(*target) : std::nullopt},
+                    std::move(candidate))) {
       if (*kind == Kind::Order) ++Diagnostics::g_runtime.counters.tiledSwapActions;
       Wh_Log(L"User drag applied %ls to HWND %p and target %p", action, hwnd, target->window);
       Diagnostics::RecordEvent(L"user drag hwnd=%p target=%p action=%ls", hwnd, target->window, action);
+      return;
     }
   }
 
   // An empty drop or a rejected change snaps the source back to its tile.
-  Placement::ArrangeWorkspace(key, preferredTiledWindow);
+  Placement::ArrangeWorkspace(key);
+}
+
+// Saves what resizing the tiled window at `resizedIndex` as `gesture` shows
+// into `candidate`'s preferences: only how far each edge moved counts. False
+// when nothing changed.
+static bool LearnTiledResize(
+    Workspace& candidate, const RECT& workArea, LONG gap, size_t resizedIndex, const MoveSizeGesture& gesture) {
+  switch (candidate.Layout()) {
+    case TileLayout::MasterStack:
+    case TileLayout::MasterStackH:
+      return candidate.LearnMasterStackResize(workArea, gap, resizedIndex, gesture);
+    case TileLayout::Columns:
+    case TileLayout::Rows:
+      return candidate.LearnGridResize(workArea, gap, resizedIndex, gesture);
+    case TileLayout::Dwindle:
+      return candidate.LearnDwindleResize(workArea, gap, resizedIndex, gesture);
+    case TileLayout::Bsp:
+      return candidate.LearnBspResize(workArea, gap, resizedIndex, gesture);
+    case TileLayout::Monocle:
+    case TileLayout::Floating:
+    case TileLayout::COUNT:
+      break;
+  }
+  return false;
 }
 
 static void HandleUserResize(
@@ -16039,50 +19112,19 @@ static void HandleUserResize(
 
   Placement::RefreshWorkspaceGhostSizes(workspace);
   Workspace candidate = workspace;
-  bool changed = false;
-  switch (candidate.Layout()) {
-    case TileLayout::MasterStack:
-    case TileLayout::MasterStackH:
-      changed = candidate.LearnMasterStackResize(
-          workArea, gap, resizedIndex, gesture);
-      break;
-
-    case TileLayout::Columns:
-    case TileLayout::Rows:
-      changed = candidate.LearnGridResize(
-          workArea, gap, resizedIndex, gesture);
-      break;
-
-    case TileLayout::COUNT:
-      return;
-
-    case TileLayout::Dwindle:
-      changed = candidate.LearnDwindleResize(
-          workArea, gap, resizedIndex, gesture);
-      break;
-
-    case TileLayout::Bsp:
-      changed = candidate.LearnBspResize(workArea, gap, resizedIndex, gesture);
-      break;
-
-    case TileLayout::Monocle:
-    case TileLayout::Floating:
-      break;
-  }
-
-  if (changed) {
-    if (!AcceptUserLayoutMutation(key, key.ResolveMonitor(), workspace, candidate, hwnd,
-                                  Placement::UserLayoutMutationKind::Resize, L"Resize")) {
+  if (LearnTiledResize(candidate, workArea, gap, resizedIndex, gesture)) {
+    if (!Placement::CommitUserLayoutMutation(
+            {key, key.ResolveMonitor(), workspace, hwnd, Placement::UserLayoutMutationKind::Resize, L"Resize"},
+            std::move(candidate))) {
       Placement::ArrangeWorkspace(key, hwnd);
       return;
     }
-    workspace = std::move(candidate);
-    g_workspaces.Save(key, workspace);
     ++Diagnostics::g_runtime.counters.dividerUpdates;
     Wh_Log(L"User resize updated local divider state for %p", hwnd);
     Diagnostics::RecordEvent(L"user resize updated divider hwnd=%p", hwnd);
+    return;
   }
-  Placement::ArrangeWorkspace(key, changed ? hwnd : nullptr);
+  Placement::ArrangeWorkspace(key);
 }
 
 // Consumes one completed user gesture and routes it to the move or resize policy.
@@ -16100,6 +19142,18 @@ void ApplyUserMoveSize(HWND hwnd) {
 
   GUID desktopId{};
   if (!Platform::VirtualDesktop::GetWindowDesktopIdSafe(hwnd, &desktopId)) return;
+  const WindowRecord* managed = g_workspaces.RecordOf(hwnd);
+  const bool managedPin = managed && managed->pinned;
+  if (Platform::VirtualDesktop::IsPinnedDesktopId(desktopId) || managedPin) {
+    const MoveSizeGesture gesture = Gestures::PeekMoveSizeGesture(hwnd);
+    Gestures::ClearMoveSizeSamples(hwnd);
+    if (managedPin && gesture.intent == MoveSizeIntent::Resize) {
+      g_workspaces.UpdateOwner(hwnd, [&](Workspace& owner) {
+        return owner.AcceptSizeChange(hwnd, gesture.start, gesture.end, Model::SizeOrigin::Chosen);
+      });
+    }
+    return;
+  }
 
   DesktopMonitorKey key{};
   if (!DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) return;
@@ -16126,11 +19180,14 @@ void ApplyUserMoveSize(HWND hwnd) {
   if (directRecord &&
       (state.Layout() == TileLayout::Floating ||
        directRecord->state == ManageState::Floating)) {
-    if (Placement::RememberCurrentFloatingGeometry(key, state, hwnd)) {
-      g_workspaces.Save(key, state);
-      if (gesture.intent != MoveSizeIntent::None) {
-        ++Diagnostics::g_runtime.counters.floatingGeometryUserUpdates;
-      }
+    const bool resized = gesture.intent == MoveSizeIntent::Resize &&
+        state.AcceptSizeChange(hwnd, gesture.start, gesture.end, Model::SizeOrigin::Chosen);
+    // Where the user put it wins over a floating placement it still waits for.
+    const bool released = state.ClearPendingFloatingPlacement(hwnd);
+    const bool remembered = Placement::RememberCurrentFloatingGeometry(key, state, hwnd);
+    if (released || remembered || resized) g_workspaces.Save(key, state);
+    if (remembered && gesture.intent != MoveSizeIntent::None) {
+      ++Diagnostics::g_runtime.counters.floatingGeometryUserUpdates;
     }
     return;
   }
@@ -16166,12 +19223,208 @@ void ApplyUserMoveSize(HWND hwnd) {
   }
 }
 
+// --- Arrow keys --------------------------------------------------------------
+//
+// Focus, move and resize by direction. Where windows are is all that counts
+// (Layout::NearestInDirection), so the same keys work for tiled windows,
+// floating ones and a mix of both.
+
+// Why an arrow-key resize did nothing.
+static const wchar_t* CantResizeToward(Direction direction) {
+  switch (direction) {
+    case Direction::Left: return L"Can't make it narrower";
+    case Direction::Right: return L"Can't make it wider";
+    case Direction::Up: return L"Can't make it shorter";
+    case Direction::Down: return L"Can't make it taller";
+  }
+  return L"";
+}
+
+// The tiled window before (Left, Up) or after (Right, Down) the one `focused`
+// resolves to, in the workspace's order. Null at either end, or when `focused`
+// isn't tiled there (a floating window is its own target, as for size commands).
+static HWND TiledNeighborInOrder(const Workspace& workspace, HWND focused, Direction direction) {
+  const std::vector<HWND>& tiled = workspace.TiledWindows();
+  const size_t index = workspace.TiledIndex(ResolveSizeCommandTarget(workspace, focused));
+  if (index >= tiled.size()) return nullptr;
+  if (IsForward(direction)) return index + 1 < tiled.size() ? tiled[index + 1] : nullptr;
+  return index > 0 ? tiled[index - 1] : nullptr;
+}
+
+// True when arrow move and resize act on `foreground` itself, not on the tiled
+// window `focused` resolved it to: an owned window MultiWM doesn't track with a
+// title bar, such as a dialog, as GlazeWM treats it. A popup without one, such
+// as a menu, still acts on its owner.
+static bool IsDialogOfTiledWindow(const FocusedMember& focused, HWND foreground) {
+  return focused.hwnd != foreground && (GetWindowLongPtrW(foreground, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+}
+
+// Focuses the nearest window toward `direction` among every window the user
+// can see on this desktop, on any monitor, managed or not. Measured from the
+// focused window, or from the pointer when no window has focus. In a layout
+// whose windows share one tile (Monocle), steps through its tiled windows in
+// order first.
+void FocusToward(Direction direction, HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.arrowFocusCommands;
+  if (const HWND hung = Platform::Windows::HungWindowOfGhost(foreground)) foreground = hung;
+  const auto current = LoadForegroundWorkspace(foreground);
+  HWND target = nullptr;
+  if (current && LayoutPolicyOf(current->workspace.Layout()).arrowKeysFollowOrder) {
+    target = TiledNeighborInOrder(current->workspace, current->foreground, direction);
+  }
+  if (!target) {
+    RECT from{};
+    if (!foreground || !Platform::Windows::IsFocusableWindow(foreground, &from)) {
+      POINT cursor{};
+      GetCursorPos(&cursor);
+      from = {cursor.x, cursor.y, cursor.x, cursor.y};
+    }
+    std::vector<Platform::Windows::FocusableWindow> windows = Platform::Windows::FocusableWindows();
+    std::erase_if(windows, [foreground](const auto& window) { return window.hwnd == foreground; });
+    std::vector<RECT> frames;
+    for (const auto& window : windows) frames.push_back(window.frame);
+    if (const auto nearest = Layout::NearestInDirection(from, frames, direction)) target = windows[*nearest].hwnd;
+  }
+  if (!target) return;  // Nothing that way: silent, as in other tiling WMs.
+  if (!SetForegroundWindow(target)) {
+    return ReportCommandRefused(L"Windows didn't let MultiWM focus that window", current);
+  }
+  Diagnostics::RecordEvent(L"Focus toward hwnd=%p target=%p", foreground, target);
+}
+
+// Moves the focused window toward `direction`. A tiled window swaps with the
+// nearest tiled window that way, as dropping it on that window's center does;
+// in Monocle it moves one place in the order instead. A floating window, or one
+// MultiWM doesn't manage, moves by one step.
+void MoveToward(Direction direction, HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.arrowMoveCommands;
+  const wchar_t* action = L"Move window";
+  auto current = LoadForegroundWorkspace(foreground);
+  auto focused = LoadFocusedMember(current);
+  if (!focused || IsDialogOfTiledWindow(*focused, current->foreground)) {
+    return StepFocusedWindowDirectly(foreground, action, true, current, [direction](HWND hwnd, HMONITOR monitor) {
+      return Placement::StepWindowDirectlyToward(hwnd, monitor, direction, false);
+    });
+  }
+  if (!focused->floating && LayoutPolicyOf(focused->workspace.Layout()).arrowKeysFollowOrder) {
+    // At either end of the order: silent, as at an edge.
+    if (!TiledNeighborInOrder(focused->workspace, focused->hwnd, direction)) return;
+    return MoveFocusedWindowOneSlot(!IsForward(direction), foreground);
+  }
+
+  if (focused->floating) {
+    const WindowRecord* record = focused->workspace.Find(focused->hwnd);
+    if ((record && !record->canMove) || Platform::Windows::GhostWindowOf(focused->hwnd)) {
+      TrayUi::ShowCommandFailureToast(L"This window can't be moved", focused->monitor);
+      return;
+    }
+    switch (Placement::StepFloatingWindowToward(focused->key, focused->workspace, focused->hwnd, direction, false)) {
+      case Placement::StepResult::Done:
+        g_workspaces.Save(focused->key, focused->workspace);
+        Diagnostics::RecordEvent(L"%ls floating hwnd=%p", action, focused->hwnd);
+        break;
+      case Placement::StepResult::Unchanged:
+        break;  // Already at the edge: silent, as in other tiling WMs.
+      case Placement::StepResult::Failed:
+        TrayUi::ShowCommandFailureToast(L"Couldn't move this window", focused->monitor);
+        break;
+    }
+    return;
+  }
+
+  const std::vector<TiledDropFrame> others = TiledDropFrames(focused->workspace, focused->hwnd);
+  std::vector<RECT> frames;
+  for (const TiledDropFrame& other : others) frames.push_back(other.frame);
+  RECT from{};
+  const auto nearest = Platform::Windows::GetDisplayedWindowFrameRect(focused->hwnd, &from)
+      ? Layout::NearestInDirection(from, frames, direction) : std::nullopt;
+  if (!nearest) return;  // Nothing that way: silent, as in other tiling WMs.
+
+  Platform::Monitors::WorkspaceMetrics metrics;
+  if (!Platform::Monitors::GetWorkspaceMetrics(focused->monitor, &metrics)) return;
+  const HWND other = others[*nearest].window;
+  Workspace candidate = focused->workspace;
+  const auto kind = PrepareTiledDrop(candidate, focused->hwnd, {other, TileDropZone::Center}, metrics.workArea);
+  if (kind && Placement::CommitUserLayoutMutation(
+                  {focused->key, focused->monitor, focused->workspace, focused->hwnd, *kind, action},
+                  std::move(candidate))) {
+    Diagnostics::RecordEvent(L"%ls hwnd=%p swapped with=%p", action, focused->hwnd, other);
+  }
+}
+
+// Resizes the focused window toward `direction`: Right makes it wider, Left
+// narrower, Down taller and Up shorter, by one step. A tiled window moves its
+// right or bottom edge, or where that edge can't move (the work area's edge, or
+// a neighbor at its smallest), its left or top edge, exactly as dragging that
+// edge would.
+void ResizeToward(Direction direction, HWND foreground = Platform::Windows::ReadForegroundWindow()) {
+  ++Diagnostics::g_runtime.counters.arrowResizeCommands;
+  const wchar_t* action = L"Resize window";
+  auto current = LoadForegroundWorkspace(foreground);
+  auto focused = LoadFocusedMember(current);
+  if (!focused || IsDialogOfTiledWindow(*focused, current->foreground)) {
+    return StepFocusedWindowDirectly(foreground, action, false, current, [direction](HWND hwnd, HMONITOR monitor) {
+      return Placement::StepWindowDirectlyToward(hwnd, monitor, direction, true);
+    });
+  }
+
+  if (focused->floating) {
+    if (Platform::Windows::GhostWindowOf(focused->hwnd)) {
+      TrayUi::ShowCommandFailureToast(L"This window can't be resized", focused->monitor);
+    } else if (Placement::StepFloatingWindowToward(focused->key, focused->workspace, focused->hwnd, direction, true) ==
+               Placement::StepResult::Done) {
+      g_workspaces.Save(focused->key, focused->workspace);
+      Diagnostics::RecordEvent(L"%ls floating hwnd=%p", action, focused->hwnd);
+    } else {
+      TrayUi::ShowCommandFailureToast(CantResizeToward(direction), focused->monitor);
+    }
+    return;
+  }
+  if (focused->workspace.Layout() == TileLayout::Monocle) {
+    TrayUi::ShowCommandFailureToast(L"Nothing to resize in Monocle", focused->monitor);
+    return;
+  }
+
+  Platform::Monitors::WorkspaceMetrics metrics;
+  if (!Platform::Monitors::GetWorkspaceMetrics(focused->monitor, &metrics)) return;
+  const bool horizontal = IsHorizontal(direction);
+  const LONG step = std::max<LONG>(
+      1, MulDiv(horizontal ? Layout::RectWidth(metrics.workArea) : Layout::RectHeight(metrics.workArea),
+                static_cast<int>(g_settings.resizeStepPercent), 100));
+  RECT frame{};
+  if (!Platform::Windows::GetDisplayedWindowFrameRect(focused->hwnd, &frame)) {
+    // Learning from an empty frame would save a wrong size.
+    TrayUi::ShowCommandFailureToast(CantResizeToward(direction), focused->monitor);
+    return;
+  }
+  const size_t index = focused->workspace.TiledIndex(focused->hwnd);
+  for (const bool farEdge : {true, false}) {
+    MoveSizeGesture gesture{.intent = MoveSizeIntent::Resize, .start = frame, .end = frame, .hasRects = true};
+    LONG& edge = horizontal ? (farEdge ? gesture.end.right : gesture.end.left)
+                            : (farEdge ? gesture.end.bottom : gesture.end.top);
+    edge += farEdge == IsForward(direction) ? step : -step;
+    Workspace candidate = focused->workspace;
+    if (LearnTiledResize(candidate, metrics.workArea, metrics.gap, index, gesture)) {
+      return CommitWindowSizeChange(*focused, std::move(candidate), action);
+    }
+  }
+  TrayUi::ShowCommandFailureToast(CantResizeToward(direction), focused->monitor);
+}
+
+void RunArrowCommand(ArrowAction action, Direction direction) {
+  switch (action) {
+    case ArrowAction::Focus: return FocusToward(direction);
+    case ArrowAction::Move: return MoveToward(direction);
+    case ArrowAction::Resize: return ResizeToward(direction);
+  }
+}
+
 }  // namespace Commands
 
-// WHAM@5 end 27
+// WHAM@5 end 33
 
 // Windows integration: WinEvent hooks and the private virtual-desktop COM API.
-// WHAM@5 begin 28: src/multiwm/platform/window_events.h
+// WHAM@5 begin 34: src/multiwm/platform/window_events.h
 // WinEvent hooks and the callback that turns their events into WM-thread messages.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -16202,18 +19455,18 @@ static bool HasTrackedMonitorOwnershipMismatch(HWND hwnd) {
     return false;
   }
 
-  const std::vector<DesktopMonitorKey> owners = g_workspaces.OwnersOf(hwnd);
-  if (owners.empty()) return false;
-  return std::any_of(
-      owners.begin(), owners.end(),
-      [&](const DesktopMonitorKey& owner) { return owner.monitor != observedId; });
+  const auto owner = g_workspaces.OwnerOf(hwnd);
+  return owner && owner->monitor != observedId;
 }
 
 // --- WinEvent callback -------------------------------------------------------
 //
 // Out-of-context WinEvents are delivered on the WM thread, possibly re-entrantly
-// while other WM code is waiting on a native call. So the callback only observes
-// and posts work; it never changes workspace state. The helpers below each handle
+// while other WM code is waiting on a native call. So the callback observes and
+// posts work, and never changes workspace state. What can't wait for the message
+// it does at once: forget a destroyed window, whose HWND can be reused, end the
+// automatic work on a window the user starts to drag (OnMoveSize), and note which
+// window a ghost stands in for (ResolveGhost). The helpers below each handle
 // one family of events and are called only from WinEventProc.
 
 static bool IsSubscribedWinEvent(DWORD event) {
@@ -16230,6 +19483,7 @@ static bool IsSubscribedWinEvent(DWORD event) {
     case EVENT_OBJECT_HIDE:
     case EVENT_OBJECT_CLOAKED:
     case EVENT_OBJECT_UNCLOAKED:
+    case EVENT_OBJECT_NAMECHANGE:
       return true;
     default:
       return false;
@@ -16239,7 +19493,6 @@ static bool IsSubscribedWinEvent(DWORD event) {
 static bool IsMoveSizeEvent(DWORD event) {
   return event == EVENT_SYSTEM_MOVESIZESTART || event == EVENT_SYSTEM_MOVESIZEEND;
 }
-
 // Unknown HWNDs deliberately do not clear managed focus: a just-created window
 // can become foreground before Automatic discovery admits it, matching FancyWM's
 // race-safe focus semantics. The WM thread decides what the change means.
@@ -16250,7 +19503,50 @@ static void PostForegroundChanged(HWND hwnd) {
   }
 }
 
-// A "Trace to owner" rule lets a custom title bar or helper window stand in for
+// The window in front hid, cloaked, minimized or was destroyed. Windows
+// usually activates another and sends a foreground event, but not always: the
+// Start menu, closing, can give the front to a window that was activated while
+// it was open, with no event (traced). So the WM thread asks what's in front.
+static void OnFocusedWindowGone(DWORD event, HWND hwnd) {
+  if (hwnd != g_wm.front) return;
+  if (event != EVENT_OBJECT_HIDE && event != EVENT_OBJECT_CLOAKED && event != EVENT_SYSTEM_MINIMIZESTART &&
+      event != EVENT_OBJECT_DESTROY) {
+    return;
+  }
+  if (const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire)) {
+    PostThreadMessage(threadId, WM_APP_FOCUSED_WINDOW_GONE, 0, 0);
+  }
+}
+
+// The task switcher keeps the arrow keys only while uncloaked (KeysKeptBy). It
+// takes the front while still cloaked, and Windows can report it in front after
+// it closed, but it uncloaks as it opens and cloaks as it closes, every time
+// (traced on 26320). So those two events say when to look again.
+static void OnTaskSwitcherCloak(DWORD event, HWND hwnd) {
+  if (event != EVENT_OBJECT_CLOAKED && event != EVENT_OBJECT_UNCLOAKED) return;
+  if (!Platform::Windows::IsTaskSwitcher(hwnd)) return;
+  if (const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire)) {
+    PostThreadMessage(threadId, WM_APP_TASK_SWITCHER_CHANGED, 0, 0);
+  }
+}
+
+// A taskbar moving, resizing, showing or uncloaking can show it docked
+// elsewhere. Hiding or cloaking can't: a bar no longer seen keeps its dock. Its
+// slides fire these too, so one check at a time is queued, and the WM thread
+// lays out again only when a dock changed (Platform::Monitors::ObserveTaskbarDocks).
+static void OnTaskbarEvent(DWORD event, HWND hwnd) {
+  if (!g_settings.autoHideTaskbarSpace || Platform::Monitors::g_taskbarChangeQueued) return;
+  if (event != EVENT_OBJECT_LOCATIONCHANGE && event != EVENT_OBJECT_SHOW && event != EVENT_OBJECT_UNCLOAKED) {
+    return;
+  }
+  if (!Platform::Monitors::IsTaskbarWindow(hwnd)) return;
+  const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire);
+  if (threadId && PostThreadMessageW(threadId, WM_APP_TASKBAR_CHANGED, 0, 0)) {
+    Platform::Monitors::g_taskbarChangeQueued = true;
+  }
+}
+
+// A Drag Moves Its Owner rule lets a custom title bar or helper window stand in for
 // its managed root owner during a move/resize. Returns the HWND the gesture
 // should be attributed to. Other events always keep their exact HWND.
 static HWND ResolveMoveSizeTarget(DWORD event, HWND hwnd) {
@@ -16291,15 +19587,31 @@ static HWND ResolveGhost(DWORD event, HWND hwnd) {
   return hung;
 }
 
-// Retires per-HWND bookkeeping as soon as destruction is observed, before a
-// delayed message could mistake a reused HWND value for the old window.
+// Retires everything kept about the window as soon as destruction is observed,
+// before a delayed message could mistake a reused HWND value for the old window.
 static void OnWindowDestroyed(HWND hwnd, bool tracked) {
-  g_wm.CancelPendingWindowMoves(hwnd);
-  g_wm.lifecycle.desktopOwnershipWaits.erase(hwnd);
-  std::erase_if(g_wm.ghosts, [hwnd](const auto& ghost) { return ghost.second == hwnd; });
-  const bool routingKnown = g_wm.routing.evaluated.erase(hwnd) != 0;
-  const bool routingPending = g_wm.routing.pending.erase(hwnd) != 0;
-  if (tracked || routingKnown || routingPending) QueueWindowEvent(EVENT_OBJECT_DESTROY, hwnd);
+  const WindowSession& window = g_wm.Window(hwnd);
+  const bool routingKnown = window.routeEvaluated || window.route;
+  g_wm.RetireWindow(hwnd);
+  Platform::Windows::ForgetWindowProcessName(hwnd);
+  if (tracked || routingKnown) QueueWindowEvent(EVENT_OBJECT_DESTROY, hwnd);
+}
+
+// True when a per-window float or a pin, free of any hold, now has a size MultiWM
+// hasn't recorded: the app sized it (Reconcile::RecordUnheldAppResize). Its moves
+// aren't forwarded, nor a user's drag, which MOVESIZEEND handles.
+static bool HasUnrecordedAppResize(HWND hwnd) {
+  const WindowRecord* record = g_workspaces.RecordOf(hwnd);
+  if (!record || (record->state != ManageState::Floating && !record->pinned) || record->pendingFloatingPlacement) {
+    return false;
+  }
+  RECT current{};
+  if (Gestures::IsMoveSizeGestureInProgress(hwnd) || !Platform::Windows::GetWindowFrameRect(hwnd, &current) ||
+      Platform::Windows::IsSuspendedOrCloaked(hwnd)) {
+    return false;
+  }
+  if (!IsRectEmpty(&record->lastObservedRect)) return !SharedGeometry::SameSize(record->lastObservedRect, current);
+  return !record->appFrame || !SharedGeometry::SameSize(record->appFrame->frame, current);
 }
 
 // LOCATIONCHANGE fires constantly, so only forward the ones the WM thread needs.
@@ -16307,7 +19619,7 @@ static void OnWindowDestroyed(HWND hwnd, bool tracked) {
 // unexpected drift opens a bounded conformance lease.
 static void OnWindowLocationChanged(HWND hwnd, bool tracked) {
   if (!tracked) {
-    if (g_wm.routing.pending.count(hwnd)) {
+    if (g_wm.Window(hwnd).route) {
       QueueWindowEvent(EVENT_OBJECT_LOCATIONCHANGE, hwnd);
       return;
     }
@@ -16323,10 +19635,15 @@ static void OnWindowLocationChanged(HWND hwnd, bool tracked) {
     return;
   }
 
+  if (const WindowRecord* record = g_workspaces.RecordOf(hwnd); record && record->state == ManageState::Suspended) {
+    CompanionSnapshot::NotifySuspendedFrameChanged();
+  }
   const bool stateOrLeaseNeedsObservation =
       g_wm.HasPendingOverflow(hwnd) || g_workspaces.IsSuspendedMaximized(hwnd) ||
       Placement::HasActiveConformanceLease(hwnd) || g_workspaces.IsTiled(hwnd);
-  if (!stateOrLeaseNeedsObservation && !HasTrackedMonitorOwnershipMismatch(hwnd)) return;
+  if (!stateOrLeaseNeedsObservation && !HasTrackedMonitorOwnershipMismatch(hwnd) && !HasUnrecordedAppResize(hwnd)) {
+    return;
+  }
   QueueWindowEvent(EVENT_OBJECT_LOCATIONCHANGE, hwnd);
 }
 
@@ -16349,8 +19666,9 @@ static void OnMoveSize(DWORD event, HWND hwnd, bool tracked, HWND frameWindow) {
   if (event == EVENT_SYSTEM_MOVESIZESTART) {
     g_wm.CancelPendingWindowMoves(hwnd);
     if (g_wm.routing.ready) {
-      g_wm.routing.evaluated.insert(hwnd);
-      g_wm.routing.pending.erase(hwnd);
+      WindowSession& window = g_wm.windows[hwnd];
+      window.routeEvaluated = true;
+      window.route.reset();
     }
     Placement::CancelConformanceLease(hwnd);
   }
@@ -16425,9 +19743,17 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
     }
     return;
   }
+  OnFocusedWindowGone(event, hwnd);  // Any window, managed or not.
+  OnTaskSwitcherCloak(event, hwnd);
+  OnTaskbarEvent(event, hwnd);
 
   hwnd = ResolveMoveSizeTarget(event, hwnd);
   const bool tracked = Platform::Windows::IsWindowTrackedInAnyState(hwnd);
+  if (event == EVENT_OBJECT_NAMECHANGE) {
+    // Window rules may match titles; the WM thread decides whether this matters.
+    if (GetAncestor(hwnd, GA_ROOT) == hwnd && (tracked || IsWindowVisible(hwnd))) QueueWindowEvent(event, hwnd);
+    return;
+  }
   if (event == EVENT_OBJECT_DESTROY) {
     OnWindowDestroyed(hwnd, tracked);
   } else if (event == EVENT_OBJECT_LOCATIONCHANGE) {
@@ -16459,24 +19785,34 @@ static constexpr WinEventHookSpec kWinEventHookSpecs[] = {
     {&WinEventHooks::state, EVENT_OBJECT_STATECHANGE, EVENT_OBJECT_STATECHANGE, L"state-change"},
 };
 
+// Title changes are frequent, so that hook is installed only while a window
+// rule watches titles (SettingsState::windowRulesWatchTitles). A settings
+// reload restarts the WM thread, which installs the hooks afresh.
+static constexpr WinEventHookSpec kTitleChangeHookSpec{
+    &WinEventHooks::titleChange, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, L"title-change"};
+
 bool AllWinEventHooksInstalled() {
   return std::all_of(std::begin(kWinEventHookSpecs), std::end(kWinEventHookSpecs),
-                     [](const WinEventHookSpec& spec) { return g_hooks.*spec.slot != nullptr; });
+                     [](const WinEventHookSpec& spec) { return g_hooks.*spec.slot != nullptr; }) &&
+         (!g_settings.windowRulesWatchTitles || g_hooks.titleChange);
+}
+
+static void InstallWinEventHook(const WinEventHookSpec& spec) {
+  HWINEVENTHOOK& hook = g_hooks.*spec.slot;
+  if (hook) return;
+  hook = SetWinEventHook(spec.firstEvent, spec.lastEvent, nullptr, WinEventProc, 0, 0,
+                         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+  if (!hook) {
+    ++Diagnostics::g_runtime.counters.winEventHookInstallFailures;
+    Wh_Log(L"Failed to install %s WinEvent hook: %lu", spec.name, GetLastError());
+  }
 }
 
 // Installs every hook that is missing; already installed ones are kept.
 bool InstallWinEventHooks() {
   RuntimeLifecycle::AssertWmThread(L"Platform::WindowEvents::InstallWinEventHooks");
-  for (const WinEventHookSpec& spec : kWinEventHookSpecs) {
-    HWINEVENTHOOK& hook = g_hooks.*spec.slot;
-    if (hook) continue;
-    hook = SetWinEventHook(spec.firstEvent, spec.lastEvent, nullptr, WinEventProc, 0, 0,
-                           WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    if (!hook) {
-      ++Diagnostics::g_runtime.counters.winEventHookInstallFailures;
-      Wh_Log(L"Failed to install %s WinEvent hook: %lu", spec.name, GetLastError());
-    }
-  }
+  for (const WinEventHookSpec& spec : kWinEventHookSpecs) InstallWinEventHook(spec);
+  if (g_settings.windowRulesWatchTitles) InstallWinEventHook(kTitleChangeHookSpec);
   return AllWinEventHooksInstalled();
 }
 
@@ -16487,16 +19823,22 @@ void RemoveWinEventHooks() {
     UnhookWinEvent(hook);
     hook = nullptr;
   }
+  if (g_hooks.titleChange) {
+    UnhookWinEvent(g_hooks.titleChange);
+    g_hooks.titleChange = nullptr;
+  }
 }
 
 }  // namespace Platform::WindowEvents
 
-// WHAM@5 end 28
-// WHAM@5 begin 29: src/multiwm/platform/virtual_desktop.h
+// WHAM@5 end 34
+// WHAM@5 begin 35: src/multiwm/platform/virtual_desktop.h
 //
 // Everything below this point is shell/COM adaptation. The model, layout engine,
 // reconciliation policy, commands, and WinEvent adapter above depend only on the
 // narrow declarations near the top of the source.
+
+#include <winstring.h>
 
 namespace Platform::VirtualDesktop {
 
@@ -16608,9 +19950,58 @@ IVirtualDesktopNotificationService : public IUnknown {
 };
 
 struct VirtualDesktopNotificationObject {
-  void** vtable = nullptr;
+  const void* vtable;
+  IID iid;
   LONG refCount = 1;
 };
+
+struct IApplicationView;
+enum class VirtualDesktopSwitchType : int;
+
+template <typename... Args>
+using NotificationCallback = HRESULT(STDMETHODCALLTYPE*)(VirtualDesktopNotificationObject*, Args...);
+
+struct NotificationIUnknownVTable {
+  NotificationCallback<REFIID, void**> queryInterface;
+  ULONG(STDMETHODCALLTYPE* addRef)(VirtualDesktopNotificationObject*);
+  ULONG(STDMETHODCALLTYPE* release)(VirtualDesktopNotificationObject*);
+};
+
+// Slot order and argument widths match the shell's private COM interfaces.
+struct OldNotificationVTable {
+  NotificationIUnknownVTable unknown;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*> created;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*, IVirtualDesktop*> destroyBegin;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*, IVirtualDesktop*> destroyFailed;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*, IVirtualDesktop*> destroyed;
+  NotificationCallback<BOOL> isPerMonitorChanged;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*, UINT, UINT> moved;
+  NotificationCallback<IVirtualDesktop*, HSTRING> nameChanged;
+  NotificationCallback<IApplicationView*> viewChanged;
+  NotificationCallback<IObjectArray*, IVirtualDesktop*, IVirtualDesktop*> currentChanged;
+  NotificationCallback<IVirtualDesktop*, HSTRING> wallpaperChanged;
+};
+
+// The current interface adds a switch type to slot 12.
+template <typename... SwitchArgs>
+struct NotificationVTable {
+  NotificationIUnknownVTable unknown;
+  NotificationCallback<IVirtualDesktop*> created;
+  NotificationCallback<IVirtualDesktop*, IVirtualDesktop*> destroyBegin;
+  NotificationCallback<IVirtualDesktop*, IVirtualDesktop*> destroyFailed;
+  NotificationCallback<IVirtualDesktop*, IVirtualDesktop*> destroyed;
+  NotificationCallback<IVirtualDesktop*, UINT, UINT> moved;
+  NotificationCallback<IVirtualDesktop*, HSTRING> nameChanged;
+  NotificationCallback<IApplicationView*> viewChanged;
+  NotificationCallback<IVirtualDesktop*, IVirtualDesktop*> currentChanged;
+  NotificationCallback<IVirtualDesktop*, HSTRING> wallpaperChanged;
+  NotificationCallback<IVirtualDesktop*, SwitchArgs...> switched;
+  NotificationCallback<IVirtualDesktop*> remoteConnected;
+};
+
+static_assert(sizeof(OldNotificationVTable) == 13 * sizeof(void*));
+static_assert(sizeof(NotificationVTable<>) == 14 * sizeof(void*));
+static_assert(sizeof(NotificationVTable<VirtualDesktopSwitchType>) == 14 * sizeof(void*));
 
 bool UsesHMonitorParameter() { return g_vd.abi.usesHMonitor; }
 
@@ -16736,23 +20127,19 @@ static bool SelectVirtualDesktopAbiProfile(
     profile.removeDesktopIndex = profile.createDesktopIndex + 2;
   }
 
-  // Mirrors Windhawk's Taskbar Desktop Indicator notification ABI table. The
-  // architecture metadata guarantees a 64-bit caller-cleanup ABI; retain the
-  // compile guard as a belt-and-braces constraint around the manual sink.
-#if defined(_WIN64)
+  // Build cutoffs follow Windhawk's Taskbar Desktop Indicator notification table.
   if (build >= 22000) {
     if (build < 22483 ||
         (build == 22621 && revision < 2215)) {
       profile.notification = {IID_IVirtualDesktopNotification_Old, 13, 11, true};
-    } else if (build < 22631 ||
-               (build == 22631 && revision < 3085)) {
+    } else if (build <= 22631 && revision < 3085) {
+      // 22H2 and 23H2 share the system files updated in revision 3085.
       profile.notification = {
           IID_IVirtualDesktopNotification_Intermediate, 14, 10, false};
     } else {
       profile.notification = {IID_IVirtualDesktopNotification_Current, 14, 10, false};
     }
   }
-#endif
 
   *outProfile = profile;
   return true;
@@ -16844,11 +20231,6 @@ static bool ResolveVirtualDesktopAbiProfile() {
   return true;
 }
 
-static bool IsCurrentNotificationInterface(REFIID riid) {
-  NotificationInterfaceConfig config = GetNotificationInterfaceConfig();
-  return config.methodCount > 0 && InlineIsEqualGUID(riid, config.iid);
-}
-
 static void QueueVirtualDesktopChangedNotification() {
   const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire);
   if (!threadId) return;
@@ -16872,7 +20254,7 @@ static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_QueryInterface(
   if (!object) return E_POINTER;
   *object = nullptr;
 
-  if (InlineIsEqualGUID(riid, IID_IUnknown) || IsCurrentNotificationInterface(riid)) {
+  if (InlineIsEqualGUID(riid, IID_IUnknown) || InlineIsEqualGUID(riid, self->iid)) {
     *object = self;
     InterlockedIncrement(&self->refCount);
     return S_OK;
@@ -16888,14 +20270,24 @@ static ULONG STDMETHODCALLTYPE VirtualDesktopNotification_AddRef(
 static ULONG STDMETHODCALLTYPE VirtualDesktopNotification_Release(
     VirtualDesktopNotificationObject* self) {
   LONG refCount = InterlockedDecrement(&self->refCount);
-  if (refCount == 0) {
-    delete[] self->vtable;
-    delete self;
-  }
+  if (refCount == 0) delete self;
   return static_cast<ULONG>(std::max<LONG>(refCount, 0));
 }
 
-static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_NoOp() {
+template <typename... Args>
+static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_NoOp(VirtualDesktopNotificationObject*, Args...) {
+  return S_OK;
+}
+
+// The IApplicationView belongs to the callback. The WM thread re-queries HWNDs.
+static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_ViewChanged(
+    VirtualDesktopNotificationObject*, IApplicationView*) {
+  const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire);
+  if (threadId && InterlockedExchange(&g_vd.viewChangeQueued, 1) == 0 &&
+      !PostThreadMessage(threadId, WM_APP_VIEW_VIRTUAL_DESKTOP_CHANGED, 0, 0)) {
+    InterlockedExchange(&g_vd.viewChangeQueued, 0);
+    Wh_Log(L"Failed to queue view virtual desktop changed notification: %lu", GetLastError());
+  }
   return S_OK;
 }
 
@@ -16905,7 +20297,7 @@ static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_NoOp() {
 // GUID through its already-versioned manager interface. This follows Windhawk's
 // compatibility pattern and avoids COM lifetime/cross-thread pointer hazards.
 static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_CurrentChanged(
-    VirtualDesktopNotificationObject*, void*, void*) {
+    VirtualDesktopNotificationObject*, IVirtualDesktop*, IVirtualDesktop*) {
   QueueVirtualDesktopChangedNotification();
   return S_OK;
 }
@@ -16914,43 +20306,58 @@ static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_CurrentChanged(
 // before old/new desktop arguments. The values are callback-owned COM inputs and
 // are intentionally ignored rather than AddRef/Release'd.
 static HRESULT STDMETHODCALLTYPE VirtualDesktopNotification_CurrentChangedWithMonitors(
-    VirtualDesktopNotificationObject*, void*, void*, void*) {
+    VirtualDesktopNotificationObject*, IObjectArray*, IVirtualDesktop*, IVirtualDesktop*) {
   QueueVirtualDesktopChangedNotification();
   return S_OK;
 }
 
-// Builds the minimal COM sink required by the selected private ABI: IUnknown,
-// one desktop-change callback, and no-op implementations for unrelated slots.
+static constexpr NotificationIUnknownVTable kNotificationIUnknownVTable{
+    VirtualDesktopNotification_QueryInterface,
+    VirtualDesktopNotification_AddRef,
+    VirtualDesktopNotification_Release,
+};
+
+static constexpr OldNotificationVTable kOldNotificationVTable{
+    .unknown = kNotificationIUnknownVTable,
+    .created = VirtualDesktopNotification_NoOp,
+    .destroyBegin = VirtualDesktopNotification_NoOp,
+    .destroyFailed = VirtualDesktopNotification_NoOp,
+    .destroyed = VirtualDesktopNotification_NoOp,
+    .isPerMonitorChanged = VirtualDesktopNotification_NoOp,
+    .moved = VirtualDesktopNotification_NoOp,
+    .nameChanged = VirtualDesktopNotification_NoOp,
+    .viewChanged = VirtualDesktopNotification_ViewChanged,
+    .currentChanged = VirtualDesktopNotification_CurrentChangedWithMonitors,
+    .wallpaperChanged = VirtualDesktopNotification_NoOp,
+};
+
+template <typename... SwitchArgs>
+static constexpr NotificationVTable<SwitchArgs...> kNotificationVTable{
+    .unknown = kNotificationIUnknownVTable,
+    .created = VirtualDesktopNotification_NoOp,
+    .destroyBegin = VirtualDesktopNotification_NoOp,
+    .destroyFailed = VirtualDesktopNotification_NoOp,
+    .destroyed = VirtualDesktopNotification_NoOp,
+    .moved = VirtualDesktopNotification_NoOp,
+    .nameChanged = VirtualDesktopNotification_NoOp,
+    .viewChanged = VirtualDesktopNotification_ViewChanged,
+    .currentChanged = VirtualDesktopNotification_CurrentChanged,
+    .wallpaperChanged = VirtualDesktopNotification_NoOp,
+    .switched = VirtualDesktopNotification_NoOp,
+    .remoteConnected = VirtualDesktopNotification_NoOp,
+};
+
 static VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject() {
-  NotificationInterfaceConfig config = GetNotificationInterfaceConfig();
-  if (config.methodCount <= 0 || config.currentChangedIndex < 3 ||
-      config.currentChangedIndex >= config.methodCount) {
-    return nullptr;
-  }
+  const auto& config = GetNotificationInterfaceConfig();
+  if (!config.methodCount) return nullptr;
 
-  auto* object = new (std::nothrow) VirtualDesktopNotificationObject();
-  if (!object) return nullptr;
-
-  object->vtable = new (std::nothrow) void*[config.methodCount];
-  if (!object->vtable) {
-    delete object;
-    return nullptr;
-  }
-
-  for (int i = 0; i < config.methodCount; ++i) {
-    object->vtable[i] = reinterpret_cast<void*>(&VirtualDesktopNotification_NoOp);
-  }
-  object->vtable[0] = reinterpret_cast<void*>(&VirtualDesktopNotification_QueryInterface);
-  object->vtable[1] = reinterpret_cast<void*>(&VirtualDesktopNotification_AddRef);
-  object->vtable[2] = reinterpret_cast<void*>(&VirtualDesktopNotification_Release);
+  const void* vtable = &kNotificationVTable<>;
   if (config.currentChangedHasMonitors) {
-    object->vtable[config.currentChangedIndex] =
-        reinterpret_cast<void*>(&VirtualDesktopNotification_CurrentChangedWithMonitors);
-  } else {
-    object->vtable[config.currentChangedIndex] =
-        reinterpret_cast<void*>(&VirtualDesktopNotification_CurrentChanged);
+    vtable = &kOldNotificationVTable;
+  } else if (InlineIsEqualGUID(config.iid, IID_IVirtualDesktopNotification_Current)) {
+    vtable = &kNotificationVTable<VirtualDesktopSwitchType>;
   }
-  return object;
+  return new (std::nothrow) VirtualDesktopNotificationObject{vtable, config.iid};
 }
 
 // Clears local notification ownership and, when Explorer is responsive, also
@@ -16959,6 +20366,7 @@ static VirtualDesktopNotificationObject* CreateVirtualDesktopNotificationObject(
 static void ClearVirtualDesktopNotificationState(bool unregisterFromShell) {
   g_vd.notificationsRegistered = false;
   InterlockedExchange(&g_vd.changeQueued, 0);
+  InterlockedExchange(&g_vd.viewChangeQueued, 0);
 
   if (g_vd.notificationService) {
     if (unregisterFromShell && g_vd.notificationCookie) {
@@ -17412,19 +20820,13 @@ bool RemoveEmptyOverflowDesktop(const GUID& desktopId, const GUID& fallbackDeskt
 }
 
 bool MoveWindowToDesktop(HWND hwnd, DWORD processId, const GUID& sourceDesktop, const GUID& desktopId,
-                         WindowMovePurpose purpose) {
-  auto requestPending = [&] {
-    if (purpose == WindowMovePurpose::Overflow) return g_wm.overflow.windows.count(hwnd) != 0;
-    const auto pending = g_wm.routing.pending.find(hwnd);
-    return pending != g_wm.routing.pending.end() && pending->second.processId == processId &&
-        IsEqualGUID(pending->second.sourceDesktop, sourceDesktop) &&
-        IsEqualGUID(pending->second.targetDesktop, desktopId) && !Gestures::IsMoveSizeGestureInProgress(hwnd);
-  };
-  if (!requestPending() || !g_vd.serviceProvider) return false;
+                         const std::function<bool()>& mayMove) {
+  if (!mayMove() || !g_vd.serviceProvider) return false;
   ComRef<IVirtualDesktop> desktop = FindLiveDesktop(desktopId);
   if (!desktop) return false;
+  if (!mayMove()) return false;
   IUnknown* const manager = g_vd.managerInternal;
-  if (!manager || !g_vd.serviceProvider || !requestPending()) return false;
+  if (!manager || !g_vd.serviceProvider) return false;
   const IID viewCollectionIid =
       {0x1841C6D7, 0x4F9D, 0x42C0, {0xAF, 0x41, 0x87, 0x47, 0x53, 0x8F, 0x10, 0xE5}};
   ComRef<IUnknown> collection;
@@ -17460,12 +20862,8 @@ bool MoveWindowToDesktop(HWND hwnd, DWORD processId, const GUID& sourceDesktop, 
   }
   const bool sourceObserved = SUCCEEDED(hr) && view && canMove &&
       IsWindowOnDesktop(hwnd, sourceDesktop);
-  const bool sourceActive = purpose == WindowMovePurpose::Overflow ||
-      (IsCurrentDesktop(sourceDesktop) &&
-       !Platform::Windows::IsWindowTrackedInAnyState(hwnd) && !Platform::Windows::IsWindowCloaked(hwnd) &&
-       Platform::Windows::GetPhysicalSuspensionReason(hwnd) == SuspensionReason::None);
-  if (sourceObserved && sourceActive && Platform::Windows::IsSameLiveWindow(hwnd, processId) &&
-      requestPending() && manager && g_vd.managerInternal == manager) {
+  if (sourceObserved && Platform::Windows::IsSameLiveWindow(hwnd, processId) && mayMove() &&
+      g_vd.managerInternal == manager) {
     const auto moveView = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, IUnknown*, IVirtualDesktop*)>(g_vd.managerInternal, 4);
     hr = moveView(g_vd.managerInternal, view.Get(), desktop.Get());
   } else if (SUCCEEDED(hr)) {
@@ -17477,33 +20875,19 @@ bool MoveWindowToDesktop(HWND hwnd, DWORD processId, const GUID& sourceDesktop, 
   desktop.Reset();
   // A mutation can complete despite a lost COM response. Never blindly repeat it.
   const bool ownerMatches = IsWindowOnDesktop(hwnd, desktopId);
-  const bool moved = Platform::Windows::IsSameLiveWindow(hwnd, processId) && ownerMatches &&
-                     requestPending();
+  const bool moved = Platform::Windows::IsSameLiveWindow(hwnd, processId) && ownerMatches;
   Diagnostics::RecordEvent(L"window desktop move hwnd=%p target=%08X hr=%08X observedSuccess=%d",
                            hwnd, desktopId.Data1, hr, moved ? 1 : 0);
   if (IsDeadVirtualDesktopProxy(hr)) RuntimeLifecycle::RequestMaintenance(true);
   return moved;
 }
 
-bool SwitchToDesktop(HWND hwnd, DWORD processId, const GUID& desktopId, const GUID& sourceDesktop, DWORD inputTickMs,
-                     WindowMovePurpose purpose) {
+bool SwitchToDesktop(const GUID& desktopId, const std::function<bool()>& maySwitch) {
   ComRef<IVirtualDesktop> desktop = FindLiveDesktop(desktopId);
   if (!desktop) return false;
   IUnknown* const manager = g_vd.managerInternal;
-  auto canFollow = [&] {
-    if (!IsWindowOnDesktop(hwnd, desktopId) || !IsCurrentDesktop(sourceDesktop) ||
-        !manager || g_vd.managerInternal != manager) return false;
-    // Owner queries can pump destroy/user-gesture events. Check intent last.
-    const auto& initial = g_wm.routing.follow;
-    const bool requestPending = purpose == WindowMovePurpose::Overflow
-        ? g_wm.overflow.windows.count(hwnd) != 0
-        : initial.hwnd == hwnd && initial.processId == processId &&
-          initial.inputTickMs == inputTickMs && IsEqualGUID(initial.sourceDesktop, sourceDesktop) &&
-          IsEqualGUID(initial.targetDesktop, desktopId) && !Gestures::IsMoveSizeGestureInProgress(hwnd);
-    return Platform::Windows::IsSameLiveWindow(hwnd, processId) && requestPending &&
-           Platform::Input::NoInputSince(inputTickMs);
-  };
-  if (!canFollow()) return false;
+  if (!manager || !maySwitch() || g_vd.managerInternal != manager) return false;
+
   HRESULT hr = E_NOINTERFACE;
   bool animated = false;
   if (g_vd.abi.animatedSwitchIndex >= 0) {
@@ -17514,7 +20898,7 @@ bool SwitchToDesktop(HWND hwnd, DWORD processId, const GUID& desktopId, const GU
         g_vd.managerInternal, g_vd.abi.animationWaitIndex);
     hr = waitForAnimation(g_vd.managerInternal);
     // An existing animation can outlast the user's decision to stay elsewhere.
-    if (!canFollow()) return false;
+    if (!maySwitch() || g_vd.managerInternal != manager) return false;
     if (SUCCEEDED(hr)) {
       const auto switchAnimated = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, IVirtualDesktop*)>(
           g_vd.managerInternal, g_vd.abi.animatedSwitchIndex);
@@ -17526,8 +20910,8 @@ bool SwitchToDesktop(HWND hwnd, DWORD processId, const GUID& desktopId, const GU
       }
     }
   }
-  if (g_vd.managerInternal == manager &&
-      (g_vd.abi.animatedSwitchIndex < 0 || hr == E_NOTIMPL || hr == E_NOINTERFACE) && canFollow()) {
+  if ((g_vd.abi.animatedSwitchIndex < 0 || hr == E_NOTIMPL || hr == E_NOINTERFACE) &&
+      g_vd.managerInternal == manager && maySwitch() && g_vd.managerInternal == manager) {
     if (g_vd.abi.usesHMonitor) {
       const auto switchDesktop = GetVTableFunction<HRESULT(STDMETHODCALLTYPE*)(void*, HMONITOR, IVirtualDesktop*)>(
           g_vd.managerInternal, g_vd.abi.switchDesktopIndex);
@@ -17620,10 +21004,298 @@ bool IsWindowOnCurrentDesktopSafe(HWND hwnd, BOOL* onCurrent) {
 
 }  // namespace Platform::VirtualDesktop
 
-// WHAM@5 end 29
+// WHAM@5 end 35
 
 // Process lifetime, presentation and the WM thread's message loop.
-// WHAM@5 begin 30: src/multiwm/app/popup_surface.h
+// WHAM@5 begin 36: src/multiwm/app/window_borders.h
+// Window border colors: the focused window's, pinned windows' (shown on every
+// desktop), and the rest's, on every window that has a border, in colors the
+// user chooses or MultiWM derives from Windows' accent color. Windows draws the
+// border (DWMWA_BORDER_COLOR), so a color moves and closes with its window and
+// is never left behind on screen. MultiWM sets it on other apps' windows from
+// its own process, as komorebi and GlazeWM do. A call Windows refuses (likely
+// an elevated window, unless MultiWM runs with UIAccess) is ignored; the next
+// change tries again. WM thread only.
+// Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+
+namespace WindowBorders {
+
+// Windows' accent color (Settings > Personalization > Colors), or Windows'
+// default blue when it can't be read.
+static COLORREF ReadAccentColor() {
+  DWORD value = 0;
+  DWORD size = sizeof(value);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                   L"AccentColorMenu", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) {
+    return RGB(0x00, 0x78, 0xD4);
+  }
+  return value & 0x00FFFFFF;  // Stored as 0xAABBGGRR; a COLORREF is 0x00BBGGRR.
+}
+
+// The border of windows that are neither focused nor pinned: Windows' inactive
+// accent color when one is set (AccentColorInactive, which has no Settings
+// page), else black, as the accent-border mod does.
+static COLORREF ReadInactiveColor() {
+  DWORD value = 0;
+  DWORD size = sizeof(value);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColorInactive",
+                   RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) {
+    return RGB(0x00, 0x00, 0x00);
+  }
+  return value & 0x00FFFFFF;
+}
+
+// A color in Oklab, where equal steps look equally far apart.
+struct Oklab {
+  double l, a, b;
+};
+
+static Oklab ToOklab(COLORREF color) {
+  auto linear = [](BYTE channel) {
+    const double c = channel / 255.0;
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+  };
+  const double r = linear(GetRValue(color)), g = linear(GetGValue(color)), b = linear(GetBValue(color));
+  const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return {0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+          1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
+}
+
+// `color`'s linear sRGB channels, each outside 0-1 when sRGB can't show it.
+static std::array<double, 3> ToLinearRgb(const Oklab& color) {
+  const double l0 = color.l + 0.3963377774 * color.a + 0.2158037573 * color.b;
+  const double m0 = color.l - 0.1055613458 * color.a - 0.0638541728 * color.b;
+  const double s0 = color.l - 0.0894841775 * color.a - 1.2914855480 * color.b;
+  const double l = l0 * l0 * l0, m = m0 * m0 * m0, s = s0 * s0 * s0;
+  return {4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s};
+}
+
+// True for a dark yellow-green, a color people widely dislike, by Material
+// Design's rule (DislikeAnalyzer): hue 90-111 and chroma over 16 in its HCT
+// space, tone (CIELAB L*) under 65. In Oklab the hues are 85-115 degrees,
+// which hold Material's own test colors for the rule (and the mustard a red
+// accent turns to) but not its skin tones; chroma 0.04 stands for its 16. A
+// tone is 116 * lightness - 16, exact for greys and within a fraction of a
+// point for these colors.
+static bool IsDislikedColor(double lightness, double chroma, double hueDegrees) {
+  return hueDegrees >= 85 && hueDegrees <= 115 && chroma > 0.04 && lightness < 81.0 / 116;
+}
+
+// The pinned windows' color when the user chose none: `focused` with its hue
+// turned 60 degrees, keeping its lightness and chroma. Material Design derives
+// its second accent (tertiary) from one seed color this way, so the two look
+// related yet differ. Turned in Oklab, which keeps lightness as people see it
+// (an HSL turn makes yellow far brighter than blue). As in Material, a dark
+// yellow-green is lightened to tone 70 (IsDislikedColor). A grey has no hue to
+// turn, so amber stands in, at a lightness it can show. The chroma is lowered
+// until sRGB can show the color.
+static COLORREF DerivePinnedColor(COLORREF focused) {
+  constexpr double kPi = 3.14159265358979323846;
+  constexpr double kGreyChroma = 0.03;  // Below this, a color reads as grey.
+  constexpr double kTurn = 60.0 * kPi / 180.0;
+  constexpr double kAmberHue = 70.0 * kPi / 180.0;
+  constexpr double kAmberChroma = 0.13;
+  const Oklab lab = ToOklab(focused);
+  const double chroma = std::hypot(lab.a, lab.b);
+  const bool grey = chroma < kGreyChroma;
+  double lightness = grey ? std::clamp(lab.l, 0.55, 0.8) : lab.l;
+  const double hue = grey ? kAmberHue : std::atan2(lab.b, lab.a) + kTurn;
+  double fits = grey ? kAmberChroma : chroma;
+  const double hueDegrees = std::fmod(hue * 180 / kPi + 360, 360);
+  if (IsDislikedColor(lightness, fits, hueDegrees)) lightness = 86.0 / 116;
+  auto at = [&](double c) { return Oklab{lightness, c * std::cos(hue), c * std::sin(hue)}; };
+  auto shown = [&](double c) {
+    return std::ranges::all_of(ToLinearRgb(at(c)), [](double v) { return v >= -1e-9 && v <= 1 + 1e-9; });
+  };
+  if (!shown(fits)) {
+    double low = 0, high = fits;
+    for (int i = 0; i < 24; ++i) {
+      const double middle = (low + high) / 2;
+      (shown(middle) ? low : high) = middle;
+    }
+    fits = low;
+  }
+  auto channel = [](double linear) {
+    linear = std::clamp(linear, 0.0, 1.0);
+    const double c = linear <= 0.0031308 ? 12.92 * linear : 1.055 * std::pow(linear, 1 / 2.4) - 0.055;
+    return static_cast<BYTE>(std::lround(std::clamp(c, 0.0, 1.0) * 255));
+  };
+  const std::array<double, 3> rgb = ToLinearRgb(at(fits));
+  return RGB(channel(rgb[0]), channel(rgb[1]), channel(rgb[2]));
+}
+
+// The color a window's border gets: the pinned color on a pinned window,
+// focused or not, so a pin stays recognizable; the focused color on the
+// focused window; else the unfocused color.
+static COLORREF ChooseColor(bool pinned, bool focused, COLORREF focusedColor, COLORREF pinnedColor,
+                            COLORREF unfocusedColor) {
+  if (pinned) return pinnedColor;
+  if (focused) return focusedColor;
+  return unfocusedColor;
+}
+
+using SharedBorders::HasColorableBorder;
+
+static decltype(&DwmSetWindowAttribute) g_setWindowAttribute = DwmSetWindowAttribute;
+
+static bool SetBorderColor(HWND hwnd, COLORREF color) {
+  return SUCCEEDED(g_setWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &color, sizeof(color)));
+}
+
+// Gives `hwnd` the border it should have now. Written even when it should have
+// it already, so a color an app or another mod wrote over is put right. A
+// window MultiWM colored that no longer should be (colors off, or its style
+// changed) gets Windows' border back.
+static void Refresh(HWND hwnd) {
+  if (!hwnd) return;
+  if (g_settings.borderColorsEnabled && IsWindow(hwnd) && HasColorableBorder(hwnd)) {
+    // A hidden window is recolored when it shows (RefreshAfterSettledPass).
+    const COLORREF color = ChooseColor(Platform::VirtualDesktop::IsVisibleWindowPinned(hwnd),
+                                       hwnd == g_wm.borders.focused, g_wm.borders.focusedColor,
+                                       g_wm.borders.pinnedColor, g_wm.borders.unfocusedColor);
+    if (SetBorderColor(hwnd, color)) g_wm.windows[hwnd].borderColored = true;
+  } else if (g_wm.Window(hwnd).borderColored) {
+    SetBorderColor(hwnd, DWMWA_COLOR_DEFAULT);
+    g_wm.windows[hwnd].borderColored = false;
+  }
+}
+
+// Reads the three border colors from the settings and Windows' accent colors.
+static void LoadColors() {
+  g_wm.borders.focusedColor = g_settings.focusedBorderColor.value_or(ReadAccentColor());
+  g_wm.borders.pinnedColor = g_settings.pinnedBorderColor.value_or(DerivePinnedColor(g_wm.borders.focusedColor));
+  g_wm.borders.unfocusedColor = ReadInactiveColor();
+}
+
+// Recolors every window: at startup and after a settings change (which may
+// have turned colors off, giving the windows MultiWM colored Windows' border
+// back), when the accent color changes, and after a pin may have changed.
+static void RefreshAll() {
+  g_wm.borders.pinsChanged = false;
+  g_wm.borders.focused = g_wm.front;
+  LoadColors();
+  std::unordered_set<HWND> windows;
+  for (const auto& [hwnd, window] : g_wm.windows) {
+    if (window.borderColored) windows.insert(hwnd);
+  }
+  if (g_settings.borderColorsEnabled) {
+    EnumWindows(
+        [](HWND hwnd, LPARAM parameter) WINAPI -> BOOL {
+          reinterpret_cast<std::unordered_set<HWND>*>(parameter)->insert(hwnd);
+          return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&windows));
+  }
+  for (HWND hwnd : windows) Refresh(hwnd);
+}
+
+// --- Writing again once the app has handled its focus change -----------------
+//
+// Each window gets a WM_NULL through SendMessageCallback (as
+// Placement::WatchForAnswer does). The answers cover work the app does while
+// handling its activation messages, however long that takes. Posted work
+// (Electron's border write, for example) can run after both asks. The last
+// answer gives its window 50 ms before the final write. One timer wakes for
+// the pending windows' deadlines.
+// The companion, when installed, blocks apps' own writes while colors are on.
+// Refresh uses current focus, so late answers are harmless. The callback can
+// run inside any message retrieval, so it only posts WM_APP_BORDER_ANSWERED;
+// Refresh, which asks Explorer about pins, runs from the WM thread's own loop.
+
+// How many times, after a focus change, a window is asked to answer and its
+// color is written again.
+constexpr ULONG_PTR kAnswerRewrites = 2;
+constexpr std::chrono::milliseconds kLateRewriteDelay{50};
+static std::chrono::steady_clock::time_point (*g_borderClock)() = std::chrono::steady_clock::now;
+
+static VOID CALLBACK OnBorderAnswer(HWND hwnd, UINT, ULONG_PTR asksLeft, LRESULT) {
+  PostThreadMessageW(GetCurrentThreadId(), WM_APP_BORDER_ANSWERED, asksLeft, reinterpret_cast<LPARAM>(hwnd));
+}
+
+// Asks `hwnd` to answer, `asks` times in turn; each answer writes its color again.
+static void RewriteAfterAnswer(HWND hwnd, ULONG_PTR asks) {
+  if (hwnd && asks) SendMessageCallbackW(hwnd, WM_NULL, 0, 0, OnBorderAnswer, asks - 1);
+}
+
+// WM_APP_BORDER_ANSWERED: writes the color and either asks again or queues the
+// final rewrite. A new answer can only extend a deadline or add a later one,
+// so an already armed timer can keep its wakeup.
+static void RewriteAnswered(HWND hwnd, ULONG_PTR asksLeft) {
+  Refresh(hwnd);
+  if (asksLeft) {
+    RewriteAfterAnswer(hwnd, asksLeft);
+  } else if (IsWindow(hwnd)) {
+    const auto due = g_borderClock() + kLateRewriteDelay;
+    if (!g_wm.timers.borders) {
+      g_wm.timers.borders = SetTimer(nullptr, 0, static_cast<UINT>(kLateRewriteDelay.count()), nullptr);
+    }
+    if (g_wm.timers.borders) g_wm.windows[hwnd].borderRewriteDue = due;
+  }
+}
+
+// Paints the foreground chosen by the WM thread and rewrites both affected
+// borders once the apps have handled the change.
+static void FollowFocus(HWND hwnd) {
+  if (!g_settings.borderColorsEnabled) return;
+  const HWND previous = std::exchange(g_wm.borders.focused, hwnd);
+  if (previous != hwnd) {
+    Refresh(previous);
+    RewriteAfterAnswer(previous, kAnswerRewrites);
+  }
+  Refresh(hwnd);
+  RewriteAfterAnswer(hwnd, kAnswerRewrites);
+}
+
+// The final rewrite uses the foreground already chosen by the WM thread.
+static void ProcessBorderRewriteTimer() {
+  RuntimeLifecycle::CancelActorTimer(g_wm.timers.borders);
+  const auto now = g_borderClock();
+  auto nextDue = std::chrono::steady_clock::time_point::max();
+  std::vector<HWND> ready;
+  for (auto& [hwnd, window] : g_wm.windows) {
+    if (!window.borderRewriteDue) continue;
+    if (*window.borderRewriteDue <= now) {
+      ready.push_back(hwnd);
+      window.borderRewriteDue.reset();
+    } else {
+      nextDue = std::min(nextDue, *window.borderRewriteDue);
+    }
+  }
+  if (nextDue != std::chrono::steady_clock::time_point::max()) {
+    const auto delay = std::chrono::ceil<std::chrono::milliseconds>(nextDue - now);
+    g_wm.timers.borders = SetTimer(nullptr, 0, static_cast<UINT>(delay.count()), nullptr);
+  }
+  for (HWND hwnd : ready) Refresh(hwnd);
+}
+
+// After a settled pass: every window when a pin may have changed, else the
+// windows the pass looked at, so one that opens pinned (a new window of a
+// pinned app) gets its color.
+static void RefreshAfterSettledPass(const std::vector<HWND>& dirtyWindows) {
+  if (!g_settings.borderColorsEnabled) return;
+  if (g_wm.borders.pinsChanged) {
+    RefreshAll();
+    return;
+  }
+  for (HWND hwnd : dirtyWindows) Refresh(hwnd);
+}
+
+// Gives every window MultiWM colored Windows' own border back. On unload,
+// once the WM thread has stopped.
+static void RestoreAll() {
+  for (auto& [hwnd, window] : g_wm.windows) {
+    if (std::exchange(window.borderColored, false)) SetBorderColor(hwnd, DWMWA_COLOR_DEFAULT);
+  }
+}
+
+}  // namespace WindowBorders
+// WHAM@5 end 36
+// WHAM@5 begin 37: src/multiwm/app/popup_surface.h
 // Direct2D resources for the retained overlays. Owned by the presenting thread.
 #include <d2d1_1.h>
 #include <d2d1_1helper.h>
@@ -17820,8 +21492,8 @@ struct Surface {
 };
 
 }  // namespace PopupSurface
-// WHAM@5 end 30
-// WHAM@5 begin 31: src/multiwm/app/overlay.h
+// WHAM@5 end 37
+// WHAM@5 begin 38: src/multiwm/app/overlay.h
 // MultiWM's on-screen overlays: the drag preview's shapes and badges, and toasts.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 //
@@ -18156,7 +21828,11 @@ static LRESULT CALLBACK OverlayWindowProc(HWND hwnd, UINT message, WPARAM wparam
     return 0;
   }
   if (host && message == WM_PAINT) {
-    ValidateRect(hwnd, nullptr);
+    // Not ValidateRect: a host created hidden (WarmMonitorHost) and never shown
+    // would get WM_PAINT again at once, forever, and spin its thread.
+    PAINTSTRUCT paint{};
+    BeginPaint(hwnd, &paint);
+    EndPaint(hwnd, &paint);
     return 0;
   }
   if (message == WM_TIMER && wparam == kFadeTimer) {
@@ -18370,8 +22046,6 @@ static void ResetHostSurface(MonitorHost& host) {
     ReleaseHostSurface(host);
   }
 }
-
-static void ClearPreview();
 
 // Frees the hosts of monitors that are gone. Monitor handles change with the
 // display setup, so without this every reconnect would keep another
@@ -19254,8 +22928,8 @@ static void Shutdown() {
 }
 
 }  // namespace Overlay
-// WHAM@5 end 31
-// WHAM@5 begin 32: src/multiwm/app/runtime_lifecycle.h
+// WHAM@5 end 38
+// WHAM@5 begin 39: src/multiwm/app/runtime_lifecycle.h
 //
 // Keep recovery centralized. Callers may only request maintenance; this WM-STA
 // owner is the only place that retries WinEvent hooks, the private VD core, and
@@ -19285,8 +22959,8 @@ static void ArmMaintenanceTimer() {
 static void ReportPlatformFailureOnce(bool hooksReady, bool vdCoreReady) {
   if (g_wm.maintenance.failureReported || (hooksReady && vdCoreReady)) return;
   g_wm.maintenance.failureReported = true;
-  TrayUi::ShowCommandFailureFlyout(!vdCoreReady ? L"Virtual desktop support unavailable"
-                                                : L"Can't watch windows; tiling may not react");
+  TrayUi::ShowCommandFailureToast(!vdCoreReady ? L"Virtual desktop support unavailable"
+                                               : L"Can't watch windows; tiling may not react");
 }
 
 void RequestMaintenance(bool resetAttempts) {
@@ -19389,6 +23063,7 @@ void NotifyShellRestarted() {
   // A shell replacement can move/recreate windows asynchronously. Never let a
   // pre-restart conformance rectangle fight the replacement shell.
   Placement::DiscardAllPendingProofs();
+  Platform::Monitors::MarkTaskbarDocksStale();  // The new taskbars may dock differently.
   g_wm.lifecycle.forceMonitorReconcile = true;
   if (shellReplaced || PlatformNeedsRecovery()) RequestMaintenance(true);
   Reconcile::ScheduleLifecycleReconcile(nullptr);
@@ -19405,13 +23080,6 @@ void NotifyDisplayTopologyChanged() {
   // Every existing lease was computed against the old work-area/monitor topology.
   // Cancel it before Windows' own topology-induced LOCATIONCHANGE burst arrives.
   Placement::DiscardAllPendingProofs();
-  g_wm.lifecycle.pendingArranges.erase(
-      std::remove_if(
-          g_wm.lifecycle.pendingArranges.begin(), g_wm.lifecycle.pendingArranges.end(),
-          [](const PendingWorkspaceArrange& pending) {
-            return !Platform::Monitors::IsLiveMonitorHandle(pending.monitor);
-          }),
-      g_wm.lifecycle.pendingArranges.end());
   g_wm.lifecycle.forceMonitorReconcile = true;
 
   // Display/work-area changes normally require only model/geometry reconciliation.
@@ -19422,12 +23090,12 @@ void NotifyDisplayTopologyChanged() {
 
 }  // namespace RuntimeLifecycle
 
-// WHAM@5 end 32
-// WHAM@5 begin 33: src/multiwm/app/tray_ui.h
+// WHAM@5 end 39
+// WHAM@5 begin 40: src/multiwm/app/tray_ui.h
 //
 // UI boundary for the tool mod: no Explorer hooks, XAML, WinUI, or Windows App
 // SDK dependency. The tray uses two-letter mode abbreviations that are fitted to
-// the full icon canvas. Status flyouts are toasts that Overlay (app/overlay.h)
+// the full icon canvas. Status toasts are what Overlay (app/overlay.h)
 // draws; this chapter decides their text, monitor, position and theme.
 
 namespace TrayUi {
@@ -19438,24 +23106,29 @@ constexpr UINT kIconId = 1;
 constexpr UINT kContextTileWorkspace = 41001;
 constexpr UINT kContextToggleMode = 41002;
 constexpr UINT kContextLayoutBase = 41100;
+constexpr UINT kContextConvertOldRules = 41003;  // Old rule format: remove in 1.19.
+constexpr UINT kContextPauseWorkspace = 41004;
 // The tray text's height for an icon kTrayTextDesignSize pixels square; it
 // scales with the icon.
 constexpr int kTrayTextDesignSize = 32;
 constexpr int kTrayFontHeight = 26;
 // Each icon pixel averages this many aliased samples per axis (TextCoverage).
 constexpr int kTraySupersample = 8;
-constexpr DWORD kFlyoutHoldMs = 850;
+constexpr DWORD kToastHoldMs = 850;
+// The opacity of a dimmed tray icon (CreateDimmedIcon), in percent.
+constexpr int kDimmedIconOpacityPercent = 40;
 constexpr wchar_t kPersonalizeSettings[] = LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)";
 using LayoutIconSet = std::array<HICON, static_cast<size_t>(TileLayout::COUNT)>;
 
 // User choices read by LoadSettings. They survive Shutdown so a settings reload
 // applies them to the next session.
 struct TrayPreferences {
+  bool showTrayIcon = true;
   bool showToasts = true;
-  bool flyoutAtTop = false;
+  bool toastAtTop = false;
   bool clickOpensMenu = false;
-  int flyoutOffsetXDip = 0;
-  int flyoutOffsetYDip = 0;
+  int toastOffsetXDip = 0;
+  int toastOffsetYDip = 0;
   std::array<std::wstring, static_cast<size_t>(TileLayout::COUNT)> customIconPaths{};
 };
 
@@ -19466,14 +23139,17 @@ struct TraySession {
   HWND trayWindow = nullptr;
   ATOM trayWindowClass = 0;
   UINT taskbarCreatedMessage = 0;
+  UINT shellHookMessage = 0;
   bool iconAdded = false;
   bool systemLightTheme = false;
   TileLayout displayedLayout = TileLayout::COUNT;
+  bool displayedDimmed = false;  // The workspace shown isn't tiling (IconLayoutFor).
   GUID displayedDesktopId{};
   bool haveDisplayedDesktopId = false;
   HMONITOR displayedMonitor = nullptr;
   NOTIFYICONDATAW notifyData{};
   LayoutIconSet icons{};
+  LayoutIconSet dimmedIcons{};  // `icons`, dimmed; null where dimming failed.
   int iconSize = 0;  // The icons' size in pixels (TrayIconSize when built).
 };
 
@@ -19490,9 +23166,9 @@ static const wchar_t* LayoutTrayText(TileLayout layout) {
   return names ? names->trayIcon : L"??";
 }
 
-static const wchar_t* LayoutFlyoutText(TileLayout layout) {
+static const wchar_t* LayoutToastText(TileLayout layout) {
   const LayoutNames* names = FindLayoutNames(layout);
-  return names ? names->flyout : L"Unknown";
+  return names ? names->toast : L"Unknown";
 }
 
 // The layout `key`'s workspace uses, or the one it will start with.
@@ -19501,15 +23177,33 @@ static TileLayout LayoutShownFor(const DesktopMonitorKey& key) {
   return Reconcile::ResolveInitialWorkspaceLayout(key);
 }
 
+// The layout the tray icon shows for `key`, and whether it is dimmed: MultiWM
+// isn't tiling the workspace, and Tile Workspace would tile it in that layout.
+// That is a paused workspace, shown with the layout it was paused from, or in
+// Manual mode one with no layout member (Workspace::HasLayoutMembers: a
+// maximized window keeps its tile). The Floating layout never dims: it
+// doesn't tile by choice. Neither does an empty Automatic workspace, which
+// tiles its next window.
+static TileLayout IconLayoutFor(const DesktopMonitorKey& key, bool* dimmed) {
+  if (const std::optional<TileLayout> paused = g_workspaces.PausedLayoutOf(key)) {
+    *dimmed = true;
+    return *paused;
+  }
+  const TileLayout layout = LayoutShownFor(key);
+  *dimmed = RuntimeLifecycle::IsManualMode() && layout != TileLayout::Floating && !g_workspaces.HasLayoutMembers(key);
+  return layout;
+}
+
 static void LoadSettings() {
   using WindhawkUtils::StringSetting;
+  g_preferences.showTrayIcon = Wh_GetIntSetting(L"general.ShowTrayIcon") != 0;
   auto trayClickAction = StringSetting::make(L"general.TrayClickAction");
   g_preferences.clickOpensMenu = _wcsicmp(trayClickAction.get(), L"context_menu") == 0;
   g_preferences.showToasts = Wh_GetIntSetting(L"appearance.ShowToasts") != 0;
   auto position = StringSetting::make(L"appearance.FlyoutPosition");
-  g_preferences.flyoutAtTop = _wcsicmp(position.get(), L"top") == 0;
-  g_preferences.flyoutOffsetXDip = Wh_GetIntSetting(L"appearance.FlyoutOffsetX");
-  g_preferences.flyoutOffsetYDip = Wh_GetIntSetting(L"appearance.FlyoutOffsetY");
+  g_preferences.toastAtTop = _wcsicmp(position.get(), L"top") == 0;
+  g_preferences.toastOffsetXDip = Wh_GetIntSetting(L"appearance.FlyoutOffsetX");
+  g_preferences.toastOffsetYDip = Wh_GetIntSetting(L"appearance.FlyoutOffsetY");
 
   for (auto& path : g_preferences.customIconPaths) path.clear();
   for (int i = 0; i < 32; ++i) {
@@ -19539,13 +23233,13 @@ static bool ReadSystemLightTheme() {
   return GetRValue(fallback) + GetGValue(fallback) + GetBValue(fallback) >= 384;
 }
 
-static COLORREF FlyoutBackgroundColor() {
+static COLORREF ToastBackgroundColor() {
   return g_session.systemLightTheme ? RGB(243, 243, 243) : RGB(36, 36, 36);
 }
 
 // The colors of toasts and drag-preview badge cards for the current theme.
 static Overlay::PopupAppearance CurrentPopupAppearance() {
-  return {FlyoutBackgroundColor(), g_session.systemLightTheme};
+  return {ToastBackgroundColor(), g_session.systemLightTheme};
 }
 
 // The tray's icon size: the small-icon size at the taskbar's DPI, so the shell
@@ -19609,10 +23303,9 @@ static std::vector<BYTE> TextCoverage(const wchar_t* text, int size) {
   return coverage;
 }
 
-// `layout`'s two letters as a `size`-pixel icon in the theme's text color.
-static HICON CreateTextIcon(TileLayout layout, int size) {
-  const std::vector<BYTE> coverage = TextCoverage(LayoutTrayText(layout), size);
-  if (coverage.empty()) return nullptr;
+// A `size`-pixel icon from `pixels`: size * size straight-alpha ARGB values,
+// row by row from the top.
+static HICON CreateIconFromPixels(const std::vector<uint32_t>& pixels, int size) {
   BITMAPINFO bmi{};
   bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
   void* bits = nullptr;
@@ -19621,12 +23314,7 @@ static HICON CreateTextIcon(TileLayout layout, int size) {
     if (color) DeleteObject(color);
     return nullptr;
   }
-  // Every pixel carries the text color, the transparent ones too, so the shell
-  // can't blend a fringe of another color into the edges.
-  const COLORREF fg = Overlay::CardTextColor(g_session.systemLightTheme);
-  const uint32_t rgb = (GetRValue(fg) << 16) | (GetGValue(fg) << 8) | GetBValue(fg);
-  auto* pixels = static_cast<uint32_t*>(bits);
-  for (size_t i = 0; i < coverage.size(); ++i) pixels[i] = (static_cast<uint32_t>(coverage[i]) << 24) | rgb;
+  std::copy(pixels.begin(), pixels.end(), static_cast<uint32_t*>(bits));
 
   const std::vector<BYTE> maskBits(static_cast<size_t>((size + 15) / 16) * 2 * size);  // Word-aligned rows.
   const HBITMAP mask = CreateBitmap(size, size, 1, 1, maskBits.data());
@@ -19635,6 +23323,52 @@ static HICON CreateTextIcon(TileLayout layout, int size) {
   if (mask) DeleteObject(mask);
   DeleteObject(color);
   return icon;
+}
+
+// `layout`'s two letters as a `size`-pixel icon in the theme's text color.
+static HICON CreateTextIcon(TileLayout layout, int size) {
+  const std::vector<BYTE> coverage = TextCoverage(LayoutTrayText(layout), size);
+  if (coverage.empty()) return nullptr;
+  // Every pixel carries the text color, the transparent ones too, so the shell
+  // can't blend a fringe of another color into the edges.
+  const COLORREF fg = Overlay::CardTextColor(g_session.systemLightTheme);
+  const uint32_t rgb = (GetRValue(fg) << 16) | (GetGValue(fg) << 8) | GetBValue(fg);
+  std::vector<uint32_t> pixels(coverage.size());
+  for (size_t i = 0; i < coverage.size(); ++i) pixels[i] = (static_cast<uint32_t>(coverage[i]) << 24) | rgb;
+  return CreateIconFromPixels(pixels, size);
+}
+
+// `source`, a `size`-pixel icon, in grey at kDimmedIconOpacityPercent: the tray
+// icon of a paused workspace. Grey, so a custom colored
+// icon dims too. An icon without alpha takes its transparency from its mask.
+// nullptr when the icon's pixels can't be read (a monochrome icon has none).
+static HICON CreateDimmedIcon(HICON source, int size) {
+  ICONINFO info{};
+  if (!source || !GetIconInfo(source, &info)) return nullptr;
+  BITMAPINFO bmi{};
+  bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
+  const size_t count = static_cast<size_t>(size) * size;
+  std::vector<uint32_t> pixels(count);
+  std::vector<uint32_t> mask(count);
+  const HDC dc = GetDC(nullptr);
+  const bool read =
+      dc && info.hbmColor && info.hbmMask &&
+      GetDIBits(dc, info.hbmColor, 0, size, pixels.data(), &bmi, DIB_RGB_COLORS) == size &&
+      GetDIBits(dc, info.hbmMask, 0, size, mask.data(), &bmi, DIB_RGB_COLORS) == size;
+  if (dc) ReleaseDC(nullptr, dc);
+  if (info.hbmColor) DeleteObject(info.hbmColor);
+  if (info.hbmMask) DeleteObject(info.hbmMask);
+  if (!read) return nullptr;
+
+  const bool hasAlpha = std::any_of(pixels.begin(), pixels.end(), [](uint32_t pixel) { return pixel >> 24; });
+  for (size_t i = 0; i < count; ++i) {
+    const uint32_t pixel = pixels[i];
+    // A set mask bit (read back as white) is transparent.
+    const uint32_t alpha = hasAlpha ? pixel >> 24 : ((mask[i] & 0xFFFFFF) ? 0 : 255);
+    const uint32_t grey = (((pixel >> 16) & 0xFF) * 77 + ((pixel >> 8) & 0xFF) * 150 + (pixel & 0xFF) * 29) >> 8;
+    pixels[i] = ((alpha * kDimmedIconOpacityPercent / 100) << 24) | (grey << 16) | (grey << 8) | grey;
+  }
+  return CreateIconFromPixels(pixels, size);
 }
 
 // Returns an owned `size`-pixel icon, preferring the configured file (its
@@ -19661,8 +23395,12 @@ static void DestroyIconSet(LayoutIconSet& icons) {
   }
 }
 
-static HICON GetLayoutIcon(TileLayout layout) {
+// `layout`'s icon, `dimmed` if asked and that could be built.
+static HICON GetLayoutIcon(TileLayout layout, bool dimmed) {
   size_t index = static_cast<size_t>(layout);
+  if (dimmed && index < g_session.dimmedIcons.size() && g_session.dimmedIcons[index]) {
+    return g_session.dimmedIcons[index];
+  }
   if (index < g_session.icons.size() && g_session.icons[index]) return g_session.icons[index];
   return LoadIconW(nullptr, IDI_APPLICATION);
 }
@@ -19682,7 +23420,10 @@ static std::wstring MonitorTooltipLabel(HMONITOR monitor, size_t fallbackIndex) 
   return fallback;
 }
 
-static void SetTooltip(TileLayout layout) {
+// After a layout's name in the tooltip when its icon is dimmed (IconLayoutFor).
+static constexpr wchar_t kNotTilingSuffix[] = L" (not tiling)";
+
+static void SetTooltip(TileLayout layout, bool dimmed) {
   std::vector<HMONITOR> monitors;
   Reconcile::EnumerateCurrentMonitors(monitors);
 
@@ -19693,6 +23434,7 @@ static void SetTooltip(TileLayout layout) {
   if (monitors.size() <= 1) {
     tooltip = L"MultiWM - ";
     tooltip += LayoutDisplayName(layout);
+    if (dimmed) tooltip += kNotTilingSuffix;
   } else {
     GUID desktopId{};
     bool haveDesktop = RuntimeLifecycle::GetActiveDesktopId(&desktopId);
@@ -19704,13 +23446,17 @@ static void SetTooltip(TileLayout layout) {
     if (!haveDesktop) {
       tooltip = L"MultiWM - ";
       tooltip += LayoutDisplayName(layout);
+      if (dimmed) tooltip += kNotTilingSuffix;
     } else {
       tooltip = L"MultiWM";
       for (size_t i = 0; i < monitors.size(); ++i) {
         const HMONITOR monitor = monitors[i];
         TileLayout monitorLayout = g_settings.defaultLayout;
+        bool monitorDimmed = false;
         DesktopMonitorKey key{};
-        if (DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) monitorLayout = LayoutShownFor(key);
+        if (DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) {
+          monitorLayout = IconLayoutFor(key, &monitorDimmed);
+        }
 
         tooltip += L"\n";
         // Reserve the same visual marker column for every row. A figure space
@@ -19718,7 +23464,8 @@ static void SetTooltip(TileLayout layout) {
         tooltip += monitor == g_session.displayedMonitor ? L"\x25B8 " : L"\u2007 ";
         tooltip += MonitorTooltipLabel(monitor, i);
         tooltip += L": ";
-        tooltip += LayoutFlyoutText(monitorLayout);
+        tooltip += LayoutToastText(monitorLayout);
+        if (monitorDimmed) tooltip += kNotTilingSuffix;
       }
     }
   }
@@ -19739,8 +23486,8 @@ static bool AddIconToShell() {
   g_session.notifyData.uID = kIconId;
   g_session.notifyData.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
   g_session.notifyData.uCallbackMessage = kTrayCallbackMessage;
-  g_session.notifyData.hIcon = GetLayoutIcon(g_session.displayedLayout);
-  SetTooltip(g_session.displayedLayout);
+  g_session.notifyData.hIcon = GetLayoutIcon(g_session.displayedLayout, g_session.displayedDimmed);
+  SetTooltip(g_session.displayedLayout, g_session.displayedDimmed);
   if (!Shell_NotifyIconW(NIM_ADD, &g_session.notifyData)) {
     g_session.iconAdded = false;
     Wh_Log(L"Tray icon NIM_ADD failed");
@@ -19755,7 +23502,9 @@ static bool AddIconToShell() {
   return true;
 }
 
-static void UpdateIcon(TileLayout layout, HMONITOR monitor) {
+// Shows `layout`'s icon for `monitor`, `dimmed` for a paused workspace
+// (IconLayoutFor).
+static void UpdateIcon(TileLayout layout, HMONITOR monitor, bool dimmed) {
   if (!g_session.trayWindow || layout == TileLayout::COUNT) return;
 
   const TileLayout previousLayout = g_session.displayedLayout;
@@ -19764,6 +23513,7 @@ static void UpdateIcon(TileLayout layout, HMONITOR monitor) {
   const std::wstring previousTooltip = g_session.notifyData.szTip;
 
   g_session.displayedLayout = layout;
+  g_session.displayedDimmed = dimmed;
   if (monitor) g_session.displayedMonitor = monitor;
 
   if (!g_session.iconAdded) {
@@ -19773,8 +23523,8 @@ static void UpdateIcon(TileLayout layout, HMONITOR monitor) {
     // entry. In that state NIM_ADD fails because the icon already exists, so try
     // updating that surviving entry instead of permanently wedging on NIM_ADD.
     g_session.notifyData.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
-    g_session.notifyData.hIcon = GetLayoutIcon(layout);
-    SetTooltip(layout);
+    g_session.notifyData.hIcon = GetLayoutIcon(layout, dimmed);
+    SetTooltip(layout, dimmed);
     if (Shell_NotifyIconW(NIM_MODIFY, &g_session.notifyData)) {
       g_session.iconAdded = true;
       g_session.notifyData.uVersion = NOTIFYICON_VERSION_4;
@@ -19790,8 +23540,8 @@ static void UpdateIcon(TileLayout layout, HMONITOR monitor) {
   }
 
   g_session.notifyData.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
-  g_session.notifyData.hIcon = GetLayoutIcon(layout);
-  SetTooltip(layout);
+  g_session.notifyData.hIcon = GetLayoutIcon(layout, dimmed);
+  SetTooltip(layout, dimmed);
   if (previousLayout == g_session.displayedLayout &&
       previousMonitor == g_session.displayedMonitor &&
       previousIcon == g_session.notifyData.hIcon &&
@@ -19813,7 +23563,7 @@ static void UpdateIcon(TileLayout layout, HMONITOR monitor) {
 // entry vanished. Remove any surviving entry first, then rebuild from current
 // model state. UpdateIcon still has ADD/MODIFY recovery for shell-state races.
 static void RecreateIconInShell() {
-  if (!g_session.trayWindow) return;
+  if (!g_preferences.showTrayIcon || !g_session.trayWindow) return;
 
   NOTIFYICONDATAW identity{};
   identity.cbSize = sizeof(identity);
@@ -19825,25 +23575,31 @@ static void RecreateIconInShell() {
   if (g_session.displayedLayout == TileLayout::COUNT) {
     g_session.displayedLayout = g_settings.defaultLayout;
   }
-  UpdateIcon(g_session.displayedLayout, g_session.displayedMonitor);
+  UpdateIcon(g_session.displayedLayout, g_session.displayedMonitor, g_session.displayedDimmed);
 }
 
 // Repoints the live tray entry to a complete new icon set before destroying the
 // old handles, so the shell never observes an HICON after it has been released.
 // Builds them at the tray's current size (TrayIconSize).
 static void RebuildIcons() {
+  if (!g_preferences.showTrayIcon) return;
   const int size = TrayIconSize();
   LayoutIconSet icons{};
+  LayoutIconSet dimmed{};
   for (size_t i = 0; i < icons.size(); ++i) {
     icons[i] = CreateLayoutIcon(static_cast<TileLayout>(i), size);
+    dimmed[i] = CreateDimmedIcon(icons[i], size);
   }
   auto old = g_session.icons;
+  auto oldDimmed = g_session.dimmedIcons;
   g_session.icons = icons;
+  g_session.dimmedIcons = dimmed;
   g_session.iconSize = size;
   if (g_session.displayedLayout != TileLayout::COUNT) {
-    UpdateIcon(g_session.displayedLayout, g_session.displayedMonitor);
+    UpdateIcon(g_session.displayedLayout, g_session.displayedMonitor, g_session.displayedDimmed);
   }
   DestroyIconSet(old);
+  DestroyIconSet(oldDimmed);
 }
 
 // After a display, DPI or taskbar change: rebuilds the icons if the tray's
@@ -19854,15 +23610,15 @@ static void RebuildIconsIfResized() {
 
 // Shows `text` on `monitor` (else the command monitor), with the icons of
 // `apps`, the windows of the apps it names, one each, before it.
-static void ShowStatusFlyout(const wchar_t* text, HMONITOR monitor, const std::vector<HWND>& apps = {}) {
+static void ShowStatusToast(const wchar_t* text, HMONITOR monitor, const std::vector<HWND>& apps) {
   if ((!g_session.trayWindowClass && !g_session.trayWindow) || !g_preferences.showToasts || !text || !*text) return;
   if (!monitor) monitor = Platform::Monitors::GetWorkspaceCommandMonitor();
   if (!monitor) return;
-  Overlay::ToastRequest request{monitor, text, CurrentPopupAppearance(), g_preferences.flyoutOffsetXDip,
-                                g_preferences.flyoutOffsetYDip, g_preferences.flyoutAtTop};
+  Overlay::ToastRequest request{monitor, text, CurrentPopupAppearance(), g_preferences.toastOffsetXDip,
+                                g_preferences.toastOffsetYDip, g_preferences.toastAtTop};
   // Allow roughly 75 ms per character, retaining the minimum for short hints.
   request.holdMs = static_cast<DWORD>(std::max<size_t>(
-      kFlyoutHoldMs, std::min<size_t>(request.text.size(), 1000000) * 75));
+      kToastHoldMs, std::min<size_t>(request.text.size(), 1000000) * 75));
   for (HWND hwnd : apps) {
     if (request.apps.size() == Overlay::kMaxToastIcons) break;
     DWORD processId = 0;
@@ -19873,37 +23629,44 @@ static void ShowStatusFlyout(const wchar_t* text, HMONITOR monitor, const std::v
   Overlay::PublishToast(std::move(request));
 }
 
-static void ShowLayoutFlyout(TileLayout layout, HMONITOR monitor) {
+static void ShowLayoutToast(TileLayout layout, HMONITOR monitor) {
   if (layout == TileLayout::COUNT) return;
-  ShowStatusFlyout(LayoutFlyoutText(layout), monitor);
+  ShowStatusToast(LayoutToastText(layout), monitor);
 }
 
-static void ShowCommandFailureFlyout(
+static void ShowCommandFailureToast(
     const wchar_t* text, HMONITOR monitor) {
   if (!text || !*text) return;
-  ShowStatusFlyout(text, monitor);
+  ShowStatusToast(text, monitor);
 }
 
 // A toast about apps (Placement::AppToast): its text after their icons.
-static void ShowAppFlyout(const std::wstring& text, const std::vector<HWND>& apps, HMONITOR monitor) {
-  ShowStatusFlyout(text.c_str(), monitor, apps);
+static void ShowAppToast(const std::wstring& text, const std::vector<HWND>& apps, HMONITOR monitor) {
+  ShowStatusToast(text.c_str(), monitor, apps);
 }
 
-static void ShowManagementModeFlyout(bool automatic) {
-  ShowStatusFlyout(
+static void ShowManagementModeToast(bool automatic) {
+  ShowStatusToast(
       automatic ? L"Automatic Mode" : L"Manual Mode",
       Platform::Monitors::GetWorkspaceCommandMonitor());
 }
 
-static void ShowDesktopSwitchFlyouts(const GUID& desktopId) {
+static void ShowDesktopSwitchToasts(const GUID& desktopId) {
   if (!g_preferences.showToasts) return;
   std::vector<HMONITOR> monitors;
   Reconcile::EnumerateCurrentMonitors(monitors);
   for (HMONITOR monitor : monitors) {
     TileLayout layout = g_settings.defaultLayout;
+    bool dimmed = false;
     DesktopMonitorKey key{};
-    if (DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) layout = LayoutShownFor(key);
-    ShowLayoutFlyout(layout, monitor);
+    if (DesktopMonitorKey::FromHMonitor(desktopId, monitor, &key)) layout = IconLayoutFor(key, &dimmed);
+    if (!dimmed) {
+      ShowLayoutToast(layout, monitor);
+      continue;
+    }
+    // As the tooltip names it (kNotTilingSuffix).
+    const std::wstring text = std::wstring(LayoutToastText(layout)) + kNotTilingSuffix;
+    ShowStatusToast(text.c_str(), monitor);
   }
 }
 
@@ -19944,7 +23707,20 @@ static void ShowContextMenu() {
   HMENU menu = CreatePopupMenu();
   if (!menu) return;
 
+  // Old rule format: remove in 1.19.
+  if (g_settings.legacyWindowRuleCount) {
+    AppendMenuW(menu, MF_STRING, kContextConvertOldRules, L"Convert Old Window Rules");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  }
   AppendMenuW(menu, MF_STRING, kContextTileWorkspace, L"Tile Workspace");
+  // Pause Tiling, named for what it will do; greyed where nothing tiles.
+  DesktopMonitorKey key{};
+  const bool haveKey = Platform::Monitors::GetCurrentWorkspaceKey(monitor, &key);
+  const bool paused = haveKey && g_workspaces.PausedLayoutOf(key).has_value();
+  const bool pausable =
+      paused || (haveKey && !Commands::NothingToPause(LayoutShownFor(key), g_workspaces.HasLayoutMembers(key)));
+  AppendMenuW(menu, MF_STRING | (pausable ? 0 : MF_GRAYED), kContextPauseWorkspace,
+              paused ? L"Resume Tiling" : L"Pause Tiling");
   const ManagementMode targetMode = RuntimeLifecycle::IsAutomaticMode()
                                         ? ManagementMode::Manual
                                         : ManagementMode::Automatic;
@@ -19955,7 +23731,9 @@ static void ShowContextMenu() {
 
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 
-  const TileLayout currentLayout = GetMonitorLayoutOrDefault(monitor);
+  // A paused workspace has no active layout: each choice tiles it, or for
+  // Floating ends the pause.
+  const TileLayout currentLayout = paused ? TileLayout::COUNT : GetMonitorLayoutOrDefault(monitor);
   for (size_t i = 0; i < g_settings.layoutCycle.size(); ++i) {
     const TileLayout layout = g_settings.layoutCycle[i];
     const UINT command = kContextLayoutBase + static_cast<UINT>(i);
@@ -19983,7 +23761,9 @@ static void ShowContextMenu() {
   }
 
   // Required for reliable dismissal of notification-area popup menus.
-  SetForegroundWindow(g_session.trayWindow);
+  // MultiWM's WinEvent hooks skip its own process, so no foreground event says
+  // so. Clear the border while the menu runs its own modal message loop.
+  if (SetForegroundWindow(g_session.trayWindow)) WindowBorders::FollowFocus(nullptr);
   const UINT command = TrackPopupMenuEx(
       menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
       point.x, point.y, g_session.trayWindow, nullptr);
@@ -19994,12 +23774,23 @@ static void ShowContextMenu() {
   DestroyMenu(menu);
 
   const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire);
+  if (threadId) PostThreadMessageW(threadId, WM_APP_FOCUSED_WINDOW_GONE, 0, 0);
   if (!threadId || !command) return;
 
   if (command == kContextTileWorkspace) {
     PostThreadMessageW(
         threadId, WM_APP_TILE_WORKSPACE,
         reinterpret_cast<WPARAM>(monitor), 0);
+    return;
+  }
+
+  if (command == kContextPauseWorkspace) {
+    PostThreadMessageW(threadId, WM_APP_PAUSE_WORKSPACE, reinterpret_cast<WPARAM>(monitor), 0);
+    return;
+  }
+
+  if (command == kContextConvertOldRules) {  // Old rule format: remove in 1.19.
+    PostThreadMessageW(threadId, WM_APP_CONVERT_OLD_WINDOW_RULES, 0, 0);
     return;
   }
 
@@ -20025,16 +23816,17 @@ static void ShowContextMenu() {
 // The icon is intentionally a view onto one workspace, while the tooltip can
 // summarize all current monitor workspaces when multiple displays are connected.
 static void RefreshForMonitor(HMONITOR monitor) {
-  if (!monitor) return;
+  if (!g_preferences.showTrayIcon || !monitor) return;
 
   TileLayout layout = g_settings.defaultLayout;
+  bool dimmed = false;
   DesktopMonitorKey key{};
   if (Platform::Monitors::GetCurrentWorkspaceKey(monitor, &key)) {
-    layout = LayoutShownFor(key);
+    layout = IconLayoutFor(key, &dimmed);
     g_session.displayedDesktopId = key.desktopId;
     g_session.haveDisplayedDesktopId = true;
   }
-  UpdateIcon(layout, monitor);
+  UpdateIcon(layout, monitor, dimmed);
 }
 
 static void RefreshDisplayedMonitor() {
@@ -20044,8 +23836,9 @@ static void RefreshDisplayedMonitor() {
 // Foreground changes deliberately retarget the one physical tray icon. Explicit
 // workspace commands call RefreshForMonitor directly with their cursor-selected
 // monitor instead of going through this focus-driven path.
-static void RefreshForCurrentWorkspace() {
-  if (HMONITOR monitor = Platform::Monitors::GetForegroundOrCursorMonitor()) RefreshForMonitor(monitor);
+static void RefreshForCurrentWorkspace(HWND foreground) {
+  if (!g_session.trayWindow) return;
+  if (HMONITOR monitor = Platform::Monitors::GetForegroundOrCursorMonitor(foreground)) RefreshForMonitor(monitor);
 }
 
 static void HandleThemeChanged() {
@@ -20058,6 +23851,15 @@ static void HandleThemeChanged() {
 
 static LRESULT CALLBACK TrayWindowProc(HWND hwnd, UINT message, WPARAM wParam,
                                        LPARAM lParam) {
+  if (g_session.shellHookMessage && message == g_session.shellHookMessage) {
+    if (wParam == HSHELL_WINDOWACTIVATED || wParam == HSHELL_RUDEAPPACTIVATED) {
+      if (const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire)) {
+        PostThreadMessageW(threadId, WM_APP_SHELL_FOREGROUND_CHANGED, wParam, lParam);
+      }
+    }
+    return 0;
+  }
+
   if (g_session.taskbarCreatedMessage && message == g_session.taskbarCreatedMessage) {
     RebuildIconsIfResized();  // The new taskbar may run at another DPI.
     RecreateIconInShell();
@@ -20102,13 +23904,23 @@ static LRESULT CALLBACK TrayWindowProc(HWND hwnd, UINT message, WPARAM wParam,
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
       RebuildIconsIfResized();
+      Platform::Monitors::MarkTaskbarDocksStale();
       RuntimeLifecycle::NotifyDisplayTopologyChanged();
       return 0;
 
     case WM_SETTINGCHANGE:
       HandleThemeChanged();
+      // The accent color changed. Window borders are recolored from the WM
+      // thread's queue: this message is sent, and while a sent message is
+      // handled, COM (asked whether a window is pinned) can't call out.
+      if (lParam && wcscmp(reinterpret_cast<PCWSTR>(lParam), L"ImmersiveColorSet") == 0) {
+        if (const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire)) {
+          PostThreadMessageW(threadId, WM_APP_ACCENT_COLOR_CHANGED, 0, 0);
+        }
+      }
       if (wParam == SPI_SETWORKAREA) {
         RebuildIconsIfResized();
+        Platform::Monitors::MarkTaskbarDocksStale();
         RuntimeLifecycle::NotifyDisplayTopologyChanged();
       }
       return 0;
@@ -20138,8 +23950,15 @@ static bool Initialize() {
                                  instance, nullptr);
   if (!g_session.trayWindow) return false;
   g_session.taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
+  g_session.shellHookMessage = RegisterWindowMessageW(L"SHELLHOOK");
+  if (!g_session.shellHookMessage || !RegisterShellHookWindow(g_session.trayWindow)) {
+    Wh_Log(L"Failed to register shell activation listener: %lu", GetLastError());
+    g_session.shellHookMessage = 0;
+  }
+  // The hidden window still handles shell, display and theme messages.
+  if (!g_preferences.showTrayIcon) return true;
   g_session.displayedLayout = g_settings.defaultLayout;
-  RefreshForCurrentWorkspace();
+  RefreshForCurrentWorkspace(g_wm.front);
   return g_session.iconAdded;
 }
 
@@ -20150,10 +23969,12 @@ static void Shutdown() {
   }
   g_session.iconAdded = false;
   if (g_session.trayWindow) {
+    if (g_session.shellHookMessage) DeregisterShellHookWindow(g_session.trayWindow);
     DestroyWindow(g_session.trayWindow);
     g_session.trayWindow = nullptr;
   }
   DestroyIconSet(g_session.icons);
+  DestroyIconSet(g_session.dimmedIcons);
 
   HINSTANCE instance = GetModuleHandleW(nullptr);
   // Unregister by name even after recovering from ERROR_CLASS_ALREADY_EXISTS,
@@ -20164,8 +23985,8 @@ static void Shutdown() {
 
 }  // namespace TrayUi
 
-// WHAM@5 end 33
-// WHAM@5 begin 34: src/multiwm/app/diagnostics.h
+// WHAM@5 end 40
+// WHAM@5 begin 41: src/multiwm/app/diagnostics.h
 namespace Diagnostics {
 
 //
@@ -20194,6 +24015,7 @@ static const wchar_t* DiagnosticSuspensionReasonName(SuspensionReason reason) {
     case SuspensionReason::Hidden: return L"Hidden";
     case SuspensionReason::Minimized: return L"Minimized";
     case SuspensionReason::Maximized: return L"Maximized";
+    case SuspensionReason::Pinned: return L"Pinned";
     default: return L"Unknown";
   }
 }
@@ -20689,10 +24511,9 @@ static DiagnosticRecordAudit DiagnosticDumpWindowRecord(
       L"      capabilities: move=%d resize=%d topmost=%d",
       record.canMove ? 1 : 0, record.canResize ? 1 : 0, record.topmost ? 1 : 0);
   report.Line(
-      L"      constraints: generation=%llu pendingInsertion=%d pendingFloatCenter=%d valid=%d dpi=%u min=%ldx%ld max=%ldx%ld timeout=%d error=%lu",
+      L"      constraints: generation=%llu settling=%d valid=%d dpi=%u min=%ldx%ld max=%ldx%ld timeout=%d error=%lu",
       static_cast<unsigned long long>(record.tilingGeneration),
-      record.pendingInsertionPlacement ? 1 : 0,
-      record.pendingDefaultFloatingCenter ? 1 : 0,
+      record.settling ? 1 : 0,
       record.constraints.valid ? 1 : 0, record.constraints.dpi,
       record.constraints.minWidth, record.constraints.minHeight,
       record.constraints.maxWidth, record.constraints.maxHeight,
@@ -20704,23 +24525,21 @@ static DiagnosticRecordAudit DiagnosticDumpWindowRecord(
   report.Line(L"      lastRequested=%ls", DiagnosticRectString(record.lastRequestedRect).c_str());
   report.Line(L"      lastObserved =%ls", DiagnosticRectString(record.lastObservedRect).c_str());
 
-  if (record.hasFloatingRect) {
+  if (record.floatingFrame) {
     report.Line(
         L"      floatingGeometry=%ls dpi=%u monitor=%p",
-        DiagnosticRectString(record.floatingRect).c_str(), record.floatingDpi,
-        reinterpret_cast<void*>(MonitorFromRect(&record.floatingRect, MONITOR_DEFAULTTONULL)));
+        DiagnosticRectString(record.floatingFrame->rect).c_str(), record.floatingFrame->dpi,
+        reinterpret_cast<void*>(MonitorFromRect(&record.floatingFrame->rect, MONITOR_DEFAULTTONULL)));
   } else {
     report.Line(L"      floatingGeometry=none");
   }
-
-  if (record.hasSavedSlot) {
-    report.Line(
-        L"      savedSlot: index=%zu weight=%.9g hasWeight=%d wasMaster=%d",
-        record.savedSlot.index, record.savedSlot.weight,
-        record.savedSlot.hasWeight ? 1 : 0, record.savedSlot.wasMaster ? 1 : 0);
-  } else {
-    report.Line(L"      savedSlot: none");
+  if (record.pendingFloatingPlacement) {
+    report.Line(L"      awaitingFloatingPlacement: intent=%d anchor=(%ld,%ld)",
+                static_cast<int>(record.pendingFloatingPlacement->intent),
+                record.pendingFloatingPlacement->anchor.x, record.pendingFloatingPlacement->anchor.y);
   }
+
+  if (hasLogicalIndex) report.Line(L"      slot: size=%.9g", state.Slots()[logicalIndex].size);
   return audit;
 }
 
@@ -20809,6 +24628,7 @@ static constexpr DiagnosticCounterRowSpec kChurnCounterRows[] = {
     {L"  show", &Counters::lifecycleShow},
     {L"  cloaked", &Counters::lifecycleCloaked},
     {L"  uncloaked", &Counters::lifecycleUncloaked},
+    {L"  title change", &Counters::lifecycleTitleChange},
     {L"Lifecycle schedule requests", &Counters::lifecycleScheduleRequests},
     {L"Lifecycle timer resets", &Counters::lifecycleTimerResets},
     {L"Settled lifecycle reconciles", &Counters::lifecycleReconciles},
@@ -20880,14 +24700,20 @@ static constexpr DiagnosticCounterRowSpec kRuntimeCounterRows[] = {
     {L"Display/work-area signals", &Counters::displayTopologySignals},
     {L"WinEvent hook install failures", &Counters::winEventHookInstallFailures},
     {L"Tile commands", &Counters::tileCommands},
+    {L"Pause commands", &Counters::pauseCommands},
     {L"Layout cycle commands", &Counters::layoutCycleCommands},
     {L"Float focused commands", &Counters::floatFocusedCommands},
-    {L"Layout action commands", &Counters::layoutActionCommands},
+    {L"Swap master commands", &Counters::swapMasterCommands},
+    {L"Window rule commands run", &Counters::windowRuleCommands},
     {L"Promote window commands", &Counters::promoteWindowCommands},
     {L"Demote window commands", &Counters::demoteWindowCommands},
     {L"Grow window commands", &Counters::growWindowCommands},
     {L"Shrink window commands", &Counters::shrinkWindowCommands},
     {L"Reset window size commands", &Counters::resetWindowSizeCommands},
+    {L"Arrow focus commands", &Counters::arrowFocusCommands},
+    {L"Arrow move commands", &Counters::arrowMoveCommands},
+    {L"Arrow resize commands", &Counters::arrowResizeCommands},
+    {L"Dropped hotkey repeats", &Counters::droppedHotkeyRepeats},
     {L"Rejected order commands", &Counters::rejectedOrderCommands},
     {L"Rejected layout changes", &Counters::rejectedLayoutChanges},
 };
@@ -21211,68 +25037,35 @@ static void DumpLifecycleBursts(ReportBuilder& report, ULONGLONG now) {
         : 0;
     ULONGLONG age = now >= burst.tickMs ? now - burst.tickMs : 0;
     report.Line(
-        L"+%ls  age=%ls  dirtyWindows=%zu pendingArranges=%zu",
+        L"+%ls  age=%ls  dirtyWindows=%zu arrangeDue=%zu",
         DiagnosticDurationString(sinceStart).c_str(),
         DiagnosticDurationString(age).c_str(),
-        burst.dirtyWindows, burst.pendingArranges);
+        burst.dirtyWindows, burst.arrangeDue);
   }
 }
 
 // --- Diagnostic report: sections ---------------------------------------------
 
-// Record counts and ownership-index consistency across every workspace.
-struct ReportOwnershipSummary {
+// Record counts across every workspace.
+struct ReportRecordSummary {
   size_t totalRecords = 0;
   size_t tiled = 0;
   size_t floating = 0;
   size_t suspended = 0;
-  size_t duplicateOwners = 0;           // HWNDs recorded by more than one workspace.
-  size_t ownershipIndexMismatches = 0;  // Reverse index disagrees with the records.
 };
 
-static ReportOwnershipSummary SummarizeOwnership(
-    const std::vector<std::pair<DesktopMonitorKey, Workspace>>& workspaces,
-    const std::vector<std::pair<HWND, std::vector<DesktopMonitorKey>>>& ownershipIndex) {
-  ReportOwnershipSummary summary;
-  std::unordered_map<HWND, size_t> ownerCounts;
-  std::unordered_map<HWND, std::vector<DesktopMonitorKey>> expectedOwners;
+static ReportRecordSummary SummarizeRecords(
+    const std::vector<std::pair<DesktopMonitorKey, Workspace>>& workspaces) {
+  ReportRecordSummary summary;
   for (const auto& workspaceKv : workspaces) {
     for (const auto& recordKv : workspaceKv.second.Records()) {
       ++summary.totalRecords;
-      ++ownerCounts[recordKv.first];
-      expectedOwners[recordKv.first].push_back(workspaceKv.first);
       switch (recordKv.second.state) {
         case ManageState::Tiled: ++summary.tiled; break;
         case ManageState::Floating: ++summary.floating; break;
         case ManageState::Suspended: ++summary.suspended; break;
       }
     }
-  }
-  for (const auto& ownerKv : ownerCounts) {
-    if (ownerKv.second > 1) ++summary.duplicateOwners;
-  }
-
-  auto sameKeySet = [](const std::vector<DesktopMonitorKey>& a, const std::vector<DesktopMonitorKey>& b) {
-    if (a.size() != b.size()) return false;
-    for (const DesktopMonitorKey& key : a) {
-      if (std::none_of(b.begin(), b.end(), [&](const DesktopMonitorKey& candidate) {
-            return key == candidate;
-          })) {
-        return false;
-      }
-    }
-    return true;
-  };
-  std::unordered_set<HWND> indexedHwnds;
-  for (const auto& indexKv : ownershipIndex) {
-    indexedHwnds.insert(indexKv.first);
-    auto expectedIt = expectedOwners.find(indexKv.first);
-    if (expectedIt == expectedOwners.end() || !sameKeySet(indexKv.second, expectedIt->second)) {
-      ++summary.ownershipIndexMismatches;
-    }
-  }
-  for (const auto& expectedKv : expectedOwners) {
-    if (indexedHwnds.find(expectedKv.first) == indexedHwnds.end()) ++summary.ownershipIndexMismatches;
   }
   return summary;
 }
@@ -21318,24 +25111,21 @@ static void DumpReportHeader(ReportBuilder& report, uint64_t reportSequence, con
 }
 
 static void DumpRuntimeSummary(
-    ReportBuilder& report, size_t workspaceCount, size_t indexEntries,
-    const ReportOwnershipSummary& summary, const Counters& counters) {
+    ReportBuilder& report, size_t workspaceCount,
+    const ReportRecordSummary& summary, const Counters& counters) {
   report.Section(L"Current runtime summary");
   report.Line(L"Management mode: %ls", RuntimeLifecycle::IsAutomaticMode() ? L"Automatic" : L"Manual");
   report.Line(
       L"Workspaces=%zu records=%zu tiled=%zu suspended=%zu perWindowFloating=%zu",
       workspaceCount, summary.totalRecords, summary.tiled, summary.suspended, summary.floating);
   report.Line(
-      L"Pending lifecycle HWNDs=%zu pending workspace reinforcements=%zu duplicate-owned HWNDs=%zu",
-      g_wm.lifecycle.dirtyWindows.size(), g_wm.lifecycle.pendingArranges.size(),
-      summary.duplicateOwners);
+      L"Pending lifecycle HWNDs=%zu workspaces due to be arranged=%zu whole desktop=%d",
+      g_wm.lifecycle.dirtyWindows.size(), g_wm.lifecycle.arrangeDue.size(),
+      g_wm.lifecycle.rearrangeDesktop ? 1 : 0);
   report.Line(
       L"Active conformance leases=%zu pending layout mutations=%zu runtime-maintenance timer=%d attempt=%u",
       Placement::CountActiveConformanceLeases(), Placement::g_pendingProofs.LayoutMutationCount(),
       g_wm.timers.maintenance ? 1 : 0, g_wm.maintenance.attempts);
-  report.Line(
-      L"Reverse ownership index: entries=%zu mismatches=%zu",
-      indexEntries, summary.ownershipIndexMismatches);
   report.Line(
       L"WM sessions started=%llu settings reloads=%llu prior reports written=%llu prior report write failures=%llu",
       static_cast<unsigned long long>(counters.wmSessionStarts),
@@ -21357,6 +25147,7 @@ static void DumpConfigurationSnapshot(ReportBuilder& report) {
       g_settings.gapDip, g_settings.insetsDip.left, g_settings.insetsDip.top,
       g_settings.insetsDip.right, g_settings.insetsDip.bottom,
       g_settings.floatingDefaultSizeDip.width, g_settings.floatingDefaultSizeDip.height);
+  report.Line(L"Leave room for auto-hidden taskbar: %ls", g_settings.autoHideTaskbarSpace ? L"on" : L"off");
   report.Line(L"Master percent: %ld", g_settings.masterPercent);
   report.Line(L"Adaptive Split Depth: %zu", g_settings.adaptiveDwindleSlots);
   report.Line(L"Adaptive Split Percentage: %ld points from each saved divider", g_settings.adaptiveDwindlePercentage);
@@ -21367,6 +25158,19 @@ static void DumpConfigurationSnapshot(ReportBuilder& report) {
                 g_settings.dragPreviewFillOpacity, g_settings.dragPreviewOutlineOpacity, g_settings.dragPreviewOutlineWidthDip,
                 g_settings.dragPreviewOutlineRadiusDip, g_settings.dragPreviewIconSizeDip, g_settings.dragPreviewFadeMs);
   }
+  if (g_settings.borderColorsEnabled) {
+    const COLORREF focused = g_wm.borders.focusedColor, pinned = g_wm.borders.pinnedColor,
+                   unfocused = g_wm.borders.unfocusedColor;
+    report.Line(
+        L"Border colors: focused=#%02X%02X%02X%ls pinned=#%02X%02X%02X%ls unfocused=#%02X%02X%02X colored windows=%zu",
+        GetRValue(focused), GetGValue(focused), GetBValue(focused), g_settings.focusedBorderColor ? L"" : L" (accent)",
+        GetRValue(pinned), GetGValue(pinned), GetBValue(pinned), g_settings.pinnedBorderColor ? L"" : L" (derived)",
+        GetRValue(unfocused), GetGValue(unfocused), GetBValue(unfocused),
+        static_cast<size_t>(std::ranges::count_if(
+            g_wm.windows, [](const auto& entry) { return entry.second.borderColored; })));
+  } else {
+    report.Line(L"Border colors: off");
+  }
   report.Line(
       L"Automatic insertion position: %ls",
       g_settings.automaticNewWindowPosition == AutomaticNewWindowPosition::AfterFocused
@@ -21375,9 +25179,12 @@ static void DumpConfigurationSnapshot(ReportBuilder& report) {
   report.Line(L"Conformance repair interval: %u ms", g_settings.conformanceRepairIntervalMs);
   report.Line(L"Lifecycle settle delay: %u ms", g_settings.reconcileDelayMs);
   report.Line(L"Slow application discovery delay: %u ms", g_settings.slowApplicationDelayMs);
-  report.Line(L"Window rules: %zu", g_settings.windowRules.size());
+  report.Line(L"Window rule commands: %zu (watching titles=%d focus=%d)", g_settings.windowRules.size(),
+              g_settings.windowRulesWatchTitles ? 1 : 0, g_settings.windowRulesWatchFocus ? 1 : 0);
   report.Line(L"Initial window placement: ready=%d pending=%zu",
-              g_wm.routing.ready ? 1 : 0, g_wm.routing.pending.size());
+              g_wm.routing.ready ? 1 : 0,
+              static_cast<size_t>(std::ranges::count_if(
+                  g_wm.windows, [](const auto& entry) { return entry.second.route.has_value(); })));
   report.TextLine(L"Diagnostic output setting: ", g_settings.diagnosticsOutputPath);
   report.TextLine(L"Diagnostic output resolved: ", ExpandDiagnosticPath(g_settings.diagnosticsOutputPath));
 }
@@ -21420,12 +25227,6 @@ static void DumpWorkspace(
   }
 
   const HMONITOR resolvedMonitor = key.ResolveMonitor();
-  const bool pendingReinforcement = std::any_of(
-      g_wm.lifecycle.pendingArranges.begin(), g_wm.lifecycle.pendingArranges.end(),
-      [&](const PendingWorkspaceArrange& pending) {
-        return resolvedMonitor && pending.monitor == resolvedMonitor &&
-               IsEqualGUID(pending.desktopId, key.desktopId);
-      });
   if (!resolvedMonitor) {
     ++audit->staleMonitorWorkspaces;
     audit->recordsOnStaleMonitorWorkspaces += state.RecordCount();
@@ -21473,8 +25274,8 @@ static void DumpWorkspace(
       workspaceSuspended, workspaceFloating);
   report.Line(L"overflow: visibleTiled=%zu limit=%zu",
               state.VisibleWindowCount(), Placement::AutomaticWindowLimitForMonitor(key.monitor));
-  report.Line(L"pendingReinforcement=%d invariants=%ls",
-              pendingReinforcement ? 1 : 0, invariantsValid ? L"PASS" : L"FAIL");
+  report.Line(L"arrangeDue=%d invariants=%ls",
+              Placement::IsArrangeDue(key) ? 1 : 0, invariantsValid ? L"PASS" : L"FAIL");
   if (!invariantErrors.empty()) {
     report.Line(L"invariantErrors:");
     for (const std::wstring& error : invariantErrors) report.Line(L"  - %ls", error.c_str());
@@ -21550,15 +25351,15 @@ static void DumpPendingWork(ReportBuilder& report) {
       report.Line(L"  [%zu] hwnd=%p", i, reinterpret_cast<void*>(dirty[i]));
     }
   }
-  const auto& arranges = g_wm.lifecycle.pendingArranges;
+  const auto& arranges = g_wm.lifecycle.arrangeDue;
   if (arranges.empty()) {
-    report.Line(L"pendingWorkspaceReinforcements: none");
+    report.Line(L"workspacesDueToBeArranged: none");
   } else {
-    report.Line(L"pendingWorkspaceReinforcements: %zu", arranges.size());
+    report.Line(L"workspacesDueToBeArranged: %zu", arranges.size());
     for (size_t i = 0; i < arranges.size(); ++i) {
       const std::wstring desktopId = DiagnosticGuidString(arranges[i].desktopId);
-      report.Line(L"  [%zu] desktopId=%ls monitor=%p", i, desktopId.c_str(),
-                  reinterpret_cast<void*>(arranges[i].monitor));
+      report.Line(L"  [%zu] desktopId=%ls monitorId=%ls", i, desktopId.c_str(),
+                  arranges[i].monitor.deviceId.c_str());
     }
   }
 }
@@ -21576,7 +25377,7 @@ static bool DumpTelemetryConsistency(ReportBuilder& report, const Counters& c) {
       {L"lifecycle categories == lifecycle events",
        c.lifecycleDestroy + c.lifecycleMinimizeStart + c.lifecycleMinimizeEnd + c.lifecycleStateChange +
            c.lifecycleLocationChange + c.lifecycleHide + c.lifecycleShow + c.lifecycleCloaked +
-           c.lifecycleUncloaked,
+           c.lifecycleUncloaked + c.lifecycleTitleChange,
        c.lifecycleEventsProcessed, false},
       {L"placement result sum == placement checks",
        c.placementSuccess + c.placementSuppressedByPhysicalState + c.placementAdjusted +
@@ -21611,12 +25412,9 @@ static bool DumpTelemetryConsistency(ReportBuilder& report, const Counters& c) {
 }
 
 static void DumpAuditSummary(
-    ReportBuilder& report, const ReportOwnershipSummary& summary, const ReportWorkspaceAudit& audit,
-    const Counters& counters) {
+    ReportBuilder& report, const ReportWorkspaceAudit& audit, const Counters& counters) {
   report.Section(L"Audit summary");
   report.Line(L"Workspace invariant failures: %zu", audit.invariantFailures);
-  report.Line(L"Duplicate-owned HWNDs:        %zu", summary.duplicateOwners);
-  report.Line(L"Ownership-index mismatches:   %zu", summary.ownershipIndexMismatches);
   report.Line(L"Dead HWND records:            %zu", audit.deadRecords);
   report.Line(L"Live PID mismatches:           %zu", audit.pidMismatches);
   report.Line(L"Records with placement issue:  %zu", audit.recordsWithPlacementFailures);
@@ -21633,8 +25431,7 @@ static void DumpAuditSummary(
   const bool vdNotificationsHealthy = g_vd.abi.notification.methodCount <= 0 || g_vd.notificationsRegistered;
   const bool currentDesktopHealthy = !g_vd.initialized || g_vd.lastKnownDesktopValid;
 
-  const bool structuralHealthy =
-      audit.invariantFailures == 0 && summary.duplicateOwners == 0 && summary.ownershipIndexMismatches == 0;
+  const bool structuralHealthy = audit.invariantFailures == 0;
   const bool runtimeWindowHealthy =
       audit.deadRecords == 0 && audit.pidMismatches == 0 && audit.recordsWithPlacementFailures == 0 &&
       audit.currentDesktopRecordsOnStaleMonitorWorkspaces == 0 &&
@@ -21702,18 +25499,17 @@ static void WriteDiagnosticReport() {
   const uint64_t reportSequence = g_runtime.reportSequence + 1;
 
   std::vector<std::pair<DesktopMonitorKey, Workspace>> workspaces = g_workspaces.Snapshot();
-  const auto ownershipIndex = g_workspaces.OwnershipIndexSnapshot();
   std::sort(workspaces.begin(), workspaces.end(), [](const auto& a, const auto& b) {
     const std::wstring aDesktop = DiagnosticGuidString(a.first.desktopId);
     const std::wstring bDesktop = DiagnosticGuidString(b.first.desktopId);
     if (aDesktop != bDesktop) return aDesktop < bDesktop;
     return a.first.monitor.deviceId < b.first.monitor.deviceId;
   });
-  const ReportOwnershipSummary summary = SummarizeOwnership(workspaces, ownershipIndex);
+  const ReportRecordSummary summary = SummarizeRecords(workspaces);
 
   ReportBuilder report;
   DumpReportHeader(report, reportSequence, timing);
-  DumpRuntimeSummary(report, workspaces.size(), ownershipIndex.size(), summary, counters);
+  DumpRuntimeSummary(report, workspaces.size(), summary, counters);
   DumpConfigurationSnapshot(report);
   report.Section(L"Platform / hook health");
   DumpPlatformHealth(report);
@@ -21728,7 +25524,7 @@ static void WriteDiagnosticReport() {
     DumpWorkspace(report, i, workspaces.size(), workspaces[i].first, workspaces[i].second, &audit);
   }
   DumpPendingWork(report);
-  DumpAuditSummary(report, summary, audit, counters);
+  DumpAuditSummary(report, audit, counters);
   DumpReportSelfCost(report, reportStartTickMs, reportStartCpu);
   report.Line();
   report.Line(L"========================== END REPORT ==========================");
@@ -21741,7 +25537,7 @@ static void WriteDiagnosticReport() {
            g_settings.diagnosticsOutputPath.c_str(), writeError);
     RecordEvent(L"diagnostic report write failed error=%lu", writeError);
     AccumulateDiagnosticSelfCost(reportStartTickMs, reportStartCpu);
-    TrayUi::ShowCommandFailureFlyout(L"Couldn't save the diagnostic report");
+    TrayUi::ShowCommandFailureToast(L"Couldn't save the diagnostic report");
     return;
   }
 
@@ -21759,18 +25555,206 @@ static void WriteDiagnosticReport() {
   g_runtime.lastReportTickMs = GetTickCount64();
   // Writing can take a moment on a busy system; this says it has finished, and
   // where, since the folder is a setting.
-  TrayUi::ShowStatusFlyout((L"Diagnostic report saved to " + outputPath).c_str(), nullptr);
+  TrayUi::ShowStatusToast((L"Diagnostic report saved to " + outputPath).c_str(), nullptr);
 }
 }  // namespace Diagnostics
 
-// WHAM@5 end 34
-// WHAM@5 begin 35: src/multiwm/app/companion_snapshot.h
+// WHAM@5 end 41
+// WHAM@5 begin 42: src/multiwm/app/legacy_window_rules.h
+// Old rule format: remove in 1.19, with everything else marked so.
+//
+// Removing it is deletion only: `git grep "remove in 1.19"`, delete each
+// marked piece (a line, a block, the settings section, this file, the old
+// format's test function and its call), then run the tests and
+// `windhawk-cli source meta --strict`. No other edit is needed.
+//
+// The tray menu's Convert Old Window Rules: writes the old-format rules
+// (windowRules.Rules), as MultiWM reads them, in the new format, to a file in
+// the diagnostics folder the user then pastes into Windhawk. A mod can't edit
+// its own settings, so this is the migration path.
+// Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
+
+namespace LegacyWindowRules {
+
+inline constexpr wchar_t kFileName[] = L"MultiWM-Window-Rules.yaml";
+
+// `text` as a YAML scalar: single-quoted, or double-quoted with escapes when it
+// holds a control character (a newline would otherwise break the line).
+static std::wstring QuoteYaml(const std::wstring& text) {
+  if (std::none_of(text.begin(), text.end(), [](wchar_t ch) { return ch < 0x20; })) {
+    std::wstring quoted = L"'";
+    for (wchar_t ch : text) {
+      quoted += ch;
+      if (ch == L'\'') quoted += L'\'';
+    }
+    return quoted + L"'";
+  }
+  std::wstring quoted = L"\"";
+  for (wchar_t ch : text) {
+    switch (ch) {
+      case L'"': quoted += L"\\\""; break;
+      case L'\\': quoted += L"\\\\"; break;
+      case L'\n': quoted += L"\\n"; break;
+      case L'\r': quoted += L"\\r"; break;
+      case L'\t': quoted += L"\\t"; break;
+      default:
+        if (ch < 0x20) {
+          wchar_t escape[8]{};
+          swprintf(escape, ARRAYSIZE(escape), L"\\x%02X", static_cast<unsigned>(ch));
+          quoted += escape;
+        } else {
+          quoted += ch;
+        }
+    }
+  }
+  return quoted + L"\"";
+}
+
+// A match field as the settings write it: comma-separated, a literal comma as
+// "\,". A value ending in a backslash gets a space before the separator, which
+// the loader trims, so the backslash doesn't escape the comma.
+static std::wstring JoinRuleValues(const std::vector<std::wstring>& values) {
+  std::wstring joined;
+  for (size_t i = 0; i < values.size(); ++i) {
+    for (wchar_t ch : values[i]) {
+      if (ch == L',') joined += L'\\';
+      joined += ch;
+    }
+    if (i + 1 < values.size()) joined += !values[i].empty() && values[i].back() == L'\\' ? L" , " : L", ";
+  }
+  return joined;
+}
+
+static const wchar_t* MonitorName(RuleMonitor monitor) {
+  switch (monitor) {
+    case RuleMonitor::Primary: return L"primary";
+    case RuleMonitor::NonPrimary: return L"non_primary";
+    case RuleMonitor::Specific: return L"specific";
+    default: return L"any";
+  }
+}
+
+// `rules`, converted old-format rows (one match group and one property or
+// action each), as rules.WindowRules items. An action runs when MultiWM starts
+// managing a window, as the old rules did.
+static std::wstring FormatRules(std::span<const WindowRule> rules) {
+  std::wstring yaml;
+  auto line = [&](const std::wstring& text) { yaml += L"    " + text + L"\r\n"; };
+  auto flag = [](bool on) { return on ? L"true" : L"false"; };
+  for (const WindowRule& rule : rules) {
+    const RuleMatchGroup group = rule.matchGroups.empty() ? RuleMatchGroup{} : rule.matchGroups.front();
+    const WindowRuleTreatment treatment = rule.treatment;
+    std::wstring size;
+    if (treatment == WindowRuleTreatment::FloatingPlacementOverride) {
+      size = rule.preserveFloatingSize ? L"App"
+             : rule.useWorkspaceSize   ? L"Workspace"
+                                       : std::to_wstring(rule.floatingSizeDip.width) + L", " +
+                                             std::to_wstring(rule.floatingSizeDip.height);
+    }
+    line(L"- Name: ''");
+    line(L"  Enabled: true");
+    line(L"  Match:");
+    line(L"    - Process: " + QuoteYaml(JoinRuleValues(group.process.values)));
+    line(L"      ProcessMatch: equals");
+    line(L"      Class: " + QuoteYaml(JoinRuleValues(group.windowClass.values)));
+    line(L"      ClassMatch: equals");
+    line(L"      Title: " + QuoteYaml(JoinRuleValues(group.title.values)));
+    line(L"      TitleMatch: contains");
+    line(L"      CaseSensitive: false");
+    line(L"  Properties:");
+    line(std::wstring(L"    Exclude: ") + flag(treatment == WindowRuleTreatment::Exclude));
+    line(std::wstring(L"    AlwaysFloat: ") + flag(treatment == WindowRuleTreatment::AlwaysFloating));
+    line(std::wstring(L"    DragMovesOwner: ") + flag(treatment == WindowRuleTreatment::TraceToOwner));
+    line(L"    KeepOnTop: false");
+    line(L"    FloatingSize: " + QuoteYaml(size));
+    line(L"  Actions:");
+    line(L"    'On':");
+    line(L"      Discovered: true");
+    line(L"      TitleChange: false");
+    line(L"      Focus: false");
+    line(L"    RunOnce: true");
+    line(L"    Commands:");
+    line(std::wstring(L"      - Action: ") + (IsRuleProperty(treatment) ? L"none" : RuleCommandInfo(treatment).settingName));
+    line(std::wstring(L"        Monitor: ") + MonitorName(rule.monitor));
+    line(L"        MonitorId: " + QuoteYaml(rule.monitorId));
+    line(L"        DesktopNumber: " + std::to_wstring(rule.desktopNumber));
+    line(L"        DesktopName: " + QuoteYaml(rule.desktopNameContains));
+    line(std::wstring(L"        FollowWindow: ") + flag(rule.followWindow));
+  }
+  return yaml;
+}
+
+// The old-format rules MultiWM read. LoadWindowRules puts them last, one
+// WindowRule per row.
+static std::span<const WindowRule> ConvertedRules() {
+  const std::vector<WindowRule>& rules = g_settings.windowRules;
+  const size_t count = std::min(g_settings.legacyWindowRuleCount, rules.size());
+  return {rules.data() + rules.size() - count, count};
+}
+
+// The file's text: how to use it, then the rules section.
+static std::wstring ConversionText(const std::wstring& path) {
+  return L"# MultiWM's old-format window rules, converted. Written by the tray menu's\r\n"
+         L"# Convert Old Window Rules to " + path + L"\r\n"
+         L"# In Windhawk, edit MultiWM's settings as YAML, then:\r\n"
+         L"# 1. Replace the rules: section with the one below. If WindowRules already\r\n"
+         L"#    has rules of yours, add only the lines from \"- Name:\" on under them.\r\n"
+         L"# 2. Under windowRules:, change Rules to: Rules: []\r\n"
+         L"# 3. Save.\r\n"
+         L"rules:\r\n"
+         L"  WindowRules:\r\n" +
+         FormatRules(ConvertedRules());
+}
+
+// Writes the conversion to kFileName in the diagnostics folder, replacing an
+// earlier one, opens it, and says where it is. WM thread only.
+void WriteConversion() {
+  if (!g_settings.legacyWindowRuleCount) return;
+  const std::wstring directory = Diagnostics::ExpandDiagnosticPath(g_settings.diagnosticsOutputPath);
+  std::wstring path = directory;
+  if (!path.empty() && path.back() != L'\\' && path.back() != L'/') path += L'\\';
+  path += kFileName;
+  DWORD error = ERROR_SUCCESS;
+  if (!Diagnostics::EnsureDiagnosticDirectory(directory)) {
+    error = GetLastError();
+  } else {
+    // Written beside it first, so a failed write keeps the earlier file.
+    const std::wstring partial = path + L".tmp";
+    DeleteFileW(partial.c_str());
+    if (Diagnostics::WriteUtf8DiagnosticFile(partial, ConversionText(path), &error) &&
+        !MoveFileExW(partial.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+      error = GetLastError();
+      DeleteFileW(partial.c_str());
+    }
+  }
+  if (error != ERROR_SUCCESS) {
+    Wh_Log(L"Failed to write converted window rules to %s: %lu", path.c_str(), error);
+    TrayUi::ShowCommandFailureToast(L"Couldn't save the converted rules; see the log");
+    return;
+  }
+  Wh_Log(L"Converted window rules written to %s", path.c_str());
+  const std::wstring toast = L"Converted rules saved to " + path;
+  TrayUi::ShowStatusToast(toast.c_str());
+  // No app opens .yaml files on many systems: fall back to Notepad, then to the
+  // folder with the file selected.
+  auto opened = [](HINSTANCE result) { return reinterpret_cast<INT_PTR>(result) > 32; };
+  const std::wstring quoted = L"\"" + path + L"\"";
+  if (!opened(ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) &&
+      !opened(ShellExecuteW(nullptr, L"open", L"notepad.exe", quoted.c_str(), nullptr, SW_SHOWNORMAL))) {
+    const std::wstring select = L"/select," + quoted;
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", select.c_str(), nullptr, SW_SHOWNORMAL);
+  }
+}
+
+}  // namespace LegacyWindowRules
+// WHAM@5 end 42
+// WHAM@5 begin 43: src/multiwm/app/companion_snapshot.h
 // Publishes the read-only snapshot that the MultiWM Companion mod reads before a
 // new window is first shown (layout in shared/companion_snapshot.h).
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 //
-// One-way by design: MultiWM writes, the companion reads, and nothing MultiWM
-// does depends on the companion. If the section cannot be created, MultiWM runs
+// One-way by design: MultiWM writes and the companion reads. MultiWM also reads the
+// app frame the companion leaves on a window (AppFrame), but needs none. If the section cannot be created, MultiWM runs
 // exactly as without it.
 
 namespace CompanionSnapshot {
@@ -21787,14 +25771,16 @@ struct MeasuredFrameMargins {
   LONG_PTR exStyle = 0;
 };
 
-// Saved restored borders survive show-state, enabled-state and stacking changes.
+// Saved restored borders survive show-state, enabled-state and stacking changes, and
+// layering, which the animations use for a moment as a Store app opens.
 // Keep checking all other style bits and DPI conservatively. Cheap user-mode
 // reads; no message is sent to the window.
 static bool FrameInputsUnchanged(HWND hwnd, const MeasuredFrameMargins& measured) {
   constexpr LONG_PTR transientStyle = WS_VISIBLE | WS_MINIMIZE | WS_MAXIMIZE | WS_DISABLED;
+  constexpr LONG_PTR transientExStyle = WS_EX_TOPMOST | WS_EX_LAYERED;
   return GetDpiForWindow(hwnd) == measured.windowDpi &&
          ((GetWindowLongPtrW(hwnd, GWL_STYLE) ^ measured.style) & ~transientStyle) == 0 &&
-         ((GetWindowLongPtrW(hwnd, GWL_EXSTYLE) ^ measured.exStyle) & ~static_cast<LONG_PTR>(WS_EX_TOPMOST)) == 0;
+         ((GetWindowLongPtrW(hwnd, GWL_EXSTYLE) ^ measured.exStyle) & ~transientExStyle) == 0;
 }
 
 struct Publisher {
@@ -21813,9 +25799,15 @@ struct Publisher {
   // `published` through PublishStopped.
   bool published = false;
   uint64_t repositoryRevision = 0;
+  uint64_t leaseRevision = 0;  // Placement::PendingProofs::LeaseRevision
+  std::vector<HWND> masterOnRestore;
+  std::unordered_map<HWND, uint8_t> pendingRuleEvents;
   ManagementMode mode = ManagementMode::Manual;
   GUID desktop{};
   bool displayChanged = false;
+  // A suspended window moved or resized: its floating restore frame can depend on
+  // its frame and the app's frame the companion published, which aren't the model.
+  bool suspendedFrameChanged = false;
   bool overflowRoutes = false;  // AutomaticOverflowRoutes: settings, hook health and monitor count.
 
   // Borders of tracked windows, kept while MultiWM knows them, so a window that
@@ -21841,9 +25833,14 @@ static Publisher g_publisher;
 // (and with it the borders) changes only when the app handles WM_DPICHANGED.
 // A measurement taken while DPI or any style/state bit changed is discarded.
 // Three cheap reads per cached window per rebuild; two native queries per new
-// measurement.
+// measurement. Floating windows are measured too: MultiWM publishes where it
+// places one that waits for a floating placement.
 static void RememberFrameMargins(const Workspace& workspace, UINT dpi) {
-  for (HWND hwnd : workspace.TiledWindows()) {
+  std::vector<HWND> windows = workspace.TiledWindows();
+  for (const auto& member : workspace.Records()) {
+    if (!member.second.pinned && member.second.state == ManageState::Floating) windows.push_back(member.first);
+  }
+  for (HWND hwnd : windows) {
     const WindowRecord* record = workspace.Find(hwnd);
     if (!record) continue;
     const auto cached = g_publisher.frameMargins.find(hwnd);
@@ -21883,6 +25880,11 @@ static void RememberFrameMargins(const Workspace& workspace, UINT dpi) {
   }
 }
 
+static bool RestoreHintWaitsForRules(HWND hwnd) {
+  return g_wm.ruleRuns.pendingEvents.contains(hwnd) ||
+         std::ranges::find(g_wm.ruleRuns.masterOnRestore, hwnd) != g_wm.ruleRuns.masterOnRestore.end();
+}
+
 // Ownership and treatment survive hiding and migration. Border measurements are
 // shared by restore and arrival hints, including owners on inactive desktops.
 static CompanionAbi::TrackedWindowHint MakeTrackedWindowHint(
@@ -21890,10 +25892,21 @@ static CompanionAbi::TrackedWindowHint MakeTrackedWindowHint(
   CompanionAbi::TrackedWindowHint hint{};
   hint.hwnd = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(record.hwnd));
   hint.processId = record.pid;
+  hint.restorePendingRules = RestoreHintWaitsForRules(record.hwnd);
+  Placement::ConformanceLease lease;
+  if (Placement::ReadConformanceLease(record.hwnd, &lease) == Placement::ConformanceLeaseReadResult::Active) {
+    hint.leaseUntilTick = lease.expiresAtTickMs;
+    hint.holdAppSize = lease.followAppSize;
+    hint.leaseFrame = lease.expectedRect;
+  }
+  using CompanionAbi::WindowTreatment;
+  if (record.pinned) {
+    hint.treatment = WindowTreatment::Floating;
+    return hint;
+  }
   hint.desktopId = desktop;
   hint.monitorRect = monitorRect;
-  using CompanionAbi::WindowTreatment;
-  if (record.state == ManageState::Tiled || (record.state == ManageState::Suspended && record.hasSavedSlot)) {
+  if (record.state == ManageState::Tiled || record.state == ManageState::Suspended) {
     hint.treatment = WindowTreatment::Tiled;
   } else if (record.state == ManageState::Floating) hint.treatment = WindowTreatment::Floating;
   const auto measured = g_publisher.frameMargins.find(record.hwnd);
@@ -21905,13 +25918,157 @@ static CompanionAbi::TrackedWindowHint MakeTrackedWindowHint(
   return hint;
 }
 
-// Adds one entry per current monitor that has a workspace on `desktop`. Monitors
-// without a workspace yet are left out, so the companion gives no hint there.
+static uint32_t HintHwnd(HWND hwnd) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(hwnd)); }
+
+// Writes a floating placement MultiWM planned (Placement::PredictFloatingTarget)
+// as a RestoreWindowHint frame. Returns 1 when there is one, for the entry's
+// has-frame field.
+static uint32_t SetFloatingFrame(const std::optional<Placement::FloatingTarget>& target, RECT* frame,
+                                 CompanionAbi::RestoreFrameKind* kind) {
+  if (!target) return 0;
+  *frame = target->frame;
+  *kind = target->moveOnly ? CompanionAbi::RestoreFrameKind::FloatingAppSize
+                           : CompanionAbi::RestoreFrameKind::Floating;
+  return 1;
+}
+
+// Where `hwnd`, a suspended member of `workspace` in the Floating layout, is
+// placed when it is restored: Restore on a copy queues its remembered frame,
+// unless it already waits for another placement.
+static std::optional<Placement::FloatingTarget> PredictFloatingRestore(
+    const Workspace& workspace, HWND hwnd, HMONITOR monitor, const Platform::Monitors::WorkspaceMetrics& metrics) {
+  Workspace trial = workspace;
+  if (!trial.Restore(hwnd)) return std::nullopt;
+  const WindowRecord* record = trial.Find(hwnd);
+  if (!record || !record->pendingFloatingPlacement) return std::nullopt;
+  const Placement::FloatingPlacementHint hint = *record->pendingFloatingPlacement;
+  return Placement::PredictFloatingTarget(trial, hwnd, hint, monitor, metrics);
+}
+
+// Where `hwnd`, a suspended member of `workspace`, goes if an Always Float rule
+// matches it by the time it is restored: MultiWM floats it then, before it
+// would restore it (Reconcile::ReconcileKnownWindow), and centres it unless it
+// keeps its frame (Reconcile::AlwaysFloatNeedsFloatingFrame).
+static std::optional<Placement::FloatingTarget> PredictAlwaysFloatTarget(
+    const Workspace& workspace, HWND hwnd, HMONITOR monitor, const Platform::Monitors::WorkspaceMetrics& metrics) {
+  Workspace trial = workspace;
+  const WindowRecord* record = trial.Find(hwnd);
+  const Placement::FloatingPlacementHint hint{Placement::FloatingPlacementIntent::RuleFloatedCenter};
+  if (!record || !Reconcile::AlwaysFloatNeedsFloatingFrame(trial, *record) || !trial.EnforceAlwaysFloating(hwnd) ||
+      !trial.AwaitFloatingPlacement(hwnd, hint)) {
+    return std::nullopt;
+  }
+  return Placement::PredictFloatingTarget(trial, hwnd, hint, monitor, metrics);
+}
+
+// The tile of a new window that a Make master rule promotes. Its Discovered
+// actions run before its first arrangement, so it is placed once: admission,
+// then the rule's promotion (Reconcile::PromoteRuleWindow), planned. The
+// admission tile when the promotion changes nothing. No value when admission
+// gives no tile or the promoted plan fails.
+static std::optional<RECT> PredictMasterFrame(
+    const Workspace& workspace, const Platform::Monitors::WorkspaceMetrics& metrics, HMONITOR monitor,
+    bool insertAfterFocused, const Placement::AdmissionPrediction& admission) {
+  if (!admission.tiledFrame) return std::nullopt;
+  Workspace trial = workspace;
+  if (!Placement::AdmitPredictedWindow(trial, insertAfterFocused)) return std::nullopt;
+  if (!Reconcile::PromoteRuleWindow(trial, Placement::kPredictedWindow, monitor)) return admission.tiledFrame;
+  std::vector<RECT> rects;
+  if (Layout::PlanOrTurnNewBspSplit(trial, metrics.workArea, metrics.gap, &rects) != Layout::LayoutPlanStatus::Success) {
+    return std::nullopt;
+  }
+  const size_t index = trial.TiledIndex(Placement::kPredictedWindow);
+  if (index >= rects.size()) return std::nullopt;
+  return rects[index];
+}
+
+static bool AnyRuleTreats(WindowRuleTreatment treatment) {
+  return std::ranges::any_of(g_settings.windowRules,
+                             [&](const WindowRule& rule) { return rule.treatment == treatment; });
+}
+
+// The rule outcomes a floating plan for `hwnd` reads from its title
+// (Placement::PlanFloatingTarget: its Floating Size rule, and RulesPreserveAppSize),
+// for the companion to match again at the show.
+static void SetRuleOutcomes(HWND hwnd, CompanionAbi::RestoreWindowHint* entry) {
+  SharedRules::LazyWindowFacts facts(hwnd, Platform::Windows::GetWindowProcessName);
+  entry->sizeRule = CompanionAbi::RuleOrdinal(
+      g_settings.windowRules,
+      Platform::Windows::FindMatchingWindowRule(facts, WindowRuleTreatment::FloatingPlacementOverride));
+  entry->startsFloating = Platform::Windows::ShouldWindowStartFloating(facts, nullptr) ? 1 : 0;
+}
+
+// Adds one exact frame per window MultiWM will place when it shows or is
+// restored on `workspace`, published as `workspaceIndex`: a dry run of that
+// placement. Each suspended member's restore, and each floating window's
+// waiting placement. About a microsecond per window per rebuild. Records are
+// visited in HWND order so equal models publish equal bytes.
+static void AppendRestoreHints(const Workspace& workspace, uint32_t workspaceIndex, HMONITOR monitor,
+                               const Platform::Monitors::WorkspaceMetrics& metrics, bool alwaysFloatRules,
+                               CompanionAbi::SnapshotBody* body) {
+  const bool floatingLayout = workspace.Layout() == TileLayout::Floating;
+  std::vector<const WindowRecord*> placed;
+  for (const auto& member : workspace.Records()) {
+    const WindowRecord& record = member.second;
+    if (!record.pinned && (record.state == ManageState::Suspended ||
+                           (record.state == ManageState::Floating && record.pendingFloatingPlacement))) {
+      placed.push_back(&record);
+    }
+  }
+  std::sort(placed.begin(), placed.end(), [](const auto* left, const auto* right) {
+    return reinterpret_cast<uintptr_t>(left->hwnd) < reinterpret_cast<uintptr_t>(right->hwnd);
+  });
+  for (const WindowRecord* record : placed) {
+    if (body->restoreWindowCount == CompanionAbi::kMaxRestoreWindows) break;
+    CompanionAbi::RestoreWindowHint entry{HintHwnd(record->hwnd), record->pid, workspaceIndex};
+    if (!RestoreHintWaitsForRules(record->hwnd)) {
+      // A window that can't resize keeps the size it has when shown, which
+      // isn't known here: MultiWM places it.
+      const bool floats = record->canResize;
+      if (record->state == ManageState::Floating) {
+        if (floats) {
+          Workspace trial = workspace;
+          entry.hasFrame = SetFloatingFrame(
+              Placement::PredictFloatingTarget(trial, record->hwnd, *record->pendingFloatingPlacement, monitor,
+                                               metrics),
+              &entry.frame, &entry.frameKind);
+        }
+      } else if (floatingLayout) {
+        if (floats) {
+          entry.hasFrame = SetFloatingFrame(PredictFloatingRestore(workspace, record->hwnd, monitor, metrics),
+                                            &entry.frame, &entry.frameKind);
+        }
+      } else if (const auto frame = Placement::PredictRestoredFrame(workspace, record->hwnd, metrics)) {
+        entry.frame = *frame;
+        entry.hasFrame = 1;
+      }
+      if (floats && alwaysFloatRules && record->state == ManageState::Suspended) {
+        entry.hasAlwaysFloatFrame =
+            SetFloatingFrame(PredictAlwaysFloatTarget(workspace, record->hwnd, monitor, metrics),
+                             &entry.alwaysFloatFrame, &entry.alwaysFloatKind);
+      }
+      if ((entry.hasFrame && entry.frameKind != CompanionAbi::RestoreFrameKind::Tile) || entry.hasAlwaysFloatFrame) {
+        SetRuleOutcomes(record->hwnd, &entry);
+      }
+    }
+    body->restoreWindows[body->restoreWindowCount++] = entry;
+  }
+}
+
+// Adds one entry per current monitor, for its workspace on `desktop`. One nothing
+// has created yet is published as its first window will create it, but isn't
+// created here. Its layout can depend on the desktop's name and number: renaming
+// or reordering desktops doesn't publish again, so until the next rebuild that
+// first window can open in the old layout's place, and MultiWM then moves it.
+// Paused workspaces use the same placement hints as the Floating layout.
 static void AppendWorkspaceHints(const GUID& desktop, CompanionAbi::SnapshotBody* body) {
   std::vector<HMONITOR> monitors;
   Reconcile::EnumerateCurrentMonitors(monitors);
   // Where Automatic discovery puts a new window (Reconcile::InsertsAfterFocusedWindow).
   const bool insertAfterFocused = Reconcile::InsertsAfterFocusedWindow(true);
+  // Plans only a rule can call for are skipped when no rule does.
+  const bool makeMasterRules = AnyRuleTreats(WindowRuleTreatment::MakeMaster);
+  const bool alwaysFloatRules = AnyRuleTreats(WindowRuleTreatment::AlwaysFloating);
 
   for (HMONITOR monitor : monitors) {
     if (body->workspaceCount == CompanionAbi::kMaxWorkspaces) break;
@@ -21920,10 +26077,10 @@ static void AppendWorkspaceHints(const GUID& desktop, CompanionAbi::SnapshotBody
     MONITORINFO monitorInfo{sizeof(monitorInfo)};
     Platform::Monitors::WorkspaceMetrics metrics;
     if (!DesktopMonitorKey::FromHMonitor(desktop, monitor, &key) ||
-        !g_workspaces.Load(key, &workspace) || !GetMonitorInfoW(monitor, &monitorInfo) ||
-        !Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) {
+        !GetMonitorInfoW(monitor, &monitorInfo) || !Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) {
       continue;
     }
+    if (!g_workspaces.Load(key, &workspace)) workspace = Reconcile::UnusedWorkspace(key);
 
     // Same count as enforcement, so a hint is never given for a window that
     // the limit will release. Free when no limit is configured.
@@ -21938,15 +26095,7 @@ static void AppendWorkspaceHints(const GUID& desktop, CompanionAbi::SnapshotBody
     body->bspArrivals[workspaceIndex] = limitReached
         ? CompanionAbi::BspArrivalTiles{}
         : Placement::PredictBspArrivalTiles(workspace, metrics, insertAfterFocused);
-    if (workspace.Layout() == TileLayout::Bsp) {
-      const auto workspaceBit = static_cast<uint16_t>(1u << workspaceIndex);
-      body->bspWorkspaces |= workspaceBit;
-      const bool overflowRoutes =
-          Placement::AutomaticOverflowRoutes(LayoutPolicyOf(workspace.Layout()).overflowMayCreateDesktop);
-      if (prediction.newWindowFloats && (!limitReached || !overflowRoutes)) {
-        body->bspLocalFloats |= workspaceBit;
-      }
-    }
+    if (workspace.Layout() == TileLayout::Bsp) body->bspWorkspaces |= static_cast<uint16_t>(1u << workspaceIndex);
     CompanionAbi::WorkspaceHint& hint = body->workspaces[workspaceIndex];
     hint.monitorRect = monitorInfo.rcMonitor;
     hint.workArea = metrics.workArea;
@@ -21961,32 +26110,73 @@ static void AppendWorkspaceHints(const GUID& desktop, CompanionAbi::SnapshotBody
       hint.hasFloatingFrame = 1;
     }
     hint.newWindowFloats = prediction.newWindowFloats ? 1 : 0;
-    if (workspace.Layout() == TileLayout::Floating) continue;
-
-    // One exact restore frame per suspended member: a dry run of the restore
-    // MultiWM will perform. About a microsecond per window per rebuild.
-    // Records are visited in HWND order so equal models publish equal bytes.
-    std::vector<const WindowRecord*> suspended;
-    for (const auto& member : workspace.Records()) {
-      if (member.second.state == ManageState::Suspended && member.second.hasSavedSlot) {
-        suspended.push_back(&member.second);
+    if (makeMasterRules) {
+      if (const auto master = PredictMasterFrame(workspace, metrics, monitor, insertAfterFocused, prediction)) {
+        hint.masterFrame = *master;
+        hint.hasMasterFrame = 1;
       }
     }
-    std::sort(suspended.begin(), suspended.end(), [](const auto* left, const auto* right) {
-      return reinterpret_cast<uintptr_t>(left->hwnd) < reinterpret_cast<uintptr_t>(right->hwnd);
-    });
-    for (const WindowRecord* record : suspended) {
-      if (body->restoreWindowCount == CompanionAbi::kMaxRestoreWindows) break;
-      const auto frame = Placement::PredictRestoredFrame(workspace, record->hwnd, metrics);
-      body->restoreWindows[body->restoreWindowCount++] = {
-          static_cast<uint32_t>(reinterpret_cast<uintptr_t>(record->hwnd)), record->pid, workspaceIndex,
-          frame ? 1u : 0u, frame.value_or(RECT{})};
+    AppendRestoreHints(workspace, workspaceIndex, monitor, metrics, alwaysFloatRules, body);
+  }
+}
+
+// Adds the restores of windows on desktops other than `desktop`, with the
+// workspaces they return to, in the entries the current desktop left. Windows
+// restores a minimized window on its own desktop before it switches there, so
+// nothing published after the switch would be in time. Restores only: a new or
+// arriving window comes to the current desktop.
+static void AppendInactiveRestoreHints(const GUID& desktop, CompanionAbi::SnapshotBody* body) {
+  const auto workspaces = g_workspaces.Snapshot();
+  std::vector<const std::pair<DesktopMonitorKey, Workspace>*> inactive;
+  for (const auto& entry : workspaces) {
+    if (!IsEqualGUID(entry.first.desktopId, desktop)) inactive.push_back(&entry);
+  }
+  // A stable order, so equal models publish equal bytes.
+  std::sort(inactive.begin(), inactive.end(), [](const auto* left, const auto* right) {
+    const int order = std::memcmp(&left->first.desktopId, &right->first.desktopId, sizeof(GUID));
+    return order ? order < 0 : left->first.monitor.deviceId < right->first.monitor.deviceId;
+  });
+  const bool alwaysFloatRules = AnyRuleTreats(WindowRuleTreatment::AlwaysFloating);
+  for (const auto* entry : inactive) {
+    if (body->inactiveWorkspaceCount == CompanionAbi::kMaxInactiveWorkspaces) break;
+    const Workspace& workspace = entry->second;
+    const HMONITOR monitor = entry->first.ResolveMonitor();
+    MONITORINFO monitorInfo{sizeof(monitorInfo)};
+    Platform::Monitors::WorkspaceMetrics metrics;
+    if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo) ||
+        !Platform::Monitors::GetWorkspaceMetrics(monitor, &metrics)) {
+      continue;
     }
+    const uint32_t published = body->restoreWindowCount;
+    AppendRestoreHints(workspace, CompanionAbi::kMaxWorkspaces + body->inactiveWorkspaceCount, monitor, metrics,
+                       alwaysFloatRules, body);
+    if (body->restoreWindowCount == published) continue;
+    CompanionAbi::InactiveWorkspaceHint& hint = body->inactiveWorkspaces[body->inactiveWorkspaceCount++];
+    hint.desktopId = entry->first.desktopId;
+    hint.monitorRect = monitorInfo.rcMonitor;
+    hint.workArea = metrics.workArea;
+    hint.dpi = metrics.dpi;
+    hint.floatingLayout = workspace.Layout() == TileLayout::Floating ? 1 : 0;
+    hint.bspLayout = workspace.Layout() == TileLayout::Bsp ? 1 : 0;
+  }
+}
+
+// Adds what a tiled window of a `layout` workspace needs to be placed as it
+// arrives on a Floating-layout workspace (TrackedWindowHint::floatingFrame):
+// its own data, as for a tiled arrival, never a plan.
+static void SetFloatingArrival(const WindowRecord& record, TileLayout layout, CompanionAbi::TrackedWindowHint* hint) {
+  if (hint->treatment != CompanionAbi::WindowTreatment::Tiled) return;
+  hint->floatingArrival = Reconcile::ArrivalNeedsFloatingFrame(layout, record) ? 1 : 0;
+  hint->canResize = record.canResize ? 1 : 0;
+  hint->hasAppFrame = record.appFrame ? 1 : 0;
+  if (record.floatingFrame) {
+    hint->floatingFrame = record.floatingFrame->rect;
+    hint->floatingDpi = record.floatingFrame->dpi;
   }
 }
 
 // Lists every known window's model ownership and treatment. This is metadata
-// work only: no admission or restore plan is run for inactive desktops.
+// work only: no plan is run for it.
 static void AppendTrackedWindows(CompanionAbi::SnapshotBody* body) {
   std::vector<CompanionAbi::TrackedWindowHint> values;
   for (const auto& [key, workspace] : g_workspaces.Snapshot()) {
@@ -21996,24 +26186,16 @@ static void AppendTrackedWindows(CompanionAbi::SnapshotBody* body) {
     const RECT monitorRect = monitor && GetMonitorInfoW(monitor, &info) ? info.rcMonitor : RECT{};
     for (const auto& [hwnd, record] : workspace.Records()) {
       values.push_back(MakeTrackedWindowHint(record, key.desktopId, monitorRect));
+      SetFloatingArrival(record, workspace.Layout(), &values.back());
     }
   }
   std::sort(values.begin(), values.end(), [](const auto& left, const auto& right) { return left.hwnd < right.hwnd; });
-  bool complete = true;
-  for (size_t index = 0; index < values.size();) {
-    auto hint = values[index];
-    size_t end = index + 1;
-    while (end < values.size() && values[end].hwnd == hint.hwnd) ++end;
-    if (end != index + 1) {
-      const uint32_t hwnd = hint.hwnd;
-      hint = {};
-      hint.hwnd = hwnd;  // Ambiguous ownership stays known, without a usable hint.
-    }
-    if (body->trackedCount == CompanionAbi::kMaxTrackedWindows) { complete = false; break; }
-    body->trackedWindows[body->trackedCount++] = hint;
-    index = end;
+  if (values.size() > CompanionAbi::kMaxTrackedWindows) {
+    values.resize(CompanionAbi::kMaxTrackedWindows);
+  } else {
+    body->flags |= CompanionAbi::kFlagTrackedComplete;
   }
-  if (complete) body->flags |= CompanionAbi::kFlagTrackedComplete;
+  for (const auto& hint : values) body->trackedWindows[body->trackedCount++] = hint;
 }
 
 // Fills `*body` from current model state. Zeroes it first so unused entries
@@ -22022,12 +26204,15 @@ static void BuildBody(const GUID& desktop, CompanionAbi::SnapshotBody* body) {
   std::memset(body, 0, sizeof(*body));
   body->desktopId = desktop;
   body->flags = CompanionAbi::kFlagRunning;
+  if (g_settings.borderColorsEnabled) body->flags |= CompanionAbi::kFlagBorderColors;
+  body->holdMs = static_cast<uint16_t>(std::min<UINT>(g_settings.conformanceLeaseMs, UINT16_MAX));
   if (RuntimeLifecycle::IsAutomaticMode()) {
     body->flags |= CompanionAbi::kFlagAutomaticMode;
     if (!Placement::AutomaticOverflowRoutes()) body->flags |= CompanionAbi::kFlagOverflowCentersFloat;
   }
 
   AppendWorkspaceHints(desktop, body);
+  AppendInactiveRestoreHints(desktop, body);
   AppendTrackedWindows(body);
   // Forget borders of windows MultiWM no longer knows; a reused HWND value is
   // also caught by the process check.
@@ -22191,6 +26376,16 @@ static void NotifyDisplayChanged() {
   g_publisher.displayChanged = true;
 }
 
+// A window MultiWM holds suspended changed its frame: rebuild at the next
+// PublishIfChanged. Called from WindowEvents::OnWindowLocationChanged, a
+// WinEvent callback, so a message wakes the loop for it.
+static void NotifySuspendedFrameChanged() {
+  if (std::exchange(g_publisher.suspendedFrameChanged, true)) return;
+  if (const DWORD threadId = g_wm.threadId.load(std::memory_order_acquire)) {
+    PostThreadMessageW(threadId, WM_APP_SUSPENDED_FRAME_CHANGED, 0, 0);
+  }
+}
+
 // Rebuilds the snapshot when one of its inputs changed and writes it when the
 // content differs from what is published. Event-driven; never polls.
 // WM thread only, between messages: never from a callback that can run while
@@ -22203,19 +26398,28 @@ static void PublishIfChanged() {
   if (!g_publisher.view || g_wm.desktop.state != ReconciledDesktopState::Settled) return;
 
   const uint64_t revision = g_workspaces.Revision();
+  const uint64_t leaseRevision = Placement::g_pendingProofs.LeaseRevision();
   const ManagementMode mode = g_wm.managementMode;
   const GUID desktop = g_wm.desktop.reconciled;
   const bool overflowRoutes = Placement::AutomaticOverflowRoutes();
   const bool inputsChanged = !g_publisher.published || g_publisher.displayChanged ||
-                             revision != g_publisher.repositoryRevision || mode != g_publisher.mode ||
+                             g_publisher.suspendedFrameChanged ||
+                             revision != g_publisher.repositoryRevision ||
+                             leaseRevision != g_publisher.leaseRevision || mode != g_publisher.mode ||
+                             g_publisher.masterOnRestore != g_wm.ruleRuns.masterOnRestore ||
+                             g_publisher.pendingRuleEvents != g_wm.ruleRuns.pendingEvents ||
                              !IsEqualGUID(desktop, g_publisher.desktop) ||
                              overflowRoutes != g_publisher.overflowRoutes;
   if (!inputsChanged) return;
 
   g_publisher.repositoryRevision = revision;
+  g_publisher.leaseRevision = leaseRevision;
+  g_publisher.masterOnRestore = g_wm.ruleRuns.masterOnRestore;
+  g_publisher.pendingRuleEvents = g_wm.ruleRuns.pendingEvents;
   g_publisher.mode = mode;
   g_publisher.desktop = desktop;
   g_publisher.displayChanged = false;
+  g_publisher.suspendedFrameChanged = false;
   g_publisher.overflowRoutes = overflowRoutes;
 
   // Measured for the diagnostic report: two QueryPerformanceCounter reads and a
@@ -22258,8 +26462,8 @@ static void PublishIfChanged() {
 }
 
 }  // namespace CompanionSnapshot
-// WHAM@5 end 35
-// WHAM@5 begin 36: src/multiwm/app/drag_preview.h
+// WHAM@5 end 43
+// WHAM@5 begin 44: src/multiwm/app/drag_preview.h
 // Accent-colored feedback during a managed tiled-window drag.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 //
@@ -22389,8 +26593,8 @@ static void OnWindowEvent(DWORD event, HWND hwnd) {
 static void Shutdown() { g_drag.reset(); }
 
 }  // namespace DragPreview
-// WHAM@5 end 36
-// WHAM@5 begin 37: src/multiwm/app/wm_thread.h
+// WHAM@5 end 44
+// WHAM@5 begin 45: src/multiwm/app/wm_thread.h
 // Hotkeys, WM dispatch and tool-thread lifecycle.
 // Part of MultiWM's single source file; see the include order in src/multiwm/multiwm.cpp.
 
@@ -22399,23 +26603,109 @@ static void Shutdown() { g_drag.reset(); }
 
 namespace RuntimeLifecycle {
 
-// Registers every hotkey with a key set, in kHotkeyBindings order. Returns the
-// names of those Windows refused: another program, or an earlier MultiWM
-// hotkey, already uses the key combination.
+// Registers the arrow-key hotkeys of every action that has modifiers. Adds the
+// actions Windows refused to `unavailable`, each once.
+static void RegisterArrowHotkeys(std::vector<const wchar_t*>& unavailable) {
+  for (const ArrowHotkeyBinding& hotkey : kArrowHotkeyBindings) {
+    const UINT modifiers = g_settings.*hotkey.modifiers;
+    if (!modifiers) continue;
+    if (!RegisterHotKey(nullptr, hotkey.id, modifiers, DirectionKey(hotkey.direction))) {
+      Wh_Log(L"Failed to register %s hotkey (id=%d error=%lu)",
+             hotkey.name, static_cast<int>(hotkey.id), GetLastError());
+      if (unavailable.empty() || unavailable.back() != hotkey.name) unavailable.push_back(hotkey.name);
+    }
+  }
+}
+
+static void UnregisterArrowHotkeys() {
+  for (const ArrowHotkeyBinding& hotkey : kArrowHotkeyBindings) UnregisterHotKey(nullptr, hotkey.id);
+}
+
+// Registers `hotkey` when it has a key set. False when Windows refused it.
+static bool RegisterHotkeyBinding(const HotkeyBinding& hotkey) {
+  const UINT key = g_settings.*hotkey.key;
+  if (!key) return true;
+  const UINT modifiers = hotkey.allowRepeat ? g_settings.tilingModifiers
+                                            : g_settings.tilingModifiers | MOD_NOREPEAT;
+  if (RegisterHotKey(nullptr, hotkey.id, modifiers, key)) return true;
+  Wh_Log(L"Failed to register %s hotkey (id=%d error=%lu)",
+         hotkey.name, static_cast<int>(hotkey.id), GetLastError());
+  return false;
+}
+
+// Registers every hotkey with a key set, in kHotkeyBindings order, then the
+// arrow keys. Returns the names of those Windows refused: another program, or
+// an earlier MultiWM hotkey, already uses the key combination.
 static std::vector<const wchar_t*> RegisterConfiguredHotkeys() {
   std::vector<const wchar_t*> unavailable;
   for (const HotkeyBinding& hotkey : kHotkeyBindings) {
-    const UINT key = g_settings.*hotkey.key;
-    if (!key) continue;
-    const UINT modifiers = hotkey.allowRepeat ? g_settings.tilingModifiers
-                                              : g_settings.tilingModifiers | MOD_NOREPEAT;
-    if (!RegisterHotKey(nullptr, hotkey.id, modifiers, key)) {
-      Wh_Log(L"Failed to register %s hotkey (id=%d error=%lu)",
-             hotkey.name, static_cast<int>(hotkey.id), GetLastError());
-      unavailable.push_back(hotkey.name);
+    if (!RegisterHotkeyBinding(hotkey)) unavailable.push_back(hotkey.name);
+  }
+  RegisterArrowHotkeys(unavailable);
+  return unavailable;
+}
+
+// The hotkeys the focused window keeps for itself.
+struct ForegroundKeys {
+  bool switcher = false;  // The task switcher has focus, which also keeps the arrow keys.
+  bool arrows = false;
+  bool close = false;
+};
+
+// What `foreground` keeps: the task switcher (or Task View, which shares its
+// window class) its arrow keys while it is uncloaked, and a window that a
+// Leave … to App property matches those keys. Read live, not from a focus
+// event: on 26320, one saying the switcher has focus arrives after it closes.
+// Windows can then report the closed switcher in front for a while (traced:
+// 1.5 s, or until the next switch), so a cloaked one keeps nothing.
+static ForegroundKeys KeysKeptBy(HWND foreground) {
+  ForegroundKeys keys;
+  if (!foreground) return keys;
+  keys.switcher = Platform::Windows::IsTaskSwitcher(foreground) && !Platform::Windows::IsWindowCloaked(foreground);
+  SharedRules::LazyWindowFacts facts(foreground, Platform::Windows::GetWindowProcessName);
+  keys.arrows = keys.switcher ||
+                Platform::Windows::FindMatchingWindowRule(facts, WindowRuleTreatment::LeaveArrowKeysToApp);
+  keys.close = Platform::Windows::FindMatchingWindowRule(facts, WindowRuleTreatment::LeaveCloseKeyToApp) != nullptr;
+  return keys;
+}
+
+// True when some hotkey could be left to the focused window: arrow keys or a
+// close key are set. Otherwise there is nothing to check on a focus change.
+static bool AnyKeysToLeave() {
+  return g_settings.arrowFocusModifiers || g_settings.arrowMoveModifiers || g_settings.arrowResizeModifiers ||
+         g_settings.closeWindowKey;
+}
+
+// A hotkey would take its keys before the focused window sees them. So the
+// hotkeys `keys` names are off while it has focus: Alt+Tab's list takes arrow
+// keys, as may an app a rule names. Run on every focus change, when a task
+// switcher window cloaks or uncloaks, and on a title change of the focused
+// window when a rule needs it.
+static void FollowForegroundKeys(ForegroundKeys keys) {
+  const bool pauseArrows = keys.arrows && (g_settings.arrowFocusModifiers || g_settings.arrowMoveModifiers ||
+                                           g_settings.arrowResizeModifiers);
+  if (pauseArrows != g_wm.arrowHotkeysPaused) {
+    g_wm.arrowHotkeysPaused = pauseArrows;
+    if (pauseArrows) {
+      UnregisterArrowHotkeys();
+      Wh_Log(L"Arrow keys paused: %s", keys.switcher ? L"the task switcher has focus" : L"a window rule keeps them");
+    } else {
+      std::vector<const wchar_t*> unavailable;
+      RegisterArrowHotkeys(unavailable);  // Logged; the startup toast already named any that failed.
+      Wh_Log(L"Arrow keys resumed");
     }
   }
-  return unavailable;
+  const bool pauseClose = keys.close && g_settings.closeWindowKey;
+  if (pauseClose != g_wm.closeHotkeyPaused) {
+    g_wm.closeHotkeyPaused = pauseClose;
+    if (pauseClose) {
+      UnregisterHotKey(nullptr, HK_CLOSE_WINDOW);
+      Wh_Log(L"Close key paused: a window rule keeps it");
+    } else {
+      RegisterHotkeyBinding(*std::ranges::find(kHotkeyBindings, HK_CLOSE_WINDOW, &HotkeyBinding::id));
+      Wh_Log(L"Close key resumed");
+    }
+  }
 }
 
 // The toast text for what didn't take effect: hotkeys another program already
@@ -22444,11 +26734,12 @@ static std::wstring StartupProblemsText(const std::vector<const wchar_t*>& unava
 // Needs the tray UI.
 static void ReportStartupProblems(const std::vector<const wchar_t*>& unavailableHotkeys) {
   const std::wstring text = StartupProblemsText(unavailableHotkeys, g_settings.problems);
-  if (!text.empty()) TrayUi::ShowCommandFailureFlyout(text.c_str());
+  if (!text.empty()) TrayUi::ShowCommandFailureToast(text.c_str());
 }
 
 static void UnregisterConfiguredHotkeys() {
   for (const HotkeyBinding& hotkey : kHotkeyBindings) UnregisterHotKey(nullptr, hotkey.id);
+  UnregisterArrowHotkeys();
 }
 
 static void RememberManagedForeground(HWND hwnd) {
@@ -22456,9 +26747,7 @@ static void RememberManagedForeground(HWND hwnd) {
   if (!hwnd) return;
   if (const HWND hung = Platform::Windows::HungWindowOfGhost(hwnd)) hwnd = hung;
 
-  g_workspaces.UpdateEach(g_workspaces.OwnersOf(hwnd), [&](const DesktopMonitorKey&, Workspace& workspace) {
-    return workspace.RememberFocusedWindow(hwnd);
-  });
+  g_workspaces.UpdateOwner(hwnd, [&](Workspace& workspace) { return workspace.RememberFocusedWindow(hwnd); });
 }
 
 static void InitializeCurrentDesktopWorkspaces() {
@@ -22467,7 +26756,7 @@ static void InitializeCurrentDesktopWorkspaces() {
   for (HMONITOR monitor : monitors) {
     Reconcile::DiscoverCurrentWorkspaceOnMonitor(monitor);
   }
-  RememberManagedForeground(GetForegroundWindow());
+  RememberManagedForeground(g_wm.front);
 
   Wh_Log(
       L"Window management mode at startup: %s (%zu connected monitor%s)",
@@ -22475,19 +26764,47 @@ static void InitializeCurrentDesktopWorkspaces() {
       monitors.size() == 1 ? L"" : L"s");
 }
 
+// Deferred overflow is temporarily Floating while native routing waits. When
+// that routing won't run (a switch to Manual mode, a settings reload), returns
+// each window still waiting to tiling and empties the queue, so none stays an
+// accidental float. Marks the workspaces it changes to be arranged.
+static void ReturnDeferredOverflowToTiling() {
+  const std::vector<PendingWindowOverflow> deferredOverflow = g_wm.overflow.queue;
+  for (const PendingWindowOverflow& pending : deferredOverflow) {
+    if (!Platform::Windows::IsSameLiveWindow(pending.hwnd, pending.processId) ||
+        !g_wm.HasPendingOverflow(pending.hwnd)) continue;
+    const auto changed = g_workspaces.UpdateOwner(pending.hwnd, [&](Workspace& workspace) {
+      if (workspace.Layout() == TileLayout::Floating) return false;
+      const WindowRecord* record = workspace.Find(pending.hwnd);
+      if (record->pid != pending.processId || record->state != ManageState::Floating || record->alwaysFloating ||
+          record->tilingGeneration != pending.tilingGeneration) {
+        return false;
+      }
+      workspace.ActivateTiled(pending.hwnd);
+      const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(pending.hwnd);
+      if (reason != SuspensionReason::None) workspace.Suspend(pending.hwnd, reason);
+      return true;
+    });
+    if (changed) Placement::MarkArrangeDue(*changed);
+  }
+  g_wm.overflow.queue.clear();
+}
+
 static void SetWindowManagementMode(ManagementMode mode) {
   if (g_wm.managementMode == mode) return;
   g_wm.managementMode = mode;
   const bool automatic = IsAutomaticMode();
   if (!automatic) {
-    g_wm.overflow.queue.clear();
+    // Manual mode routes no overflow: windows waiting for it tile again.
+    ReturnDeferredOverflowToTiling();
     g_wm.overflow.follow = {};
     CancelActorTimer(g_wm.timers.overflow);
+    Placement::ArrangeDueWorkspaces();
   }
   Wh_Log(L"Window management mode: %s", automatic ? L"Automatic" : L"Manual");
   Diagnostics::RecordEvent(
       L"management mode changed to %ls", automatic ? L"Automatic" : L"Manual");
-  TrayUi::ShowManagementModeFlyout(automatic);
+  TrayUi::ShowManagementModeToast(automatic);
 
   // Entering Automatic mode runs the normal discovery path for every monitor.
   // Known Floating records remain managed-but-excluded and are never re-adopted.
@@ -22497,9 +26814,11 @@ static void SetWindowManagementMode(ManagementMode mode) {
     for (HMONITOR monitor : monitors) {
       Reconcile::DiscoverCurrentWorkspaceOnMonitor(monitor);
     }
-    RememberManagedForeground(GetForegroundWindow());
+    RememberManagedForeground(Platform::Windows::ReadForegroundWindow());
     Reconcile::ScheduleLifecycleReconcile(nullptr);
   }
+  // Whether the icon is dimmed depends on the mode (TrayUi::IconLayoutFor).
+  TrayUi::RefreshDisplayedMonitor();
 }
 
 static void ToggleWindowManagementMode() {
@@ -22510,13 +26829,12 @@ static void ToggleWindowManagementMode() {
 static void HandleMoveSizeEndMessage(HWND hwnd) {
   DragPreview::End(hwnd);
   ++Diagnostics::g_runtime.counters.moveSizeEndMessages;
-  // MOVESIZEEND is an authoritative monitor-transition boundary. Repair monitor
-  // ownership before interpreting final geometry, without querying desktop
-  // ownership for unrelated lifecycle noise.
-  std::vector<DesktopMonitorKey> changedKeys;
-  Reconcile::ReconcileKnownWindows(Reconcile::ReconcileScope::Monitor, &changedKeys, hwnd);
+  // Check desktop ownership before repairing the monitor so a pin stays in
+  // its original workspace even if its view-change notification hasn't settled.
+  Reconcile::ReconcileKnownWindows(
+      Reconcile::ReconcileScope::Desktop | Reconcile::ReconcileScope::Monitor, hwnd);
   Commands::ApplyUserMoveSize(hwnd);
-  for (const auto& key : changedKeys) Placement::ArrangeWorkspace(key);
+  Placement::ArrangeDueWorkspaces();
   Reconcile::ScheduleLifecycleReconcile(hwnd);
 }
 
@@ -22529,12 +26847,15 @@ static bool IsUserCommandMessage(const MSG& msg) {
     case WM_APP_LAYOUT_CYCLE:
     case WM_APP_LAYOUT_SET:
     case WM_APP_TILE_WORKSPACE:
+    case WM_APP_PAUSE_WORKSPACE:
     case WM_APP_MANAGEMENT_MODE_SET:
       return true;
     default:
       return false;
   }
 }
+
+static void RecheckForeground();
 
 // Runs the handler for one of the WM actor's own timers. Returns false when
 // `timerId` is not one of ours (for example a COM or tray window timer).
@@ -22548,7 +26869,9 @@ static bool DispatchActorTimer(UINT_PTR timerId) {
       {g_wm.timers.overflow, Reconcile::ProcessWindowOverflow},
       {g_wm.timers.maintenance, RunMaintenanceNow},
       {g_wm.timers.conformance, Placement::ProcessConformanceTimer},
-      {g_wm.timers.constraintRetry, Placement::ProcessConstraintRetryTimer},
+      {g_wm.timers.titleChanges, Reconcile::ProcessTitleChangeTimer},
+      {g_wm.timers.foreground, RecheckForeground},
+      {g_wm.timers.borders, WindowBorders::ProcessBorderRewriteTimer},
   };
   for (const auto& timer : actorTimers) {
     if (timer.id && timer.id == timerId) {
@@ -22564,6 +26887,60 @@ static bool DispatchActorTimer(UINT_PTR timerId) {
 static bool IsManagementModeMessage(const MSG& msg) {
   return msg.message == WM_APP_MANAGEMENT_MODE_SET ||
          (msg.message == WM_HOTKEY && msg.wParam == HK_MANAGEMENT_MODE_TOGGLE);
+}
+
+// Foreground can also be the first hint that a window exists. The settled
+// lifecycle pass still decides whether it can join a workspace.
+static void DiscoverForeground(HWND hwnd) {
+  if (!IsAutomaticMode()) return;
+  if (!hwnd || !IsWindow(hwnd)) {
+    Reconcile::ScheduleLifecycleReconcile(nullptr);
+  } else if (!Platform::Windows::IsWindowTrackedInAnyState(hwnd) || g_wm.HasPendingOverflow(hwnd)) {
+    Reconcile::ScheduleLifecycleReconcile(hwnd);
+  }
+}
+
+// All focus consumers use one observed HWND. A ghost represents its hung
+// window; a MultiWM popup leaves no external window focused.
+static void FollowForeground(HWND front, bool runRules = true) {
+  if (front && Platform::WindowEvents::IsOwnWindow(front)) front = nullptr;
+  if (const HWND hung = Platform::Windows::HungWindowOfGhost(front)) front = hung;
+  const bool changed = std::exchange(g_wm.front, front) != front;
+  FollowForegroundKeys(AnyKeysToLeave() ? KeysKeptBy(front) : ForegroundKeys{});
+  if (g_wm.borders.focused != front) WindowBorders::FollowFocus(front);
+  if (!changed) return;
+
+  RememberManagedForeground(front);
+  g_wm.ruleRuns.pendingFocus = nullptr;
+  if (runRules && g_settings.windowRulesWatchFocus && front) {
+    if (Platform::Windows::IsWindowTrackedInAnyState(front)) {
+      Reconcile::RunWindowRules(front, kRuleOnFocus);
+    } else {
+      // Often still being admitted: its focus actions run once it is.
+      g_wm.ruleRuns.pendingFocus = front;
+    }
+  }
+  if (front) DiscoverForeground(front);
+  ++Diagnostics::g_runtime.counters.trayRefreshMessages;
+  TrayUi::RefreshForCurrentWorkspace(front);
+}
+
+static void RecheckForeground() {
+  CancelActorTimer(g_wm.timers.foreground);
+  const HWND previous = g_wm.front;
+  FollowForeground(Platform::Windows::ReadForegroundWindow());
+  if (g_wm.front != previous) Wh_Log(L"Foreground recheck found a change: %p -> %p", previous, g_wm.front);
+}
+
+// Each burst gets an immediate observation and one delayed read. Keep the last
+// confirmed window if Windows briefly reports null while switching queues.
+static void ObserveForegroundChange() {
+  constexpr UINT kForegroundRecheckDelayMs = 50;
+  if (!g_wm.timers.foreground) {
+    g_wm.timers.foreground = SetTimer(nullptr, 0, kForegroundRecheckDelayMs, nullptr);
+  }
+  const HWND foreground = Platform::Windows::ReadForegroundWindow();
+  if (foreground || !g_wm.timers.foreground) FollowForeground(foreground);
 }
 
 // Converts one serialized thread message into a domain command. Messages not
@@ -22582,36 +26959,67 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
     case WM_APP_WINDOW_EVENT: {
       const auto event = static_cast<DWORD>(msg.wParam);
       const HWND hwnd = reinterpret_cast<HWND>(msg.lParam);
+      // A Leave ... to App rule may match the focused window by its title. Not
+      // batched as other title work is: a browser's tab switch must take
+      // effect before the next key.
+      if (event == EVENT_OBJECT_NAMECHANGE && g_settings.windowRulesLeaveKeysByTitle) {
+        const HWND foreground = Platform::Windows::ReadForegroundWindow();
+        if (hwnd == foreground) FollowForeground(foreground);
+      }
       Reconcile::ProcessWindowLifecycleEvent(event, hwnd);
       DragPreview::OnWindowEvent(event, hwnd);
       return WmMessageDisposition::Handled;
     }
 
+    case WM_APP_WINDOW_ANSWERED:
+      Placement::RetryAfterAnswer(reinterpret_cast<HWND>(msg.lParam));
+      return WmMessageDisposition::Handled;
+
     case WM_APP_VIRTUAL_DESKTOP_CHANGED:
       DragPreview::End();
       Reconcile::HandleVirtualDesktopChanged();
       Overlay::PruneDesktopIcons();
+      ObserveForegroundChange();
       return WmMessageDisposition::Handled;
 
-    case WM_APP_FOREGROUND_CHANGED: {
-      HWND hwnd = reinterpret_cast<HWND>(msg.wParam);
-      RememberManagedForeground(hwnd);
-      // Some frameworks make a top-level HWND foreground without delivering a
-      // usable SHOW event. Foreground is only a discovery prompt; the settled
-      // snapshot remains authoritative for eligibility and admission.
-      if (IsAutomaticMode()) {
-        if (!hwnd || !IsWindow(hwnd)) {
-          // A rapidly replaced foreground HWND can disappear before this posted
-          // message is consumed. Preserve the discovery prompt with one settled
-          // global snapshot, which can observe its live replacement.
-          Reconcile::ScheduleLifecycleReconcile(nullptr);
-        } else if (!Platform::Windows::IsWindowTrackedInAnyState(hwnd) ||
-                   g_wm.HasPendingOverflow(hwnd)) {
-          Reconcile::ScheduleLifecycleReconcile(hwnd);
-        }
+    case WM_APP_VIEW_VIRTUAL_DESKTOP_CHANGED:
+      Reconcile::HandleViewVirtualDesktopChanged();
+      return WmMessageDisposition::Handled;
+
+    case WM_APP_TASK_SWITCHER_CHANGED:
+    case WM_APP_FOCUSED_WINDOW_GONE:
+      ObserveForegroundChange();
+      return WmMessageDisposition::Handled;
+
+    case WM_APP_TASKBAR_CHANGED:
+      Platform::Monitors::g_taskbarChangeQueued = false;
+      // Every monitor's dock is measured, so an unchanged one needs nothing,
+      // tiled or not (the companion places new windows on untiled ones).
+      if (Platform::Monitors::ObserveTaskbarDocks()) {
+        Diagnostics::RecordEvent(L"a taskbar docked elsewhere: tiles keep clear of where it docks now");
+        RuntimeLifecycle::NotifyDisplayTopologyChanged();
       }
-      ++Diagnostics::g_runtime.counters.trayRefreshMessages;
-      TrayUi::RefreshForCurrentWorkspace();
+      return WmMessageDisposition::Handled;
+
+    case WM_APP_SUSPENDED_FRAME_CHANGED:
+      return WmMessageDisposition::Handled;  // The loop then publishes.
+
+    case WM_APP_FOREGROUND_CHANGED: {
+      const HWND reported = reinterpret_cast<HWND>(msg.wParam);
+      ObserveForegroundChange();
+      // Also when it is already in front: activating it again can be the first
+      // sign that it now qualifies.
+      DiscoverForeground(reported);
+      return WmMessageDisposition::Handled;
+    }
+
+    case WM_APP_SHELL_FOREGROUND_CHANGED: {
+      const HWND previous = g_wm.front;
+      ObserveForegroundChange();
+      if (g_wm.front != previous) {
+        Wh_Log(L"Shell activation found a foreground change: code=%lu reported=%p foreground=%p",
+               static_cast<DWORD>(msg.wParam), reinterpret_cast<HWND>(msg.lParam), g_wm.front);
+      }
       return WmMessageDisposition::Handled;
     }
 
@@ -22622,6 +27030,10 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
 
     case WM_APP_TILE_WORKSPACE:
       Commands::TileWindows(reinterpret_cast<HMONITOR>(msg.wParam));
+      return WmMessageDisposition::Handled;
+
+    case WM_APP_PAUSE_WORKSPACE:
+      Commands::TogglePauseWorkspace(reinterpret_cast<HMONITOR>(msg.wParam));
       return WmMessageDisposition::Handled;
 
     case WM_APP_LAYOUT_SET:
@@ -22637,10 +27049,23 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
       }
       return WmMessageDisposition::Handled;
 
+    case WM_APP_CONVERT_OLD_WINDOW_RULES:  // Old rule format: remove in 1.19.
+      LegacyWindowRules::WriteConversion();
+      return WmMessageDisposition::Handled;
+
     case WM_APP_RECONCILE_NOW:
       Reconcile::ReconcileDeferredLifecycle();
       return WmMessageDisposition::Handled;
 
+    case WM_APP_ACCENT_COLOR_CHANGED:
+      WindowBorders::RefreshAll();
+      return WmMessageDisposition::Handled;
+    case WM_APP_BORDER_ANSWERED:
+      WindowBorders::RewriteAnswered(reinterpret_cast<HWND>(msg.lParam), msg.wParam);
+      return WmMessageDisposition::Handled;
+    case WM_APP_NOT_ON_TOP_ANSWERED:
+      Reconcile::NotOnTopLanded(reinterpret_cast<HWND>(msg.lParam), msg.wParam);
+      return WmMessageDisposition::Handled;
     case WM_TIMER:
       // Actor timers are created with SetTimer(nullptr, ...). A window timer can
       // use the same numeric ID and must still reach its WndProc.
@@ -22654,11 +27079,14 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
         case HK_TILE:
           Commands::TileWindows();
           break;
+        case HK_PAUSE_WORKSPACE:
+          Commands::TogglePauseWorkspace();
+          break;
         case HK_LAYOUT:
           Commands::CycleCurrentWorkspaceLayout();
           break;
-        case HK_LAYOUT_ACTION:
-          Commands::ApplyLayoutAction();
+        case HK_SWAP_MASTER:
+          Commands::SwapMaster();
           break;
         case HK_PROMOTE_WINDOW:
           Commands::PromoteFocusedWindow();
@@ -22668,6 +27096,9 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
           break;
         case HK_FLOAT_FOCUSED:
           Commands::FloatFocusedWindow();
+          break;
+        case HK_CLOSE_WINDOW:
+          Commands::CloseFocusedWindow();
           break;
         case HK_GROW_WINDOW:
           Commands::StepFocusedWindowSize(true);
@@ -22684,11 +27115,38 @@ static WmMessageDisposition DispatchWmThreadMessage(const MSG& msg) {
         case HK_MANAGEMENT_MODE_TOGGLE:
           ToggleWindowManagementMode();
           break;
+        default:
+          for (const ArrowHotkeyBinding& hotkey : kArrowHotkeyBindings) {
+            if (msg.wParam == static_cast<WPARAM>(hotkey.id)) Commands::RunArrowCommand(hotkey.action, hotkey.direction);
+          }
+          break;
       }
       return WmMessageDisposition::Handled;
   }
 
   return WmMessageDisposition::DispatchToWindows;
+}
+
+// True for a hotkey that repeats while held: the arrow keys, and those that
+// allow it (Grow and Shrink, say).
+static bool IsRepeatingHotkey(WPARAM id) {
+  return std::ranges::any_of(kArrowHotkeyBindings,
+                             [id](const ArrowHotkeyBinding& hotkey) { return hotkey.id == id; }) ||
+         std::ranges::any_of(kHotkeyBindings,
+                             [id](const HotkeyBinding& hotkey) { return hotkey.id == id && hotkey.allowRepeat; });
+}
+
+// Drops the presses of hotkey `id` queued right behind the one just handled:
+// repeats of a held key that piled up while MultiWM was busy, which would
+// otherwise keep acting after it is let go. A different hotkey ends the run,
+// so hotkeys keep their order. Looks at posted messages only, so no sent
+// message or COM call runs here.
+static void DropQueuedRepeats(WPARAM id) {
+  MSG next{};
+  while (PeekMessageW(&next, nullptr, WM_HOTKEY, WM_HOTKEY, PM_NOREMOVE | PM_QS_POSTMESSAGE) && next.wParam == id) {
+    PeekMessageW(&next, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE | PM_QS_POSTMESSAGE);
+    ++Diagnostics::g_runtime.counters.droppedHotkeyRepeats;
+  }
 }
 
 // Handles one thread message. A user command first cancels a pending desktop
@@ -22702,7 +27160,11 @@ static WmMessageDisposition HandleWmThreadMessage(const MSG& msg) {
   if (IsManagementModeMessage(msg)) return DispatchWmThreadMessage(msg);
   Commands::CommandReleaseScope releases;
   const WmMessageDisposition disposition = DispatchWmThreadMessage(msg);
+  if (msg.message == WM_HOTKEY && IsRepeatingHotkey(msg.wParam)) DropQueuedRepeats(msg.wParam);
   Placement::ShowSpaceFloatToast(releases.Released(), nullptr);
+  // Any command can float or tile the last window, which can change whether
+  // the icon is dimmed (TrayUi::IconLayoutFor).
+  TrayUi::RefreshDisplayedMonitor();
   return disposition;
 }
 
@@ -22729,6 +27191,7 @@ static void RunWmMessageLoop() {
     }
     // Between messages no WM operation is in progress, so the model is coherent.
     CompanionSnapshot::PublishIfChanged();
+    Placement::RearmLostConformanceTimer();
   }
 }
 
@@ -22736,27 +27199,9 @@ static void CleanupWmThread() {
   // Stop companion hints first: from here on the model no longer follows Windows.
   CompanionSnapshot::PublishStopped();
 
-  // Deferred overflow is temporarily Floating while native routing waits. Return
-  // those members to tiling before discarding the actor queue so settings reload
-  // can enforce the new policy instead of retaining an accidental float forever.
-  std::vector<PendingWindowOverflow> deferredOverflow;
-  deferredOverflow.swap(g_wm.overflow.queue);
-  for (const PendingWindowOverflow& pending : deferredOverflow) {
-    if (!Platform::Windows::IsSameLiveWindow(pending.hwnd, pending.processId) ||
-        !g_wm.overflow.windows.count(pending.hwnd)) continue;
-    g_workspaces.UpdateEach(g_workspaces.OwnersOf(pending.hwnd), [&](const DesktopMonitorKey&, Workspace& workspace) {
-      if (workspace.Layout() == TileLayout::Floating) return false;
-      const WindowRecord* record = workspace.Find(pending.hwnd);
-      if (!record || record->pid != pending.processId || record->state != ManageState::Floating ||
-          record->alwaysFloating || record->tilingGeneration != pending.tilingGeneration) {
-        return false;
-      }
-      workspace.ActivateTiled(pending.hwnd);
-      const SuspensionReason reason = Platform::Windows::GetPhysicalSuspensionReason(pending.hwnd);
-      if (reason != SuspensionReason::None) workspace.Suspend(pending.hwnd, reason);
-      return true;
-    });
-  }
+  // So settings reload can enforce the new policy instead of retaining an
+  // accidental float forever.
+  ReturnDeferredOverflowToTiling();
   // Unhook WinEvent delivery before clearing transient callback observations so
   // no reentrant delivery can repopulate the next settings-reload session.
   UnregisterConfiguredHotkeys();
@@ -22770,7 +27215,9 @@ static void CleanupWmThread() {
   Placement::DiscardAllPendingProofs();
   Gestures::ClearAllMoveSizeSamples();
   Platform::Monitors::ClearMonitorIdentityCache();
+  Platform::Monitors::g_taskbarChangeQueued = false;
   InterlockedExchange(&g_vd.changeQueued, 0);
+  InterlockedExchange(&g_vd.viewChangeQueued, 0);
 }
 
 // Owns the STA apartment and delegates startup, serialized dispatch, and cleanup
@@ -22803,25 +27250,21 @@ DWORD WINAPI HotkeyThreadProc(LPVOID) {
     Wh_Log(L"COM initialization failed; virtual desktop integration unavailable for this WM session");
   }
 
-  // Existing HWNDs, including hidden windows and windows on other desktops,
-  // form a baseline before discovery or hook-driven placement can route them.
+  // Marks the open windows before discovery or hook-driven placement can route them.
   if (std::any_of(g_settings.windowRules.begin(), g_settings.windowRules.end(),
                   [](const WindowRule& rule) {
                     return rule.treatment == WindowRuleTreatment::InitialPlacement;
                   })) {
-    ++Diagnostics::g_runtime.counters.enumWindowsPasses;
-    g_wm.routing.ready = Platform::WindowEvents::g_hooks.hideDestroy && EnumWindows(
-        [](HWND hwnd, LPARAM) WINAPI -> BOOL {
-          ++Diagnostics::g_runtime.counters.enumWindowsVisited;
-          g_wm.routing.evaluated.insert(hwnd);
-          return TRUE;
-        }, 0) != FALSE;
+    g_wm.routing.ready = Platform::WindowEvents::g_hooks.hideDestroy && Reconcile::MarkOpenWindowsRouted();
     if (!g_wm.routing.ready) Wh_Log(L"Initial placement baseline failed");
   }
 
   Reconcile::ScheduleLifecycleReconcile(nullptr);
   const std::vector<const wchar_t*> unavailableHotkeys = RegisterConfiguredHotkeys();
+  WindowBorders::LoadColors();  // The focused window is colored before RefreshAll.
+  FollowForeground(Platform::Windows::ReadForegroundWindow(), false);
   InitializeCurrentDesktopWorkspaces();
+  WindowBorders::RefreshAll();  // Also undoes colors a reload turned off.
 
   if (!TrayUi::Initialize()) {
     Wh_Log(L"Tiling layout tray icon unavailable; window management remains active");
@@ -22971,7 +27414,7 @@ static void CancelDeferredRestart() {
 }
 
 } // namespace RuntimeLifecycle
-// WHAM@5 end 37
+// WHAM@5 end 45
 
 //=============================================================================
 // Windhawk Tool Mod Entry Points
@@ -23006,6 +27449,14 @@ void WhTool_ModUninit() {
     Wh_Log(L"WM worker did not join before tool-process shutdown");
   } else {
     CompanionSnapshot::Close();
+    // Undo the "on top" Keep on Top gave windows; a settings reload keeps it.
+    for (auto& [hwnd, window] : g_wm.windows) {
+      if (!std::exchange(window.onTop, false)) continue;
+      SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+    // Give back Windows' own borders; a settings reload recolors instead.
+    WindowBorders::RestoreAll();
   }
   Wh_Log(L"MultiWM mod uninitialized");
 }
@@ -23055,7 +27506,7 @@ void WhTool_ModSettingsChanged() {
   FinishSettingsReload();
 }
 
-// WHAM@5 begin 38: src/multiwm/windhawk/tool_mod_launcher.h
+// WHAM@5 begin 46: src/multiwm/windhawk/tool_mod_launcher.h
 // Windhawk's standard "mod as a tool" launcher, kept close to the upstream template.
 // It is not MultiWM logic: it starts a dedicated host process for this mod and calls
 // the WhTool_* functions defined in src/multiwm/multiwm.cpp. Prefer upstream fixes over local edits.
@@ -23229,7 +27680,7 @@ void Wh_ModUninit() {
   WhTool_ModUninit();
   ExitProcess(0);
 }
-// WHAM@5 end 38
+// WHAM@5 end 46
 // #region WHAM recovery
 // clang-format off
 // WHAM@5 recovery-begin
@@ -23240,17 +27691,17 @@ void Wh_ModUninit() {
 //   "files": [
 //     {
 //       "path": "src/multiwm/app/companion_snapshot.h",
-//       "hash": "2cd0ddb396c15337155c805dad6ca8a92cc22096356f98a29cbe610b5e1e2eb8",
+//       "hash": "ab34019413626726684e56502f9d08f20b88cbaa2b29f49da74d3b4393e7ec0d",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/app/configuration.h",
-//       "hash": "55e0bb8f4e9016bcd1d3dece6fb32285cec520125f519cd7339333907716342e",
+//       "hash": "3db98c66a46d4f3745bab8df7dea50aa4d4b0862a1152fef379ac13d4b203410",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/app/diagnostics.h",
-//       "hash": "63ab6c4b7930ef45d9514f02a3f58315760b7ba41c0c04a97db180584b77150b",
+//       "hash": "55d8b0c6815b9eb474dfed9464bdad6b0287348cbdcf9a61d3e107d47bdb7b23",
 //       "bom": false
 //     },
 //     {
@@ -23259,8 +27710,13 @@ void Wh_ModUninit() {
 //       "bom": false
 //     },
 //     {
+//       "path": "src/multiwm/app/legacy_window_rules.h",
+//       "hash": "d7e7ce7f532fd4870ef43be5cc429090d9eae58fd6045396522f5dd90bf49461",
+//       "bom": false
+//     },
+//     {
 //       "path": "src/multiwm/app/overlay.h",
-//       "hash": "7897c1a154af9c467b4d8e89bc98fadac7fbcd3b55077faec99d1848911416ac",
+//       "hash": "c235343359e1795689c63abc5ed0e2e58da38f8e75fb1c64b1f8dc648cf8bf1d",
 //       "bom": false
 //     },
 //     {
@@ -23270,22 +27726,27 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/app/runtime_lifecycle.h",
-//       "hash": "e6c2e2cabf8f000ac6705054c3ec6177c14044459119e152a088ab028c771ebe",
+//       "hash": "e3cc42061b90226ec9d7165497778ff4fe03f01f603c59390f12c0e641c8f8a8",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/app/tray_ui.h",
-//       "hash": "85ae17d9a6df0deec22f113d588a218d99e2eff9b64e738f0ea10d8be788f69e",
+//       "hash": "4ccad1c1ffbfc22eadaee866c273ef230d85e010a31e8ae805947602c37e9166",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/multiwm/app/window_borders.h",
+//       "hash": "7248d81b44c1bf48c5d1a9a561d636db47ed0b666f15241d3968a7eecd581095",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/app/wm_thread.h",
-//       "hash": "a684b2c6092f348f479e7cae9e30fe3f5ab773805e618046944998f364c10876",
+//       "hash": "b81871dd9690ac2bc34e7460fbbc194dbb9f0913c76dca05da6520bec2a23412",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/commands/commands.h",
-//       "hash": "3af170692f4d29d7ad4f7af29872b8df76351232fc2f0639343d53b150b94038",
+//       "hash": "359bb476106e7181222dd521375d761af01247011f87f2a001fe081f7fcda08f",
 //       "bom": false
 //     },
 //     {
@@ -23295,22 +27756,22 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/core/forward_declarations.h",
-//       "hash": "24bb6b7ca6d1abdbf160c742836b8bec2f700a256de37c46a4f9bb515e7217fa",
+//       "hash": "77c6a29ab5a74630608f463fbe1d35f863137c715edf70a85a48eb6334b5f228",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/core/runtime_state.h",
-//       "hash": "09da4aa0367b99ab07ecb4833297d358b1520476a05a11192687c0f956a7d1f1",
+//       "hash": "84eea41302dec82725167f7f83e849e964093e90cf33b9bab3a0170c6ef80a50",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/core/shared_types.h",
-//       "hash": "440ed0bc01a5c0a6c3d1e70f9eea45080c7538e1c7573ca2a252cb987464f096",
+//       "hash": "0c7576048aad35236226338205c629f2a4faeaac2e692a362642edb6c9bf663f",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/layout/algorithms.h",
-//       "hash": "4e485b7bd6f03e280060de7c40160755b176763b3845fd9f544b5dfb4e69cba9",
+//       "hash": "8299ad81b5b8d7d627c068751505cfbc115b2145a00ed05d43a1516090b4ada7",
 //       "bom": false
 //     },
 //     {
@@ -23320,92 +27781,107 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/multiwm/layout/planning.h",
-//       "hash": "0d709b22b66ca1af21617c8892555c9eddadc67784c64941313d828a86c408b5",
+//       "hash": "de0cb110eda251950df87a6a854f141d23424bbd756fa3ece58baab856c03259",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/layout/resize_learning.h",
-//       "hash": "489a83bb890170410b7d1454660ab32b5fe19dcb0a42176fdb47cf9058c98789",
+//       "hash": "f0994e3cccacd0cfb911ab337fe0bb07acc66ffb92b7bdb0ba716f0524fede9c",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/layout/resize_steps.h",
-//       "hash": "5c8c8ffea22a838f8605c5d54e5bacfc23297550c989802eec1aa8dd4e6f6910",
+//       "hash": "62c031a6c52315e01fbeda78dd00731e7ca74e2136322d6afe08a5c21ac83a8d",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/model/bsp_tree.h",
-//       "hash": "ebf135f3818bbdf33001dcaf4ed04bbff63c42d5ffae3759e8686d48d5479b21",
+//       "hash": "2f27f5cc5ee70cad6a613ca37e6066cbc8daff4ceceecaeb1036c0e16b7b12eb",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/model/repository.h",
-//       "hash": "70d67f69f59e31b51a2804736477bdc979e5538d32cc400171c8e0a5bf609143",
+//       "hash": "b48d06a00796109aea94874c1a8002c3d0f4e8740f3b772593a2f54df36b09b1",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/model/workspace_impl.h",
-//       "hash": "d9899ecda953b8e830695fe0a2a618633e57f538115ad276bc41d4cdeaf05a44",
+//       "hash": "d3574516a2e9d70ebc634e1eff7971bd39d78b2c6b8eea383fc545208e9e41bf",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/model/workspace.h",
-//       "hash": "723e48c906c6843c6a6af501f3cc3d6585e8d0867ebeb0a40e45004243737d46",
+//       "hash": "92a5469e6f5b0566fff902a756524ba71b3548e8dd31f222206511f97fbfc21e",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/multiwm.cpp",
-//       "hash": "44602a1c8209c4323d7dc6bee4f726f1887155872b0dbb30cbb319cc669a320a",
+//       "hash": "4b837a56a4aebaf3bd2d57eac2f5af1eaae035a6baa8d752fb4e12377eeb4d98",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/placement/admission_prediction.h",
-//       "hash": "639de4de8811ada6ae4504058f903dd2a1ac70c3231f283b4a4b0f5fe7068dff",
+//       "hash": "1cdda470fc8ff6f6044db89e76625151bfbf873ebc7ebb8b795b1ad942c06b46",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/placement/arrangement.h",
-//       "hash": "5a55e78b7bb0264aca2af3dd53d3620ede6bc544ff01497b2f458605d3a45c45",
+//       "hash": "845f45d76ea60de1479265af922d0fc548efb516f01778af7c9560c7eac91953",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/placement/conformance.h",
-//       "hash": "a563557d3216f7ea5ffceb7f3f325756817abbca6319b4020dceff9254144546",
+//       "hash": "614c49b2287ede149ef783b095d09f93c291364c946d5c25a021c896320764bc",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/placement/floating.h",
-//       "hash": "62f329faa00d5eb6d0dbe934ad806e022b0bf55d4f72791aba9c0271fd045867",
+//       "hash": "355a1bd1589c158f8468c6c6a2fd3dfd1971b3623870440129f0de0e59f5eb88",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/multiwm/placement/leased_placement.h",
+//       "hash": "d4157b8555e7a5d497106af6d5b4bcdfc09493ee81acbfd7c3d603ad46c7ba64",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/multiwm/placement/user_layout_mutation.h",
+//       "hash": "d08ffa00a4613c963124d3cba61710730cf177b3d520dfddd01cf8032657b964",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/platform/monitors.h",
-//       "hash": "fd092f7470489a79be4e91cca0c3afc6dc1705e75516e9c9f89a90bba99606c2",
+//       "hash": "d05a9790523f8eb410ac9da9efe21a5b637baec59f1c0b900b7bdf2a778864a9",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/platform/native_windows.h",
-//       "hash": "e9451b78057d5906200ec646558cc01e3d17c0c83da1db22059807e8662a32e1",
+//       "hash": "ecd88856d10903ccb396f4419fb84057161bb46bad88cf5640d620afe0a693c1",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/platform/virtual_desktop.h",
-//       "hash": "197f7798b3e69ec91c62232325b56e40209f6641c5a4d52585c4485324855fbb",
+//       "hash": "200d2b8ad82fa5bf51420808d3f4989c23cd90ae1331e0239d6ab02a6722a0c4",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/platform/window_events.h",
-//       "hash": "ff6349b8899c0d75e32fa17678c6efe04c529c283bc53f3aeb050b05430da9af",
+//       "hash": "1c22045c4e2f0d9c23c665650c2dacf2af7c9aadf343f2110cf7aa090f5ba412",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/reconcile/reconcile.h",
-//       "hash": "0ad6b98243fbbfe554f44a750245d8973b8c0e776f633a17ea9901c41644be09",
+//       "hash": "19fe879a6ac88c4398924745406bce69d8191578b5a2be6d5a3c61536a91f74f",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/multiwm/reconcile/window_routing.h",
-//       "hash": "5395fe1864019051ed5bc74c8a43cf887782249801ebb47f02ccfd058608866b",
+//       "hash": "b1aacf518186855517a099d36b797f05f9c01d2d3c0ccb0244f50d3862b80e21",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/multiwm/reconcile/window_rule_commands.h",
+//       "hash": "c2aba841669377bb942b69b87139beb6406b107dfaf50b1c5f268de8c2988dae",
 //       "bom": false
 //     },
 //     {
@@ -23414,13 +27890,28 @@ void Wh_ModUninit() {
 //       "bom": false
 //     },
 //     {
+//       "path": "src/shared/animation_protocol.h",
+//       "hash": "2381df81f7eb81f962be2621b28a1c07c6740296ea0d61cc47d3bbcac01e8a3d",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/shared/app_frame.h",
+//       "hash": "f30df67f01e3d23226f543045842a5707b235d793f6d7af4df61db1ba8e6433e",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/shared/colorable_border.h",
+//       "hash": "a105b1b2c63081dae8b68306ddc7bf95b21ee12526f3d64e52893a06eabef15c",
+//       "bom": false
+//     },
+//     {
 //       "path": "src/shared/companion_snapshot.h",
-//       "hash": "40136d39bb7f7f9536e938548226f28d8333f7b132a8ffa3d56bb47cd7ae9e72",
+//       "hash": "0e6a5d8553ae1fa229f36a3b1d2ef1404b9fcf093499076ffeb55b4a8b0c908d",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/shared/geometry.h",
-//       "hash": "0045607a098b8d01ac3ceb56f85f8385ec581ea9c44cfd439c3488c35db93587",
+//       "hash": "5e86e14e479a3af7b8b9e01cfafe5ff5748a840b6bb99a69d84369994a9af30f",
 //       "bom": false
 //     },
 //     {
@@ -23430,7 +27921,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/shared/window_rules.h",
-//       "hash": "c0db59769a1815fa2c0fa5909ab09fe4f4f563461bcf2a437e62894535ae4d48",
+//       "hash": "6c1ece00df934323a480df125b38bf76be0b9ea879607cb0596aeaeffe8b2957",
 //       "bom": false
 //     }
 //   ],
@@ -23446,9 +27937,7 @@ void Wh_ModUninit() {
 //       "src"
 //     ],
 //     "externalIncludes": [],
-//     "inlineAngleIncludes": false,
-//     "generate": "onSave",
-//     "debounceMs": 250
+//     "inlineAngleIncludes": false
 //   },
 //   "tail": "",
 //   "records": [
@@ -23479,205 +27968,253 @@ void Wh_ModUninit() {
 //     {
 //       "type": "include",
 //       "id": 5,
+//       "path": "src/shared/app_frame.h",
+//       "directive": "#include \"../shared/app_frame.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 6,
+//       "path": "src/shared/colorable_border.h",
+//       "directive": "#include \"../shared/colorable_border.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 7,
+//       "path": "src/shared/animation_protocol.h",
+//       "directive": "#include \"../shared/animation_protocol.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 8,
 //       "path": "src/multiwm/core/shared_types.h",
 //       "directive": "#include \"core/shared_types.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 6,
+//       "id": 9,
 //       "path": "src/multiwm/model/bsp_tree.h",
 //       "directive": "#include \"model/bsp_tree.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 7,
+//       "id": 10,
 //       "path": "src/multiwm/model/workspace.h",
 //       "directive": "#include \"model/workspace.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 8,
+//       "id": 11,
 //       "path": "src/multiwm/core/runtime_state.h",
 //       "directive": "#include \"core/runtime_state.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 9,
+//       "id": 12,
 //       "path": "src/multiwm/core/forward_declarations.h",
 //       "directive": "#include \"core/forward_declarations.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 10,
+//       "id": 13,
 //       "path": "src/multiwm/layout/algorithms.h",
 //       "directive": "#include \"layout/algorithms.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 11,
+//       "id": 14,
 //       "path": "src/multiwm/layout/bsp_layout.h",
 //       "directive": "#include \"layout/bsp_layout.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 12,
+//       "id": 15,
 //       "path": "src/multiwm/commands/gestures.h",
 //       "directive": "#include \"commands/gestures.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 13,
+//       "id": 16,
 //       "path": "src/multiwm/app/configuration.h",
 //       "directive": "#include \"app/configuration.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 14,
+//       "id": 17,
 //       "path": "src/multiwm/platform/monitors.h",
 //       "directive": "#include \"platform/monitors.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 15,
+//       "id": 18,
 //       "path": "src/multiwm/model/workspace_impl.h",
 //       "directive": "#include \"model/workspace_impl.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 16,
+//       "id": 19,
 //       "path": "src/multiwm/platform/native_windows.h",
 //       "directive": "#include \"platform/native_windows.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 17,
+//       "id": 20,
+//       "path": "src/multiwm/placement/leased_placement.h",
+//       "directive": "#include \"placement/leased_placement.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 21,
 //       "path": "src/multiwm/placement/floating.h",
 //       "directive": "#include \"placement/floating.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 18,
+//       "id": 22,
 //       "path": "src/multiwm/model/repository.h",
 //       "directive": "#include \"model/repository.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 19,
+//       "id": 23,
 //       "path": "src/multiwm/layout/planning.h",
 //       "directive": "#include \"layout/planning.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 20,
+//       "id": 24,
 //       "path": "src/multiwm/layout/resize_learning.h",
 //       "directive": "#include \"layout/resize_learning.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 21,
+//       "id": 25,
 //       "path": "src/multiwm/layout/resize_steps.h",
 //       "directive": "#include \"layout/resize_steps.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 22,
+//       "id": 26,
+//       "path": "src/multiwm/placement/user_layout_mutation.h",
+//       "directive": "#include \"placement/user_layout_mutation.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 27,
 //       "path": "src/multiwm/placement/arrangement.h",
 //       "directive": "#include \"placement/arrangement.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 23,
+//       "id": 28,
 //       "path": "src/multiwm/placement/conformance.h",
 //       "directive": "#include \"placement/conformance.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 24,
+//       "id": 29,
 //       "path": "src/multiwm/placement/admission_prediction.h",
 //       "directive": "#include \"placement/admission_prediction.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 25,
+//       "id": 30,
+//       "path": "src/multiwm/reconcile/window_rule_commands.h",
+//       "directive": "#include \"reconcile/window_rule_commands.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 31,
 //       "path": "src/multiwm/reconcile/reconcile.h",
 //       "directive": "#include \"reconcile/reconcile.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 26,
+//       "id": 32,
 //       "path": "src/multiwm/reconcile/window_routing.h",
 //       "directive": "#include \"reconcile/window_routing.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 27,
+//       "id": 33,
 //       "path": "src/multiwm/commands/commands.h",
 //       "directive": "#include \"commands/commands.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 28,
+//       "id": 34,
 //       "path": "src/multiwm/platform/window_events.h",
 //       "directive": "#include \"platform/window_events.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 29,
+//       "id": 35,
 //       "path": "src/multiwm/platform/virtual_desktop.h",
 //       "directive": "#include \"platform/virtual_desktop.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 30,
+//       "id": 36,
+//       "path": "src/multiwm/app/window_borders.h",
+//       "directive": "#include \"app/window_borders.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 37,
 //       "path": "src/multiwm/app/popup_surface.h",
 //       "directive": "#include \"app/popup_surface.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 31,
+//       "id": 38,
 //       "path": "src/multiwm/app/overlay.h",
 //       "directive": "#include \"app/overlay.h\"\r\n",
 //       "separatorAfter": "\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 32,
+//       "id": 39,
 //       "path": "src/multiwm/app/runtime_lifecycle.h",
 //       "directive": "#include \"app/runtime_lifecycle.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 33,
+//       "id": 40,
 //       "path": "src/multiwm/app/tray_ui.h",
 //       "directive": "#include \"app/tray_ui.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 34,
+//       "id": 41,
 //       "path": "src/multiwm/app/diagnostics.h",
 //       "directive": "#include \"app/diagnostics.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 35,
+//       "id": 42,
+//       "path": "src/multiwm/app/legacy_window_rules.h",
+//       "directive": "#include \"app/legacy_window_rules.h\"  // Old rule format: remove in 1.19.\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 43,
 //       "path": "src/multiwm/app/companion_snapshot.h",
 //       "directive": "#include \"app/companion_snapshot.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 36,
+//       "id": 44,
 //       "path": "src/multiwm/app/drag_preview.h",
 //       "directive": "#include \"app/drag_preview.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 37,
+//       "id": 45,
 //       "path": "src/multiwm/app/wm_thread.h",
 //       "directive": "#include \"app/wm_thread.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 38,
+//       "id": 46,
 //       "path": "src/multiwm/windhawk/tool_mod_launcher.h",
 //       "directive": "#include \"windhawk/tool_mod_launcher.h\"\r\n"
 //     }

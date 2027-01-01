@@ -10,7 +10,7 @@
 // @description:ru-RU Каждая панель задач показывает только окна своего монитора и имеет свои закреплённые приложения
 // @description:fr-FR Chaque barre des tâches affiche uniquement les fenêtres de son écran et a ses propres applications épinglées
 // @description:es-ES Cada barra de tareas muestra solo las ventanas de su monitor y tiene sus propias aplicaciones ancladas
-// @version         1.7.2
+// @version         1.7.3
 // @author          2ndSky95
 // @github          https://github.com/2ndSky95
 // @license         MIT
@@ -18,7 +18,7 @@
 // @include         sihost.exe
 // @include         RuntimeBroker.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore
+// @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -51,15 +51,12 @@ without labels, dragging a window to another monitor and pinning an app.
   are added at the end.
 * Drag a pin to another taskbar to move it there.
 
-Requires 64-bit Windows 10 or Windows 11 and *Show my taskbar on all displays*.
+Requires Windows 10 (x64) or Windows 11 (x64 or ARM64) and *Show my taskbar on all displays*.
 Tested with *Combine taskbar buttons: Never*.
 
 Note: other mods that change the taskbar buttons may get in the way. Please check
-the combination yourself, there is no guarantee.
-
-With *Disable grouping on the taskbar*, pinning from a window button pins the app's
-Start menu shortcut. This is a temporary workaround for [a bug in that mod](https://github.com/ramensoftware/windhawk-mods/issues/7900);
-existing pins are not changed.
+the combination yourself, there is no guarantee. With *Disable grouping on the taskbar*,
+use version 1.3.13 or later.
 
 ---
 
@@ -79,15 +76,12 @@ Beschriftung, ein Fenster auf einen anderen Monitor ziehen und eine App anheften
   Neue Fenster kommen ans Ende.
 * Einen Pin auf eine andere Taskleiste ziehen, um ihn dorthin zu verschieben.
 
-Benötigt 64-Bit-Windows 10 oder Windows 11 und *Taskleiste auf allen Anzeigen
+Benötigt Windows 10 (x64) oder Windows 11 (x64 oder ARM64) und *Taskleiste auf allen Anzeigen
 anzeigen*. Getestet mit *Taskleistenschaltflächen zusammenfassen: Nie*.
 
 Hinweis: Andere Mods, die die Taskleisten-Schaltflächen ändern, können sich in
-die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie.
-
-Mit *Disable grouping on the taskbar* heftet das Anheften über einen Fenster-Button
-die Startmenü-Verknüpfung der App an. Das ist eine vorübergehende Umgehung für
-[einen Fehler in dieser Mod](https://github.com/ramensoftware/windhawk-mods/issues/7900); vorhandene Pins bleiben unverändert.
+die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie. Mit *Disable
+grouping on the taskbar* bitte Version 1.3.13 oder neuer verwenden.
 
 ---
 
@@ -108,16 +102,13 @@ die Startmenü-Verknüpfung der App an. Das ist eine vorübergehende Umgehung f�
   Новые окна добавляются в конец.
 * Перетащите закреплённый значок на другую панель, чтобы переместить его туда.
 
-Требуется 64-разрядная Windows 10 или Windows 11 и параметр *Показывать панель
+Требуется Windows 10 (x64) или Windows 11 (x64 или ARM64) и параметр *Показывать панель
 задач на всех дисплеях*. Проверено с *Группировать кнопки на панели задач:
 Никогда*.
 
 Примечание: другие моды, изменяющие кнопки панели задач, могут мешать работе.
-Проверьте сочетание сами, гарантии нет.
-
-С модом *Disable grouping on the taskbar* закрепление через кнопку окна закрепляет
-ярлык приложения из меню «Пуск». Это временное решение [ошибки в том моде](https://github.com/ramensoftware/windhawk-mods/issues/7900);
-существующие закрепления не изменяются.
+Проверьте сочетание сами, гарантии нет. С модом *Disable grouping on the taskbar*
+используйте версию 1.3.13 или новее.
 
 ---
 
@@ -139,16 +130,13 @@ avec et sans étiquettes, déplacement d'une fenêtre vers un autre écran et
   Les nouvelles fenêtres sont ajoutées à la fin.
 * Faites glisser un élément épinglé vers une autre barre pour l'y déplacer.
 
-Nécessite Windows 10 ou Windows 11 64 bits et *Afficher ma barre des tâches sur
+Nécessite Windows 10 (x64) ou Windows 11 (x64 ou ARM64) et *Afficher ma barre des tâches sur
 tous les écrans*. Testé avec *Combiner les boutons de la barre des tâches :
 Jamais*.
 
 Remarque : d'autres mods qui modifient les boutons de la barre des tâches peuvent
-gêner. Vérifiez la combinaison vous-même, sans garantie.
-
-Avec *Disable grouping on the taskbar*, épingler depuis le bouton d'une fenêtre épingle
-le raccourci du menu Démarrer de l'application. C'est une solution temporaire à
-[un bug de ce mod](https://github.com/ramensoftware/windhawk-mods/issues/7900) ; les épingles existantes ne sont pas modifiées.
+gêner. Vérifiez la combinaison vous-même, sans garantie. Avec *Disable grouping on
+the taskbar*, utilisez la version 1.3.13 ou plus récente.
 
 ---
 
@@ -168,15 +156,12 @@ con y sin etiquetas, arrastrar una ventana a otro monitor y anclar una aplicaci�
   ventanas nuevas se añaden al final.
 * Arrastra un elemento anclado a otra barra para moverlo allí.
 
-Requiere Windows 10 u 11 de 64 bits y *Mostrar mi barra de tareas en todas las
+Requiere Windows 10 (x64) o Windows 11 (x64 o ARM64) y *Mostrar mi barra de tareas en todas las
 pantallas*. Probado con *Combinar botones de la barra de tareas: Nunca*.
 
 Nota: otros mods que cambian los botones de la barra de tareas pueden interferir.
-Comprueba la combinación tú mismo, sin garantía.
-
-Con *Disable grouping on the taskbar*, anclar desde el botón de una ventana ancla el
-acceso directo del menú Inicio de la aplicación. Es una solución temporal para
-[un error de ese mod](https://github.com/ramensoftware/windhawk-mods/issues/7900); los anclajes existentes no se modifican.
+Comprueba la combinación tú mismo, sin garantía. Con *Disable grouping on the taskbar*,
+usa la versión 1.3.13 o posterior.
 
 ---
 
@@ -349,6 +334,7 @@ acceso directo del menú Inicio de la aplicación. Es una solución temporal par
 #include <appmodel.h>
 #include <uiautomation.h>
 #include <shellscalingapi.h>
+#include <dwmapi.h>
 #include <cstdio>
 #include <cwchar>
 #include <cwctype>
@@ -645,13 +631,6 @@ static winrt::com_ptr<IShellLinkW> LoadLink(const std::wstring& path) {
         return nullptr;
     }
     return sl;
-}
-
-static std::wstring FileAppId(const std::wstring& path) {
-    winrt::com_ptr<IPropertyStore> ps;
-    auto sl = LoadLink(path);
-    if (!sl || FAILED(sl->QueryInterface(IID_PPV_ARGS(ps.put())))) return L"";
-    return StoreAppId(ps.get());
 }
 
 // App ID of a packaged app (e.g. Windows Notepad) via its process
@@ -956,6 +935,24 @@ static void SetJumpGroup(void* g);
 static LRESULT HandleUnpinOne(const wchar_t* app);
 static bool HandleExtraPin(const wchar_t* app, const wchar_t* path);
 static DWORD g_jumpTick = 0;
+// How long after opening a jump list "pin / unpin on this taskbar" is still recognized. The pin
+// request and both unpin requests of Windows' own pin must use the same limit: with different
+// limits a slow click was only half handled (pin added, then removed again).
+static const DWORD kJumpListMs = 60000;
+// The jump list window (CoreWindow of ShellExperienceHost, in the foreground while open) is watched by a
+// timer: once it has closed, a request counts as a jump-list action only for a few more seconds (clicking
+// an entry closes it right before Windows sends the request). Without this, unpinning the same app from
+// the Start menu shortly after closing its jump list pinned it on one more taskbar instead.
+// If the window is never seen, only kJumpListMs applies.
+static const UINT_PTR kJumpTimerId = 10;
+static const DWORD kJumpClosedMs = 5000;
+static HWND g_jumpWnd = nullptr;
+static DWORD g_jumpClosedTick = 0;  // 0 = still open or not known
+static bool JumpRecent() {
+    DWORD now = GetTickCount();
+    if (now - g_jumpTick >= kJumpListMs) return false;
+    return !g_jumpClosedTick || now - g_jumpClosedTick < kJumpClosedMs;
+}
 static void* g_fakeGroup = nullptr;  // jump list showed "Pin" although pinned globally (AddRef)
 static std::wstring g_swallowAddKey;
 static std::wstring KeyOf(void* g);
@@ -1015,6 +1012,8 @@ static void TrackWindow(HWND h, void* g) {
         g_frameTimer = SetTimer(g_msgWnd, kFrameTimerId, 500, nullptr) != 0;
 }
 
+static void ExemptForget(HWND h);
+
 static void UntrackWindow(HWND h) {
     void* old = nullptr;
     {
@@ -1028,11 +1027,13 @@ static void UntrackWindow(HWND h) {
         if (!IsWindow(h)) LastMonForget(h);
     }
     if (old) ((IUnknown*)old)->Release();
+    if (!IsWindow(h)) ExemptForget(h);
 }
 
 // Drop windows that no longer exist (all = drop everything, on unload)
 static void ReleaseWindows(bool all) {
     std::vector<void*> groups;
+    std::vector<HWND> gone;
     {
         std::lock_guard<std::mutex> l(g_mx);
         for (auto it = g_wins.begin(); it != g_wins.end();) {
@@ -1041,12 +1042,14 @@ static void ReleaseWindows(bool all) {
                 continue;
             }
             groups.push_back(it->second.g);
+            if (!IsWindow(it->first)) gone.push_back(it->first);
             LastMonForget(it->first);
             it = g_wins.erase(it);
         }
         if (all) LastMonClear();
     }
     for (void* g : groups) ((IUnknown*)g)->Release();
+    for (HWND h : gone) ExemptForget(h);
 }
 
 static bool IsNewPin(void* g);
@@ -1055,6 +1058,11 @@ static bool Pinned(void* g);
 // Windows of the apps in the "always on all taskbars" list (cached per window)
 static std::mutex g_exemptMx;
 static std::map<HWND, bool> g_exemptCache;
+// A destroyed window's handle can be reused by a new window: forget its result
+static void ExemptForget(HWND h) {
+    std::lock_guard<std::mutex> l(g_exemptMx);
+    g_exemptCache.erase(h);
+}
 static bool IsExemptWindow(HWND h) {
     if (!h) return false;
     {
@@ -1124,6 +1132,12 @@ static int g_moveDir = 0;        // -1 = came from the right, +1 = came from the
 static DWORD g_moveTick = 0;
 static DWORD g_swapTick = 0;      // a pin <-> window button swap on the same taskbar follows
 static DWORD g_swapHideTick = 0;  // plus: old button without exit animation
+static DWORD g_swapShownTick = 0; // the new button of that swap has already appeared
+// A pin <-> window button swap on the same taskbar follows: no slide, no exit animation
+static void NoteSwap() {
+    g_swapShownTick = 0;
+    g_swapTick = g_swapHideTick = GetTickCount();
+}
 
 static bool AddBar(void* tl);
 
@@ -1304,7 +1318,7 @@ static int PruneForeignItems(void* tl, void* g) {
         }
     }
     for (auto& [it, h] : foreign) {
-        if (Pinned(g) && ShouldShow(tl, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();  // pin stays here
+        if (Pinned(g) && ShouldShow(tl, g, nullptr)) NoteSwap();  // pin stays here
         TaskDestroyed_orig(tl, g, it, 0);
         std::lock_guard<std::mutex> l(g_mx);
         auto f = g_wins.find(h);
@@ -1406,7 +1420,7 @@ static HRESULT TaskCreatedInt_hook(void* self, void* g, void* item, int a) {
         auto it = g_wins.find(h);
         if (it != g_wins.end()) it->second.bars.insert(bar);
     }
-    if (item && PinOnlyOnBar(self, g)) g_swapTick = g_swapHideTick = GetTickCount();
+    if (item && PinOnlyOnBar(self, g)) NoteSwap();
     return CreateOnBar(self, g, item, a);
 }
 
@@ -1433,7 +1447,7 @@ static void QueueApply(void* g);
 static HRESULT TaskDestroyed_hook(void* self, void* g, void* item, int flags) {
     HWND h = ItemWindowRaw(item);  // the window may already be destroyed
     if (h) UntrackWindow(h);
-    if (item && g && Pinned(g) && ShouldShow(self, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();
+    if (item && g && Pinned(g) && ShouldShow(self, g, nullptr)) NoteSwap();
     HRESULT hr = TaskDestroyed_orig(self, g, item, flags);
     // Last window of a pinned app closed -> Windows turns it into a pin.
     // Remove it again on taskbars where the pin isn't allowed.
@@ -1537,7 +1551,7 @@ static void ReevalWindow(HWND h, void* g, const std::set<void*>& bars) {
             allowed.insert(bm);
             if (!has) { CreateOnBar((char*)tl - 0x28, g, item, 1); added++; }
         } else if (!known || has) {
-            if (pinned && ShouldShow(tl, g, nullptr)) g_swapTick = g_swapHideTick = GetTickCount();
+            if (pinned && ShouldShow(tl, g, nullptr)) NoteSwap();
             // remove the item that's actually on this taskbar (GetItemFromWindow may return
             // another object); without the button group list, fall back to the group's item
             std::vector<void*> onBar = ItemsOfWindowOnBar(tl, g, h);
@@ -1592,14 +1606,30 @@ static void QueueReeval(HWND h) {
         g_reevalTimer = SetTimer(g_msgWnd, kReevalTimerId, 150, nullptr) != 0;
 }
 
+// UWP frame window whose "always on all taskbars" check couldn't be decided yet: its CoreWindow
+// was detached (app minimized or suspended), so IsExemptWindow didn't cache the result.
+// true = the CoreWindow is back now, the window must be checked again.
+static bool ExemptCheckDue(HWND h) {
+    {
+        std::lock_guard<std::mutex> l(g_rulesMx);
+        if (g_s.alwaysAll.empty()) return false;
+    }
+    {
+        std::lock_guard<std::mutex> l(g_exemptMx);
+        if (g_exemptCache.count(h)) return false;
+    }
+    return FindWindowExW(h, nullptr, L"Windows.UI.Core.CoreWindow", nullptr) != nullptr;
+}
+
 static void FrameTimerProc() {
-    std::vector<HWND> moved;
+    std::vector<HWND> moved, frames;
     bool any = false;
     {
         std::lock_guard<std::mutex> l(g_mx);
         for (auto& [h, w] : g_wins) {
             if (!w.frame) continue;
             any = true;
+            frames.push_back(h);
             HMONITOR now = WinMonitor(h, true);
             if (now == w.mon) continue;
             MONITORINFO a{.cbSize = sizeof(a)}, b{.cbSize = sizeof(b)};
@@ -1614,6 +1644,12 @@ static void FrameTimerProc() {
     if (!any) {
         KillTimer(g_msgWnd, kFrameTimerId);
         g_frameTimer = false;
+    }
+    for (HWND h : frames) {
+        if (std::find(moved.begin(), moved.end(), h) != moved.end() || !ExemptCheckDue(h)) continue;
+        if (!IsExemptWindow(h)) continue;  // caches the result now; only exempt windows need new buttons
+        Wh_Log(L"-> UWP window %p: app window is back, checking \"always on all taskbars\" again", (void*)h);
+        moved.push_back(h);
     }
     for (HWND h : moved) QueueReeval(h);
 }
@@ -1675,7 +1711,44 @@ static void MonChanged10_hook(void* self, void* g, void* item) {
 }
 
 static void* g_dragGroup = nullptr;  // pinned group being dragged to another taskbar (AddRef)
+// Shown = visible and not cloaked: Windows 10 keeps a closed jump list as the foreground window, only
+// cloaked, and reuses that window for the next jump list
+static bool IsShownWindow(HWND h) {
+    DWORD cloaked = 0;
+    return IsWindowVisible(h) &&
+           (FAILED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || !cloaked);
+}
+
+static bool IsJumpListWindow(HWND h) {
+    wchar_t cls[64];
+    if (!GetClassNameW(h, cls, ARRAYSIZE(cls)) || wcscmp(cls, L"Windows.UI.Core.CoreWindow")) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    return FileName(ProcPath(pid)) == L"shellexperiencehost.exe";  // ProcPath is lowercase
+}
+
+// Watches the jump list window of the last ShowJumpView (see kJumpClosedMs)
+static void JumpTimerProc(HWND h) {
+    if (GetTickCount() - g_jumpTick >= kJumpListMs) {  // the time limit alone applies from here on
+        KillTimer(h, kJumpTimerId);
+        return;
+    }
+    HWND fg = GetForegroundWindow();
+    if (!g_jumpWnd) {  // only once it is really shown (a slow jump list may still be cloaked)
+        if (fg && IsShownWindow(fg) && IsJumpListWindow(fg)) g_jumpWnd = fg;
+        return;
+    }
+    if (fg == g_jumpWnd && IsShownWindow(fg)) return;
+    g_jumpClosedTick = GetTickCount() | 1;
+    KillTimer(h, kJumpTimerId);
+    Wh_Log(L"-> Jump list closed after %lu ms", GetTickCount() - g_jumpTick);
+}
+
 static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_TIMER && wp == kJumpTimerId) {
+        JumpTimerProc(h);
+        return 0;
+    }
     if (msg == WM_TIMER && wp == kReevalTimerId) {
         ReevalTimerProc();
         return 0;
@@ -1722,7 +1795,7 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             size_t sep = app.find(L'|');
             std::wstring path = app.substr(0, sep);
             std::wstring aumid = sep == std::wstring::npos ? L"" : app.substr(sep + 1);
-            return (g_fakeGroup && GetTickCount() - g_jumpTick < 10000 &&
+            return (g_fakeGroup && JumpRecent() &&
                     HandleExtraPin(aumid.c_str(), path.c_str())) ? 1 : 0;
         }
         if (cd->dwData == 0x534B4131) {  // "SKA1": re-append after HandleExtraPin?
@@ -1748,6 +1821,7 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         KillTimer(h, kPruneTimerId);
         KillTimer(h, kFrameTimerId);
         KillTimer(h, kOrderTimerId);
+        KillTimer(h, kJumpTimerId);
         if (KillTimer(h, kOrderSaveTimerId)) SaveOrderOnUnload();  // changes that were still waiting
         DestroyDragImage();
         if (g_dragGroup) {
@@ -2955,96 +3029,6 @@ static std::wstring GroupLinkPath(void* g) {
     return s;
 }
 
-// ---------- Pins with the app ID of a single window (TEMPORARY workaround)
-// "Disable grouping on the taskbar" gives each window its own app ID (app ID + "~Wh~w0012ABCD") once
-// the app already has a group (e.g. a pin). Pinning such a window from its jump list makes Windows
-// build the shortcut from the window: that ID and the EXE in the app's version folder
-// (com.squirrel.Discord.Discord~Wh~w001D0CB8, ...\app-1.0.9269\Discord.exe). After a restart the
-// window gets another ID, the pin no longer matches and the app can't be pinned again.
-// While the user pins such a window, the mod pins the app's Start menu shortcut instead, as pinning
-// from the Start menu does (Windows 11: PinTrusted_hook, Windows 10: PinModify_hook in RuntimeBroker).
-// Existing pin files are never changed. Reported in ramensoftware/windhawk-mods#7900; remove this
-// workaround once "Disable grouping on the taskbar" no longer writes the window's app ID.
-
-// Start menu shortcut with this app ID (searched recursively, a few levels deep)
-static std::wstring FindStartMenuLink(const std::wstring& dir, const std::wstring& appId, int depth) {
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
-    if (f == INVALID_HANDLE_VALUE) return L"";
-    std::wstring found;
-    std::vector<std::wstring> subs;
-    do {
-        std::wstring n = fd.cFileName;
-        if (n == L"." || n == L"..") continue;
-        std::wstring p = dir + L"\\" + n;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) subs.push_back(p);
-        } else if (n.size() > 4 && _wcsicmp(n.c_str() + n.size() - 4, L".lnk") == 0 &&
-                   _wcsicmp(FileAppId(p).c_str(), appId.c_str()) == 0) {
-            found = p;
-        }
-    } while (found.empty() && FindNextFileW(f, &fd));
-    FindClose(f);
-    if (depth > 0) {
-        for (size_t i = 0; found.empty() && i < subs.size(); i++) found = FindStartMenuLink(subs[i], appId, depth - 1);
-    }
-    return found;
-}
-
-static std::wstring KnownFolder(REFKNOWNFOLDERID id) {
-    PWSTR p = nullptr;
-    std::wstring r;
-    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p)) && p) r = p;
-    CoTaskMemFree(p);
-    return r;
-}
-
-// For an app ID with a window suffix: the app's Start menu shortcut (empty if none or no suffix)
-static std::wstring StartMenuLinkForWindowId(const std::wstring& id) {
-    size_t n = id.empty() ? 0 : BaseAppIdLen(id.c_str());
-    if (!n || n == id.size()) return L"";
-    std::wstring b = id.substr(0, n);
-    // Remembered per app. A miss is kept for 5 minutes only, the app's shortcut may be added later.
-    struct Hit { std::wstring path; DWORD tick; };
-    static std::mutex cacheMx;
-    static std::map<std::wstring, Hit> cache;
-    std::wstring key = Lower(b);
-    {
-        std::lock_guard<std::mutex> l(cacheMx);
-        auto it = cache.find(key);
-        if (it != cache.end()) {
-            const Hit& h = it->second;
-            if (h.path.empty() ? GetTickCount() - h.tick < 5 * 60 * 1000
-                               : GetFileAttributesW(h.path.c_str()) != INVALID_FILE_ATTRIBUTES)
-                return h.path;
-        }
-    }
-    std::wstring found;
-    for (const KNOWNFOLDERID* k : {&FOLDERID_Programs, &FOLDERID_CommonPrograms}) {
-        std::wstring sm = KnownFolder(*k);
-        if (!sm.empty()) found = FindStartMenuLink(sm, b, 3);
-        if (!found.empty()) break;
-    }
-    std::lock_guard<std::mutex> l(cacheMx);
-    cache[key] = {found, GetTickCount()};
-    return found;
-}
-
-// Pinning a window of "Disable grouping on the taskbar" (app ID with suffix): ID list of the app's
-// Start menu shortcut to pin instead (free with ILFree), or nullptr. The item to pin is the window's
-// EXE; its name must match the shortcut's target, so that a different app is never pinned instead.
-static PIDLIST_ABSOLUTE StartMenuPidlForWindow(PCIDLIST_ABSOLUTE pidl, const std::wstring& id) {
-    std::wstring start = StartMenuLinkForWindowId(id);
-    wchar_t path[MAX_PATH] = {};
-    if (start.empty() || !pidl || !SHGetPathFromIDListW(pidl, path)) return nullptr;
-    Target t;
-    ResolveTarget(start, t);
-    if (Lower(FileName(path)) != (t.exactPath.empty() ? t.name : FileName(t.exactPath))) return nullptr;
-    PIDLIST_ABSOLUTE lnk = ILCreateFromPathW(start.c_str());
-    if (lnk) Wh_Log(L"-> Pinning the Start menu shortcut instead of window %ls: %ls", id.c_str(), start.c_str());
-    return lnk;
-}
-
 static std::wstring BarLinkPath(void* g, int mon, bool create) {
     if (mon < 1 || mon > kMaxMon) return L"";
     std::wstring orig = GroupLinkPath(g);
@@ -3274,8 +3258,8 @@ static std::wstring BaseKeyOf(void* g) {
 }
 
 // Pinned group of this app (key without suffix) on any taskbar, with a reference (or nullptr).
-// Compared without the suffix: a pin made from a window button can carry that window's suffixed
-// app ID (fault of "Disable grouping on the taskbar", see "Pins with the app ID of a single window").
+// Compared without the suffix: pins made from a window button by "Disable grouping on the taskbar"
+// before 1.3.13 can carry that window's suffixed app ID.
 static void* FindPinnedGroup(const std::wstring& base, void* except) {
     if (!pGroupGetAppID || !pGroupGetFlags) return nullptr;
     std::set<void*> bars;
@@ -3360,15 +3344,13 @@ static HMONITOR g_jumpMon = nullptr;
 // Windows create a new pinned group without HandleTaskGroupPinned (window group of "Disable
 // grouping on the taskbar"); EnumPinned_hook then gives it the taskbar of the jump list.
 static std::wstring g_jumpWinKey;
-// Same jump list: full app ID of that unpinned group (with the window suffix, if any) and when it
-// was opened, for PinTrusted_hook, which runs on another thread of Explorer (both under the mutex)
-static std::mutex g_jumpWinIdMx;
-static std::wstring g_jumpWinId;
-static DWORD g_jumpWinIdTick = 0;
 
-// Monitor of the action: jump list of the last 20 s, otherwise the mouse cursor (e.g. Start menu)
+// Monitor of the action: the jump list while it is open (or just closed, see JumpRecent), at most 20 s
+// after opening it, otherwise the mouse cursor (e.g. Start menu). A pin from the Start menu after
+// closing a jump list goes to the cursor's taskbar. The 20 s are shorter than kJumpListMs on purpose:
+// after a slow click in the jump list the cursor is on its monitor anyway.
 static int ActionMonitor() {
-    if (g_jumpMon && GetTickCount() - g_jumpTick < 20000) return MonNumber(g_jumpMon);
+    if (g_jumpMon && JumpRecent() && GetTickCount() - g_jumpTick < 20000) return MonNumber(g_jumpMon);
     POINT pt;
     GetCursorPos(&pt);
     return MonNumber(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST));
@@ -3458,7 +3440,7 @@ static bool SamePinTarget(const std::wstring& path, void* g) {
 
 static bool HandleExtraPin(const wchar_t* app, const wchar_t* path) {
     void* g = g_fakeGroup;
-    if (!g || GetTickCount() - g_jumpTick > 20000 || !Pinned(g)) return false;
+    if (!g || !JumpRecent() || !Pinned(g)) return false;
     // Same app? By app ID if there is one (without the window suffix of "Disable grouping on the
     // taskbar": its window runs from the EXE, the pin from the launcher), otherwise by target
     bool other = (app && *app) ? Lower(std::wstring(app, BaseAppIdLen(app))) != BaseKeyOf(g)
@@ -3486,8 +3468,8 @@ static bool HandleExtraPin(const wchar_t* app, const wchar_t* path) {
 static LRESULT HandleUnpinOne(const wchar_t* app) {
     if (g_s.pinsEverywhere) return 0;  // pins are global: unpin normally
     // The second half of an intercepted "additionally pin" (Windows 10): keep the pin
-    if (app && *app && !g_swallowRemoveKey.empty() && GetTickCount() - g_swallowRemoveTick < 5000 &&
-        Lower(app) == g_swallowRemoveKey) {
+    if (!g_swallowRemoveKey.empty() && GetTickCount() - g_swallowRemoveTick < 5000 &&
+        (!app || !*app || Lower(app) == g_swallowRemoveKey)) {
         g_swallowRemoveKey.clear();
         return 1;
     }
@@ -3495,7 +3477,10 @@ static LRESULT HandleUnpinOne(const wchar_t* app) {
     void* g = g_jumpGroup;
     Wh_Log(L"-> Unpin request app=%ls jump=%.40ls age=%lu ms pinned=%d mask=0x%X mon=%d", app ? app : L"?",
          g ? AppOf(g) : L"-", GetTickCount() - g_jumpTick, g ? Pinned(g) : 0, g ? MaskOf(g) : 0, MonNumber(g_jumpMon));
-    if (!g || GetTickCount() - g_jumpTick > 20000 || !Pinned(g)) return 0;
+    if (!g || !JumpRecent() || !Pinned(g)) return 0;
+    // Another app is being unpinned (e.g. from the Start menu while a jump list was opened recently):
+    // not ours, unpin normally. The jump list itself often sends no app ID - then it can only be its app.
+    if (app && *app && Lower(std::wstring(app, BaseAppIdLen(app))) != BaseKeyOf(g)) return 0;
     int mon = MonNumber(g_jumpMon);
     unsigned mask = MaskOf(g);
     if (mon < 1 || mon > kMaxMon || !InMask(mask, mon)) return 0;
@@ -3552,12 +3537,12 @@ static HRESULT ShowJump_hook(void* self, void* wg, void* item, bool b) {
     if (tl) {
         g_jumpMon = GetMonitor_orig(tl);
         g_jumpTick = GetTickCount();
+        g_jumpWnd = nullptr;
+        g_jumpClosedTick = 0;
+        if (g_msgWnd && !g_unloading) SetTimer(g_msgWnd, kJumpTimerId, 200, nullptr);
         SetFakeGroup(fake ? g : nullptr);
         SetJumpGroup(g);
         g_jumpWinKey = (!pg && !Pinned(wg)) ? BaseKeyOf(wg) : L"";
-        std::lock_guard<std::mutex> l(g_jumpWinIdMx);
-        g_jumpWinId = (!pg && !Pinned(wg)) ? AppOf(wg) : L"";
-        g_jumpWinIdTick = g_jumpTick;
     }
     Wh_Log(L"-> Jump list on monitor %d%ls%ls: %.40ls", tl ? MonNumber(GetMonitor_orig(tl)) : 0,
          fake ? L" (as not pinned)" : L"", pg ? L" (pin of a window group)" : L"", AppOf(g));
@@ -3576,7 +3561,7 @@ static HRESULT EnumPinned_hook(void* self, bool a, bool b, bool c) {
     // filter already applies; the primary taskbar plays along briefly (otherwise Windows unpins it).
     std::wstring winKey;
     bool ruleSet = false;
-    if (!g_jumpWinKey.empty() && now - g_jumpTick < 20000 && GetLastInputInfo(&li) && now - li.dwTime < 8000) {
+    if (!g_jumpWinKey.empty() && JumpRecent() && GetLastInputInfo(&li) && now - li.dwTime < 8000) {
         winKey = g_jumpWinKey;
         g_jumpWinKey.clear();
         int mon = MonNumber(g_jumpMon);
@@ -3598,7 +3583,7 @@ static HRESULT EnumPinned_hook(void* self, bool a, bool b, bool c) {
         }
     }
     void* g = g_fakeGroup;
-    if (g && now - g_jumpTick < 20000 && GetLastInputInfo(&li) && now - li.dwTime < 8000 && Pinned(g)) {
+    if (g && JumpRecent() && GetLastInputInfo(&li) && now - li.dwTime < 8000 && Pinned(g)) {
         int mon = MonNumber(g_jumpMon);
         if (mon >= 1 && mon <= kMaxMon) {
             unsigned m = MaskOf(g) | (1u << (mon - 1));
@@ -3783,13 +3768,6 @@ static HRESULT PinModify_hook(void* self, PCIDLIST_ABSOLUTE from, PCIDLIST_ABSOL
         }
         Wh_Log(L"-> Pin list: append %ls (caller %d)%ls", id.empty() ? L"?" : id.c_str(), caller, swallow ? L" - intercepted" : L"");
         if (swallow) return S_OK;
-        // Windows 10 pins from the jump list here (RuntimeBroker), with the app ID of the window:
-        // a window of "Disable grouping on the taskbar" gets its app's Start menu shortcut instead
-        if (PIDLIST_ABSOLUTE lnk = StartMenuPidlForWindow(to, id)) {
-            HRESULT hr = PinModify_orig(self, from, lnk, caller, flags);
-            ILFree(lnk);
-            if (SUCCEEDED(hr)) return hr;
-        }
     }
     return PinModify_orig(self, from, to, caller, flags);
 }
@@ -3822,6 +3800,7 @@ static void Entrance_hook(void* self, int kind, double d, Float3 off, long long 
         // still instead of appearing from below (otherwise two icons overlap briefly)
         d = 0.0;
         g_swapTick = 0;
+        g_swapShownTick = GetTickCount();
         Wh_Log(L"-> Pin/window swap without entrance animation");
     }
     Entrance_orig(self, kind, d, off, dur, b);
@@ -3830,12 +3809,18 @@ static void Entrance_hook(void* self, int kind, double d, Float3 off, long long 
 using ExitAnim_t = void (*)(void*);
 static ExitAnim_t ExitAnim_orig;
 static void ExitAnim_hook(void* self) {
-    // Window gone, the app's pin stays on this taskbar: don't slide down
-    // (otherwise two icons overlap briefly)
+    // Pin turned into a window button (or back) on this taskbar: don't slide down
+    // (otherwise two icons overlap briefly). Only when the new button has already
+    // appeared: when a window closes, the taskbar shows the pin only after the exit
+    // animation has finished - skipping it would leave the pin hidden (issue #3).
     if (g_s.slideAnimation && g_swapHideTick && GetTickCount() - g_swapHideTick < 400) {
         g_swapHideTick = 0;
-        Wh_Log(L"-> Window/pin swap: without exit animation");
-        return;
+        if (g_swapShownTick && GetTickCount() - g_swapShownTick < 400) {
+            g_swapShownTick = 0;
+            Wh_Log(L"-> Window/pin swap: without exit animation");
+            return;
+        }
+        Wh_Log(L"-> Window/pin swap: new button not shown yet, keep exit animation");
     }
     ExitAnim_orig(self);
 }
@@ -3918,21 +3903,6 @@ static HRESULT PinTrusted_hook(void* self, PCIDLIST_ABSOLUTE pidl, int caller) {
     bool extra = AskExtraPin(pidl);
     Wh_Log(L"-> PinManager: pin (caller %d)%ls", caller, extra ? L" - additional taskbar only" : L"");
     if (extra) return S_OK;
-    // A window of "Disable grouping on the taskbar" (app ID with suffix): pin the app's Start menu
-    // shortcut instead (temporary, see "Pins with the app ID of a single window"). The item to pin is
-    // the window's EXE; its app ID comes from the jump list just opened (Explorer only), and the EXE
-    // name must match the shortcut's, so that a different app is never pinned instead.
-    std::wstring id = PidlAppId(pidl);
-    if (BaseAppIdLen(id.c_str()) == id.size()) {
-        std::lock_guard<std::mutex> l(g_jumpWinIdMx);  // taken once: one pin per jump list
-        std::wstring jump = std::exchange(g_jumpWinId, std::wstring());
-        if (!jump.empty() && GetTickCount() - g_jumpWinIdTick < 20000) id = std::move(jump);
-    }
-    if (PIDLIST_ABSOLUTE lnk = StartMenuPidlForWindow(pidl, id)) {
-        HRESULT hr = PinTrusted_orig(self, lnk, caller);
-        ILFree(lnk);
-        if (SUCCEEDED(hr)) return hr;
-    }
     return PinTrusted_orig(self, pidl, caller);
 }
 static bool InitPinListHooks() {

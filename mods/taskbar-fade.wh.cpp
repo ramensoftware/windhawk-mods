@@ -2,7 +2,7 @@
 // @id              taskbar-fade
 // @name            Taskbar Fade
 // @description     Reduces visual clutter by automatically dimming or hiding the taskbar when idle. Ideal for focused workflows and preventing OLED burn-in.
-// @version         2.2.0
+// @version         2.3.0
 // @author          Lukvbp
 // @github          https://github.com/lukvbp
 // @include         windhawk.exe
@@ -21,18 +21,22 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 * **Idle Hiding:** Optionally hides the taskbar completely after a set timeout.
 * **Instant Wake:** Moving the mouse to the taskbar or the bottom of the screen restores full opacity immediately.
 * **Hover Fade Delay:** (Optional) Waits a configurable amount of time after the cursor leaves the taskbar before starting the dim fade, so brief accidental exits don't trigger it.
+* **Per-Monitor Hover Wake:** (Optional) Only wakes the specific taskbar the cursor is hovering over, keeping taskbars on other monitors dimmed.
 * **Smart Idle:** (Optional) Only hide the taskbar if the desktop is focused. If windows are open, keep the taskbar dimmed instead.
 * **Clean Desktop:** (Optional) Hide desktop icons when the taskbar hides for a completely black screen.
 * **Customization:** Settings available for fade speed, transparency levels, and timeout duration.
 
 ### Configuration
-* **Default Transparency:** The opacity level when the taskbar is dimmed (0-100%).
+* **Default Transparency:** How transparent the taskbar is when dimmed (0% = solid, 100% = invisible).
 * **Hover Fade Delay:** Milliseconds to wait after the cursor leaves the taskbar before the dim fade begins.
+* **Per-Monitor Hover Wake:** If checked, hovering wakes only the hovered monitor's taskbar instead of all monitors simultaneously.
 * **Enable Idle Hiding:** Check this to make the taskbar vanish completely after a timeout.
 * **Smart Idle:** If checked, idle hiding is disabled when any window is open/focused.
 * **Hide Desktop Icons:** If checked, desktop icons will also vanish when idle.
 * **Idle Timeout:** Seconds of inactivity before the taskbar hides.
-* **Fade Speed:** Duration of the fade animation in milliseconds.
+* **Wake/Dim Speed:** Duration of the hover wake and dim animations in milliseconds.
+* **Idle Fade Speed:** Duration of the fade-out animation when entering idle hiding in milliseconds.
+* **Animation Smoothness (FPS):** Target frame rate for fade animations (15-120 FPS).
 
 */
 // ==/WindhawkModReadme==
@@ -41,10 +45,13 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 /*
 - DimTransparency: 50
   $name: Default Transparency (%)
-  $description: How see-through the bar is when active. (0=Solid, 100=Invisible).
+  $description: How see-through the bar is when dimmed. (0=Solid, 100=Invisible).
 - HoverFadeDelay: 0
   $name: Hover Fade Delay
   $description: Time (milliseconds) to wait after leaving the taskbar before beginning the dim fade.
+- PerMonitorHover: false
+  $name: Per-Monitor Hover Wake
+  $description: Only wake the specific taskbar your cursor is hovering over, keeping taskbars on other monitors dimmed.
 - EnableIdleFade: true
   $name: Enable Idle Hiding
   $description: If checked, the taskbar will vanish completely when you are away.
@@ -71,16 +78,18 @@ This mod is designed to prevent OLED burn-in and reduce visual distractions by l
 
 #include <windows.h>
 #include <atomic>
-#include <thread>
-#include <vector>
+#include <chrono>
 #include <cmath>
 #include <mutex>
+#include <optional>
+#include <thread>
+#include <vector>
 
 // --- MOD LOGIC ---
 
 // Global Coordination
 std::atomic<bool> g_stopThread(false);
-std::thread g_workerThread;
+[[clang::no_destroy]] std::optional<std::thread> g_workerThread;
 std::mutex g_settingsMutex;
 std::atomic<bool> g_weHidIcons(false); // Tracks if we were the ones who hid the icons
 
@@ -96,6 +105,7 @@ struct {
     bool enableIdleFade;
     bool smartIdle;
     bool hideDesktopIcons;
+    bool perMonitorHover;
     DWORD idleTimeoutMs;
     int fadeDuration;
     int idleFadeDuration;
@@ -104,14 +114,34 @@ struct {
     int hoverFadeDelayMs;
 } g_cache;
 
-// Window Tracking
+// Window Tracking (Per-Monitor State)
 struct TaskbarState {
     HWND hwnd;
     bool isLayered;     // CACHE
     bool isTransparent; // CACHE
     int lastAlpha;
     RECT rect;          // Cached geometry
+
+    // Independent animation & hover state per taskbar
+    double currentAlpha;
+    double lastTarget;
+    double animStartAlpha;
+    ULONGLONG animStartTime;
+    FadeState lastState;
+    ULONGLONG lastHoverTime;
+    bool hasHovered;
 };
+
+// --- MATH HELPERS ---
+
+template <typename T>
+constexpr T ClampVal(T value, T minVal, T maxVal) {
+    return (value < minVal) ? minVal : (value > maxVal ? maxVal : value);
+}
+
+int RoundAlpha(double alpha) {
+    return ClampVal((int)std::lround(alpha), 0, 255);
+}
 
 // --- SETTINGS ---
 void LoadSettings() {
@@ -120,45 +150,23 @@ void LoadSettings() {
     bool enableIdle = Wh_GetIntSetting(L"EnableIdleFade") != 0;
     bool smartIdle = Wh_GetIntSetting(L"SmartIdle") != 0;
     bool hideIcons = Wh_GetIntSetting(L"HideDesktopIcons") != 0;
+    bool perMonitorHover = Wh_GetIntSetting(L"PerMonitorHover") != 0;
 
-    int rawTimeout = Wh_GetIntSetting(L"IdleTimeout");
-    int rawTransp = Wh_GetIntSetting(L"DimTransparency");
-    int rawFade = Wh_GetIntSetting(L"FadeDuration");
-    int rawIdleFade = Wh_GetIntSetting(L"IdleFadeDuration");
-    int rawFPS = Wh_GetIntSetting(L"TargetFPS");
-
-    int rawHoverDelay = Wh_GetIntSetting(L"HoverFadeDelay");
-
-    if (rawTimeout < 1) {
-        rawTimeout = 1;
-    }
-    if (rawTransp < 0) {
-        rawTransp = 0;
-    }
-    if (rawTransp > 100) {
-        rawTransp = 100;
-    }
-
-    // FPS Clamp: 15 to 120
-    if (rawFPS < 15) {
-        rawFPS = 15;
-    }
-    if (rawFPS > 120) {
-        rawFPS = 120;
-    }
-    if (rawHoverDelay < 0) {
-        rawHoverDelay = 0;
-    }
-    if (rawHoverDelay > 10000) {
-        rawHoverDelay = 10000;
-    }
+    // Clamp timeout to [1s, ~24.8 days] to stay within signed 32-bit tick difference
+    int rawTimeout = ClampVal(Wh_GetIntSetting(L"IdleTimeout"), 1, 2147483);
+    int rawTransp = ClampVal(Wh_GetIntSetting(L"DimTransparency"), 0, 100);
+    int rawFPS = ClampVal(Wh_GetIntSetting(L"TargetFPS"), 15, 120);
+    int rawHoverDelay = ClampVal(Wh_GetIntSetting(L"HoverFadeDelay"), 0, 10000);
 
     int calculatedFrameTime = 1000 / rawFPS;
 
     // Validate Durations
+    int rawFade = Wh_GetIntSetting(L"FadeDuration");
     if (rawFade < calculatedFrameTime) {
         rawFade = calculatedFrameTime;
     }
+
+    int rawIdleFade = Wh_GetIntSetting(L"IdleFadeDuration");
     if (rawIdleFade < calculatedFrameTime) {
         rawIdleFade = calculatedFrameTime;
     }
@@ -166,18 +174,14 @@ void LoadSettings() {
     g_cache.enableIdleFade = enableIdle;
     g_cache.smartIdle = smartIdle;
     g_cache.hideDesktopIcons = hideIcons;
-
-    // (DWORD) cast prevents signed integer overflow during multiplication
-    // if user enters a large duration (e.g. > 24 days)
+    g_cache.perMonitorHover = perMonitorHover;
     g_cache.idleTimeoutMs = (DWORD)rawTimeout * 1000;
-
     g_cache.fadeDuration = rawFade;
     g_cache.idleFadeDuration = rawIdleFade;
     g_cache.frameTimeMs = calculatedFrameTime;
 
-    double opacityPercent = (100.0 - (double)rawTransp);
+    double opacityPercent = 100.0 - (double)rawTransp;
     g_cache.targetDimAlpha = (opacityPercent * 255.0) / 100.0;
-    
     g_cache.hoverFadeDelayMs = rawHoverDelay;
 }
 
@@ -191,7 +195,7 @@ void RestoreTaskbarStyle(HWND hwnd) {
     if (!IsWindow(hwnd)) {
         return;
     }
-    
+
     LONG_PTR exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
     if ((exStyle & WS_EX_LAYERED) || (exStyle & WS_EX_TRANSPARENT)) {
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, exStyle & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT));
@@ -252,15 +256,23 @@ void UpdateBarOpacity(TaskbarState& bar, int alpha) {
         bar.lastAlpha = -1;
     }
 
-    // 3. APPLY: Set Alpha
+    // 3. APPLY: Set Alpha (with self-healing if WS_EX_LAYERED was stripped externally)
     if (needLayered) {
         if (SetLayeredWindowAttributes(bar.hwnd, 0, (BYTE)alpha, LWA_ALPHA)) {
             bar.lastAlpha = alpha;
+        } else {
+            LONG_PTR exStyle = GetWindowLongPtr(bar.hwnd, GWL_EXSTYLE);
+            if (!(exStyle & WS_EX_LAYERED)) {
+                SetWindowLongPtr(bar.hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+                if (SetLayeredWindowAttributes(bar.hwnd, 0, (BYTE)alpha, LWA_ALPHA)) {
+                    bar.lastAlpha = alpha;
+                }
+            }
         }
     }
 
-    // 4. POST-POLISH: Enable Transparent
-    if (!bar.isTransparent && needTransparent) {
+    // 4. POST-POLISH: Enable Transparent (only if alpha 0 actually succeeded)
+    if (!bar.isTransparent && needTransparent && bar.lastAlpha == 0) {
         LONG_PTR exStyle = GetWindowLongPtr(bar.hwnd, GWL_EXSTYLE);
         SetWindowLongPtr(bar.hwnd, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT);
         bar.isTransparent = true;
@@ -273,6 +285,67 @@ void UpdateBarOpacity(TaskbarState& bar, int alpha) {
         bar.isLayered = false;
         SetWindowPos(bar.hwnd, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
+
+    if (!needLayered) {
+        bar.lastAlpha = 255;
+    }
+}
+
+void PruneInvalidTaskbars(std::vector<TaskbarState>& taskbars) {
+    for (auto it = taskbars.begin(); it != taskbars.end(); ) {
+        if (!IsWindow(it->hwnd)) {
+            it = taskbars.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// Incrementally syncs tracked taskbars to handle monitor hot-plugging and delayed creation
+void SyncTaskbars(std::vector<TaskbarState>& taskbars, ULONGLONG now) {
+    PruneInvalidTaskbars(taskbars);
+
+    auto TryAddTaskbar = [&](HWND h) {
+        if (!h || !IsWindow(h)) {
+            return;
+        }
+
+        for (const auto& bar : taskbars) {
+            if (bar.hwnd == h) {
+                return; // Already tracked
+            }
+        }
+
+        RECT r = {0};
+        // Ignore empty rectangles (e.g. native auto-hide active or mid-layout transition)
+        if (GetWindowRect(h, &r) && !IsRectEmpty(&r)) {
+            LONG_PTR style = GetWindowLongPtr(h, GWL_EXSTYLE);
+            bool isLayered = (style & WS_EX_LAYERED) != 0;
+            bool isTrans = (style & WS_EX_TRANSPARENT) != 0;
+
+            TaskbarState newBar = {};
+            newBar.hwnd = h;
+            newBar.isLayered = isLayered;
+            newBar.isTransparent = isTrans;
+            newBar.lastAlpha = -1;
+            newBar.rect = r;
+            newBar.currentAlpha = 255.0;
+            newBar.lastTarget = -1.0;
+            newBar.animStartAlpha = 255.0;
+            newBar.animStartTime = now;
+            newBar.lastState = FadeState::Active;
+            newBar.lastHoverTime = 0;
+            newBar.hasHovered = false;
+
+            taskbars.push_back(newBar);
+        }
+    };
+
+    TryAddTaskbar(FindWindowW(L"Shell_TrayWnd", NULL));
+    HWND hSec = NULL;
+    while ((hSec = FindWindowExW(NULL, hSec, L"Shell_SecondaryTrayWnd", NULL)) != NULL) {
+        TryAddTaskbar(hSec);
+    }
 }
 
 // --- WORKER LOOP ---
@@ -280,30 +353,22 @@ void WorkerLoop() {
     std::vector<TaskbarState> taskbars;
     LASTINPUTINFO lii = { sizeof(LASTINPUTINFO) };
 
-    // Animation State
-    double currentAlpha = 255.0;
-    double lastTarget = -1.0;
-    double animStartAlpha = 255.0;
-    FadeState lastState = FadeState::Dimmed;
-
-    // Timing State
-    ULONGLONG animStartTime = 0;
-    ULONGLONG lastGeometryUpdate = 0;
+    // Global State
+    bool isDesktopFocused = true; // Assumed true if smart idle is off
+    bool wasGloballyIdle = false;
+    ULONGLONG lastMaintenanceUpdate = 0;
 
     // Local snapshot variables
     bool enableIdleFade;
     bool smartIdle;
     bool hideDesktopIcons;
-    bool isDesktopFocused = true; // Assumed true if smart idle is off
+    bool perMonitorHover;
     DWORD idleTimeoutMs;
     int fadeDuration;
     int idleFadeDuration;
     int frameTimeMs;
     double targetDimAlpha;
     int hoverFadeDelayMs;
-
-    // Hover delay tracking (persists across iterations)
-    ULONGLONG lastHoverTime = 0;
 
     while (!g_stopThread) {
         // 0. Settings Snapshot
@@ -312,6 +377,7 @@ void WorkerLoop() {
             enableIdleFade = g_cache.enableIdleFade;
             smartIdle = g_cache.smartIdle;
             hideDesktopIcons = g_cache.hideDesktopIcons;
+            perMonitorHover = g_cache.perMonitorHover;
             idleTimeoutMs = g_cache.idleTimeoutMs;
             fadeDuration = g_cache.fadeDuration;
             idleFadeDuration = g_cache.idleFadeDuration;
@@ -320,67 +386,54 @@ void WorkerLoop() {
             hoverFadeDelayMs = g_cache.hoverFadeDelayMs;
         }
 
+        // If user turned off HideDesktopIcons while icons were hidden by us, restore immediately
+        if (!hideDesktopIcons && g_weHidIcons) {
+            HWND hIcons = GetDesktopListView();
+            if (hIcons) {
+                ShowWindow(hIcons, SW_SHOW);
+            }
+            g_weHidIcons = false;
+        }
+
         ULONGLONG now = GetTickCount64();
 
         // 1. Discovery & Recovery
-        bool needsRefresh = taskbars.empty();
-        if (!needsRefresh) {
-            for (const auto& bar : taskbars) {
-                if (!IsWindow(bar.hwnd)) {
-                    needsRefresh = true;
-                    break;
-                }
-            }
-        }
+        // Prune disconnected/destroyed taskbars without disrupting remaining monitors
+        PruneInvalidTaskbars(taskbars);
 
-        if (needsRefresh) {
-            taskbars.clear();
-
-            auto AddTaskbar = [&](HWND h) {
-                if (h) {
-                    RECT r = {0}; 
-                    GetWindowRect(h, &r);
-
-                    // Ignore empty rectangles (e.g. native auto-hide active)
-                    if (!IsRectEmpty(&r)) {
-                        LONG_PTR style = GetWindowLongPtr(h, GWL_EXSTYLE);
-                        bool isLayered = (style & WS_EX_LAYERED) != 0;
-                        bool isTrans = (style & WS_EX_TRANSPARENT) != 0;
-                        taskbars.push_back({ h, isLayered, isTrans, -1, r });
-                    }
-                }
-            };
-
-            AddTaskbar(FindWindow(L"Shell_TrayWnd", NULL));
-            HWND hSec = NULL;
-            while ((hSec = FindWindowEx(NULL, hSec, L"Shell_SecondaryTrayWnd", NULL)) != NULL) {
-                AddTaskbar(hSec);
-            }
+        if (taskbars.empty()) {
+            SyncTaskbars(taskbars, now);
 
             if (taskbars.empty()) {
                 // Prevent CPU spin if no taskbars found (e.g. Explorer restarting)
-                Sleep(250);
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
                 continue;
             }
 
-            // Reset Animation State
-            currentAlpha = 255.0;
-            lastTarget = 255.0;
-            animStartAlpha = 255.0;
-            animStartTime = now;
-            lastGeometryUpdate = now;
-            lastState = FadeState::Dimmed;
+            lastMaintenanceUpdate = now;
         }
 
-        // 2. Geometry & Smart Idle Refresh (1Hz Timer)
-        if (now - lastGeometryUpdate > 1000) {
+        // 2. Maintenance: Hot-Plug Discovery, Geometry, Style Self-Healing & Smart Idle (1Hz Timer)
+        if (now - lastMaintenanceUpdate >= 1000) {
+            // Detect hot-plugged monitors or delayed secondary taskbars
+            SyncTaskbars(taskbars, now);
+
             for (auto& bar : taskbars) {
                 if (IsWindow(bar.hwnd)) {
                     RECT r = {0};
-                    GetWindowRect(bar.hwnd, &r);
-                    // Only update if geometry is valid
-                    if (!IsRectEmpty(&r)) {
+                    if (GetWindowRect(bar.hwnd, &r) && !IsRectEmpty(&r)) {
                         bar.rect = r;
+                    }
+
+                    // Self-heal if Explorer or another mod stripped WS_EX_LAYERED while resting
+                    if (bar.isLayered) {
+                        LONG_PTR exStyle = GetWindowLongPtr(bar.hwnd, GWL_EXSTYLE);
+                        if (!(exStyle & WS_EX_LAYERED)) {
+                            bar.isLayered = false;
+                            bar.isTransparent = (exStyle & WS_EX_TRANSPARENT) != 0;
+                            bar.lastAlpha = -1;
+                            UpdateBarOpacity(bar, RoundAlpha(bar.currentAlpha));
+                        }
                     }
                 }
             }
@@ -391,10 +444,11 @@ void WorkerLoop() {
                 if (hForeground) {
                     WCHAR szClass[64];
                     if (GetClassNameW(hForeground, szClass, 64)) {
-                        // Check if focused window is the Desktop or Taskbar itself
-                        isDesktopFocused = (wcscmp(szClass, L"Progman") == 0 || 
-                                            wcscmp(szClass, L"WorkerW") == 0 || 
-                                            wcscmp(szClass, L"Shell_TrayWnd") == 0);
+                        // Check if focused window is the Desktop or any Taskbar
+                        isDesktopFocused = (wcscmp(szClass, L"Progman") == 0 ||
+                                            wcscmp(szClass, L"WorkerW") == 0 ||
+                                            wcscmp(szClass, L"Shell_TrayWnd") == 0 ||
+                                            wcscmp(szClass, L"Shell_SecondaryTrayWnd") == 0);
                     } else {
                         isDesktopFocused = true;
                     }
@@ -405,51 +459,28 @@ void WorkerLoop() {
                 isDesktopFocused = true; // Always allow idle if smart check disabled
             }
 
-            lastGeometryUpdate = now;
+            lastMaintenanceUpdate = now;
         }
 
-        // 3. Logic: Determine State
-        GetLastInputInfo(&lii);
-        // 32-bit subtraction to handle rollover
-        DWORD idleTime = (DWORD)now - lii.dwTime;
-
-        POINT pt = {0};
-        GetCursorPos(&pt);
-
-        bool isHovering = false;
-        for (const auto& bar : taskbars) {
-            if (PtInRect(&bar.rect, pt)) { 
-                isHovering = true; 
-                break; 
+        // 3. Global Input, Idle State & Desktop Icons
+        DWORD idleTime = 0;
+        if (GetLastInputInfo(&lii)) {
+            // Read tick count after GetLastInputInfo and use signed 32-bit math
+            // to safely handle both 49.7-day rollover and concurrent input races
+            LONG elapsedInput = (LONG)(GetTickCount() - lii.dwTime);
+            if (elapsedInput > 0) {
+                idleTime = (DWORD)elapsedInput;
             }
         }
-        
-        // Track the most recent time the cursor was over any taskbar
-        if (isHovering) {
-            lastHoverTime = now;
-        }
 
-        FadeState targetState = FadeState::Dimmed;
+        bool isGloballyIdle = (enableIdleFade && idleTime > idleTimeoutMs && isDesktopFocused);
 
-        // Condition: Enabled AND Timeout reached AND (Smart Idle check passed)
-        // Idle ALWAYS takes priority and is never delayed
-        if (enableIdleFade && idleTime > idleTimeoutMs && isDesktopFocused) {
-            targetState = FadeState::Idle;
-        } else if (isHovering) {
-            targetState = FadeState::Active;
-        } else if ((now - lastHoverTime) < (ULONGLONG)hoverFadeDelayMs) {
-            // cursor recently left the taskbar - hold at active until the 
-            // hover-fade state delay elapses, then fall through to Dimmed below.
-            targetState = FadeState::Active;
-        }
-
-        // 4. Reactive Geometry & State Updates
-        if (targetState != lastState) {
-            // Hide Desktop Icons
-            if (hideDesktopIcons) {
-                HWND hIcons = GetDesktopListView();
-                if (hIcons) {
-                    if (targetState == FadeState::Idle) {
+        // Hide / Restore Desktop Icons on global idle transitions
+        if (isGloballyIdle != wasGloballyIdle) {
+            if (isGloballyIdle) {
+                if (hideDesktopIcons) {
+                    HWND hIcons = GetDesktopListView();
+                    if (hIcons) {
                         // Only hide them (and set the flag) if they are currently visible natively
                         if (IsWindowVisible(hIcons)) {
                             ShowWindow(hIcons, SW_HIDE);
@@ -457,107 +488,124 @@ void WorkerLoop() {
                         } else {
                             g_weHidIcons = false;
                         }
-                    } else if (lastState == FadeState::Idle) {
-                        // Waking up: Only show them if we were the ones who hid them
-                        if (g_weHidIcons) {
-                            ShowWindow(hIcons, SW_SHOW);
-                            g_weHidIcons = false;
-                        }
                     }
                 }
+            } else if (g_weHidIcons) {
+                // Waking up: Only show them if we were the ones who hid them
+                HWND hIcons = GetDesktopListView();
+                if (hIcons) {
+                    ShowWindow(hIcons, SW_SHOW);
+                }
+                g_weHidIcons = false;
+            }
+            wasGloballyIdle = isGloballyIdle;
+        }
+
+        POINT pt = {0};
+        GetCursorPos(&pt);
+
+        bool anyHovering = false;
+        if (!perMonitorHover) {
+            for (const auto& bar : taskbars) {
+                if (PtInRect(&bar.rect, pt)) {
+                    anyHovering = true;
+                    break;
+                }
+            }
+        }
+
+        // 4. Per-Taskbar State Machine & Animation (Stateful Cubic Ease-Out)
+        bool anyAnimating = false;
+
+        for (auto& bar : taskbars) {
+            bool isBarHovering = perMonitorHover ? (PtInRect(&bar.rect, pt) != 0) : anyHovering;
+
+            if (isBarHovering) {
+                bar.lastHoverTime = now;
+                bar.hasHovered = true;
             }
 
-            // Force geometry refresh on state change to ensure hover rects are accurate
-            for (auto& bar : taskbars) {
+            FadeState targetState = FadeState::Dimmed;
+
+            // Idle ALWAYS takes priority and is never delayed
+            if (isGloballyIdle) {
+                targetState = FadeState::Idle;
+            } else if (isBarHovering) {
+                targetState = FadeState::Active;
+            } else if (bar.hasHovered && (now - bar.lastHoverTime) < (ULONGLONG)hoverFadeDelayMs) {
+                // Cursor recently left this taskbar - hold at active until the
+                // hover-fade delay elapses, then fall through to Dimmed
+                targetState = FadeState::Active;
+            }
+
+            // Force geometry refresh on state change to ensure hover rect is accurate
+            // (Does not reset lastMaintenanceUpdate so 1Hz discovery/SmartIdle cannot be starved)
+            if (targetState != bar.lastState) {
                 if (IsWindow(bar.hwnd)) {
                     RECT r = {0};
-                    GetWindowRect(bar.hwnd, &r);
-                    if (!IsRectEmpty(&r)) {
+                    if (GetWindowRect(bar.hwnd, &r) && !IsRectEmpty(&r)) {
                         bar.rect = r;
                     }
                 }
+                bar.lastState = targetState;
             }
-            lastGeometryUpdate = now;
-            lastState = targetState;
-        }
 
-        // 5. Target Alpha Calculation
-        double target = 255.0;
-        int duration = fadeDuration;
+            // Target Alpha Calculation
+            double target = 255.0;
+            int duration = fadeDuration;
 
-        switch (targetState) {
-            case FadeState::Active: 
-                target = 255.0; 
-                duration = fadeDuration; 
-                break;
-            case FadeState::Idle:   
-                target = 0.0;   
-                duration = idleFadeDuration; 
-                break;
-            case FadeState::Dimmed: 
-                target = targetDimAlpha; 
-                duration = fadeDuration; 
-                break;
-        }
+            switch (targetState) {
+                case FadeState::Active:
+                    target = 255.0;
+                    duration = fadeDuration;
+                    break;
+                case FadeState::Idle:
+                    target = 0.0;
+                    duration = idleFadeDuration;
+                    break;
+                case FadeState::Dimmed:
+                    target = targetDimAlpha;
+                    duration = fadeDuration;
+                    break;
+            }
 
-        // 6. Animation (Stateful Cubic Ease-Out)
-        bool isAnimating = false;
+            // Exact float comparison (target only takes predefined values)
+            if (target != bar.lastTarget) {
+                bar.lastTarget = target;
+                bar.animStartAlpha = bar.currentAlpha;
+                bar.animStartTime = now;
+            }
 
-        // Exact float comparison (target only takes predefined values)
-        if (target != lastTarget) {
-            lastTarget = target;
-            animStartAlpha = currentAlpha;
-            animStartTime = now;
-        }
+            double dist = std::abs(bar.currentAlpha - target);
 
-        double dist = std::abs(currentAlpha - target);
+            // SNAP THRESHOLD: 1.0 (Prevents sub-pixel CPU churn)
+            if (dist >= 1.0) {
+                anyAnimating = true;
 
-        // SNAP THRESHOLD: 1.0 (Prevents sub-pixel CPU churn)
-        if (dist >= 1.0) {
-            isAnimating = true;
+                ULONGLONG elapsed = now - bar.animStartTime;
 
-            ULONGLONG elapsed = now - animStartTime;
+                if (elapsed >= (ULONGLONG)duration) {
+                    bar.currentAlpha = target;
+                } else {
+                    double t = ClampVal((double)elapsed / (double)duration, 0.0, 1.0);
+                    double invT = 1.0 - t;
+                    double ease = 1.0 - (invT * invT * invT);
 
-            if (elapsed >= (ULONGLONG)duration) {
-                currentAlpha = target;
+                    bar.currentAlpha = bar.animStartAlpha + ((target - bar.animStartAlpha) * ease);
+                }
+
+                UpdateBarOpacity(bar, RoundAlpha(bar.currentAlpha));
             } else {
-                double t = (double)elapsed / (double)duration;
-                if (t < 0.0) {
-                    t = 0.0;
-                }
-                if (t > 1.0) {
-                    t = 1.0;
-                }
-
-                double invT = 1.0 - t;
-                double ease = 1.0 - (invT * invT * invT);
-
-                currentAlpha = animStartAlpha + ((target - animStartAlpha) * ease);
-            }
-
-            int applyAlpha = (int)currentAlpha;
-            if (applyAlpha < 0) {
-                applyAlpha = 0;
-            }
-            if (applyAlpha > 255) {
-                applyAlpha = 255;
-            }
-
-            for (auto& bar : taskbars) {
-                UpdateBarOpacity(bar, applyAlpha);
-            }
-        } else {
-            // Snap to exact target
-            if (currentAlpha != target) {
-                currentAlpha = target;
-                for (auto& bar : taskbars) {
-                    UpdateBarOpacity(bar, (int)currentAlpha);
+                // Snap to exact target (also initializes opacity on newly discovered bars)
+                if (bar.currentAlpha != target || bar.lastAlpha == -1) {
+                    bar.currentAlpha = target;
+                    UpdateBarOpacity(bar, RoundAlpha(bar.currentAlpha));
                 }
             }
         }
 
-        // 7. Dynamic Sleep
-        if (isAnimating) {
+        // 5. Dynamic Sleep
+        if (anyAnimating) {
             std::this_thread::sleep_for(std::chrono::milliseconds(frameTimeMs));
         } else {
             std::this_thread::sleep_for(std::chrono::milliseconds(66));
@@ -570,19 +618,20 @@ void WorkerLoop() {
 BOOL WhTool_ModInit() {
     LoadSettings();
     g_stopThread = false;
-    g_workerThread = std::thread(WorkerLoop);
+    g_workerThread.emplace(WorkerLoop);
     return TRUE;
 }
 
 void WhTool_ModUninit() {
     g_stopThread = true;
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+    if (g_workerThread && g_workerThread->joinable()) {
+        g_workerThread->join();
     }
+    g_workerThread.reset();
 
-    RestoreTaskbarStyle(FindWindow(L"Shell_TrayWnd", NULL));
+    RestoreTaskbarStyle(FindWindowW(L"Shell_TrayWnd", NULL));
     HWND hSec = NULL;
-    while ((hSec = FindWindowEx(NULL, hSec, L"Shell_SecondaryTrayWnd", NULL)) != NULL) {
+    while ((hSec = FindWindowExW(NULL, hSec, L"Shell_SecondaryTrayWnd", NULL)) != NULL) {
         RestoreTaskbarStyle(hSec);
     }
 
@@ -593,6 +642,7 @@ void WhTool_ModUninit() {
         if (hIcons && !IsWindowVisible(hIcons)) {
             ShowWindow(hIcons, SW_SHOW);
         }
+        g_weHidIcons = false;
     }
 }
 

@@ -1,13 +1,13 @@
 // ==WindhawkMod==
 // @id              cursor-scheme-extension
 // @name            Cursor Scheme Extension
-// @description     Replaces built-in application pointers with pointers from the selected Windows scheme
-// @description:ru-RU Заменяет встроенные курсоры приложений курсорами из выбранной схемы Windows
-// @description:es-ES Sustituye los punteros propios de las aplicaciones por los del esquema seleccionado en Windows
-// @description:de-DE Ersetzt anwendungseigene Mauszeiger durch die Zeiger des ausgewählten Windows-Schemas
-// @description:pt-BR Substitui os ponteiros dos aplicativos pelos do esquema selecionado no Windows
-// @description:zh-CN 将应用内置的鼠标指针替换为所选 Windows 方案中的指针
-// @version         1.0.3
+// @description     Extends the Windows cursor scheme with missing pointers, action indicators and transparency settings
+// @description:ru-RU Расширяет схему курсоров Windows, добавляя недостающие указатели, индикаторы действий и настройки прозрачности
+// @description:es-ES Amplía el esquema de punteros de Windows con los punteros que faltan, indicadores de acción y ajustes de transparencia
+// @description:de-DE Ergänzt das Windows-Mauszeigerschema um fehlende Zeiger, Aktionsanzeigen und Transparenzeinstellungen
+// @description:pt-BR Amplia o esquema de ponteiros do Windows com os ponteiros que faltam, indicadores de ação e configurações de transparência
+// @description:zh-CN 为 Windows 鼠标指针方案补充缺失的指针，并添加操作指示器和透明度设置
+// @version         1.6.6
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -17,7 +17,7 @@
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 26
+// Build: 62
 
 // ==WindhawkModReadme==
 /*
@@ -31,7 +31,7 @@ The mod uses the scheme already selected in Windows and picks up changes to it a
 
 ## Features
 
-![Three pairs of application pointers without and with Cursor Scheme Extension: Windows Aero, W11 Concept, and Vision](https://raw.githubusercontent.com/CTravkin/DSN_Windhawk_Mods/main/Cursor_Scheme_Extension/Assets/Previews/Comparison.png)
+![Nine pointers before and after applying Windows Aero, W11 Concept and Vision, including Unavailable, Copy and Link](https://raw.githubusercontent.com/CTravkin/DSN_Windhawk_Mods/933aca6353ba7f6b55752a0a5b2551fcec910326/Cursor_Scheme_Extension/Assets/Previews/Comparison.png)
 
 Cursor artwork: Windows and Office by Microsoft, [W11 Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Cursors-Concept-HD-v2-890672103) by jepriCreations, [Vision](https://www.deviantart.com/idarques/art/Vision-Cursor-911891424) by IDarques.
 
@@ -46,17 +46,29 @@ Cursor artwork: Windows and Office by Microsoft, [W11 Concept](https://www.devia
 | Cell selection | The cross over cells and when selecting ranges |
 | Margin selection | Selecting text from the left page margin |
 | Vertical text input | The horizontal mouse pointer in areas with vertical text |
+| Unavailable | The scheme’s Unavailable pointer over a location that rejects a drop |
 
 At the start of autoscroll, the pointer indicates vertical, horizontal, or both axes. Direction arrows use **Alternate select** (`Up`) from the Windows scheme, rotated to match the scrolling direction. Selection arrows use the same role. Transforms account for the pointer hotspot, and animated pointers retain their frame order and timing.
+
+### Additional features
+
+- **Action indicators** add a right arrow for moving, a plus for copying, or a diagonal arrow for linking to the scheme’s normal pointer during standard OLE drag and drop. Each action can be disabled separately. Thanks to [alkali210](https://github.com/alkali210) for the idea of replacing legacy OLE pointers!
+- **Indicator colors** follow the pointer’s accent, main color and outline by default. Each color field accepts `auto`, `cursor` (main color), `cursorAccent` (pointer accent), `outline` (pointer outline), `accent` (Windows accent), `highlight` (Windows selection color) or `#RRGGBB`. A low-contrast standalone outline is adjusted even for custom colors. An explicit frame color on a square or circle is preserved.
+- **Smoothing** softens the edges of autoscroll and selection pointers.
+- **Transparency** adjusts the visibility of recognized pointers, including the mod’s replacements, during active use and while idle.
+- **System cursor repair** restores the active scheme’s Location Select and Person Select pointers throughout the session when Windows falls back to Aero.
 
 The interface is available in English, Russian, Spanish, German, Brazilian Portuguese, and Simplified Chinese.
 
 ### Limitations
 
+- Action indicators use a static frame of the normal pointer. Applications that draw their own drag feedback keep it. Inverted pointers keep their XOR behavior with hard edges on the indicator.
+- System cursor repair uses files on local fixed drives. If Explorer exits before it can restore a repaired pointer, the pointer can stay in place until Windows reloads the scheme.
 - Replacement applies to recognized pointers displayed through Windows cursor APIs. The application controls whether autoscroll is available, its speed, and its direction.
 - Excel and Firefox draw their stationary autoscroll markers separately. These markers keep their original appearance.
-- Monochrome pointers that invert the background retain their original pixel rendering without smoothing.
-- Each mod load creates at most 128 replacement instances per process. Returning to a previously used scheme or smoothing setting reuses matching instances. When full, requests that need a new instance use the application's original pointer.
+- Monochrome cursors that invert the background are drawn without smoothing. They keep their original appearance below 50% transparency and are hidden at 50% or above.
+- Each mod load creates at most 128 replacement instances per process. Returning to a previously used scheme or smoothing setting reuses matching instances. When the limit is reached, cursors that need a new replacement are shown in their original form.
+- Each mod load can create up to 256 transparency variants per process, with a total budget of 4.2 million pixels. Existing variants remain usable. If a needed variant cannot be created, the cursor is shown without added transparency.
 - After disabling, the application restores its pointer at its next cursor update, usually the next mouse move. Replacement cursor handles remain allocated until the process exits so that pointers still used by Windows stay valid.
 
 ## Platforms
@@ -69,8 +81,10 @@ Some of this mod's features may overlap with the following mods:
 
 - [Chromium Cursor Remap](https://windhawk.net/mods/chromium-cursor-remap) — additional cursor replacement in Chromium and Electron.
 - [Cursor Override](https://windhawk.net/mods/cursor-override) — additional cursor replacement using `.cur` and `.ani` files.
+- [Cursor Idle Fade](https://windhawk.net/mods/cursor-idle-fade) — fades standard Windows cursors after a pause by updating them system-wide.
+- [Cursor auto-hide on idle](https://windhawk.net/mods/cursor-auto-hide) — hides standard Windows cursors after a pause and restores them on movement or click.
 
-Do not use multiple mods to replace the same cursors in the same application: the final cursor appearance may depend on the order in which replacements are applied.
+When multiple mods replace the same cursors in one application, the final appearance can depend on the order of the replacements. When using a mod that also changes cursor visibility, turn off **Transparency** in Cursor Scheme Extension.
 
 ## Usage
 
@@ -87,6 +101,8 @@ Select a pointer scheme in Windows, then open the mod's **Settings**. **Applicat
 Under **Application exclusions**, below the family switches, add one executable name or full path per row. A name matches any installation of that executable; a full path matches one location.
 
 **Smoothing** has separate switches for **Autoscroll activation**, **Autoscroll arrows**, and **Selection arrows**. Autoscroll smoothing covers all eight directions.
+
+**Transparency** sets how visible recognized system and application pointers are during mouse activity and after a pause. Use the same value for constant transparency. Mouse movement, clicks, and scrolling return the pointer to the active level. **Pointer categories** and **Application exclusions** apply to both levels. The feature is off by default. It requires the mod in the pointer's owning process and access to its window message queue.
 
 ## Links
 
@@ -300,6 +316,19 @@ Under **Application exclusions**, below the family switches, add one executable 
       $description:de-DE: "Waagerechter Mauszeiger in Bereichen mit vertikalem Text"
       $description:pt-BR: "Ponteiro horizontal do mouse em áreas com texto vertical"
       $description:zh-CN: "竖排文本区域中的水平鼠标指针"
+    - unavailable: true
+      $name: "Unavailable"
+      $name:ru-RU: "Недоступно"
+      $name:es-ES: "No disponible"
+      $name:de-DE: "Nicht verfügbar"
+      $name:pt-BR: "Indisponível"
+      $name:zh-CN: "不可用"
+      $description: "Pointer when dragging an object to a location where it cannot be dropped"
+      $description:ru-RU: "Указатель при перетаскивании объекта в место, недоступное для размещения"
+      $description:es-ES: "Puntero al arrastrar un objeto a un lugar donde no se puede soltar"
+      $description:de-DE: "Zeiger beim Ziehen eines Objekts an eine Stelle, an der es nicht abgelegt werden kann"
+      $description:pt-BR: "Ponteiro ao arrastar um objeto para um local onde não é possível soltá-lo"
+      $description:zh-CN: "将对象拖到无法放置的位置时显示的指针"
   $name: "Pointer types"
   $name:ru-RU: "Виды курсоров"
   $name:es-ES: "Tipos de puntero"
@@ -312,6 +341,232 @@ Under **Application exclusions**, below the family switches, add one executable 
   $description:de-DE: "Ausgewählte Zeigertypen durch Zeiger des aktuellen Windows-Schemas ersetzen"
   $description:pt-BR: "Substituição dos tipos de ponteiro selecionados pelos do esquema atual do Windows"
   $description:zh-CN: "将选定类型的指针替换为当前 Windows 方案中的指针"
+- indicators:
+    - move: true
+      $name: "Move"
+      $name:ru-RU: "Перемещение"
+      $name:es-ES: "Mover"
+      $name:de-DE: "Verschieben"
+      $name:pt-BR: "Mover"
+      $name:zh-CN: "移动"
+      $description: "Arrow when changing the position of an object"
+      $description:ru-RU: "Стрелка при изменении положения объекта"
+      $description:es-ES: "Flecha al cambiar la posición de un objeto"
+      $description:de-DE: "Pfeil beim Verschieben eines Objekts"
+      $description:pt-BR: "Seta ao mudar a posição de um objeto"
+      $description:zh-CN: "移动对象时显示的箭头"
+    - copy: true
+      $name: "Copy"
+      $name:ru-RU: "Копирование"
+      $name:es-ES: "Copiar"
+      $name:de-DE: "Kopieren"
+      $name:pt-BR: "Copiar"
+      $name:zh-CN: "复制"
+      $description: "Plus sign when dragging creates a copy of an object"
+      $description:ru-RU: "Плюс, если при перетаскивании создается копия объекта"
+      $description:es-ES: "Signo más cuando se crea una copia al arrastrar un objeto"
+      $description:de-DE: "Pluszeichen, wenn beim Ziehen eine Kopie des Objekts erstellt wird"
+      $description:pt-BR: "Sinal de mais quando o objeto é copiado ao arrastá-lo"
+      $description:zh-CN: "拖动对象以创建副本时显示的加号"
+    - link: true
+      $name: "Create link"
+      $name:ru-RU: "Создание ссылки"
+      $name:es-ES: "Crear vínculo"
+      $name:de-DE: "Verknüpfung erstellen"
+      $name:pt-BR: "Criar vínculo"
+      $name:zh-CN: "创建链接"
+      $description: "Diagonal arrow when dragging creates a link to an object"
+      $description:ru-RU: "Диагональная стрелка, если при перетаскивании создается ссылка на объект"
+      $description:es-ES: "Flecha diagonal cuando se crea un vínculo al arrastrar un objeto"
+      $description:de-DE: "Diagonaler Pfeil, wenn beim Ziehen eine Verknüpfung zum Objekt erstellt wird"
+      $description:pt-BR: "Seta diagonal quando um vínculo para o objeto é criado ao arrastá-lo"
+      $description:zh-CN: "拖动对象以创建链接时显示的斜箭头"
+    - parameters:
+        - shape: none
+          $name: "Background shape"
+          $name:ru-RU: "Форма подложки"
+          $name:es-ES: "Forma del fondo"
+          $name:de-DE: "Hintergrundform"
+          $name:pt-BR: "Forma do fundo"
+          $name:zh-CN: "底板形状"
+          $description: "Shape of the background behind the icon"
+          $description:ru-RU: "Форма подложки, на которой отображается иконка"
+          $description:es-ES: "Forma del fondo sobre el que se muestra el icono"
+          $description:de-DE: "Form des Hintergrunds, auf dem das Symbol erscheint"
+          $description:pt-BR: "Forma do fundo em que o ícone aparece"
+          $description:zh-CN: "图标所在底板的形状"
+          $options:
+          - none: "No background"
+          - square: "Square"
+          - circle: "Circle"
+          $options:ru-RU:
+          - none: "Без подложки"
+          - square: "Квадрат"
+          - circle: "Круг"
+          $options:es-ES:
+          - none: "Sin fondo"
+          - square: "Cuadrado"
+          - circle: "Círculo"
+          $options:de-DE:
+          - none: "Ohne Hintergrund"
+          - square: "Quadrat"
+          - circle: "Kreis"
+          $options:pt-BR:
+          - none: "Sem fundo"
+          - square: "Quadrado"
+          - circle: "Círculo"
+          $options:zh-CN:
+          - none: "无底板"
+          - square: "方形"
+          - circle: "圆形"
+        - color:
+            - icon: auto
+              $name: "Icon"
+              $name:ru-RU: "Иконка"
+              $name:es-ES: "Icono"
+              $name:de-DE: "Symbol"
+              $name:pt-BR: "Ícone"
+              $name:zh-CN: "图标"
+              $description: |-
+                auto — Pointer accent color
+                Fallbacks are tried in order, from the Working in Background accent to the Windows accent and then the Windows selection color
+              $description:ru-RU: |-
+                auto — акцентный цвет курсора
+                Далее проверяются акцент указателя «Фоновый режим», акцент Windows и цвет выделения Windows
+              $description:es-ES: |-
+                auto — Color de énfasis del puntero
+                Después se prueban en orden el énfasis de «Trabajo en segundo plano», el énfasis de Windows y el color de selección de Windows
+              $description:de-DE: |-
+                auto — Akzentfarbe des Zeigers
+                Danach folgen die Akzentfarbe des Zeigers „Hintergrundaktivität“, die Windows-Akzentfarbe und die Windows-Auswahlfarbe
+              $description:pt-BR: |-
+                auto — Cor de destaque do ponteiro
+                Em seguida, são testadas as cores de destaque de “Trabalho em segundo plano” e do Windows e a cor de seleção do Windows
+              $description:zh-CN: |-
+                auto — 指针强调色
+                若无法识别，则依次尝试“后台运行”指针的强调色、Windows 主题色和 Windows 选中项颜色
+            - background: auto
+              $name: "Background"
+              $name:ru-RU: "Подложка"
+              $name:es-ES: "Fondo"
+              $name:de-DE: "Hintergrund"
+              $name:pt-BR: "Fundo"
+              $name:zh-CN: "底板"
+              $description: |-
+                auto — Pointer main color
+                White is the fallback, and any background color is adjusted if contrast with the icon is low
+              $description:ru-RU: |-
+                auto — основной цвет курсора
+                Если цвет не найден, используется белый, при низком контрасте с иконкой — белый или темный
+              $description:es-ES: |-
+                auto — Color principal del puntero
+                Si no se detecta, se usa el blanco y, si hay poco contraste con el icono, se ajusta el color de fondo
+              $description:de-DE: |-
+                auto — Hauptfarbe des Zeigers
+                Ersatzfarbe ist Weiß, bei geringem Kontrast zum Symbol wird die Hintergrundfarbe angepasst
+              $description:pt-BR: |-
+                auto — Cor principal do ponteiro
+                Se a cor não for detectada, usa-se o branco e, se houver pouco contraste com o ícone, a cor de fundo é ajustada
+              $description:zh-CN: |-
+                auto — 指针主色
+                无法识别时使用白色，底板与图标对比度不足时会自动调整底板颜色
+            - outline: auto
+              $name: "Outline"
+              $name:ru-RU: "Контур"
+              $name:es-ES: "Contorno"
+              $name:de-DE: "Kontur"
+              $name:pt-BR: "Contorno"
+              $name:zh-CN: "轮廓"
+              $description: |-
+                auto — Pointer outline color
+                Low contrast is corrected only in auto mode with a background and in all modes without one
+              $description:ru-RU: |-
+                auto — цвет контура курсора
+                С подложкой контраст корректируется только в режиме auto, без нее — всегда
+              $description:es-ES: |-
+                auto — Color del contorno del puntero
+                Con fondo, el contraste bajo solo se corrige en modo auto y, sin fondo, en todos los modos
+              $description:de-DE: |-
+                auto — Konturfarbe des Zeigers
+                Bei geringem Kontrast wird die Farbe mit Hintergrund nur im Modus auto angepasst, ohne Hintergrund in allen Modi
+              $description:pt-BR: |-
+                auto — Cor do contorno do ponteiro
+                Com fundo, o baixo contraste só é corrigido no modo auto e, sem fundo, em todos os modos
+              $description:zh-CN: |-
+                auto — 指针轮廓色
+                对比度不足时，有底板仅调整 auto 模式的轮廓色，无底板则调整所有模式的轮廓色
+          $name: "Color"
+          $name:ru-RU: "Цвет"
+          $name:es-ES: "Color"
+          $name:de-DE: "Farbe"
+          $name:pt-BR: "Cor"
+          $name:zh-CN: "颜色"
+          $description: |-
+            cursor — Pointer main color
+            cursorAccent — Pointer accent color
+            outline — Pointer outline color
+            accent — Windows accent color
+            highlight — Windows selection color
+            #RRGGBB — Custom color
+          $description:ru-RU: |-
+            cursor — основной цвет курсора
+            cursorAccent — акцентный цвет курсора
+            outline — цвет контура курсора
+            accent — акцентный цвет Windows
+            highlight — цвет выделения Windows
+            #RRGGBB — собственный цвет
+          $description:es-ES: |-
+            cursor — Color principal del puntero
+            cursorAccent — Color de énfasis del puntero
+            outline — Color del contorno del puntero
+            accent — Color de énfasis de Windows
+            highlight — Color de selección de Windows
+            #RRGGBB — Color personalizado
+          $description:de-DE: |-
+            cursor — Hauptfarbe des Zeigers
+            cursorAccent — Akzentfarbe des Zeigers
+            outline — Konturfarbe des Zeigers
+            accent — Windows-Akzentfarbe
+            highlight — Windows-Auswahlfarbe
+            #RRGGBB — Eigene Farbe
+          $description:pt-BR: |-
+            cursor — Cor principal do ponteiro
+            cursorAccent — Cor de destaque do ponteiro
+            outline — Cor do contorno do ponteiro
+            accent — Cor de destaque do Windows
+            highlight — Cor de seleção do Windows
+            #RRGGBB — Cor personalizada
+          $description:zh-CN: |-
+            cursor — 指针主色
+            cursorAccent — 指针强调色
+            outline — 指针轮廓色
+            accent — Windows 主题色
+            highlight — Windows 选中项颜色
+            #RRGGBB — 自定义颜色
+      $name: "Parameters"
+      $name:ru-RU: "Параметры"
+      $name:es-ES: "Parámetros"
+      $name:de-DE: "Parameter"
+      $name:pt-BR: "Parâmetros"
+      $name:zh-CN: "参数"
+      $description: "Appearance settings shared by all indicators"
+      $description:ru-RU: "Общие настройки внешнего вида индикаторов"
+      $description:es-ES: "Ajustes de apariencia comunes a todos los indicadores"
+      $description:de-DE: "Gemeinsame Darstellung aller Anzeigen"
+      $description:pt-BR: "Ajustes de aparência comuns a todos os indicadores"
+      $description:zh-CN: "所有指示器共用的外观设置"
+  $name: "Action indicators"
+  $name:ru-RU: "Индикаторы действий"
+  $name:es-ES: "Indicadores de acción"
+  $name:de-DE: "Aktionsanzeigen"
+  $name:pt-BR: "Indicadores de ação"
+  $name:zh-CN: "操作指示器"
+  $description: "Icons next to the current scheme’s normal pointer that show the action being performed"
+  $description:ru-RU: "Значки рядом со стандартным указателем текущей схемы, показывающие выполняемое действие"
+  $description:es-ES: "Iconos junto al puntero normal del esquema actual que indican la acción en curso"
+  $description:de-DE: "Symbole neben dem Standardzeiger des aktuellen Schemas, die die ausgeführte Aktion anzeigen"
+  $description:pt-BR: "Ícones ao lado do ponteiro padrão do esquema atual que indicam a ação em andamento"
+  $description:zh-CN: "在当前方案的常规指针旁显示表示当前操作的图标"
 - smoothing:
     - autoscrollOrigin: true
       $name: "Autoscroll activation"
@@ -346,6 +601,197 @@ Under **Application exclusions**, below the family switches, add one executable 
   $description:de-DE: "Glättet die Ränder der ersetzten Mauszeiger"
   $description:pt-BR: "Suavização das bordas dos ponteiros substitutos"
   $description:zh-CN: "平滑替换后指针的边缘"
+- transparencyEnabled: false
+  $name: "Transparency"
+  $name:ru-RU: "Прозрачность"
+  $name:es-ES: "Transparencia"
+  $name:de-DE: "Transparenz"
+  $name:pt-BR: "Transparência"
+  $name:zh-CN: "透明度"
+  $description: "At 0% the pointer is fully visible, at 100% it is hidden"
+  $description:ru-RU: "При 0% указатель полностью виден, при 100% скрыт"
+  $description:es-ES: "Con 0 % el puntero es totalmente visible, con 100 % queda oculto"
+  $description:de-DE: "Bei 0 % ist der Zeiger vollständig sichtbar, bei 100 % ist er ausgeblendet"
+  $description:pt-BR: "Com 0%, o ponteiro fica totalmente visível, com 100%, fica oculto"
+  $description:zh-CN: "0% 时指针完全可见，100% 时隐藏"
+- transparency:
+  - activePercent: 0
+    $name: "While active (%)"
+    $name:ru-RU: "При активности (%)"
+    $name:es-ES: "Durante la actividad (%)"
+    $name:de-DE: "Bei Aktivität (%)"
+    $name:pt-BR: "Durante a atividade (%)"
+    $name:zh-CN: "活动时 (%)"
+    $description: "Cursor transparency during mouse movement, clicks, and scrolling (100% hides the cursor)"
+    $description:ru-RU: "Прозрачность курсора при движении мыши, кликах и прокрутке (при 100% курсор скрыт)"
+    $description:es-ES: "Transparencia del puntero al mover el ratón, hacer clic o desplazarse (al 100 % queda oculto)"
+    $description:de-DE: "Zeigertransparenz bei Mausbewegung, Klicks und Scrollen (bei 100 % ist der Zeiger ausgeblendet)"
+    $description:pt-BR: "Transparência do ponteiro ao mover o mouse, clicar ou rolar (com 100%, o ponteiro fica oculto)"
+    $description:zh-CN: "移动、点击或滚动鼠标时的指针透明度（100% 时隐藏指针）"
+  - idlePercent: 90
+    $name: "While idle (%)"
+    $name:ru-RU: "При бездействии (%)"
+    $name:es-ES: "En inactividad (%)"
+    $name:de-DE: "Bei Inaktivität (%)"
+    $name:pt-BR: "Em inatividade (%)"
+    $name:zh-CN: "空闲时 (%)"
+    $description: "The transparency the cursor transitions to after the idle delay"
+    $description:ru-RU: "Прозрачность, к которой курсор переходит после паузы"
+    $description:es-ES: "Transparencia a la que pasa el puntero tras el tiempo de inactividad"
+    $description:de-DE: "Transparenz, die der Zeiger nach der Wartezeit bei Inaktivität annimmt"
+    $description:pt-BR: "Nível de transparência para o qual o ponteiro muda após o tempo de inatividade"
+    $description:zh-CN: "空闲延迟结束后指针过渡到的透明度"
+  - idleDelaySeconds: 15
+    $name: "Delay (s)"
+    $name:ru-RU: "Задержка (с)"
+    $name:es-ES: "Retraso (s)"
+    $name:de-DE: "Verzögerung (s)"
+    $name:pt-BR: "Atraso (s)"
+    $name:zh-CN: "延迟 (秒)"
+    $description: "Time without mouse movement, clicks, or scrolling before the idle state begins"
+    $description:ru-RU: "Время без движения мыши, кликов и прокрутки до начала бездействия"
+    $description:es-ES: "Tiempo sin mover el ratón, hacer clic ni desplazarse antes de entrar en inactividad"
+    $description:de-DE: "Zeit ohne Mausbewegung, Klicks und Scrollen bis zum Beginn der Inaktivität"
+    $description:pt-BR: "Tempo sem mover o mouse, clicar ou rolar até entrar em inatividade"
+    $description:zh-CN: "进入空闲状态前鼠标没有移动、点击或滚动的时间"
+  - idleTransitionMs: 1000
+    $name: "Transition duration (ms)"
+    $name:ru-RU: "Длительность перехода (мс)"
+    $name:es-ES: "Duración de la transición (ms)"
+    $name:de-DE: "Übergangsdauer (ms)"
+    $name:pt-BR: "Duração da transição (ms)"
+    $name:zh-CN: "过渡时长 (毫秒)"
+    $description: "Time to change transparency after entering the idle state, 0 for an instant transition"
+    $description:ru-RU: "Время изменения прозрачности после перехода к бездействию, 0 — мгновенно"
+    $description:es-ES: "Tiempo para cambiar la transparencia tras entrar en inactividad, 0 para un cambio instantáneo"
+    $description:de-DE: "Zeit für die Änderung der Transparenz nach Beginn der Inaktivität, 0 für einen sofortigen Wechsel"
+    $description:pt-BR: "Tempo para alterar a transparência após entrar em inatividade, 0 para uma transição imediata"
+    $description:zh-CN: "进入空闲状态后改变透明度所需的时间，0 表示立即切换"
+  - restoreDurationMs: 200
+    $name: "Restore duration (ms)"
+    $name:ru-RU: "Длительность восстановления (мс)"
+    $name:es-ES: "Duración al restaurar (ms)"
+    $name:de-DE: "Dauer der Wiederherstellung (ms)"
+    $name:pt-BR: "Duração da restauração (ms)"
+    $name:zh-CN: "恢复时长 (毫秒)"
+    $description: "Time to return to the “While active” value, 0 for instant restoration"
+    $description:ru-RU: "Время возврата к значению «При активности», 0 — мгновенно"
+    $description:es-ES: "Tiempo para volver al valor «Durante la actividad», 0 para un retorno instantáneo"
+    $description:de-DE: "Zeit bis zur Rückkehr zum Wert „Bei Aktivität“, 0 für eine sofortige Wiederherstellung"
+    $description:pt-BR: "Tempo para voltar ao valor “Durante a atividade”, 0 para restauração imediata"
+    $description:zh-CN: "恢复到“活动时”数值所需的时间，0 表示立即恢复"
+  - pointerTypes:
+    - normal: true
+      $name: "Normal pointer"
+      $name:ru-RU: "Обычный указатель"
+      $name:es-ES: "Puntero normal"
+      $name:de-DE: "Normaler Zeiger"
+      $name:pt-BR: "Ponteiro normal"
+      $name:zh-CN: "普通指针"
+      $description: "Default arrow pointer"
+      $description:ru-RU: "Основное состояние указателя-стрелки"
+      $description:es-ES: "Puntero de flecha en su estado normal"
+      $description:de-DE: "Standardzustand des Pfeilzeigers"
+      $description:pt-BR: "Estado padrão do ponteiro em forma de seta"
+      $description:zh-CN: "默认箭头指针"
+    - inputAndSelection: true
+      $name: "Input and selection"
+      $name:ru-RU: "Ввод и выделение"
+      $name:es-ES: "Entrada y selección"
+      $name:de-DE: "Eingabe und Auswahl"
+      $name:pt-BR: "Entrada e seleção"
+      $name:zh-CN: "输入与选择"
+      $description: "Text and pen pointers, and pointers for selecting text, cells, tables, and areas"
+      $description:ru-RU: "Текстовые указатели, перо и указатели выделения текста, ячеек, таблиц и областей"
+      $description:es-ES: "Punteros de texto y lápiz, y para seleccionar texto, celdas, tablas y áreas"
+      $description:de-DE: "Text- und Stiftzeiger sowie Zeiger zum Auswählen von Text, Zellen, Tabellen und Bereichen"
+      $description:pt-BR: "Ponteiros de texto e caneta e de seleção de texto, células, tabelas e áreas"
+      $description:zh-CN: "文本和笔指针，以及用于选择文本、单元格、表格和区域的指针"
+    - linksAndButtons: true
+      $name: "Links and buttons"
+      $name:ru-RU: "Ссылки и кнопки"
+      $name:es-ES: "Enlaces y botones"
+      $name:de-DE: "Links und Schaltflächen"
+      $name:pt-BR: "Links e botões"
+      $name:zh-CN: "链接与按钮"
+      $description: "Pointing hand over links and buttons, and pointers for help, map locations, or contacts"
+      $description:ru-RU: "Рука над ссылками и кнопками, указатели для вызова справки, выбора точки на карте или контакта"
+      $description:es-ES: "Mano sobre enlaces y botones, y punteros de ayuda, de ubicaciones en el mapa o de contactos"
+      $description:de-DE: "Hand über Links und Schaltflächen sowie Zeiger für Hilfe, Kartenorte oder Kontakte"
+      $description:pt-BR: "Mão sobre links e botões e ponteiros de ajuda, pontos no mapa ou contatos"
+      $description:zh-CN: "链接和按钮上的手形指针，以及帮助、地图位置或联系人指针"
+    - moveAndResize: false
+      $name: "Move and resize"
+      $name:ru-RU: "Перемещение и изменение размеров"
+      $name:es-ES: "Mover y cambiar tamaño"
+      $name:de-DE: "Verschieben und Größe ändern"
+      $name:pt-BR: "Mover e redimensionar"
+      $name:zh-CN: "移动与调整大小"
+      $description: "Pointers for moving windows, dragging objects and resizing in any direction"
+      $description:ru-RU: "Указатели перемещения окон, перетаскивания объектов и изменения размеров во всех направлениях"
+      $description:es-ES: "Punteros para mover ventanas, arrastrar objetos y cambiar el tamaño en cualquier dirección"
+      $description:de-DE: "Zeiger zum Verschieben von Fenstern, Ziehen von Objekten und Ändern der Größe in alle Richtungen"
+      $description:pt-BR: "Ponteiros para mover janelas, arrastar objetos e redimensionar em qualquer direção"
+      $description:zh-CN: "用于移动窗口、拖放对象和向各个方向调整大小的指针"
+    - autoscroll: false
+      $name: "Autoscroll"
+      $name:ru-RU: "Автопрокрутка"
+      $name:es-ES: "Desplazamiento automático"
+      $name:de-DE: "Automatisches Scrollen"
+      $name:pt-BR: "Rolagem automática"
+      $name:zh-CN: "自动滚动"
+      $description: "Autoscroll activation pointers and arrows for all eight directions"
+      $description:ru-RU: "Указатели включения автопрокрутки по вертикали, горизонтали или обеим осям и стрелки всех восьми направлений"
+      $description:es-ES: "Punteros para activar el desplazamiento automático y flechas para las ocho direcciones"
+      $description:de-DE: "Zeiger zum Aktivieren des automatischen Scrollens und Pfeile für alle acht Richtungen"
+      $description:pt-BR: "Ponteiros de ativação da rolagem automática e setas nas oito direções"
+      $description:zh-CN: "自动滚动启动指针和八个方向的箭头"
+    - busyAndUnavailable: true
+      $name: "Busy and unavailable"
+      $name:ru-RU: "Ожидание и недоступность"
+      $name:es-ES: "Espera y no disponible"
+      $name:de-DE: "Warten und nicht verfügbar"
+      $name:pt-BR: "Espera e indisponibilidade"
+      $name:zh-CN: "等待与不可用"
+      $description: "Busy, working in background, unavailable, and the legacy arrow with a compact disc"
+      $description:ru-RU: "Указатели «Занят», «Фоновый режим» и «Недоступно», а также стрелка со значком компакт-диска"
+      $description:es-ES: "Punteros «Espera», «Trabajo en segundo plano» y «No disponible», y la flecha antigua con un disco"
+      $description:de-DE: "Die Zeiger „Warten“, „Hintergrundaktivität“ und „Nicht verfügbar“ sowie der alte Pfeil mit CD"
+      $description:pt-BR: "Ponteiros “Ocupado”, “Trabalho em segundo plano” e “Indisponível”, além da seta antiga com um CD"
+      $description:zh-CN: "“忙碌”、“后台运行”和“不可用”指针，以及带光盘图标的旧式箭头"
+    $name: "Pointer categories"
+    $name:ru-RU: "Типы указателей"
+    $name:es-ES: "Tipos de puntero"
+    $name:de-DE: "Zeigertypen"
+    $name:pt-BR: "Tipos de ponteiro"
+    $name:zh-CN: "指针类型"
+  $name: " "
+- extras:
+  - fixLocationAndPerson: true
+    $name: "Fix Location Select and Person Select pointers"
+    $name:ru-RU: "Исправление указателей «Выбор расположения» и «Выбор человека»"
+    $name:es-ES: "Corregir los punteros «Seleccionar ubicación» y «Seleccionar persona»"
+    $name:de-DE: "Zeiger „Standortauswahl“ und „Personenauswahl“ korrigieren"
+    $name:pt-BR: "Corrigir os ponteiros “Seleção de Localização” e “Seleção de Pessoa”"
+    $name:zh-CN: "修复“位置选择”和“个人选择”指针"
+    $description: "Uses the files from the active pointer scheme when Windows substitutes the default Aero pointers"
+    $description:ru-RU: "Применение файлов активной схемы указателей, если Windows подставляет вместо них стандартные (Aero)"
+    $description:es-ES: "Usa los archivos del esquema de punteros activo cuando Windows los sustituye por los punteros predeterminados de Aero"
+    $description:de-DE: "Verwendet die Dateien des aktiven Zeigerschemas, wenn Windows stattdessen die Aero-Standardzeiger verwendet"
+    $description:pt-BR: "Usa os arquivos do esquema de ponteiros ativo quando o Windows os substitui pelos ponteiros padrão do Aero"
+    $description:zh-CN: "当 Windows 改用默认的 Aero 指针时，应用当前指针方案的文件"
+  $name: "Extras"
+  $name:ru-RU: "Дополнительно"
+  $name:es-ES: "Opciones adicionales"
+  $name:de-DE: "Zusätzliches"
+  $name:pt-BR: "Opções adicionais"
+  $name:zh-CN: "其他"
+  $description: "These options work independently of other settings"
+  $description:ru-RU: "Параметры работают независимо от других настроек"
+  $description:es-ES: "Estas opciones funcionan de forma independiente de los demás ajustes"
+  $description:de-DE: "Diese Optionen wirken unabhängig von den anderen Einstellungen"
+  $description:pt-BR: "Estas opções funcionam independentemente das outras configurações"
+  $description:zh-CN: "这些选项独立于其他设置"
 */
 // ==/WindhawkModSettings==
 
@@ -356,6 +802,8 @@ Under **Application exclusions**, below the family switches, add one executable 
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -369,7 +817,8 @@ Under **Application exclusions**, below the family switches, add one executable 
 namespace {
 
 enum class Role : size_t {
-    Vertical, Horizontal, Move, Up, Arrow, Link, Cross, Text, ResizeNwse, ResizeNesw, Count,
+    Vertical, Horizontal, Move, Up, Arrow, Link, Cross, Text, ResizeNwse, ResizeNesw,
+    Unavailable, Indicator, Count,
 };
 
 enum class CursorType {
@@ -382,6 +831,10 @@ enum class CursorType {
     Cell,
     VerticalText,
     Move,
+    Unavailable,
+    DragMove,
+    DragCopy,
+    DragLink,
 };
 
 constexpr uint32_t TypeBit(CursorType type) {
@@ -408,6 +861,146 @@ constexpr WORD kVerticalResizeId = 32645;
 constexpr WORD kMoveId = 32646;
 constexpr WORD kLinkId = 32649;
 constexpr int kShapeSize = 32;
+constexpr unsigned kTransparencySteps = 255;
+constexpr unsigned kResetTransparencyStep = kTransparencySteps + 1;
+constexpr DWORD kTransparencyMessageMaxAgeMs = 250;
+constexpr unsigned kMaxTransparencyVariants = 256;
+constexpr size_t kMaxTransparencyPixels = 4 * 1024 * 1024;
+constexpr ULONGLONG kCursorSourceProbeIntervalMs = 1000;
+constexpr size_t kRecentTransparencySources = 8;
+constexpr DWORD kTransparencyFrameMs = 10;
+constexpr DWORD kTransparencySyncMs = 125;
+
+constexpr unsigned TransparencyStepForPercent(unsigned percent) {
+    return kTransparencySteps - ((100 - percent) * kTransparencySteps + 50) / 100;
+}
+
+enum class PointerGroup {
+    Normal, InputAndSelection, LinksAndButtons, MoveAndResize, Autoscroll,
+    BusyAndUnavailable, Unknown,
+};
+
+constexpr PointerGroup PointerGroupForSystemId(WORD id) {
+    switch (id) {
+    case kArrowId:
+        return PointerGroup::Normal;
+    case kTextId: case kCrossId: case 32516: case 32631:
+        return PointerGroup::InputAndSelection;
+    case kLinkId: case 32651: case 32671: case 32672:
+        return PointerGroup::LinksAndButtons;
+    case kNwseResizeId: case kNeswResizeId: case kHorizontalResizeId:
+    case kVerticalResizeId: case kMoveId:
+        return PointerGroup::MoveAndResize;
+    case 32514: case 32648: case 32650: case 32663:
+        return PointerGroup::BusyAndUnavailable;
+    default:
+        return id >= kFirstAutoscrollId && id <= kLastAutoscrollId
+            ? PointerGroup::Autoscroll : PointerGroup::Unknown;
+    }
+}
+
+constexpr PointerGroup PointerGroupForType(CursorType type) {
+    switch (type) {
+    case CursorType::Unavailable:
+        return PointerGroup::BusyAndUnavailable;
+    case CursorType::DragMove: case CursorType::DragCopy: case CursorType::DragLink:
+        return PointerGroup::MoveAndResize;
+    case CursorType::AutoscrollOrigin: case CursorType::AutoscrollArrows:
+        return PointerGroup::Autoscroll;
+    case CursorType::Link:
+        return PointerGroup::LinksAndButtons;
+    case CursorType::Resize: case CursorType::Move:
+        return PointerGroup::MoveAndResize;
+    default:
+        return PointerGroup::InputAndSelection;
+    }
+}
+
+constexpr unsigned GroupBit(PointerGroup group) {
+    return group == PointerGroup::Unknown ? 0 : 1u << static_cast<unsigned>(group);
+}
+
+struct PointerTransparencySettings {
+    bool enabled = false;
+    unsigned activePercent = 0;
+    unsigned idlePercent = 0;
+    unsigned groups = 0;
+    ULONGLONG idleDelayMs = 1000;
+    ULONGLONG idleTransitionMs = 0;
+    ULONGLONG restoreMs = 0;
+
+    bool HasEffect() const {
+        return enabled && groups && (activePercent || idlePercent);
+    }
+};
+
+class TransparencyRamp {
+public:
+    void SnapTo(unsigned step, ULONGLONG now) {
+        current_ = from_ = target_ = step;
+        start_ = now;
+        duration_ = 0;
+    }
+
+    void SetTarget(unsigned step, ULONGLONG duration, ULONGLONG now) {
+        if (step != target_) {
+            start_ = now;
+            from_ = current_;
+            target_ = step;
+            duration_ = duration;
+        }
+    }
+
+    unsigned ValueAt(ULONGLONG now) {
+        const auto elapsed = now - start_;
+        if (elapsed >= duration_) {
+            current_ = target_;
+        } else {
+            const double progress = static_cast<double>(elapsed) / static_cast<double>(duration_);
+            const double weight = progress * progress * (3 - 2 * progress);
+            current_ = static_cast<unsigned>(std::lround(
+                std::lerp(static_cast<double>(from_), static_cast<double>(target_), weight)));
+        }
+        return current_;
+    }
+
+    bool InProgress(ULONGLONG now) const {
+        return now - start_ < duration_ && from_ != target_;
+    }
+
+private:
+    unsigned current_ = 0;
+    unsigned from_ = 0;
+    unsigned target_ = 0;
+    ULONGLONG start_ = 0;
+    ULONGLONG duration_ = 0;
+};
+
+unsigned PointerTransparencyStep(TransparencyRamp& ramp, const PointerTransparencySettings& settings,
+                                 bool idle, ULONGLONG now) {
+    const auto active = TransparencyStepForPercent(settings.activePercent);
+    const auto inactive = TransparencyStepForPercent(settings.idlePercent);
+    if (active == inactive) {
+        ramp.SnapTo(active, now);
+        return active;
+    }
+    const auto [low, high] = std::minmax(active, inactive);
+    const auto current = ramp.ValueAt(now);
+    if (current < low || current > high) {
+        ramp.SnapTo(std::clamp(current, low, high), now);
+    }
+    ramp.SetTarget(idle ? inactive : active,
+                   idle ? settings.idleTransitionMs : settings.restoreMs, now);
+    const auto requested = ramp.ValueAt(now);
+    if (requested == active || requested == inactive) {
+        return requested;
+    }
+    // Limit cached images per transition while keeping native alpha precision
+    // for small changes.
+    constexpr unsigned maxIntervals = 32;
+    const unsigned interval = (high - low + maxIntervals - 1) / maxIntervals;
+    return low + ((requested - low) / interval) * interval;
+}
 
 constexpr std::array kMappings = {
     CursorMapping{32652, Role::Vertical, CursorType::AutoscrollOrigin},
@@ -435,6 +1028,10 @@ constexpr std::array kMappings = {
     CursorMapping{0, Role::Up, CursorType::SelectionArrows, 5},
     CursorMapping{kCrossId, Role::Cross, CursorType::Cell},
     CursorMapping{kTextId, Role::Text, CursorType::VerticalText, 2},
+    CursorMapping{0, Role::Unavailable, CursorType::Unavailable},
+    CursorMapping{0, Role::Indicator, CursorType::DragMove},
+    CursorMapping{0, Role::Indicator, CursorType::DragCopy},
+    CursorMapping{0, Role::Indicator, CursorType::DragLink},
 };
 
 struct ResourceMapping {
@@ -509,11 +1106,36 @@ constexpr std::array kOfficeResizeCursors = {
 
 const std::array kRoleIds = {
     IDC_SIZENS, IDC_SIZEWE, IDC_SIZEALL, IDC_UPARROW, IDC_ARROW, IDC_HAND, IDC_CROSS, IDC_IBEAM,
-    IDC_SIZENWSE, IDC_SIZENESW,
+    IDC_SIZENWSE, IDC_SIZENESW, IDC_NO, IDC_ARROW,
 };
 constexpr size_t kRoleCount = static_cast<size_t>(Role::Count);
 constexpr size_t kUnknownSlot = kMappings.size();
 constexpr int kMaxSourceSize = 512;
+
+consteval size_t OleTypeSlot(CursorType type) {
+    size_t slot = kUnknownSlot;
+    for (size_t i = 0; i < kMappings.size(); ++i) {
+        if (kMappings[i].type != type) continue;
+        if (slot != kUnknownSlot) return kUnknownSlot;
+        slot = i;
+    }
+    return slot;
+}
+
+constexpr std::array kOleSlots = {
+    OleTypeSlot(CursorType::Unavailable),
+    OleTypeSlot(CursorType::DragMove),
+    OleTypeSlot(CursorType::DragCopy),
+    OleTypeSlot(CursorType::DragLink),
+};
+static_assert(std::find(kOleSlots.begin(), kOleSlots.end(), kUnknownSlot) == kOleSlots.end(),
+              "Each OLE pointer type must have exactly one mapping");
+
+constexpr size_t OleSlot(WORD id) {
+    // OLE shares one no-drop pointer and repeats move, copy and link for scrolling.
+    if (id == 1) return kOleSlots[0];
+    return id >= 2 && id <= 7 ? kOleSlots[1 + (id - 2) % 3] : kUnknownSlot;
+}
 
 constexpr size_t SystemSlot(WORD id) {
     if (!id) {
@@ -546,6 +1168,7 @@ struct CursorImage {
     std::vector<uint32_t> mask;
     std::vector<uint32_t> color;
     std::vector<uint32_t> smoothPixels;
+    bool colorHasAlpha = false;
 
     bool operator==(const CursorImage&) const = default;
 };
@@ -557,9 +1180,53 @@ struct CursorFrame {
     bool operator==(const CursorFrame&) const = default;
 };
 
+const std::vector<uint32_t>& TransparencyPixels(const CursorImage& image) {
+    return image.colorHasAlpha ? image.color : image.smoothPixels;
+}
+
+CursorImage MakeTransparentImage(const CursorImage& original, unsigned step) {
+    const auto& source = TransparencyPixels(original);
+    if (source.empty() && step < TransparencyStepForPercent(50)) {
+        return original;
+    }
+    CursorImage image;
+    image.width = original.width;
+    image.height = original.height;
+    image.hotX = original.hotX;
+    image.hotY = original.hotY;
+    const size_t pixels = size_t(image.width) * image.height;
+    image.mask.assign(pixels, 0x00FFFFFF);
+    const auto opacity = kTransparencySteps - step;
+    if (!opacity || source.empty()) {
+        // AND = 1 and XOR = 0 leaves the background unchanged.
+        image.mask.resize(pixels * 2);
+        return image;
+    }
+    image.color.resize(pixels);
+    for (size_t i = 0; i < pixels; ++i) {
+        const uint32_t pixel = source[i];
+        const uint32_t alpha = ((pixel >> 24) * opacity + kTransparencySteps / 2) / kTransparencySteps;
+        if (alpha) {
+            // Native cursor bitmaps take straight BGRA. Win32 applies alpha when drawing.
+            image.color[i] = (pixel & 0x00FFFFFF) | (alpha << 24);
+            image.mask[i] = 0;
+            image.colorHasAlpha = true;
+        }
+    }
+    return image;
+}
+
+enum class IndicatorShape { None, Square, Circle };
+struct IndicatorStyle {
+    IndicatorShape shape = IndicatorShape::None;
+    uint32_t icon = 0, background = 0, border = 0;
+    bool operator==(const IndicatorStyle&) const = default;
+};
+
 struct CursorSource {
     std::vector<CursorFrame> frames;
     HCURSOR firstAnimationFrame = nullptr;
+    IndicatorStyle indicator;
 
     bool operator==(const CursorSource&) const = default;
 };
@@ -599,6 +1266,21 @@ struct CursorInstance {
     size_t slot;
     bool smooth;
     std::shared_ptr<const CursorSource> source;
+};
+
+struct TransparencyVariant {
+    HCURSOR cursor;
+    HCURSOR original;
+    std::shared_ptr<const CursorSource> source;
+    unsigned step;
+};
+
+struct TransparencySourceCacheEntry {
+    HCURSOR cursor = nullptr;
+    std::shared_ptr<const CursorSource> source;
+    uint32_t schemeRevision = 0;
+    ULONGLONG nextProbe = 0;
+    uint64_t lastUsed = 0;
 };
 
 struct HostWindow {
@@ -724,6 +1406,33 @@ std::vector<CursorInstance> g_instances;
 std::mutex g_mutex;
 std::once_flag g_referenceShapesInit;
 std::atomic<bool> g_hasInstances;
+std::atomic<bool> g_hasTransparencyVariants;
+std::vector<TransparencyVariant> g_transparencyVariants;
+size_t g_transparencyPixels;
+std::array<TransparencySourceCacheEntry, kRecentTransparencySources> g_transparencySources;
+uint64_t g_transparencySourceUseCount;
+std::atomic<uint32_t> g_schemeRevision;
+PointerTransparencySettings g_pointerTransparency;
+uint64_t g_transparencySettingsRevision;
+std::atomic<unsigned> g_activeTransparencyStep;
+std::atomic<unsigned> g_transparencyGroups;
+thread_local struct {
+    std::optional<unsigned> step;
+    DWORD timestamp = 0;
+} g_pointerTransparencyRequest;
+UINT g_transparencyMessage;
+std::atomic<HWND> g_transparencyWindow;
+std::condition_variable g_transparencyRestored;
+std::mutex g_observerSettingsMutex;
+PointerTransparencySettings g_observerSettings;
+std::mutex g_observerMutex;
+HANDLE g_observerStop;
+HANDLE g_observerWake;
+HANDLE g_observerThread;
+decltype(&DispatchMessageW) g_dispatchMessageWOriginal;
+decltype(&DispatchMessageA) g_dispatchMessageAOriginal;
+decltype(&DefWindowProcW) g_defWindowProcWOriginal;
+decltype(&DefWindowProcA) g_defWindowProcAOriginal;
 std::atomic<uint32_t> g_enabledTargets;
 std::atomic<uint32_t> g_enabledTypes;
 std::atomic<bool> g_isOffice;
@@ -882,13 +1591,7 @@ std::vector<uint32_t> DrawAlphaCursor(HCURSOR cursor, HDC dc, int width, int hei
     return result;
 }
 
-std::vector<uint32_t> PrepareSmoothPixels(HCURSOR cursor, HDC dc,
-                                        const CursorImage& image) {
-    if (std::any_of(image.color.begin(), image.color.end(),
-                    [](uint32_t pixel) { return pixel >> 24; })) {
-        return DrawAlphaCursor(cursor, dc, image.width, image.height);
-    }
-
+std::vector<uint32_t> MaskToAlphaPixels(const CursorImage& image) {
     const size_t count = size_t(image.width) * image.height;
     std::vector<uint32_t> result(count);
     for (size_t i = 0; i < count; ++i) {
@@ -943,10 +1646,13 @@ std::optional<CursorImage> ReadCursorBitmaps(HCURSOR cursor, const ICONINFO& inf
                         image.color)) {
             return std::nullopt;
         }
+        image.colorHasAlpha = std::any_of(image.color.begin(), image.color.end(),
+                                         [](uint32_t pixel) { return pixel >> 24; });
     }
 
     if (prepareSmoothing) {
-        image.smoothPixels = PrepareSmoothPixels(cursor, dc.value, image);
+        image.smoothPixels = image.colorHasAlpha ? DrawAlphaCursor(cursor, dc.value, image.width, image.height)
+                                               : MaskToAlphaPixels(image);
     }
     return image;
 }
@@ -1160,6 +1866,9 @@ CursorMatch ReadResourceSlot(HCURSOR cursor, bool office) {
             ? CursorMatch{SystemSlot(info.wResID), office ? Target::Office : Target::Windows}
             : CursorMatch{};
     }
+    if (HasModuleName(info.szModName, L"ole32.dll")) {
+        return {OleSlot(info.wResID), office ? Target::Office : Target::Windows};
+    }
     if (HasModuleName(info.szModName, L"comctl32.dll")) {
         return {ResourceSlot(info.wResID, kCommonControlsResources),
                 office ? Target::Office : Target::Windows};
@@ -1286,8 +1995,12 @@ uint32_t SampleSmooth(const CursorImage& source, double centerX, double centerY,
     return result;
 }
 
-CursorImage Rotate(const CursorImage& source, unsigned eighthTurns, bool smooth) {
-    const bool monochrome = source.color.empty() && !smooth;
+struct RotationGeometry {
+    double cosine, sine;
+    int hotX, hotY, width, height;
+};
+
+RotationGeometry GetRotationGeometry(const CursorImage& source, unsigned eighthTurns, bool smooth) {
     const double angle = eighthTurns * (3.14159265358979323846 / 4.0);
     // Round the exact right angles so trigonometric error cannot add a row.
     const double cosine = eighthTurns % 2 ? std::cos(angle) : std::round(std::cos(angle));
@@ -1305,12 +2018,23 @@ CursorImage Rotate(const CursorImage& source, unsigned eighthTurns, bool smooth)
         }
     }
 
-    CursorImage result;
     const int margin = smooth ? 1 : 0;
-    result.hotX = margin - static_cast<int>(std::floor(minX));
-    result.hotY = margin - static_cast<int>(std::floor(minY));
-    result.width = result.hotX + static_cast<int>(std::ceil(maxX)) + 1 + margin;
-    result.height = result.hotY + static_cast<int>(std::ceil(maxY)) + 1 + margin;
+    const int hotX = margin - static_cast<int>(std::floor(minX));
+    const int hotY = margin - static_cast<int>(std::floor(minY));
+    return {cosine, sine, hotX, hotY,
+            hotX + static_cast<int>(std::ceil(maxX)) + 1 + margin,
+            hotY + static_cast<int>(std::ceil(maxY)) + 1 + margin};
+}
+
+CursorImage Rotate(const CursorImage& source, unsigned eighthTurns, bool smooth) {
+    const bool monochrome = source.color.empty() && !smooth;
+    const auto [cosine, sine, hotX, hotY, width, height] =
+        GetRotationGeometry(source, eighthTurns, smooth);
+    CursorImage result;
+    result.hotX = hotX;
+    result.hotY = hotY;
+    result.width = width;
+    result.height = height;
     const size_t plane = size_t(result.width) * result.height;
     const size_t sourcePlane = size_t(source.width) * source.height;
     result.mask.assign(plane, 0x00FFFFFF);
@@ -1450,14 +2174,26 @@ public:
         }
     }
 
+#ifdef CSE_TEST_RIFF_ALLOCATOR
+    std::vector<BYTE, CSE_TEST_RIFF_ALLOCATOR> bytes;
+#else
     std::vector<BYTE> bytes;
+#endif
 };
+
+size_t MaskStride(int width) {
+    return (size_t(width) + 31) / 32 * 4;
+}
+
+size_t FrameBitmapBytes(int width, int height) {
+    return (size_t(width) * sizeof(DWORD) + MaskStride(width)) * height;
+}
 
 void AppendCursorFrame(RiffBuffer& riff, const CursorImage& image) {
     const auto chunk = riff.BeginChunk("icon");
     const size_t area = size_t(image.width) * image.height;
-    const size_t maskStride = (size_t(image.width) + 31) / 32 * 4;
-    const size_t bitmapSize = area * sizeof(DWORD) + maskStride * image.height;
+    const size_t maskStride = MaskStride(image.width);
+    const size_t bitmapSize = FrameBitmapBytes(image.width, image.height);
 
     // A complete single-image CUR file inside the ANI frame chunk.
     riff.WriteWord(0);
@@ -1498,15 +2234,44 @@ void AppendCursorFrame(RiffBuffer& riff, const CursorImage& image) {
     riff.EndChunk(chunk);
 }
 
-HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping, bool smooth) {
+constexpr DWORD kMaxAnimationSteps = 256;
+
+size_t AnimationBytes(const CursorSource& source, unsigned eighthTurns, bool smooth) {
+    // RIFF/ACON, anih, rate header and LIST/fram. All chunk payloads are even.
+    size_t bytes = 12 + 44 + 8 + 12;
+    // With at most 256 frames of 256 x 256, the sum also fits on x86.
+    if (source.frames.size() > kMaxAnimationSteps) return 0;
+    for (const auto& frame : source.frames) {
+        const auto& image = frame.image;
+        int width = image.width, height = image.height;
+        const bool filtered = smooth && !image.smoothPixels.empty();
+        if (eighthTurns || filtered) {
+            const auto geometry = GetRotationGeometry(image, eighthTurns, filtered);
+            width = geometry.width;
+            height = geometry.height;
+        }
+        if (width <= 0 || height <= 0 || width > 256 || height > 256) return 0;
+        // One rate, icon chunk header, CUR directory and image header.
+        bytes += sizeof(DWORD) + 8 + 22 + sizeof(BITMAPINFOHEADER) +
+                 FrameBitmapBytes(width, height);
+    }
+    return bytes;
+}
+
+template <typename Transform>
+HCURSOR MakeCursorSequence(const CursorSource& source, Transform transform,
+                           unsigned eighthTurns = 0, bool smooth = false) {
     if (source.frames.empty()) {
         return nullptr;
     }
     if (source.frames.size() == 1) {
-        return MakeCursor(TransformCursor(source.frames.front().image, mapping, smooth));
+        return MakeCursor(transform(source.frames.front().image));
     }
     // RIFF ACON holds one transformed CUR per source step and the original rates.
+    const size_t bytes = AnimationBytes(source, eighthTurns, smooth);
+    if (!bytes) return nullptr;
     RiffBuffer riff;
+    riff.bytes.reserve(bytes);
     const auto container = riff.BeginChunk("RIFF");
     riff.bytes.insert(riff.bytes.end(), {'A', 'C', 'O', 'N'});
     const auto header = riff.BeginChunk("anih");
@@ -1524,7 +2289,7 @@ HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping
     const auto frames = riff.BeginChunk("LIST");
     riff.bytes.insert(riff.bytes.end(), {'f', 'r', 'a', 'm'});
     for (const auto& frame : source.frames) {
-        const auto image = TransformCursor(frame.image, mapping, smooth);
+        const auto image = transform(frame.image);
         if (image.width > 256 || image.height > 256) {
             return nullptr;
         }
@@ -1534,6 +2299,435 @@ HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping
     riff.EndChunk(container);
     return CreateIconFromResourceEx(riff.bytes.data(), static_cast<DWORD>(riff.bytes.size()),
                                     FALSE, 0x00030000, 0, 0, 0);
+}
+
+enum class ColorMode { Auto, Cursor, CursorAccent, Outline, Accent, Highlight, Custom };
+struct IndicatorColor {
+    ColorMode mode = ColorMode::Auto;
+    uint32_t rgb = 0;
+};
+struct IndicatorSettings {
+    IndicatorShape shape = IndicatorShape::None;
+    IndicatorColor icon, background, outline;
+};
+IndicatorSettings g_indicators;
+
+IndicatorColor ParseIndicatorColor(std::wstring_view text) {
+    const auto start = text.find_first_not_of(L" \t\r\n");
+    if (start == text.npos) return {};
+    text = text.substr(start, text.find_last_not_of(L" \t\r\n") - start + 1);
+    if (text.size() == 6 && !_wcsnicmp(text.data(), L"cursor", 6)) return {ColorMode::Cursor};
+    if (text.size() == 12 && !_wcsnicmp(text.data(), L"cursorAccent", 12)) return {ColorMode::CursorAccent};
+    if (text.size() == 6 && !_wcsnicmp(text.data(), L"accent", 6)) return {ColorMode::Accent};
+    if (text.size() == 7 && !_wcsnicmp(text.data(), L"outline", 7)) return {ColorMode::Outline};
+    if (text.size() == 9 && !_wcsnicmp(text.data(), L"highlight", 9)) return {ColorMode::Highlight};
+    if (text.front() == L'#') text.remove_prefix(1);
+    if (text.size() != 6) return {};
+    uint32_t rgb = 0;
+    for (auto c : text) {
+        rgb <<= 4;
+        if (c >= L'0' && c <= L'9') rgb |= c - L'0';
+        else if (c >= L'a' && c <= L'f') rgb |= c - L'a' + 10;
+        else if (c >= L'A' && c <= L'F') rgb |= c - L'A' + 10;
+        else return {};
+    }
+    return {ColorMode::Custom, rgb};
+}
+
+IndicatorSettings ReadIndicatorSettings() {
+    auto shape = WindhawkUtils::StringSetting::make(L"indicators.parameters.shape");
+    auto icon = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.icon");
+    auto background = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.background");
+    auto outline = WindhawkUtils::StringSetting::make(L"indicators.parameters.color.outline");
+    const std::wstring_view value(shape.get());
+    return {value == L"square" ? IndicatorShape::Square :
+            value == L"circle" ? IndicatorShape::Circle : IndicatorShape::None,
+            ParseIndicatorColor(icon.get()), ParseIndicatorColor(background.get()),
+            ParseIndicatorColor(outline.get())};
+}
+
+double IndicatorLight(uint32_t rgb) {
+    auto channel = [](uint32_t value) {
+        const double x = (value & 255) / 255.0;
+        return x <= .04045 ? x / 12.92 : std::pow((x + .055) / 1.055, 2.4);
+    };
+    return .2126 * channel(rgb >> 16) + .7152 * channel(rgb >> 8) + .0722 * channel(rgb);
+}
+
+double IndicatorContrast(uint32_t a, uint32_t b) {
+    const double x = IndicatorLight(a) + .05, y = IndicatorLight(b) + .05;
+    return std::max(x, y) / std::min(x, y);
+}
+
+uint32_t ContrastPaper(uint32_t icon) {
+    return IndicatorContrast(icon, 0xFFFFFF) >= IndicatorContrast(icon, 0x181818)
+        ? 0xFFFFFF : 0x181818;
+}
+
+// Ignore translucent shadows and edges. Give flat areas more weight than the outline.
+std::optional<uint32_t> PointerColor(const CursorImage& image, bool accent) {
+    struct Bin { unsigned weight, r, g, b; };
+    std::array<Bin, 512> bins{};
+    const int w = image.width;
+    for (int y = 1; y < image.height - 1; ++y) {
+        for (int x = 1; x < w - 1; ++x) {
+            const int i = y * w + x;
+            const auto c = image.color[i];
+            if ((c >> 24) < 205) continue;
+            const int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            if (accent && std::max({r,g,b}) - std::min({r,g,b}) < 44) continue;
+            unsigned same = 0, opaque = 0;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const auto v = image.color[i + dy*w + dx];
+                    if ((v >> 24) < 190) continue;
+                    ++opaque;
+                    if (std::abs(int(v >> 16 & 255) - r) <= 24 &&
+                        std::abs(int(v >> 8 & 255) - g) <= 24 &&
+                        std::abs(int(v & 255) - b) <= 24) ++same;
+                }
+            }
+            if (same < (accent ? 3u : 5u) || (!accent && opaque < 8)) continue;
+            const unsigned weight = accent ? same : (same - 4) * (same - 4);
+            auto& bin = bins[(r >> 5) * 64 + (g >> 5) * 8 + (b >> 5)];
+            bin.weight += weight;
+            bin.r += weight*r;
+            bin.g += weight*g;
+            bin.b += weight*b;
+        }
+    }
+    Bin best{}, second{};
+    for (auto bin : bins) {
+        if (bin.weight > best.weight) { second = best; best = bin; }
+        else if (bin.weight > second.weight) second = bin;
+    }
+    if (best.weight < 18 || (accent && second.weight > .84 * best.weight)) return std::nullopt;
+    auto average = [&](unsigned total) { return (total + best.weight/2) / best.weight; };
+    return (average(best.r) << 16) | (average(best.g) << 8) | average(best.b);
+}
+
+// Sample only the visible silhouette. Strongly translucent pixels are usually
+// shadows, and edges close to the body color are often just antialiasing.
+std::optional<uint32_t> PointerOutline(const CursorImage& image, uint32_t body) {
+    if (!image.colorHasAlpha) return std::nullopt;
+    struct Bin { unsigned count, r, g, b; };
+    std::array<Bin, 512> bins{};
+    const int w = image.width, h = image.height;
+    const auto& pixels = image.color;
+    const auto opaque = [&](int i) { return (pixels[i] >> 24) >= 192; };
+    const double light = IndicatorLight(body) + .05;
+    unsigned edges = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int i = y*w + x;
+            if (!opaque(i)) continue;
+            if (x && y && x+1 < w && y+1 < h && opaque(i-1) && opaque(i+1) &&
+                opaque(i-w) && opaque(i+w)) continue;
+            ++edges;
+            const auto pixel = pixels[i];
+            const double sample = IndicatorLight(pixel) + .05;
+            if (std::max(light, sample) < 1.6 * std::min(light, sample)) continue;
+            const auto r = pixel >> 16 & 255, g = pixel >> 8 & 255, b = pixel & 255;
+            auto& bin = bins[(r >> 5)*64 + (g >> 5)*8 + (b >> 5)];
+            ++bin.count;
+            bin.r += r;
+            bin.g += g;
+            bin.b += b;
+        }
+    }
+    Bin best{};
+    unsigned second = 0;
+    for (const auto& bin : bins) {
+        if (bin.count > best.count) {
+            second = best.count;
+            best = bin;
+        } else {
+            second = std::max(second, bin.count);
+        }
+    }
+    // Reject weak and ambiguous samples, including multicolored outlines.
+    if (best.count < 6 || best.count*100 < edges*28 || second*100 >= best.count*85)
+        return std::nullopt;
+    const auto mean = [&](unsigned sum) { return (sum + best.count/2) / best.count; };
+    return (mean(best.r) << 16) | (mean(best.g) << 8) | mean(best.b);
+}
+
+uint32_t WindowsAccent(uint32_t fallback) {
+    BYTE palette[64]{};
+    DWORD bytes = sizeof(palette);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                     L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette, &bytes) != ERROR_SUCCESS ||
+        bytes < 16) return fallback;
+    return (palette[12] << 16) | (palette[13] << 8) | palette[14];
+}
+
+std::optional<uint32_t> WorkingAccent() {
+    const auto cursor = LoadCursorW(nullptr, IDC_APPSTARTING);
+    if (!cursor) return std::nullopt;
+    const auto image = ReadCursor(cursor, false);
+    if (!image || !image->colorHasAlpha) return std::nullopt;
+    // Small spinners are mostly antialiased. Average the most colorful samples,
+    // rejecting multicolor spinners instead of choosing a different hue at each DPI.
+    auto chroma = [](int r, int g, int b) {
+        return std::max({r,g,b}) - std::min({r,g,b});
+    };
+    auto strength = [&](uint32_t p) {
+        return (p >> 24) < 150 ? 0 : chroma(p >> 16 & 255, p >> 8 & 255, p & 255);
+    };
+    int peak = 0;
+    for (auto p : image->color) peak = std::max(peak, strength(p));
+    if (peak < 44) return std::nullopt;
+    unsigned r = 0, g = 0, b = 0, count = 0;
+    unsigned allR = 0, allG = 0, allB = 0, totalStrength = 0;
+    for (auto p : image->color) {
+        const unsigned value = strength(p);
+        if (value*2 < unsigned(peak)) continue;
+        allR += p >> 16 & 255;
+        allG += p >> 8 & 255;
+        allB += p & 255;
+        totalStrength += value;
+        if (value*5 < unsigned(peak)*4) continue;
+        r += p >> 16 & 255;
+        g += p >> 8 & 255;
+        b += p & 255;
+        ++count;
+    }
+    if (count < 4 || chroma(allR, allG, allB) < .7 * totalStrength ||
+        chroma(r/count, g/count, b/count)*10 < peak*7) return std::nullopt;
+    return (r/count << 16) | (g/count << 8) | (b/count);
+}
+
+IndicatorStyle ResolveIndicator(const CursorImage& image, const IndicatorSettings& settings) {
+    const bool backed = settings.shape != IndicatorShape::None;
+    const bool needOutline = settings.outline.mode == ColorMode::Auto ||
+        settings.outline.mode == ColorMode::Outline || settings.icon.mode == ColorMode::Outline ||
+        (backed && settings.background.mode == ColorMode::Outline);
+    const bool needBody = settings.icon.mode == ColorMode::Cursor ||
+        settings.outline.mode == ColorMode::Cursor ||
+        (backed && (settings.background.mode == ColorMode::Auto ||
+                    settings.background.mode == ColorMode::Cursor));
+    std::optional<uint32_t> body, outline, accent, pointerAccent;
+    if (needOutline || needBody) {
+        body = PointerColor(image, false);
+        if (needOutline && body) outline = PointerOutline(image, *body);
+    }
+    const auto selected = GetSysColor(COLOR_HIGHLIGHT);
+    const uint32_t highlight = RGB(GetBValue(selected), GetGValue(selected), GetRValue(selected));
+    const auto windowsAccent = [&] {
+        if (!accent) accent = WindowsAccent(highlight);
+        return *accent;
+    };
+    // Share the same sampled colors and fallback chain across all three fields.
+    const auto cursorAccent = [&] {
+        if (!pointerAccent) pointerAccent = PointerColor(image, true);
+        if (!pointerAccent) pointerAccent = WorkingAccent();
+        if (!pointerAccent) pointerAccent = windowsAccent();
+        return *pointerAccent;
+    };
+    const auto explicitColor = [&](IndicatorColor color) -> std::optional<uint32_t> {
+        switch (color.mode) {
+        case ColorMode::Custom: return color.rgb;
+        case ColorMode::Highlight: return highlight;
+        case ColorMode::Accent: return windowsAccent();
+        case ColorMode::Cursor: return body.value_or(0xFFFFFF);
+        case ColorMode::CursorAccent: return cursorAccent();
+        case ColorMode::Outline: return outline;
+        default: return std::nullopt;
+        }
+    };
+
+    // An unavailable outline preset falls back to the default for that field.
+    const auto icon = explicitColor(settings.icon);
+    IndicatorStyle style{settings.shape, icon ? *icon : cursorAccent()};
+    if (backed) {
+        const auto requested = explicitColor(settings.background).value_or(body.value_or(0xFFFFFF));
+        style.background = IndicatorContrast(style.icon, requested) < 3
+            ? ContrastPaper(style.icon) : requested;
+    }
+
+    // A standalone outline touches the glyph. A frame touches the final fill,
+    // where an explicit choice is preserved even when both colors coincide.
+    const auto adjacent = backed ? style.background : style.icon;
+    const auto border = settings.outline.mode == ColorMode::Auto
+        ? outline : explicitColor(settings.outline);
+    const bool protect = !backed || settings.outline.mode == ColorMode::Auto;
+    style.border = !border || (protect && IndicatorContrast(*border, adjacent) < 3)
+        ? ContrastPaper(adjacent) : *border;
+    return style;
+}
+
+// All three actions share one footprint so toggling Ctrl or Shift never moves the badge.
+constexpr double kIndicatorCorner = 4.;
+struct IndicatorBox { int x, y, size, shiftUp; };
+
+IndicatorBox LocateIndicator(const CursorImage& image) {
+    const int w = image.width, h = image.height, n = std::min(w, h);
+    if (n < 16) return {};
+    int size = int(std::lround(n * .5));
+    // Keep straight stems aligned with the pixel grid, including 150% scaling.
+    if ((size ^ int(std::lround(n / 16.))) & 1) ++size;
+
+    // Work toward the side opposite the hotspot, including left-handed arrows.
+    const bool mirror = image.hotX * 2 >= w;
+    const int hotX = mirror ? w-1-image.hotX : image.hotX;
+    int left = w, right = 0, top = h, bottom = 0, empty = h;
+    std::vector<int> edge(h);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int i = y*w + (mirror ? w-1-x : x);
+            const unsigned alpha = image.colorHasAlpha ? image.color[i] >> 24 :
+                (!(image.mask[i] & 0xFFFFFF) || (image.color[i] & 0xFFFFFF) ? 255 : 0);
+            if (!alpha) continue;
+            empty = std::min(empty, y);
+            if (alpha < 96) continue;
+            edge[y] = x+1;
+            left = std::min(left, x);
+            right = std::max(right, x+1);
+            top = std::min(top, y);
+            bottom = y+1;
+        }
+    }
+    if (!right) return {};
+
+    // Reuse transparent top rows only when the badge fits beside the arrow.
+    // This keeps oversized pointers from switching corners as the size changes.
+    const int extra = right+size <= w ? std::min(empty, image.hotY) : 0;
+    const double gap = 1.5 * n / 32.;
+    const double radius = size * kIndicatorCorner / 16.;
+    const double outer = radius + gap;
+    const double diagonal = (left + right - top - bottom) * .5;
+    IndicatorBox best{};
+    double cost = 1e30;
+    for (int y = 0; y <= h-size+extra; ++y) {
+        // The rounded square bounds all shapes. Expand its radius by the
+        // target gap and solve for the nearest clear X at this height.
+        double limit = 0;
+        for (int j = top; j < bottom; ++j) {
+            if (!edge[j]) continue;
+            const double v = std::max(0., std::max(y-j-1, j-y-size) + radius);
+            if (v < outer)
+                limit = std::max(limit, edge[j]-radius + std::sqrt(outer*outer-v*v));
+        }
+        const double desired = y + diagonal;
+        int x = std::min(w-size, int(std::lround(std::max(limit, desired))));
+        if (hotX >= x && hotX < x+size && image.hotY >= y && image.hotY < y+size) {
+            if (hotX+size >= w) continue;
+            x = hotX+1;
+        }
+        const double overlap = std::max(0., limit-x-gap);
+        const double score = std::abs(limit-desired) + (w+h)*overlap;
+        if (score < cost) {
+            const int shift = std::max(0, y+size-h);
+            best = {mirror ? w-size-x : x, y-shift, size, shift};
+            cost = score;
+        }
+    }
+    return best;
+}
+
+double RoundBox(double x, double y, double w, double h, double radius) {
+    const double u = std::abs(x)-w+radius, v = std::abs(y)-h+radius;
+    if (u <= 0 || v <= 0) return std::max(u,v)-radius;
+    return std::sqrt(u*u+v*v)-radius;
+}
+
+double IndicatorGlyph(CursorType action, double x, double y, double stroke, bool circle) {
+    const auto line = [](double x, double y, double start, double end) {
+        const double p = std::clamp((x-y)*.5, start, end);
+        x -= p;
+        y += p;
+        return std::sqrt(x*x+y*y);
+    };
+    const double radius = std::min(.8, stroke);
+    if (action == CursorType::DragCopy) {
+        return RoundBox(std::max(std::abs(x),std::abs(y)),
+                        std::min(std::abs(x),std::abs(y)), 5, stroke, radius);
+    }
+    if (action == CursorType::DragLink) {
+        return std::min({line(x,y,circle ? -3.18 : -3.58,3)-stroke,
+                         RoundBox(x-.5,y+3,3.5,stroke,radius),
+                         RoundBox(x-3,y+.5,stroke,3.5,radius)});
+    }
+    return std::min(RoundBox(x+.48,y,4.52,stroke,radius),
+                    line(x,std::abs(y)-3.74,.06,3.74)-stroke);
+}
+
+std::optional<CursorImage> DrawIndicator(const CursorImage& base, CursorType action,
+                                         const IndicatorStyle& style) {
+    const auto box = LocateIndicator(base);
+    if (!box.size) return std::nullopt;
+    auto result = base;
+    if (box.shiftUp) {
+        // Move only empty rows below the arrow. Keep every pixel relative to the click.
+        const int offset = box.shiftUp * base.width;
+        std::rotate(result.color.begin(), result.color.begin()+offset, result.color.end());
+        std::rotate(result.mask.begin(), result.mask.begin()+offset, result.mask.end());
+        result.hotY -= box.shiftUp;
+    }
+    const bool circle = style.shape == IndicatorShape::Circle;
+    const double scale = 16. / box.size;
+    const double stroke = std::round(box.size / 8.) * .5 * scale;
+    // Integrate coverage in straight BGRA. Only the badge is rasterized.
+    constexpr int samples = 4, total = samples*samples;
+    for (int v = 0; v < box.size; ++v) {
+        for (int u = 0; u < box.size; ++u) {
+            unsigned r = 0, g = 0, b = 0, coverage = 0;
+            for (int j = 0; j < samples; ++j) {
+                for (int i = 0; i < samples; ++i) {
+                    const double x = (u+(i+.5)/samples)*scale-8;
+                    const double y = (v+(j+.5)/samples)*scale-8;
+                    const double d = IndicatorGlyph(action,x,y,stroke,circle);
+                    uint32_t color = style.icon;
+                    if (d > 0) {
+                        if (style.shape == IndicatorShape::None) {
+                            if (d > .8) continue;
+                            color = style.border;
+                        } else {
+                            const double edge = circle ? std::sqrt(x*x+y*y)-8
+                                                       : RoundBox(x,y,8,8,kIndicatorCorner);
+                            if (edge > 0) continue;
+                            color = edge <= -.75 ? style.background : style.border;
+                        }
+                    }
+                    r += (color >> 16) & 255;
+                    g += (color >> 8) & 255;
+                    b += color & 255;
+                    ++coverage;
+                }
+            }
+            if (!coverage) continue;
+            const auto index = (box.y+v)*base.width + box.x+u;
+            const auto old = result.color[index];
+            if (!base.colorHasAlpha) {
+                // Preserve AND/XOR inversion outside the badge. Partial opacity
+                // cannot be mixed with XOR in a native Win32 cursor.
+                if (coverage*2 < total) continue;
+                result.color[index] = (r/coverage << 16) | (g/coverage << 8) | (b/coverage);
+                result.mask[index] = 0;
+                continue;
+            }
+            const auto remaining = (total-coverage)*(old >> 24);
+            const auto alpha = coverage*255 + remaining;
+            const auto channel = [&](unsigned value, int shift) {
+                return ((value*255 + remaining*((old >> shift)&255) + alpha/2) / alpha) << shift;
+            };
+            result.color[index] = ((alpha+total/2)/total << 24) |
+                                  channel(r,16) | channel(g,8) | channel(b,0);
+            result.mask[index] = 0;
+        }
+    }
+    return result;
+}
+
+HCURSOR MakeReplacement(const CursorSource& source, const CursorMapping& mapping, bool smooth) {
+    if (mapping.role == Role::Indicator) {
+        if (source.frames.empty()) return nullptr;
+        auto image = DrawIndicator(source.frames.front().image, mapping.type, source.indicator);
+        return image ? MakeCursor(*image) : nullptr;
+    }
+    return MakeCursorSequence(source, [&](const CursorImage& image) {
+        return TransformCursor(image, mapping, smooth);
+    }, mapping.mirror ? 0 : mapping.eighthTurns, smooth && !mapping.mirror);
 }
 
 bool WatchCursorSettings() {
@@ -1568,41 +2762,21 @@ void CheckCursorSettings() {
 
     if (g_changeEvent && WaitForSingleObject(g_changeEvent, 0) == WAIT_OBJECT_0) {
         g_needsRefresh.fill(true);
+        ++g_schemeRevision;
         if (!WatchCursorSettings()) {
             CloseSettingsWatch();
         }
     }
 }
 
-bool RefreshSource(Role role) {
-    const size_t index = static_cast<size_t>(role);
-    const bool prepareSmoothing = std::any_of(
-        kMappings.begin(), kMappings.end(), [role](const CursorMapping& mapping) {
-            return mapping.role == role && (g_smoothingTypes & TypeBit(mapping.type));
-        });
-    const HCURSOR cursor = LoadCursorW(nullptr, kRoleIds[index]);
-    if (!cursor) {
-        g_needsRefresh[index] = true;
-        return false;
-    }
-    const auto frameInfo = CursorFrameInfo();
-    DWORD steps = 1;
-    DWORD duration = 0;
-    HCURSOR firstFrame = frameInfo ? frameInfo(cursor, 0, 0, &duration, &steps) : cursor;
-    const bool animated = firstFrame && steps > 1;
-    auto& previous = g_sources[index];
-    if (!g_needsRefresh[index] && animated && previous &&
-        previous->firstAnimationFrame == firstFrame) {
-        g_nextSourceProbe[index] = GetTickCount64() + 1000;
-        return true;
-    }
+CursorSource ReadCursorSource(HCURSOR cursor, bool prepareSmoothing, HCURSOR firstFrame,
+                              DWORD steps, GetCursorFrameInfoFn frameInfo) {
     CursorSource source;
-    if (animated) {
-        constexpr DWORD maxSteps = 256;
+    if (firstFrame && steps > 1) {
         constexpr size_t maxPixels = 512 * 1024;
         size_t pixels = 0;
         source.firstAnimationFrame = firstFrame;
-        for (DWORD step = 0; step < steps && steps <= maxSteps; ++step) {
+        for (DWORD step = 0; step < steps && steps <= kMaxAnimationSteps; ++step) {
             DWORD stepCount = 0;
             DWORD rate = 0;
             const HCURSOR frame = frameInfo(cursor, 0, step, &rate, &stepCount);
@@ -1622,6 +2796,52 @@ bool RefreshSource(Role role) {
     } else if (auto image = ReadCursor(cursor, prepareSmoothing)) {
         source.frames.push_back({std::move(*image), 0});
     }
+    return source;
+}
+
+bool RefreshSource(Role role) {
+    const size_t index = static_cast<size_t>(role);
+    const bool prepareSmoothing = std::any_of(
+        kMappings.begin(), kMappings.end(), [role](const CursorMapping& mapping) {
+            return mapping.role == role && (g_smoothingTypes & TypeBit(mapping.type));
+        });
+    const HCURSOR cursor = LoadCursorW(nullptr, kRoleIds[index]);
+    if (!cursor) {
+        g_needsRefresh[index] = true;
+        return false;
+    }
+    const auto frameInfo = CursorFrameInfo();
+    DWORD steps = 1;
+    DWORD duration = 0;
+    HCURSOR firstFrame = frameInfo ? frameInfo(cursor, 0, 0, &duration, &steps) : cursor;
+    const bool animated = role != Role::Indicator && firstFrame && steps > 1;
+    auto& previous = g_sources[index];
+    if (!g_needsRefresh[index] && animated && previous &&
+        previous->firstAnimationFrame == firstFrame) {
+        g_nextSourceProbe[index] = GetTickCount64() + kCursorSourceProbeIntervalMs;
+        return true;
+    }
+    CursorSource source;
+    if (role == Role::Indicator) {
+        // Use only the first arrow frame. Never flatten an XOR cursor into opaque pixels.
+        auto image = ReadCursor(firstFrame ? firstFrame : cursor, false);
+        if (!image) return false;
+        if (!image->colorHasAlpha) {
+            auto pixels = MaskToAlphaPixels(*image);
+            if (!pixels.empty()) {
+                image->color = std::move(pixels);
+                image->colorHasAlpha = true;
+            } else if (image->color.empty()) {
+                image->color.assign(image->mask.begin() + image->mask.size()/2, image->mask.end());
+                for (auto& pixel : image->color) pixel &= 0xFFFFFF;
+            }
+            image->mask.resize(image->color.size());
+        }
+        source.indicator = ResolveIndicator(*image, g_indicators);
+        source.frames.push_back({std::move(*image), 0});
+    } else {
+        source = ReadCursorSource(cursor, prepareSmoothing, firstFrame, steps, frameInfo);
+    }
 
     if (!previous || source != *previous) {
         for (size_t i = 0; i < kMappings.size(); ++i) {
@@ -1639,7 +2859,7 @@ bool RefreshSource(Role role) {
     g_needsRefresh[index] = false;
     // Registry notifications refresh immediately. A bounded fallback also sees
     // SetSystemCursor changes and works when the registry watch is unavailable.
-    g_nextSourceProbe[index] = GetTickCount64() + 1000;
+    g_nextSourceProbe[index] = GetTickCount64() + kCursorSourceProbeIntervalMs;
     return true;
 }
 
@@ -1794,14 +3014,476 @@ bool ReplacementEnabled(CursorMatch match) {
            (g_enabledTypes.load(std::memory_order_acquire) & TypeBit(kMappings[match.slot].type));
 }
 
+const TransparencyVariant* FindTransparencyVariant(HCURSOR cursor) {
+    const auto found = std::find_if(g_transparencyVariants.begin(), g_transparencyVariants.end(),
+        [cursor](const auto& variant) { return variant.cursor == cursor; });
+    return found == g_transparencyVariants.end() ? nullptr : &*found;
+}
 
 HCURSOR LogicalCursor(HCURSOR cursor) {
+    if (const auto* variant = FindTransparencyVariant(cursor)) {
+        cursor = variant->original;
+    }
     for (const auto& instance : g_instances) {
         if (instance.cursor == cursor) {
             return instance.original;
         }
     }
     return cursor;
+}
+
+PointerGroup ReadSystemPointerGroup(HCURSOR cursor) {
+    ICONINFOEXW info{sizeof(info)};
+    if (!GetIconInfoExW(cursor, &info)) {
+        return PointerGroup::Unknown;
+    }
+    IconBitmaps bitmaps;
+    bitmaps.hbmMask = info.hbmMask;
+    bitmaps.hbmColor = info.hbmColor;
+    if (!info.fIcon && (HasModuleName(info.szModName, L"USER32") ||
+                        HasModuleName(info.szModName, L"user32.dll"))) {
+        return PointerGroupForSystemId(info.wResID);
+    }
+    // Custom schemes can load a system role from a cursor file.
+    constexpr WORD systemIds[] = {kArrowId, kTextId, kCrossId, 32514, 32516, 32631,
+        kNwseResizeId, kNeswResizeId, kHorizontalResizeId, kVerticalResizeId, kMoveId,
+        32648, kLinkId, 32650, 32651, 32663, 32671, 32672};
+    for (const auto id : systemIds) {
+        if (cursor == LoadCursorW(nullptr, MAKEINTRESOURCEW(id))) {
+            return PointerGroupForSystemId(id);
+        }
+    }
+    return PointerGroup::Unknown;
+}
+
+struct SystemPointerGroupCacheEntry {
+    HCURSOR cursor = nullptr;
+    PointerGroup group = PointerGroup::Unknown;
+    uint32_t schemeRevision = 0;
+    ULONGLONG nextProbe = 0;
+};
+
+thread_local std::array<SystemPointerGroupCacheEntry, kRecentTransparencySources> g_systemPointerGroups;
+
+SystemPointerGroupCacheEntry* FindSystemPointerGroup(HCURSOR cursor) {
+    const auto found = std::find_if(g_systemPointerGroups.begin(), g_systemPointerGroups.end(),
+        [cursor](const auto& entry) { return entry.cursor == cursor; });
+    return found == g_systemPointerGroups.end() ? nullptr : &*found;
+}
+
+std::optional<PointerGroup> KnownPointerGroup(HCURSOR cursor, CursorMatch match) {
+    if (match.slot != kUnknownSlot) {
+        return PointerGroupForType(kMappings[match.slot].type);
+    }
+    if (const auto* entry = cursor ? FindSystemPointerGroup(cursor) : nullptr;
+        entry && entry->schemeRevision == g_schemeRevision.load(std::memory_order_relaxed) &&
+        GetTickCount64() < entry->nextProbe) {
+        return entry->group;
+    }
+    return std::nullopt;
+}
+
+PointerGroup PointerGroupForCursor(HCURSOR cursor, CursorMatch match) {
+    if (const auto group = KnownPointerGroup(cursor, match)) {
+        return *group;
+    }
+    if (!cursor) {
+        return PointerGroup::Unknown;
+    }
+    auto* entry = FindSystemPointerGroup(cursor);
+    if (!entry) {
+        entry = &*std::min_element(g_systemPointerGroups.begin(), g_systemPointerGroups.end(),
+            [](const auto& a, const auto& b) { return a.nextProbe < b.nextProbe; });
+    }
+    const auto schemeRevision = g_schemeRevision.load(std::memory_order_relaxed);
+    const auto group = ReadSystemPointerGroup(cursor);
+    *entry = {cursor, group, schemeRevision, GetTickCount64() + kCursorSourceProbeIntervalMs};
+    return group;
+}
+
+PointerGroup IdentifyPointerGroup(HCURSOR cursor) {
+    {
+        std::lock_guard lock(g_mutex);
+        for (const auto& instance : g_instances) {
+            if (instance.cursor == cursor) {
+                return PointerGroupForType(kMappings[instance.slot].type);
+            }
+        }
+    }
+    return PointerGroupForCursor(cursor, IdentifyCursor(cursor));
+}
+
+// The transparency source cache is read and written under g_mutex.
+TransparencySourceCacheEntry* FindTransparencySource(HCURSOR cursor) {
+    const auto found = std::find_if(g_transparencySources.begin(), g_transparencySources.end(),
+        [cursor](const auto& entry) { return entry.cursor == cursor; });
+    return found == g_transparencySources.end() ? nullptr : &*found;
+}
+
+bool TransparencySourceIsCurrent(const TransparencySourceCacheEntry& entry, ULONGLONG now) {
+    return entry.schemeRevision == g_schemeRevision.load(std::memory_order_relaxed) && now < entry.nextProbe;
+}
+
+const std::shared_ptr<const CursorSource>& RefreshTransparencySource(HCURSOR original) {
+    const auto now = GetTickCount64();
+    auto* entry = FindTransparencySource(original);
+    if (entry && TransparencySourceIsCurrent(*entry, now)) {
+        entry->lastUsed = ++g_transparencySourceUseCount;
+        return entry->source;
+    }
+    if (!entry) {
+        entry = &*std::min_element(g_transparencySources.begin(), g_transparencySources.end(),
+            [](const auto& a, const auto& b) { return a.lastUsed < b.lastUsed; });
+    }
+    const auto schemeRevision = g_schemeRevision.load(std::memory_order_relaxed);
+    const auto frameInfo = CursorFrameInfo();
+    DWORD steps = 1;
+    DWORD rate = 0;
+    const HCURSOR first = frameInfo ? frameInfo(original, 0, 0, &rate, &steps) : original;
+    auto image = ReadCursorSource(original, false, first, steps, frameInfo);
+    for (auto& frame : image.frames) {
+        // Mask-derived pixels have binary alpha, so the same pixels also work for smoothing.
+        if (!frame.image.colorHasAlpha) {
+            frame.image.smoothPixels = MaskToAlphaPixels(frame.image);
+        }
+    }
+    // System cursor artwork can change without a new handle or registry event.
+    std::shared_ptr<const CursorSource> source;
+    if (!image.frames.empty()) {
+        const auto* previous = entry->cursor == original ? entry->source.get() : nullptr;
+        if (previous && previous->frames == image.frames) {
+            source = entry->source;
+        } else {
+            std::array<const CursorSource*, kMaxTransparencyVariants> compared;
+            auto end = compared.begin();
+            for (const auto& variant : g_transparencyVariants) {
+                if (variant.original != original || variant.source.get() == previous ||
+                    std::find(compared.begin(), end, variant.source.get()) != end) {
+                    continue;
+                }
+                *end++ = variant.source.get();
+                if (variant.source->frames == image.frames) {
+                    source = variant.source;
+                    break;
+                }
+            }
+            if (!source) {
+                source = std::make_shared<const CursorSource>(std::move(image));
+            }
+        }
+    }
+    *entry = {original, std::move(source), schemeRevision, now + kCursorSourceProbeIntervalMs,
+              ++g_transparencySourceUseCount};
+    return entry->source;
+}
+
+HCURSOR TransparentCursorFor(HCURSOR original, unsigned step) {
+    const auto source = RefreshTransparencySource(original);
+    if (!source) {
+        return original;
+    }
+    const auto& frames = source->frames;
+    const bool usesInversion = std::all_of(frames.begin(), frames.end(),
+        [](const auto& frame) { return TransparencyPixels(frame.image).empty(); });
+    if (usesInversion) {
+        if (step < TransparencyStepForPercent(50)) {
+            return original;
+        }
+        step = kTransparencySteps;
+    }
+    for (const auto& variant : g_transparencyVariants) {
+        if (variant.original == original && variant.source == source && variant.step == step) {
+            return variant.cursor;
+        }
+    }
+    // Published handles can still be selected in an attached input queue.
+    // Keep them valid, and cap the number created per process.
+    size_t pixels = 0;
+    for (const auto& frame : frames) {
+        pixels += size_t(frame.image.width) * frame.image.height;
+    }
+    if (g_transparencyVariants.size() >= kMaxTransparencyVariants ||
+        pixels > kMaxTransparencyPixels - g_transparencyPixels) {
+        return original;
+    }
+    const HCURSOR cursor = MakeCursorSequence(*source, [step](const CursorImage& image) {
+        return MakeTransparentImage(image, step);
+    });
+    if (!cursor) {
+        return original;
+    }
+    try {
+        g_transparencyVariants.push_back({cursor, original, source, step});
+    } catch (...) {
+        DestroyCursor(cursor);
+        throw;
+    }
+    g_transparencyPixels += pixels;
+    g_hasTransparencyVariants.store(true);
+    return cursor;
+}
+
+HWND PointerOwnerWindow(const POINT* position = nullptr) {
+    GUITHREADINFO foreground{sizeof(foreground)};
+    if (GetGUIThreadInfo(0, &foreground) && foreground.hwndCapture) {
+        return foreground.hwndCapture;
+    }
+    return position ? WindowFromPoint(*position) : CursorWindowAtPointer();
+}
+
+HWND PointerOwnerOnCurrentThread() {
+    // WindowFromPoint can synchronously call a window on this thread.
+    thread_local bool lookingUp;
+    if (lookingUp) {
+        return nullptr;
+    }
+    lookingUp = true;
+    const auto window = PointerOwnerWindow();
+    lookingUp = false;
+    return GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId() ? window : nullptr;
+}
+
+bool TransparencyMessageIsCurrent(DWORD timestamp) {
+    return DWORD(GetTickCount() - timestamp) <= kTransparencyMessageMaxAgeMs;
+}
+
+std::optional<unsigned> ObservedPointerTransparencyStep() {
+    const auto& request = g_pointerTransparencyRequest;
+    return request.step && TransparencyMessageIsCurrent(request.timestamp)
+        ? request.step : std::nullopt;
+}
+
+// Called with g_mutex held.
+HCURSOR SelectTransparencyVariant(HCURSOR original, unsigned step, PointerGroup group, HWND window) {
+    if (!step || !window || g_stopping || !g_pointerTransparency.HasEffect() || g_processExcluded.load() ||
+        !(g_pointerTransparency.groups & GroupBit(group)) ||
+        (g_hasExclusions.load() && IsExcludedHostWindow(window))) {
+        return original;
+    }
+    CheckCursorSettings();
+    return TransparentCursorFor(original, step);
+}
+
+void DisplayPointerTransparency(HWND window, HCURSOR current, HCURSOR original, HCURSOR display) {
+    // SetCursor can synchronously call out to application code.
+    if (display != current) {
+        g_setCursorOriginal(display);
+    }
+    const auto selected = g_getCursorOriginal();
+    {
+        std::lock_guard lock(g_mutex);
+        if (display != original && selected == display) {
+            if (!g_stopping && g_pointerTransparency.HasEffect() && !g_processExcluded.load()) {
+                g_transparencyWindow.store(window);
+                return;
+            }
+        } else {
+            if (g_transparencyWindow.compare_exchange_strong(window, nullptr)) {
+                g_transparencyRestored.notify_all();
+            }
+            return;
+        }
+    }
+    // Settings or unload can race a native SetCursor callback.
+    g_setCursorOriginal(original);
+}
+
+void RefreshDisplayedPointerTransparency(HWND window, unsigned step, bool repeatedLevel = false) {
+    struct AppliedTransparency {
+        HWND owner;
+        HCURSOR display;
+        HCURSOR original;
+        const CursorSource* source;
+        unsigned step;
+        uint64_t settingsRevision;
+    };
+    thread_local AppliedTransparency applied{};
+    const HCURSOR current = g_getCursorOriginal();
+    HCURSOR original = current;
+    {
+        std::lock_guard lock(g_mutex);
+        if (repeatedLevel && step && applied.owner == window && current == applied.display &&
+            applied.step == step && applied.settingsRevision == g_transparencySettingsRevision &&
+            !g_stopping && !g_hasExclusions.load() && g_transparencyWindow.load() == window) {
+            CheckCursorSettings();
+            const auto* entry = FindTransparencySource(applied.original);
+            if (entry && applied.source == entry->source.get() &&
+                TransparencySourceIsCurrent(*entry, GetTickCount64())) {
+                return;
+            }
+        }
+        if (const auto* variant = FindTransparencyVariant(current)) {
+            original = variant->original;
+        }
+    }
+    if (step) {
+        CURSORINFO visible{sizeof(visible)};
+        if (!original || !GetCursorInfo(&visible) || !(visible.flags & CURSOR_SHOWING) ||
+            visible.hCursor != current) {
+            return;
+        }
+    }
+
+    thread_local HCURSOR classified;
+    thread_local PointerGroup group = PointerGroup::Unknown;
+    if (step && original != classified) {
+        group = IdentifyPointerGroup(original);
+        classified = original;
+    }
+    HCURSOR display;
+    {
+        std::lock_guard lock(g_mutex);
+        display = SelectTransparencyVariant(original, step, group, window);
+        const auto* entry = display != original ? FindTransparencySource(original) : nullptr;
+        applied = entry
+            ? AppliedTransparency{window, display, original, entry->source.get(),
+                                  step, g_transparencySettingsRevision}
+            : AppliedTransparency{};
+    }
+    DisplayPointerTransparency(window, current, original, display);
+}
+
+void ApplyPointerTransparency(HWND window, unsigned step) {
+    if (GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId()) {
+        return;
+    }
+    if (step == kResetTransparencyStep) {
+        g_pointerTransparencyRequest = {};
+        RefreshDisplayedPointerTransparency(window, 0);
+    } else if (const HWND owner = PointerOwnerOnCurrentThread()) {
+        const bool repeatedLevel = ObservedPointerTransparencyStep() == step;
+        g_pointerTransparencyRequest = {step, GetTickCount()};
+        RefreshDisplayedPointerTransparency(owner, step, repeatedLevel);
+    }
+}
+
+HCURSOR DefaultCursorForHit(HWND owner, int hit) {
+    if (hit == HTCLIENT) {
+        // A class without a cursor leaves the current cursor to the application.
+        return reinterpret_cast<HCURSOR>(GetClassLongPtrW(owner, GCLP_HCURSOR));
+    }
+    WORD cursorId;
+    switch (hit) {
+    case HTLEFT: case HTRIGHT:
+        cursorId = kHorizontalResizeId;
+        break;
+    case HTTOP: case HTBOTTOM:
+        cursorId = kVerticalResizeId;
+        break;
+    case HTTOPLEFT: case HTBOTTOMRIGHT:
+        cursorId = kNwseResizeId;
+        break;
+    case HTTOPRIGHT: case HTBOTTOMLEFT:
+        cursorId = kNeswResizeId;
+        break;
+    default:
+        cursorId = kArrowId;
+        break;
+    }
+    return LoadCursorW(nullptr, MAKEINTRESOURCEW(cursorId));
+}
+
+bool SelectTransparentDefaultCursor(HWND window, HWND owner, WPARAM wParam, LPARAM lParam, unsigned step) {
+    const int hit = static_cast<short>(LOWORD(lParam));
+    const WORD mouseMessage = HIWORD(lParam);
+    if ((hit < HTCLIENT || hit > HTHELP) ||
+        (mouseMessage != WM_MOUSEMOVE && mouseMessage != WM_NCMOUSEMOVE)) {
+        return false;
+    }
+    const DWORD thread = GetCurrentThreadId();
+    if (GetWindowThreadProcessId(window, nullptr) != thread) {
+        return false;
+    }
+    const bool sizingBorder = hit >= HTSIZEFIRST && hit <= HTSIZELAST;
+    const HWND parent = !sizingBorder && (GetWindowLongPtrW(window, GWL_STYLE) & WS_CHILD)
+        ? GetParent(window) : nullptr;
+    if (parent && GetWindowThreadProcessId(parent, nullptr) != thread) {
+        return false;
+    }
+    // The cursor owner in WM_SETCURSOR stays the same when the message reaches a parent.
+    const HCURSOR original = DefaultCursorForHit(owner, hit);
+    if (!original) {
+        return false;
+    }
+    const auto group = IdentifyPointerGroup(original);
+    HCURSOR display;
+    {
+        std::lock_guard lock(g_mutex);
+        display = SelectTransparencyVariant(original, step, group, owner);
+    }
+    if (display == original) {
+        return false;
+    }
+    // Windows handles sizing borders directly and otherwise offers the message
+    // to the parent before setting the default cursor.
+    if (!parent || !SendMessageW(parent, WM_SETCURSOR, wParam, lParam)) {
+        DisplayPointerTransparency(owner, g_getCursorOriginal(), original, display);
+    }
+    return true;
+}
+
+LRESULT DefaultWindowProcForPointer(decltype(&DefWindowProcW) original, HWND window,
+                                    UINT message, WPARAM wParam, LPARAM lParam) {
+    thread_local bool refreshing;
+    if (message != WM_SETCURSOR || refreshing || !g_transparencyGroups.load() || g_processExcluded.load()) {
+        return original(window, message, wParam, lParam);
+    }
+    const auto step = ObservedPointerTransparencyStep().value_or(g_activeTransparencyStep.load());
+    const auto owner = reinterpret_cast<HWND>(wParam);
+    if (!step || GetWindowThreadProcessId(owner, nullptr) != GetCurrentThreadId()) {
+        return original(window, message, wParam, lParam);
+    }
+    try {
+        if (SelectTransparentDefaultCursor(window, owner, wParam, lParam, step)) {
+            return TRUE;
+        }
+    } catch (...) {
+        // Preserve native cursor handling when the variant cannot be prepared.
+    }
+    const auto result = original(window, message, wParam, lParam);
+    refreshing = true;
+    try {
+        RefreshDisplayedPointerTransparency(owner, step);
+    } catch (...) {
+    }
+    refreshing = false;
+    return result;
+}
+
+LRESULT WINAPI DefWindowProcWHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    return DefaultWindowProcForPointer(g_defWindowProcWOriginal, window, message, wParam, lParam);
+}
+
+LRESULT WINAPI DefWindowProcAHook(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    return DefaultWindowProcForPointer(g_defWindowProcAOriginal, window, message, wParam, lParam);
+}
+
+bool HandlePointerTransparencyMessage(const MSG* message) {
+    if (!message || !g_transparencyMessage || message->message != g_transparencyMessage) {
+        return false;
+    }
+    if (!g_transparencyGroups.load() && !g_transparencyWindow.load()) {
+        g_pointerTransparencyRequest = {};
+        return true;
+    }
+    const auto step = message->wParam;
+    if (step == kResetTransparencyStep ||
+        (step <= kTransparencySteps && TransparencyMessageIsCurrent(DWORD(message->lParam)))) {
+        try {
+            ApplyPointerTransparency(message->hwnd, static_cast<unsigned>(step));
+        } catch (...) {
+            ApplyPointerTransparency(message->hwnd, kResetTransparencyStep);
+        }
+    }
+    return true;
+}
+
+LRESULT WINAPI DispatchMessageWHook(const MSG* message) {
+    return HandlePointerTransparencyMessage(message) ? 0 : g_dispatchMessageWOriginal(message);
+}
+
+LRESULT WINAPI DispatchMessageAHook(const MSG* message) {
+    return HandlePointerTransparencyMessage(message) ? 0 : g_dispatchMessageAOriginal(message);
 }
 
 HCURSOR InstanceFor(Replacement& image, HCURSOR original,
@@ -1814,7 +3496,8 @@ HCURSOR InstanceFor(Replacement& image, HCURSOR original,
     const size_t slot = static_cast<size_t>(&mapping - kMappings.data());
     for (auto& instance : g_instances) {
         if (instance.original == original && instance.slot == slot &&
-            instance.smooth == image.smooth && instance.source->frames == source.frames) {
+            instance.smooth == image.smooth && instance.source->indicator == source.indicator &&
+            instance.source->frames == source.frames) {
             // Reuse a previous appearance without invalidating any handle that
             // an attached or inherited input queue may still be displaying.
             instance.generation = image.generation;
@@ -1858,7 +3541,7 @@ public:
 };
 
 HCURSOR WINAPI GetCursorHook() {
-    if (!g_hasInstances.load()) {
+    if (!g_hasInstances.load() && !g_hasTransparencyVariants.load()) {
         return g_getCursorOriginal();
     }
     std::lock_guard lock(g_mutex);
@@ -1868,7 +3551,13 @@ HCURSOR WINAPI GetCursorHook() {
 HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
     try {
         const bool enabled = ReplacementEnabled(match);
-        if (!enabled && !g_hasInstances.load()) {
+        const auto observedStep = ObservedPointerTransparencyStep();
+        const auto groups = g_transparencyGroups.load();
+        const bool hasTransparency = cursor && g_transparencyMessage && groups && !g_processExcluded.load() &&
+            observedStep.value_or(g_activeTransparencyStep.load()) != 0;
+        const auto knownGroup = hasTransparency ? KnownPointerGroup(cursor, match) : std::nullopt;
+        const bool checkTransparency = hasTransparency && (!knownGroup || (groups & GroupBit(*knownGroup)));
+        if (!enabled && !checkTransparency && !g_hasInstances.load() && !g_hasTransparencyVariants.load()) {
             return g_setCursorOriginal(cursor);
         }
 
@@ -1899,6 +3588,9 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             previousWindow = hostWindow;
             findingHostWindow = false;
         }
+        const auto pointerOwner = checkTransparency && hostReady ? PointerOwnerOnCurrentThread() : nullptr;
+        const auto pointerGroup = pointerOwner
+            ? (knownGroup ? *knownGroup : PointerGroupForCursor(cursor, match)) : PointerGroup::Unknown;
 
         std::unique_lock lock(g_mutex);
         HCURSOR display = cursor;
@@ -1935,12 +3627,24 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
             }
         }
 
+        const auto base = display;
+        display = SelectTransparencyVariant(base, observedStep.value_or(g_activeTransparencyStep.load()),
+                                            pointerGroup, pointerOwner);
         ActiveCursorCall active;
         lock.unlock();
         // SetCursor emits synchronous WinEvents. No shared-state lock may span it.
         const HCURSOR previous = g_setCursorOriginal(display);
         lock.lock();
         const HCURSOR logicalPrevious = LogicalCursor(previous);
+        if (display != base && g_getCursorOriginal() == display) {
+            if (!g_stopping && g_pointerTransparency.HasEffect() && !g_processExcluded.load()) {
+                g_transparencyWindow.store(pointerOwner);
+            } else {
+                lock.unlock();
+                g_setCursorOriginal(base);
+                return logicalPrevious;
+            }
+        }
         lock.unlock();
         return logicalPrevious;
     } catch (...) {
@@ -1951,15 +3655,536 @@ HCURSOR SetCursorForMatch(HCURSOR cursor, CursorMatch match) {
 HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
     try {
         // Also accept handles obtained through a visual snapshot API.
-        if (g_hasInstances.load()) {
+        if (g_hasInstances.load() || g_hasTransparencyVariants.load()) {
             std::lock_guard lock(g_mutex);
             cursor = LogicalCursor(cursor);
         }
-        const auto match = g_processExcluded.load(std::memory_order_acquire)
-            ? CursorMatch{} : IdentifyCursor(cursor);
+        const bool hasReplacements = g_enabledTargets.load(std::memory_order_acquire) &&
+                                     g_enabledTypes.load(std::memory_order_acquire);
+        const bool shouldIdentify = !g_processExcluded.load(std::memory_order_acquire) &&
+            (hasReplacements || (g_transparencyMessage && g_transparencyGroups.load() &&
+             ObservedPointerTransparencyStep().value_or(g_activeTransparencyStep.load())));
+        const auto match = shouldIdentify ? IdentifyCursor(cursor) : CursorMatch{};
         return SetCursorForMatch(cursor, match);
     } catch (...) {
         return g_setCursorOriginal(cursor);
+    }
+}
+
+PointerTransparencySettings ReadPointerTransparencySettings() {
+    constexpr std::array switches = {
+        std::pair{PointerGroup::Normal, L"transparency.pointerTypes.normal"},
+        std::pair{PointerGroup::InputAndSelection, L"transparency.pointerTypes.inputAndSelection"},
+        std::pair{PointerGroup::LinksAndButtons, L"transparency.pointerTypes.linksAndButtons"},
+        std::pair{PointerGroup::MoveAndResize, L"transparency.pointerTypes.moveAndResize"},
+        std::pair{PointerGroup::Autoscroll, L"transparency.pointerTypes.autoscroll"},
+        std::pair{PointerGroup::BusyAndUnavailable, L"transparency.pointerTypes.busyAndUnavailable"},
+    };
+    PointerTransparencySettings settings;
+    settings.enabled = Wh_GetIntSetting(L"transparencyEnabled") != 0;
+    settings.activePercent = static_cast<unsigned>(std::clamp(Wh_GetIntSetting(L"transparency.activePercent"), 0, 100));
+    settings.idlePercent = static_cast<unsigned>(std::clamp(Wh_GetIntSetting(L"transparency.idlePercent"), 0, 100));
+    settings.idleDelayMs = 1000ULL * (std::max)(1, Wh_GetIntSetting(L"transparency.idleDelaySeconds"));
+    settings.idleTransitionMs = (std::max)(0, Wh_GetIntSetting(L"transparency.idleTransitionMs"));
+    settings.restoreMs = (std::max)(0, Wh_GetIntSetting(L"transparency.restoreDurationMs"));
+    for (const auto& [group, name] : switches) {
+        if (Wh_GetIntSetting(name)) {
+            settings.groups |= GroupBit(group);
+        }
+    }
+    return settings;
+}
+
+PointerTransparencySettings CurrentPointerTransparencySettings() {
+    std::lock_guard lock(g_observerSettingsMutex);
+    return g_observerSettings;
+}
+
+void PublishObserverSettings(const PointerTransparencySettings& settings) {
+    // The mouse-hook thread only contends with snapshot publication, never cursor rendering.
+    std::lock_guard lock(g_observerSettingsMutex);
+    g_observerSettings = settings;
+}
+
+// The shell process owns one mouse observer for the session. The callback
+// runs on the observer thread and does not alter the input event.
+thread_local ULONGLONG g_observedMouseActivity;
+
+ULONGLONG TransparencyTimeMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+LRESULT CALLBACK ObserveMouseActivity(int code, WPARAM event, LPARAM data) {
+    if (code == HC_ACTION) {
+        g_observedMouseActivity = TransparencyTimeMs();
+    }
+    return CallNextHookEx(nullptr, code, event, data);
+}
+
+bool PostTransparency(HWND window, unsigned step) {
+    return window && g_transparencyMessage &&
+           PostMessageW(window, g_transparencyMessage, step, static_cast<LPARAM>(GetTickCount()));
+}
+
+struct TransparencyDelivery {
+    HWND window = nullptr;
+    unsigned step = 0;
+    ULONGLONG time = 0;
+
+    bool NeedsFrame(HWND target, unsigned level, ULONGLONG now) const {
+        return window != target || step != level || now - time >= kTransparencySyncMs;
+    }
+};
+
+bool WaitForTransparencyUpdate(const HANDLE* signals, DWORD count, DWORD wait) {
+    const auto nextInputUpdate = TransparencyTimeMs() + (std::min)(wait, kTransparencyFrameMs);
+    for (;;) {
+        const auto result = MsgWaitForMultipleObjectsEx(count, signals, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) {
+            return false;
+        }
+        // Keep pumping low-level mouse callbacks without doing an owner lookup for each one.
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            DispatchMessageW(&message);
+        }
+        if (result != WAIT_OBJECT_0 + count) {
+            return true;
+        }
+        const auto now = TransparencyTimeMs();
+        if (now >= nextInputUpdate) {
+            return true;
+        }
+        wait = static_cast<DWORD>(nextInputUpdate - now);
+    }
+}
+
+constexpr wchar_t kSystemSelectorSetting[] = L"extras.fixLocationAndPerson";
+constexpr DWORD kSystemSelectorPollMs = 2000;
+constexpr ULONGLONG kSystemSelectorRetryMs = 30'000;
+
+struct SystemSelector {
+    UINT id;
+    PCWSTR value;
+    PCWSTR stockFile;
+    std::optional<CursorImage> stock;
+    std::vector<CursorFrame> applied;
+    std::wstring appliedPath;
+    std::wstring lastAttemptPath;
+    ULONGLONG nextAttempt = 0;
+    ULONGLONG nextStockAttempt = 0;
+    int stockWidth = 0;
+    int stockHeight = 0;
+};
+
+struct LoadedSelectorCursor {
+    HCURSOR value;
+
+    ~LoadedSelectorCursor() {
+        if (value) {
+            DestroyCursor(value);
+        }
+    }
+
+    bool Apply(UINT id) {
+        if (!SetSystemCursor(value, id)) {
+            Wh_Log(L"Could not set system cursor %u: %lu", id, GetLastError());
+            return false;
+        }
+        value = nullptr;
+        return true;
+    }
+};
+
+HANDLE g_systemSelectorStop;
+HANDLE g_systemSelectorThread;
+
+std::wstring SystemSelectorPath(PCWSTR value) {
+    // Get the expanded file name from the active scheme, not the saved presets.
+    std::wstring path(512, L'\0');
+    for (;;) {
+        DWORD bytes = static_cast<DWORD>(path.size() * sizeof(wchar_t));
+        const LSTATUS result = RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", value,
+                                            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                                            nullptr, path.data(), &bytes);
+        if (result == ERROR_SUCCESS && bytes >= sizeof(wchar_t)) {
+            path.resize(bytes / sizeof(wchar_t) - 1);
+            return path;
+        }
+        if (result != ERROR_MORE_DATA || bytes <= path.size() * sizeof(wchar_t) ||
+            bytes > 32768 * sizeof(wchar_t)) {
+            return {};
+        }
+        path.resize(bytes / sizeof(wchar_t));
+    }
+}
+
+HCURSOR LoadSystemSelectorFile(const std::wstring& path, int width, int height) {
+    // Keep ordinary network-share paths out of the shell worker.
+    if (path.size() < 3 || path[1] != L':' || path[2] != L'\\' ||
+        GetDriveTypeW(path.substr(0, 3).c_str()) != DRIVE_FIXED) {
+        return nullptr;
+    }
+    return static_cast<HCURSOR>(LoadImageW(nullptr, path.c_str(), IMAGE_CURSOR,
+                                          width, height, LR_LOADFROMFILE));
+}
+
+std::vector<CursorFrame> SystemSelectorFrames(HCURSOR cursor) {
+    const auto frameInfo = CursorFrameInfo();
+    if (!cursor || !frameInfo) {
+        return {};
+    }
+    DWORD steps = 0;
+    DWORD rate = 0;
+    const auto first = frameInfo(cursor, 0, 0, &rate, &steps);
+    if (!first || !steps) {
+        return {};
+    }
+    return ReadCursorSource(cursor, false, first, steps, frameInfo).frames;
+}
+
+bool IsStockSystemSelector(const std::vector<CursorFrame>& frames, const CursorImage& stock) {
+    return frames.size() == 1 && frames.front().image == stock;
+}
+
+void RepairSystemSelector(SystemSelector& selector, const std::wstring& stockDirectory,
+                          bool restoring) {
+    auto path = restoring ? std::wstring{} : SystemSelectorPath(selector.value);
+    const auto stockPath = stockDirectory + selector.stockFile;
+    const bool usesStockPath = !path.empty() &&
+        CompareStringOrdinal(path.c_str(), -1, stockPath.c_str(), -1, TRUE) == CSTR_EQUAL;
+    if (selector.applied.empty() && (path.empty() || usesStockPath)) {
+        return;
+    }
+
+    const auto system = LoadCursorW(nullptr, MAKEINTRESOURCEW(selector.id));
+    const auto image = ReadCursor(system, false, 256);
+    if (!image) {
+        return;
+    }
+    const int width = image->width;
+    const int height = image->height;
+    if (width != selector.stockWidth || height != selector.stockHeight) {
+        selector.stock.reset();
+        selector.stockWidth = width;
+        selector.stockHeight = height;
+        selector.nextAttempt = 0;
+        selector.nextStockAttempt = 0;
+    }
+    const auto now = GetTickCount64();
+    if (!selector.stock && now >= selector.nextStockAttempt) {
+        selector.nextStockAttempt = now + kSystemSelectorRetryMs;
+        const LoadedSelectorCursor stock{LoadSystemSelectorFile(stockPath, width, height)};
+        selector.stock = ReadCursor(stock.value, false, 256);
+    }
+    if (!selector.stock) {
+        return;
+    }
+
+    const bool isStock = *image == *selector.stock &&
+                         IsStockSystemSelector(SystemSelectorFrames(system), *selector.stock);
+    if (!isStock) {
+        if (selector.applied.empty() || path == selector.appliedPath) {
+            return;
+        }
+        if (SystemSelectorFrames(system) != selector.applied) {
+            selector.applied.clear();
+            return;
+        }
+    }
+
+    if (path.empty() || (isStock && usesStockPath)) {
+        if (!isStock) {
+            LoadedSelectorCursor stock{LoadSystemSelectorFile(stockPath, width, height)};
+            if (!stock.value ||
+                SystemSelectorFrames(LoadCursorW(nullptr, MAKEINTRESOURCEW(selector.id))) != selector.applied ||
+                !stock.Apply(selector.id)) {
+                return;
+            }
+        }
+        selector.applied.clear();
+        selector.lastAttemptPath.clear();
+        return;
+    }
+
+    if (path == selector.lastAttemptPath && now < selector.nextAttempt) {
+        return;
+    }
+    selector.lastAttemptPath = path;
+    // Back off for unreadable files and stock cursors already supplied by the scheme.
+    selector.nextAttempt = now + kSystemSelectorRetryMs;
+    LoadedSelectorCursor desired{LoadSystemSelectorFile(path, width, height)};
+    if (!desired.value) {
+        return;
+    }
+    auto frames = SystemSelectorFrames(desired.value);
+    if (frames.empty() || (isStock && IsStockSystemSelector(frames, *selector.stock))) {
+        return;
+    }
+    // A scheme or a competing cursor can change while the file is being loaded.
+    if (SystemSelectorPath(selector.value) != path) {
+        selector.nextAttempt = 0;
+        return;
+    }
+    const auto current = SystemSelectorFrames(LoadCursorW(nullptr, MAKEINTRESOURCEW(selector.id)));
+    const bool canWrite = isStock ? IsStockSystemSelector(current, *selector.stock)
+                                  : current == selector.applied;
+    if (!canWrite) {
+        selector.nextAttempt = 0;
+        return;
+    }
+    if (!desired.Apply(selector.id)) {
+        return;
+    }
+    selector.applied = std::move(frames);
+    selector.appliedPath = std::move(path);
+    selector.nextAttempt = 0;
+}
+
+bool WaitForLocalShell(HANDLE stop, DWORD pollMs = 100) {
+    DWORD shellPid = 0;
+    while (!GetWindowThreadProcessId(GetShellWindow(), &shellPid)) {
+        if (WaitForSingleObject(stop, pollMs) != WAIT_TIMEOUT) {
+            return false;
+        }
+    }
+    return shellPid == GetCurrentProcessId();
+}
+
+DWORD WINAPI RunSystemSelectorRepair(void*) {
+    if (!WaitForLocalShell(g_systemSelectorStop, kSystemSelectorPollMs)) {
+        return 0;
+    }
+    wchar_t windowsDir[MAX_PATH];
+    const UINT length = GetWindowsDirectoryW(windowsDir, ARRAYSIZE(windowsDir));
+    if (!length || length >= ARRAYSIZE(windowsDir)) {
+        return 0;
+    }
+    std::array selectors = {
+        SystemSelector{.id = 32671, .value = L"Pin", .stockFile = L"aero_pin.cur"},
+        SystemSelector{.id = 32672, .value = L"Person", .stockFile = L"aero_person.cur"},
+    };
+    std::wstring stockDirectory;
+    try {
+        stockDirectory = std::wstring(windowsDir, length) + L"\\Cursors\\";
+        // SPI_SETCURSORS can reset a cursor without a broadcast or a registry write.
+        while (WaitForSingleObject(g_systemSelectorStop, 0) == WAIT_TIMEOUT) {
+            for (auto& selector : selectors) {
+                RepairSystemSelector(selector, stockDirectory, false);
+            }
+            if (WaitForSingleObject(g_systemSelectorStop, kSystemSelectorPollMs) != WAIT_TIMEOUT) {
+                break;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"System cursor repair worker failed");
+    }
+    for (auto& selector : selectors) {
+        if (selector.applied.empty()) {
+            continue;
+        }
+        try {
+            RepairSystemSelector(selector, stockDirectory, true);
+        } catch (...) {
+            Wh_Log(L"Could not restore system cursor %u", selector.id);
+        }
+    }
+    return 0;
+}
+
+void UpdateSystemSelectorRepair(bool unloading = false) {
+    if (!HasModuleName(ProcessImagePath(GetCurrentProcess()), L"explorer.exe")) {
+        return;
+    }
+    std::lock_guard lock(g_observerMutex);
+    const bool enabled = !unloading && Wh_GetIntSetting(kSystemSelectorSetting);
+    if (enabled) {
+        std::lock_guard stateLock(g_mutex);
+        if (g_stopping ||
+            (g_systemSelectorThread && WaitForSingleObject(g_systemSelectorThread, 0) == WAIT_TIMEOUT)) {
+            return;
+        }
+    }
+    if (g_systemSelectorThread) {
+        SetEvent(g_systemSelectorStop);
+        WaitForSingleObject(g_systemSelectorThread, INFINITE);
+        CloseHandle(g_systemSelectorThread);
+        CloseHandle(g_systemSelectorStop);
+        g_systemSelectorThread = g_systemSelectorStop = nullptr;
+    }
+    if (!enabled) {
+        return;
+    }
+    g_systemSelectorStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_systemSelectorStop) {
+        g_systemSelectorThread =
+            CreateThread(nullptr, 0, RunSystemSelectorRepair, nullptr, 0, nullptr);
+        if (!g_systemSelectorThread) {
+            CloseHandle(g_systemSelectorStop);
+            g_systemSelectorStop = nullptr;
+        }
+    }
+}
+
+DWORD WINAPI RunPointerTransparencyObserver(void*) {
+    if (!WaitForLocalShell(g_observerStop)) {
+        return 0;
+    }
+    MSG message;
+    PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<PCWSTR>(&ObserveMouseActivity), &module)) {
+        return 0;
+    }
+    HHOOK mouseHook = nullptr;
+    const HANDLE frameTimer = CreateWaitableTimerExW(nullptr, nullptr,
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_MODIFY_STATE | SYNCHRONIZE);
+    bool frameTimerRunning = false;
+    g_observedMouseActivity = TransparencyTimeMs();
+    TransparencyRamp ramp;
+    HWND window = nullptr;
+    ULONGLONG nextOwnerCheck = 0;
+    unsigned lastPostedStep = 0;
+    TransparencyDelivery lastAttempt;
+    bool havePoint = false;
+    POINT previousPoint{};
+    const HANDLE signals[] = {g_observerStop, g_observerWake, frameTimer};
+    for (;;) {
+        const auto settings = CurrentPointerTransparencySettings();
+        if (!settings.HasEffect()) {
+            break;
+        }
+        const auto now = TransparencyTimeMs();
+        const bool hasTransition = settings.activePercent != settings.idlePercent;
+        if (hasTransition && !mouseHook) {
+            mouseHook = SetWindowsHookExW(WH_MOUSE_LL, ObserveMouseActivity, module, 0);
+            if (!mouseHook) {
+                break;
+            }
+            g_observedMouseActivity = now;
+        } else if (!hasTransition && mouseHook) {
+            UnhookWindowsHookEx(mouseHook);
+            mouseHook = nullptr;
+        }
+        const auto sinceMouse = [now] {
+            return now >= g_observedMouseActivity ? now - g_observedMouseActivity : 0;
+        };
+        // A fully visible active cursor needs no owner lookup for each input wake.
+        // Keep periodic checks for windows that appear beneath a stationary pointer.
+        if (settings.activePercent || lastPostedStep || ramp.InProgress(now) ||
+            (hasTransition && sinceMouse() >= settings.idleDelayMs) || now >= nextOwnerCheck) {
+            POINT point{};
+            const bool positioned = GetCursorPos(&point);
+            if (positioned && hasTransition) {
+                if (havePoint && (point.x != previousPoint.x || point.y != previousPoint.y)) {
+                    g_observedMouseActivity = now;
+                }
+                previousPoint = point;
+                havePoint = true;
+            }
+            const HWND owner = PointerOwnerWindow(positioned ? &point : nullptr);
+            if (GetWindowThreadProcessId(owner, nullptr) != GetWindowThreadProcessId(window, nullptr)) {
+                PostTransparency(window, kResetTransparencyStep);
+                ramp.SnapTo(TransparencyStepForPercent(settings.activePercent), now);
+                lastPostedStep = 0;
+                g_observedMouseActivity = now;
+            }
+            window = owner;
+            nextOwnerCheck = now + kTransparencySyncMs;
+        }
+
+        const auto elapsed = sinceMouse();
+        const bool idle = window && hasTransition && elapsed >= settings.idleDelayMs;
+        const auto step = PointerTransparencyStep(ramp, settings, idle, now);
+        const bool animating = ramp.InProgress(now);
+        if (window && (step || lastPostedStep || settings.activePercent) &&
+            lastAttempt.NeedsFrame(window, step, now)) {
+            // Throttle failed attempts too. Keep restoration pending until a zero level is posted.
+            lastAttempt = {window, step, now};
+            if (!IsHungAppWindow(window) && PostTransparency(window, step)) {
+                lastPostedStep = step;
+            }
+        }
+
+        if (frameTimer && animating && !frameTimerRunning) {
+            LARGE_INTEGER firstFrame{};
+            firstFrame.QuadPart = -static_cast<LONGLONG>(kTransparencyFrameMs) * 10'000;
+            frameTimerRunning = SetWaitableTimer(
+                frameTimer, &firstFrame, kTransparencyFrameMs, nullptr, nullptr, FALSE);
+        } else if (!animating && frameTimerRunning) {
+            CancelWaitableTimer(frameTimer);
+            frameTimerRunning = false;
+        }
+        DWORD wait = frameTimerRunning ? INFINITE : (animating ? kTransparencyFrameMs : kTransparencySyncMs);
+        if (hasTransition && !idle && elapsed < settings.idleDelayMs) {
+            wait = static_cast<DWORD>((std::min)(ULONGLONG(wait), settings.idleDelayMs - elapsed));
+        }
+        if (now < nextOwnerCheck) {
+            wait = static_cast<DWORD>((std::min)(ULONGLONG(wait), nextOwnerCheck - now));
+        }
+        if (!WaitForTransparencyUpdate(signals, frameTimerRunning ? 3 : 2, wait)) {
+            break;
+        }
+    }
+    PostTransparency(window, kResetTransparencyStep);
+    if (frameTimer) {
+        CloseHandle(frameTimer);
+    }
+    if (mouseHook) {
+        UnhookWindowsHookEx(mouseHook);
+    }
+    return 0;
+}
+
+void StopPointerTransparencyObserver() {
+    if (g_observerThread) {
+        SetEvent(g_observerStop);
+        WaitForSingleObject(g_observerThread, INFINITE);
+        CloseHandle(g_observerThread);
+        CloseHandle(g_observerStop);
+        CloseHandle(g_observerWake);
+        g_observerThread = g_observerStop = g_observerWake = nullptr;
+    }
+}
+
+void UpdatePointerTransparencyObserver() {
+    if (!g_transparencyMessage || !HasModuleName(ProcessImagePath(GetCurrentProcess()), L"explorer.exe")) {
+        return;
+    }
+    std::lock_guard lock(g_observerMutex);
+    if (!CurrentPointerTransparencySettings().HasEffect()) {
+        StopPointerTransparencyObserver();
+        return;
+    }
+    if (g_observerThread && WaitForSingleObject(g_observerThread, 0) == WAIT_TIMEOUT) {
+        SetEvent(g_observerWake);
+        return;
+    }
+    StopPointerTransparencyObserver();
+    g_observerStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_observerWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_observerStop && g_observerWake) {
+        g_observerThread = CreateThread(nullptr, 0, RunPointerTransparencyObserver, nullptr, 0, nullptr);
+    }
+    if (!g_observerThread) {
+        if (g_observerStop) CloseHandle(g_observerStop);
+        if (g_observerWake) CloseHandle(g_observerWake);
+        g_observerStop = g_observerWake = nullptr;
+    }
+}
+
+void ResetPointerTransparency() {
+    const HWND window = g_transparencyWindow.load();
+    if (window && GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId()) {
+        ApplyPointerTransparency(window, kResetTransparencyStep);
+    } else if (PostTransparency(window, kResetTransparencyStep)) {
+        std::unique_lock lock(g_mutex);
+        g_transparencyRestored.wait_for(lock, std::chrono::milliseconds(125), [window] {
+            return g_transparencyWindow.load() != window;
+        });
     }
 }
 
@@ -1992,6 +4217,10 @@ void UpdateSettings() {
         std::pair{CursorType::SelectionArrows, L"cursors.selectionArrows"},
         std::pair{CursorType::Cell, L"cursors.cell"},
         std::pair{CursorType::VerticalText, L"cursors.verticalText"},
+        std::pair{CursorType::Unavailable, L"cursors.unavailable"},
+        std::pair{CursorType::DragMove, L"indicators.move"},
+        std::pair{CursorType::DragCopy, L"indicators.copy"},
+        std::pair{CursorType::DragLink, L"indicators.link"},
     };
     uint32_t enabledTypes = 0;
     for (const auto& [type, name] : cursorSettings) {
@@ -1999,6 +4228,7 @@ void UpdateSettings() {
             enabledTypes |= TypeBit(type);
         }
     }
+    smoothingTypes &= enabledTypes;
     uint32_t enabledTargets = 0;
     for (const auto& [target, name] : targetSettings) {
         if (Wh_GetIntSetting(name)) {
@@ -2008,7 +4238,11 @@ void UpdateSettings() {
     auto exclusions = ReadExcludedApplications();
     const bool processExcluded = !exclusions.empty() &&
         IsExcluded(ProcessImagePath(GetCurrentProcess()), exclusions);
+    const auto pointerTransparency = ReadPointerTransparencySettings();
+    const auto indicators = ReadIndicatorSettings();
     std::lock_guard lock(g_mutex);
+    g_indicators = indicators;
+    g_needsRefresh[static_cast<size_t>(Role::Indicator)] = true;
     const uint32_t changedSmoothing = g_smoothingTypes ^ smoothingTypes;
     if (changedSmoothing) {
         for (const auto& mapping : kMappings) {
@@ -2023,6 +4257,12 @@ void UpdateSettings() {
     g_processExcluded.store(processExcluded, std::memory_order_release);
     g_enabledTargets.store(enabledTargets, std::memory_order_release);
     g_enabledTypes.store(enabledTypes, std::memory_order_release);
+    g_pointerTransparency = pointerTransparency;
+    ++g_transparencySettingsRevision;
+    g_activeTransparencyStep.store(pointerTransparency.HasEffect()
+        ? TransparencyStepForPercent(pointerTransparency.activePercent) : 0);
+    g_transparencyGroups.store(pointerTransparency.HasEffect() ? pointerTransparency.groups : 0);
+    PublishObserverSettings(g_stopping ? PointerTransparencySettings{} : pointerTransparency);
 }
 
 }  // namespace
@@ -2032,7 +4272,6 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     g_needsRefresh.fill(true);
-    ObserveOffice();
     UpdateSettings();
 
     if (!WindhawkUtils::SetFunctionHook(GetCursor, GetCursorHook, &g_getCursorOriginal) ||
@@ -2040,18 +4279,44 @@ BOOL Wh_ModInit() {
         CloseSettingsWatch();
         return FALSE;
     }
+    const UINT transparencyMessage = RegisterWindowMessageW(L"Windhawk.CursorSchemeExtension.PointerTransparency.v2");
+    if (transparencyMessage &&
+        WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchMessageWHook, &g_dispatchMessageWOriginal) &&
+        WindhawkUtils::SetFunctionHook(DispatchMessageA, DispatchMessageAHook, &g_dispatchMessageAOriginal)) {
+        g_transparencyMessage = transparencyMessage;
+        WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProcWHook, &g_defWindowProcWOriginal);
+        WindhawkUtils::SetFunctionHook(DefWindowProcA, DefWindowProcAHook, &g_defWindowProcAOriginal);
+    }
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    UpdatePointerTransparencyObserver();
+    UpdateSystemSelectorRepair();
 }
 
 void Wh_ModSettingsChanged() {
     UpdateSettings();
+    UpdatePointerTransparencyObserver();
+    UpdateSystemSelectorRepair();
+    if (!CurrentPointerTransparencySettings().HasEffect() || g_processExcluded.load()) {
+        ResetPointerTransparency();
+    }
 }
 
-
-
 void Wh_ModBeforeUninit() {
-    std::lock_guard lock(g_mutex);
-    g_stopping = true;
+    {
+        std::lock_guard lock(g_mutex);
+        g_stopping = true;
+        g_transparencyGroups.store(0);
+        PublishObserverSettings({});
+    }
+    {
+        std::lock_guard lock(g_observerMutex);
+        StopPointerTransparencyObserver();
+    }
+    UpdateSystemSelectorRepair(true);
+    ResetPointerTransparency();
 }
 
 void Wh_ModUninit() {
@@ -2077,5 +4342,9 @@ void Wh_ModUninit() {
     // the application's pointer without running code from an unloaded image.
     g_instances.clear();
     g_hasInstances.store(false);
+    g_transparencyVariants.clear();
+    g_transparencyPixels = 0;
+    g_hasTransparencyVariants.store(false);
+    g_transparencySources.fill({});
     g_hostWindow = {};
 }

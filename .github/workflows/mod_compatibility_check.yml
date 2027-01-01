@@ -34,7 +34,7 @@ jobs:
           # '1.5.1',
           '1.6.1',
           '1.7.3',
-          '2.0.0-alpha.8',
+          '2.0.0-beta.1',
         ]
         # exclude:
         #   # Exclude 1.5.1, which is quite old, for everyone but m417z.
@@ -73,7 +73,7 @@ jobs:
           case "${{ matrix.version }}" in
             1.6.1) installer_sha256=a37f8d5be2216f55c9c624fed32272b6baab68a67c2b8c2f5f1d5e86b889d244 ;;
             1.7.3) installer_sha256=5116cc1703384aac88b8d7a3b57f172aea5da32b6df7355fb2f8247d23813c8f ;;
-            2.0.0-alpha.8) installer_sha256=7327471e2d93a8c58481321cce546632adb146cf125d17d7144d0e7d2a064967 ;;
+            2.0.0-beta.1) installer_sha256=c1b437e0a4684966aafa19a61f74994d069f72d602df273d7ebf7b6bc0fce4f4 ;;
             *) echo "::error::No installer SHA-256 for ${{ matrix.version }}"; exit 1 ;;
           esac
 

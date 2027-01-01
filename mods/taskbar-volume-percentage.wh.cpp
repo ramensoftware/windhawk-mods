@@ -2,7 +2,7 @@
 // @id              taskbar-volume-percentage
 // @name            Taskbar Volume Percentage Indicator
 // @description     Customizes the Windows 11 taskbar volume indicator with real-time percentage, custom colors, and styles
-// @version         1.11.0
+// @version         1.12.1
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @architecture    x86-64
@@ -380,6 +380,10 @@ using FrameworkElementLayoutUpdatedEventRevoker = winrt::impl::event_revoker<
     std::list<FrameworkElementLayoutUpdatedEventRevoker>>
     g_autoRevokerList{std::in_place};
 
+HANDLE g_audioStopEvent = nullptr;
+HANDLE g_audioChangeEvent = nullptr;
+HANDLE g_audioThread = nullptr;
+
 static BOOL CALLBACK EnumWindowsTaskbarProc(HWND hWnd, LPARAM lParam) {
     DWORD dwProcessId;
     WCHAR className[32];
@@ -402,20 +406,43 @@ HWND FindCurrentProcessTaskbarWnd() {
 using RunFromWindowThreadProc_t = void (*)(void* parameter);
 
 struct RUN_FROM_WINDOW_THREAD_PARAM {
-    RunFromWindowThreadProc_t proc;
-    void* procParam;
+    RunFromWindowThreadProc_t proc = nullptr;
+    void* procParam = nullptr;
+    bool executed = false;
+    HANDLE doneEvent = nullptr;
 };
 
-static LRESULT CALLBACK CallWndProcHook(int nCode, WPARAM wParam, LPARAM lParam) {
-    static const UINT runFromWindowThreadRegisteredMsg =
-        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+std::mutex g_runFromWindowThreadMutex;
+std::atomic<UINT> g_runFromWindowThreadMsg{0};
+std::atomic<HWND> g_runFromWindowThreadExpectedHwnd{nullptr};
+std::atomic<RUN_FROM_WINDOW_THREAD_PARAM*> g_runFromWindowThreadPending{nullptr};
 
+static LRESULT CALLBACK CallWndProcHook(int nCode,
+                                        WPARAM wParam,
+                                        LPARAM lParam) {
     if (nCode == HC_ACTION) {
         const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if (cwp->message == runFromWindowThreadRegisteredMsg) {
-            auto* param =
-                reinterpret_cast<RUN_FROM_WINDOW_THREAD_PARAM*>(cwp->lParam);
-            param->proc(param->procParam);
+        const UINT targetMsg =
+            g_runFromWindowThreadMsg.load(std::memory_order_acquire);
+        if (cwp && targetMsg != 0 && cwp->message == targetMsg &&
+            cwp->hwnd == g_runFromWindowThreadExpectedHwnd.load(
+                             std::memory_order_acquire)) {
+            auto* param = g_runFromWindowThreadPending.exchange(
+                nullptr, std::memory_order_acq_rel);
+            if (param) {
+                HANDLE doneEvent = param->doneEvent;
+                if (param->proc) {
+                    param->executed = true;
+                    try {
+                        param->proc(param->procParam);
+                    } catch (...) {
+                        Wh_Log(L"Exception in RunFromWindowThread callback");
+                    }
+                }
+                if (doneEvent) {
+                    SetEvent(doneEvent);
+                }
+            }
         }
     }
 
@@ -424,9 +451,11 @@ static LRESULT CALLBACK CallWndProcHook(int nCode, WPARAM wParam, LPARAM lParam)
 
 bool RunFromWindowThread(HWND hWnd,
                          RunFromWindowThreadProc_t proc,
-                         void* procParam = nullptr) {
-    static const UINT runFromWindowThreadRegisteredMsg =
-        RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+                         void* procParam = nullptr,
+                         DWORD timeoutMs = 5000) {
+    if (!hWnd || !IsWindow(hWnd) || !proc) {
+        return false;
+    }
 
     DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
     if (dwThreadId == 0) {
@@ -438,29 +467,68 @@ bool RunFromWindowThread(HWND hWnd,
         return true;
     }
 
-    HHOOK hook = SetWindowsHookEx(
-        WH_CALLWNDPROC,
-        CallWndProcHook,
-        nullptr, dwThreadId);
-    if (!hook) {
+    UINT msg = g_runFromWindowThreadMsg.load(std::memory_order_acquire);
+    if (msg == 0) {
+        msg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+        if (msg != 0) {
+            g_runFromWindowThreadMsg.store(msg, std::memory_order_release);
+        }
+    }
+    if (msg == 0) {
         return false;
     }
 
-    RUN_FROM_WINDOW_THREAD_PARAM param;
+    std::lock_guard<std::mutex> lock(g_runFromWindowThreadMutex);
+
+    HANDLE doneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!doneEvent) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param{};
     param.proc = proc;
     param.procParam = procParam;
+    param.executed = false;
+    param.doneEvent = doneEvent;
 
-    SendMessage(hWnd, runFromWindowThreadRegisteredMsg, 0,
-                reinterpret_cast<LPARAM>(&param));
+    g_runFromWindowThreadExpectedHwnd.store(hWnd, std::memory_order_release);
+    g_runFromWindowThreadPending.store(&param, std::memory_order_release);
 
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProcHook, nullptr,
+                                   dwThreadId);
+    if (!hook) {
+        g_runFromWindowThreadPending.store(nullptr, std::memory_order_release);
+        g_runFromWindowThreadExpectedHwnd.store(nullptr,
+                                                std::memory_order_release);
+        CloseHandle(doneEvent);
+        return false;
+    }
+
+    DWORD_PTR sendRes = 0;
+    if (timeoutMs == INFINITE) {
+        SendMessageW(hWnd, msg, 0, 0);
+    } else {
+        SendMessageTimeoutW(hWnd, msg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL,
+                            timeoutMs, &sendRes);
+    }
+
+    if (!g_runFromWindowThreadPending.exchange(nullptr,
+                                               std::memory_order_acq_rel)) {
+        WaitForSingleObject(doneEvent, INFINITE);
+    }
+
+    g_runFromWindowThreadExpectedHwnd.store(nullptr, std::memory_order_release);
     UnhookWindowsHookEx(hook);
+    CloseHandle(doneEvent);
 
-    return true;
+    return param.executed;
 }
 
-bool RunFromTaskbarThread(RunFromWindowThreadProc_t proc) {
+bool RunFromTaskbarThread(RunFromWindowThreadProc_t proc,
+                          DWORD timeoutMs = 5000) {
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
-    return hTaskbarWnd && RunFromWindowThread(hTaskbarWnd, proc);
+    return hTaskbarWnd &&
+           RunFromWindowThread(hTaskbarWnd, proc, nullptr, timeoutMs);
 }
 
 FrameworkElement GetParentElementByClassName(FrameworkElement const& element,
@@ -526,8 +594,10 @@ std::wstring FormatVolumeText(float volumeLevel, bool isMuted) {
                    : L"MUT";
     }
 
-    int percentage =
-        std::clamp(static_cast<int>(std::lround(volumeLevel * 100.0f)), 0, 100);
+    float clampedVolume =
+        std::isfinite(volumeLevel) ? std::clamp(volumeLevel, 0.0f, 1.0f) : 0.0f;
+    int percentage = std::clamp(
+        static_cast<int>(std::lround(clampedVolume * 100.0f)), 0, 100);
     std::wstring number = std::to_wstring(percentage);
 
     if (g_settings.displayStyle == DisplayStyle::number ||
@@ -621,7 +691,12 @@ double CalculateAutoWidth() {
 }
 
 double GetContainerWidth() {
-    if (g_unloading || g_settings.containerWidth == 0) {
+    bool hasVolumeState = false;
+    {
+        std::lock_guard<std::mutex> lock(g_volumeStateMutex);
+        hasVolumeState = g_hasVolumeState;
+    }
+    if (g_unloading || !hasVolumeState || g_settings.containerWidth == 0) {
         return 0;
     }
 
@@ -1226,7 +1301,7 @@ Controls::TextBlock GetOrCreateSubBlock(TrackedVolumeContent& tracked,
                                         FrameworkElement const& baseElement) {
     Controls::TextBlock subBlock = nullptr;
     if (auto existingSubBlock = tracked.subBlock.get()) {
-        subBlock = existingSubBlock;
+        subBlock = std::move(existingSubBlock);
     } else {
         FrameworkElement child =
             FindChildByName(containerGrid, L"VolumePercentageSubBlock");
@@ -1309,8 +1384,10 @@ void UpdateSubBlockContent(Controls::TextBlock const& subBlock,
         return;
     }
 
-    int percentage =
-        std::clamp(static_cast<int>(std::lround(volumeLevel * 100.0f)), 0, 100);
+    float clampedVolume =
+        std::isfinite(volumeLevel) ? std::clamp(volumeLevel, 0.0f, 1.0f) : 0.0f;
+    int percentage = std::clamp(
+        static_cast<int>(std::lround(clampedVolume * 100.0f)), 0, 100);
     std::wstring number = std::to_wstring(percentage);
 
     if (g_settings.displayStyle == DisplayStyle::prefix) {
@@ -1817,9 +1894,9 @@ void LookUpVolumeIconView(FrameworkElement const& textIconContent) {
         [autoRevokerIt, wasEmpty,
          textIconContentWeak = winrt::make_weak(textIconContent)](
             winrt::Windows::Foundation::IInspectable const&,
-            winrt::Windows::Foundation::IInspectable const&) {
+            winrt::Windows::Foundation::IInspectable const&) mutable {
             const bool wasEmptyLocal = wasEmpty;
-            auto textIconContentWeakLocal = textIconContentWeak;
+            auto textIconContentWeakLocal = std::move(textIconContentWeak);
             if (g_autoRevokerList) {
                 g_autoRevokerList->erase(autoRevokerIt);
             }
@@ -1927,7 +2004,9 @@ void* WINAPI VolumeSystemTrayIconDataModel_CurrentData_Hook(void* pThis,
         return ret;
     }
 
-    winrt::copy_from_abi(g_volumeIconData, *iconData);
+    if (iconData) {
+        winrt::copy_from_abi(g_volumeIconData, *iconData);
+    }
 
     SafeXamlCall([pThis] {
         if (g_gettingCurrentDataModel) {
@@ -1946,16 +2025,26 @@ void WINAPI TextIconContentViewModel_UpdateStyles_Hook(void* pThis,
                                                        void** iconData) {
     TextIconContentViewModel_UpdateStyles_Original(pThis, iconData);
 
+    bool hasVolumeState = false;
+    float curVolume = 0.0f;
+    bool curMuted = false;
+    {
+        std::lock_guard<std::mutex> lock(g_volumeStateMutex);
+        hasVolumeState = g_hasVolumeState;
+        curVolume = g_volumeLevel;
+        curMuted = g_isMuted;
+    }
+
     bool isVolume = (g_volumeIconData && iconData &&
                      *iconData == winrt::get_abi(g_volumeIconData));
-    if (g_unloading || !g_hasVolumeState || !isVolume) {
+    if (g_unloading || !hasVolumeState || !isVolume) {
         return;
     }
 
     Wh_Log(L"> tid=%u Volume view model %p", GetCurrentThreadId(), pThis);
 
-    SafeXamlCall([pThis] {
-        g_volumeText = FormatVolumeText(g_volumeLevel, g_isMuted);
+    SafeXamlCall([pThis, curVolume, curMuted] {
+        g_volumeText = FormatVolumeText(curVolume, curMuted);
         g_volumeTextChanged = true;
 
         if (IsDualBoxStyle()) {
@@ -1986,9 +2075,14 @@ int WINAPI TextIconContent_MeasureOverride_Hook(
     winrt::Windows::Foundation::Size* resultSize) {
     int ret = TextIconContent_MeasureOverride_Original(pThis, size, resultSize);
 
-    SafeXamlCall([pThis, resultSize] {
+    if (g_unloading || !pThis) {
+        return ret;
+    }
+
+    try {
         FrameworkElement textIconContent = nullptr;
-        ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(textIconContent));
+        static_cast<IUnknown*>(pThis)->QueryInterface(
+            winrt::guid_of<FrameworkElement>(), winrt::put_abi(textIconContent));
 
         if (textIconContent && IsVolumeTextIconContent(textIconContent)) {
             if (resultSize && resultSize->Width > 0) {
@@ -2005,7 +2099,12 @@ int WINAPI TextIconContent_MeasureOverride_Hook(
                 LookUpVolumeIconView(textIconContent);
             }
         }
-    });
+    } catch (const winrt::hresult_error& e) {
+        Wh_Log(L"TextIconContent_MeasureOverride_Hook HRESULT error: 0x%08X",
+               static_cast<unsigned>(e.code()));
+    } catch (...) {
+        Wh_Log(L"TextIconContent_MeasureOverride_Hook unknown exception");
+    }
 
     return ret;
 }
@@ -2120,7 +2219,7 @@ HMODULE GetSystemTrayModuleHandle() {
 void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR lpLibFileName) {
     if (!g_systemTrayModuleHooked && GetSystemTrayModuleHandle() == module &&
         !g_systemTrayModuleHooked.exchange(true)) {
-        Wh_Log(L"Loaded %s", lpLibFileName);
+        Wh_Log(L"Loaded %s", lpLibFileName ? lpLibFileName : L"(null)");
 
         if (HookSystemTraySymbols(module)) {
             Wh_ApplyHookOperations();
@@ -2237,6 +2336,311 @@ void InitVolumeStateFromCoreAudio() {
     }
 }
 
+struct EndpointState {
+    bool hasEndpoint = false;
+    float volume = 0.0f;
+    bool muted = false;
+};
+
+class AudioDeviceNotificationClient final : public IMMNotificationClient {
+  public:
+    AudioDeviceNotificationClient() = default;
+    AudioDeviceNotificationClient(const AudioDeviceNotificationClient&) =
+        delete;
+    AudioDeviceNotificationClient& operator=(
+        const AudioDeviceNotificationClient&) = delete;
+
+    ULONG STDMETHODCALLTYPE AddRef() override {
+        return m_refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG count = m_refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (count == 0) {
+            delete this;
+        }
+        return count;
+    }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,
+                                             void** ppvObject) override {
+        if (!ppvObject) {
+            return E_POINTER;
+        }
+        if (IsEqualIID(riid, __uuidof(IUnknown)) ||
+            IsEqualIID(riid, __uuidof(IMMNotificationClient))) {
+            *ppvObject = static_cast<IMMNotificationClient*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppvObject = nullptr;
+        return E_NOINTERFACE;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR /*pwstrDeviceId*/,
+                                                   DWORD /*dwNewState*/) override {
+        if (g_audioChangeEvent && !g_unloading.load(std::memory_order_acquire)) {
+            SetEvent(g_audioChangeEvent);
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR /*pwstrDeviceId*/) override {
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnDeviceRemoved(LPCWSTR /*pwstrDeviceId*/) override {
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnDefaultDeviceChanged(EDataFlow flow,
+                           ERole role,
+                           LPCWSTR /*pwstrDefaultDeviceId*/) override {
+        if (flow == eRender && role == eConsole && g_audioChangeEvent &&
+            !g_unloading.load(std::memory_order_acquire)) {
+            SetEvent(g_audioChangeEvent);
+        }
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    OnPropertyValueChanged(LPCWSTR /*pwstrDeviceId*/,
+                           const PROPERTYKEY /*key*/) override {
+        return S_OK;
+    }
+
+  private:
+    ~AudioDeviceNotificationClient() = default;
+    std::atomic<ULONG> m_refCount{1};
+};
+
+EndpointState QueryDefaultAudioEndpointState(IMMDeviceEnumerator* enumerator) {
+    EndpointState state{};
+    if (!enumerator) {
+        return state;
+    }
+
+    winrt::com_ptr<IMMDevice> defaultDevice;
+    HRESULT hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole,
+                                                     defaultDevice.put());
+    if (FAILED(hr) || !defaultDevice) {
+        return state;
+    }
+
+    winrt::com_ptr<IAudioEndpointVolume> endpointVolume;
+    hr = defaultDevice->Activate(__uuidof(IAudioEndpointVolume),
+                                 CLSCTX_INPROC_SERVER, nullptr,
+                                 endpointVolume.put_void());
+    if (FAILED(hr) || !endpointVolume) {
+        return state;
+    }
+
+    float masterVolume = 0.0f;
+    BOOL rawMuted = FALSE;
+    if (SUCCEEDED(endpointVolume->GetMasterVolumeLevelScalar(&masterVolume)) &&
+        SUCCEEDED(endpointVolume->GetMute(&rawMuted))) {
+        state.hasEndpoint = true;
+        state.volume = masterVolume;
+        state.muted = (rawMuted != FALSE);
+    }
+
+    return state;
+}
+
+DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
+    struct ComInitGuard {
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ComInitGuard() = default;
+        ComInitGuard(const ComInitGuard&) = delete;
+        ComInitGuard& operator=(const ComInitGuard&) = delete;
+        ~ComInitGuard() {
+            if (SUCCEEDED(hr)) {
+                CoUninitialize();
+            }
+        }
+    } comGuard;
+
+    if (FAILED(comGuard.hr)) {
+        Wh_Log(L"AudioMonitorThread CoInitializeEx failed: 0x%08X",
+               static_cast<unsigned>(comGuard.hr));
+        return 0;
+    }
+
+    {
+        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
+        HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                      CLSCTX_INPROC_SERVER,
+                                      __uuidof(IMMDeviceEnumerator),
+                                      enumerator.put_void());
+        if (FAILED(hr) || !enumerator) {
+            Wh_Log(L"AudioMonitorThread IMMDeviceEnumerator failed: 0x%08X",
+                   static_cast<unsigned>(hr));
+            return 0;
+        }
+
+        winrt::com_ptr<AudioDeviceNotificationClient> client;
+        client.attach(new AudioDeviceNotificationClient());
+
+        hr = enumerator->RegisterEndpointNotificationCallback(client.get());
+        if (FAILED(hr)) {
+            Wh_Log(
+                L"AudioMonitorThread RegisterEndpointNotificationCallback "
+                L"failed: 0x%08X",
+                static_cast<unsigned>(hr));
+            return 0;
+        }
+
+        constexpr int kMaxDispatchRetries = 5;
+        int consecutiveDispatchFailures = 0;
+        HANDLE handles[] = {g_audioStopEvent, g_audioChangeEvent};
+        while (WaitForMultipleObjects(ARRAYSIZE(handles), handles, FALSE,
+                                      INFINITE) == WAIT_OBJECT_0 + 1) {
+            if (g_unloading.load(std::memory_order_acquire)) {
+                break;
+            }
+
+            EndpointState state =
+                QueryDefaultAudioEndpointState(enumerator.get());
+
+            HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+            if (!hTaskbarWnd) {
+                consecutiveDispatchFailures = 0;
+                continue;
+            }
+
+            bool applied = RunFromWindowThread(
+                hTaskbarWnd,
+                [](void* param) {
+                    if (g_unloading) {
+                        return;
+                    }
+
+                    const auto& st = *static_cast<const EndpointState*>(param);
+                    if (!st.hasEndpoint) {
+                        bool becameDisconnected = false;
+                        {
+                            std::lock_guard<std::mutex> lock(
+                                g_volumeStateMutex);
+                            if (g_hasVolumeState) {
+                                g_hasVolumeState = false;
+                                becameDisconnected = true;
+                            }
+                        }
+
+                        if (becameDisconnected) {
+                            g_volumeText.clear();
+                            g_volumeTextChanged = true;
+                            Wh_Log(
+                                L"Audio endpoint disconnected; restoring "
+                                L"native glyph");
+                            SafeXamlCall([] {
+                                RestoreAllVolumeLayouts();
+                                ApplyVolumeIconViewsWidth();
+                            });
+                        }
+                        return;
+                    }
+
+                    bool stateChanged = false;
+                    {
+                        std::lock_guard<std::mutex> lock(g_volumeStateMutex);
+                        if (!g_hasVolumeState || g_volumeLevel != st.volume ||
+                            g_isMuted != st.muted) {
+                            g_volumeLevel = st.volume;
+                            g_isMuted = st.muted;
+                            g_hasVolumeState = true;
+                            stateChanged = true;
+                        }
+                    }
+
+                    if (stateChanged) {
+                        g_volumeText = FormatVolumeText(st.volume, st.muted);
+                        g_volumeTextChanged = true;
+                        Wh_Log(L"Audio endpoint updated: %.2f muted=%d",
+                               st.volume, st.muted);
+                        SafeXamlCall([] {
+                            RefreshVolumeIcons();
+                            UpdateAllVolumeLayouts();
+                            ApplyVolumeIconViewsWidth();
+                        });
+                    }
+                },
+                &state, 2000);
+
+            if (applied) {
+                consecutiveDispatchFailures = 0;
+            } else if (!g_unloading.load(std::memory_order_acquire)) {
+                if (consecutiveDispatchFailures < kMaxDispatchRetries) {
+                    ++consecutiveDispatchFailures;
+                    if (WaitForSingleObject(g_audioStopEvent, 500) ==
+                        WAIT_TIMEOUT) {
+                        SetEvent(g_audioChangeEvent);
+                    } else {
+                        break;
+                    }
+                } else {
+                    Wh_Log(
+                        L"AudioMonitorThread: taskbar thread unresponsive "
+                        L"after %d retries",
+                        kMaxDispatchRetries);
+                    consecutiveDispatchFailures = 0;
+                }
+            }
+        }
+
+        enumerator->UnregisterEndpointNotificationCallback(client.get());
+    }
+
+    return 0;
+}
+
+void StartAudioMonitor() {
+    g_audioStopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_audioStopEvent) {
+        Wh_Log(L"CreateEventW(g_audioStopEvent) failed: %lu", GetLastError());
+        return;
+    }
+
+    g_audioChangeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_audioChangeEvent) {
+        Wh_Log(L"CreateEventW(g_audioChangeEvent) failed: %lu", GetLastError());
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
+        return;
+    }
+
+    g_audioThread =
+        CreateThread(nullptr, 0, AudioMonitorThread, nullptr, 0, nullptr);
+    if (!g_audioThread) {
+        Wh_Log(L"CreateThread(AudioMonitorThread) failed: %lu", GetLastError());
+        CloseHandle(g_audioChangeEvent);
+        g_audioChangeEvent = nullptr;
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
+    }
+}
+
+void StopAudioMonitor() {
+    if (g_audioStopEvent) {
+        SetEvent(g_audioStopEvent);
+    }
+    if (g_audioThread) {
+        WaitForSingleObject(g_audioThread, INFINITE);
+        CloseHandle(g_audioThread);
+        g_audioThread = nullptr;
+    }
+    if (g_audioChangeEvent) {
+        CloseHandle(g_audioChangeEvent);
+        g_audioChangeEvent = nullptr;
+    }
+    if (g_audioStopEvent) {
+        CloseHandle(g_audioStopEvent);
+        g_audioStopEvent = nullptr;
+    }
+}
+
 void LoadSettings() {
     auto displayStyle = WindhawkUtils::StringSetting::make(L"displayStyle");
     std::wstring_view ds = displayStyle.get();
@@ -2254,10 +2658,6 @@ void LoadSettings() {
     auto elementPosition =
         WindhawkUtils::StringSetting::make(L"elementPosition");
     std::wstring_view ep = elementPosition.get();
-    if (ep.empty()) {
-        auto iconPos = WindhawkUtils::StringSetting::make(L"iconPosition");
-        ep = iconPos.get();
-    }
     g_settings.elementPosition =
         (ep == L"left") ? ElementPosition::left : ElementPosition::right;
 
@@ -2461,14 +2861,16 @@ XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
     }
 #endif
 
-    auto* taskbarElementIUnknown =
-        *reinterpret_cast<IUnknown**>(reinterpret_cast<BYTE*>(taskbarHostSharedPtr[0]) +
-                                      taskbarElementIUnknownOffset);
-
     FrameworkElement taskbarElement = nullptr;
-    if (taskbarElementIUnknown) {
-        taskbarElementIUnknown->QueryInterface(winrt::guid_of<FrameworkElement>(),
-                                               winrt::put_abi(taskbarElement));
+    if (taskbarHostSharedPtr[0]) {
+        auto* taskbarElementIUnknown = *reinterpret_cast<IUnknown**>(
+            reinterpret_cast<BYTE*>(taskbarHostSharedPtr[0]) +
+            taskbarElementIUnknownOffset);
+        if (taskbarElementIUnknown) {
+            taskbarElementIUnknown->QueryInterface(
+                winrt::guid_of<FrameworkElement>(),
+                winrt::put_abi(taskbarElement));
+        }
     }
 
     auto result = taskbarElement ? taskbarElement.XamlRoot() : nullptr;
@@ -2525,8 +2927,11 @@ bool WalkAndSetupVolumeIcon(FrameworkElement const& element) {
 }
 
 bool HookTaskbarDllSymbols() {
-    HMODULE module =
-        LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE module = GetModuleHandleW(L"taskbar.dll");
+    if (!module) {
+        module = LoadLibraryExW(L"taskbar.dll", nullptr,
+                                LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
     if (!module) {
         Wh_Log(L"Failed to load taskbar.dll");
         return false;
@@ -2589,14 +2994,22 @@ BOOL Wh_ModInit() {
 
         HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
         auto pKernelBaseLoadLibraryExW =
-            (decltype(&LoadLibraryExW))GetProcAddress(kernelBaseModule,
-                                                      "LoadLibraryExW");
-        WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW,
-                                       LoadLibraryExW_Hook,
-                                       &LoadLibraryExW_Original);
+            kernelBaseModule
+                ? reinterpret_cast<decltype(&LoadLibraryExW)>(
+                      GetProcAddress(kernelBaseModule, "LoadLibraryExW"))
+                : nullptr;
+        if (pKernelBaseLoadLibraryExW) {
+            WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW,
+                                           LoadLibraryExW_Hook,
+                                           &LoadLibraryExW_Original);
+        } else {
+            Wh_Log(L"Failed to resolve kernelbase!LoadLibraryExW");
+        }
     }
 
     HookTaskbarDllSymbols();
+
+    StartAudioMonitor();
 
     return TRUE;
 }
@@ -2656,6 +3069,8 @@ void Wh_ModBeforeUninit() {
 
     g_unloading = true;
 
+    StopAudioMonitor();
+
     auto cleanupTask = [](void*) {
         if (g_autoRevokerList) {
             g_autoRevokerList->clear();
@@ -2689,7 +3104,7 @@ void Wh_ModBeforeUninit() {
 
     bool cleanedUp = false;
     for (int attempt = 0; attempt < 5; ++attempt) {
-        if (RunFromTaskbarThread(cleanupTask)) {
+        if (RunFromTaskbarThread(cleanupTask, INFINITE)) {
             cleanedUp = true;
             break;
         }
@@ -2710,15 +3125,21 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
 
-    if (!RunFromTaskbarThread([](void*) {
-            LoadSettings();
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                LoadSettings();
 
-            SafeXamlCall([] {
-                UpdateAllVolumeLayouts();
-                RefreshVolumeIcons();
-                ApplyVolumeIconViewsWidth();
-            });
-        })) {
+                SafeXamlCall([] {
+                    UpdateAllVolumeLayouts();
+                    RefreshVolumeIcons();
+                    ApplyVolumeIconViewsWidth();
+                });
+            },
+            nullptr, INFINITE);
+    } else {
         LoadSettings();
     }
 }

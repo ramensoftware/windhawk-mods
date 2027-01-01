@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              file-operation-styler
 // @name            File Operation Styler
-// @description     Portable custom presentation for native Explorer file operations with a skin-safe unified presentation.
-// @version         1.4.0
+// @description     Customize Windows 11 file operation dialogs with circular progress, themes and glass effects. Supports compatible Android and MTP transfers.
+// @version         1.6.0
 // @author          digART
 // @github          https://github.com/digart11
 // @license         GPL-3.0
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -ladvapi32 -luxtheme
+// @compilerOptions -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -ladvapi32 -luxtheme -lruntimeobject -lole32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,80 +16,63 @@
 
 # File Operation Styler
 
-A modern replacement for the standard Windows 11 file operation window.
+Customize copy, move, delete and recycle dialogs in Windows 11. Windows handles the file operations, conflicts and errors.
 
-File Operation Styler gives copy, move, delete, and recycle operations a cleaner modern layout while keeping the normal Windows file operation behavior.
+![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/v1.6.0/images/file-operation-styler.png)
 
-![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler.png)
+## What's new in 1.6.0
 
-### Interactive Controls
+**New features**
 
-![File Operation Styler interactive controls](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-controls.png)
+- Styled transfers to and from Android and compatible MTP devices.
+- Optional Windows accent color synchronization.
+- Mica and Mica Alt background effects.
 
-The large progress circle can pause and resume operations, while optional settings can hide the smaller controls and title-bar percentage for a cleaner layout.
+**Improvements**
 
-### Default vs File Operation Styler
+- Better handling of long filenames and folder locations.
+- Improved text readability and color customization.
+- More reliable stacked transfers and conflict dialogs.
+- Improved compatibility with older Windows 11 builds.
 
-![Default vs File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-compare.png)
+[Full changelog](https://github.com/digart11/File-Operation-Styler/blob/master/CHANGELOG.md)
 
-### Themes
+## Interactive controls
 
-![File Operation Styler Themes](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-themes-1.2.png)
+Click the progress circle to pause or resume a supported operation. Expand **More details** to see the speed graph. Windows decides which transfers share a window. Stacked rows scroll when space runs out.
 
-## What's new in 1.4.0
+![Progress and transfer controls](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-controls.png)
 
-- Added experimental support for third-party file managers that use compatible native Windows copy dialogs.
-- Improved Common Controls compatibility so the mod can also work in other application processes.
-- Third-party file managers can be enabled manually through Windhawk's custom process inclusion list.
-- Preserved the existing Windows Explorer functionality and appearance.
+[Compare the default and styled dialogs](https://github.com/digart11/File-Operation-Styler/blob/master/images/file-operation-styler-compare.png)
 
-See the [complete changelog](https://github.com/digart11/File-Operation-Styler/blob/master/CHANGELOG.md) for the full release history.
+## Android and MTP
 
-## Features
+Copy files to or from a compatible device in Explorer. Portable transfers show progress and Cancel. Pause, speed and time estimates are unavailable in this view.
 
-- Modern copy, move, delete, and recycle operation window
-- Circular overall progress indicator
-- Current-file progress bar
-- Transferred size, remaining items, speed, and estimated time
-- Progress graph in More Details view
-- Multiple file operations in one window, with automatic vertical scrolling when needed
-- Pause, resume, and cancel controls
-- Interactive Pause / Resume control in the large progress circle
-- Option to hide the small Pause / Resume and Cancel buttons
-- Option to hide the percentage from the window title
-- Works with normal Windows conflict and error dialogs
-- Several built-in themes, including Frosted Glass
-- Windows Acrylic and Custom Blur glass styles
-- Custom colors, fonts, text sizes, and progress thickness
+![Portable transfer with example names](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-portable.png)
 
-## Using another file manager?
+## Appearance
 
-File Operation Styler works automatically with Windows Explorer, but it can also work with some other file managers.
+Under **Customization**, enable **Follow Windows accent color** to match Windows. A manual **Colors > Accent** setting takes priority.
 
-To try it:
+For **Frosted Glass**, choose Windows Acrylic, Custom Blur, Mica or Mica Alt. The Mica options are previews and require Windows backdrop support.
 
-1. Open **File Operation Styler > Advanced** in Windhawk.
-2. Find **Custom process inclusion list**.
-3. Add your file manager's actual EXE filename, one per line.
-4. Save and completely restart the file manager.
+![File Operation Styler themes](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-themes-1.2.png)
 
-For example, we tested **OneCommander** with `OneCommander.exe` and **File Pilot 0.8.5** with `FPilot.exe`.
+## Compatibility
 
-These are examples, not universal executable names. Compatibility depends on the file manager and its version.
+- Windows 11 x64. Support varies by Windows build and device. Some 23H2 and LTSC layouts may keep the native dialog.
+- For compatible third-party file managers, add `OneCommander.exe` or `FPilot.exe` under **Advanced > Custom process inclusion list** and restart the app. Support is experimental.
 
-## Customization
+[GitHub](https://github.com/digart11/File-Operation-Styler) · [Report an issue](https://github.com/digart11/File-Operation-Styler/issues) · [GPL-3.0](https://github.com/digart11/File-Operation-Styler/blob/master/LICENSE)
 
-Choose one of the included themes or adjust the available colors, typography, progress styling, and other presentation options to create your own look.
+## Credits
 
-The Frosted Glass theme supports both Windows Acrylic and Custom Blur, including adjustable tint and opacity.
+Author — [digART](https://github.com/digart11)
 
-## Notes
+Contributor — [steveji2021](https://github.com/steveji2021) · Mica, accent colors and path improvements
 
-File Operation Styler changes the appearance of the normal Windows file operation window only. Windows continues to handle the actual copy, move, delete, conflicts, errors, pause, resume, and cancel operations.
-
-Settings changes apply to new file-operation windows; operations already in progress may use the native Windows presentation until they complete.
-
-File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including build 26300.9818. It relies on private Explorer and Shell presentation interfaces, so compatibility may vary between Windows builds. Unsupported presentations fall back to the native Windows UI.
+Acknowledgments — [Rooock-roll](https://github.com/Rooock-roll) · Windows 11 23H2 compatibility research
 
 */
 // ==/WindhawkModReadme==
@@ -125,12 +108,18 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
     - system: Windows / System
     - glass: Frosted Glass
 
+  - followAccent: false
+    $name: Follow Windows accent color
+    $description: Use the Windows accent for progress, links and graphs. A color set under Colors > Accent takes priority.
+
   - glassEffect: acrylic
     $name: Frosted Glass style
     $description: Choose the glass effect used by the Frosted Glass theme.
     $options:
     - acrylic: Windows Acrylic
     - blur: Custom Blur
+    - mica: Mica (preview)
+    - micaAlt: Mica Alt (preview)
     #! $showIf: {preset: glass}
 
   - glassTint: "#000000"
@@ -196,6 +185,51 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
       $name: Circle thickness
     - progressThickness: 8
       $name: Progress bar thickness
+    - innerCircleBorder:
+      - style: "off"
+        $name: Border style
+        $options:
+        - "off": "Off"
+        - solid: Solid
+        - dashed: Dashed
+        - animatedDashed: Animated dashed
+      - segments: 5
+        $name: Number of segments
+        $description: Dashed styles only (1–8).
+        #! $min: 1
+        #! $max: 8
+        #! $showIf: {style: [dashed, animatedDashed]}
+      - gap: 14
+        $name: Gap between segments
+        $description: Dashed styles only (0–30 DIP).
+        #! $min: 0
+        #! $max: 30
+        #! $showIf: {style: [dashed, animatedDashed]}
+      - spacing: 6
+        $name: Distance from main ring
+        $description: Space between the edges of the rings (1–15 DIP).
+        #! $min: 1
+        #! $max: 15
+        #! $hideIf: {style: "off"}
+      - rotationPeriod: 12
+        $name: Rotation period
+        $description: Animated dashed only (2–30 seconds per revolution).
+        #! $min: 2
+        #! $max: 30
+        #! $showIf: {style: animatedDashed}
+      - thickness: 2
+        $name: Border thickness
+        $description: Thickness in DIP (1–5).
+        #! $min: 1
+        #! $max: 5
+        #! $hideIf: {style: "off"}
+      - opacity: 70
+        $name: Border opacity
+        $description: Accent opacity (10–100%).
+        #! $min: 10
+        #! $max: 100
+        #! $hideIf: {style: "off"}
+      $name: Inner circle border
     $name: Progress style
   - text:
     - fontPreset: default
@@ -239,16 +273,25 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
+#include <psapi.h>
 #include <shlwapi.h>
 #include <windows.h>
 
 #include <uxtheme.h>
 #include <shobjidl.h>
+#include <shlobj.h>
+#include <memory>
+#include <utility>
+#include <roapi.h>
+#include <winstring.h>
+#include <windows.ui.viewmanagement.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <cwchar>
 #include <limits>
 #include <mutex>
@@ -659,6 +702,11 @@ namespace
         OperationTileElement *thisPtr);
     OperationTileElement_Destructor_t OperationTileElement_Destructor_Original;
 
+    using OperationTileElement_DeletingDestructor_t = void *(__cdecl *)(
+        OperationTileElement *thisPtr, unsigned int flags);
+    OperationTileElement_DeletingDestructor_t
+        OperationTileElement_DeletingDestructor_Original;
+
     using COperationStatusTile_UpdateRemainingItemsAndSize_t =
         HRESULT(__cdecl *)(COperationStatusTile *thisPtr,
                            unsigned long long completedItems,
@@ -748,6 +796,7 @@ namespace
         bool itemsValid = false;
         bool deleteLikeKnown = false;
         bool deleteLike = false;
+        bool initialWaitLogged = false;
         bool preferMeasuredRate = false;
         double measuredDisplayRate = 0.0;
         bool measuredDisplayRateValid = false;
@@ -1119,9 +1168,30 @@ namespace
         bool showCancel = true;
     };
 
+    enum class InnerCircleBorderStyle
+    {
+        Off,
+        Solid,
+        Dashed,
+        AnimatedDashed,
+    };
+
+    struct InnerCircleBorderSettings
+    {
+        InnerCircleBorderStyle style = InnerCircleBorderStyle::Off;
+        int segments = 5;
+        int gap = 14;
+        int spacing = 6;
+        int rotationPeriod = 12;
+        int thickness = 2;
+        int opacity = 70;
+    };
+
     struct ModSettings
     {
         bool customizationEnabled = false;
+        bool followAccent = false;
+        bool overrideSecondary = false;
         bool hideSmallControlButtons = false;
         bool hideTitleBarPercentage = false;
         std::wstring preset = L"blueDark";
@@ -1138,6 +1208,7 @@ namespace
         std::wstring footerColorPreset = L"theme";
         COLORREF footerColor = RGB(0, 0, 0);
         bool customFooterColor = false;
+        InnerCircleBorderSettings innerCircleBorder{};
     };
 
     const LayoutConfig kDefaultLayout{};
@@ -1150,6 +1221,12 @@ namespace
     {
         return g_settings.customizationEnabled &&
                g_settings.preset == L"glass";
+    }
+
+    bool IsMicaStyle()
+    {
+        return IsGlassTheme() &&
+               (g_settings.glassEffect == L"mica" || g_settings.glassEffect == L"micaAlt");
     }
 
     bool UseGlassFooter()
@@ -1435,6 +1512,85 @@ namespace
         return true;
     }
 
+    // Adapted from steveji2021's PR #11. Use the app accent, which can
+    // differ from DWM's window colorization. Leave the host's COM apartment
+    // alone and keep no WinRT objects or subscriptions beyond this read.
+    COLORREF ReadWindowsAccent()
+    {
+        HIGHCONTRASTW hc{sizeof(hc)};
+        if (!SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) ||
+            (hc.dwFlags & HCF_HIGHCONTRASTON))
+            return GetSysColor(COLOR_HIGHLIGHT);
+
+        using namespace ABI::Windows::UI::ViewManagement;
+        auto &className = RuntimeClass_Windows_UI_ViewManagement_UISettings;
+        HSTRING_HEADER header{};
+        HSTRING name{};
+        Microsoft::WRL::ComPtr<IInspectable> instance;
+        Microsoft::WRL::ComPtr<IUISettings3> settings;
+        ABI::Windows::UI::Color color{};
+        if (FAILED(WindowsCreateStringReference(
+                className, ARRAYSIZE(className) - 1, &header, &name)) ||
+            FAILED(RoActivateInstance(name, instance.GetAddressOf())) || !instance ||
+            FAILED(instance.As(&settings)) || !settings ||
+            FAILED(settings->GetColorValue(UIColorType_Accent, &color)) || !color.A)
+            return GetSysColor(COLOR_HIGHLIGHT);
+
+        return RGB(color.R, color.G, color.B);
+    }
+
+    // Every custom surface paints on its owning host's UI thread. A burst
+    // of color messages needs one palette read per thread, never per row.
+    thread_local ThemePalette g_accentTheme{};
+    thread_local bool g_accentReady = false;
+    thread_local bool g_accentDirty = false;
+    UINT g_refreshAccentMessage = 0;
+
+    constexpr wchar_t kAccentPending[] = L"FileOperationStyler.AccentPending";
+
+    void ScheduleWindowsAccentRefresh(HWND hostWindow)
+    {
+        if (!g_settings.followAccent || !g_refreshAccentMessage)
+            return;
+
+        // Several broadcasts can describe a single change. Cache the palette
+        // per UI thread, but queue just one repaint for each affected host.
+        g_accentDirty = true;
+        if (GetPropW(hostWindow, kAccentPending))
+            return;
+        SetPropW(hostWindow, kAccentPending, reinterpret_cast<HANDLE>(1));
+        if (!PostMessageW(hostWindow, g_refreshAccentMessage, 0, 0))
+            RemovePropW(hostWindow, kAccentPending);
+    }
+
+    void RefreshWindowsAccent()
+    {
+        if (!g_settings.followAccent)
+            return;
+
+        // A nested WinRT message pump can already have refreshed a newer
+        // notification by the time this read returns.
+        static thread_local unsigned int generation = 0;
+        unsigned int current = ++generation;
+        g_accentDirty = false;
+        auto theme = g_settings.applyNativeColors ? g_settings.theme : MakeSystemTheme();
+        theme.accent = theme.graphLine = theme.graphFill = ReadWindowsAccent();
+        if (generation != current)
+            return;
+
+        g_accentTheme = theme;
+        g_accentReady = true;
+    }
+
+    // Preserve Glass's brighter default here unless overridden, as
+    // proposed by steveji2021 in #11.
+    COLORREF HeaderAndFooterSecondaryText(ThemePalette const &theme)
+    {
+        return IsGlassTheme() && !g_settings.overrideSecondary
+                   ? RGB(184, 202, 218)
+                   : theme.secondaryText;
+    }
+
     ThemePalette GetDrawingTheme(HWND)
     {
         // 0.12 skin boundary:
@@ -1442,6 +1598,9 @@ namespace
         // GDI+/HWND presentation surfaces. We intentionally do not skin the
         // native DirectUI operation tree, so the same palette code is portable
         // across machines whose Explorer backing surfaces differ.
+        if (g_settings.followAccent && g_accentReady)
+            return g_accentTheme;
+
         if (g_settings.applyNativeColors)
         {
             return g_settings.theme;
@@ -1495,7 +1654,7 @@ namespace
             GetStringSettingValue(
                 L"customization.glassEffect");
 
-        if (g_settings.glassEffect != L"blur" &&
+        if (!IsMicaStyle() && g_settings.glassEffect != L"blur" &&
             g_settings.glassEffect != L"acrylic")
         {
             g_settings.glassEffect = L"acrylic";
@@ -1611,12 +1770,13 @@ namespace
             g_settings.theme.actionBorder = g_settings.theme.inactive;
         }
 
+        g_settings.followAccent = g_settings.customizationEnabled && !customAccent &&
+                                  Wh_GetIntSetting(L"customization.followAccent") != 0;
+        g_settings.overrideSecondary = customSecondary;
         g_settings.applyNativeColors =
             g_settings.customizationEnabled &&
             (g_settings.preset != L"system" || anyColorOverride);
 
-        // Only two geometry controls are public: the two thicknesses people
-        // can meaningfully tune without destabilizing the layout.
         auto &layout = g_settings.layout;
         layout.circleStroke =
             GetClampedIntSetting(
@@ -1628,6 +1788,41 @@ namespace
         layout.circleStroke =
             std::min(layout.circleStroke,
                      std::max(layout.circleDiameter / 3, 1));
+
+        if (g_settings.customizationEnabled)
+        {
+            auto &border = g_settings.innerCircleBorder;
+            auto style = GetStringSettingValue(L"customization.style.innerCircleBorder.style");
+            if (style == L"solid")
+                border.style = InnerCircleBorderStyle::Solid;
+            else if (style == L"dashed")
+                border.style = InnerCircleBorderStyle::Dashed;
+            else if (style == L"animatedDashed")
+                border.style = InnerCircleBorderStyle::AnimatedDashed;
+
+            if (border.style != InnerCircleBorderStyle::Off)
+            {
+                border.spacing = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.spacing", 1, 15);
+                border.thickness = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.thickness", 1, 5);
+                border.opacity = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.opacity", 10, 100);
+            }
+            if (border.style == InnerCircleBorderStyle::Dashed ||
+                border.style == InnerCircleBorderStyle::AnimatedDashed)
+            {
+                border.segments = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.segments", 1, 8);
+                border.gap = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.gap", 0, 30);
+            }
+            if (border.style == InnerCircleBorderStyle::AnimatedDashed)
+            {
+                border.rotationPeriod = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.rotationPeriod", 2, 30);
+            }
+        }
 
         // Typography is grouped: one font and one normal-text size, with only
         // the two visually important large sizes exposed separately.
@@ -1742,7 +1937,11 @@ namespace
     constexpr COLORREF kDwmColorNone = 0xFFFFFFFE;
     constexpr DWORD kDwmwaSystemBackdropType = 38;
     constexpr int kDwmsbtAuto = 0;
+    constexpr int kDwmsbtMainWindow = 2;
     constexpr int kDwmsbtTransientWindow = 3;
+    constexpr int kDwmsbtTabbedWindow = 4;
+    constexpr wchar_t kMicaPreviousBackdrop[] =
+        L"Windhawk.FileOperationStyler.MicaPreviousBackdrop";
 
     constexpr int kWcaAccentPolicy = 19;
     constexpr int kAccentStateDisabled = 0;
@@ -2010,13 +2209,13 @@ namespace
                 reinterpret_cast<void *>(hostWindow));
         }
     }
-    void SetGlassClientFrameExtension(
+    bool SetGlassClientFrameExtension(
         HWND hostWindow,
         bool enabled)
     {
         if (!hostWindow || !IsWindow(hostWindow))
         {
-            return;
+            return false;
         }
 
         HMODULE module =
@@ -2024,7 +2223,7 @@ namespace
 
         if (!module)
         {
-            return;
+            return false;
         }
 
         auto extendFrame =
@@ -2035,7 +2234,7 @@ namespace
 
         if (!extendFrame)
         {
-            return;
+            return false;
         }
 
         GlassFrameMargins margins =
@@ -2055,6 +2254,7 @@ namespace
                 static_cast<unsigned int>(result),
                 reinterpret_cast<void *>(hostWindow));
         }
+        return SUCCEEDED(result);
     }
 
     void ApplyUnifiedHostChrome(HWND hostWindow)
@@ -2159,6 +2359,105 @@ namespace
             DefWindowProcW(hostWindow, WM_NCACTIVATE, TRUE, -1);
         }
     }
+
+    using GetBackdropAttribute = HRESULT(WINAPI *)(HWND, DWORD, PVOID, DWORD);
+    using ExtendBackdropFrame = bool (*)(HWND, bool);
+
+    // Save the native value on its own HWND. The nonzero token encodes a
+    // small enum, never an allocation or a pointer into an unloaded DLL.
+    void RestoreMica(HWND host, DwmSetWindowAttribute_t set, ExtendBackdropFrame extend)
+    {
+        HANDLE token = RemovePropW(host, kMicaPreviousBackdrop);
+        if (!token)
+            return;
+        int prior = static_cast<int>(reinterpret_cast<ULONG_PTR>(token) - 1);
+        if (!extend(host, false))
+            Wh_Log(L"Glass: Mica frame reset failed hwnd=%p", reinterpret_cast<void *>(host));
+        if (IsWindow(host) && FAILED(set(host, kDwmwaSystemBackdropType, &prior, sizeof(prior))))
+            Wh_Log(L"Glass: Mica backdrop reset failed hwnd=%p", reinterpret_cast<void *>(host));
+    }
+
+    // steveji2021, PR #11. Keep the existing Glass palette, tint rules and
+    // caption handling. Never run the Acrylic or ACCENT_POLICY recipe here.
+    bool TryApplyMica(HWND host, GetBackdropAttribute get, DwmSetWindowAttribute_t set,
+                      ExtendBackdropFrame extend)
+    {
+        if (!host || !get || !set || !extend ||
+            GetWindowThreadProcessId(host, nullptr) != GetCurrentThreadId())
+            return false;
+
+        // DWM can synchronously dispatch window messages. Do not consider
+        // our saved value proof of a completed setup during nested entry.
+        static thread_local bool applying = false;
+        if (applying)
+            return false;
+        if (GetPropW(host, kMicaPreviousBackdrop))
+            return true;
+        struct Scope
+        {
+            Scope() { applying = true; }
+            ~Scope() { applying = false; }
+        } guard;
+        int prior = -1;
+        if (FAILED(get(host, kDwmwaSystemBackdropType, &prior, sizeof(prior))) ||
+            prior < 0 || prior > kDwmsbtTabbedWindow)
+            return false;
+
+        HANDLE token = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(prior + 1));
+        if (!SetPropW(host, kMicaPreviousBackdrop, token))
+            return false;
+        int requested = g_settings.glassEffect == L"micaAlt"
+                            ? kDwmsbtTabbedWindow : kDwmsbtMainWindow;
+        if (FAILED(set(host, kDwmwaSystemBackdropType, &requested, sizeof(requested))))
+        {
+            RemovePropW(host, kMicaPreviousBackdrop);
+            return false;
+        }
+
+        int actual = -1;
+        if (GetPropW(host, kMicaPreviousBackdrop) != token)
+            return false;
+        if (FAILED(get(host, kDwmwaSystemBackdropType, &actual, sizeof(actual))) ||
+            actual != requested)
+        {
+            if (RemovePropW(host, kMicaPreviousBackdrop) == token &&
+                FAILED(set(host, kDwmwaSystemBackdropType, &prior, sizeof(prior))))
+                Wh_Log(L"Glass: Mica readback rollback failed");
+            return false;
+        }
+
+        if (GetPropW(host, kMicaPreviousBackdrop) != token)
+            return false;
+        if (!extend(host, true))
+        {
+            RestoreMica(host, set, extend);
+            return false;
+        }
+        if (GetPropW(host, kMicaPreviousBackdrop) != token)
+            return false;
+        Wh_Log(L"Glass: applied effect=%s backdrop=%d previous=%d hwnd=%p",
+               g_settings.glassEffect.c_str(), actual, prior, reinterpret_cast<void *>(host));
+        return true;
+    }
+
+    bool TryApplyGlassChrome(HWND host)
+    {
+        if (!IsMicaStyle())
+        {
+            ApplyUnifiedHostChrome(host);
+            return true;
+        }
+        auto set = GetDwmSetWindowAttribute();
+        HMODULE module = GetModuleHandleW(L"dwmapi.dll");
+        auto get = module ? reinterpret_cast<GetBackdropAttribute>(
+                                GetProcAddress(module, "DwmGetWindowAttribute")) : nullptr;
+        if (TryApplyMica(host, get, set, SetGlassClientFrameExtension))
+            return true;
+        Wh_Log(L"Glass: %s unavailable, keeping native presentation hwnd=%p",
+               g_settings.glassEffect.c_str(), reinterpret_cast<void *>(host));
+        return false;
+    }
+
     void ApplyHostThemeColors(HWND hostWindow)
     {
         if (!ShouldApplyNativeColorOverrides())
@@ -2222,7 +2521,11 @@ namespace
                 hostWindow,
                 kGlassEffectAppliedProperty) != nullptr;
 
-        if (hadGlassEffect || IsGlassTheme())
+        if (IsMicaStyle())
+        {
+            RestoreMica(hostWindow, setAttribute, SetGlassClientFrameExtension);
+        }
+        else if (hadGlassEffect || IsGlassTheme())
         {
             SetGlassAccentBlurBehind(hostWindow, false);
             SetGlassDwmBlurRegion(hostWindow, false);
@@ -2257,7 +2560,7 @@ namespace
             &defaultColor,
             sizeof(defaultColor));
 
-        if (IsGlassTheme())
+        if (IsGlassTheme() && !IsMicaStyle())
         {
             int backdropType = kDwmsbtAuto;
             setAttribute(
@@ -2305,6 +2608,7 @@ namespace
     constexpr UINT kCurrentFileAnimationMessage = WM_APP + 0x51;
     constexpr UINT_PTR kCurrentFileAnimationTimer = 0xF0510020;
     constexpr UINT_PTR kCircleHoverAnimationTimer = 0xF0510021;
+    constexpr UINT_PTR kInnerCircleAnimationTimer = 0xF0510022;
     constexpr UINT kCircleHoverAnimationIntervalMs = 16;
     constexpr UINT kPausedBreathingIntervalMs = 66;
 
@@ -2320,6 +2624,32 @@ namespace
         bool identityValid = false;
         bool overallInitialized = false;
         bool timerRunning = false;
+    };
+
+    struct InnerCircleAnimation
+    {
+        RECT visibleBounds{};
+        ULONGLONG elapsed = 0;
+        ULONGLONG activeSince = 0;
+        bool running = false;
+
+        ULONGLONG ElapsedAt(ULONGLONG now) const
+        {
+            return elapsed + (running ? now - activeSince : 0);
+        }
+
+        void SetRunning(bool active, ULONGLONG now)
+        {
+            elapsed = ElapsedAt(now);
+            activeSince = now;
+            running = active;
+        }
+
+        Gdiplus::REAL AngleAt(ULONGLONG now, ULONGLONG period) const
+        {
+            return static_cast<Gdiplus::REAL>(ElapsedAt(now) % period) *
+                   360.0f / static_cast<Gdiplus::REAL>(period);
+        }
     };
 
     struct CircleState
@@ -2346,6 +2676,7 @@ namespace
         bool circleHovered = false;
         RECT infoClip{};
         bool infoClipValid = false;
+        InnerCircleAnimation innerCircleAnimation{};
     };
 
     struct HostPositionRequest
@@ -2648,10 +2979,31 @@ namespace
         return nullptr;
     }
 
+    bool IsLocalProgressControl(HWND window)
+    {
+        wchar_t name[64]{};
+        return window && GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId() &&
+               GetClassNameW(window, name, ARRAYSIZE(name)) &&
+               lstrcmpiW(name, PROGRESS_CLASSW) == 0;
+    }
+
+    HWND NativeProgressHost(HWND progress)
+    {
+        if (!IsLocalProgressControl(progress))
+            return nullptr;
+
+        HWND host = GetAncestor(progress, GA_ROOT);
+        wchar_t name[64]{};
+        return host && GetWindowThreadProcessId(host, nullptr) == GetCurrentThreadId() &&
+               GetClassNameW(host, name, ARRAYSIZE(name)) &&
+               lstrcmpW(name, L"OperationStatusWindow") == 0 ? host : nullptr;
+    }
+
     struct WindowLookupContext
     {
         unsigned long long eventId;
         HWND operationStatusWindow;
+        bool ambiguous = false;
     };
 
     BOOL CALLBACK FindOperationStatusWindow(HWND window, LPARAM parameter)
@@ -2671,8 +3023,12 @@ namespace
 
         if (lstrcmpW(className, L"OperationStatusWindow") == 0)
         {
+            if (context->operationStatusWindow)
+            {
+                context->ambiguous = true;
+                return FALSE;
+            }
             context->operationStatusWindow = window;
-            return FALSE;
         }
 
         return TRUE;
@@ -2690,6 +3046,12 @@ namespace
         BOOL enumResult = EnumThreadWindows(
             GetCurrentThreadId(), FindOperationStatusWindow,
             reinterpret_cast<LPARAM>(&context));
+        if (context.ambiguous)
+        {
+            Wh_Log(L"eventId=%llu circle ambiguous OperationStatusWindow tid=%lu",
+                   eventId, GetCurrentThreadId());
+            return nullptr;
+        }
         if (!context.operationStatusWindow)
         {
             DWORD error = enumResult ? ERROR_NOT_FOUND : GetLastError();
@@ -2817,6 +3179,11 @@ namespace
     bool GetMultiTileSlotBounds(
         OperationTileElement *tile,
         HWND hostWindow,
+        int *slotTop,
+        int *slotBottom);
+    bool GetMultiTileSlotBounds(
+        OperationTileElement *tile,
+        TransferViewport const &viewport,
         int *slotTop,
         int *slotBottom);
     void RefreshDeleteLikeOperationKind(
@@ -3111,6 +3478,7 @@ namespace
         bool deleteLike = false;
         bool paused = false;
         bool circleHovered = false;
+        Gdiplus::REAL innerCircleAngle = 0.0f;
         std::wstring description;
         std::wstring descriptionStart;
         std::wstring firstLocation;
@@ -3124,7 +3492,8 @@ namespace
     };
 
     bool GetInfoPanelSnapshot(HWND infoWindow,
-                              InfoPanelSnapshot *snapshot)
+                              InfoPanelSnapshot *snapshot,
+                              bool circleOnly = false)
     {
         OperationTileElement *tile = nullptr;
         bool storedPaused = false;
@@ -3145,6 +3514,12 @@ namespace
             storedPaused = it->paused;
             storedPausedKnown = it->pausedStateKnown;
             snapshot->circleHovered = it->circleHovered;
+            if (g_settings.innerCircleBorder.style ==
+                InnerCircleBorderStyle::AnimatedDashed)
+            {
+                snapshot->innerCircleAngle = it->innerCircleAnimation.AngleAt(
+                    GetTickCount64(), g_settings.innerCircleBorder.rotationPeriod * 1000ULL);
+            }
             animation = it->currentFileAnimation;
 
             snapshot->displayedOverallPercent =
@@ -3159,6 +3534,10 @@ namespace
         // Pause/Resume action succeeds. New tiles start running; never infer a
         // tile state from Explorer's localized or aggregate host caption.
         snapshot->paused = storedPausedKnown && storedPaused;
+        if (circleOnly)
+        {
+            return true;
+        }
 
         TransferSummaryState stateCopy{};
         {
@@ -3511,13 +3890,133 @@ namespace
         }
     }
 
+    Gdiplus::RectF GetEmbeddedCircleBounds(UINT dpi)
+    {
+        auto diameter = static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleDiameter, dpi));
+        auto columnWidth = static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleColumnWidth, dpi));
+        return {(columnWidth - diameter) / 2.0f + ScaleForDpi(ActiveLayout().circleXOffset, dpi),
+                static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleHostY + kCircleTop, dpi)),
+                diameter, diameter};
+    }
+
+    RECT GetEmbeddedCirclePaintBounds(UINT dpi)
+    {
+        auto bounds = GetEmbeddedCircleBounds(dpi);
+        // Include antialias coverage at the edge of the circle.
+        return {static_cast<LONG>(std::floor(bounds.X)) - 1,
+                static_cast<LONG>(std::floor(bounds.Y)) - 1,
+                static_cast<LONG>(std::ceil(bounds.GetRight())) + 1,
+                static_cast<LONG>(std::ceil(bounds.GetBottom())) + 1};
+    }
+
+    bool IsInnerCircleAnimationEnabled()
+    {
+        auto const &border = g_settings.innerCircleBorder;
+        return border.style == InnerCircleBorderStyle::AnimatedDashed &&
+               border.gap > 0 && ActiveElements().showCircle;
+    }
+
+    bool IsEmbeddedCircleOnlyPaint(RECT const &dirty, UINT dpi)
+    {
+        if (IsRectEmpty(&dirty))
+            return false;
+
+        RECT bounds = GetEmbeddedCirclePaintBounds(dpi);
+        // The body begins to the right of the ring and the graph below it.
+        return dirty.left >= bounds.left && dirty.top >= bounds.top &&
+               dirty.right <= bounds.right && dirty.bottom <= bounds.bottom &&
+               dirty.right < ScaleForDpi(kReservedLeftWidth + ActiveLayout().infoXOffset, dpi) &&
+               dirty.bottom < ScaleForDpi(kInfoPanelTop, dpi) + ScaleForDpi(kInfoPanelChartTop, dpi);
+    }
+
+    Gdiplus::REAL InnerCircleArcSweep(Gdiplus::REAL radius,
+                                      Gdiplus::REAL gap,
+                                      int segments,
+                                      Gdiplus::REAL minimumArcLength)
+    {
+        constexpr Gdiplus::REAL radiansToDegrees = 57.29577951308232f;
+        Gdiplus::REAL pitch = 360.0f / segments;
+        // Preserve at least one DIP of arc, or half the pitch for tiny rings.
+        Gdiplus::REAL minimumSweep = std::min(
+            pitch / 2.0f, minimumArcLength * radiansToDegrees / radius);
+        return pitch - std::min(gap * radiansToDegrees / radius, pitch - minimumSweep);
+    }
+
+    bool CircleTextFits(Gdiplus::Graphics &graphics, PCWSTR text,
+                        Gdiplus::Font const *font, Gdiplus::RectF const &layout,
+                        Gdiplus::REAL centerX, Gdiplus::REAL centerY,
+                        Gdiplus::REAL clearRadius)
+    {
+        Gdiplus::RectF measured{};
+        if (graphics.MeasureString(text, -1, font, Gdiplus::PointF(), &measured) !=
+            Gdiplus::Ok)
+        {
+            return false;
+        }
+        auto x = std::abs(layout.X + layout.Width / 2.0f - centerX) + measured.Width / 2.0f;
+        auto y = std::abs(layout.Y + layout.Height / 2.0f - centerY) + measured.Height / 2.0f;
+        return x * x + y * y <= clearRadius * clearRadius;
+    }
+
+    void DrawInnerCircleBorder(Gdiplus::Graphics &graphics, UINT dpi,
+                               ThemePalette const &theme, Gdiplus::RectF const &ringBounds,
+                               Gdiplus::REAL strokeWidth, Gdiplus::REAL angle,
+                               PCWSTR percentageText, Gdiplus::Font const *percentageFont,
+                               Gdiplus::RectF const &percentageBounds,
+                               Gdiplus::Font const *labelFont, Gdiplus::RectF const &labelBounds)
+    {
+        auto const &border = g_settings.innerCircleBorder;
+        Gdiplus::REAL scale = static_cast<Gdiplus::REAL>(dpi) / USER_DEFAULT_SCREEN_DPI;
+        Gdiplus::REAL thickness = border.thickness * scale;
+        Gdiplus::REAL radius = ringBounds.Width / 2.0f - strokeWidth / 2.0f -
+                               border.spacing * scale - thickness / 2.0f;
+        Gdiplus::REAL clearRadius = radius - thickness / 2.0f - scale;
+        Gdiplus::REAL centerX = ringBounds.X + ringBounds.Width / 2.0f;
+        Gdiplus::REAL centerY = ringBounds.Y + ringBounds.Height / 2.0f;
+        // Large fonts or tightly spaced rings can leave too little room.
+        // Keep the existing text and the requested ring geometry intact.
+        if (clearRadius <= 0.0f ||
+            !CircleTextFits(graphics, percentageText, percentageFont, percentageBounds,
+                            centerX, centerY, clearRadius) ||
+            (ActiveElements().showCompleteLabel &&
+             !CircleTextFits(graphics, L"Complete", labelFont, labelBounds,
+                             centerX, centerY, clearRadius)))
+        {
+            return;
+        }
+
+        Gdiplus::RectF bounds(centerX - radius, centerY - radius,
+                              2.0f * radius, 2.0f * radius);
+        BYTE alpha = static_cast<BYTE>(MulDiv(border.opacity, 255, 100));
+        Gdiplus::Pen pen(Gdiplus::Color(alpha, GetRValue(theme.accent),
+                                        GetGValue(theme.accent), GetBValue(theme.accent)),
+                         thickness);
+        if (border.style == InnerCircleBorderStyle::Solid || border.gap == 0)
+        {
+            graphics.DrawEllipse(&pen, bounds);
+            return;
+        }
+
+        pen.SetStartCap(Gdiplus::LineCapFlat);
+        pen.SetEndCap(Gdiplus::LineCapFlat);
+        Gdiplus::REAL pitch = 360.0f / border.segments;
+        Gdiplus::REAL sweep = InnerCircleArcSweep(radius, border.gap * scale,
+                                                  border.segments, scale);
+        Gdiplus::REAL start = -90.0f + (pitch - sweep) / 2.0f + angle;
+        for (int segment = 0; segment < border.segments; ++segment)
+        {
+            graphics.DrawArc(&pen, bounds, start + segment * pitch, sweep);
+        }
+    }
+
     void DrawEmbeddedProgressCircle(Gdiplus::Graphics &graphics,
                                     UINT dpi,
                                     double displayProgress,
                                     ThemePalette const &theme,
                                     TypographyConfig const &type,
                                     bool paused = false,
-                                    bool hovered = false)
+                                    bool hovered = false,
+                                    Gdiplus::REAL innerCircleAngle = 0.0f)
     {
         if (!ActiveElements().showCircle)
         {
@@ -3530,16 +4029,10 @@ namespace
         // Explorer could restack OperationTileHost between the siblings while
         // moving or transitioning More/Fewer, making the ring flicker or
         // disappear. One surface means one Z-order owner and one paint pass.
-        Gdiplus::REAL diameter =
-            static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleDiameter, dpi));
-        Gdiplus::REAL columnWidth =
-            static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleColumnWidth, dpi));
-        Gdiplus::REAL ringLeft =
-            (columnWidth - diameter) / 2.0f +
-            static_cast<Gdiplus::REAL>(
-                ScaleForDpi(ActiveLayout().circleXOffset, dpi));
-        Gdiplus::REAL ringTop = static_cast<Gdiplus::REAL>(
-            ScaleForDpi(kCircleHostY + kCircleTop, dpi));
+        auto circleBounds = GetEmbeddedCircleBounds(dpi);
+        Gdiplus::REAL diameter = circleBounds.Width;
+        Gdiplus::REAL ringLeft = circleBounds.X;
+        Gdiplus::REAL ringTop = circleBounds.Y;
         Gdiplus::REAL strokeWidth = static_cast<Gdiplus::REAL>(
             ScaleForDpi(kCircleStrokeWidth, dpi));
         Gdiplus::RectF ringBounds(
@@ -3622,6 +4115,13 @@ namespace
         Gdiplus::RectF labelBounds(
             ringLeft, ringTop + diameter * 0.59f, diameter,
             static_cast<Gdiplus::REAL>(ScaleForDpi(24, dpi)));
+        if (g_settings.innerCircleBorder.style != InnerCircleBorderStyle::Off)
+        {
+            DrawInnerCircleBorder(graphics, dpi, theme, ringBounds, strokeWidth,
+                                  innerCircleAngle, percentageText,
+                                  selectedPercentageFont, percentageBounds,
+                                  selectedLabelFont, labelBounds);
+        }
         // ------------------------------------------------------------
         // INTERACTIVE CIRCLE CENTER
         // ------------------------------------------------------------
@@ -4059,10 +4559,146 @@ namespace
         }
     }
 
+    // Adapted from steveji2021's PR #10 (GPL-3.0). Only the paint snapshot
+    // changes. DirectUI text and native operation identities stay untouched.
+    struct HeaderFragment
+    {
+        std::wstring &text;
+        bool link;
+        float gap = 0;
+        float width = 0;
+    };
+
+    // Split only between UTF-16 scalars. Keep common combining marks,
+    // variation selectors, emoji modifiers and joined emoji together.
+    std::vector<size_t> LocationBoundaries(std::wstring const &name)
+    {
+        if (name.empty() || name.size() > INT_MAX)
+            return {};
+        std::vector<WORD> types(name.size());
+        if (!GetStringTypeW(CT_CTYPE3, name.data(), static_cast<int>(name.size()),
+                            types.data()))
+            return {};
+
+        std::vector<size_t> boundaries{0};
+        bool joinNext = false;
+        bool flagStart = false;
+        for (size_t i = 0; i < name.size();)
+        {
+            size_t start = i;
+            unsigned ch = name[i++];
+            if (IS_HIGH_SURROGATE(ch) && i < name.size() && IS_LOW_SURROGATE(name[i]))
+            {
+                ch = 0x10000 + ((ch - 0xD800) << 10) + (name[i++] - 0xDC00);
+            }
+            bool regional = ch >= 0x1F1E6 && ch <= 0x1F1FF;
+            bool attached = (regional && flagStart) ||
+                            (types[start] & (C3_NONSPACING | C3_VOWELMARK)) ||
+                            ch == 0x200D || (ch >= 0xFE00 && ch <= 0xFE0F) ||
+                            (ch >= 0x1F3FB && ch <= 0x1F3FF) ||
+                            (ch >= 0xE0100 && ch <= 0xE01EF);
+            if (start && !attached && !joinNext)
+                boundaries.push_back(start);
+            joinNext = ch == 0x200D;
+            flagStart = regional && !flagStart;
+        }
+        boundaries.push_back(name.size());
+        return boundaries;
+    }
+
+    template<typename Measure>
+    bool FitLocation(HeaderFragment &part, float limit, Measure const &measure)
+    {
+        if (part.width <= limit || part.text.empty())
+            return true;
+        std::wstring best = L"\u2026";
+        float width = measure(best, true);
+        if (width <= 0 || width > limit)
+            return false;
+
+        auto cuts = LocationBoundaries(part.text);
+        if (cuts.empty())
+            return false;
+
+        size_t low = 0, high = cuts.size() - 1;
+        while (low + 1 < high)
+        {
+            size_t count = low + (high - low) / 2;
+            size_t left = cuts[(count + 1) / 2];
+            size_t right = cuts[cuts.size() - 1 - count / 2];
+            auto candidate = part.text.substr(0, left) + L"\u2026" +
+                             part.text.substr(right);
+            float measured = measure(candidate, true);
+            if (measured <= 0)
+                return false;
+            if (measured <= limit)
+            {
+                best = std::move(candidate);
+                width = measured;
+                low = count;
+            }
+            else
+                high = count;
+        }
+        part.text = std::move(best);
+        part.width = width;
+        return true;
+    }
+
+    template<typename Measure>
+    bool FitHeaderFragments(HeaderFragment (&parts)[5], float budget,
+                            Measure const &measure)
+    {
+        bool any = false;
+        float space = measure(L" ", false);
+        for (auto &part : parts)
+        {
+            part.gap = part.width = 0;
+            auto &text = part.text;
+            text.erase(0, text.find_first_not_of(L" \t\r\n"));
+            if (text.empty())
+                continue;
+            text.erase(text.find_last_not_of(L" \t\r\n") + 1);
+            part.gap = any && !std::wcschr(L",.:;", text.front()) ? space : 0;
+            part.width = measure(text, part.link);
+            if (part.width <= 0)
+                return false;
+            budget -= part.gap + (part.link ? 0 : part.width);
+            any = true;
+        }
+        if (!any || budget < 0)
+            return false;
+
+        // Reserve the localized sentence first. Short links yield their
+        // unused half to the other link. If even the ellipses cannot fit,
+        // draw the complete native description with normal end trimming.
+        auto &first = parts[1];
+        auto &second = parts[3];
+        if (first.width + second.width <= budget)
+            return true;
+        float firstLimit = budget - std::min(second.width, budget / 2);
+        return FitLocation(first, firstLimit, measure) &&
+               FitLocation(second, budget - first.width, measure);
+    }
+
+    int HeaderTextWidth(int left, int right, RECT const &pause, UINT dpi)
+    {
+        if (!g_settings.hideSmallControlButtons)
+        {
+            right = IsRectEmpty(&pause) ? right - ScaleForDpi(84, dpi)
+                                        : std::min<int>(right, pause.left - ScaleForDpi(4, dpi));
+        }
+        return std::max(right - left, 1);
+    }
+
     void DrawInfoPanelFrame(HWND infoWindow,
                             HDC deviceContext,
                             RECT const &clientRect,
-                            RECT const *hostClip = nullptr)
+                            RECT const *hostClip = nullptr,
+                            bool circleOnly = false,
+                            POINT bufferOrigin = {},
+                            InfoPanelSnapshot const *portable = nullptr,
+                            RECT const *portableCancel = nullptr)
     {
         int width = clientRect.right - clientRect.left;
         int height = clientRect.bottom - clientRect.top;
@@ -4078,7 +4714,10 @@ namespace
         }
 
         InfoPanelSnapshot snapshot{};
-        GetInfoPanelSnapshot(infoWindow, &snapshot);
+        if (portable)
+            snapshot = *portable;
+        else
+            GetInfoPanelSnapshot(infoWindow, &snapshot, circleOnly);
         ThemePalette theme = GetDrawingTheme(infoWindow);
         TypographyConfig const &type = ActiveTypography();
         ElementConfig const &elements = ActiveElements();
@@ -4089,8 +4728,8 @@ namespace
         // several operation tiles, so render each logical panel at the origin
         // supplied by its host slot and keep its drawing inside that slot.
         graphics.TranslateTransform(
-            static_cast<Gdiplus::REAL>(clientRect.left),
-            static_cast<Gdiplus::REAL>(clientRect.top));
+            static_cast<Gdiplus::REAL>(clientRect.left - bufferOrigin.x),
+            static_cast<Gdiplus::REAL>(clientRect.top - bufferOrigin.y));
 
         graphics.SetClip(
             Gdiplus::RectF(
@@ -4136,7 +4775,11 @@ namespace
             theme,
             type,
             snapshot.paused,
-            snapshot.circleHovered);
+            snapshot.circleHovered,
+            snapshot.innerCircleAngle);
+
+        if (circleOnly)
+            return;
 
         int effectiveBodySize =
             type.bodySize +
@@ -4163,8 +4806,7 @@ namespace
         Gdiplus::SolidBrush primaryBrush(Gdiplus::Color(
             255, GetRValue(theme.primaryText), GetGValue(theme.primaryText),
             GetBValue(theme.primaryText)));
-        COLORREF infoSecondaryText =
-            IsGlassTheme() ? RGB(184, 202, 218) : theme.secondaryText;
+        COLORREF infoSecondaryText = HeaderAndFooterSecondaryText(theme);
 
         Gdiplus::SolidBrush secondaryBrush(Gdiplus::Color(
             255, GetRValue(infoSecondaryText),
@@ -4200,133 +4842,63 @@ namespace
                 std::wstring::npos;
         int detailLineReserve = ScaleForDpi(12, dpi);
 
+        RECT pauseRect{};
+        // Portable copies have a native Cancel target but no Pause action.
+        if (portableCancel)
+            pauseRect = *portableCancel;
+        else
+            GetInfoPanelPauseRect(infoWindow, &pauseRect);
         if (elements.showDescription)
         {
-            // Keep the sentence itself subdued but render Explorer's source
-            // and destination location fragments as link-like accent text.
-            // They remain presentation-only here; native DirectUI owns the
-            // operation and its semantic controls underneath.
             Gdiplus::RectF descriptionBounds(
                 static_cast<Gdiplus::REAL>(contentLeft),
-                static_cast<Gdiplus::REAL>(ScaleForDpi(10, dpi)),
+                static_cast<Gdiplus::REAL>(ScaleForDpi(portable ? 25 : 10, dpi)),
                 static_cast<Gdiplus::REAL>(
-                    std::max(contentWidth - ScaleForDpi(84, dpi), 1)),
+                    HeaderTextWidth(contentLeft, contentRight, pauseRect, dpi)),
                 static_cast<Gdiplus::REAL>(ScaleForDpi(20, dpi)));
 
-            bool hasStructuredDescription =
-                !snapshot.descriptionStart.empty() ||
-                !snapshot.firstLocation.empty() ||
-                !snapshot.descriptionMiddle.empty() ||
-                !snapshot.secondLocation.empty() ||
-                !snapshot.descriptionEnd.empty();
-
-            if (hasStructuredDescription)
+            // Use the same typographic advances for fitting and drawing.
+            // Default GDI+ bearings add extra space between adjacent runs.
+            Gdiplus::StringFormat segmentFormat(
+                Gdiplus::StringFormat::GenericTypographic());
+            segmentFormat.SetFormatFlags(
+                Gdiplus::StringFormatFlagsNoWrap |
+                Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
+            Gdiplus::PointF origin(descriptionBounds.X, descriptionBounds.Y);
+            auto measure = [&](std::wstring const &text, bool link)
             {
-                Gdiplus::GraphicsState clipState = graphics.Save();
-                graphics.SetClip(descriptionBounds);
-
-                Gdiplus::REAL x = descriptionBounds.X;
-                Gdiplus::REAL y = descriptionBounds.Y;
-                bool drewAnything = false;
-
-                // Measure adjacent fragments typographically. The default
-                // GDI+ MeasureString path adds extra side bearings to each
-                // independently measured string, which looked like multiple
-                // spaces between "from", the source link, "to", and the
-                // destination link.
-                Gdiplus::StringFormat segmentFormat(
-                    Gdiplus::StringFormat::GenericTypographic());
-                segmentFormat.SetFormatFlags(
-                    Gdiplus::StringFormatFlagsNoWrap |
-                    Gdiplus::StringFormatFlagsMeasureTrailingSpaces);
-
-                auto trimDescriptionSegment =
-                    [](std::wstring value)
+                Gdiplus::RectF measured{};
+                auto status = graphics.MeasureString(
+                    text.c_str(), -1, link && !portable ? selectedLinkFont : selectedFont,
+                    origin, &segmentFormat, &measured);
+                return status == Gdiplus::Ok ? measured.Width : 0.0f;
+            };
+            HeaderFragment parts[] = {
+                {snapshot.descriptionStart, false},
+                {snapshot.firstLocation, true},
+                {snapshot.descriptionMiddle, false},
+                {snapshot.secondLocation, true},
+                {snapshot.descriptionEnd, false},
+            };
+            if (FitHeaderFragments(parts, descriptionBounds.Width - ScaleForDpi(2, dpi),
+                                   measure))
+            {
+                auto clipState = graphics.Save();
+                graphics.SetClip(descriptionBounds, Gdiplus::CombineModeIntersect);
+                for (auto const &part : parts)
                 {
-                    auto isSpace = [](wchar_t ch)
-                    {
-                        return ch == L' ' || ch == L'\t' ||
-                               ch == L'\r' || ch == L'\n';
-                    };
-
-                    while (!value.empty() && isSpace(value.front()))
-                    {
-                        value.erase(value.begin());
-                    }
-                    while (!value.empty() && isSpace(value.back()))
-                    {
-                        value.pop_back();
-                    }
-                    return value;
-                };
-
-                auto measureAdvance =
-                    [&](PCWSTR value, int length, Gdiplus::Font *font)
-                    -> Gdiplus::REAL
-                {
-                    Gdiplus::RectF measured{};
-                    graphics.MeasureString(
-                        value, length, font,
-                        Gdiplus::PointF(x, y),
-                        &segmentFormat, &measured);
-                    return measured.Width;
-                };
-
-                auto drawDescriptionSegment =
-                    [&](std::wstring const &rawSegment,
-                        Gdiplus::Font *font,
-                        Gdiplus::SolidBrush *brush)
-                {
-                    if (!font || !brush)
-                    {
-                        return;
-                    }
-
-                    std::wstring segment =
-                        trimDescriptionSegment(rawSegment);
-                    if (segment.empty())
-                    {
-                        return;
-                    }
-
-                    bool punctuation =
-                        segment.front() == L',' ||
-                        segment.front() == L'.' ||
-                        segment.front() == L':' ||
-                        segment.front() == L';';
-
-                    if (drewAnything && !punctuation)
-                    {
-                        Gdiplus::REAL spaceWidth =
-                            measureAdvance(L" ", 1, selectedFont);
-                        x += spaceWidth;
-                    }
-
+                    if (part.text.empty())
+                        continue;
+                    origin.X += part.gap;
+                    // Locations still share the middle-ellipsis budget. A device
+                    // location is plain text, so use the configured secondary
+                    // color and regular font instead of a navigable link.
+                    bool link = part.link && !portable;
                     graphics.DrawString(
-                        segment.c_str(), -1, font,
-                        Gdiplus::PointF(x, y),
-                        &segmentFormat, brush);
-                    x += measureAdvance(
-                        segment.c_str(), -1, font);
-                    drewAnything = true;
-                };
-
-                drawDescriptionSegment(
-                    snapshot.descriptionStart, selectedFont,
-                    &secondaryBrush);
-                drawDescriptionSegment(
-                    snapshot.firstLocation, selectedLinkFont,
-                    &linkBrush);
-                drawDescriptionSegment(
-                    snapshot.descriptionMiddle, selectedFont,
-                    &secondaryBrush);
-                drawDescriptionSegment(
-                    snapshot.secondLocation, selectedLinkFont,
-                    &linkBrush);
-                drawDescriptionSegment(
-                    snapshot.descriptionEnd, selectedFont,
-                    &secondaryBrush);
-
+                        part.text.c_str(), -1, link ? selectedLinkFont : selectedFont,
+                        origin, &segmentFormat, link ? &linkBrush : &secondaryBrush);
+                    origin.X += part.width;
+                }
                 graphics.Restore(clipState);
             }
             else
@@ -4348,7 +4920,7 @@ namespace
             wchar_t completedText[64]{};
             wchar_t totalText[64]{};
             wchar_t summaryText[160]{};
-            if (snapshot.bytesValid &&
+            if (!portable && snapshot.bytesValid &&
                 StrFormatByteSizeW(
                     static_cast<LONGLONG>(snapshot.completedBytes),
                     completedText, ARRAYSIZE(completedText)) &&
@@ -4359,7 +4931,7 @@ namespace
                 std::swprintf(summaryText, ARRAYSIZE(summaryText),
                               L"%s / %s", completedText, totalText);
             }
-            else
+            else if (!portable)
             {
                 lstrcpynW(summaryText, L"Calculating...",
                           ARRAYSIZE(summaryText));
@@ -4389,11 +4961,26 @@ namespace
                 Gdiplus::StringTrimmingEllipsisCharacter);
             Gdiplus::RectF summaryBounds(
                 static_cast<Gdiplus::REAL>(contentLeft),
-                static_cast<Gdiplus::REAL>(ScaleForDpi(27, dpi)),
-                static_cast<Gdiplus::REAL>(
+                static_cast<Gdiplus::REAL>(ScaleForDpi(portable ? 49 : 27, dpi)),
+                static_cast<Gdiplus::REAL>(portable ? contentWidth :
                     std::max(contentWidth - ScaleForDpi(84, dpi), 1)),
                 static_cast<Gdiplus::REAL>(ScaleForDpi(38, dpi)));
-            graphics.DrawString(summaryText, -1, selectedSummaryFont,
+            std::wstring name;
+            if (portable)
+            {
+                auto measureName = [&](std::wstring const &text, bool)
+                {
+                    Gdiplus::RectF size{};
+                    graphics.MeasureString(text.c_str(), -1, selectedSummaryFont,
+                                           Gdiplus::PointF{}, &summaryFormat, &size);
+                    return size.Width;
+                };
+                HeaderFragment item{snapshot.currentItemName, true};
+                item.width = measureName(item.text, true);
+                FitLocation(item, summaryBounds.Width, measureName);
+                name = std::move(item.text);
+            }
+            graphics.DrawString(portable ? name.c_str() : summaryText, -1, selectedSummaryFont,
                                 summaryBounds, &summaryFormat,
                                 &primaryBrush);
         }
@@ -4478,7 +5065,7 @@ namespace
             *x += measured.Width;
         };
 
-        if (elements.showSpeedTime)
+        if (!portable && elements.showSpeedTime)
         {
             Gdiplus::REAL speedX =
                 static_cast<Gdiplus::REAL>(contentLeft);
@@ -4527,7 +5114,7 @@ namespace
             lstrcpynW(itemsValue, L"Calculating...", ARRAYSIZE(itemsValue));
         }
 
-        if (elements.showItems)
+        if (!portable && elements.showItems)
         {
             Gdiplus::REAL itemsX =
                 static_cast<Gdiplus::REAL>(contentLeft);
@@ -4544,8 +5131,8 @@ namespace
             g_showCurrentFileProgressBar)
         {
             Gdiplus::REAL progressTop = static_cast<Gdiplus::REAL>(
-                detailsOffset + detailLineReserve +
-                ScaleForDpi(kInfoPanelProgressTop, dpi));
+                portable ? ScaleForDpi(100, dpi) :
+                detailsOffset + detailLineReserve + ScaleForDpi(kInfoPanelProgressTop, dpi));
             Gdiplus::REAL progressHeight = static_cast<Gdiplus::REAL>(
                 ScaleForDpi(kInfoPanelProgressHeight, dpi));
             Gdiplus::REAL progressWidth =
@@ -4580,13 +5167,11 @@ namespace
         // The visible control is deliberately minimal like Explorer's native
         // pause/resume affordance. Its click still invokes the live native
         // DirectUI action; only presentation is custom.
-        RECT pauseRect{};
-        GetInfoPanelPauseRect(infoWindow, &pauseRect);
         Gdiplus::Pen actionPen(Gdiplus::Color(
                                    255, GetRValue(theme.actionText), GetGValue(theme.actionText),
                                    GetBValue(theme.actionText)),
                                static_cast<Gdiplus::REAL>(ScaleForDpi(2, dpi)));
-        if (!g_settings.hideSmallControlButtons)
+        if (!portable && !g_settings.hideSmallControlButtons)
         {
             Gdiplus::REAL actionCenterX =
                 static_cast<Gdiplus::REAL>(pauseRect.left + pauseRect.right) /
@@ -4634,7 +5219,10 @@ namespace
             elements.showCancel)
         {
             RECT cancelRect{};
-            GetInfoPanelCancelRect(infoWindow, &cancelRect);
+            if (portableCancel)
+                cancelRect = *portableCancel;
+            else
+                GetInfoPanelCancelRect(infoWindow, &cancelRect);
             Gdiplus::REAL cancelCenterX =
                 static_cast<Gdiplus::REAL>(
                     cancelRect.left + cancelRect.right) /
@@ -4891,8 +5479,12 @@ namespace
             return;
         }
 
-        int width = clientRect.right - clientRect.left;
-        int height = clientRect.bottom - clientRect.top;
+        bool circleOnly = IsInnerCircleAnimationEnabled() &&
+                          IsEmbeddedCircleOnlyPaint(paint.rcPaint, GetDpiForWindow(infoWindow));
+        RECT bufferRect = circleOnly ? paint.rcPaint : clientRect;
+        int width = bufferRect.right - bufferRect.left;
+        int height = bufferRect.bottom - bufferRect.top;
+        RECT const *clip = circleOnly ? &bufferRect : nullptr;
         HDC memoryDeviceContext =
             width > 0 && height > 0
                 ? CreateCompatibleDC(paintDeviceContext)
@@ -4909,14 +5501,15 @@ namespace
         if (memoryDeviceContext && backBuffer && previousBitmap &&
             previousBitmap != HGDI_ERROR)
         {
-            DrawInfoPanelFrame(infoWindow, memoryDeviceContext, clientRect);
-            BitBlt(paintDeviceContext, 0, 0, width, height,
+            DrawInfoPanelFrame(infoWindow, memoryDeviceContext, clientRect, clip,
+                               circleOnly, {bufferRect.left, bufferRect.top});
+            BitBlt(paintDeviceContext, bufferRect.left, bufferRect.top, width, height,
                    memoryDeviceContext, 0, 0, SRCCOPY);
             SelectObject(memoryDeviceContext, previousBitmap);
         }
         else
         {
-            DrawInfoPanelFrame(infoWindow, paintDeviceContext, clientRect);
+            DrawInfoPanelFrame(infoWindow, paintDeviceContext, clientRect, clip, circleOnly);
         }
 
         if (backBuffer)
@@ -5236,6 +5829,73 @@ namespace
         return InvokeDirectUiButtonDefaultAction(actionElement, actionName);
     }
 
+    void StopInnerCircleAnimation(CircleState &circle, ULONGLONG now)
+    {
+        if (circle.innerCircleAnimation.running)
+        {
+            KillTimer(circle.infoWindow, kInnerCircleAnimationTimer);
+            circle.innerCircleAnimation.SetRunning(false, now);
+        }
+    }
+
+    void UpdateInnerCircleAnimation(HWND infoWindow, bool timerTick = false,
+                                    RECT const *visibleBounds = nullptr)
+    {
+        if (!IsInnerCircleAnimationEnabled() ||
+            GetWindowThreadProcessId(infoWindow, nullptr) != GetCurrentThreadId())
+        {
+            return;
+        }
+
+        HWND host = GetParent(infoWindow);
+        bool glass = IsGlassTheme();
+        bool visible = host && IsWindowVisible(host) && !IsIconic(host) &&
+                       !IsHostInSpecialOperationState(host) &&
+                       (glass || IsWindowVisible(infoWindow));
+        ULONGLONG now = GetTickCount64();
+        std::lock_guard<std::mutex> lock(g_circleMutex);
+        for (CircleState &circle : g_circles)
+        {
+            if (circle.infoWindow != infoWindow || circle.hostWindow != host || !circle.tile)
+                continue;
+
+            auto &animation = circle.innerCircleAnimation;
+            if (visibleBounds)
+                animation.visibleBounds = *visibleBounds;
+            if (g_unloading.load(std::memory_order_acquire) || !visible ||
+                IsRectEmpty(&animation.visibleBounds) || circle.paused ||
+                circle.progressPercent >= 100)
+            {
+                StopInnerCircleAnimation(circle, now);
+            }
+            else if (!animation.running && !timerTick &&
+                     SetTimer(infoWindow, kInnerCircleAnimationTimer,
+                              kCircleHoverAnimationIntervalMs, nullptr))
+            {
+                animation.SetRunning(true, now);
+            }
+
+            if (timerTick && animation.running)
+                InvalidateRect(glass ? host : infoWindow, &animation.visibleBounds, FALSE);
+            return;
+        }
+
+        KillTimer(infoWindow, kInnerCircleAnimationTimer);
+    }
+
+    void SetInnerCircleClip(HWND infoWindow, UINT dpi, RECT const &clip, int offsetY = 0)
+    {
+        if (!IsInnerCircleAnimationEnabled())
+            return;
+
+        RECT bounds = GetEmbeddedCirclePaintBounds(dpi);
+        RECT visible{};
+        IntersectRect(&visible, &bounds, &clip);
+        if (!IsRectEmpty(&visible))
+            OffsetRect(&visible, 0, offsetY);
+        UpdateInnerCircleAnimation(infoWindow, false, &visible);
+    }
+
     void SetTilePausedPresentationState(
         OperationTileElement *tile,
         bool paused)
@@ -5262,6 +5922,7 @@ namespace
 
         if (infoWindow && IsWindow(infoWindow))
         {
+            UpdateInnerCircleAnimation(infoWindow);
             if (paused)
             {
                 StopCurrentFileAnimation(infoWindow);
@@ -5690,6 +6351,8 @@ namespace
         {
             StopCurrentFileAnimation(window);
             KillTimer(window, kCircleHoverAnimationTimer);
+            if (IsInnerCircleAnimationEnabled())
+                KillTimer(window, kInnerCircleAnimationTimer);
         }
         if (g_removeHostSubclassMessage &&
             message == g_removeHostSubclassMessage)
@@ -5705,9 +6368,16 @@ namespace
         switch (message)
         {
         case kCurrentFileAnimationMessage:
+            UpdateInnerCircleAnimation(window);
             UpdateCurrentFileAnimation(window, false);
             return 0;
         case WM_TIMER:
+            if (wParam == kInnerCircleAnimationTimer)
+            {
+                UpdateInnerCircleAnimation(window, true);
+                return 0;
+            }
+
             if (wParam == kCurrentFileAnimationTimer)
             {
                 UpdateCurrentFileAnimation(window, true);
@@ -5956,7 +6626,8 @@ namespace
     void DrawFooterOverlayFrame(HWND footerWindow,
                                 HDC deviceContext,
                                 RECT const &clientRect,
-                                bool glassHostPaint = false)
+                                bool glassHostPaint = false,
+                                PCWSTR portableCancel = nullptr)
     {
         int width = clientRect.right - clientRect.left;
         int height = clientRect.bottom - clientRect.top;
@@ -5975,7 +6646,9 @@ namespace
         TypographyConfig const &type = ActiveTypography();
 
         FooterOverlaySnapshot snapshot{};
-        if (!GetFooterOverlaySnapshot(
+        if (portableCancel)
+            snapshot.cancelLabel = portableCancel;
+        else if (!GetFooterOverlaySnapshot(
                 GetFooterOverlayTile(footerWindow), &snapshot))
         {
             snapshot.displayModeLabel = L"More details";
@@ -5983,6 +6656,8 @@ namespace
         }
 
         Gdiplus::Graphics graphics(deviceContext);
+        if (portableCancel)
+            graphics.TranslateTransform(0, static_cast<Gdiplus::REAL>(clientRect.top));
         graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         graphics.SetTextRenderingHint(
             glassHostPaint
@@ -6020,8 +6695,7 @@ namespace
                 ? &footerFont
                 : &footerFallback;
 
-        COLORREF footerSecondaryText =
-            IsGlassTheme() ? RGB(184, 202, 218) : theme.secondaryText;
+        COLORREF footerSecondaryText = HeaderAndFooterSecondaryText(theme);
 
         Gdiplus::SolidBrush secondaryBrush(Gdiplus::Color(
             255, GetRValue(footerSecondaryText),
@@ -6045,7 +6719,7 @@ namespace
                                     GetBValue(footerSecondaryText)),
                                 1.0f);
 
-        if (snapshot.expanded)
+        if (!portableCancel && snapshot.expanded)
         {
             graphics.DrawLine(&chevronPen,
                               chevronX - half, centerY + rise,
@@ -6054,7 +6728,7 @@ namespace
                               chevronX, centerY - rise,
                               chevronX + half, centerY + rise);
         }
-        else
+        else if (!portableCancel)
         {
             graphics.DrawLine(&chevronPen,
                               chevronX - half, centerY - rise,
@@ -6075,6 +6749,8 @@ namespace
 
         RECT cancelRect{};
         GetFooterCancelRect(footerWindow, &cancelRect);
+        if (portableCancel)
+            OffsetRect(&cancelRect, 0, -(clientRect.top / 2));
         if (cancelRect.right > cancelRect.left &&
             cancelRect.bottom > cancelRect.top)
         {
@@ -6541,6 +7217,7 @@ namespace
 
     void RemoveHostSubclassRecord(HWND hostWindow)
     {
+        RemovePropW(hostWindow, kAccentPending);
         {
             std::lock_guard<std::mutex> lock(g_circleMutex);
             auto it = std::find(g_subclassedHosts.begin(),
@@ -7050,12 +7727,16 @@ namespace
                 name, headerFallback);
         };
 
+        auto *chart = find(L"eltRateChart_New");
+        // Suppress just the selected ID. On restore, match any previously
+        // owned legacy chart that is still a live descendant.
+        auto *legacy = (!chart || !customNormalMode) ? find(L"eltRateChart") : nullptr;
         std::vector<DirectUI::Element *> elements{
             state.tileHeaderRoot,
             find(L"eltSummary"),
             find(L"eltDetails"),
             find(L"eltChartArea"),
-            find(L"eltRateChart_New"),
+            chart, legacy,
             find(L"eltProgressBarContainer"),
             find(L"eltProgressBar")};
 
@@ -7301,7 +7982,8 @@ namespace
         }
         if (ShouldApplyNativeColorOverrides())
         {
-            ResetUnifiedHostChrome(hostWindow);
+            if (!IsGlassTheme())
+                ResetUnifiedHostChrome(hostWindow);
             HWND operationTileHost =
                 FindDescendantWindowByClass(
                     hostWindow, L"OperationTileHost");
@@ -7339,6 +8021,8 @@ namespace
             if (child && IsWindow(child))
             {
                 StopCurrentFileAnimation(child);
+                RECT empty{};
+                UpdateInnerCircleAnimation(child, false, &empty);
                 KillTimer(
                     child,
                     kCircleHoverAnimationTimer);
@@ -7370,7 +8054,11 @@ namespace
 
         if (IsGlassTheme())
         {
-            ApplyUnifiedHostChrome(hostWindow);
+            if (!TryApplyGlassChrome(hostWindow))
+            {
+                FailHostTransferViewport(hostWindow, L"mica-backdrop");
+                return;
+            }
             // Returning from Explorer's native special view replaces the
             // whole client surface, even when the footer geometry is stable.
             InvalidateRect(hostWindow, nullptr, FALSE);
@@ -7935,6 +8623,29 @@ namespace
             return TRUE;
         }
 
+        if (g_refreshAccentMessage && message == g_refreshAccentMessage)
+        {
+            // A nested broadcast during the WinRT read needs its own refresh.
+            RemovePropW(window, kAccentPending);
+            // Query outside tile creation, native broadcasts and painting.
+            // The queued message owns no pointers. Recheck the subclass
+            // after WinRT in case of synchronous destruction or teardown.
+            ScopedPresentationActivation activationGuard;
+            if (!g_unloading.load(std::memory_order_acquire) && g_accentDirty)
+                RefreshWindowsAccent();
+            DWORD_PTR data = 0;
+            if (!g_unloading.load(std::memory_order_acquire) && IsWindow(window) &&
+                GetWindowSubclass(window, OperationStatusWindowSubclassProc, subclassId, &data) &&
+                !IsHostInSpecialOperationState(window))
+                RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+            return 0;
+        }
+
+        if (message == WM_DWMCOLORIZATIONCOLORCHANGED || message == WM_THEMECHANGED ||
+            message == WM_SYSCOLORCHANGE ||
+            (message == WM_SETTINGCHANGE && (!wParam || wParam == SPI_SETHIGHCONTRAST)))
+            ScheduleWindowsAccentRefresh(window);
+
         if (message == g_positionCirclesMessage)
         {
             PCWSTR reason =
@@ -8263,6 +8974,7 @@ namespace
                                 client.right, viewport.bounds.bottom);
             }
 
+            bool clipToUpdate = IsInnerCircleAnimationEnabled() && !IsRectEmpty(&paint.rcPaint);
             GlassBufferedPaintApi *bp =
                 GetGlassBufferedPaintApi();
 
@@ -8384,12 +9096,11 @@ namespace
                             GetGValue(g_settings.glassTint),
                             GetBValue(g_settings.glassTint)));
 
+                    RECT const &tintRect = clipToUpdate ? paint.rcPaint : client;
                     glassGraphics.FillRectangle(
-                        &tintBrush,
-                        0,
-                        0,
-                        client.right - client.left,
-                        client.bottom - client.top);
+                        &tintBrush, static_cast<int>(tintRect.left), static_cast<int>(tintRect.top),
+                        static_cast<int>(tintRect.right - tintRect.left),
+                        static_cast<int>(tintRect.bottom - tintRect.top));
                 }
 
                 struct GlassInfoPanelPaintEntry
@@ -8434,7 +9145,7 @@ namespace
                             int slotTop = 0;
                             int slotBottom = 0;
                             if (!GetMultiTileSlotBounds(
-                                    entry.tile, window, &slotTop, &slotBottom))
+                                    entry.tile, viewport, &slotTop, &slotBottom))
                             {
                                 frameReady = false;
                                 break;
@@ -8444,6 +9155,19 @@ namespace
                             RECT visible{};
                             if (!IntersectRect(&visible, &panelRect, &viewport.bounds))
                                 continue;
+
+                            drewInfoPanel = true;
+                            bool circleOnly = false;
+                            if (clipToUpdate)
+                            {
+                                RECT dirty{};
+                                if (!IntersectRect(&dirty, &visible, &paint.rcPaint))
+                                    continue;
+                                visible = dirty;
+                                RECT rowPaint = dirty;
+                                OffsetRect(&rowPaint, -panelRect.left, -panelRect.top);
+                                circleOnly = IsEmbeddedCircleOnlyPaint(rowPaint, viewport.dpi);
+                            }
 
                             int savedDc = SaveDC(bufferDc);
 
@@ -8462,10 +9186,9 @@ namespace
                                 DrawInfoPanelFrame(
                                     entry.infoWindow,
                                     bufferDc,
-                                    panelRect, &viewport.bounds);
+                                    panelRect, &visible, circleOnly);
 
                                 RestoreDC(bufferDc, savedDc);
-                                drewInfoPanel = true;
                             }
                             else
                             {
@@ -8494,7 +9217,8 @@ namespace
                         bufferDc);
                 }
 
-                DrawGlassHostFooter(window, bufferDc);
+                if (!clipToUpdate || paint.rcPaint.bottom > viewport.bounds.bottom)
+                    DrawGlassHostFooter(window, bufferDc);
 
                 HRESULT commitResult =
                     bp->end(buffer, TRUE);
@@ -8618,6 +9342,23 @@ namespace
                 }
             }
         }
+        if (IsInnerCircleAnimationEnabled() &&
+            ((message == WM_SHOWWINDOW && !wParam) ||
+             (message == WM_SIZE && wParam == SIZE_MINIMIZED)))
+        {
+            ULONGLONG now = GetTickCount64();
+            std::lock_guard<std::mutex> lock(g_circleMutex);
+            for (CircleState &circle : g_circles)
+            {
+                if (circle.hostWindow == window)
+                    StopInnerCircleAnimation(circle, now);
+            }
+        }
+        if (message == WM_SHOWWINDOW && wParam && IsInnerCircleAnimationEnabled())
+        {
+            ScheduleProgressCirclePosition(window, L"host-show");
+        }
+
         if (message == WM_SIZE)
         {
             // Explorer can restore its cached/native width after a
@@ -8775,6 +9516,16 @@ namespace
                                  subclassId);
             DetachCircleFromProgressWindow(window);
         }
+        else if (message == WM_STYLECHANGED && wParam == static_cast<WPARAM>(GWL_STYLE) &&
+                 lParam && !g_unloading.load(std::memory_order_acquire))
+        {
+            auto *style = reinterpret_cast<const STYLESTRUCT *>(lParam);
+            if ((style->styleOld ^ style->styleNew) & PBS_MARQUEE)
+            {
+                if (HWND host = NativeProgressHost(window))
+                    RefreshHostPresentationState(host);
+            }
+        }
         else if (message == WM_WINDOWPOSCHANGED)
         {
             HWND hostWindow = GetAncestor(window, GA_ROOT);
@@ -8924,20 +9675,22 @@ namespace
             return;
         }
 
-        if (IsGlassTheme())
+        bool glass = IsGlassTheme();
+        if (glass)
         {
-            if (infoWindow &&
-                IsWindow(infoWindow) &&
-                IsWindowVisible(infoWindow))
+            if (IsWindowVisible(infoWindow))
             {
                 ShowWindow(infoWindow, SW_HIDE);
             }
 
-            return;
+            if (!IsInnerCircleAnimationEnabled())
+                return;
         }
 
         if (IsHostInSpecialOperationState(hostWindow))
         {
+            RECT empty{};
+            UpdateInnerCircleAnimation(infoWindow, false, &empty);
             if (IsWindowVisible(infoWindow))
             {
                 ShowWindow(infoWindow, SW_HIDE);
@@ -8949,9 +9702,17 @@ namespace
         int slotTop = 0;
         int slotBottom = 0;
         if (!GetTransferViewport(hostWindow, &viewport) ||
-            !GetMultiTileSlotBounds(tile, hostWindow, &slotTop, &slotBottom))
+            !GetMultiTileSlotBounds(tile, viewport, &slotTop, &slotBottom))
         {
-            FailHostTransferViewport(hostWindow, L"panel-mapping");
+            if (glass)
+            {
+                RECT empty{};
+                UpdateInnerCircleAnimation(infoWindow, false, &empty);
+            }
+            else
+            {
+                FailHostTransferViewport(hostWindow, L"panel-mapping");
+            }
             return;
         }
         // Only mod-owned child panels move. Native DirectUI and progress
@@ -8962,8 +9723,16 @@ namespace
         int height = viewport.rowHeight;
         RECT clip{0, std::max(-y, 0), width,
                   std::min(height, static_cast<int>(viewport.bounds.bottom) - y)};
+        if (glass)
+        {
+            // The hidden panel owns the timer, but the host paints the row.
+            SetInnerCircleClip(infoWindow, viewport.dpi, clip, y);
+            return;
+        }
         if (clip.bottom <= clip.top)
         {
+            RECT empty{};
+            UpdateInnerCircleAnimation(infoWindow, false, &empty);
             ShowWindow(infoWindow, SW_HIDE);
             return;
         }
@@ -9032,6 +9801,8 @@ namespace
             FailHostTransferViewport(hostWindow, L"panel-position");
             return;
         }
+
+        SetInnerCircleClip(infoWindow, viewport.dpi, clip);
 
         // Geometry/mode/show changes need one repaint. A pure Z-order repair
         // keeps the existing pixels and avoids drag-time flashing.
@@ -9108,7 +9879,8 @@ namespace
         // no progress-position notification may arrive.
         HWND latestProgressWindow =
             OperationTileElement_GetProgressHWND_Original(tile);
-        if (latestProgressWindow && !IsWindow(latestProgressWindow))
+        if (latestProgressWindow &&
+            (!registeredHost || NativeProgressHost(latestProgressWindow) != registeredHost))
         {
             latestProgressWindow = nullptr;
         }
@@ -9308,10 +10080,8 @@ namespace
             }
         }
 
-        if (IsGlassTheme())
-        {
-            ApplyUnifiedHostChrome(hostWindow);
-        }
+        if (IsGlassTheme() && !TryApplyGlassChrome(hostWindow))
+            return false;
         ApplyHostThemeColors(hostWindow);
 
         if (!SetWindowSubclass(hostWindow, OperationStatusWindowSubclassProc,
@@ -9408,6 +10178,8 @@ namespace
             return false;
         }
 
+        // An idle UI thread can miss color notifications between hosts.
+        ScheduleWindowsAccentRefresh(hostWindow);
         wchar_t currentCaption[160]{};
         if (GetWindowTextW(hostWindow, currentCaption,
                            ARRAYSIZE(currentCaption)) > 0)
@@ -9429,17 +10201,10 @@ namespace
     HWND GetOperationStatusWindowForTile(HWND progressWindow,
                                          unsigned long long eventId)
     {
-        HWND hostWindow = progressWindow
-                              ? GetAncestor(progressWindow, GA_ROOT)
-                              : nullptr;
-        wchar_t className[64];
-        if (hostWindow &&
-            GetClassNameW(hostWindow, className, ARRAYSIZE(className)) &&
-            lstrcmpW(className, L"OperationStatusWindow") == 0)
-        {
-            return hostWindow;
-        }
-        return FindCurrentThreadOperationStatusWindow(eventId);
+        // Never redirect a supplied control to another transfer on this thread.
+        // Some delete/recycle tiles initially have no HWND. Require a unique host.
+        return progressWindow ? NativeProgressHost(progressWindow)
+                              : FindCurrentThreadOperationStatusWindow(eventId);
     }
 
     bool CopyRegisteredTransferState(COperationStatusTile *owner,
@@ -9573,8 +10338,14 @@ namespace
                                 int *slotTop, int *slotBottom)
     {
         TransferViewport viewport{};
-        if (!tile || !slotTop || !slotBottom ||
-            !GetTransferViewport(hostWindow, &viewport))
+        return GetTransferViewport(hostWindow, &viewport) &&
+               GetMultiTileSlotBounds(tile, viewport, slotTop, slotBottom);
+    }
+
+    bool GetMultiTileSlotBounds(OperationTileElement *tile, TransferViewport const &viewport,
+                                int *slotTop, int *slotBottom)
+    {
+        if (!tile || !slotTop || !slotBottom)
         {
             return false;
         }
@@ -10001,25 +10772,22 @@ namespace
         return true;
     }
 
-    bool IsLiveDisplayModeState(TransferSummaryState const &state)
+    PCWSTR DisplayOwnerFailure(TransferSummaryState const &state)
     {
         if (!state.tile || !state.operationTileRoot)
-        {
-            return false;
-        }
-
-        HWND hostWindow = nullptr;
-        if (!GetUniqueRegisteredCircleHost(state.tile, &hostWindow) ||
-            !hostWindow || !IsWindow(hostWindow) ||
-            GetWindowThreadProcessId(hostWindow, nullptr) !=
-                GetCurrentThreadId())
-        {
-            return false;
-        }
-
-        wchar_t className[64]{};
-        return GetClassNameW(hostWindow, className, ARRAYSIZE(className)) &&
-               lstrcmpW(className, L"OperationStatusWindow") == 0;
+            return L"missing-tile-root";
+        HWND host = nullptr;
+        if (!GetUniqueRegisteredCircleHost(state.tile, &host))
+            return L"no-unique-circle";
+        if (!host || !IsWindow(host))
+            return L"invalid-host";
+        if (GetWindowThreadProcessId(host, nullptr) != GetCurrentThreadId())
+            return L"wrong-ui-thread";
+        wchar_t name[64]{};
+        if (!GetClassNameW(host, name, ARRAYSIZE(name)) ||
+            lstrcmpW(name, L"OperationStatusWindow") != 0)
+            return L"wrong-host-class";
+        return nullptr;
     }
 
     bool ResolveDisplayModeOwner(COperationStatusTile *requestedOwner,
@@ -10027,8 +10795,6 @@ namespace
                                  COperationStatusTile **canonicalOwner,
                                  bool logResult = true)
     {
-        (void)transitionId;
-        (void)logResult;
         std::vector<TransferSummaryState> states;
         {
             std::lock_guard<std::mutex> lock(g_transferSummaryMutex);
@@ -10036,7 +10802,7 @@ namespace
         }
 
         auto resolveCandidate = [&states](COperationStatusTile *candidate)
-            -> bool
+            -> PCWSTR
         {
             TransferSummaryState match{};
             size_t matches = 0;
@@ -10048,10 +10814,14 @@ namespace
                     ++matches;
                 }
             }
-            return matches == 1 && IsLiveDisplayModeState(match);
+            if (matches != 1)
+                return matches ? L"ambiguous-owner" : L"unregistered-owner";
+            return DisplayOwnerFailure(match);
         };
 
-        if (resolveCandidate(requestedOwner))
+        PCWSTR direct = resolveCandidate(requestedOwner);
+        PCWSTR adjusted = L"not-applicable";
+        if (!direct)
         {
             *canonicalOwner = requestedOwner;
             return true;
@@ -10063,13 +10833,17 @@ namespace
         {
             auto *adjustedCandidate = reinterpret_cast<COperationStatusTile *>(
                 requestedAddress - kSetTileDisplayModeThisAdjustment);
-            if (resolveCandidate(adjustedCandidate))
+            adjusted = resolveCandidate(adjustedCandidate);
+            if (!adjusted)
             {
                 *canonicalOwner = adjustedCandidate;
                 return true;
             }
         }
 
+        if (logResult)
+            Wh_Log(L"MODE[%llu] unresolved tid=%lu registered=%zu direct=%s adjusted=%s",
+                   transitionId, GetCurrentThreadId(), states.size(), direct, adjusted);
         *canonicalOwner = nullptr;
         return false;
     }
@@ -10093,9 +10867,9 @@ namespace
 
         HWND progressWindow =
             OperationTileElement_GetProgressHWND_Original(state.tile);
-        HWND hostWindow = progressWindow && IsWindow(progressWindow)
-                              ? GetAncestor(progressWindow, GA_ROOT)
-                              : GetRegisteredCircleHost(state.tile);
+        HWND hostWindow = GetRegisteredCircleHost(state.tile);
+        if (progressWindow && NativeProgressHost(progressWindow) != hostWindow)
+            return;
         DWORD currentThreadId = GetCurrentThreadId();
         if (!hostWindow || !IsWindow(hostWindow) ||
             GetWindowThreadProcessId(hostWindow, nullptr) != currentThreadId)
@@ -10130,6 +10904,72 @@ namespace
             Wh_Log(L"MODE[%llu] DEFERRED PostMessage failed error=%lu",
                    transitionId, error);
         }
+    }
+
+    // Called as a Wh_Log argument so disabled logging does no discovery.
+    // No cached DirectUI objects, paths, native captions or item text in logs.
+    // GetWidth/GetHeight can be -1 for auto sizing. This optional x64
+    // DUI70 export reads the laid-out rectangle relative to the root.
+    using ElementBounds = HRESULT(__cdecl *)(DirectUI::Element *, RECT *);
+    ElementBounds g_getRootRelativeBounds;
+
+    std::wstring DescribeDisplayState(TransferSummaryState const &state)
+    {
+        HWND host = nullptr;
+        TransferSummaryState current{};
+        if (g_unloading.load() || !state.operationTileRoot || !state.tile ||
+            !CopyRegisteredTransferState(state.owner, &current) ||
+            current.tile != state.tile || current.operationTileRoot != state.operationTileRoot ||
+            !GetUniqueRegisteredCircleHost(state.tile, &host) || !host ||
+            GetWindowThreadProcessId(host, nullptr) != GetCurrentThreadId())
+            return L"no live UI-thread host";
+
+        HWND progress = OperationTileElement_GetProgressHWND_Original
+                            ? OperationTileElement_GetProgressHWND_Original(state.tile)
+                            : nullptr;
+        RECT window{}, client{}, bar{};
+        bool geometry = GetWindowRect(host, &window) && GetClientRect(host, &client);
+        bool valid = host && NativeProgressHost(progress) == host;
+        bool rect = valid && GetWindowRect(progress, &bar);
+        wchar_t buffer[384]{};
+        swprintf_s(buffer,
+            L"pid=%lu tid=%lu host=%p rows=%zu dpi=%u geometry=%d window=%ldx%ld "
+            L"client=%ldx%ld progress=%p valid=%d visible=%d rect=%d[%ld,%ld,%ld,%ld]",
+            GetCurrentProcessId(), GetCurrentThreadId(), static_cast<void *>(host),
+            GetRegisteredTileCountForHost(host), GetDpiForWindow(host), geometry,
+            window.right - window.left, window.bottom - window.top, client.right, client.bottom,
+            static_cast<void *>(progress), valid, valid && IsWindowVisible(progress), rect,
+            bar.left, bar.top, bar.right, bar.bottom);
+        std::wstring result(buffer);
+        for (PCWSTR id : {L"eltRegularTile", L"eltDetails", L"eltRateChart_New",
+                          L"eltRateChart", L"eltProgressBar", L"eltDisplayModeBtn"})
+        {
+            bool button = lstrcmpW(id, L"eltDisplayModeBtn") == 0;
+            auto *element = button ? FindSkinElementWithAncestorFallback(
+                state.operationTileRoot, nullptr, state.operationTileRoot, id, false)
+                : FindSkinElement(state.operationTileRoot, nullptr, id, false);
+            result += L" ";
+            result += id;
+            if (!element)
+            {
+                result += L"=missing";
+                continue;
+            }
+            result += Element_GetVisible_Original(element) ? L"=visible" : L"=hidden";
+            RECT bounds{};
+            if (g_getRootRelativeBounds &&
+                SUCCEEDED(g_getRootRelativeBounds(element, &bounds)))
+            {
+                swprintf_s(buffer, L"[%ld,%ld,%ld,%ld]", bounds.left, bounds.top,
+                           bounds.right, bounds.bottom);
+                result += buffer;
+            }
+            else
+                result += L"(bounds unavailable)";
+            if (button)
+                result += L" label=" + ReadDirectUiText(element).substr(0, 64);
+        }
+        return result;
     }
 
     void HandleDeferredDisplaySnapshot(HWND hostWindow,
@@ -10180,6 +11020,8 @@ namespace
             return;
         }
 
+        Wh_Log(L"MODE[%llu] deferred expanded=%d %s", transitionId,
+               snapshot.requestedExpanded, DescribeDisplayState(currentState).c_str());
         ApplyDisplayMode(snapshot.owner, true, transitionId);
     }
 
@@ -10209,6 +11051,8 @@ namespace
             }
             else
             {
+                if (it->tile != tile)
+                    it->initialWaitLogged = false;
                 it->tile = tile;
                 it->operationTileRoot = operationTileRoot;
                 it->tileHeaderRoot = tileHeaderRoot;
@@ -10466,12 +11310,13 @@ namespace
         DirectUI::Element *itemsRemaining;
         DirectUI::Element *chartArea;
         DirectUI::Element *rateChart;
+        PCWSTR chartId = L"eltRateChart_New";
         DirectUI::Element *progressBarContainer;
         DirectUI::Element *progressBar;
         DirectUI::Element *regularTile;
     };
 
-    bool DiscoverNormalProgressLayout(
+    void DiscoverNormalProgressLayout(
         TransferSummaryState const &state,
         NormalProgressLayoutElements *elements)
     {
@@ -10503,9 +11348,19 @@ namespace
         elements->chartArea = FindSkinElement(
             state.operationTileRoot, state.tileHeaderRoot,
             L"eltChartArea", false);
+        // Rooock-roll's 23H2 report identified the old chart ID. Keep
+        // the modern ID authoritative, including when its ancestry is wrong.
+        elements->chartId = L"eltRateChart_New";
         elements->rateChart = FindSkinElement(
-            state.operationTileRoot, state.tileHeaderRoot,
-            L"eltRateChart_New", false);
+            state.operationTileRoot, state.tileHeaderRoot, elements->chartId, false);
+        if (!elements->rateChart)
+        {
+            elements->chartId = L"eltRateChart";
+            elements->rateChart = FindSkinElement(
+                state.operationTileRoot, state.tileHeaderRoot, elements->chartId, false);
+            if (!elements->rateChart)
+                elements->chartId = L"eltRateChart_New|eltRateChart";
+        }
         elements->progressBarContainer = FindSkinElement(
             state.operationTileRoot, state.tileHeaderRoot,
             L"eltProgressBarContainer", false);
@@ -10515,57 +11370,6 @@ namespace
         elements->regularTile = FindSkinElement(
             state.operationTileRoot, state.tileHeaderRoot,
             L"eltRegularTile", false);
-        return elements->descriptionHeader && elements->summary &&
-               elements->details && elements->speedLabel &&
-               elements->speedValue && elements->timeRemainingLabel &&
-               elements->timeRemaining && elements->itemsRemainingLabel &&
-               elements->itemsRemaining && elements->chartArea &&
-               elements->rateChart && elements->progressBarContainer &&
-               elements->progressBar && elements->regularTile;
-    }
-
-    bool ValidateDeleteLikeProgressHierarchy(
-        NormalProgressLayoutElements const &elements,
-        unsigned long long transitionId,
-        bool logResult = true)
-    {
-        (void)transitionId;
-        (void)logResult;
-        // Delete/recycle tiles can omit the copy/move speed-value pair.
-        // Require the stable structural core and validate every optional
-        // native element that actually exists.
-        if (!elements.descriptionHeader || !elements.summary ||
-            !elements.details || !elements.regularTile)
-        {
-            return false;
-        }
-
-        auto underOrMissing = [](DirectUI::Element *element,
-                                 DirectUI::Element *ancestor)
-        {
-            return !element ||
-                   (ancestor && IsElementDescendantOf(element, ancestor));
-        };
-
-        bool valid =
-            IsElementDescendantOf(elements.descriptionHeader,
-                                  elements.regularTile) &&
-            IsElementDescendantOf(elements.summary, elements.regularTile) &&
-            IsElementDescendantOf(elements.details, elements.regularTile) &&
-            underOrMissing(elements.speedLabel, elements.details) &&
-            underOrMissing(elements.speedValue, elements.details) &&
-            underOrMissing(elements.timeRemainingLabel, elements.details) &&
-            underOrMissing(elements.timeRemaining, elements.details) &&
-            underOrMissing(elements.itemsRemainingLabel, elements.details) &&
-            underOrMissing(elements.itemsRemaining, elements.details) &&
-            underOrMissing(elements.chartArea, elements.details) &&
-            underOrMissing(elements.rateChart, elements.chartArea) &&
-            underOrMissing(elements.progressBarContainer,
-                           elements.regularTile) &&
-            underOrMissing(elements.progressBar,
-                           elements.progressBarContainer);
-
-        return valid;
     }
 
     bool IsElementDescendantOf(DirectUI::Element *element,
@@ -10603,51 +11407,76 @@ namespace
         return false;
     }
 
-    bool ValidateNormalProgressHierarchy(
-        NormalProgressLayoutElements const &elements,
-        unsigned long long transitionId,
-        bool logResult = true)
+    // One rule set for admission, retry and fallback. The first failed
+    // relationship is reported only at creation, never on a paint/update loop.
+    struct LayoutFailure
     {
-        (void)transitionId;
-        (void)logResult;
+        PCWSTR element;
+        PCWSTR expectedParent;
+        bool missing;
+    };
 
-        bool headerUnderRegular = IsElementDescendantOf(
-            elements.descriptionHeader, elements.regularTile);
-        bool summaryUnderRegular = IsElementDescendantOf(
-            elements.summary, elements.regularTile);
-        bool detailsUnderRegular = IsElementDescendantOf(
-            elements.details, elements.regularTile);
-        bool speedLabelUnderDetails = IsElementDescendantOf(
-            elements.speedLabel, elements.details);
-        bool speedValueUnderDetails = IsElementDescendantOf(
-            elements.speedValue, elements.details);
-        bool timeLabelUnderDetails = IsElementDescendantOf(
-            elements.timeRemainingLabel, elements.details);
-        bool timeValueUnderDetails = IsElementDescendantOf(
-            elements.timeRemaining, elements.details);
-        bool itemsLabelUnderDetails = IsElementDescendantOf(
-            elements.itemsRemainingLabel, elements.details);
-        bool itemsValueUnderDetails = IsElementDescendantOf(
-            elements.itemsRemaining, elements.details);
-        bool chartAreaUnderDetails = IsElementDescendantOf(
-            elements.chartArea, elements.details);
-        bool rateChartUnderChartArea = IsElementDescendantOf(
-            elements.rateChart, elements.chartArea);
-        bool progressContainerUnderRegular = IsElementDescendantOf(
-            elements.progressBarContainer, elements.regularTile);
-        bool progressBarUnderContainer = IsElementDescendantOf(
-            elements.progressBar, elements.progressBarContainer);
+    LayoutFailure CheckProgressLayout(NormalProgressLayoutElements const &e,
+                                      bool deleteLike)
+    {
+        if (!e.regularTile)
+            return {L"eltRegularTile", L"idOperationTile", true};
+        struct Rule
+        {
+            DirectUI::Element *child;
+            DirectUI::Element *parent;
+            PCWSTR childName;
+            PCWSTR parentName;
+            bool optionalOnDelete;
+        };
+        Rule const rules[] = {
+            {e.descriptionHeader, e.regularTile, L"idTileHeader", L"eltRegularTile", false},
+            {e.summary, e.regularTile, L"eltSummary", L"eltRegularTile", false},
+            {e.details, e.regularTile, L"eltDetails", L"eltRegularTile", false},
+            {e.speedLabel, e.details, L"eltItemNameLabel", L"eltDetails", true},
+            {e.speedValue, e.details, L"eltItemName", L"eltDetails", true},
+            {e.timeRemainingLabel, e.details, L"eltTimeRemainingLabel", L"eltDetails", true},
+            {e.timeRemaining, e.details, L"eltTimeRemaining", L"eltDetails", true},
+            {e.itemsRemainingLabel, e.details, L"eltItemsRemainingLabel", L"eltDetails", true},
+            {e.itemsRemaining, e.details, L"eltItemsRemaining", L"eltDetails", true},
+            {e.chartArea, e.details, L"eltChartArea", L"eltDetails", true},
+            {e.rateChart, e.chartArea, e.chartId, L"eltChartArea", true},
+            {e.progressBarContainer, e.regularTile, L"eltProgressBarContainer", L"eltRegularTile", true},
+            {e.progressBar, e.progressBarContainer, L"eltProgressBar", L"eltProgressBarContainer", true},
+        };
+        for (auto const &rule : rules)
+        {
+            if (!rule.child && deleteLike && rule.optionalOnDelete)
+                continue;
+            if (!rule.child || !IsElementDescendantOf(rule.child, rule.parent))
+                return {rule.childName, rule.parentName, !rule.child};
+        }
+        return {};
+    }
 
-        bool valid = headerUnderRegular && summaryUnderRegular &&
-                     detailsUnderRegular && speedLabelUnderDetails &&
-                     speedValueUnderDetails && timeLabelUnderDetails &&
-                     timeValueUnderDetails && itemsLabelUnderDetails &&
-                     itemsValueUnderDetails && chartAreaUnderDetails &&
-                     rateChartUnderChartArea &&
-                     progressContainerUnderRegular &&
-                     progressBarUnderContainer;
+    // Explorer can add a conflict tile with its own native progress control
+    // before it ever publishes a recognizable compact/expanded mode. A count
+    // of registered circles alone cannot detect that uncovered operation.
+    // Count hidden bars too. This is a veto only, never a source of identity.
+    struct NativeProgressCount
+    {
+        size_t registered;
+        size_t found;
+        bool marquee = false;
+    };
 
-        return valid;
+    BOOL CALLBACK CountNativeProgress(HWND child, LPARAM context)
+    {
+        auto &count = *reinterpret_cast<NativeProgressCount *>(context);
+        wchar_t name[64]{};
+        if (GetClassNameW(child, name, ARRAYSIZE(name)) &&
+            lstrcmpiW(name, PROGRESS_CLASSW) == 0)
+        {
+            count.marquee = (GetWindowLongPtrW(child, GWL_STYLE) & PBS_MARQUEE) != 0;
+            if (++count.found > count.registered || count.marquee)
+                return FALSE;
+        }
+        return TRUE;
     }
 
     bool IsNormalPresentationHierarchyValidForHost(HWND hostWindow,
@@ -10669,6 +11498,13 @@ namespace
         {
             return false;
         }
+
+        // Use only this host's existing state-change callbacks. No registry
+        // lock across USER32. A later normal registration revalidates the host.
+        NativeProgressCount count{registeredTileCount, 0};
+        EnumChildWindows(hostWindow, CountNativeProgress, reinterpret_cast<LPARAM>(&count));
+        if (count.marquee || count.found > registeredTileCount)
+            return false;
 
         std::vector<TransferSummaryState> states;
         {
@@ -10700,8 +11536,7 @@ namespace
             }
 
             NormalProgressLayoutElements elements{};
-            bool completeNormalLayout =
-                DiscoverNormalProgressLayout(state, &elements);
+            DiscoverNormalProgressLayout(state, &elements);
             bool deleteLike = state.deleteLikeKnown && state.deleteLike;
             if (!state.deleteLikeKnown &&
                 !TryGetDeleteLikeOperationKind(state, &deleteLike))
@@ -10709,12 +11544,7 @@ namespace
                 return false;
             }
 
-            bool validHierarchy =
-                deleteLike
-                    ? ValidateDeleteLikeProgressHierarchy(elements, 0, false)
-                    : completeNormalLayout &&
-                          ValidateNormalProgressHierarchy(elements, 0, false);
-            if (!validHierarchy || !elements.regularTile ||
+            if (CheckProgressLayout(elements, deleteLike).element ||
                 !Element_GetVisible_Original(elements.regularTile))
             {
                 return false;
@@ -11139,6 +11969,29 @@ namespace
         return geometryApplied && infoVisible;
     }
 
+    PCWSTR InitialProgressFailure(TransferSummaryState const &state, bool deleteLike,
+                                  HWND progress)
+    {
+        // Delete and recycle can initially have no progress HWND. A supplied
+        // control must always be a real determinate bar on this UI thread.
+        if (!progress && !deleteLike)
+            return L"progress-hwnd-missing";
+        if (progress && !NativeProgressHost(progress))
+            return L"invalid-progress-host";
+        if (progress && (GetWindowLongPtrW(progress, GWL_STYLE) & PBS_MARQUEE))
+            return L"indeterminate-progress";
+        if (!deleteLike)
+        {
+            for (PCWSTR id : {L"eltPauseButton", L"eltCancelButton"})
+            {
+                auto *action = FindSkinElement(state.operationTileRoot, nullptr, id, false);
+                if (!action || !Element_GetVisible_Original(action))
+                    return id;
+            }
+        }
+        return nullptr;
+    }
+
     void InitializeRegisteredDisplayMode(COperationStatusTile *owner)
     {
         TransferSummaryState state{};
@@ -11149,16 +12002,10 @@ namespace
         }
 
         NormalProgressLayoutElements elements{};
-        bool completeNormalLayout =
-            DiscoverNormalProgressLayout(state, &elements);
+        DiscoverNormalProgressLayout(state, &elements);
         bool deleteLike = state.deleteLikeKnown && state.deleteLike;
 
-        bool hierarchyValid =
-            deleteLike
-                ? ValidateDeleteLikeProgressHierarchy(elements, 0, false)
-                : (completeNormalLayout &&
-                   ValidateNormalProgressHierarchy(elements, 0, false));
-        if (!hierarchyValid)
+        if (CheckProgressLayout(elements, deleteLike).element)
         {
             return;
         }
@@ -11197,6 +12044,42 @@ namespace
             return;
         }
 
+        HWND nativeProgressWindow =
+            OperationTileElement_GetProgressHWND_Original(state.tile);
+        PCWSTR failure = InitialProgressFailure(state, deleteLike, nativeProgressWindow);
+        NativeProgressSnapshot initialProgress{};
+        if (!failure)
+        {
+            initialProgress = ReadNativeProgress(nativeProgressWindow, 0);
+            if (nativeProgressWindow && !initialProgress.rangeValid)
+                failure = L"progress-range-invalid";
+        }
+        // Native controls can be populated late. Report at most the first
+        // admission failure per tile, then retry on existing callbacks only.
+        if (failure)
+        {
+            if (!state.initialWaitLogged)
+            {
+                bool log = false;
+                {
+                    std::lock_guard<std::mutex> lock(g_transferSummaryMutex);
+                    for (auto &entry : g_transferSummaries)
+                    {
+                        if (entry.owner == owner && entry.tile == state.tile &&
+                            !entry.initialWaitLogged)
+                        {
+                            log = entry.initialWaitLogged = true;
+                            break;
+                        }
+                    }
+                }
+                if (log)
+                    Wh_Log(L"INITIAL_MODE waiting tid=%lu missing-hidden-or-invalid=%s",
+                           GetCurrentThreadId(), failure);
+            }
+            return;
+        }
+
         bool expanded = nativeExpanded;
         {
             std::lock_guard<std::mutex> lock(g_transferSummaryMutex);
@@ -11205,18 +12088,14 @@ namespace
                 [owner](TransferSummaryState const &candidate)
                 { return candidate.owner == owner; });
             if (it == g_transferSummaries.end() || it->tile != state.tile ||
-                it->operationTileRoot != state.operationTileRoot)
+                it->operationTileRoot != state.operationTileRoot ||
+                g_unloading.load(std::memory_order_acquire))
             {
                 return;
             }
             it->displayModeKnown = true;
             it->expanded = expanded;
         }
-
-        HWND nativeProgressWindow =
-            OperationTileElement_GetProgressHWND_Original(state.tile);
-        NativeProgressSnapshot initialProgress =
-            ReadNativeProgress(nativeProgressWindow, 0);
 
         if (!EnsureProgressCircle(state.tile, 0, initialProgress))
         {
@@ -11682,7 +12561,8 @@ namespace
     {
         NativeProgressSnapshot snapshot{};
         snapshot.percent = std::clamp(fallbackPercent, 0, 100);
-        if (!progressWindow)
+        if (!IsLocalProgressControl(progressWindow) ||
+            (GetWindowLongPtrW(progressWindow, GWL_STYLE) & PBS_MARQUEE))
         {
             return snapshot;
         }
@@ -11745,6 +12625,8 @@ namespace
                 { return state.tile == tile; });
             if (it != g_circles.end())
             {
+                if (it->hostWindow != hostWindow)
+                    return false;
                 circleExists = true;
                 bool percentageChanged =
                     it->progressPercent != progress.percent;
@@ -12323,6 +13205,13 @@ namespace
             return false;
         }
 
+        if (g_settings.followAccent)
+        {
+            g_refreshAccentMessage = RegisterWindowMessageW(
+                L"Windhawk.FileOperationStyler.RefreshAccent.1.6.0");
+            if (!g_refreshAccentMessage)
+                Wh_Log(L"Accent notification unavailable, retaining preset colors");
+        }
         return true;
     }
 
@@ -12373,6 +13262,7 @@ namespace
         g_removeHostSubclassMessage = 0;
         g_positionCirclesMessage = 0;
         g_logDisplayStateMessage = 0;
+        g_refreshAccentMessage = 0;
         {
             std::lock_guard<std::mutex> lock(g_displayDiagnosticMutex);
             g_deferredDisplaySnapshots.clear();
@@ -12425,6 +13315,12 @@ namespace
         {
             return;
         }
+
+        // A late native callback can create the first custom windows too.
+        // Cover that path with the same unload barrier as tile creation.
+        ScopedPresentationActivation activationGuard;
+        if (g_unloading.load(std::memory_order_acquire))
+            return;
 
         // Empty Recycle Bin can create/register the tile while its native
         // description and visibility state are still empty. Native tile
@@ -12676,7 +13572,7 @@ namespace
 
         COperationStatusTile *canonicalOwner = nullptr;
         bool ownerResolved = ResolveDisplayModeOwner(
-            thisPtr, transitionId, &canonicalOwner, false);
+            thisPtr, transitionId, &canonicalOwner);
 
         TransferSummaryState preNativeState{};
         bool releasedNativeVisibilityForModeChange =
@@ -12691,6 +13587,8 @@ namespace
             // visibility state.
             SetNativeDuplicatePresentation(
                 preNativeState, false);
+            Wh_Log(L"MODE[%llu] before expanded=%d %s", transitionId, expanded,
+                   DescribeDisplayState(preNativeState).c_str());
         }
 
         HRESULT result = COperationStatusTile_SetTileDisplayMode_Original(
@@ -12700,11 +13598,13 @@ namespace
         bool ownerStillResolved =
             ownerResolved &&
             ResolveDisplayModeOwner(thisPtr, transitionId,
-                                    &postNativeOwner, false) &&
+                                    &postNativeOwner) &&
             postNativeOwner == canonicalOwner;
 
         if (SUCCEEDED(result) && ownerStillResolved)
         {
+            Wh_Log(L"MODE[%llu] after expanded=%d %s", transitionId, expanded,
+                   DescribeDisplayState(preNativeState).c_str());
             RecordDisplayMode(canonicalOwner, expanded, transitionId);
             ScheduleDeferredDisplaySnapshot(canonicalOwner, transitionId,
                                             expanded);
@@ -12739,13 +13639,25 @@ namespace
         return result;
     }
 
+    void CleanupOperationTile(OperationTileElement *tile)
+    {
+        CancelDeferredDisplaySnapshotsForTile(tile);
+        RemoveTransferSummary(tile);
+        DestroyProgressCircle(tile);
+    }
+
     void __cdecl OperationTileElement_Destructor_Hook(
         OperationTileElement *thisPtr)
     {
-        CancelDeferredDisplaySnapshotsForTile(thisPtr);
-        RemoveTransferSummary(thisPtr);
-        DestroyProgressCircle(thisPtr);
+        CleanupOperationTile(thisPtr);
         OperationTileElement_Destructor_Original(thisPtr);
+    }
+
+    void *__cdecl OperationTileElement_DeletingDestructor_Hook(
+        OperationTileElement *thisPtr, unsigned int flags)
+    {
+        CleanupOperationTile(thisPtr);
+        return OperationTileElement_DeletingDestructor_Original(thisPtr, flags);
     }
 
     // Exact verified x64 ABI encoded by the Microsoft public symbol:
@@ -12815,27 +13727,25 @@ namespace
         candidateState.owner = thisPtr;
         candidateState.tile = operationTile;
         candidateState.operationTileRoot = operationTileRoot;
-        candidateState.tileHeaderRoot = state.tileHeaderRoot;
+        // A reused header can miss the parser callback. Only accept the exact
+        // ID on this tile, subject to the same regular-tile ancestry check.
+        candidateState.tileHeaderRoot = state.tileHeaderRoot ? state.tileHeaderRoot :
+            FindSkinElement(operationTileRoot, nullptr, L"idTileHeader", false);
 
         NormalProgressLayoutElements layoutElements{};
-        bool completeNormalLayout =
-            DiscoverNormalProgressLayout(candidateState, &layoutElements);
+        DiscoverNormalProgressLayout(candidateState, &layoutElements);
         bool deleteLike = false;
         bool deleteLikeKnown =
             TryGetDeleteLikeOperationKind(candidateState, &deleteLike);
-        bool hierarchyValid =
-            deleteLikeKnown && deleteLike
-                ? ValidateDeleteLikeProgressHierarchy(
-                      layoutElements, eventId, false)
-                : (completeNormalLayout &&
-                   ValidateNormalProgressHierarchy(
-                       layoutElements, eventId, false));
-        if (!hierarchyValid)
+        auto failure = CheckProgressLayout(layoutElements, deleteLikeKnown && deleteLike);
+        if (failure.element)
         {
-            Wh_Log(L"eventId=%llu presentation skipped "
-                   L"reason=unsupported-layout deleteLike=%s",
-                   eventId,
-                   deleteLikeKnown && deleteLike ? L"yes" : L"no");
+            Wh_Log(L"eventId=%llu presentation skipped reason=unsupported-layout "
+                   L"tid=%lu deleteLike=%s element=%s failure=%s expectedUnder=%s chart=%s",
+                   eventId, GetCurrentThreadId(),
+                   !deleteLikeKnown ? L"unknown" : deleteLike ? L"yes" : L"no",
+                   failure.element, failure.missing ? L"missing" : L"ancestry",
+                   failure.expectedParent, layoutElements.chartId);
             return result;
         }
 
@@ -12848,8 +13758,15 @@ namespace
             return result;
         }
 
+        Wh_Log(L"eventId=%llu accepted tid=%lu details=%d progressBar=%d "
+               L"chart=%d chartId=%s deleteLike=%s",
+               eventId, GetCurrentThreadId(), Element_GetVisible_Original(layoutElements.details),
+               layoutElements.progressBar && Element_GetVisible_Original(layoutElements.progressBar),
+               layoutElements.rateChart && Element_GetVisible_Original(layoutElements.rateChart),
+               layoutElements.chartId,
+               !deleteLikeKnown ? L"unknown" : deleteLike ? L"yes" : L"no");
         RegisterTransferSummary(thisPtr, operationTile, operationTileRoot,
-                                state.tileHeaderRoot);
+                                candidateState.tileHeaderRoot);
         return result;
     }
 
@@ -12867,6 +13784,7 @@ namespace
         OperationTileElement_GetProgressHWND_t getProgressHWND;
         OperationTileElement_OnPropertyChanged_t onPropertyChanged;
         OperationTileElement_Destructor_t operationTileDestructor;
+        OperationTileElement_DeletingDestructor_t operationTileDeletingDestructor;
         COperationStatusTile_UpdateRemainingItemsAndSize_t
             updateRemainingItemsAndSize;
         COperationDataProvider_WriteCurrentItem_t writeCurrentItem;
@@ -12882,6 +13800,7 @@ namespace
 
     void ReleaseOwnedSkinTargetModules()
     {
+        g_getRootRelativeBounds = nullptr;
         if (g_ownedShell32Module)
         {
             FreeLibrary(g_ownedShell32Module);
@@ -12894,6 +13813,80 @@ namespace
             g_ownedDui70Module = nullptr;
         }
     }
+    bool HasShellCodeViewId(HMODULE module, const GUID &guid)
+    {
+        MODULEINFO info{};
+        if (!K32GetModuleInformation(GetCurrentProcess(), module, &info,
+                                     sizeof(info)) ||
+            !info.lpBaseOfDll || info.SizeOfImage < sizeof(IMAGE_DOS_HEADER))
+        {
+            return false;
+        }
+
+        auto *image = static_cast<const BYTE *>(info.lpBaseOfDll);
+        auto inImage = [&info](size_t offset, size_t length)
+        {
+            return offset <= info.SizeOfImage &&
+                   length <= info.SizeOfImage - offset;
+        };
+
+        auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(image);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+            !inImage(dos->e_lfanew, sizeof(IMAGE_NT_HEADERS64)))
+        {
+            return false;
+        }
+        IMAGE_NT_HEADERS64 nt{};
+        std::memcpy(&nt, image + dos->e_lfanew, sizeof(nt));
+        if (nt.Signature != IMAGE_NT_SIGNATURE ||
+            nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+            nt.FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER64) ||
+            nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+            nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG)
+        {
+            return false;
+        }
+
+        const auto &directory =
+            nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+        if (!directory.VirtualAddress ||
+            !inImage(directory.VirtualAddress, directory.Size) ||
+            directory.Size % sizeof(IMAGE_DEBUG_DIRECTORY) != 0)
+        {
+            return false;
+        }
+
+        struct CodeViewRecord
+        {
+            char signature[4];
+            GUID guid;
+            DWORD age;
+        };
+        static_assert(sizeof(CodeViewRecord) == 24);
+        for (size_t offset = 0; offset < directory.Size;
+             offset += sizeof(IMAGE_DEBUG_DIRECTORY))
+        {
+            IMAGE_DEBUG_DIRECTORY entry{};
+            std::memcpy(&entry, image + directory.VirtualAddress + offset,
+                        sizeof(entry));
+            if (entry.Type == IMAGE_DEBUG_TYPE_CODEVIEW &&
+                entry.AddressOfRawData &&
+                entry.SizeOfData >= sizeof(CodeViewRecord) &&
+                inImage(entry.AddressOfRawData, entry.SizeOfData))
+            {
+                CodeViewRecord record{};
+                std::memcpy(&record, image + entry.AddressOfRawData,
+                            sizeof(record));
+                if (std::memcmp(record.signature, "RSDS", 4) == 0 &&
+                    IsEqualGUID(record.guid, guid) && record.age == 1)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool ResolveSkinTargets(SkinTargets *targets)
     {
         HMODULE dui70 = GetModuleHandleW(L"dui70.dll");
@@ -12951,6 +13944,9 @@ namespace
                 GetProcAddress(
                     dui70,
                     "?GetContentString@Element@DirectUI@@QEAAPEBGPEAPEAVValue@2@@Z"));
+        // Optional diagnostic only. Never infer display mode from geometry.
+        g_getRootRelativeBounds = reinterpret_cast<ElementBounds>(GetProcAddress(
+            dui70, "?GetRootRelativeBounds@Element@DirectUI@@QEAAJPEAUtagRECT@@@Z"));
         // 0.12 requires read-only discovery/state exports plus SetVisible for
         // reversible suppression of duplicate normal-mode visuals.
         if (!targets->parserCreate || !targets->strToID ||
@@ -12994,6 +13990,18 @@ namespace
             return false;
         }
 
+        // Only these analyzed x64 images may use the deleting-destructor ABI.
+        constexpr GUID ltscShellPdb{0x4B8D8830, 0x2375, 0xB713,
+                                   {0xCA, 0x86, 0xE9, 0x9F, 0xD3, 0xC7, 0xA0, 0x3D}};
+        bool allowDeletingDestructor = HasShellCodeViewId(shell32, ltscShellPdb);
+#ifdef FOS_DEV_FORCE_DELETING_DESTRUCTOR
+        // Local diagnostic build for the verified 10.0.26100.9549 image.
+        constexpr GUID developmentShellPdb{0x617696AE, 0x77CA, 0x0846,
+                                          {0x74, 0x3E, 0x0C, 0x34, 0x54, 0xE1, 0x7C, 0x05}};
+        bool forceDeletingDestructor = HasShellCodeViewId(shell32, developmentShellPdb);
+        allowDeletingDestructor |= forceDeletingDestructor;
+#endif
+
         WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
             {
                 {LR"(private: long __cdecl COperationStatusTile::_CreateTileElement(unsigned long,unsigned long,class DirectUI::Element *))"},
@@ -13023,7 +14031,13 @@ namespace
                 {LR"(public: virtual __cdecl OperationTileElement::~OperationTileElement(void))"},
                 &targets->operationTileDestructor,
                 nullptr,
-                false,
+                allowDeletingDestructor,
+            },
+            {
+                {LR"(public: virtual void * __cdecl OperationTileElement::`scalar deleting destructor'(unsigned int))"},
+                &targets->operationTileDeletingDestructor,
+                nullptr,
+                true,
             },
             {
                 {LR"(private: void __cdecl COperationStatusTile::_RefreshDisplayProgress(unsigned __int64,unsigned __int64))"},
@@ -13074,7 +14088,7 @@ namespace
                                         ARRAYSIZE(shell32DllHooks)) ||
             !targets->createTileElement || !targets->progressPositionProp ||
             !targets->getProgressHWND || !targets->onPropertyChanged ||
-            !targets->operationTileDestructor ||
+            (!targets->operationTileDestructor && !allowDeletingDestructor) ||
             !targets->writeCurrentItem ||
             !targets->writeProgressValues ||
             !targets->refreshDisplayProgress ||
@@ -13089,6 +14103,26 @@ namespace
                    reinterpret_cast<void *>(targets->getProgressHWND),
                    reinterpret_cast<void *>(targets->onPropertyChanged),
                    reinterpret_cast<void *>(targets->operationTileDestructor));
+            Wh_Log(L"Required Shell symbols present WriteCurrentItem=%d WriteProgressValues=%d "
+                   L"RefreshDisplayProgress=%d UpdateRemainingItemsAndSize=%d "
+                   L"UpdateSummary=%d SetTileDisplayMode=%d deletingDestructorAllowed=%d",
+                   !!targets->writeCurrentItem, !!targets->writeProgressValues,
+                   !!targets->refreshDisplayProgress, !!targets->updateRemainingItemsAndSize,
+                   !!targets->updateSummary, !!targets->setTileDisplayMode, allowDeletingDestructor);
+            return false;
+        }
+
+#ifdef FOS_DEV_FORCE_DELETING_DESTRUCTOR
+        if (forceDeletingDestructor)
+        {
+            Wh_Log(L"Development simulation: ignoring the ordinary tile destructor");
+            targets->operationTileDestructor = nullptr;
+        }
+#endif
+        if (!targets->operationTileDestructor &&
+            (!allowDeletingDestructor || !targets->operationTileDeletingDestructor))
+        {
+            Wh_Log(L"Skin setup failed: verified tile deleting destructor unresolved");
             return false;
         }
 
@@ -13137,14 +14171,30 @@ namespace
             return false;
         }
 
-        if (!WindhawkUtils::SetFunctionHook(
-                targets.operationTileDestructor,
-                OperationTileElement_Destructor_Hook,
-                &OperationTileElement_Destructor_Original))
+        if (targets.operationTileDestructor)
         {
-            Wh_Log(L"Skin setup failed: unable to hook "
-                   L"shell32!OperationTileElement destructor");
-            return false;
+            if (!WindhawkUtils::SetFunctionHook(
+                    targets.operationTileDestructor,
+                    OperationTileElement_Destructor_Hook,
+                    &OperationTileElement_Destructor_Original))
+            {
+                Wh_Log(L"Skin setup failed: unable to hook "
+                       L"shell32!OperationTileElement destructor");
+                return false;
+            }
+        }
+        else
+        {
+            if (!WindhawkUtils::SetFunctionHook(
+                    targets.operationTileDeletingDestructor,
+                    OperationTileElement_DeletingDestructor_Hook,
+                    &OperationTileElement_DeletingDestructor_Original))
+            {
+                Wh_Log(L"Skin setup failed: unable to hook "
+                       L"shell32!OperationTileElement deleting destructor");
+                return false;
+            }
+            Wh_Log(L"Using the verified OperationTileElement deleting destructor");
         }
 
         if (!WindhawkUtils::SetFunctionHook(
@@ -13223,6 +14273,1542 @@ namespace
         return true;
     }
 
+
+    // Windows Portable Devices uses the classic Shell progress COM object.
+    // A generic dialog never enters this registry by its class or contents.
+    // Require WPD action provenance or a verified Shell source/dialog pair.
+    // Bind only the HWND returned by that live object. No desktop scans.
+    namespace Portable
+    {
+        UINT message = 0;
+        enum Command : LPARAM { Attach = 1, Refresh, Detach };
+        std::atomic<bool> ready{};
+        std::atomic<UINT_PTR> sequence{};
+
+        struct Controls
+        {
+            HWND surface{}, pause{}, cancel{}, cancelSink{}, bar{};
+            bool operator==(Controls const &) const = default;
+        };
+
+        struct Data
+        {
+            std::wstring file, location;
+            bool copy{}, numeric{}, complete{};
+            double percent{};
+            unsigned samples{};
+            PCWSTR inactiveReason = L"no-copy";
+        };
+
+        // Direct is the original WPD action path. Other stages run only on
+        // the producer thread of an inbound classic Shell dialog.
+        enum class Step { Direct, Item, Location, Site, Checking, Active };
+
+        // End can precede a fresh Begin. A successful Stop can release the
+        // COM object while Shell is still displaying the same native window.
+        enum class Finish { Working, Ended, Closing };
+
+        struct Session
+        {
+            std::atomic<Finish> finish{Finish::Working};
+            unsigned generation{}; // written by producer under registry lock
+            bool restart{}; // consumed on the UI thread under the same lock
+            Step step{Step::Direct};
+            IUnknown *source{};
+            std::wstring nextFile, nextLocation;
+            // COM keys are compared only. Every COM call uses the current
+            // method's live receiver. No cross-apartment COM references.
+            IActionProgressDialog *dialog{};
+            IActionProgress *action{};
+            IProgressDialog *classic{};
+            UINT_PTR token = ++sequence;
+            DWORD producer = GetCurrentThreadId();
+            HWND host{};
+            DWORD uiThread{};
+            Data data; // protected by registry lock
+            std::atomic<bool> attached{}, dirty{}, stopped{}, styled{};
+            std::atomic<PCWSTR> stopReason{L"detach"};
+
+            // These fields are exclusively owned by the dialog UI thread.
+            Controls controls;
+            InfoPanelSnapshot panel;
+            std::wstring cancelText;
+            InnerCircleAnimation clock;
+            SIZE nativeSize{};
+            UINT originalDpi{}, layoutDpi{};
+            UINT_PTR timer{};
+            bool masked{}, chrome{}, changing{}, refreshAgain{}, pressed{}, abandoned{};
+        };
+
+        using Ref = std::shared_ptr<Session>;
+        std::mutex mutex;
+        std::vector<Ref> sessions;
+
+        // A nested Stop can remove the last registry entry while a window
+        // callback is still returning through DefSubclassProc. Drain those
+        // callbacks after the owning threads have detached their subclasses.
+        std::mutex callbackMutex;
+        std::condition_variable callbacksDone;
+        size_t callbacks = 0;
+        struct CallbackScope
+        {
+            CallbackScope()
+            {
+                std::lock_guard lock(callbackMutex);
+                ++callbacks;
+            }
+            ~CallbackScope()
+            {
+                std::lock_guard lock(callbackMutex);
+                if (!--callbacks)
+                    callbacksDone.notify_all();
+            }
+        };
+
+        bool Prepare()
+        {
+            message = RegisterWindowMessageW(L"Windhawk.FileOperationStyler.Wpd.1.6.0");
+            return message != 0;
+        }
+
+        template<class T>
+        Ref Find(T *key, T *Session::*member)
+        {
+            if (!key || g_unloading.load())
+                return {};
+            std::lock_guard lock(mutex);
+            for (auto const &s : sessions)
+                if (s.get()->*member == key && !s->stopped &&
+                    s->producer == GetCurrentThreadId())
+                    return s;
+            return {};
+        }
+
+        Ref Lookup(HWND host, UINT_PTR token)
+        {
+            std::lock_guard lock(mutex);
+            for (auto const &s : sessions)
+                if (s->host == host && s->token == token)
+                    return s;
+            return {};
+        }
+
+        void Forget(Ref const &s)
+        {
+            std::lock_guard lock(mutex);
+            std::erase(sessions, s);
+        }
+
+        bool ClassIs(HWND w, PCWSTR expected)
+        {
+            wchar_t name[64]{};
+            return w && GetClassNameW(w, name, ARRAYSIZE(name)) &&
+                   lstrcmpiW(name, expected) == 0;
+        }
+
+        DWORD DialogThread(HWND w)
+        {
+            DWORD pid = 0;
+            DWORD tid = w ? GetWindowThreadProcessId(w, &pid) : 0;
+            return tid && pid == GetCurrentProcessId() &&
+                   GetAncestor(w, GA_ROOT) == w && ClassIs(w, L"#32770") &&
+                   reinterpret_cast<HMODULE>(GetWindowLongPtrW(w, GWLP_HINSTANCE)) ==
+                       GetModuleHandleW(L"shell32.dll") ? tid : 0;
+        }
+
+        // DirectUI changes the default-button bit on focus transitions.
+        // Admission still requires the default push button. Only the exact
+        // previously verified target and parent can retain an ordinary
+        // push button. A failed style read (zero) must never qualify.
+        bool CancelStyleAllowed(LONG_PTR style, HWND button, HWND sink, Controls const *bound)
+        {
+            if (!(style & WS_CHILD))
+                return false;
+            auto type = style & BS_TYPEMASK;
+            return type == BS_DEFPUSHBUTTON ||
+                   (type == BS_PUSHBUTTON && bound && bound->cancel == button &&
+                    bound->cancelSink == sink);
+        }
+
+        // A structural veto after provider and action identification. A
+        // lookalike non-WPD IProgressDialog also has precisely this structure.
+        PCWSTR LayoutFailure(HWND host, Controls &c, Controls const *bound = nullptr)
+        {
+            c = {};
+            DWORD tid = GetCurrentThreadId();
+            auto child = [tid](HWND w)
+            {
+                return w && GetWindowThreadProcessId(w, nullptr) == tid &&
+                       GetDlgCtrlID(w) == 0;
+            };
+            if (DialogThread(host) != tid)
+                return L"owner";
+            if (!IsWindowVisible(host))
+                return L"hidden";
+            if (!IsWindowEnabled(host))
+                return L"disabled";
+            if (IsIconic(host))
+                return L"iconic";
+            c.surface = GetWindow(host, GW_CHILD);
+            if (!child(c.surface) || !ClassIs(c.surface, L"DirectUIHWND") ||
+                GetWindow(c.surface, GW_HWNDNEXT) || !IsWindowVisible(c.surface) ||
+                !IsWindowEnabled(c.surface))
+                return L"surface";
+            unsigned count = 0;
+            for (HWND sink = GetWindow(c.surface, GW_CHILD); sink;
+                 sink = GetWindow(sink, GW_HWNDNEXT))
+            {
+                HWND control = GetWindow(sink, GW_CHILD);
+                if (++count > 3 || !child(sink) || !child(control) ||
+                    !ClassIs(sink, L"CtrlNotifySink") ||
+                    GetWindow(control, GW_HWNDNEXT) || GetWindow(control, GW_CHILD))
+                    return L"sink";
+                bool visible = IsWindowVisible(control) != FALSE;
+                bool enabled = IsWindowEnabled(control) != FALSE;
+                if (visible != (IsWindowVisible(sink) != FALSE) || !IsWindowEnabled(sink))
+                    return L"child-state";
+                LONG_PTR style = GetWindowLongPtrW(control, GWL_STYLE);
+                if (ClassIs(control, PROGRESS_CLASSW) && enabled && visible &&
+                    !(style & PBS_MARQUEE) && !c.bar)
+                    c.bar = control;
+                else if (ClassIs(control, L"Button") && visible && enabled && !c.cancel)
+                {
+                    if (!CancelStyleAllowed(style, control, sink, bound))
+                        return L"cancel-type";
+                    c.cancel = control;
+                    c.cancelSink = sink;
+                }
+                else if (ClassIs(control, L"Button") && !visible && !enabled && !c.pause)
+                    c.pause = control;
+                else
+                    return ClassIs(control, PROGRESS_CLASSW) ? L"bar-layout" : L"control-layout";
+            }
+            if (count != 3 || !c.pause || !c.cancel || !c.bar)
+                return L"missing-control";
+            return bound && !(c == *bound) ? L"controls-changed" : nullptr;
+        }
+
+        void Queue(Ref const &s)
+        {
+            if (!s->attached || s->stopped || g_unloading || s->dirty.exchange(true))
+                return;
+            if (!PostMessageW(s->host, message, s->token, Refresh))
+                s->dirty = false;
+        }
+
+        void Animate(Session &s, bool run)
+        {
+            run = run && IsInnerCircleAnimationEnabled() && s.styled;
+            if (run && !s.timer)
+            {
+                s.timer = SetTimer(s.host, reinterpret_cast<UINT_PTR>(&s),
+                                   kCircleHoverAnimationIntervalMs, nullptr);
+                if (s.timer)
+                    s.clock.SetRunning(true, GetTickCount64());
+            }
+            else if (!run && s.timer)
+            {
+                KillTimer(s.host, s.timer);
+                s.timer = 0;
+                s.clock.SetRunning(false, GetTickCount64());
+            }
+        }
+
+        // No native child is destroyed, reparented, disabled or subclassed
+        // for drawing. Only mask a surface with no existing window region.
+        void Restore(Session &s, PCWSTR reason, bool destroying = false)
+        {
+            bool visible = s.styled.exchange(false);
+            // Snapshot before unmask/resize can synchronously send more
+            // window messages. No log per update for a still-hidden dialog.
+            bool changed = visible || s.masked || s.originalDpi;
+            DWORD cancelStyle = changed && s.controls.cancel
+                ? static_cast<DWORD>(GetWindowLongPtrW(s.controls.cancel, GWL_STYLE)) : 0;
+            bool active = changed && GetActiveWindow() == s.host;
+            bool iconic = changed && IsIconic(s.host);
+            Animate(s, false);
+            if (s.pressed && GetCapture() == s.host)
+                ReleaseCapture();
+            s.pressed = false;
+            bool previous = std::exchange(s.changing, true);
+            if (s.masked)
+            {
+                // SetWindowRgn can synchronously reenter this procedure.
+                s.masked = false;
+                if (!destroying && GetParent(s.controls.surface) == s.host &&
+                    !SetWindowRgn(s.controls.surface, nullptr, TRUE) &&
+                    GetParent(s.controls.surface) == s.host)
+                {
+                    s.masked = true;
+                    s.changing = previous;
+                    Wh_Log(L"WPD id=%llu native region restoration pending hwnd=%p reason=%s",
+                           s.token, s.host, reason);
+                    return;
+                }
+            }
+            if (std::exchange(s.chrome, false) && !destroying)
+                ResetUnifiedHostChrome(s.host);
+            if (s.originalDpi && !destroying && IsWindow(s.host))
+            {
+                UINT dpi = GetDpiForWindow(s.host);
+                if (dpi)
+                {
+                    LONG width = MulDiv(s.nativeSize.cx, dpi, s.originalDpi);
+                    LONG height = MulDiv(s.nativeSize.cy, dpi, s.originalDpi);
+                    WINDOWPLACEMENT place{sizeof(place)};
+                    if (IsIconic(s.host) && GetWindowPlacement(s.host, &place))
+                    {
+                        place.rcNormalPosition.right = place.rcNormalPosition.left + width;
+                        place.rcNormalPosition.bottom = place.rcNormalPosition.top + height;
+                        SetWindowPlacement(s.host, &place);
+                    }
+                    else
+                        SetWindowPos(s.host, nullptr, 0, 0, width, height,
+                                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE);
+                }
+                RedrawWindow(s.host, nullptr, nullptr,
+                             RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
+            }
+            s.originalDpi = s.layoutDpi = 0;
+            s.changing = previous;
+            // A visual handoff after Stop is final. If the window is hidden
+            // and reused instead of destroyed, release the subclass as well.
+            // Let an in-flight footer click revalidate and invoke Cancel
+            // on this thread before the posted detach marks us stopped.
+            if (changed && !destroying && s.finish == Finish::Closing && !s.stopped)
+            {
+                s.stopReason = reason;
+                PostMessageW(s.host, message, s.token, Detach);
+            }
+            if (changed)
+                Wh_Log(L"WPD id=%llu restored native presentation hwnd=%p reason=%s "
+                       L"styled=%d active=%d iconic=%d cancel=%p style=0x%lx visible=%d phase=%d",
+                       s.token, s.host, reason, visible, active, iconic,
+                       s.controls.cancel, cancelStyle, !!IsWindowVisible(s.host),
+                       static_cast<int>(s.finish.load()));
+        }
+
+        SIZE ClientSize(UINT dpi)
+        {
+            return {ScaleForDpi(kRequestedTileWidth, dpi),
+                    ScaleForDpi(kCompactRegularTileHeight + kFooterOverlayHeight, dpi)};
+        }
+
+        bool Resize(Session &s, UINT dpi)
+        {
+            RECT window{}, client{};
+            if (!dpi || !GetWindowRect(s.host, &window) || !GetClientRect(s.host, &client))
+                return false;
+            LONG w = window.right - window.left, h = window.bottom - window.top;
+            auto [targetW, targetH] = ClientSize(dpi);
+            LONG width = targetW + w - client.right, height = targetH + h - client.bottom;
+            MONITORINFO mi{sizeof(mi)};
+            if (!GetMonitorInfoW(MonitorFromWindow(s.host, MONITOR_DEFAULTTONEAREST), &mi) ||
+                width > mi.rcWork.right - mi.rcWork.left ||
+                height > mi.rcWork.bottom - mi.rcWork.top)
+                return false;
+            if (!s.originalDpi)
+            {
+                s.nativeSize = {w, h};
+                s.originalDpi = dpi;
+            }
+            LONG x = std::clamp(window.left, mi.rcWork.left, mi.rcWork.right - width);
+            LONG y = std::clamp(window.top, mi.rcWork.top, mi.rcWork.bottom - height);
+            if (!SetWindowPos(s.host, nullptr, x, y, width, height,
+                              SWP_NOACTIVATE | SWP_NOZORDER) ||
+                !GetClientRect(s.host, &client) ||
+                client.right != targetW || client.bottom != targetH)
+                return false;
+            s.layoutDpi = dpi;
+            return true;
+        }
+
+        bool Activate(Session &s, Controls const &c, UINT dpi, unsigned generation)
+        {
+            if (!GetGlassBufferedPaintApi() || !ActiveElements().showCancel)
+                return false;
+            HRGN empty = CreateRectRgn(0, 0, 0, 0);
+            if (!empty)
+                return false;
+            Controls current{};
+            if (GetWindowRgn(c.surface, empty) != ERROR ||
+                !Resize(s, dpi) || !s.attached || s.stopped || g_unloading ||
+                LayoutFailure(s.host, current) || !(current == c) ||
+                GetWindowRgn(c.surface, empty) != ERROR ||
+                !SetRectRgn(empty, 0, 0, 0, 0) ||
+                !SetWindowRgn(c.surface, empty, FALSE))
+            {
+                DeleteObject(empty);
+                return false;
+            }
+            s.controls = c;
+            s.masked = true;
+            if (!s.attached || s.stopped || g_unloading || !s.originalDpi)
+                return false;
+            s.chrome = ShouldApplyNativeColorOverrides() || IsGlassTheme();
+            if (IsGlassTheme() && !TryApplyGlassChrome(s.host))
+                return false;
+            ApplyHostThemeColors(s.host);
+            if (!s.attached || s.stopped || g_unloading || !s.masked ||
+                LayoutFailure(s.host, current) || !(current == c) || GetDpiForWindow(s.host) != dpi)
+                return false;
+            {
+                // Resize and masking can reenter the dialog while its producer
+                // is ending or reusing this action. Never commit stale work.
+                std::lock_guard lock(mutex);
+                if (s.generation != generation || s.finish != Finish::Working ||
+                    !s.data.copy || !s.data.numeric || s.data.file.empty() ||
+                    s.data.location.empty() || s.stopped || g_unloading)
+                    return false;
+                s.styled = true;
+            }
+            ScheduleWindowsAccentRefresh(s.host);
+            Wh_Log(L"WPD id=%llu styled hwnd=%p dpi=%u", s.token, s.host, dpi);
+            return true;
+        }
+
+        void Update(Ref const &s)
+        {
+            if (s->changing)
+            {
+                s->refreshAgain = true;
+                return;
+            }
+            if (!s->attached)
+                return;
+            // A failed unmask must be retried before any later activation.
+            if (s->masked && !s->styled)
+            {
+                Restore(*s, L"unmask-retry");
+                if (s->masked)
+                    return;
+            }
+            if (s->abandoned)
+                return;
+            Data data;
+            bool finishing, restart;
+            unsigned generation;
+            {
+                std::lock_guard lock(mutex);
+                data = s->data;
+                generation = s->generation;
+                restart = std::exchange(s->restart, false);
+                finishing = s->finish != Finish::Working;
+            }
+            if (restart && s->styled)
+                Restore(*s, L"action-reuse");
+            // Completion may preserve an existing presentation only. No
+            // admission of a fast, hidden or previously vetoed operation.
+            if (finishing && !s->styled)
+                return;
+            Controls c{};
+            if (IsIconic(s->host) && data.copy && data.numeric && !s->stopped && !g_unloading)
+            {
+                Animate(*s, false);
+                return;
+            }
+            PCWSTR failure = nullptr;
+            if (s->stopped || g_unloading)
+                failure = g_unloading ? L"unload" : s->stopReason.load();
+            else if (!data.copy)
+                failure = data.inactiveReason;
+            else if (!data.numeric)
+                failure = L"no-progress";
+            else if (data.file.empty() || data.location.empty())
+                failure = data.file.empty() ? L"no-item" : L"no-location";
+            else
+                failure = LayoutFailure(s->host, c, s->styled && s->masked ? &s->controls : nullptr);
+            if (failure)
+            {
+                Restore(*s, failure);
+                return;
+            }
+            auto value = ReadNativeProgress(c.bar, 0);
+            wchar_t label[160]{};
+            UINT dpi = GetDpiForWindow(s->host);
+            if (!dpi)
+                failure = L"no-dpi";
+            else if (!value.rangeValid || value.position < value.rangeLow ||
+                     value.position > value.rangeHigh)
+                failure = L"bar-range";
+            else if (SendMessageW(c.bar, PBM_GETSTATE, 0, 0) != PBST_NORMAL)
+                failure = L"bar-state";
+            else if (!GetWindowTextW(c.cancel, label, ARRAYSIZE(label)))
+                failure = L"cancel-label";
+            else if (finishing && s->cancelText != label)
+                failure = L"cancel-changed";
+            else if (!s->attached)
+                failure = L"detached";
+            if (failure)
+            {
+                Restore(*s, failure);
+                return;
+            }
+
+            // WPD can count bytes, items or other work units.
+            // The common control can lag or coalesce rapidly arriving updates.
+            // Use the latest successful 64-bit native ratio for both displays.
+            int percent = static_cast<int>(data.percent);
+            bool unchanged = s->styled && s->layoutDpi == dpi &&
+                             s->panel.percent == percent &&
+                             s->panel.currentItemName == data.file &&
+                             s->panel.secondLocation == data.location &&
+                             s->cancelText == label;
+            if (unchanged)
+            {
+                Animate(*s, !finishing && !data.complete && value.position < value.rangeHigh);
+                return;
+            }
+            s->panel.percent = percent;
+            s->panel.displayedOverallPercent = s->panel.percent;
+            s->panel.currentItemName = std::move(data.file);
+            s->panel.secondLocation = std::move(data.location);
+            s->panel.description = s->panel.secondLocation;
+            s->cancelText = label;
+            s->changing = true;
+            bool resizing = s->styled;
+            bool ok = resizing ? (s->layoutDpi == dpi || Resize(*s, dpi))
+                                : Activate(*s, c, dpi, generation);
+            s->changing = false;
+            if (!ok)
+            {
+                s->abandoned = true;
+                Restore(*s, resizing ? L"resize" : L"activate");
+                return;
+            }
+            Animate(*s, !finishing && !data.complete && value.position < value.rangeHigh);
+            InvalidateRect(s->host, nullptr, FALSE);
+        }
+
+        bool Paint(Session &s)
+        {
+            PAINTSTRUCT ps{};
+            HDC dc = BeginPaint(s.host, &ps);
+            RECT client{};
+            auto *bp = GetGlassBufferedPaintApi();
+            bool ok = false;
+            if (dc && GetClientRect(s.host, &client) && bp && SUCCEEDED(bp->init()))
+            {
+                BP_PAINTPARAMS params{sizeof(params), BPPF_ERASE};
+                HDC target = nullptr;
+                HPAINTBUFFER buffer = bp->begin(dc, &client, BPBF_TOPDOWNDIB, &params, &target);
+                if (buffer && target)
+                {
+                    RECT row = client, footer = client, cancel{};
+                    footer.top = row.bottom = ScaleForDpi(kCompactRegularTileHeight, s.layoutDpi);
+                    GetInfoPanelCancelRect(s.host, &cancel);
+                    s.panel.innerCircleAngle = s.clock.AngleAt(
+                        GetTickCount64(), g_settings.innerCircleBorder.rotationPeriod * 1000ULL);
+                    bool ringOnly = IsEmbeddedCircleOnlyPaint(ps.rcPaint, s.layoutDpi);
+                    bool previous = std::exchange(g_glassTransparentInfoPanelPaint, IsGlassTheme());
+                    DrawInfoPanelFrame(s.host, target, row, nullptr, ringOnly, {},
+                                       &s.panel, &cancel);
+                    g_glassTransparentInfoPanelPaint = previous;
+                    if (!ringOnly)
+                        DrawFooterOverlayFrame(s.host, target, footer, UseGlassFooter(),
+                                               s.cancelText.c_str());
+                    ok = SUCCEEDED(bp->end(buffer, TRUE));
+                }
+                else if (buffer)
+                    bp->end(buffer, FALSE);
+                bp->uninit();
+            }
+            EndPaint(s.host, &ps);
+            return ok;
+        }
+
+        bool HitCancel(HWND host, LPARAM point)
+        {
+            RECT small{}, footer{};
+            GetInfoPanelCancelRect(host, &small);
+            GetFooterCancelRect(host, &footer);
+            int top = ScaleForDpi(kCompactRegularTileHeight, GetDpiForWindow(host));
+            OffsetRect(&footer, 0, top - top / 2);
+            POINT p{static_cast<short>(LOWORD(point)), static_cast<short>(HIWORD(point))};
+            return PtInRect(&small, p) || PtInRect(&footer, p);
+        }
+
+        LRESULT CALLBACK HostProc(HWND window, UINT msg, WPARAM wp, LPARAM lp,
+                                  UINT_PTR token, DWORD_PTR)
+        {
+            CallbackScope scope;
+            auto s = Lookup(window, token);
+            if (!s)
+            {
+                RemoveWindowSubclass(window, HostProc, token);
+                return DefSubclassProc(window, msg, wp, lp);
+            }
+
+            if (msg == WM_NCDESTROY || (msg == message && wp == token && lp == Detach))
+            {
+                bool dying = msg == WM_NCDESTROY;
+                s->stopped = true;
+                PCWSTR reason = dying ? L"nc-destroy" :
+                                g_unloading ? L"unload" : s->stopReason.load();
+                Restore(*s, reason, dying);
+                RemovePropW(window, kAccentPending);
+                if (!dying && s->masked)
+                    return FALSE;
+                if (RemoveWindowSubclass(window, HostProc, token) || dying)
+                {
+                    s->attached = false;
+                    Forget(s);
+                }
+                return dying ? DefSubclassProc(window, msg, wp, lp) : !s->attached;
+            }
+            if (msg == message && wp == token)
+            {
+                if (lp == Refresh)
+                {
+                    s->dirty = false;
+                    if (!g_unloading && !s->stopped)
+                        Update(s);
+                    if (!s->changing && std::exchange(s->refreshAgain, false))
+                        Queue(s);
+                }
+                return 0;
+            }
+            // WM_SHOWWINDOW can announce a hide while the window is still
+            // visible. Keep painting through that notification. A real hide
+            // can also arrive via SetWindowPos without WM_SHOWWINDOW.
+            if (s->finish != Finish::Working && !s->stopped && !g_unloading)
+            {
+                if (msg == WM_SHOWWINDOW && !wp && IsWindowVisible(window))
+                    return DefSubclassProc(window, msg, wp, lp);
+                if (msg == WM_WINDOWPOSCHANGED && !s->changing && s->styled &&
+                    !IsWindowVisible(window))
+                    Restore(*s, L"final-hidden");
+            }
+            bool cancel = msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD(wp) == IDCANCEL);
+            if (msg == WM_DESTROY || (msg == WM_SHOWWINDOW && !wp) ||
+                (msg == WM_ENABLE && !wp) || cancel ||
+                (msg == WM_PARENTNOTIFY && LOWORD(wp) == WM_DESTROY))
+            {
+                if (cancel)
+                    s->abandoned = true;
+                PCWSTR reason = msg == WM_DESTROY ? L"destroy" :
+                                msg == WM_SHOWWINDOW ? L"hide" :
+                                msg == WM_ENABLE ? L"disable" :
+                                msg == WM_CLOSE ? L"close" :
+                                msg == WM_COMMAND ? L"cancel-command" : L"child-destroy";
+                Restore(*s, reason, msg == WM_DESTROY);
+                return DefSubclassProc(window, msg, wp, lp);
+            }
+            if (g_unloading || s->stopped)
+                return DefSubclassProc(window, msg, wp, lp);
+
+            if (msg == WM_SHOWWINDOW || msg == WM_ENABLE || msg == WM_DPICHANGED ||
+                msg == WM_SIZE || msg == WM_PARENTNOTIFY || msg == WM_WINDOWPOSCHANGED)
+            {
+                if (msg == WM_SIZE && wp == SIZE_MINIMIZED)
+                    Animate(*s, false);
+                else if (!s->changing)
+                    Queue(s);
+            }
+            if (g_refreshAccentMessage && msg == g_refreshAccentMessage)
+                RemovePropW(window, kAccentPending);
+            if (s->styled && !s->changing)
+            {
+                if (g_refreshAccentMessage && msg == g_refreshAccentMessage)
+                {
+                    ScopedPresentationActivation guard;
+                    if (!g_unloading && g_accentDirty)
+                        RefreshWindowsAccent();
+                    if (s->styled && s->attached)
+                        InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
+                if (msg == WM_DWMCOLORIZATIONCOLORCHANGED || msg == WM_THEMECHANGED ||
+                    msg == WM_SYSCOLORCHANGE ||
+                    (msg == WM_SETTINGCHANGE && (!wp || wp == SPI_SETHIGHCONTRAST)))
+                    ScheduleWindowsAccentRefresh(window);
+                if (msg == WM_ERASEBKGND)
+                    return TRUE;
+                if (msg == WM_PAINT)
+                {
+                    if (!Paint(*s))
+                    {
+                        s->abandoned = true;
+                        Restore(*s, L"paint");
+                    }
+                    return 0;
+                }
+                if (msg == WM_TIMER && s->timer && wp == s->timer)
+                {
+                    RECT ring = GetEmbeddedCirclePaintBounds(s->layoutDpi);
+                    InvalidateRect(window, &ring, FALSE);
+                    return 0;
+                }
+                if (msg == WM_CAPTURECHANGED)
+                    s->pressed = false;
+                if (msg == WM_LBUTTONDOWN && HitCancel(window, lp))
+                {
+                    SetCapture(window);
+                    s->pressed = GetCapture() == window;
+                    return 0;
+                }
+                if (msg == WM_LBUTTONUP && s->pressed)
+                {
+                    s->pressed = false;
+                    if (GetCapture() == window)
+                        ReleaseCapture();
+                    Controls current{};
+                    bool active;
+                    {
+                        std::lock_guard lock(mutex);
+                        active = s->data.copy && s->data.numeric && !s->stopped;
+                    }
+                    if (active && s->styled && s->masked && HitCancel(window, lp) &&
+                        !LayoutFailure(window, current, &s->controls))
+                    {
+                        // Restore first. Let the original button perform its
+                        // native action, including any cancellation prompt.
+                        s->abandoned = true;
+                        Restore(*s, L"cancel-click");
+                        Controls check{};
+                        if (s->attached && !s->stopped && !g_unloading && !s->masked &&
+                            !LayoutFailure(window, check, &current))
+                            SendMessageW(current.cancel, BM_CLICK, 0, 0);
+                    }
+                    return 0;
+                }
+            }
+            return DefSubclassProc(window, msg, wp, lp);
+        }
+
+        void AttachHere(Ref const &s)
+        {
+            if (!s || s->attached || s->stopped || g_unloading ||
+                s->uiThread != GetCurrentThreadId() ||
+                DialogThread(s->host) != s->uiThread)
+                return;
+            if (SetWindowSubclass(s->host, HostProc, s->token, 0))
+            {
+                s->attached = true;
+                if (s->stopped || g_unloading)
+                {
+                    if (RemoveWindowSubclass(s->host, HostProc, s->token))
+                        s->attached = false;
+                    else
+                        PostMessageW(s->host, message, s->token, Detach);
+                }
+            }
+        }
+
+        // Marshal the one subclass installation to this known Shell window's
+        // owner. The message carries an opaque generation, never a pointer.
+        LRESULT CALLBACK OnAttach(int code, WPARAM wp, LPARAM lp)
+        {
+            CallbackScope scope;
+            ScopedPresentationActivation active;
+            if (code == HC_ACTION && !g_unloading)
+            {
+                auto *call = reinterpret_cast<CWPSTRUCT const *>(lp);
+                if (call->message == message && call->lParam == Attach)
+                    AttachHere(Lookup(call->hwnd, call->wParam));
+            }
+            return CallNextHookEx(nullptr, code, wp, lp);
+        }
+
+        void Install(Ref const &s)
+        {
+            if (s->uiThread == GetCurrentThreadId())
+                AttachHere(s);
+            else
+            {
+                HHOOK install = SetWindowsHookExW(WH_CALLWNDPROC, OnAttach, nullptr, s->uiThread);
+                if (!install)
+                    return;
+                DWORD_PTR result = 0;
+                SendMessageTimeoutW(s->host, message, s->token, Attach,
+                                    SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &result);
+                UnhookWindowsHookEx(install);
+            }
+            Wh_Log(L"WPD id=%llu owner-thread attachment=%d", s->token, s->attached.load());
+        }
+
+        void Retire(Ref const &s)
+        {
+            s->stopped = true;
+            if (s->attached && GetWindowThreadProcessId(s->host, nullptr) == s->uiThread)
+            {
+                DWORD_PTR result = 0;
+                SendMessageTimeoutW(s->host, message, s->token, Detach,
+                                    SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &result);
+                if (s->attached && GetWindowThreadProcessId(s->host, nullptr) == s->uiThread)
+                {
+                    PostMessageW(s->host, message, s->token, Detach);
+                    return;
+                }
+            }
+            Forget(s);
+        }
+
+        void Shutdown()
+        {
+            ready = false;
+            // As with ordinary hosts, never release code while a live UI
+            // thread can still dispatch its subclass.
+            for (;;)
+            {
+                Ref s;
+                {
+                    std::lock_guard lock(mutex);
+                    if (sessions.empty())
+                        break;
+                    s = sessions.back();
+                }
+                Retire(s);
+            }
+            std::unique_lock lock(callbackMutex);
+            callbacksDone.wait(lock, [] { return callbacks == 0; });
+        }
+
+        void ObserveInitialize(IActionProgressDialog *dialog, bool approved)
+        {
+            if (auto old = Find(dialog, &Session::dialog))
+            {
+                old->stopReason = L"action-restart";
+                Retire(old);
+            }
+            if (!approved || g_unloading)
+                return;
+            Microsoft::WRL::ComPtr<IActionProgress> action;
+            Microsoft::WRL::ComPtr<IProgressDialog> classic;
+            if (FAILED(dialog->QueryInterface(IID_PPV_ARGS(&action))) ||
+                FAILED(dialog->QueryInterface(IID_IProgressDialog,
+                                             reinterpret_cast<void **>(classic.GetAddressOf()))) ||
+                !action || !classic)
+                return;
+            auto s = std::make_shared<Session>();
+            s->dialog = dialog;
+            s->action = action.Get();
+            s->classic = classic.Get();
+            std::lock_guard lock(mutex);
+            if (!g_unloading)
+                sessions.push_back(s);
+        }
+
+        void StopSession(Ref const &s, PCWSTR reason);
+
+        void ObserveBegin(IActionProgress *action, SPACTION kind, SPBEGINF flags, bool approved)
+        {
+            auto s = Find(action, &Session::action);
+            if (!s)
+                return;
+            ScopedPresentationActivation guard;
+            if (g_unloading)
+                return;
+            HWND window = nullptr;
+            DWORD tid = 0;
+            bool accepted = approved && kind == SPACTION_COPYING &&
+                            (flags == SPBEGINF_AUTOTIME || flags == SPBEGINF_NORMAL);
+            if (accepted && SUCCEEDED(IUnknown_GetWindow(action, &window)))
+                tid = DialogThread(window);
+            Ref previous;
+            {
+                std::lock_guard lock(mutex);
+                if (s->stopped || s->finish == Finish::Closing)
+                    return;
+                ++s->generation;
+                s->data = {};
+                if (s->finish.exchange(Finish::Working) == Finish::Ended)
+                {
+                    s->restart = true;
+                    s->data.inactiveReason = L"action-reuse";
+                }
+                if (tid && (!s->host || (s->host == window && s->uiThread == tid)))
+                {
+                    auto occupied = std::find_if(sessions.begin(), sessions.end(),
+                        [&](Ref const &other) { return other != s && other->host == window; });
+                    if (occupied != sessions.end() && (*occupied)->finish == Finish::Closing)
+                        previous = *occupied;
+                    if (occupied == sessions.end())
+                    {
+                        if (!s->host)
+                        {
+                            s->host = window;
+                            s->uiThread = tid;
+                        }
+                        s->data.copy = true;
+                    }
+                }
+                accepted = s->data.copy;
+            }
+            if (previous)
+                StopSession(previous, L"action-reuse");
+            Wh_Log(L"WPD id=%llu action=%d flags=%lu host=%p verified=%d", s->token,
+                   static_cast<int>(kind), flags, window, accepted);
+            if (accepted && !s->attached)
+                Install(s);
+            Queue(s);
+        }
+
+        void ObserveLine(IProgressDialog *classic, DWORD line, PCWSTR text)
+        {
+            auto s = Find(classic, &Session::classic);
+            if (!s)
+                return;
+            // SetLine is a display string. Don't parse, resolve or log paths.
+            std::wstring value;
+            if (text && wcsnlen(text, 32768) < 32768)
+                value = text;
+            bool first = false;
+            {
+                std::lock_guard lock(mutex);
+                auto &d = s->data;
+                if (!d.copy)
+                    return;
+                if (s->finish != Finish::Working)
+                {
+                    d.copy = false;
+                    d.inactiveReason = L"action-after-end";
+                }
+                else if (line != 1 && line != 2)
+                {
+                    d.copy = false;
+                    d.inactiveReason = L"extra-line";
+                }
+                else
+                {
+                    auto &dest = line == 1 ? d.file : d.location;
+                    first = dest.empty() && !value.empty();
+                    dest = std::move(value);
+                }
+            }
+            if (first)
+                Wh_Log(L"WPD id=%llu line%lu present", s->token, line);
+            Queue(s);
+        }
+
+        void ApplyProgress(Ref const &s, ULONGLONG done, ULONGLONG total)
+        {
+            bool valid = total != 0 && done <= total;
+            bool log = false;
+            {
+                std::lock_guard lock(mutex);
+                auto &d = s->data;
+                if (!d.copy)
+                    return;
+                log = d.samples < 3;
+                if (log)
+                    ++d.samples;
+                bool oldNumeric = d.numeric;
+                d.numeric = valid;
+                d.complete = valid && done == total;
+                // Don't round a large, incomplete 64-bit job up to 100%.
+                double ratio = !valid ? 0.0 : d.complete ? 100.0 :
+                    std::min(99.999999, 100.0 * static_cast<double>(done) /
+                                          static_cast<double>(total));
+                // The classic stream can send thousands of callbacks a second.
+                // Text, theme and host changes have their own refresh events.
+                // Keep checking unstyled hosts for delayed native visibility.
+                bool same = s->source && s->styled && oldNumeric && valid &&
+                            static_cast<int>(d.percent) == static_cast<int>(ratio);
+                d.percent = ratio;
+                if (same && !log)
+                    return;
+            }
+            if (log)
+                Wh_Log(L"WPD id=%llu rangeValid=%d intermediate=%d", s->token,
+                       valid, valid && done && done < total);
+            Queue(s);
+        }
+
+        void ObserveProgress(IActionProgress *action, ULONGLONG done, ULONGLONG total)
+        {
+            if (auto s = Find(action, &Session::action))
+            {
+                if (s->finish == Finish::Ended)
+                    StopSession(s, L"action-after-end");
+                else
+                    ApplyProgress(s, done, total);
+            }
+        }
+
+        void StopSession(Ref const &s, PCWSTR reason)
+        {
+            // Do not hold the provider's Stop waiting on a window thread.
+            // Dialog destruction is also a synchronous cleanup boundary.
+            s->stopReason = reason;
+            s->stopped = true;
+            if (!s->attached || GetWindowThreadProcessId(s->host, nullptr) != s->uiThread)
+                Forget(s);
+            else
+                PostMessageW(s->host, message, s->token, Detach);
+        }
+
+        // The provider's operation lifetime and the presentation lifetime
+        // diverge here. A successful method return is not a transfer result.
+        // Freeze only the last real sample, including partial completion.
+        void FinishPresentation(Ref const &s, unsigned generation, Finish next,
+                                HRESULT result, PCWSTR failure)
+        {
+            if (!s || s->stopped || g_unloading || generation != s->generation)
+                return;
+            bool closing = next == Finish::Closing;
+            bool classic = s->step != Step::Direct;
+            bool complete;
+            {
+                std::lock_guard lock(mutex);
+                if (s->stopped || g_unloading || s->finish == Finish::Closing)
+                    return;
+                auto &d = s->data;
+                complete = d.complete;
+                if (!failure && result != S_OK)
+                    failure = closing ? L"stop-failed" : L"action-end-failed";
+                if (!failure && (!s->styled || !s->attached || !d.copy || !d.numeric ||
+                                 d.file.empty() || d.location.empty()))
+                    failure = L"final-ineligible";
+                if (!failure && (classic ? (s->step != Step::Active || !s->source) :
+                    s->finish != (closing ? Finish::Ended : Finish::Working)))
+                    failure = L"final-sequence";
+                if (!failure)
+                {
+                    s->finish = next;
+                    if (closing)
+                    {
+                        // Retire the producer immediately. The UI keeps only
+                        // its HWND + token and copied display data until hide.
+                        s->action = nullptr;
+                        s->dialog = nullptr;
+                        s->classic = nullptr;
+                        s->source = nullptr;
+                    }
+                }
+                else if (!closing)
+                {
+                    d = {};
+                    d.inactiveReason = failure;
+                }
+            }
+            Wh_Log(L"WPD id=%llu %s hr=0x%08lx hwnd=%p visible=%d full=%d disposition=%s",
+                   s->token, classic ? L"classic-stop" : closing ? L"action-stop" : L"action-end",
+                   static_cast<unsigned long>(result), s->host,
+                   !!IsWindowVisible(s->host), complete, failure ? failure : L"retain");
+            if (failure && closing)
+                StopSession(s, failure);
+            else
+                Queue(s);
+        }
+
+        HMODULE Origin(void *address)
+        {
+            HMODULE module = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                   GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<PCWSTR>(address), &module);
+            return module;
+        }
+
+        bool Provider(HMODULE origin)
+        {
+            if (!origin || origin != GetModuleHandleW(L"wpdshext.dll"))
+                return false;
+            wchar_t system[MAX_PATH]{}, path[MAX_PATH]{};
+            UINT count = GetSystemDirectoryW(system, ARRAYSIZE(system));
+            DWORD length = GetModuleFileNameW(origin, path, ARRAYSIZE(path));
+            if (!count || count >= ARRAYSIZE(system) || !length || length >= ARRAYSIZE(path))
+                return false;
+            return lstrcmpiW(path, (std::wstring(system) + L"\\wpdshext.dll").c_str()) == 0;
+        }
+
+        // The WPD worker also uses SPACTION_COPYING for playlist creation.
+        // Corroborate the initialization argument against the provider's
+        // localized copy resource. Never search captions or match English.
+        bool CopyResource(HMODULE provider, PCWSTR title)
+        {
+            if (!title || !*title)
+                return false;
+            wchar_t copy[256]{}, other[256]{};
+            int n = LoadStringW(provider, 110, copy, ARRAYSIZE(copy));
+            if (n <= 0 || n >= 255 || wcscmp(copy, title))
+                return false;
+            for (UINT id : {111u, 112u, 113u})
+            {
+                n = LoadStringW(provider, id, other, ARRAYSIZE(other));
+                if (n <= 0 || n >= 255 || !wcscmp(copy, other))
+                    return false;
+            }
+            return true;
+        }
+
+        // Shell's virtual-file copy worker can display the same window for
+        // many unrelated providers. Keep the observed classic dialog local
+        // to the calling thread. Compare this key only, never dereference it.
+        thread_local IProgressDialog *classicReceiver = nullptr;
+        std::atomic<bool> classicReady{};
+        CLIPFORMAT sourceFormats[5]{};
+        CLIPFORMAT unadvertisedFormat{};
+
+        bool PrepareFormats()
+        {
+            PCWSTR names[] = {L"WPD NSE", L"WPD NSE PnPDevicePath", L"WPD NSE StoragePUID",
+                               L"WPD Storage Attributes", L"Shell IDList Array"};
+            for (size_t i = 0; i < ARRAYSIZE(names); ++i)
+            {
+                sourceFormats[i] = static_cast<CLIPFORMAT>(RegisterClipboardFormatW(names[i]));
+                if (!sourceFormats[i])
+                    return false;
+            }
+            unadvertisedFormat = static_cast<CLIPFORMAT>(
+                RegisterClipboardFormatW(L"FileOperationStyler.Unadvertised.WPD.1"));
+            return unadvertisedFormat != 0;
+        }
+
+        // Query the data object Shell itself is associating with this exact
+        // dialog. Never open the clipboard, fetch a payload, bind to a device
+        // or read file descriptors. The OLE clipboard wrapper can answer by
+        // format name alone, even for an unsupported medium. Require it to
+        // reject a format that the source has never advertised.
+        bool ContentSource(IUnknown *source, Session const &owner)
+        {
+            // COM can dispatch a nested Stop, new Start or unload. Do not
+            // initiate another call after the association has been retired.
+            auto current = [&] {
+                return !owner.stopped && !g_unloading && classicReceiver == owner.classic;
+            };
+            Microsoft::WRL::ComPtr<IDataObject> object;
+            if (!source || !current() ||
+                source->QueryInterface(IID_PPV_ARGS(&object)) != S_OK || !object)
+                return false;
+            for (CLIPFORMAT format : sourceFormats)
+            {
+                FORMATETC request{format, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+                if (!format || !current() || object->QueryGetData(&request) != S_OK)
+                    return false;
+            }
+            if (!current())
+                return false;
+            FORMATETC control{unadvertisedFormat, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+            HRESULT hr = object->QueryGetData(&control);
+            return current() && (hr == DV_E_FORMATETC || hr == DV_E_CLIPFORMAT || hr == S_FALSE);
+        }
+
+        // The initial non-compact line distinguishes Shell's copy from move.
+        // This is corroboration only. The content source is still unproven.
+        bool CopyIntro(PCWSTR text)
+        {
+            HMODULE shell = GetModuleHandleW(L"shell32.dll");
+            wchar_t copy[512]{}, move[512]{};
+            int n = shell ? LoadStringW(shell, 5978, copy, ARRAYSIZE(copy)) : 0;
+            int m = shell ? LoadStringW(shell, 5977, move, ARRAYSIZE(move)) : 0;
+            return n > 0 && n < 511 && m > 0 && m < 511 && wcscmp(copy, move) &&
+                   text && !wcscmp(copy, text);
+        }
+
+        void StopClassic(IProgressDialog *dialog, PCWSTR reason = L"classic-stop")
+        {
+            if (classicReceiver == dialog)
+                classicReceiver = nullptr;
+            if (auto s = Find(dialog, &Session::classic); s && s->step != Step::Direct)
+                StopSession(s, reason);
+        }
+
+        void StartClassic(IProgressDialog *dialog, bool approved)
+        {
+            if (classicReceiver)
+                StopClassic(classicReceiver, L"classic-restart");
+            if (approved && !g_unloading && !Find(dialog, &Session::classic))
+                classicReceiver = dialog;
+        }
+
+        void ClassicLine(IProgressDialog *dialog, DWORD line, PCWSTR text, bool compact,
+                         bool shell)
+        {
+            if (!classicReceiver || classicReceiver != dialog)
+                return;
+            auto s = Find(dialog, &Session::classic);
+            if (!shell || !text || !*text || wcsnlen(text, 32768) == 32768)
+            {
+                StopClassic(dialog, L"classic-line");
+                return;
+            }
+            if (!s)
+            {
+                if (line != 2 || compact || !CopyIntro(text))
+                {
+                    classicReceiver = nullptr;
+                    return;
+                }
+                s = std::make_shared<Session>();
+                s->classic = dialog;
+                s->step = Step::Item;
+                std::lock_guard lock(mutex);
+                if (!g_unloading)
+                    sessions.push_back(s);
+                return;
+            }
+            // Stage the localized lines in producer-owned storage. The UI
+            // sees a pair only after Shell identifies the source for it.
+            if (compact && line == 1 && (s->step == Step::Item || s->step == Step::Active))
+            {
+                s->nextFile = text;
+                s->step = Step::Location;
+            }
+            else if (compact && line == 2 && s->step == Step::Location)
+            {
+                s->nextLocation = text;
+                s->step = Step::Site;
+            }
+            else
+                StopClassic(dialog, L"classic-order");
+        }
+
+        void ClassicSite(IUnknown *source, IProgressDialog *dialog, bool shell)
+        {
+            if (!dialog || classicReceiver != dialog)
+                return;
+            auto s = Find(dialog, &Session::classic);
+            if (!s || s->step == Step::Direct)
+                return;
+            if (!shell || !source || s->step != Step::Site ||
+                (s->source && s->source != source))
+            {
+                StopClassic(dialog, L"classic-source");
+                return;
+            }
+            ScopedPresentationActivation guard;
+            if (g_unloading)
+                return;
+            s->step = Step::Checking;
+            // No registry lock across COM. Query only once per operation.
+            bool first = !s->source;
+            bool provider = !first || ContentSource(source, *s);
+            HWND host = nullptr;
+            Ref previous;
+            if (provider && !s->stopped && !g_unloading && classicReceiver == dialog &&
+                SUCCEEDED(IUnknown_GetWindow(dialog, &host)))
+            {
+                DWORD tid = DialogThread(host);
+                std::lock_guard lock(mutex);
+                auto occupied = std::find_if(sessions.begin(), sessions.end(),
+                    [&](Ref const &other) { return other != s && other->host == host; });
+                if (tid && occupied != sessions.end() && (*occupied)->finish == Finish::Closing)
+                    previous = *occupied;
+                if (tid && !s->stopped && !g_unloading && classicReceiver == dialog &&
+                    s->step == Step::Checking &&
+                    (!s->host || (s->host == host && s->uiThread == tid)) &&
+                    occupied == sessions.end())
+                {
+                    if (first)
+                    {
+                        s->host = host;
+                        s->uiThread = tid;
+                        s->source = source; // identity comparison only
+                    }
+                    // Do not label a new item complete using the prior
+                    // item's final sample. Wait for fresh native work.
+                    if (s->data.complete)
+                    {
+                        s->data.complete = false;
+                        s->data.numeric = false;
+                        s->data.percent = 0;
+                    }
+                    s->data.file = std::move(s->nextFile);
+                    s->data.location = std::move(s->nextLocation);
+                    s->data.copy = true;
+                    s->step = Step::Active;
+                }
+            }
+            if (previous)
+                StopSession(previous, L"classic-reuse");
+            if (s->step != Step::Active || s->stopped || g_unloading)
+            {
+                if (!s->stopped && !g_unloading)
+                    StopClassic(dialog, provider ? L"classic-owner" : L"classic-provider");
+                return;
+            }
+            if (first)
+            {
+                Wh_Log(L"FOS-WPD inbound id=%llu source formats verified hwnd=%p", s->token, host);
+                Install(s);
+            }
+            Queue(s);
+        }
+
+        enum class SampleOrigin { Shell, Stream, Unknown };
+
+        void ClassicProgress(IProgressDialog *dialog, ULONGLONG done, ULONGLONG total,
+                             SampleOrigin caller)
+        {
+            auto s = Find(dialog, &Session::classic);
+            if (!s || s->step == Step::Direct)
+                return;
+            // A directory or skipped entry can advance Shell's boundary
+            // before any stream/site exists. Discard this pair. Never promote
+            // the operation until a later item has its own source evidence.
+            if (caller == SampleOrigin::Shell && s->step == Step::Site)
+            {
+                s->nextFile.clear();
+                s->nextLocation.clear();
+                s->step = Step::Item;
+                if (s->source)
+                    ApplyProgress(s, 0, 0);
+                return;
+            }
+            if (caller == SampleOrigin::Unknown || s->step != Step::Active || !s->source)
+            {
+                StopClassic(dialog, L"classic-progress");
+                return;
+            }
+            // File boundary and skipped-work jumps can also be counted by
+            // Shell. Keep these values unitless even when they match bytes.
+            ApplyProgress(s, done, total);
+        }
+
+        using StartFn = HRESULT (STDMETHODCALLTYPE *)(IProgressDialog *, HWND, IUnknown *,
+                                                       DWORD, LPCVOID);
+        using Progress64Fn = HRESULT (STDMETHODCALLTYPE *)(IProgressDialog *, ULONGLONG, ULONGLONG);
+        using StopClassicFn = HRESULT (STDMETHODCALLTYPE *)(IProgressDialog *);
+        using SiteFn = HRESULT (WINAPI *)(IUnknown *, IUnknown *);
+        StartFn originalStart{};
+        Progress64Fn originalProgress64{};
+        StopClassicFn originalClassicStop{};
+        SiteFn originalSite{};
+
+        bool FromShell(void *address)
+        {
+            HMODULE origin = Origin(address);
+            return origin && origin == GetModuleHandleW(L"shell32.dll");
+        }
+
+        HRESULT STDMETHODCALLTYPE StartHook(IProgressDialog *dialog, HWND owner, IUnknown *modeless,
+                                            DWORD flags, LPCVOID reserved)
+        {
+            void *pc = __builtin_return_address(0);
+            HRESULT result = originalStart(dialog, owner, modeless, flags, reserved);
+            if (classicReady && !g_unloading)
+                StartClassic(dialog, result == S_OK && !modeless && !reserved &&
+                             flags == PROGDLG_AUTOTIME && FromShell(pc));
+            return result;
+        }
+
+        HRESULT WINAPI SiteHook(IUnknown *object, IUnknown *site)
+        {
+            void *pc = __builtin_return_address(0);
+            auto *receiver = classicReceiver;
+            HRESULT result = originalSite(object, site);
+            // The attempt supplies the object pair even when the provider
+            // does not implement IObjectWithSite. Preserve its HRESULT.
+            if (receiver && site == static_cast<IUnknown *>(receiver) &&
+                classicReady && !g_unloading)
+            {
+                DWORD error = GetLastError();
+                ClassicSite(object, receiver, FromShell(pc));
+                SetLastError(error);
+            }
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE Progress64Hook(IProgressDialog *dialog, ULONGLONG done,
+                                                 ULONGLONG total)
+        {
+            void *pc = __builtin_return_address(0);
+            HRESULT result = originalProgress64(dialog, done, total);
+            if (classicReceiver == dialog && classicReady && !g_unloading)
+            {
+                HMODULE origin = Origin(pc);
+                auto caller = SampleOrigin::Unknown;
+                if (origin && origin == GetModuleHandleW(L"shell32.dll"))
+                    caller = SampleOrigin::Shell;
+                else if (origin && origin == GetModuleHandleW(L"windows.storage.dll"))
+                    caller = SampleOrigin::Stream;
+                ClassicProgress(dialog, done, SUCCEEDED(result) ? total : 0, caller);
+            }
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE ClassicStopHook(IProgressDialog *dialog)
+        {
+            if (classicReceiver != dialog || !classicReady || g_unloading)
+                return originalClassicStop(dialog);
+            auto s = Find(dialog, &Session::classic);
+            classicReceiver = nullptr;
+            PCWSTR failure = L"final-ineligible";
+            if (s && s->styled && s->step == Step::Active)
+            {
+                HWND host = nullptr;
+                if (dialog->HasUserCancelled())
+                    failure = L"final-cancel";
+                else if (FAILED(IUnknown_GetWindow(dialog, &host)) || host != s->host ||
+                         DialogThread(host) != s->uiThread)
+                    failure = L"final-owner";
+                else
+                    failure = nullptr;
+            }
+            HRESULT result = originalClassicStop(dialog);
+            if (s && s->step != Step::Direct)
+                FinishPresentation(s, 0, Finish::Closing, result, failure);
+            return result;
+        }
+
+        using InitFn = HRESULT (STDMETHODCALLTYPE *)(IActionProgressDialog *, SPINITF, PCWSTR, PCWSTR);
+        using BeginFn = HRESULT (STDMETHODCALLTYPE *)(IActionProgress *, SPACTION, SPBEGINF);
+        using LineFn = HRESULT (STDMETHODCALLTYPE *)(IProgressDialog *, DWORD, PCWSTR, BOOL, LPCVOID);
+        using ProgressFn = HRESULT (STDMETHODCALLTYPE *)(IActionProgress *, ULONGLONG, ULONGLONG);
+        using EndFn = HRESULT (STDMETHODCALLTYPE *)(IActionProgress *);
+        using StopFn = HRESULT (STDMETHODCALLTYPE *)(IActionProgressDialog *);
+        InitFn originalInit{};
+        BeginFn originalBegin{};
+        LineFn originalLine{};
+        ProgressFn originalProgress{};
+        EndFn originalEnd{};
+        StopFn originalStop{};
+
+        HRESULT STDMETHODCALLTYPE InitHook(IActionProgressDialog *dialog, SPINITF flags,
+                                           PCWSTR title, PCWSTR cancel)
+        {
+            HMODULE origin = Origin(__builtin_return_address(0));
+            HRESULT result = originalInit(dialog, flags, title, cancel);
+            if (ready && !g_unloading)
+            {
+                bool wpd = Provider(origin);
+                bool copy = wpd && CopyResource(origin, title);
+                if (wpd)
+                    Wh_Log(L"FOS-WPD initialize pid=%lu tid=%lu wpd=%d copyResource=%d "
+                           L"modal=%d defaultCancel=%d success=%d",
+                           GetCurrentProcessId(), GetCurrentThreadId(), wpd, copy,
+                           flags == SPINITF_MODAL, !cancel, SUCCEEDED(result));
+                ObserveInitialize(dialog, copy && flags == SPINITF_MODAL && !cancel &&
+                                          result == S_OK);
+            }
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE BeginHook(IActionProgress *action, SPACTION kind, SPBEGINF flags)
+        {
+            HMODULE origin = Origin(__builtin_return_address(0));
+            HRESULT result = originalBegin(action, kind, flags);
+            if (ready && !g_unloading)
+            {
+                bool wpd = Provider(origin);
+                if (wpd)
+                    Wh_Log(L"FOS-WPD begin tid=%lu wpd=%d action=%d flags=%lu success=%d",
+                           GetCurrentThreadId(), wpd, static_cast<int>(kind), flags, SUCCEEDED(result));
+                ObserveBegin(action, kind, flags, wpd && result == S_OK);
+            }
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE LineHook(IProgressDialog *dialog, DWORD line,
+                                            PCWSTR text, BOOL compact, LPCVOID reserved)
+        {
+            void *pc = __builtin_return_address(0);
+            HRESULT result = originalLine(dialog, line, text, compact, reserved);
+            if (ready && !g_unloading)
+            {
+                if (classicReceiver == dialog && classicReady)
+                    ClassicLine(dialog, line, SUCCEEDED(result) && !reserved ? text : nullptr,
+                                !!compact, FromShell(pc));
+                else
+                    ObserveLine(dialog, line, SUCCEEDED(result) && compact && !reserved ? text : nullptr);
+            }
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE ProgressHook(IActionProgress *action, ULONGLONG done, ULONGLONG total)
+        {
+            HRESULT result = originalProgress(action, done, total);
+            if (ready && !g_unloading)
+                ObserveProgress(action, done, SUCCEEDED(result) ? total : 0);
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE EndHook(IActionProgress *action)
+        {
+            auto s = ready && !g_unloading ? Find(action, &Session::action) : Ref{};
+            unsigned generation = s ? s->generation : 0;
+            PCWSTR failure = nullptr;
+            if (s && s->styled)
+            {
+                // Only the live receiver on the producer thread. No COM
+                // calls under the registry lock or after Stop has returned.
+                BOOL cancelled = FALSE;
+                HWND host = nullptr;
+                if (action->QueryCancel(&cancelled) != S_OK || cancelled)
+                    failure = cancelled ? L"final-cancel" : L"final-status";
+                else if (FAILED(IUnknown_GetWindow(action, &host)) || host != s->host ||
+                         DialogThread(host) != s->uiThread)
+                    failure = L"final-owner";
+            }
+            else
+                failure = L"final-ineligible";
+            HRESULT result = originalEnd(action);
+            FinishPresentation(s, generation, Finish::Ended, result, failure);
+            return result;
+        }
+
+        HRESULT STDMETHODCALLTYPE StopHook(IActionProgressDialog *dialog)
+        {
+            auto s = ready && !g_unloading ? Find(dialog, &Session::dialog) : Ref{};
+            unsigned generation = s ? s->generation : 0;
+            HRESULT result = originalStop(dialog);
+            FinishPresentation(s, generation, Finish::Closing, result, nullptr);
+            return result;
+        }
+
+        bool Explorer()
+        {
+            wchar_t path[MAX_PATH]{};
+            DWORD len = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+            return len && len < ARRAYSIZE(path) &&
+                   lstrcmpiW(PathFindFileNameW(path), L"explorer.exe") == 0;
+        }
+
+        template<typename T, typename Interface>
+        bool Bind(Interface *object, size_t index, T hook, T *original)
+        {
+            auto address = (*reinterpret_cast<void ***>(object))[index];
+            HMODULE shell = GetModuleHandleW(L"shell32.dll");
+            return shell && Origin(address) == shell &&
+                   WindhawkUtils::SetFunctionHook(reinterpret_cast<T>(address), hook, original);
+        }
+
+        // Read the documented COM vtables of a private unstarted Shell
+        // object. No operation, dialog instance, vtable or COM site is modified.
+        bool BindMethods()
+        {
+            Microsoft::WRL::ComPtr<IActionProgress> action;
+            Microsoft::WRL::ComPtr<IActionProgressDialog> dialog;
+            Microsoft::WRL::ComPtr<IProgressDialog> classic;
+            if (FAILED(CoCreateInstance(CLSID_ProgressDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                        IID_PPV_ARGS(action.GetAddressOf()))) ||
+                FAILED(action.As(&dialog)) ||
+                FAILED(action->QueryInterface(IID_IProgressDialog,
+                    reinterpret_cast<void **>(classic.GetAddressOf()))))
+                return false;
+            bool direct = Bind(dialog.Get(), 3, InitHook, &originalInit) &&
+                   Bind(dialog.Get(), 4, StopHook, &originalStop) &&
+                   Bind(action.Get(), 3, BeginHook, &originalBegin) &&
+                   Bind(action.Get(), 4, ProgressHook, &originalProgress) &&
+                   Bind(action.Get(), 8, EndHook, &originalEnd) &&
+                   Bind(classic.Get(), 10, LineHook, &originalLine);
+            // The system Shell uses the Shcore COM helper. A missing optional
+            // hook must never disable the working WPD action or ordinary paths.
+            HMODULE core = GetModuleHandleW(L"shcore.dll");
+            auto site = core ? GetProcAddress(core, "IUnknown_SetSite") : nullptr;
+            classicReady = direct && site && PrepareFormats() &&
+                Bind(classic.Get(), 3, StartHook, &originalStart) &&
+                Bind(classic.Get(), 4, ClassicStopHook, &originalClassicStop) &&
+                Bind(classic.Get(), 9, Progress64Hook, &originalProgress64) &&
+                WindhawkUtils::SetFunctionHook(reinterpret_cast<SiteFn>(site), SiteHook, &originalSite);
+            Wh_Log(L"FOS-WPD inbound hooks ready=%d", classicReady.load());
+            return direct;
+        }
+
+        void Initialize()
+        {
+            if (!Explorer() || !Prepare())
+                return;
+            HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE)
+                ready = BindMethods();
+            if (SUCCEEDED(hr))
+                CoUninitialize();
+            Wh_Log(L"FOS-WPD presentation hooks ready=%d", ready.load());
+        }
+    } // namespace Portable
 } // namespace
 
 BOOL Wh_ModInit()
@@ -13252,6 +15838,7 @@ BOOL Wh_ModInit()
         return FALSE;
     }
 
+    Portable::Initialize();
     Wh_Log(L"File Operation Styler " WH_MOD_VERSION L" initialization complete");
     return TRUE;
 }
@@ -13270,6 +15857,7 @@ void Wh_ModBeforeUninit()
             lock, []
             { return g_presentationActivations == 0; });
     }
+    Portable::Shutdown();
     DestroyAllProgressCircles();
     Wh_Log(L"File Operation Styler " WH_MOD_VERSION L" presentation teardown complete");
 }

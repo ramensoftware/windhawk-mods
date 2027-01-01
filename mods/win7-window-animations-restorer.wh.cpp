@@ -2,7 +2,7 @@
 // @id              win7-window-animations-restorer
 // @name            Windows 7 Window Animations Restorer
 // @description     This mod restores the Windows 7 Aero minimize, restore and close animations on Windows 10 and Windows 11
-// @version         1.0.0
+// @version         1.1.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @license         MIT
@@ -48,7 +48,7 @@ This mod tries to restore the Windows 7 window animations on Windows 10 and 11 *
 ## What it does
 
 - **Minimize / restore**: the window shrinks toward its taskbar button with the Windows 7 tilt-and-fade look (a slight 3D perspective, about a quarter of a second), then grows back the same way when you restore it. The real window only appears once the animation has caught up to it, so you never see a flash of the "wrong" state.
-- **Close**: when a window closes, a snapshot of it tilts away and fades out over about a fifth of a second. The frames are rendered on the mod's own overlay thread; the closing app's UI thread only waits for the effect to finish (answering sent messages in the meantime, with a hard deadline), so a "save changes?" prompt the app itself puts up first still works exactly as it would without the mod, but the app won't otherwise process input or posted messages until the animation finishes.
+- **Close**: when a window closes, a snapshot of it tilts away and fades out over about a sixth of a second. The frames are rendered on the mod's own overlay thread; the closing app's UI thread only waits for the effect to finish (answering sent messages in the meantime, with a hard deadline), so a "save changes?" prompt the app itself puts up first still works exactly as it would without the mod, but the app won't otherwise process input or posted messages until the animation finishes.
 - **Open**: opening a window is not animated by this mod as Windows handles that on its own (it may be added in a future update).
 
 ## Known Limitations
@@ -62,7 +62,7 @@ This mod tries to restore the Windows 7 window animations on Windows 10 and 11 *
 
 ## Which applications are affected
 
-The mod loads into every running program, except for a short list of system, shell, and UWP components that couldn't be animated anyway. It only ever touches a program's own top-level windows. If you want to limit it to specific programs, use the "Custom process inclusion/exclusion list" in the mod's advanced settings.
+The mod loads into every running program, except for a short list of system, shell, and UWP components that couldn't be animated anyway. It only ever touches a program's own top-level windows, with one exception: when you minimize or restore a window from the taskbar, Explorer asks the window to do it by sending it a system command (the same one its own minimize button sends), but only if this mod is running in that program. The program's own minimize handling then applies to those requests: an app that hides to the tray or refuses to minimize will do so when you click its taskbar button. Programs where the mod isn't running, and all taskbar requests when the "Animate minimizing and restoring windows" setting is off, are left to Windows. If you want to limit it to specific programs, use the "Custom process inclusion/exclusion list" in the mod's advanced settings.
 
 ## Notes
 
@@ -84,8 +84,6 @@ Visual references only (no code was taken from these):
   [Classic Minimize/Maximize Animations](https://windhawk.net/mods/classic-min-max-animations)
   by [aubymori](https://github.com/aubymori). This mod is a from-scratch
   reimplementation of that idea; no code from that mod is included here.
-- `Mat::Matrix4x4F` is a from-scratch implementation of the public Microsoft
-  `D2D1::Matrix4x4F` helper API (`d2d1_1helper.h`).
 
 */
 // ==/WindhawkModReadme==
@@ -101,15 +99,18 @@ Visual references only (no code was taken from these):
 - minimizeDurationMs: 250
   $name: Minimize animation duration (ms)
   $description: This setting modifies how long the fly-out to the taskbar takes, from 50 to 1000 ms. Windows 7 used about 250 ms.
-- restoreDurationMs: 210
+- restoreDurationMs: 250
   $name: Restore animation duration (ms)
   $description: This setting modifies how long the fly-in from the taskbar takes, from 50 to 1000 ms. Windows 7 used about 210 ms.
-- closeDurationMs: 200
+- closeDurationMs: 166
   $name: Close animation duration (ms)
   $description: This setting modifies how long the closing fade takes, from 50 to 1000 ms. Windows 7 used about 200 ms. The closing app waits for this long before the window is really destroyed, so keep it short on slower machines.
 */
 // ==/WindhawkModSettings==
 
+#include <d3d11.h>
+#include <dcomp.h>
+#include <dxgi.h>
 #include <windhawk_utils.h>
 #include <dwmapi.h>
 #include <shellscalingapi.h>
@@ -404,105 +405,6 @@ class ScopedDwmTransitions {
     bool m_disabled;
 };
 
-namespace Mat {
-struct Matrix4x4F {
-    FLOAT _11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34, _41, _42,
-        _43, _44;
-    Matrix4x4F() noexcept {
-        _11 = 1;
-        _12 = 0;
-        _13 = 0;
-        _14 = 0;
-        _21 = 0;
-        _22 = 1;
-        _23 = 0;
-        _24 = 0;
-        _31 = 0;
-        _32 = 0;
-        _33 = 1;
-        _34 = 0;
-        _41 = 0;
-        _42 = 0;
-        _43 = 0;
-        _44 = 1;
-    }
-    static Matrix4x4F Translation(FLOAT x, FLOAT y, FLOAT z) noexcept {
-        Matrix4x4F m;
-        m._41 = x;
-        m._42 = y;
-        m._43 = z;
-        return m;
-    }
-    static Matrix4x4F Scale(FLOAT x, FLOAT y, FLOAT z) noexcept {
-        Matrix4x4F m;
-        m._11 = x;
-        m._22 = y;
-        m._33 = z;
-        return m;
-    }
-    static Matrix4x4F RotationX(FLOAT d) noexcept {
-        FLOAT a = d * 3.141592654f / 180.f;
-        FLOAT s = std::sin(a), c = std::cos(a);
-        Matrix4x4F m;
-        m._22 = c;
-        m._23 = s;
-        m._32 = -s;
-        m._33 = c;
-        return m;
-    }
-    static Matrix4x4F RotationY(FLOAT d) noexcept {
-        FLOAT a = d * 3.141592654f / 180.f;
-        FLOAT s = std::sin(a), c = std::cos(a);
-        Matrix4x4F m;
-        m._11 = c;
-        m._13 = -s;
-        m._31 = s;
-        m._33 = c;
-        return m;
-    }
-    static Matrix4x4F PerspectiveProjection(FLOAT depth) noexcept {
-        Matrix4x4F m;
-        if (depth > 0)
-            m._34 = -1.f / depth;
-        return m;
-    }
-    Matrix4x4F operator*(const Matrix4x4F& b) const noexcept {
-        const Matrix4x4F& a = *this;
-        Matrix4x4F r;
-        r._11 = a._11 * b._11 + a._12 * b._21 + a._13 * b._31 + a._14 * b._41;
-        r._12 = a._11 * b._12 + a._12 * b._22 + a._13 * b._32 + a._14 * b._42;
-        r._13 = a._11 * b._13 + a._12 * b._23 + a._13 * b._33 + a._14 * b._43;
-        r._14 = a._11 * b._14 + a._12 * b._24 + a._13 * b._34 + a._14 * b._44;
-        r._21 = a._21 * b._11 + a._22 * b._21 + a._23 * b._31 + a._24 * b._41;
-        r._22 = a._21 * b._12 + a._22 * b._22 + a._23 * b._32 + a._24 * b._42;
-        r._23 = a._21 * b._13 + a._22 * b._23 + a._23 * b._33 + a._24 * b._43;
-        r._24 = a._21 * b._14 + a._22 * b._24 + a._23 * b._34 + a._24 * b._44;
-        r._31 = a._31 * b._11 + a._32 * b._21 + a._33 * b._31 + a._34 * b._41;
-        r._32 = a._31 * b._12 + a._32 * b._22 + a._33 * b._32 + a._34 * b._42;
-        r._33 = a._31 * b._13 + a._32 * b._23 + a._33 * b._33 + a._34 * b._43;
-        r._34 = a._31 * b._14 + a._32 * b._24 + a._33 * b._34 + a._34 * b._44;
-        r._41 = a._41 * b._11 + a._42 * b._21 + a._43 * b._31 + a._44 * b._41;
-        r._42 = a._41 * b._12 + a._42 * b._22 + a._43 * b._32 + a._44 * b._42;
-        r._43 = a._41 * b._13 + a._42 * b._23 + a._43 * b._33 + a._44 * b._43;
-        r._44 = a._41 * b._14 + a._42 * b._24 + a._43 * b._34 + a._44 * b._44;
-        return r;
-    }
-    void TransformPoint(float x, float y, float z, float& ox,
-                        float& oy) const noexcept {
-        float rx = x * _11 + y * _21 + z * _31 + _41;
-        float ry = x * _12 + y * _22 + z * _32 + _42;
-        float rw = x * _14 + y * _24 + z * _34 + _44;
-        if (rw > 0.0001f || rw < -0.0001f) {
-            ox = rx / rw;
-            oy = ry / rw;
-        } else {
-            ox = rx;
-            oy = ry;
-        }
-    }
-};
-}
-using Mat::Matrix4x4F;
 using ShowWindow_t = decltype(&ShowWindow);
 using ShowWindowAsync_t = decltype(&ShowWindowAsync);
 using DestroyWindow_t = decltype(&DestroyWindow);
@@ -511,8 +413,8 @@ using DestroyWindow_t = decltype(&DestroyWindow);
 // the settings (see LoadSettings), which matters most for the close animation
 // because it sits on the critical path of closing a window.
 constexpr UINT kDefaultMinimizeDurationMs = 250;
-constexpr UINT kDefaultCloseDurationMs = 200;
-constexpr UINT kDefaultRestoreDurationMs = 210;
+constexpr UINT kDefaultCloseDurationMs = 166;
+constexpr UINT kDefaultRestoreDurationMs = 250;
 constexpr UINT kMinDurationMs = 50;
 constexpr UINT kMaxDurationMs = 1000;
 static std::atomic<UINT> g_minimizeDurationMs{kDefaultMinimizeDurationMs};
@@ -538,102 +440,80 @@ enum class AnimationType {
 static float Lerp(float a, float b, float t) {
     return a + (b - a) * t;
 }
-// Windows 7's Aero minimize/restore glide decelerates into place rather than
-// moving at constant speed -- a cubic ease-out reproduces that "settling"
-// feel much better than the raw linear t we used before.
-static float EaseOutCubic(float t) {
-    float f = 1.f - std::clamp(t, 0.f, 1.f);
-    return 1.f - f * f * f;
-}
 static bool IsRectUsable(const RECT& rc) {
     return rc.right > rc.left && rc.bottom > rc.top;
 }
-static RECT LerpRect(const RECT& a, const RECT& b, float t) {
-    RECT r;
-    r.left = LONG(std::lround(Lerp(float(a.left), float(b.left), t)));
-    r.top = LONG(std::lround(Lerp(float(a.top), float(b.top), t)));
-    r.right = LONG(std::lround(Lerp(float(a.right), float(b.right), t)));
-    r.bottom = LONG(std::lround(Lerp(float(a.bottom), float(b.bottom), t)));
-    return r;
-}
-// The taskbar button rect is wide and short (e.g. 160x48 on Windows 11),
-// nothing like the window that flies into it. Windows 7 shrank the window
-// uniformly, so the final frame is the window's own aspect ratio fitted
-// inside the button rect and centered on it: the capture is never squashed
-// and the last frame still lands on the button itself.
+// Final frame of a minimize: the window's aspect ratio, 60% of the taskbar
+// button's width, resting on the button's top edge and slightly inset from
+// its left side.
 static RECT AspectCorrectedMinimizeTarget(const RECT& button,
                                           const RECT& window) {
-    const float bw = float(RECTW(button)), bh = float(RECTH(button));
+    const float bw = float(RECTW(button));
     const float ww = float(RECTW(window)), wh = float(RECTH(window));
-    if (bw < 1 || bh < 1 || ww < 1 || wh < 1)
+    if (bw < 1 || ww < 1 || wh < 1)
         return button;
-    const float s = std::min(bw / ww, bh / wh);
-    const LONG tw = std::max<LONG>(1, LONG(std::lround(ww * s))),
-               th = std::max<LONG>(1, LONG(std::lround(wh * s)));
+    const float width = bw * 0.6f;
+    const float height = width * (wh / ww);
     RECT t;
-    t.left = button.left + (LONG(bw) - tw) / 2;
-    t.top = button.top + (LONG(bh) - th) / 2;
-    t.right = t.left + tw;
-    t.bottom = t.top + th;
+    t.left = button.left + LONG(std::lround(width * 0.3f));
+    t.top = button.top - LONG(std::lround(height));
+    t.right = t.left + std::max<LONG>(1, LONG(std::lround(width)));
+    t.bottom = t.top + std::max<LONG>(1, LONG(std::lround(height)));
     if (!IsRectUsable(t))
         return button;
     return t;
 }
 struct Win7TransformParams {
-    float rotX = 0, rotY = 0, transZ = 0, opacity = 1, ease = 0;
-    float yTrans = 0, zTrans = 0, pivotY = 0;
+    float rotX = 0, rotY = 0, rotZ = 0;  // degrees
+    float opacity = 1;
+    float shrink = 0;  // 0 = window rect, 1 = minimized rect
 };
 
-static Win7TransformParams ParamsFor(AnimationType type, float t, float h = 0) {
+// Easing per animation: minimize is linear, restore accelerates along a
+// circular-like curve, close is quadratic ease-in.
+static Win7TransformParams ParamsFor(AnimationType type, float t) {
     Win7TransformParams p;
     t = std::clamp(t, 0.f, 1.f);
-    switch (type) {
-        case AnimationType::Minimize: {
-            float e = EaseOutCubic(t);
-            p.rotX = 5.f * e;
-            p.rotY = 8.f * e;
-            p.transZ = -4.f * e;
-            p.opacity = 1.f - 0.35f * e;
-            p.ease = e;
-            p.pivotY = h * 0.5f;
-            break;
-        }
-        case AnimationType::RestoreFromMinimized: {
-            float e = EaseOutCubic(t);
-            float away = 1.f - e;
-            p.rotX = 5.f * away;
-            p.rotY = 8.f * away;
-            p.transZ = -4.f * away;
-            p.opacity = 0.65f + 0.35f * e;
-            p.ease = e;
-            p.pivotY = h * 0.5f;
-            break;
-        }
-        case AnimationType::Close: {
-            float ease = 1.f - std::sqrt(1.f - t);
-            p.ease = ease;
-            p.rotX = -5.f * ease;
-            p.rotY = -2.f * ease;
-            p.pivotY = h;
-            p.opacity = 1.f - t;
-            break;
-        }
-        default:
-            break;
-    }
-    return p;
-}
-static RECT RectFor(AnimationType type, float t, const RECT& win,
-                    const RECT& dest) {
-    t = std::clamp(t, 0.f, 1.f);
+    float away = 0;  // how far the window is from its resting pose
     switch (type) {
         case AnimationType::Minimize:
-            return LerpRect(win, dest, EaseOutCubic(t));
+            away = t;
+            break;
         case AnimationType::RestoreFromMinimized:
-            return LerpRect(dest, win, EaseOutCubic(t));
+            away = std::sqrt(1.f - t);
+            break;
+        case AnimationType::Close: {
+            const float e = t * t;
+            p.rotX = 5.f * e;
+            p.rotY = 2.f * e;
+            p.opacity = 1.f - e;
+            return p;
+        }
         default:
-            return win;
+            return p;
     }
+    p.shrink = away;
+    p.rotX = 5.f * away;
+    p.rotY = 8.f * away;
+    p.rotZ = -4.f * away;
+    // A restore ends fully opaque, so handing over to the window is seamless.
+    p.opacity = (type == AnimationType::Minimize ? 0.85f : 1.f) * (1.f - away);
+    return p;
+}
+static RECT RectFor(const Win7TransformParams& p, const RECT& win,
+                    const RECT& dest) {
+    if (p.shrink <= 0)
+        return win;
+    const float x = Lerp(float(win.left), float(dest.left), p.shrink);
+    const float y = Lerp(float(win.top), float(dest.top), p.shrink);
+    const float w = Lerp(float(RECTW(win)), float(RECTW(dest)), p.shrink);
+    const float h = Lerp(float(RECTH(win)), float(RECTH(dest)), p.shrink);
+    RECT r;
+    r.left = LONG(std::lround(x));
+    r.top = LONG(std::lround(y));
+    r.right = LONG(std::lround(x + w));
+    r.bottom = LONG(std::lround(y + h));
+    return r;
 }
 static UINT DurationMsFor(AnimationType type) {
     UINT ms = g_minimizeDurationMs.load();
@@ -644,42 +524,40 @@ static UINT DurationMsFor(AnimationType type) {
     }
     return std::clamp(ms, kMinDurationMs, kMaxDurationMs);
 }
-static Matrix4x4F BuildCameraMatrix(float w, float h, float df = 0.8f) {
-    float depth = std::fmax(h, 1.f) * df;
-    return Matrix4x4F::Translation(-w * 0.5f, -h * 0.5f, 0) *
-           Matrix4x4F::Scale(1, 1, -1) *
-           Matrix4x4F::PerspectiveProjection(depth) *
-           Matrix4x4F::Translation(w * 0.5f, h * 0.5f, 0);
-}
-static Matrix4x4F BuildCornerMatrix(
-    const Win7TransformParams& p, const RECT& rcCurrent, float ow, float oh,
-    AnimationType type = AnimationType::Minimize) {
-    float w = ow, h = oh;
-    float pivotY = (type == AnimationType::Close) ? h : h * 0.5f;
-    if (p.pivotY != 0)
-        pivotY = p.pivotY;
-    if (type == AnimationType::Close) {
-        Matrix4x4F model = Matrix4x4F::Translation(0, -pivotY, 0) *
-                           Matrix4x4F::RotationY(p.rotY) *
-                           Matrix4x4F::RotationX(p.rotX) *
-                           Matrix4x4F::Translation(0, pivotY, 0);
-        Matrix4x4F camera = BuildCameraMatrix(w, h, 0.8f);
-        Matrix4x4F place = Matrix4x4F::Translation(float(rcCurrent.left),
-                                                   float(rcCurrent.top), 0);
-        return model * camera * place;
-    }
-    float width = float(RECTW(rcCurrent)), height = float(RECTH(rcCurrent));
-    float sx = ow > 1 ? width / ow : 1, sy = oh > 1 ? height / oh : 1;
-    float cx = ow * 0.5f, cy = oh * 0.5f;
-    Matrix4x4F m =
-        Matrix4x4F::Translation(-cx, -cy, 0) *
-        (Matrix4x4F::RotationX(-p.rotX) * Matrix4x4F::RotationY(-p.rotY)) *
-        Matrix4x4F::Translation(cx, cy, 0) * Matrix4x4F::Scale(sx, sy, 1) *
-        Matrix4x4F::Translation(float(rcCurrent.left), float(rcCurrent.top), 0);
-    float invH = 1.f / std::fmax(oh, 1.f);
-    m._43 += p.transZ;
-    m._44 += -p.transZ * invH;
-    return m;
+// Screen position of one corner (u, v in {0, 1}). The unit window is rotated
+// around its bottom-left corner (roll, then pitch, then yaw), sized to the
+// current rect, and viewed in perspective from the center of the full-size
+// window, which travels along with the shrinking rect.
+static void ProjectCorner(const Win7TransformParams& p, const RECT& win,
+                          const RECT& cur, float u, float v, float& outX,
+                          float& outY, float* outW = nullptr) {
+    constexpr float kDegToRad = 3.141592654f / 180.f;
+    constexpr float kEyeDistance = 1.f;
+    float x = u, y = v - 1.f, z = 0;
+
+    float s = std::sin(p.rotZ * kDegToRad), c = std::cos(p.rotZ * kDegToRad);
+    float a = x * c - y * s;
+    y = x * s + y * c;
+    x = a;
+    s = std::sin(p.rotX * kDegToRad), c = std::cos(p.rotX * kDegToRad);
+    a = y * c - z * s;
+    z = y * s + z * c;
+    y = a;
+    s = std::sin(p.rotY * kDegToRad), c = std::cos(p.rotY * kDegToRad);
+    a = x * c + z * s;
+    z = -x * s + z * c;
+    x = a;
+    y += 1.f;
+
+    const float halfW = float(RECTW(win)) * 0.5f;
+    const float halfH = float(RECTH(win)) * 0.5f;
+    const float k = 1.f / (kEyeDistance - z);
+    if (outW)
+        *outW = kEyeDistance - z;
+    outX = float(win.left) + halfW + float(cur.left - win.left) +
+           (x * float(RECTW(cur)) - halfW) * k;
+    outY = float(win.top) + halfH + float(cur.top - win.top) +
+           (y * float(RECTH(cur)) - halfH) * k;
 }
 
 bool g_animateMinimize = true;
@@ -1392,30 +1270,23 @@ struct Vertex {
 static float Edge(const Vertex& a, const Vertex& b, const Vertex& c) {
     return (c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x);
 }
-static uint32_t SampleBilinear(const uint32_t* src, int sw, int sh, float u,
-                               float v) {
-    u = std::clamp(u, 0.f, 1.f) * float(sw - 1);
-    v = std::clamp(v, 0.f, 1.f) * float(sh - 1);
-    int x0 = std::clamp(int(u), 0, sw - 1), y0 = std::clamp(int(v), 0, sh - 1),
-        x1 = std::min(x0 + 1, sw - 1), y1 = std::min(y0 + 1, sh - 1);
-    float fx = u - float(x0), fy = v - float(y0);
-    auto unpack = [](uint32_t p, float& b, float& g, float& r) {
-        b = float(p & 0xFF);
-        g = float((p >> 8) & 0xFF);
-        r = float((p >> 16) & 0xFF);
-    };
-    float b00, g00, r00, b10, g10, r10, b01, g01, r01, b11, g11, r11;
-    unpack(src[y0 * sw + x0], b00, g00, r00);
-    unpack(src[y0 * sw + x1], b10, g10, r10);
-    unpack(src[y1 * sw + x0], b01, g01, r01);
-    unpack(src[y1 * sw + x1], b11, g11, r11);
-    float b0 = b00 + (b10 - b00) * fx, g0 = g00 + (g10 - g00) * fx,
-          r0 = r00 + (r10 - r00) * fx, b1 = b01 + (b11 - b01) * fx,
-          g1 = g01 + (g11 - g01) * fx, r1 = r01 + (r11 - r01) * fx;
-    BYTE b = BYTE(b0 + (b1 - b0) * fy + 0.5f),
-         g = BYTE(g0 + (g1 - g0) * fy + 0.5f),
-         r = BYTE(r0 + (r1 - r0) * fy + 0.5f);
-    return uint32_t(b) | (uint32_t(g) << 8) | (uint32_t(r) << 16);
+// Blends two 0x00RRGGBB pixels with an 8-bit weight, two channels at a time.
+static inline uint32_t MixPixels(uint32_t a, uint32_t b, uint32_t f) {
+    const uint32_t g = 256 - f;
+    const uint32_t rb = ((a & 0xFF00FF) * g + (b & 0xFF00FF) * f) >> 8;
+    const uint32_t gg = ((a & 0x00FF00) * g + (b & 0x00FF00) * f) >> 8;
+    return (rb & 0xFF00FF) | (gg & 0x00FF00);
+}
+static inline uint32_t SampleBilinear(const uint32_t* src, int sw, int sh,
+                                      float u, float v) {
+    const int fu = int(std::clamp(u, 0.f, 1.f) * float(sw - 1) * 256.f);
+    const int fv = int(std::clamp(v, 0.f, 1.f) * float(sh - 1) * 256.f);
+    const int x0 = fu >> 8, y0 = fv >> 8;
+    const int x1 = std::min(x0 + 1, sw - 1), y1 = std::min(y0 + 1, sh - 1);
+    const uint32_t* r0 = src + size_t(y0) * size_t(sw);
+    const uint32_t* r1 = src + size_t(y1) * size_t(sw);
+    return MixPixels(MixPixels(r0[x0], r0[x1], fu & 0xFF),
+                     MixPixels(r1[x0], r1[x1], fu & 0xFF), fv & 0xFF);
 }
 static inline float CubicWeight(float x) {
     x = std::fabs(x);
@@ -1519,7 +1390,7 @@ static void RasterTriangle(uint32_t* dst, int stride, int dw, int dh,
     maxX = std::clamp(maxX, 0, dw - 1);
     minY = std::clamp(std::max(minY, clipY0), 0, dh - 1);
     maxY = std::clamp(std::min(maxY, clipY1), 0, dh - 1);
-    const float af = float(alpha) / 255.f;
+    const uint32_t scale = uint32_t(alpha) + 1;
     const double w0dx = double(v2.y - v1.y) * inv,
                  w1dx = double(v0.y - v2.y) * inv,
                  w2dx = double(v1.y - v0.y) * inv;
@@ -1539,12 +1410,7 @@ static void RasterTriangle(uint32_t* dst, int stride, int dw, int dh,
                 continue;
             uint32_t s = hq ? SampleBicubic(src, sw, sh, float(u), float(v))
                             : SampleBilinear(src, sw, sh, float(u), float(v));
-            float sb = float(s & 0xFF), sg = float((s >> 8) & 0xFF),
-                  sr = float((s >> 16) & 0xFF);
-            BYTE b = BYTE(sb * af + 0.5f), g = BYTE(sg * af + 0.5f),
-                 r = BYTE(sr * af + 0.5f);
-            row[x] = uint32_t(b) | (uint32_t(g) << 8) | (uint32_t(r) << 16) |
-                     (uint32_t(alpha) << 24);
+            row[x] = MixPixels(0, s, scale) | (uint32_t(alpha) << 24);
         }
     }
 }
@@ -1774,10 +1640,265 @@ struct AnimRequest {
     }
 };
 
+// GPU presentation through DirectComposition: the capture is uploaded once per
+// animation and each frame only changes a 3D matrix and the opacity, so the
+// cost no longer grows with the window size. Everything except Hide() runs on
+// the overlay thread. Any failure falls back to the layered-window path.
+class GpuPresenter {
+   public:
+    bool Present(const AnimRequest& req, const RECT& cur,
+                 const Win7TransformParams& p) {
+        if (m_failed || !EnsureDevice())
+            return false;
+        const bool newRun = !m_visible.load() || m_run != req.capture.pixels.data() ||
+                            m_hwndRun != req.hwnd || m_typeRun != req.type;
+        // The reused window still holds the previous run's last frame. Blank
+        // it, and only then move and show it; the real window is still on
+        // screen (or the first frame is transparent), so nothing flickers.
+        if (newRun && !m_blank && !Blank())
+            return Fail(L"blank");
+        if (newRun && !Begin(req))
+            return Fail(L"setup");
+
+        // Homogeneous screen position of a unit-square point, built from the
+        // same projection as the software path.
+        float o[3], du[3], dv[3];
+        Homogeneous(p, req.rcWindow, cur, 0, 0, o);
+        Homogeneous(p, req.rcWindow, cur, 1, 0, du);
+        Homogeneous(p, req.rcWindow, cur, 0, 1, dv);
+        const float cw = float(req.capture.width);
+        const float ch = float(req.capture.height);
+        const float ox = float(m_bounds.left), oy = float(m_bounds.top);
+        D3DMATRIX m{};
+        m._11 = ((du[0] - o[0]) - ox * (du[2] - o[2])) / cw / o[2];
+        m._12 = ((du[1] - o[1]) - oy * (du[2] - o[2])) / cw / o[2];
+        m._14 = (du[2] - o[2]) / cw / o[2];
+        m._21 = ((dv[0] - o[0]) - ox * (dv[2] - o[2])) / ch / o[2];
+        m._22 = ((dv[1] - o[1]) - oy * (dv[2] - o[2])) / ch / o[2];
+        m._24 = (dv[2] - o[2]) / ch / o[2];
+        m._33 = 1;
+        m._41 = (o[0] - ox * o[2]) / o[2];
+        m._42 = (o[1] - oy * o[2]) / o[2];
+        m._44 = 1;
+        if (newRun) {
+            SetWindowPos(m_hwnd.load(), HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_SHOWWINDOW);
+            m_visible.store(true);
+        }
+        if (FAILED(m_matrix->SetMatrix(m)) ||
+            FAILED(m_effect->SetOpacity(std::clamp(p.opacity, 0.f, 1.f))) ||
+            FAILED(m_device->Commit()))
+            return Fail(L"frame");
+        m_blank = false;
+        if (newRun) {
+            // The first frame must be on screen before the caller hides or
+            // minimizes the real window.
+            m_device->WaitForCommitCompletion();
+            DwmFlush();
+        }
+        return true;
+    }
+
+    // Safe from any thread: only touches the window.
+    void Hide() {
+        m_visible.store(false);
+        if (HWND h = m_hwnd.load())
+            SetWindowPos(h, HWND_BOTTOM, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_HIDEWINDOW);
+    }
+
+    // Overlay thread only, after a run has been hidden.
+    void Clear() {
+        if (!m_device)
+            return;
+        if (!m_blank && !Blank()) {
+            Fail(L"clear");
+            return;
+        }
+        // Free the capture-sized surface; the next run creates its own.
+        if (m_visual)
+            m_visual->SetContent(nullptr);
+        Drop(m_surface);
+        m_run = nullptr;
+        m_hwndRun = nullptr;
+        m_device->Commit();
+    }
+
+    void Shutdown() {
+        ReleaseDevice();
+        if (HWND h = m_hwnd.exchange(nullptr))
+            DestroyWindow(h);
+        m_failed = false;
+    }
+
+   private:
+    bool Blank() {
+        if (FAILED(m_effect->SetOpacity(0.f)) || FAILED(m_device->Commit()) ||
+            FAILED(m_device->WaitForCommitCompletion()))
+            return false;
+        DwmFlush();
+        m_blank = true;
+        return true;
+    }
+
+    static void Homogeneous(const Win7TransformParams& p, const RECT& win,
+                            const RECT& cur, float u, float v, float out[3]) {
+        float x, y, w;
+        ProjectCorner(p, win, cur, u, v, x, y, &w);
+        out[0] = x * w;
+        out[1] = y * w;
+        out[2] = w;
+    }
+
+    template <class T>
+    static void Drop(T*& ptr) {
+        if (ptr) {
+            ptr->Release();
+            ptr = nullptr;
+        }
+    }
+
+    bool Fail(const wchar_t* where) {
+        Wh_Log(L"gpu: %s failed, using software drawing", where);
+        Hide();
+        ReleaseDevice();
+        m_failed = true;
+        return false;
+    }
+
+    bool EnsureDevice() {
+        if (m_device)
+            return true;
+        const ULONGLONG begin = GetTickCount64();
+        HMODULE d3d = LoadLibraryExW(L"d3d11.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+        HMODULE dcomp = LoadLibraryExW(L"dcomp.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!d3d || !dcomp)
+            return Fail(L"library load");
+        auto createD3d = reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(
+            GetProcAddress(d3d, "D3D11CreateDevice"));
+        using CreateDcomp_t = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
+        auto createDcomp = reinterpret_cast<CreateDcomp_t>(
+            GetProcAddress(dcomp, "DCompositionCreateDevice"));
+        if (!createD3d || !createDcomp)
+            return Fail(L"entry points");
+        if (FAILED(createD3d(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+                             D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
+                             D3D11_SDK_VERSION, &m_d3d, nullptr, &m_context)))
+            return Fail(L"D3D11 device");
+        IDXGIDevice* dxgi = nullptr;
+        if (FAILED(m_d3d->QueryInterface(__uuidof(IDXGIDevice),
+                                         reinterpret_cast<void**>(&dxgi))))
+            return Fail(L"DXGI device");
+        HRESULT hr = createDcomp(dxgi, __uuidof(IDCompositionDevice),
+                                 reinterpret_cast<void**>(&m_device));
+        dxgi->Release();
+        if (FAILED(hr))
+            return Fail(L"composition device");
+
+        HWND h = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP,
+            L"STATIC", nullptr, WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, nullptr,
+            nullptr);
+        if (!h)
+            return Fail(L"window");
+        m_hwnd.store(h);
+        SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA);
+        BOOL dis = TRUE;
+        DwmSetWindowAttribute(h, DWMWA_TRANSITIONS_FORCEDISABLED, &dis,
+                              sizeof(dis));
+        if (FAILED(m_device->CreateTargetForHwnd(h, TRUE, &m_target)) ||
+            FAILED(m_device->CreateVisual(&m_visual)) ||
+            FAILED(m_device->CreateEffectGroup(&m_effect)) ||
+            FAILED(m_device->CreateMatrixTransform3D(&m_matrix)) ||
+            FAILED(m_effect->SetTransform3D(m_matrix)) ||
+            FAILED(m_visual->SetEffect(m_effect)) ||
+            FAILED(m_target->SetRoot(m_visual)))
+            return Fail(L"visual tree");
+        Wh_Log(L"gpu: ready in %u ms", UINT(GetTickCount64() - begin));
+        return true;
+    }
+
+    bool Begin(const AnimRequest& req) {
+        const int cw = req.capture.width, ch = req.capture.height;
+        if (cw <= 0 || ch <= 0 || cw > 16384 || ch > 16384)
+            return false;
+        Drop(m_surface);
+        if (FAILED(m_device->CreateSurface(cw, ch, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                           DXGI_ALPHA_MODE_PREMULTIPLIED,
+                                           &m_surface)))
+            return false;
+        ID3D11Texture2D* texture = nullptr;
+        POINT offset{};
+        if (FAILED(m_surface->BeginDraw(nullptr, __uuidof(ID3D11Texture2D),
+                                        reinterpret_cast<void**>(&texture),
+                                        &offset)))
+            return false;
+        const D3D11_BOX box{UINT(offset.x),      UINT(offset.y),      0,
+                            UINT(offset.x + cw), UINT(offset.y + ch), 1};
+        m_context->UpdateSubresource(texture, 0, &box,
+                                     req.capture.pixels.data(), UINT(cw) * 4,
+                                     0);
+        texture->Release();
+        if (FAILED(m_surface->EndDraw()) ||
+            FAILED(m_visual->SetContent(m_surface)))
+            return false;
+        // One window rect for the whole run, covering both ends of the motion
+        // and the room the 3D tilt needs.
+        m_bounds = req.rcWindow;
+        if (IsRectUsable(req.rcDest))
+            UnionRect(&m_bounds, &req.rcWindow, &req.rcDest);
+        InflateRect(&m_bounds, RECTW(req.rcWindow) / 8 + 16,
+                    RECTH(req.rcWindow) / 8 + 16);
+        SetWindowPos(m_hwnd.load(), nullptr, m_bounds.left, m_bounds.top,
+                     RECTW(m_bounds), RECTH(m_bounds),
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        m_run = req.capture.pixels.data();
+        m_hwndRun = req.hwnd;
+        m_typeRun = req.type;
+        return true;
+    }
+
+    void ReleaseDevice() {
+        Drop(m_surface);
+        Drop(m_matrix);
+        Drop(m_effect);
+        Drop(m_visual);
+        Drop(m_target);
+        Drop(m_device);
+        Drop(m_context);
+        Drop(m_d3d);
+    }
+
+    std::atomic<HWND> m_hwnd{nullptr};
+    std::atomic<bool> m_visible{false};
+    bool m_failed = false;
+    bool m_blank = false;
+    const void* m_run = nullptr;
+    HWND m_hwndRun = nullptr;
+    AnimationType m_typeRun = AnimationType::None;
+    RECT m_bounds{};
+    ID3D11Device* m_d3d = nullptr;
+    ID3D11DeviceContext* m_context = nullptr;
+    IDCompositionDevice* m_device = nullptr;
+    IDCompositionTarget* m_target = nullptr;
+    IDCompositionVisual* m_visual = nullptr;
+    IDCompositionEffectGroup* m_effect = nullptr;
+    IDCompositionMatrixTransform3D* m_matrix = nullptr;
+    IDCompositionSurface* m_surface = nullptr;
+};
+static GpuPresenter g_gpu;
+
 static bool PresentOverlay(HWND hwndOverlay, PresentGdi& gdi,
                            const AnimRequest& req, const RECT& rcCurrent,
                            const Win7TransformParams& params,
                            bool hqFinal = false) {
+    if (g_gpu.Present(req, rcCurrent, params))
+        return true;
     BYTE alpha = BYTE(std::clamp(params.opacity, 0.f, 1.f) * 255.f + 0.5f);
     if (alpha == 0 || !IsRectUsable(rcCurrent)) {
         POINT pt{rcCurrent.left, rcCurrent.top};
@@ -1788,33 +1909,21 @@ static bool PresentOverlay(HWND hwndOverlay, PresentGdi& gdi,
         return true;
     }
     const CaptureBits& cap = req.capture;
-    float ow = float(cap.width), oh = float(cap.height);
-    bool isClose = (req.type == AnimationType::Close);
-    bool tiny3d = !isClose && std::fabs(params.rotX) < 0.35f &&
-                  std::fabs(params.rotY) < 0.35f &&
-                  std::fabs(params.transZ) < 0.25f;
-    RECT bbox = rcCurrent;
-    Vertex corners[4]{};
-    if (!tiny3d) {
-        Matrix4x4F m = BuildCornerMatrix(params, rcCurrent, ow, oh, req.type);
-        float xs[4] = {0, ow, ow, 0}, ys[4] = {0, 0, oh, oh},
-              us[4] = {0, 1, 1, 0}, vs[4] = {0, 0, 1, 1};
-        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f, sx[4],
-              sy[4];
-        for (int i = 0; i < 4; ++i) {
-            m.TransformPoint(xs[i], ys[i], 0, sx[i], sy[i]);
-            minX = std::min(minX, sx[i]);
-            minY = std::min(minY, sy[i]);
-            maxX = std::max(maxX, sx[i]);
-            maxY = std::max(maxY, sy[i]);
-        }
-        bbox.left = LONG(std::floor(minX)) - 3;
-        bbox.top = LONG(std::floor(minY)) - 3;
-        bbox.right = LONG(std::ceil(maxX)) + 3;
-        bbox.bottom = LONG(std::ceil(maxY)) + 3;
-        for (int i = 0; i < 4; ++i)
-            corners[i] = {sx[i] - bbox.left, sy[i] - bbox.top, us[i], vs[i]};
+    const float us[4] = {0, 1, 1, 0}, vs[4] = {0, 0, 1, 1};
+    float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f, sx[4], sy[4];
+    for (int i = 0; i < 4; ++i) {
+        ProjectCorner(params, req.rcWindow, rcCurrent, us[i], vs[i], sx[i],
+                      sy[i]);
+        minX = std::min(minX, sx[i]);
+        minY = std::min(minY, sy[i]);
+        maxX = std::max(maxX, sx[i]);
+        maxY = std::max(maxY, sy[i]);
     }
+    RECT bbox{LONG(std::floor(minX)) - 3, LONG(std::floor(minY)) - 3,
+              LONG(std::ceil(maxX)) + 3, LONG(std::ceil(maxY)) + 3};
+    Vertex corners[4]{};
+    for (int i = 0; i < 4; ++i)
+        corners[i] = {sx[i] - bbox.left, sy[i] - bbox.top, us[i], vs[i]};
     if (!IsRectUsable(bbox))
         return false;
     int dw = RECTW(bbox), dh = RECTH(bbox);
@@ -1822,37 +1931,18 @@ static bool PresentOverlay(HWND hwndOverlay, PresentGdi& gdi,
         return false;
     if (!gdi.EnsureSource(cap))
         return false;
-    if (!gdi.EnsureDest(dw, dh))
+    // Size the buffer for the largest frame up front, so a growing window does
+    // not reallocate it on every frame.
+    if (!gdi.EnsureDest(std::max<int>(dw, RECTW(req.rcWindow) + 64),
+                        std::max<int>(dh, RECTH(req.rcWindow) + 64)))
         return false;
     void* bits = gdi.dstBits();
     int stride = gdi.dstStride();
-    if (tiny3d) {
-        StretchBlt(gdi.hdcDst(), 0, 0, dw, dh, gdi.hdcSrc(), 0, 0, cap.width,
-                   cap.height, SRCCOPY);
-        GdiFlush();
-        BYTE lut[256];
-        for (int i = 0; i < 256; ++i)
-            lut[i] = BYTE((i * alpha) / 255);
-        auto* px = static_cast<uint32_t*>(bits);
-        for (int y = 0; y < dh; ++y) {
-            uint32_t* row = px + size_t(y) * size_t(stride);
-            for (int x = 0; x < dw; ++x) {
-                uint32_t p = row[x];
-                BYTE b = lut[p & 0xFF], g = lut[(p >> 8) & 0xFF],
-                     r = lut[(p >> 16) & 0xFF];
-                row[x] = uint32_t(b) | (uint32_t(g) << 8) |
-                         (uint32_t(r) << 16) | (uint32_t(alpha) << 24);
-            }
-        }
-    } else {
-        for (int y = 0; y < dh; ++y)
-            std::memset(static_cast<uint32_t*>(bits) +
-                            size_t(y) * size_t(stride),
-                        0, size_t(dw) * 4);
-        RasterQuad(static_cast<uint32_t*>(bits), stride, dw, dh,
-                   cap.pixels.data(), cap.width, cap.height, corners, alpha,
-                   hqFinal);
-    }
+    for (int y = 0; y < dh; ++y)
+        std::memset(static_cast<uint32_t*>(bits) + size_t(y) * size_t(stride),
+                    0, size_t(dw) * 4);
+    RasterQuad(static_cast<uint32_t*>(bits), stride, dw, dh, cap.pixels.data(),
+               cap.width, cap.height, corners, alpha, hqFinal);
     POINT pt{bbox.left, bbox.top};
     SIZE sz{dw, dh};
     POINT srcPt{0, 0};
@@ -1871,6 +1961,7 @@ static void ShowOverlayWindow(HWND hwndOverlay) {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 static void HideOverlayWindow(HWND hwndOverlay) {
+    g_gpu.Hide();
     POINT pt{0, 0};
     SIZE sz{1, 1};
     BLENDFUNCTION bf{AC_SRC_OVER, 0, 0, AC_SRC_ALPHA};
@@ -1905,6 +1996,58 @@ static std::atomic<UINT> g_msgAnim{0};
 static std::atomic<bool> g_fAnimating{false};
 static std::atomic<HWND> g_hwndAnim{nullptr}, g_hwndCurrent{nullptr};
 static std::atomic<int> g_typeCurrent{0};
+// Per-process event that tells Explorer the mod runs here (see
+// ForwardToOwner).
+static HANDLE g_presenceEvent = nullptr;
+// A minimize/restore command for the window that is being animated is not
+// carried out on the spot: it would change the real window under its own
+// animation. Only the latest such command is kept and replayed once the
+// animation slot is free, so quick repeated taskbar clicks end in the state
+// of the last click. Commands for any other window run immediately.
+static std::mutex g_deferMutex;
+static HWND g_deferHwnd = nullptr;
+static WPARAM g_deferWParam = 0;
+static LPARAM g_deferLParam = 0;
+static bool DeferSysCommand(HWND hwnd, WPARAM wParam, LPARAM lParam) {
+    std::lock_guard<std::mutex> lock(g_deferMutex);
+    if (!g_fAnimating.load() || g_hwndCurrent.load() != hwnd)
+        return false;
+    const int type = g_typeCurrent.load();
+    if (type != int(AnimationType::Minimize) &&
+        type != int(AnimationType::RestoreFromMinimized))
+        return false;
+    g_deferHwnd = hwnd;
+    g_deferWParam = wParam;
+    g_deferLParam = lParam;
+    return true;
+}
+static void ReplayDeferredSysCommand() {
+    HWND hwnd;
+    WPARAM wp;
+    LPARAM lp;
+    {
+        std::lock_guard<std::mutex> lock(g_deferMutex);
+        hwnd = g_deferHwnd;
+        wp = g_deferWParam;
+        lp = g_deferLParam;
+        g_deferHwnd = nullptr;
+    }
+    if (hwnd && IsWindow(hwnd))
+        PostMessageW(hwnd, WM_SYSCOMMAND, wp, lp);
+}
+static void SetAnimating(bool on) {
+    {
+        std::lock_guard<std::mutex> lock(g_deferMutex);
+        g_fAnimating.store(on);
+    }
+    if (!on)
+        ReplayDeferredSysCommand();
+}
+static bool AcquireAnimating() {
+    std::lock_guard<std::mutex> lock(g_deferMutex);
+    bool exp = false;
+    return g_fAnimating.compare_exchange_strong(exp, true);
+}
 // AnimMsg::FirstFrame used to carry an AnimRequest* straight in lParam. Both
 // the window class name and the registered message are process-wide public
 // values (any process can FindWindowW + RegisterWindowMessageW the same
@@ -1980,6 +2123,7 @@ static void ClearOverlayThreadFailure() {
 // defeats the classic restore;SetForegroundWindow() pattern, a cloaked one does
 // not.
 static std::atomic<HWND> g_cloakedHwnd{nullptr};
+static constexpr wchar_t kRestoreAnimProp[] = L"Win7WindowAnim.RestoreCloak";
 static void CloakForRestoreAnim(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return;
@@ -1991,14 +2135,23 @@ static void CloakForRestoreAnim(HWND hwnd) {
         already)
         return; // cloaked by someone else (e.g. UWP self-cloak): not ours to manage
     BOOL on = TRUE;
-    if (SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on))))
+    if (SUCCEEDED(DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &on, sizeof(on)))) {
         g_cloakedHwnd.store(hwnd);
+        // A cloaked window is "not on screen" for taskbars and task switchers
+        // (they skip it, per Microsoft's guidance). This property tells a
+        // taskbar that the window is only cloaked for the restore animation
+        // and must keep its button: GetPropW(hwnd, kRestoreAnimProp) != 0.
+        SetPropW(hwnd, kRestoreAnimProp, HANDLE(1));
+        Wh_Log(L"cloak: on %p", hwnd);
+    }
 }
 static void UncloakAfterRestore(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd))
         return;
     BOOL off = FALSE;
     DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &off, sizeof(off));
+    RemovePropW(hwnd, kRestoreAnimProp);
+    Wh_Log(L"cloak: off %p iconic=%d", hwnd, int(IsIconic(hwnd)));
 }
 static LONG g_isUninitializing = 0;
 static HINSTANCE g_hinst = nullptr;
@@ -2008,9 +2161,9 @@ static DWORD g_dwAnimThreadId = 0;
 static std::mutex g_queueMutex;
 static std::deque<AnimRequest*> g_queue;
 static void PresentTime(HWND hwndOverlay, AnimRequest& req, float t) {
-    auto p = ParamsFor(req.type, t, float(RECTH(req.rcWindow)));
-    auto rc = RectFor(req.type, t, req.rcWindow, req.rcDest);
-    PresentOverlay(hwndOverlay, *req.gdi, req, rc, p, t >= 1.f);
+    auto p = ParamsFor(req.type, t);
+    auto rc = RectFor(p, req.rcWindow, req.rcDest);
+    PresentOverlay(hwndOverlay, *req.gdi, req, rc, p);
 }
 static bool PresentFirstFrame(HWND hwndOverlay, AnimRequest& req) {
     if (req.capture.empty() || !IsRectUsable(req.rcWindow))
@@ -2074,8 +2227,11 @@ static void RunAnimation(HWND hwndOverlay, AnimRequest& req) {
     ShowOverlayWindow(hwndOverlay);
     if (req.gdi)
         req.gdi->EnsureSource(req.capture);
-    const ULONGLONG start = GetTickCount64();
+    LARGE_INTEGER freq{}, start{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
     ULONGLONG lastPresent = 0;
+    double shown = 0;
     bool useDwmFlush = true;
     float lastT = -1;
     // A cancellation (g_hwndCurrent no longer pointing at this request, e.g.
@@ -2090,10 +2246,22 @@ static void RunAnimation(HWND hwndOverlay, AnimRequest& req) {
             cancelled = true;
             break;
         }
-        ULONGLONG elapsed = GetTickCount64() - start;
-        if (elapsed >= dur)
+        LARGE_INTEGER now{};
+        QueryPerformanceCounter(&now);
+        double elapsed = double(now.QuadPart - start.QuadPart) * 1000.0 /
+                         double(freq.QuadPart);
+        // After a stall, resume from where the motion was instead of jumping
+        // ahead. The start moves too, so the animation just ends later.
+        constexpr double kMaxStepMs = 25.0;
+        if (elapsed - shown > kMaxStepMs) {
+            start.QuadPart += LONGLONG((elapsed - shown - kMaxStepMs) *
+                                       double(freq.QuadPart) / 1000.0);
+            elapsed = shown + kMaxStepMs;
+        }
+        shown = elapsed;
+        if (elapsed >= double(dur))
             break;
-        float t = std::clamp(float(elapsed) / float(dur), 0.f, 1.f);
+        float t = std::clamp(float(elapsed / double(dur)), 0.f, 1.f);
         if (t - lastT >= 0.001f) {
             lastT = t;
             PresentTime(hwndOverlay, req, t);
@@ -2120,6 +2288,9 @@ static void FinishQueued(AnimRequest* req) {
     HWND ha = g_hwndAnim.load();
     if (ha && IsWindow(ha))
         HideOverlayWindow(ha);
+    // A waiting close must not be held up by the cleanup below.
+    req->SignalDone();
+    g_gpu.Clear();
     // Close requests keep DWM transitions disabled: the (hidden) window is
     // destroyed by the waiting app thread right after this, and re-enabling
     // now would let the stock DWM close effect play on top of ours.
@@ -2141,7 +2312,7 @@ static void FinishQueued(AnimRequest* req) {
     if (cur == req->hwnd)
         g_hwndCurrent.store(nullptr);
     g_typeCurrent.store(0);
-    g_fAnimating.store(false);
+    SetAnimating(false);
     delete req;
 }
 static void DrainQueue(HWND hwndOverlay) {
@@ -2254,6 +2425,7 @@ static DWORD CALLBACK AnimWndThreadProc(HANDLE hEvent) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    g_gpu.Shutdown();
     g_hwndAnim.store(nullptr);
     UnregisterClassW(kAnimClassName, g_hinst);
     return 0;
@@ -2431,7 +2603,7 @@ static bool StartQueuedAnimation(HWND hwnd, AnimationType type,
             g_hwndCurrent.store(nullptr);
             g_typeCurrent.store(0);
         }
-        g_fAnimating.store(false);
+        SetAnimating(false);
     };
     if (!hwnd || !IsWindow(hwnd) || cap.empty() || !WaitForAnimWndThread()) {
         cleanup();
@@ -2493,8 +2665,7 @@ static bool StartQueuedAnimation(HWND hwnd, AnimationType type,
 }
 static bool BeginAnimation(HWND hwnd, AnimationType type, const RECT& rcWin,
                            const RECT& rcDest, CaptureBits&& cap) {
-    bool exp = false;
-    if (!g_fAnimating.compare_exchange_strong(exp, true))
+    if (!AcquireAnimating())
         return false;
     return StartQueuedAnimation(hwnd, type, rcWin, rcDest, std::move(cap));
 }
@@ -2536,8 +2707,12 @@ static void AfterOrigMinimize(HWND hwnd, bool async) {
     }
 }
 static bool PlayMinimize(HWND hwnd) {
-    if (!g_animateMinimize || !ShouldAnimateWindow(hwnd))
+    if (!g_animateMinimize || !ShouldAnimateWindow(hwnd)) {
+        Wh_Log(L"minimize: skipped, enabled=%d busy=%d visible=%d iconic=%d",
+               int(g_animateMinimize), int(g_fAnimating.load()),
+               int(IsWindowVisible(hwnd)), int(IsIconic(hwnd)));
         return false;
+    }
     LONG s = LONG(GetWindowLongPtrW(hwnd, GWL_STYLE));
     if (s & WS_MINIMIZE)
         return false;
@@ -2556,7 +2731,11 @@ static bool PlayMinimize(HWND hwnd) {
     }
     CaptureBits
         cap; // CaptureWindowForClose scopes its own DPI override; it may fall back to PrintWindow, which is app code
-    if (!CaptureWindowForClose(hwnd, cap, false)) {
+    const ULONGLONG captureBegin = GetTickCount64();
+    const bool captured = CaptureWindowForClose(hwnd, cap, false);
+    Wh_Log(L"minimize: capture took %u ms",
+           UINT(GetTickCount64() - captureBegin));
+    if (!captured) {
         Wh_Log(L"minimize: capture failed");
         return false;
     }
@@ -2671,12 +2850,11 @@ static void WaitForCloseAnimation(HANDLE hDone, DWORD durationMs) {
 }
 static bool PlayCloseAnimation(HWND hwnd, CaptureBits&& preCap,
                                const RECT& preRect) {
-    bool exp = false;
-    if (!g_fAnimating.compare_exchange_strong(exp, true))
+    if (!AcquireAnimating())
         return false;
     // Released on every early exit below; dismissed once the request has
     // been handed to the overlay thread (FinishQueued releases it then).
-    ScopedExit releaseSlot([]() { g_fAnimating.store(false); });
+    ScopedExit releaseSlot([]() { SetAnimating(false); });
     if (!WaitForAnimWndThread() || g_stopping.load())
         return false;
     ScopedDwmTransitions transWnd(hwnd);
@@ -2954,11 +3132,10 @@ static void ShellPreCaptureForClose(HWND hwnd) {
             // blocked in SendMessageW behind the running timeline. If the
             // slot is busy the ghost is simply skipped -- the close still
             // animates from the pre-capture, just without the bridge frame.
-            bool exp = false;
-            bool haveSlot = g_fAnimating.compare_exchange_strong(exp, true);
+            bool haveSlot = AcquireAnimating();
             ScopedExit releaseSlot([haveSlot]() {
                 if (haveSlot)
-                    g_fAnimating.store(false);
+                    SetAnimating(false);
             });
             if (haveSlot && WaitForAnimWndThread() && !g_stopping.load()) {
                 HWND ha = g_hwndAnim.load();
@@ -3140,6 +3317,15 @@ static bool PlayClose(HWND hwnd) {
                 ShellPreCaptureForClose(hWnd);                                 \
             if (uMsg == WM_SYSCOMMAND) {                                       \
                 UINT cmd = UINT(wParam) & 0xFFF0;                              \
+                if (cmd == SC_MINIMIZE)                                        \
+                    Wh_Log(L"minimize request: WM_SYSCOMMAND %p", hWnd);       \
+                if ((cmd == SC_MINIMIZE || cmd == SC_RESTORE) &&               \
+                    !IsDisabled() && !InSendMessage() &&                       \
+                    !(GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) &&        \
+                    DeferSysCommand(hWnd, wParam, lParam)) {                   \
+                    Wh_Log(L"syscommand deferred until the animation ends");   \
+                    return 0;                                                  \
+                }                                                              \
                 if (cmd == SC_MINIMIZE && PlayMinimize(hWnd)) {                \
                     lr = name##_orig callArgs;                                 \
                     calledOrig = true;                                         \
@@ -3184,7 +3370,47 @@ static UINT CmdFromShow(int c) {
             return 0;
     }
 }
+// A taskbar asks to minimize or restore windows it does not own, which cannot
+// be animated from here. Hand the request to the window as a system command,
+// so the copy of the mod in its own process plays the animation. Returns false
+// when the original call should run instead.
+static constexpr wchar_t kPresenceName[] = L"win7-window-animations-restorer";
+static bool ForwardToOwner(HWND hwnd, int nCmdShow) {
+    if (_wcsicmp(g_exeName, L"explorer.exe") != 0)
+        return false;
+    const bool minimize = nCmdShow == SW_MINIMIZE;
+    if (!minimize && nCmdShow != SW_RESTORE)
+        return false;
+    if (!g_animateMinimize)
+        return false;
+    if (minimize ? IsIconic(hwnd) : !IsIconic(hwnd))
+        return false;
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(hwnd, &pid) || pid == GetCurrentProcessId())
+        return false;
+    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    if ((style & (WS_CHILD | WS_CAPTION | WS_MINIMIZEBOX)) !=
+        (WS_CAPTION | WS_MINIMIZEBOX))
+        return false;
+    if (!IsWindowVisible(hwnd) || IsHungAppWindow(hwnd))
+        return false;
+    // Only forward when the mod runs in the target process; otherwise the
+    // program would get the changed mechanism without any animation.
+    {
+        wchar_t name[96];
+        swprintf_s(name, L"Local\\%s-%u", kPresenceName, pid);
+        HANDLE presence = OpenEventW(SYNCHRONIZE, FALSE, name);
+        if (!presence)
+            return false;
+        CloseHandle(presence);
+    }
+    // Fails for windows of elevated processes, which then use the original.
+    return PostMessageW(hwnd, WM_SYSCOMMAND,
+                        minimize ? SC_MINIMIZE : SC_RESTORE, 0) != FALSE;
+}
 BOOL WINAPI ShowWindow_hook(HWND hWnd, int nCmdShow) {
+    if (CmdFromShow(nCmdShow) == SC_MINIMIZE)
+        Wh_Log(L"minimize request: ShowWindow(%d) %p", nCmdShow, hWnd);
     if (IsDisabled() || g_fAnimating.load())
         return ShowWindow_orig(hWnd, nCmdShow);
     // ShowWindow is documented as synchronous: start the overlay animation
@@ -3224,6 +3450,12 @@ BOOL WINAPI ShowWindow_hook(HWND hWnd, int nCmdShow) {
     return r;
 }
 BOOL WINAPI ShowWindowAsync_hook(HWND hWnd, int nCmdShow) {
+    if (!IsDisabled() && ForwardToOwner(hWnd, nCmdShow)) {
+        Wh_Log(L"forwarded show command %d to %p", nCmdShow, hWnd);
+        return TRUE;
+    }
+    if (CmdFromShow(nCmdShow) == SC_MINIMIZE)
+        Wh_Log(L"minimize request: ShowWindowAsync(%d) %p", nCmdShow, hWnd);
     if (IsDisabled() || g_fAnimating.load())
         return ShowWindowAsync_orig(hWnd, nCmdShow);
     // Same reasoning as ShowWindow_hook above: this must never let an
@@ -3394,7 +3626,15 @@ BOOL Wh_ModInit() {
 #undef HOOK
 #undef HOOK_WIDE
 #undef HOOK_WIDE2
-                        return TRUE;
+        {
+            // Lets Explorer see that the mod runs in this process, see
+            // ForwardToOwner.
+            wchar_t name[96];
+            swprintf_s(name, L"Local\\%s-%u", kPresenceName,
+                       GetCurrentProcessId());
+            g_presenceEvent = CreateEventW(nullptr, TRUE, FALSE, name);
+        }
+        return TRUE;
     } catch (...) {
         Wh_Log(L"Wh_ModInit: unexpected exception, cancelling mod load");
         return FALSE;
@@ -3424,6 +3664,10 @@ void Wh_ModUninit() {
     // or unloading the mod could take the process down with it.
     try {
         SafeCleanup();
+        if (g_presenceEvent) {
+            CloseHandle(g_presenceEvent);
+            g_presenceEvent = nullptr;
+        }
         if (g_hinst)
             UnregisterClassW(kAnimClassName, g_hinst);
     } catch (...) {

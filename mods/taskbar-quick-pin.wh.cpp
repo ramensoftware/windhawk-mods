@@ -3,11 +3,13 @@
 // @name            Left Taskbar Quick Pin Dock
 // @description     A persistent icon dock anchored left of the Start button, plus a screen-edge workspace pill. Pin apps or File Explorer workspaces, reorder or unpin by drag, and capture/restore window layouts.
 // @author          Ashix
-// @version         3.2026.1811
+// @version         3.2026.2812
+// @license         MIT
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
 // @donateUrl       https://ko-fi.com/kashix
 // @include         windhawk.exe
+// @include         windhawk-mod.exe
 // @compilerOptions -luser32 -lshell32 -lole32 -loleaut32 -luuid -lshlwapi -lgdi32 -lgdiplus -lmsimg32 -ldwmapi -lwinmm
 // ==/WindhawkMod==
 
@@ -70,6 +72,12 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
 
 ## Changelog
 
+- **3.2026.2812:**
+  - **Live window thumbnails on hover (enabled by default):** Hovering a running app's pin now shows a live DWM window preview adapted to its aspect ratio, falling back to the name label when the app isn't running or rendering is slow. Controlled by **Live thumbnail preview on hover** (`enableLiveThumbnail`) and **Live thumbnail size** (`thumbnailSize`).
+  - **Monitor-aware workspace capture & restore:** Added **Smart auto-group by monitor** (`autoGroupByMonitor`) to group and restore captured window layouts per display.
+  - **Restyled tooltip & drop-up:** Dark mode tooltips and workspace drop-ups now use a solid black, borderless surface with clean chevron path breadcrumbs (`Users › me › Docs`).
+  - **Expanded Edge Pill hotkeys:** The Edge Pill hotkey parser now supports additional keys (`F1`-`F24`, `Space`, `Enter`, `Tab`, `Esc`, `Backspace`, navigation keys, `Insert`, `Delete`, `Minus`, `Plus`, and single characters).
+  - **Cold-boot & reliability fixes:** Bounded cold-boot `PENDING` layout detection to 6 seconds before settling on left-aligned/crowded taskbars, switched Start button UIA probing to a persistent worker-thread COM/UIA instance driven strictly by taskbar events, marshaled DWM thumbnail teardown onto the UI thread, cached hover thumbnail window lookups, added hysteresis to render-cost fallback, and hardened async workspace launches (`SEE_MASK_NOASYNC` + per-item restore deadlines).
 - **3.2026.1811:** Settings were reorganized into nested groups; existing settings from 2.5.4 reset to their defaults on update.
 
 ## Known Limitations
@@ -114,7 +122,17 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
     $description: 0 = square, 1 - 40 = rounded, 41 - 100 = full pill.
   - showTooltips: true
     $name: Show hover tooltips
-    $description: Show the app or workspace name pill when hovering an icon.
+    $description: Show the compact app or workspace label when hovering an icon.
+  - enableLiveThumbnail: true
+    $name: Live thumbnail preview on hover
+    $description: Shows a live preview of the app's window on hover. Falls back to the name label when the app isn't running or rendering is slow.
+  - thumbnailSize: default
+    $name: Live thumbnail size
+    $description: Max preview bounding size for hovered running apps (adapts to each window's layout with zero black bars).
+    $options:
+      - small: Small (up to 340 x 170)
+      - default: Default (up to 440 x 220)
+      - large: Large (up to 540 x 270)
   $name: Dock Layout & Appearance
 
 - workspaces:
@@ -189,9 +207,9 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
     $name: Pin/unpin hotkey key
     $description: Key letter (A - Z), function key (F1 - F12), or "none" to disable.
   - enableKeyGestures: false
-    $name: Triple-tap P / U / L gestures (opt-in)
+    $name: Triple-tap P, U, or L gestures (opt-in)
     $description: >-
-      Tap P / U / L three times quickly to pin, unpin, or lock the dock.
+      Tap P, U, or L three times quickly to pin, unpin, or lock the dock.
       Guarded against typing: resets on other keys, Space, Enter, Backspace, Tab, modifiers, or clicks.
   - tripleTapWindowMs: 300
     $name: Triple-tap max gap (ms)
@@ -305,6 +323,9 @@ A lightweight, DPI-aware icon dock anchored left of the Start button. Pin apps o
   - reuseOpenWindows: true
     $name: Reuse already-open app windows on restore
     $description: Reposition running windows instead of spawning duplicate instances when restoring a workspace.
+  - autoGroupByMonitor: false
+    $name: Smart auto-group by monitor
+    $description: Save the source display on capture and restore workspace apps onto that same monitor when connected.
   - excludedProcesses: ""
     $name: Extra excluded processes (comma-separated)
     $description: Additional .exe names to ignore when capturing a workspace layout.
@@ -385,7 +406,7 @@ static const int   POS_LOCK_THRESHOLD     = 20;    // Ignore dock position chang
 static const int   POS_RESET_THRESHOLD    = 100;   // Full lock reset if change > this px
 static const int   RUNNING_STATE_CHECK_MS = 500;   // Period between running-app window scans
 static bool        ENABLE_AUTOHIDE_SYNC   = false; // Sync dock visibility with taskbar auto-hide
-static const int   SHAKE_DURATION_MS      = 400;   // Duration of limit-hit shake animation
+static const int   SHAKE_DURATION_MS      = 260;   // Duration of limit-hit shake animation (snappy micro feedback)
 static const float SHAKE_AMPLITUDE_PX     = 3.f;   // Peak pixel displacement during shake
 
 static const float ANIM_LERP_FACTOR       = 0.24f; // Ease-out lerp  --  tuned for Windows-native feel
@@ -431,8 +452,60 @@ static std::atomic<int> CORNER_ROUNDNESS{40};     // 0 = square dock, 100 = full
 static bool HIDE_DOCK_BORDER     = false;  // "hideDockBorder": ON => colourless DWM window border (no grey outline). Default OFF.
 static bool ENABLE_EXPLORER_WORKSPACE_PINS = true;  // User-controlled explorer.exe exclusion
 static std::atomic<int>  DOCK_STYLE{1};                // 0 = frosted glass pill, 1 = transparent
-static std::atomic<bool> SHOW_TOOLTIPS{true};          // Hover tooltip pill
+static std::atomic<bool> SHOW_TOOLTIPS{true};          // Hover tooltip label
+static std::atomic<bool> ENABLE_LIVE_THUMBNAIL{true};  // On = live 2:1 DWM thumbnail | Off = refined hover label only
+static std::atomic<int>  THUMBNAIL_SIZE_PRESET{1};     // 0 = Small (340x170), 1 = Default (440x220), 2 = Large (540x270)
 static std::atomic<bool> g_renderQueued{false};        // Coalesce WM_QPD_RENDER_DOCK posts
+static std::atomic<bool> g_resetTaskbarPending{false}; // Worker-owned g_cachedTaskbar invalidation
+static std::atomic<bool> g_fullRecoveryPending{false}; // Worker-owned full boot-state reset
+static std::atomic<bool> g_bootGeomSignal{false};      // Coalesced Shell_TrayWnd boot layout wake
+static std::atomic<bool> g_bootHookActive{false};      // True iff UI thread currently holds a live g_bootTrayHook
+static std::atomic<bool> g_uiaStartCacheDirty{true};   // Event-driven UIA probe trigger (boot, TaskbarCreated, rect change, WinEvent)
+static IUIAutomation*    g_workerUia          = NULL;  // Persistent worker-thread IUIAutomation instance
+static bool              g_workerComInit      = false; // Worker-thread COM init flag
+static std::atomic<DWORD> g_runningStateGen{0};        // Incremented on each 500 ms UpdateRunningState scan
+static HANDLE            g_bootGeomWakeEvent  = NULL;  // Auto-reset event waking WorkerThread on Shell_TrayWnd move
+static HWINEVENTHOOK     g_bootTrayHook       = NULL;  // UI-thread-owned scoped EVENT_OBJECT_LOCATIONCHANGE hook
+static HWND              g_bootHookTrayWnd    = NULL;  // Shell_TrayWnd currently watched by g_bootTrayHook
+static DWORD             g_bootHookTrayPid    = 0;
+static DWORD             g_bootHookTrayTid    = 0;
+static UINT              g_msgTaskbarCreated = 0;      // Registered "TaskbarCreated" message for shell restart recovery
+
+// Shared Fluent Depth, Motion Clock & Device-Tier helpers
+static constexpr const wchar_t* QP_FLUENT_ICON_FONT = L"Segoe Fluent Icons";
+static std::atomic<bool> g_qpLowTierMode{false};
+static std::atomic<LONGLONG> g_qpAvgFrameUs{0};
+static std::atomic<int> g_ewpAsyncLaunchInFlight{0};
+
+static inline float QpEaseInOutCubic(float t) {
+    t = std::max(0.0f, std::min(1.0f, t));
+    return (t < 0.5f) ? (4.0f * t * t * t)
+                      : (1.0f - powf(-2.0f * t + 2.0f, 3.0f) * 0.5f);
+}
+
+static inline void QpRecordRenderCostUs(LONGLONG elapsedUs) {
+    LONGLONG prev = g_qpAvgFrameUs.load(std::memory_order_relaxed);
+    LONGLONG ema = (prev == 0) ? elapsedUs : ((prev * 7 + elapsedUs) / 8);
+    g_qpAvgFrameUs.store(ema, std::memory_order_relaxed);
+    // Hysteresis stops frame-to-frame toggling near the threshold:
+    // enter Low-Tier above 12 ms, exit once smoothed frame time drops below 8 ms.
+    bool lowTier = g_qpLowTierMode.load(std::memory_order_relaxed);
+    if (!lowTier && ema > 12000LL) {
+        g_qpLowTierMode.store(true, std::memory_order_relaxed);
+    } else if (lowTier && ema < 8000LL) {
+        g_qpLowTierMode.store(false, std::memory_order_relaxed);
+    }
+}
+
+static inline void QpDrawTopEdgeHighlight(Gdiplus::Graphics& g, float x, float y, float w, float radius) {
+    float pad = std::max(4.0f, radius * 0.65f);
+    float x1 = x + pad;
+    float x2 = x + w - pad;
+    if (x2 <= x1 + 2.0f) return;
+    Gdiplus::Pen hiPen(Gdiplus::Color(45, 255, 255, 255), 1.0f);
+    g.DrawLine(&hiPen, x1, y + 0.5f, x2, y + 0.5f);
+}
+
 static std::atomic<int>  TRIPLE_TAP_WINDOW_MS{300};    // Gesture Guard max gap (150..350 ms)
 static std::atomic<int>  FULLSCREEN_BEHAVIOR{0};       // 0 = hide (disabled), 1 = allow (visible)
 static std::atomic<int>  CAPTURE_BEHAVIOR{0};          // 0 = exclude (WDA_EXCLUDEFROMCAPTURE), 1 = ignore (WDA_NONE)
@@ -623,7 +696,7 @@ static DWORD   g_bootStartTime       = 0;
 // Fixed dock width cache  --  computed once per DPI level, reset on DPI change
 static int     g_fixedDockWidth      = 0;
 static int     g_lastDpiForWidth     = 0;  // DPI at which g_fixedDockWidth was computed
-static volatile bool g_dockWidthDirty = false; // Set on pin/unpin: forces the dock width to be recomputed so it shrinks/grows to fit the real content
+static std::atomic<bool> g_dockWidthDirty{false}; // Set on pin/unpin: forces the dock width to be recomputed so it shrinks/grows to fit the real content
 // WhTool_ModSettingsChanged runs on an arbitrary Windhawk
 // thread. It must NOT read settings or write worker-owned geometry globals directly
 // (that raced the worker's reads/writes). It only raises this flag; the worker (the
@@ -985,7 +1058,7 @@ static int     g_autoHideMiss     = 0;      // Hysteresis counter for auto-hide 
 // must fully hide while a fullscreen app / exclusive presentation / secure snip
 // overlay owns the screen (otherwise it floats on top of games, F11 video, and
 // the Snipping Tool clip). Sampled each poll by UpdateFullscreenState(); the
-static bool    g_fullscreenActive  = false; // latched result the worker acts on
+static std::atomic<bool> g_fullscreenActive{false}; // latched result shared across Worker & UI threads
 static int     g_fullscreenMiss    = 0;     // consecutive "clear" samples (anti-flicker restore)
 static const int FULLSCREEN_RESTORE_FRAMES = 2;  // clear samples required before the dock reappears
 static inline bool ShouldSuppressForFullscreen(bool foregroundCoversMonitor,
@@ -1016,7 +1089,7 @@ FullscreenTransitionEvent(bool prevActive, bool nowActive) {
     return FS_NONE;                                     // steady state, no edge
 }
 static std::atomic<int> g_appScrollStart{0};      // FIX #8 atomic. First VISIBLE app-pin ordinal. When more apps are pinned than MAX_VISIBLE_APP_SLOTS, the app region becomes a scrollable viewport; this is the left edge of that window (wheel nav slides it).
-static std::atomic<DWORD> g_scrollNavUntil{0};      // FIX #8 atomic. Scroll-lock deadline (GetTickCount) protecting the scrolled highlight
+static std::atomic<ULONGLONG> g_scrollNavUntil{0};  // Atomic scroll-lock deadline (GetTickCount64) protecting the scrolled highlight
 static POINT   g_scrollNavPt      = {};     // Cursor pos when the scroll-lock was armed; real movement past it releases the lock
 static const DWORD SCROLL_NAV_LOCK_MS = 700; // How long a wheel-selected highlight is protected from stray WM_MOUSEMOVE
 
@@ -1030,6 +1103,9 @@ static const UINT WM_QPD_REREGISTER_HOTKEY  = WM_APP + 7;
 static const UINT WM_QPD_RENDER_DOCK        = WM_APP + 8;
 static const UINT WM_QPD_WSPOPUP_OPEN       = WM_APP + 9;
 static const UINT WM_QPD_WSPOPUP_CLOSE      = WM_APP + 10;
+static const UINT WM_QPD_REASSERT_TOPMOST   = WM_APP + 11;
+static const UINT WM_QPD_SYNC_BOOT_HOOK     = WM_APP + 12;  // wParam: 1=arm Shell_TrayWnd boot hook, 0=disarm
+static const UINT WM_QPD_HIDE_TOOLTIP       = WM_APP + 13;  // Marshal tooltip + DWM thumbnail teardown to UI thread
 static std::atomic<UINT> g_hotkeyMods{MOD_CONTROL | MOD_ALT};  // atomic -- worker LoadSettings writes, UI hotkey re-register reads.
 
 static std::atomic<UINT> g_hotkeyKey{'P'};               // Default: Ctrl+Alt+P (atomic: worker writes, UI reads).
@@ -1082,7 +1158,14 @@ static bool    g_mouseTracking = false;
 //  GLOBALS  --  threading
 // ============================================================
 static CRITICAL_SECTION g_cs;
-static bool    g_csInitialized  = false;
+static std::atomic<bool> g_csInitialized{false};
+static bool    g_ttClassRegistered = false;
+static bool    g_wsClassRegistered = false;
+static bool    g_thumbClassRegistered = false;
+static HWND    g_thumbWnd = NULL;
+static HTHUMBNAIL g_thumbHandle = NULL;
+static HWND    g_thumbTargetWnd = NULL;
+static int     g_thumbLastIdx = -1;
 static CRITICAL_SECTION g_saveCs;
 static bool    g_saveCsInit     = false;
 static HANDLE  g_exitEvent      = NULL;
@@ -1325,17 +1408,43 @@ struct StartFindCtx {
     bool found;
 };
 
+// Read Windows 11 taskbar alignment from HKCU\...\Explorer\Advanced\TaskbarAl.
+// 0 = Left-aligned, 1 (or absent on Win11) = Center-aligned.
+static bool QpIsTaskbarCenteredInRegistry() {
+    HKEY k = NULL;
+    DWORD val = 1;
+    DWORD sz = sizeof(val);
+    if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                      0, KEY_READ, &k) == ERROR_SUCCESS) {
+        DWORD type = 0;
+        if (RegQueryValueExW(k, L"TaskbarAl", NULL, &type, (LPBYTE)&val, &sz) != ERROR_SUCCESS ||
+            type != REG_DWORD) {
+            val = 1;
+        }
+        RegCloseKey(k);
+    }
+    return (val != 0);
+}
+
 static BOOL CALLBACK FindStartCallback(HWND hwnd, LPARAM lParam) {
     StartFindCtx* ctx = (StartFindCtx*)lParam;
     wchar_t cls[256] = {};
     GetClassNameW(hwnd, cls, 256);
-    bool isStart = (wcsstr(cls, L"Start") != NULL) || (wcsstr(cls, L"InputSite") != NULL);
+    // Never match Windows.UI.Input.InputSite.WindowClass: on Win11 it is the
+    // full-width XAML island container starting at tbr.left == 0, which caused
+    // cold-boot false matches at startLeft = 0 before Explorer finished centering.
+    bool isStart = (wcsstr(cls, L"Start") != NULL);
     if (!isStart) return TRUE;
 
     RECT r = {};
     GetWindowRect(hwnd, &r);
-    LONG tbMid = ctx->taskbarRect.left + (ctx->taskbarRect.right - ctx->taskbarRect.left) / 2;
-    if (r.left > tbMid) return TRUE;  // Ignore Start buttons on the right half (centered taskbar)
+    LONG tbWidth = ctx->taskbarRect.right - ctx->taskbarRect.left;
+    LONG tbMid   = ctx->taskbarRect.left + tbWidth / 2;
+    LONG childW  = r.right - r.left;
+    // Ignore unpositioned (0-width) or container-sized children, and right-half hits.
+    if (childW <= 0 || childW >= tbWidth / 2) return TRUE;
+    if (r.left < ctx->taskbarRect.left || r.left > tbMid) return TRUE;
 
     if (!ctx->found || r.left < ctx->bestLeft) {
         ctx->bestLeft = r.left;
@@ -1344,19 +1453,120 @@ static BOOL CALLBACK FindStartCallback(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
+static void QpInitWorkerUia() {
+    if (!g_workerComInit) {
+        HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+        if (SUCCEEDED(hr)) g_workerComInit = true;
+    }
+    if (!g_workerUia) {
+        IUIAutomation* pAuto = NULL;
+        if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+                                       IID_IUIAutomation, (void**)&pAuto)) && pAuto) {
+            g_workerUia = pAuto;
+        }
+    }
+}
+
+static void QpReleaseWorkerUia() {
+    if (g_workerUia) {
+        g_workerUia->Release();
+        g_workerUia = NULL;
+    }
+    if (g_workerComInit) {
+        CoUninitialize();
+        g_workerComInit = false;
+    }
+}
+
+// Fully event-driven scoped UI Automation fallback anchored strictly to
+// Shell_TrayWnd (never desktop root). Uses a single persistent worker-thread
+// IUIAutomation instance and NEVER queries Explorer on a timer: it re-queries
+// only on boot/TaskbarCreated (new taskbar HWND), taskbar rect change, or when
+// the scoped Shell_TrayWnd EVENT_OBJECT_LOCATIONCHANGE hook / recovery signals
+// g_uiaStartCacheDirty.
+static bool GetStartButtonLeftEdgeUIA(HWND taskbar, const RECT& tbRect, LONG* outLeft) {
+    static HWND s_lastProbeTb   = NULL;
+    static RECT s_lastProbeRect = {};
+    static bool s_lastFound     = false;
+    static LONG s_lastLeft      = 0;
+
+    bool cacheDirty = g_uiaStartCacheDirty.exchange(false);
+    bool rectSame = (tbRect.left == s_lastProbeRect.left && tbRect.top == s_lastProbeRect.top &&
+                     tbRect.right == s_lastProbeRect.right && tbRect.bottom == s_lastProbeRect.bottom);
+    if (!cacheDirty && taskbar == s_lastProbeTb && rectSame) {
+        if (s_lastFound && s_lastLeft >= tbRect.left && s_lastLeft < tbRect.right) {
+            if (outLeft) *outLeft = s_lastLeft;
+            return true;
+        }
+        return false;
+    }
+
+    s_lastProbeTb   = taskbar;
+    s_lastProbeRect = tbRect;
+    s_lastFound     = false;
+    s_lastLeft      = 0;
+
+    if (!g_workerUia) QpInitWorkerUia();
+    IUIAutomation* pAuto = g_workerUia;
+    if (!pAuto) return false;
+
+    bool found = false;
+    LONG resolvedLeft = 0;
+    IUIAutomationElement* pTbEl = NULL;
+    if (SUCCEEDED(pAuto->ElementFromHandle(taskbar, &pTbEl)) && pTbEl) {
+        VARIANT vId;
+        VariantInit(&vId);
+        vId.vt = VT_BSTR;
+        vId.bstrVal = SysAllocString(L"StartButton");
+        IUIAutomationCondition* pCond = NULL;
+        if (vId.bstrVal &&
+            SUCCEEDED(pAuto->CreatePropertyCondition(UIA_AutomationIdPropertyId, vId, &pCond)) && pCond) {
+            IUIAutomationElement* pStartEl = NULL;
+            if (SUCCEEDED(pTbEl->FindFirst(TreeScope_Descendants, pCond, &pStartEl)) && pStartEl) {
+                RECT br = {};
+                if (SUCCEEDED(pStartEl->get_CurrentBoundingRectangle(&br))) {
+                    LONG tbWidth = tbRect.right - tbRect.left;
+                    LONG btnW    = br.right - br.left;
+                    if (btnW > 0 && btnW < tbWidth / 2 &&
+                        br.left >= tbRect.left && br.left < tbRect.right) {
+                        resolvedLeft = br.left;
+                        found = true;
+                    }
+                }
+                pStartEl->Release();
+            }
+            pCond->Release();
+        }
+        VariantClear(&vId);
+        pTbEl->Release();
+    }
+
+    s_lastFound = found;
+    s_lastLeft  = resolvedLeft;
+    if (found) {
+        if (outLeft) *outLeft = resolvedLeft;
+        return true;
+    }
+    return false;
+}
+
 static bool GetStartButtonLeftEdge(HWND taskbar, const RECT& tbRect, LONG* outLeft) {
-    // Fast path: direct child lookup
+    LONG tbWidth = tbRect.right - tbRect.left;
+    if (tbWidth <= 0) return false;
+
+    // Fast path: direct Win32 Start child lookup (zero COM/UIA overhead once settled)
     HWND startDirect = FindWindowExW(taskbar, NULL, L"Start", NULL);
     if (startDirect) {
         RECT sr = {};
         GetWindowRect(startDirect, &sr);
-        if (sr.left > tbRect.left && sr.left < tbRect.right) {
+        LONG sw = sr.right - sr.left;
+        if (sw > 0 && sw < tbWidth / 2 && sr.left > tbRect.left && sr.left < tbRect.right) {
             if (outLeft) *outLeft = sr.left;
             return true;
         }
     }
 
-    // Enumerate all taskbar children to find Start
+    // Secondary Win32 child enumeration (Start class only, never InputSite)
     StartFindCtx ctx = {};
     ctx.taskbar      = taskbar;
     ctx.taskbarRect  = tbRect;
@@ -1364,10 +1574,28 @@ static bool GetStartButtonLeftEdge(HWND taskbar, const RECT& tbRect, LONG* outLe
     ctx.found        = false;
     EnumChildWindows(taskbar, FindStartCallback, (LPARAM)&ctx);
 
-    // report Start explicitly as not-found instead of
-    // substituting a fabricated tbRect.left + width/5 estimate. Callers treat a
-    // false result as QP_LAYOUT_PENDING (keep booting) rather than committing to
-    // a layout for a Start position that was never actually resolved.
+    if (ctx.found && ctx.bestLeft > tbRect.left) {
+        if (outLeft) *outLeft = ctx.bestLeft;
+        return true;
+    }
+
+    // On a confirmed left-aligned taskbar (TaskbarAl == 0), skip UIA when a
+    // left-edge Win32 Start child was already found (zero COM overhead at rest).
+    if (ctx.found && !QpIsTaskbarCenteredInRegistry()) {
+        if (outLeft) *outLeft = ctx.bestLeft;
+        return true;
+    }
+
+    // Scoped UIA fallback for Win11 XAML-hosted StartButton (24H2/25H2/26H2+ or cold boot)
+    LONG uiaLeft = 0;
+    if (GetStartButtonLeftEdgeUIA(taskbar, tbRect, &uiaLeft)) {
+        if (outLeft) *outLeft = uiaLeft;
+        return true;
+    }
+
+    // If a genuine left-aligned Win32 Start child was found at tbRect.left, report it
+    // so QpDecideTaskbarLayout can classify against TaskbarAl (PENDING if centered,
+    // UNSUPPORTED if truly left-aligned).
     if (ctx.found) {
         if (outLeft) *outLeft = ctx.bestLeft;
         return true;
@@ -1439,20 +1667,28 @@ enum QpLayoutDecision { QP_LAYOUT_PENDING = 0, QP_LAYOUT_OK, QP_LAYOUT_UNSUPPORT
 static inline QpLayoutDecision QpDecideTaskbarLayout(long tbrLeft, long tbrRight,
                                                      long startLeft,
                                                      int dockGapPx, int dockWidth,
-                                                     int minRoom) {
+                                                     int minRoom,
+                                                     bool registryCentered = true) {
     if (tbrRight <= tbrLeft) return QP_LAYOUT_PENDING;
-    // startLeft strictly inside taskbar bounds required for a trustworthy probe:
-    //   >= tbrRight: nonsensical read -- probe failed, keep retrying (PENDING).
-    //   <= tbrLeft:  Start hugs the left edge -- this IS the left-aligned layout;
-    //                it's a confirmed bad layout, not a missing probe (UNSUPPORTED).
     if (startLeft >= tbrRight) return QP_LAYOUT_PENDING;
-    if (startLeft <= tbrLeft)  return QP_LAYOUT_UNSUPPORTED;
+    // If Windows 11 TaskbarAl == 1 (centered) but Start still reads at/near the
+    // left edge, Explorer is still finishing cold-boot XAML centering: stay
+    // PENDING instead of falsely locking into UNSUPPORTED.
+    if (startLeft <= tbrLeft) {
+        return registryCentered ? QP_LAYOUT_PENDING : QP_LAYOUT_UNSUPPORTED;
+    }
     if (dockGapPx < 0) dockGapPx = 0;
     long room = (startLeft - (long)dockGapPx) - tbrLeft;
     if (room < 0) room = 0;
     int need = dockWidth < minRoom ? dockWidth : minRoom;
     if (need < 1) need = 1;
-    return (room >= need) ? QP_LAYOUT_OK : QP_LAYOUT_UNSUPPORTED;
+    if (room < need) {
+        if (registryCentered && startLeft <= tbrLeft + 64) {
+            return QP_LAYOUT_PENDING;
+        }
+        return QP_LAYOUT_UNSUPPORTED;
+    }
+    return QP_LAYOUT_OK;
 }
 
 // Detect the rightmost edge of any left-anchored taskbar widget (e.g. Win11 Widgets)
@@ -1580,19 +1816,11 @@ static void RefreshTaskbarCache() {
     // DPI must be refreshed before any geometry calculations
     RefreshDpiScale();
 
-    // Dock width  --  content-fitted, cached until it needs to change.
-    // A pin/unpin marks the width dirty so the dock re-fits its real content
-    // (shrink on unpin, grow on pin).  Clearing the cache forces a recompute
-    // below.  Also reset the app-region scroll viewport so it never points
-    // past the (possibly smaller) new pin count.
-    if (g_dockWidthDirty) {
-        g_fixedDockWidth     = 0;
-        g_appScrollStart     = 0;
-        g_wsPopupScrollStart = 0;
-        g_dockWidthDirty     = false;
-    }
-
-    if (g_fixedDockWidth == 0) {
+    // Compute a local candidate dock width WITHOUT mutating g_fixedDockWidth or
+    // g_dockPositionLocked until QpDecideTaskbarLayout confirms QP_LAYOUT_OK.
+    // This eliminates the cold-boot cache-poisoning deadlock where an early
+    // startLeft == 0 clamped g_fixedDockWidth to 80 and locked g_stabilizedDockLeft = 0.
+    auto ComputeCandidateWidth = [&](int& outMaxFitApps, int& outSafeLeft) -> int {
         int appPinCount = 0;
         int wsPinCount  = 0;
         if (g_csInitialized) {
@@ -1602,23 +1830,21 @@ static void RefreshTaskbarCache() {
             LeaveCriticalSection(&g_cs);
         }
 
-        g_safeLeftEdgePx = GetTaskbarSafeLeftEdge(tb, tbr);
-        int maxDockBudgetPx = (int)(startLeft - DOCK_GAP_PX) - g_safeLeftEdgePx;
+        outSafeLeft = GetTaskbarSafeLeftEdge(tb, tbr);
+        int maxDockBudgetPx = (int)(startLeft - DOCK_GAP_PX) - outSafeLeft;
         if (maxDockBudgetPx < MIN_VALID_DOCK_WIDTH) maxDockBudgetPx = MIN_VALID_DOCK_WIDTH;
 
-        // Workspaces stay anchored; if limitVisiblePins is ON, respect maxVisibleWorkspaces
-        int wsSlots = GetVisibleWorkspaceSlots(wsPinCount);
-
+        int wsSlots    = GetVisibleWorkspaceSlots(wsPinCount);
         int wsRegionW  = (wsSlots > 0)
                          ? (wsSlots * ICON_SIZE) + ((wsSlots - 1) * ICON_SPACING)
                          : 0;
         int sectionGap = (wsSlots > 0 && appPinCount > 0) ? SECTION_GAP : 0;
         int fixedOverhead = DOCK_PAD_LEFT + wsRegionW + sectionGap + DOCK_PAD_RIGHT;
 
-        int slotPitch = ICON_SIZE + ICON_SPACING;
+        int slotPitch  = ICON_SIZE + ICON_SPACING;
         int maxFitApps = (maxDockBudgetPx - fixedOverhead + ICON_SPACING) / std::max(1, slotPitch);
         if (maxFitApps < 1) maxFitApps = 1;
-        g_dynamicMaxAppSlots = maxFitApps;
+        outMaxFitApps = maxFitApps;
 
         int appSlots = std::max(MIN_APP_SLOTS, appPinCount);
         int capApps  = LIMIT_VISIBLE_PINS.load()
@@ -1627,9 +1853,106 @@ static void RefreshTaskbarCache() {
         if (appSlots > capApps) appSlots = capApps;
 
         int appRegionW = (appSlots * ICON_SIZE) + ((appSlots - 1) * ICON_SPACING);
-        g_fixedDockWidth = fixedOverhead + appRegionW;
-        g_fixedDockWidth = std::max(g_fixedDockWidth, MIN_VALID_DOCK_WIDTH);
-        g_fixedDockWidth = std::min(g_fixedDockWidth, maxDockBudgetPx);
+        int candW = fixedOverhead + appRegionW;
+        candW = std::max(candW, MIN_VALID_DOCK_WIDTH);
+        candW = std::min(candW, maxDockBudgetPx);
+        return candW;
+    };
+
+    bool widthDirty = g_dockWidthDirty.load();
+    int  candMaxFit = std::max(1, g_dynamicMaxAppSlots.load());
+    int  candSafeL  = g_safeLeftEdgePx;
+    bool needRecomputeWidth = widthDirty || (g_fixedDockWidth <= 0) || g_layoutUnsupported;
+    int  candidateWidth = needRecomputeWidth
+                        ? ComputeCandidateWidth(candMaxFit, candSafeL)
+                        : g_fixedDockWidth;
+
+    bool regCentered = QpIsTaskbarCenteredInRegistry();
+    // Bound PENDING to 6 seconds after g_bootStartTime so setups where Start stays
+    // at the left edge despite TaskbarAl != 0 (styler mods, ExplorerPatcher,
+    // StartAllBack, or crowded taskbars) settle cleanly to UNSUPPORTED / STATE_STABLE.
+    // Late-centering boots still recover automatically via the UNSUPPORTED -> OK path.
+    DWORD bootElapsedMs = (DWORD)(GetTickCount() - g_bootStartTime);
+    bool allowBootPending = (bootElapsedMs < 6000u);
+    QpLayoutDecision layout = QpDecideTaskbarLayout(
+        tbr.left, tbr.right, startLeft, DOCK_GAP_PX,
+        candidateWidth, MIN_VALID_DOCK_WIDTH, regCentered && allowBootPending);
+
+    // Rate-limited layout diagnostic
+    static DWORD s_lastGeomLog = 0;
+    DWORD now = GetTickCount();
+
+    if (layout == QP_LAYOUT_PENDING) {
+        // Explorer is still centering the taskbar at cold boot. Do NOT commit
+        // g_fixedDockWidth, g_dockPositionLocked, or STATE_STABLE.
+        g_layoutUnsupported = false;
+        if (g_systemState == STATE_STABLE && g_dockLocalW <= 0) {
+            g_systemState = STATE_BOOT;
+        }
+        if (now - s_lastGeomLog > 1000) {
+            Wh_Log(L"GEOMETRY: PENDING (boot/centering startLeft=%d tbLeft=%d regCentered=%d)",
+                   (int)startLeft, (int)tbr.left, (int)regCentered);
+            s_lastGeomLog = now;
+        }
+        return;
+    }
+
+    if (layout == QP_LAYOUT_UNSUPPORTED) {
+        // Confirmed left-aligned taskbar (or genuinely insufficient room):
+        // invalidate geometry caches so a future switch back to centered starts
+        // completely clean, hide both windows, and settle to STATE_STABLE.
+        if (!g_layoutUnsupported) {
+            Wh_Log(L"GEOMETRY: UNSUPPORTED -- no room left of Start, hiding (startLeft=%d tbLeft=%d regCentered=%d)",
+                   (int)startLeft, (int)tbr.left, (int)regCentered);
+        }
+        g_layoutUnsupported   = true;
+        g_systemState         = STATE_STABLE;
+        g_fixedDockWidth      = 0;
+        g_dockPositionLocked  = false;
+        g_positionInitialized = false;
+        g_dockWidthLocked     = false;
+        g_stableGeometryCount = 0;
+        g_lastStableWidth     = 0;
+        g_cachedDockRect      = {};
+        if (g_csInitialized) EnterCriticalSection(&g_cs);
+        g_dockLocalW          = 0;
+        g_dockLocalH          = 0;
+        if (g_csInitialized) LeaveCriticalSection(&g_cs);
+        if (g_overlayWnd && IsWindow(g_overlayWnd))
+            ShowWindow(g_overlayWnd, SW_HIDE);
+        if (g_inputWnd && IsWindow(g_inputWnd))
+            ShowWindow(g_inputWnd, SW_HIDE);
+        return;
+    }
+
+    // QP_LAYOUT_OK: validated room left of Start. If recovering from UNSUPPORTED
+    // (e.g. live Left -> Center toggle), perform a clean STATE_BOOT reset so the
+    // state machine locks the real width and position from scratch.
+    if (g_layoutUnsupported) {
+        g_layoutUnsupported   = false;
+        g_fixedDockWidth      = 0;
+        g_dockPositionLocked  = false;
+        g_positionInitialized = false;
+        g_dockWidthLocked     = false;
+        g_stableGeometryCount = 0;
+        g_lastStableWidth     = 0;
+        g_systemState         = STATE_BOOT;
+        g_bootStartTime       = GetTickCount();
+        needRecomputeWidth    = true;
+        candidateWidth        = ComputeCandidateWidth(candMaxFit, candSafeL);
+        Wh_Log(L"GEOMETRY: room reappeared left of Start -- resetting to STATE_BOOT (w=%d)", candidateWidth);
+    }
+
+    if (widthDirty) {
+        g_appScrollStart     = 0;
+        g_wsPopupScrollStart = 0;
+        g_dockWidthDirty.store(false);
+    }
+
+    if (needRecomputeWidth) {
+        g_safeLeftEdgePx     = candSafeL;
+        g_dynamicMaxAppSlots = candMaxFit;
+        g_fixedDockWidth     = candidateWidth;
     }
 
     // Anchor dock right edge just left of the Start button
@@ -1644,18 +1967,15 @@ static void RefreshTaskbarCache() {
         dockRight = g_fixedDockWidth;
     }
 
-    // Position stabilization: lock X after first valid read, only update on
-    // significant changes to prevent micro-jitter from Start-button detection noise.
+    // Position stabilization: lock X after first valid QP_LAYOUT_OK read.
     if (!g_dockPositionLocked) {
         g_stabilizedDockLeft = dockLeft;
         g_dockPositionLocked = true;
     } else {
         int delta = abs(dockLeft - g_stabilizedDockLeft);
         if (delta > POS_RESET_THRESHOLD) {
-            // Large change (resolution switch, taskbar moved)  --  full re-lock
             g_stabilizedDockLeft = dockLeft;
         } else if (delta > POS_LOCK_THRESHOLD) {
-            // Moderate drift  --  update the locked position
             g_stabilizedDockLeft = dockLeft;
         }
         dockLeft  = g_stabilizedDockLeft;
@@ -1668,7 +1988,7 @@ static void RefreshTaskbarCache() {
     UpdateDockTargetPosition((float)dockLeft, (float)dockTop);
 
     // Snap current position on first valid geometry to prevent fly-in from (0,0)
-    if (!g_positionInitialized && dockLeft > 0) {
+    if (!g_positionInitialized && dockLeft >= 0) {
         g_dockCurrentX        = (float)dockLeft;
         g_dockCurrentY        = (float)dockTop;
         g_dockTargetX         = g_dockCurrentX;
@@ -1679,65 +1999,9 @@ static void RefreshTaskbarCache() {
     int newW = dockRight - dockLeft;
     int newH = dockBottom - dockTop;
 
-    // Rate-limited geometry log
-    static DWORD s_lastGeomLog = 0;
-    DWORD now = GetTickCount();
     if (now - s_lastGeomLog > 1000) {
-        Wh_Log(L"GEOMETRY: w=%d dockLeft=%d startLeft=%d", newW, dockLeft, startLeft);
+        Wh_Log(L"GEOMETRY: OK w=%d dockLeft=%d startLeft=%d state=%d", newW, dockLeft, startLeft, (int)g_systemState);
         s_lastGeomLog = now;
-    }
-
-    // classify the layout instead of the old blanket early-return
-    // `if (newW <= 0 || startLeft <= tbr.left + 50) return;`, which fired on every
-    // call for a LEFT-ALIGNED taskbar (Start at ~tbr.left+16) and left the state
-    // machine stuck in STATE_BOOT forever (dock clamped over Start, 100 ms poll
-    // that never backs off). Decide against the *intended* dock width
-    // (g_fixedDockWidth), not the left-edge-clamped newW.
-    QpLayoutDecision layout = QpDecideTaskbarLayout(
-        tbr.left, tbr.right, startLeft, DOCK_GAP_PX,
-        g_fixedDockWidth, MIN_VALID_DOCK_WIDTH);
-
-    if (layout == QP_LAYOUT_PENDING) {
-        // Geometry not trustworthy yet (cold boot / Start not detected). Keep
-        // the boot poll running; do NOT commit to a layout or settle the state.
-        return;
-    }
-
-    if (layout == QP_LAYOUT_UNSUPPORTED) {
-        // Left-aligned taskbar: no room for the dock. Hide it and SETTLE the
-        // state machine to STATE_STABLE so the worker's poll cadence relaxes
-        // (STATE_STABLE -> 500 ms) instead of spinning at 100 ms in STATE_BOOT.
-        if (!g_layoutUnsupported) {
-            Wh_Log(L"GEOMETRY: left-aligned taskbar -- no room for dock, hiding (startLeft=%d tbLeft=%d)",
-                      (int)startLeft, (int)tbr.left);
-        }
-        g_layoutUnsupported = true;
-        g_systemState       = STATE_STABLE;   // terminal/idle: polling backs off
-        // hide BOTH the overlay AND the input window. Hiding only
-        // the overlay left the transparent g_inputWnd sitting at its last (now
-        // wrong) position, still eating clicks over Start on a left-aligned
-        // taskbar. Hide both so nothing is left at an old/fake position.
-        if (g_overlayWnd && IsWindow(g_overlayWnd))
-            ShowWindow(g_overlayWnd, SW_HIDE);
-        if (g_inputWnd && IsWindow(g_inputWnd))
-            ShowWindow(g_inputWnd, SW_HIDE);
-        return;
-    }
-
-    // QP_LAYOUT_OK: there is room. If we were previously hidden as unsupported
-    // (e.g. the user just switched Start back to centered), un-hide and let the
-    // normal state-machine flow below re-establish geometry.
-    if (g_layoutUnsupported) {
-        g_layoutUnsupported = false;
-        // restore BOTH windows we hid above (overlay + input),
-        // mirroring the hide path, so the dock and its click surface both come
-        // back. RepositionOverlay below re-seats them at the now-valid geometry
-        // so neither is left at an old/fake position.
-        if (g_overlayWnd && IsWindow(g_overlayWnd))
-            ShowWindow(g_overlayWnd, SW_SHOWNOACTIVATE);
-        if (g_inputWnd && IsWindow(g_inputWnd))
-            ShowWindow(g_inputWnd, SW_SHOWNOACTIVATE);
-        Wh_Log(L"GEOMETRY: room reappeared left of Start -- dock re-enabled");
     }
 
     // Helper lambda: re-seat all pinned-app icon positions from the now-valid
@@ -1764,7 +2028,7 @@ static void RefreshTaskbarCache() {
     // reaches count=2 -> STATE_STABLE.  Previously lastWidth was left at 0 here,
     // requiring two extra STABILIZING calls instead of one.
     if (g_systemState == STATE_BOOT) {
-        if (newW > MIN_VALID_DOCK_WIDTH) {
+        if (newW >= MIN_VALID_DOCK_WIDTH) {
             if (g_csInitialized) EnterCriticalSection(&g_cs);   // guard geometry writes with the lock WM_PAINT holds
 
             g_dockLocalW          = newW;
@@ -1786,7 +2050,7 @@ static void RefreshTaskbarCache() {
 
     // Stabilising: lock after 2 consecutive reads within +/-10 px
     if (g_systemState == STATE_STABILIZING) {
-        if (newW > MIN_VALID_DOCK_WIDTH) {
+        if (newW >= MIN_VALID_DOCK_WIDTH) {
             if (g_lastStableWidth > 0 && abs(newW - g_lastStableWidth) < 10) {
                 g_stableGeometryCount++;
             } else {
@@ -1829,7 +2093,7 @@ static void RefreshTaskbarCache() {
     // pin/unpin marks the width dirty), so ANY difference here is a real
     // content/DPI resize -- never measurement jitter.  Follow it exactly and
     // re-seat every icon so the shrink/grow reflows the slots cleanly.
-    if (newW != g_dockLocalW && newW > MIN_VALID_DOCK_WIDTH) {
+    if (newW != g_dockLocalW && newW >= MIN_VALID_DOCK_WIDTH) {
         if (g_csInitialized) EnterCriticalSection(&g_cs);   // guard geometry write with the lock WM_PAINT holds
 
         g_dockLocalW = newW;
@@ -2294,8 +2558,7 @@ static bool AnimateDockPositionStep() {
         return true;
     }
 
-    float timeFactor = (g_frameDeltaMs / 16.0f) * ANIM_LERP_FACTOR;
-    if (timeFactor > 0.5f) timeFactor = 0.5f;
+    float timeFactor = std::min((g_frameDeltaMs / 16.0f) * ANIM_LERP_FACTOR, 0.5f);
 
     g_dockVelocityX = (g_dockVelocityX + dx * timeFactor) * powf(ANIM_MOMENTUM_DECAY, g_frameDeltaMs / 16.0f);
     g_dockVelocityY = (g_dockVelocityY + dy * timeFactor) * powf(ANIM_MOMENTUM_DECAY, g_frameDeltaMs / 16.0f);
@@ -3384,8 +3647,8 @@ static std::wstring MakeWorkspaceId() {
     } else {
         // CoCreateGuid effectively never fails, but keep a unique fallback.
         swprintf_s(buf, L"workspace_%08X_%08X_%08X_%08X",
-                   (unsigned)GetTickCount(), (unsigned)time(NULL),
-                   (unsigned)GetCurrentProcessId(), (unsigned)GetTickCount());
+                   (unsigned)(GetTickCount64() & 0xFFFFFFFFULL), (unsigned)time(NULL),
+                   (unsigned)GetCurrentProcessId(), (unsigned)((GetTickCount64() >> 16) & 0xFFFFFFFFULL));
     }
     return buf;
 }
@@ -4606,6 +4869,7 @@ void UnpinAppByIndex(int i) {
     g_pinnedApps.erase(g_pinnedApps.begin() + i);
     int curPopIdx = g_wsPopupPinIdx.load();
     if (curPopIdx == i) {
+        g_wsPopupPinIdx.store(-1);
         if (g_overlayWnd && IsWindow(g_overlayWnd))
             PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_CLOSE, 1, 0);
     } else if (curPopIdx > i) {
@@ -5712,13 +5976,11 @@ static void RestoreExplorerWindowGroup(const WorkspaceSnapshot::WindowGroup& gro
 }
 
 // Force a window to the foreground even when a DIFFERENT app currently holds
-// the foreground. A bare SetForegroundWindow() from explorer's worker thread is
-// REFUSED by Windows' foreground lock when another thread owns the foreground
-// (SPI_SETFOREGROUNDLOCKTIMEOUT) -- the call silently fails and the taskbar
-// button just flashes. This is why clicks were "skipped" while the real
-// windhawk.exe (or any app) was foreground.
-// Fix: attach our input queue to the current foreground thread's input queue so
-// the OS treats the call as coming from the foreground thread, then set it.
+// the foreground. A bare SetForegroundWindow() is refused by Windows'
+// foreground lock (SPI_SETFOREGROUNDLOCKTIMEOUT) when another process owns the
+// foreground, causing the taskbar button to flash instead of focusing.
+// Fix: send a zeroed empty SendInput event before SetForegroundWindow so
+// Windows permits the foreground switch without attaching thread input queues.
 static void ForceForegroundWindow(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
 
@@ -6282,6 +6544,7 @@ static void ApplyCaptureBehaviorAll() {
     ApplyCaptureAffinity(g_overlayWnd);
     ApplyCaptureAffinity(g_ghostWnd);
     ApplyCaptureAffinity(g_tooltipWnd);
+    ApplyCaptureAffinity(g_thumbWnd);
     ApplyCaptureAffinity(g_wsPopupWnd);
 }
 
@@ -6312,7 +6575,19 @@ static std::wstring FriendlyPinLabel(const PinnedApp& app) {
     return name;
 }
 
+static void HideLiveThumbnailWindow() {
+    if (g_thumbHandle) {
+        DwmUnregisterThumbnail(g_thumbHandle);
+        g_thumbHandle = NULL;
+    }
+    if (g_thumbWnd && IsWindow(g_thumbWnd) && IsWindowVisible(g_thumbWnd))
+        ShowWindow(g_thumbWnd, SW_HIDE);
+    g_thumbTargetWnd = NULL;
+    g_thumbLastIdx = -1;
+}
+
 static void HideTooltipWindow() {
+    HideLiveThumbnailWindow();
     if (g_tooltipWnd && IsWindow(g_tooltipWnd) && IsWindowVisible(g_tooltipWnd))
         ShowWindow(g_tooltipWnd, SW_HIDE);
     g_tooltipLastIdx = -1;
@@ -6418,12 +6693,16 @@ static void UpdateTooltipWindow(int hoverIdx) {
     }
 
     std::wstring label;
+    std::wstring exePath;
+    PinType pinType = PIN_APP;
     RECT iconLocal = {};
     float curX = 0.f;
     EnterCriticalSection(&g_cs);
     int n = (int)g_pinnedApps.size();
     if (hoverIdx >= 0 && hoverIdx < n && g_pinnedApps[hoverIdx].opacity > 0.5f) {
         label     = FriendlyPinLabel(g_pinnedApps[hoverIdx]);
+        exePath   = g_pinnedApps[hoverIdx].exePath;
+        pinType   = g_pinnedApps[hoverIdx].type;
         iconLocal = GetIconRectLocal(hoverIdx, n);
         curX      = g_pinnedApps[hoverIdx].currentX;
     }
@@ -6433,18 +6712,138 @@ static void UpdateTooltipWindow(int hoverIdx) {
         HideTooltipWindow();
         return;
     }
+
+    // Live DWM Thumbnail mode (On = adaptive live thumbnail for non-minimized, uncloaked running apps;
+    // auto-skips on Low-Tier, fullscreen suppress, minimized/cloaked/closed apps -> falls back to refined hover label)
+    if (ENABLE_LIVE_THUMBNAIL.load() && !g_qpLowTierMode.load(std::memory_order_relaxed) &&
+        !(g_fullscreenActive.load() && FULLSCREEN_BEHAVIOR == 0) &&
+        pinType == PIN_APP && !exePath.empty()) {
+        // Cache resolved HWND per hover index and re-resolve only when the hovered
+        // pin/path changes, the 500 ms running-state scan advances, or the cached
+        // HWND becomes invalid -- avoids EnumWindows + OpenProcess every frame.
+        static int          s_cachedThumbHoverIdx = -1;
+        static std::wstring s_cachedThumbExePath;
+        static DWORD        s_cachedThumbRunGen   = 0;
+        static HWND         s_cachedThumbTarget   = NULL;
+
+        DWORD runGen = g_runningStateGen.load(std::memory_order_relaxed);
+        bool cacheValid = (hoverIdx == s_cachedThumbHoverIdx &&
+                           exePath == s_cachedThumbExePath &&
+                           runGen == s_cachedThumbRunGen &&
+                           (s_cachedThumbTarget == NULL || IsWindow(s_cachedThumbTarget)));
+        HWND targetWnd = cacheValid ? s_cachedThumbTarget : FindRunningAppWindow(exePath);
+        if (!cacheValid) {
+            s_cachedThumbHoverIdx = hoverIdx;
+            s_cachedThumbExePath  = exePath;
+            s_cachedThumbRunGen   = runGen;
+            s_cachedThumbTarget   = targetWnd;
+        }
+        DWORD cloaked = 0;
+        if (targetWnd && IsWindow(targetWnd) && IsWindowVisible(targetWnd) && !IsIconic(targetWnd) &&
+            (FAILED(DwmGetWindowAttribute(targetWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked == 0)) {
+            static int s_lastThumbPreset = -1;
+            int thumbPreset = THUMBNAIL_SIZE_PRESET.load(std::memory_order_relaxed);
+            if (hoverIdx == g_thumbLastIdx && thumbPreset == s_lastThumbPreset &&
+                g_thumbTargetWnd == targetWnd && g_thumbWnd && IsWindowVisible(g_thumbWnd) && g_thumbHandle)
+                return;
+            if (!g_thumbWnd) {
+                if (!g_thumbClassRegistered) {
+                    WNDCLASSEXW wc = { sizeof(wc) };
+                    wc.lpfnWndProc   = DefWindowProcW;
+                    wc.hInstance     = GetModHInstance();
+                    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+                    wc.lpszClassName = L"QPDockLiveThumb";
+                    if (RegisterClassExW(&wc))
+                        g_thumbClassRegistered = true;
+                }
+                g_thumbWnd = CreateWindowExW(
+                    WS_EX_TOPMOST | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                    L"QPDockLiveThumb", L"", WS_POPUP,
+                    0, 0, 440, 220, NULL, NULL, GetModHInstance(), NULL);
+                if (g_thumbWnd) {
+                    DWORD cp = 2; // DWMWCP_ROUND
+                    DwmSetWindowAttribute(g_thumbWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cp, sizeof(cp));
+                    ApplyCaptureAffinity(g_thumbWnd);
+                }
+            }
+            if (g_thumbWnd) {
+                if (g_thumbHandle) { DwmUnregisterThumbnail(g_thumbHandle); g_thumbHandle = NULL; }
+                if (SUCCEEDED(DwmRegisterThumbnail(g_thumbWnd, targetWnd, &g_thumbHandle)) && g_thumbHandle) {
+                    SIZE srcSz = { 0, 0 };
+                    if (FAILED(DwmQueryThumbnailSourceSize(g_thumbHandle, &srcSz)) || srcSz.cx <= 8 || srcSz.cy <= 8) {
+                        // Zero-size or unready surface: unregister cleanly and fall back to refined hover label
+                        DwmUnregisterThumbnail(g_thumbHandle);
+                        g_thumbHandle = NULL;
+                    } else {
+                        if (g_tooltipWnd && IsWindowVisible(g_tooltipWnd)) ShowWindow(g_tooltipWnd, SW_HIDE);
+                        g_tooltipLastIdx = -1;
+
+                        UINT dpiT = GetDpiForWindow(g_overlayWnd);
+                        if (dpiT == 0) dpiT = 96;
+                        float sT = dpiT / 96.0f;
+                        // Adaptive sizing within shifted 2:1 max bounding presets (Small 340x170 | Default 440x220 | Large 540x270)
+                        // Window fits the app's exact aspect ratio edge-to-edge with zero black pillarbox/letterbox dead space.
+                        float baseW = (thumbPreset == 0) ? 340.0f : (thumbPreset == 2 ? 540.0f : 440.0f);
+                        float baseH = baseW * 0.5f;
+                        int maxW = (int)lroundf(baseW * sT);
+                        int maxH = (int)lroundf(baseH * sT);
+                        float aspect = (float)srcSz.cx / (float)srcSz.cy;
+                        int tw = maxW;
+                        int th = std::max(48, (int)lroundf((float)tw / std::max(0.35f, aspect)));
+                        if (th > maxH) {
+                            th = maxH;
+                            tw = std::max(64, (int)lroundf((float)th * aspect));
+                        }
+
+                        int baseX = (int)(curX != 0.f ? curX : (float)iconLocal.left);
+                        int iconCenterX = (int)g_dockCurrentX + baseX + ICON_SIZE / 2;
+                        int tx = iconCenterX - tw / 2;
+                        int ty = (int)g_dockCurrentY - th - (int)lroundf(8.0f * sT);
+                        HMONITOR hMon = MonitorFromWindow(g_overlayWnd, MONITOR_DEFAULTTONEAREST);
+                        MONITORINFO mi = { sizeof(mi) };
+                        if (GetMonitorInfoW(hMon, &mi)) {
+                            tx = std::max((int)mi.rcWork.left + 6, std::min(tx, (int)mi.rcWork.right - tw - 6));
+                            if (ty < (int)mi.rcWork.top + 6)
+                                ty = (int)g_dockCurrentY + g_dockLocalH + (int)lroundf(8.0f * sT);
+                        } else {
+                            tx = std::max(6, tx);
+                            if (ty < 6) ty = (int)g_dockCurrentY + g_dockLocalH + (int)lroundf(8.0f * sT);
+                        }
+
+                        // Resize before updating DWM props when already visible to prevent a 1-frame stretched flash
+                        if (IsWindowVisible(g_thumbWnd)) {
+                            SetWindowPos(g_thumbWnd, HWND_TOPMOST, tx, ty, tw, th, SWP_NOACTIVATE | SWP_NOREDRAW);
+                        }
+                        DWM_THUMBNAIL_PROPERTIES props = {};
+                        props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY;
+                        props.rcDestination = { 0, 0, tw, th };
+                        props.fVisible = TRUE;
+                        props.opacity = 250;
+                        props.fSourceClientAreaOnly = FALSE;
+                        DwmUpdateThumbnailProperties(g_thumbHandle, &props);
+                        SetWindowPos(g_thumbWnd, HWND_TOPMOST, tx, ty, tw, th, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                        g_thumbTargetWnd = targetWnd;
+                        g_thumbLastIdx = hoverIdx;
+                        s_lastThumbPreset = thumbPreset;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    HideLiveThumbnailWindow();
+
     if (hoverIdx == g_tooltipLastIdx && g_tooltipWnd && IsWindowVisible(g_tooltipWnd))
         return;
 
     if (!g_tooltipWnd) {
-        static bool s_ttCls = false;
-        if (!s_ttCls) {
+        if (!g_ttClassRegistered) {
             WNDCLASSEXW wc = { sizeof(wc) };
             wc.lpfnWndProc   = DefWindowProcW;
             wc.hInstance     = GetModHInstance();
             wc.lpszClassName = L"QPDockTooltip";
-            RegisterClassExW(&wc);
-            s_ttCls = true;
+            if (RegisterClassExW(&wc))
+                g_ttClassRegistered = true;
         }
         g_tooltipWnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
@@ -6459,7 +6858,7 @@ static void UpdateTooltipWindow(int hoverIdx) {
     float s = dpi / 96.0f;
 
     Gdiplus::FontFamily ff(L"Segoe UI");
-    Gdiplus::Font font(&ff, 12.0f * s, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+    Gdiplus::Font font(&ff, 11.5f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
     Gdiplus::StringFormat fmt;
     fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
     fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
@@ -6467,13 +6866,13 @@ static void UpdateTooltipWindow(int hoverIdx) {
     HDC sdc = GetDC(NULL);
     if (!sdc) return;
     Gdiplus::Graphics measureG(sdc);
-    Gdiplus::RectF layout(0, 0, 320.0f * s, 40.0f * s);
+    Gdiplus::RectF layout(0, 0, 300.0f * s, 36.0f * s);
     Gdiplus::RectF bounds;
     measureG.MeasureString(label.c_str(), -1, &font, layout, &fmt, &bounds);
 
-    int padX = (int)lroundf(10.0f * s);
+    int padX = (int)lroundf(11.0f * s);
     int padY = (int)lroundf(5.0f * s);
-    int w = std::max(44, std::min((int)(320.0f * s), (int)ceilf(bounds.Width) + padX * 2));
+    int w = std::max(44, std::min((int)(300.0f * s), (int)ceilf(bounds.Width) + padX * 2));
     int h = std::max(24, (int)ceilf(bounds.Height) + padY * 2);
 
     DestroyTooltipResources();
@@ -6504,24 +6903,33 @@ static void UpdateTooltipWindow(int hoverIdx) {
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
 
         bool light = IsSystemLightTheme();
+        float radius = 8.0f * s;
         Gdiplus::GraphicsPath path;
-        AddRoundedRectPath(path, Gdiplus::RectF(1.0f, 1.0f, (float)w - 2.0f, (float)h - 2.0f), (float)(h - 2) * 0.45f);
-        bool ttWasVis = (g_tooltipWnd && IsWindowVisible(g_tooltipWnd));
-        if (ttWasVis && CAPTURE_BEHAVIOR.load() != 0) ShowWindow(g_tooltipWnd, SW_HIDE);
-        Gdiplus::Bitmap* ttBlur = CaptureFrostedBackdrop(sdc, tx, ty, w, h);
-        if (ttBlur) {
-            g.SetClip(&path);
-            g.DrawImage(ttBlur, Gdiplus::RectF(1.0f, 1.0f, (float)w - 2.0f, (float)h - 2.0f),
-                        0.0f, 0.0f, (float)ttBlur->GetWidth(), (float)ttBlur->GetHeight(), Gdiplus::UnitPixel);
-            g.ResetClip();
-            delete ttBlur;
+        AddRoundedRectPath(path, Gdiplus::RectF(0.5f, 0.5f, (float)w - 1.0f, (float)h - 1.0f), radius);
+        bool hasLightBlur = false;
+        if (light && !g_qpLowTierMode.load(std::memory_order_relaxed)) {
+            bool ttWasVis = (g_tooltipWnd && IsWindowVisible(g_tooltipWnd));
+            if (ttWasVis && CAPTURE_BEHAVIOR.load() != 0) ShowWindow(g_tooltipWnd, SW_HIDE);
+            Gdiplus::Bitmap* ttBlur = CaptureFrostedBackdrop(sdc, tx, ty, w, h);
+            if (ttBlur) {
+                Gdiplus::TextureBrush blurBr(ttBlur, Gdiplus::WrapModeTileFlipXY);
+                if (blurBr.GetLastStatus() == Gdiplus::Ok) {
+                    blurBr.ScaleTransform((float)w / std::max(1.0f, (float)ttBlur->GetWidth()),
+                                          (float)h / std::max(1.0f, (float)ttBlur->GetHeight()));
+                    g.FillPath(&blurBr, &path);
+                    hasLightBlur = true;
+                }
+                delete ttBlur;
+            }
         }
-        Gdiplus::SolidBrush bg(light ? Gdiplus::Color(175, 246, 248, 252) : Gdiplus::Color(185, 24, 28, 36));
+        // Dark Mode: solid deep #000000 (zero glass, zero border/highlight)
+        // Light Mode: translucent acrylic backdrop blur (translucent-taskmgr style) with Low-Tier solid fallback
+        Gdiplus::SolidBrush bg(light
+            ? (hasLightBlur ? Gdiplus::Color(178, 246, 247, 249) : Gdiplus::Color(242, 246, 247, 249))
+            : Gdiplus::Color(255, 0, 0, 0));
         g.FillPath(&bg, &path);
-        Gdiplus::Pen border(light ? Gdiplus::Color(65, 255, 255, 255) : Gdiplus::Color(68, 255, 255, 255), 1.0f);
-        g.DrawPath(&border, &path);
 
-        Gdiplus::SolidBrush textBr(light ? Gdiplus::Color(248, 18, 20, 24) : Gdiplus::Color(248, 244, 246, 250));
+        Gdiplus::SolidBrush textBr(light ? Gdiplus::Color(250, 22, 24, 28) : Gdiplus::Color(250, 244, 246, 250));
         Gdiplus::RectF textRc(0.0f, 0.0f, (float)w, (float)h);
         g.DrawString(label.c_str(), -1, &font, textRc, &fmt, &textBr);
 
@@ -6598,9 +7006,9 @@ static LARGE_INTEGER     g_wsPopupAnimStart   = {};
 static LARGE_INTEGER     g_wsPopupQpcFreq     = {};
 static float             g_wsPopupAnimProg    = 0.0f;
 static bool              g_wsPopupAnimating   = false;
-static DWORD             g_wsPopupLingerUntil = 0;
+static ULONGLONG         g_wsPopupLingerUntil = 0;
 static int               g_wsPopupHoverPin    = -1;
-static DWORD             g_wsPopupHoverSince  = 0;
+static ULONGLONG         g_wsPopupHoverSince  = 0;
 
 static const UINT_PTR    WS_POPUP_TIMER_ID    = 0x51D0;
 static const UINT_PTR    WS_POPUP_CARET_TIMER_ID = 0x51D1;
@@ -6696,10 +7104,20 @@ static void SplitPathForRow(const std::wstring& fullPath,
             size_t start = (clean.size() >= 3 && clean[1] == L':') ? 3 : 0;
             if (pos > start) {
                 std::wstring mid = clean.substr(start, pos - start);
-                if (mid.size() > 18)
-                    outParent = L"...\\" + mid.substr(mid.size() - 15) + L"\\";
-                else
-                    outParent = mid + L"\\";
+                std::wstring crumbs;
+                crumbs.reserve(mid.size() + 16);
+                for (wchar_t ch : mid) {
+                    if (ch == L'\\' || ch == L'/') crumbs += L" \u203A ";
+                    else crumbs.push_back(ch);
+                }
+                if (crumbs.size() > 22) {
+                    std::wstring tail = crumbs.substr(crumbs.size() - 18);
+                    while (!tail.empty() && (tail.front() == L' ' || tail.front() == L'\u203A'))
+                        tail.erase(tail.begin());
+                    outParent = L"... \u203A " + tail + L" \u203A ";
+                } else {
+                    outParent = crumbs + L" \u203A ";
+                }
             }
         }
     }
@@ -6769,7 +7187,7 @@ static void RenderWorkspacePopupULW() {
     memset(bits, 0, (size_t)g_wsPopupAllocW * h * 4);
 
     float t = g_wsPopupAnimProg;
-    float ease = t * t * (3.0f - 2.0f * t);
+    float ease = QpEaseInOutCubic(t);
     BYTE masterAlpha = (BYTE)std::max(0, std::min(255, (int)lroundf(255.0f * ease)));
     int riseOffset = (int)lroundf((1.0f - ease) * 6.0f * s);
 
@@ -6792,7 +7210,12 @@ static void RenderWorkspacePopupULW() {
     g_wsPopupTargetY  = targetPy;
     g_wsPopupScaleS   = s;
     g_wsPopupFlipDown = flipDown;
-    if (!g_wsPopupBlurBmp) {
+    bool light = IsSystemLightTheme();
+    if (!light && g_wsPopupBlurBmp) {
+        delete g_wsPopupBlurBmp;
+        g_wsPopupBlurBmp = nullptr;
+    }
+    if (light && !g_wsPopupBlurBmp && !g_qpLowTierMode.load(std::memory_order_relaxed)) {
         bool popWasVis = (g_wsPopupWnd && IsWindowVisible(g_wsPopupWnd));
         if (popWasVis && CAPTURE_BEHAVIOR.load() != 0) ShowWindow(g_wsPopupWnd, SW_HIDE);
         int finalPy = (int)g_dockCurrentY - h - (int)lroundf(8.0f * s);
@@ -6808,12 +7231,12 @@ static void RenderWorkspacePopupULW() {
     g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeDefault);
     g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
 
-    bool light = IsSystemLightTheme();
-
-    // True frosted glass surface (single-shot blurred backdrop + translucent frost + 1px specular rim)
+    // Dark Mode: solid deep #000000 (zero glass, zero border/top-edge highlight)
+    // Light Mode: translucent acrylic backdrop blur (translucent-taskmgr style) with Low-Tier solid fallback
     Gdiplus::GraphicsPath cardPath;
     AddRoundedRectPath(cardPath, Gdiplus::RectF(0.5f, 0.5f, (float)w - 1.0f, (float)h - 1.0f), 12.0f * s);
-    if (g_wsPopupBlurBmp) {
+    bool hasLightBlur = false;
+    if (light && g_wsPopupBlurBmp) {
         float bmpW = (float)g_wsPopupBlurBmp->GetWidth();
         float bmpH = (float)g_wsPopupBlurBmp->GetHeight();
         float srcY = 0.0f;
@@ -6823,19 +7246,20 @@ static void RenderWorkspacePopupULW() {
             srcH = std::max(1.0f, bmpH * ratio);
             srcY = flipDown ? 0.0f : std::max(0.0f, bmpH - srcH);
         }
-        g.SetClip(&cardPath);
-        g.DrawImage(g_wsPopupBlurBmp, Gdiplus::RectF(0.0f, 0.0f, (float)w, (float)h),
-                    0.0f, srcY, bmpW, srcH,
-                    Gdiplus::UnitPixel);
-        g.ResetClip();
+        float safeSrcH = std::max(1.0f, std::min(srcH, bmpH));
+        float safeSrcY = std::max(0.0f, std::min(srcY, bmpH - safeSrcH));
+        Gdiplus::RectF srcSlice(0.0f, safeSrcY, bmpW, safeSrcH);
+        Gdiplus::TextureBrush blurBr(g_wsPopupBlurBmp, Gdiplus::WrapModeTileFlipXY, srcSlice);
+        if (blurBr.GetLastStatus() == Gdiplus::Ok) {
+            blurBr.ScaleTransform((float)w / std::max(1.0f, bmpW), (float)h / safeSrcH);
+            g.FillPath(&blurBr, &cardPath);
+            hasLightBlur = true;
+        }
     }
-    // Uniform translucent frost fill (eliminates 8-bit vertical gradient banding in Light & Dark modes)
-    Gdiplus::SolidBrush cardBg(light ? Gdiplus::Color(218, 247, 248, 252)
-                                     : Gdiplus::Color(224, 22, 24, 30));
+    Gdiplus::SolidBrush cardBg(light
+        ? (hasLightBlur ? Gdiplus::Color(178, 246, 247, 249) : Gdiplus::Color(242, 246, 247, 249))
+        : Gdiplus::Color(255, 0, 0, 0));
     g.FillPath(&cardBg, &cardPath);
-    Gdiplus::Pen cardRim(light ? Gdiplus::Color(30, 0, 0, 0)
-                               : Gdiplus::Color(34, 255, 255, 255), 1.0f);
-    g.DrawPath(&cardRim, &cardPath);
 
     // Header: Workspace title + count pill
     Gdiplus::FontFamily ff(L"Segoe UI");
@@ -6997,18 +7421,23 @@ static void RenderWorkspacePopupULW() {
             : (light ? Gdiplus::Color(230, 30, 35, 45)  : Gdiplus::Color(235, 210, 224, 255)));
         g.DrawString(drive.c_str(), -1, &driveFont, Gdiplus::RectF(dbX, dbY, dbW, dbH), &fmtCenter, &dTxt);
 
-        // Delete 'x' circle on the right
+        // Delete button using native Segoe Fluent Icons (U+E711) with destructive hover fill
         float delSz = 18.0f * s;
         float delX  = rowRc.GetRight() - delSz - 6.0f * s;
         float delY  = rowRc.Y + (rowRc.Height - delSz) * 0.5f;
         bool delHot = (!isHeld && i == g_wsPopupHoverDelRow);
+        Gdiplus::GraphicsPath delPath;
+        AddRoundedRectPath(delPath, Gdiplus::RectF(delX, delY, delSz, delSz), 6.0f * s);
         Gdiplus::SolidBrush delFill(delHot
-            ? Gdiplus::Color(210, 220, 62, 62)
-            : (light ? Gdiplus::Color(22, 0, 0, 0) : Gdiplus::Color(28, 255, 255, 255)));
-        g.FillEllipse(&delFill, delX, delY, delSz, delSz);
+            ? Gdiplus::Color(220, 232, 72, 72)
+            : (light ? Gdiplus::Color(18, 0, 0, 0) : Gdiplus::Color(22, 255, 255, 255)));
+        g.FillPath(&delFill, &delPath);
+        Gdiplus::FontFamily fluentFF(QP_FLUENT_ICON_FONT);
+        Gdiplus::Font delIconFont(fluentFF.IsAvailable() ? &fluentFF : &ff, 8.5f * s, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush xBr(delHot ? Gdiplus::Color(255, 255, 255, 255)
-                                       : (light ? Gdiplus::Color(180, 60, 65, 75) : Gdiplus::Color(190, 200, 206, 218)));
-        g.DrawString(L"\u00D7", -1, &rowFont, Gdiplus::RectF(delX, delY - 0.5f * s, delSz, delSz), &fmtCenter, &xBr);
+                                       : (light ? Gdiplus::Color(180, 60, 65, 75) : Gdiplus::Color(195, 204, 212, 224)));
+        g.DrawString(fluentFF.IsAvailable() ? L"\uE711" : L"\u00D7", -1, &delIconFont,
+                     Gdiplus::RectF(delX, delY, delSz, delSz), &fmtCenter, &xBr);
 
         // Path text: dimmed parent + bold leaf
         float textX = dbX + dbW + 8.0f * s;
@@ -7244,7 +7673,7 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         break;
 
     case WM_MOUSEMOVE: {
-        POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
         if (!g_wsPopupMouseTrack) {
             TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
             g_wsPopupMouseTrack = TrackMouseEvent(&tme) != FALSE;
@@ -7303,7 +7732,7 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             }
         }
         if (g_wsPopupState.load() == WS_POPUP_OPEN_HOVER)
-            g_wsPopupLingerUntil = GetTickCount() + 220;
+            g_wsPopupLingerUntil = GetTickCount64() + 220;
         if (dirty) RenderWorkspacePopupULW();
         return 0;
     }
@@ -7317,11 +7746,11 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             RenderWorkspacePopupULW();
         }
         if (g_wsPopupState.load() == WS_POPUP_OPEN_HOVER)
-            g_wsPopupLingerUntil = GetTickCount() + 200;
+            g_wsPopupLingerUntil = GetTickCount64() + 200;
         return 0;
 
     case WM_LBUTTONDOWN: {
-        POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
         if (g_wsPopupState.load() == WS_POPUP_OPEN_HOVER)
             g_wsPopupState = WS_POPUP_OPEN_HOLD;
         if (PtInRect(&g_wsPopupHeaderRc, pt)) {
@@ -7356,7 +7785,7 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     }
 
     case WM_LBUTTONDBLCLK: {
-        POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
+        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
         if (PtInRect(&g_wsPopupHeaderRc, pt)) {
             if (!g_wsPopupRenaming)
                 BeginWsPopupRename(hwnd);
@@ -7434,7 +7863,7 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             if (nextOff != g_wsPopupScrollOffset) {
                 g_wsPopupScrollOffset = nextOff;
                 if (g_wsPopupState.load() == WS_POPUP_OPEN_HOVER)
-                    g_wsPopupLingerUntil = GetTickCount() + 260;
+                    g_wsPopupLingerUntil = GetTickCount64() + 260;
                 RenderWorkspacePopupULW();
             }
         }
@@ -7464,6 +7893,12 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         break;
 
     case WM_KEYDOWN:
+        if (!g_wsPopupRenaming) {
+            if (wParam == VK_ESCAPE) {
+                CloseWorkspacePopupOnUi(true);
+                return 0;
+            }
+        }
         if (g_wsPopupRenaming) {
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             if (wParam == VK_RETURN) {
@@ -7554,15 +7989,14 @@ static LRESULT CALLBACK WsPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 
 static void EnsureWsPopupWindow() {
     if (g_wsPopupWnd && IsWindow(g_wsPopupWnd)) return;
-    static bool s_wsCls = false;
-    if (!s_wsCls) {
+    if (!g_wsClassRegistered) {
         WNDCLASSEXW wc = { sizeof(wc) };
         wc.lpfnWndProc   = WsPopupProc;
         wc.hInstance     = GetModHInstance();
         wc.lpszClassName = L"QPDockWorkspacePopup";
         wc.style         = CS_DBLCLKS;
-        RegisterClassExW(&wc);
-        s_wsCls = true;
+        if (RegisterClassExW(&wc))
+            g_wsClassRegistered = true;
     }
     g_wsPopupWnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
@@ -7582,7 +8016,7 @@ static void OpenWorkspacePopupOnUi(int pinIdx, bool hold) {
     if (curPin == pinIdx && (curState == WS_POPUP_OPEN_HOVER || curState == WS_POPUP_OPEN_HOLD)) {
         if (hold && curState != WS_POPUP_OPEN_HOLD)
             g_wsPopupState = WS_POPUP_OPEN_HOLD;
-        g_wsPopupLingerUntil = GetTickCount() + 220;
+        g_wsPopupLingerUntil = GetTickCount64() + 220;
         return;
     }
 
@@ -7593,7 +8027,7 @@ static void OpenWorkspacePopupOnUi(int pinIdx, bool hold) {
     g_wsPopupHoverDelRow  = -1;
     g_wsPopupDraggingRow  = false;
     g_wsPopupScrollOffset = 0;
-    g_wsPopupLingerUntil = GetTickCount() + 220;
+    g_wsPopupLingerUntil = GetTickCount64() + 220;
 
     if (g_wsPopupQpcFreq.QuadPart == 0)
         QueryPerformanceFrequency(&g_wsPopupQpcFreq);
@@ -7685,6 +8119,8 @@ static bool EnsurePaintBuffer(HDC refDC, int w, int h) {
 }
 
 static void RenderOverlayULW() {
+    LARGE_INTEGER _qpFrameStart = {};
+    QueryPerformanceCounter(&_qpFrameStart);
     if (!g_overlayWnd || !IsWindow(g_overlayWnd) || !g_csInitialized) return;
     if (g_layoutUnsupported || g_dockLocalW <= 0 || g_dockLocalH <= 0) return;
     if (g_fullscreenActive && FULLSCREEN_BEHAVIOR == 0) return;
@@ -7960,6 +8396,12 @@ static void RenderOverlayULW() {
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     UpdateLayeredWindow(g_overlayWnd, sdc, &dest, &sz, g_paintDC, &src, 0, &bf, ULW_ALPHA);
     ReleaseDC(NULL, sdc);
+    if (g_perfFreq.QuadPart > 0) {
+        LARGE_INTEGER _qpFrameEnd = {};
+        QueryPerformanceCounter(&_qpFrameEnd);
+        LONGLONG us = ((_qpFrameEnd.QuadPart - _qpFrameStart.QuadPart) * 1000000LL) / g_perfFreq.QuadPart;
+        QpRecordRenderCostUs(us);
+    }
 }
 
 // ============================================================
@@ -7992,13 +8434,102 @@ extern HWND g_ewpPreviewWnd;
 extern HWND g_ewpDropZoneWnd;
 extern int  g_ewpPrevActiveWsIdx;
 static int  EwpHitTestArcDock(POINT pt, int* outWsIdx, int* outSubAppIdx, bool* outAdd, bool* outOnCardDel = nullptr);
-static const UINT WM_EWP_DROP_APP_PATH_FWD = WM_APP + 0x34;
+static const UINT WM_EWP_DROP_APP_PATH = WM_APP + 0x34;
 static void EwpRenderPill();
 static void EwpRenderHoverDock();
 static void EwpCreateWindowsOnUiThread();
 static void EwpApplySettingsOnUiThread();
+static void EwpRecoverOnUiThread();
+
+// Scoped Shell_TrayWnd boot WinEvent hook (UI-thread owned).
+// Watches EVENT_OBJECT_LOCATIONCHANGE on Shell_TrayWnd's process/thread ONLY
+// while the dock is in STATE_BOOT/STATE_STABILIZING so the dock snaps in the
+// exact millisecond Explorer finishes centering the taskbar, then unhooks in
+// STATE_STABLE for zero steady-state overhead.
+static void CALLBACK QpBootTrayWinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
+                                            LONG idObject, LONG, DWORD, DWORD) {
+    if (event != EVENT_OBJECT_LOCATIONCHANGE || idObject != OBJID_WINDOW || !hwnd) return;
+    HWND targetTb = g_bootHookTrayWnd;
+    if (!targetTb) return;
+    if (hwnd != targetTb && GetAncestor(hwnd, GA_ROOT) != targetTb) return;
+
+    static ULONGLONG s_lastSignalMs = 0;
+    ULONGLONG now = GetTickCount64();
+    if (now - s_lastSignalMs < 25) return;
+    s_lastSignalMs = now;
+
+    g_uiaStartCacheDirty.store(true);
+    g_bootGeomSignal.store(true);
+    if (g_bootGeomWakeEvent) SetEvent(g_bootGeomWakeEvent);
+}
+
+static void QpDisarmBootTrayHookOnUiThread() {
+    if (g_bootTrayHook) {
+        UnhookWinEvent(g_bootTrayHook);
+        g_bootTrayHook = NULL;
+        Wh_Log(L"BOOT_HOOK: disarmed (steady state)");
+    }
+    g_bootHookTrayWnd = NULL;
+    g_bootHookTrayPid = 0;
+    g_bootHookTrayTid = 0;
+    g_bootHookActive.store(false);
+}
+
+static void QpArmBootTrayHookOnUiThread() {
+    HWND tb = FindWindowW(L"Shell_TrayWnd", NULL);
+    if (!tb || !IsWindow(tb)) {
+        QpDisarmBootTrayHookOnUiThread();
+        return;
+    }
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(tb, &pid);
+    if (!pid || !tid) {
+        QpDisarmBootTrayHookOnUiThread();
+        return;
+    }
+
+    if (g_bootTrayHook && g_bootHookTrayWnd == tb &&
+        g_bootHookTrayPid == pid && g_bootHookTrayTid == tid) {
+        g_bootHookActive.store(true);
+        return; // already hooked to this Shell_TrayWnd instance
+    }
+
+    QpDisarmBootTrayHookOnUiThread();
+    g_bootHookTrayWnd = tb;
+    g_bootHookTrayPid = pid;
+    g_bootHookTrayTid = tid;
+    g_bootTrayHook = SetWinEventHook(
+        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
+        NULL, QpBootTrayWinEventProc,
+        pid, tid,
+        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    g_bootHookActive.store(g_bootTrayHook != NULL);
+    if (g_bootTrayHook) {
+        Wh_Log(L"BOOT_HOOK: armed on Shell_TrayWnd (pid=%lu tid=%lu)", (unsigned long)pid, (unsigned long)tid);
+    }
+}
+
+static void QpScheduleFullRecovery(HWND hwnd, bool resetTaskbar, const wchar_t* reason) {
+    Wh_Log(L"RECOVERY: %s", reason);
+    // Keep WorkerThread as the sole geometry State Owner: signal atomic flags
+    // instead of mutating g_cachedTaskbar on the UI thread.
+    if (resetTaskbar) g_resetTaskbarPending.store(true);
+    g_fullRecoveryPending.store(true);
+    g_dockWidthDirty.store(true);
+    g_settingsReloadPending.store(true);
+    g_uiaStartCacheDirty.store(true);
+    g_bootGeomSignal.store(true);
+    if (g_bootGeomWakeEvent) SetEvent(g_bootGeomWakeEvent);
+    QpArmBootTrayHookOnUiThread();
+    EwpRecoverOnUiThread();
+    if (hwnd && IsWindow(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
+}
 
 LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (g_msgTaskbarCreated != 0 && msg == g_msgTaskbarCreated) {
+        QpScheduleFullRecovery(hwnd, true, L"TaskbarCreated");
+        return 0;
+    }
     switch (msg) {
 
     // Hit-test: the dock owns its full window rectangle, including transparent
@@ -8019,6 +8550,17 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         return 0;
 
+    case WM_DISPLAYCHANGE:
+    case WM_DPICHANGED:
+        QpScheduleFullRecovery(hwnd, false, (msg == WM_DISPLAYCHANGE) ? L"WM_DISPLAYCHANGE" : L"WM_DPICHANGED");
+        return 0;
+
+    case WM_POWERBROADCAST:
+        if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
+            QpScheduleFullRecovery(hwnd, true, L"WM_POWERBROADCAST resume");
+        }
+        return TRUE;
+
     case WM_QPD_RENDER_DOCK:
         g_renderQueued.store(false);
         RenderOverlayULW();
@@ -8037,6 +8579,38 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
     case WM_QPD_WSPOPUP_CLOSE:
         CloseWorkspacePopupOnUi(wParam != 0);
+        return 0;
+
+    case WM_QPD_SYNC_BOOT_HOOK:
+        if (wParam != 0) QpArmBootTrayHookOnUiThread();
+        else             QpDisarmBootTrayHookOnUiThread();
+        return 0;
+
+    case WM_QPD_HIDE_TOOLTIP:
+        HideTooltipWindow();
+        return 0;
+
+    case WM_QPD_REASSERT_TOPMOST:
+        if (!(g_fullscreenActive.load() && FULLSCREEN_BEHAVIOR == 0)) {
+            if (g_inputWnd && IsWindow(g_inputWnd))
+                SetWindowPos(g_inputWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_overlayWnd && IsWindow(g_overlayWnd))
+                SetWindowPos(g_overlayWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_wsPopupWnd && IsWindow(g_wsPopupWnd) && g_wsPopupState.load() != WS_POPUP_CLOSED)
+                SetWindowPos(g_wsPopupWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_tooltipWnd && IsWindow(g_tooltipWnd) && IsWindowVisible(g_tooltipWnd))
+                SetWindowPos(g_tooltipWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_thumbWnd && IsWindow(g_thumbWnd) && IsWindowVisible(g_thumbWnd))
+                SetWindowPos(g_thumbWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_ewpPillWnd && IsWindow(g_ewpPillWnd) && IsWindowVisible(g_ewpPillWnd))
+                SetWindowPos(g_ewpPillWnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         return 0;
 
     case WM_PAINT: {
@@ -8106,7 +8680,7 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             // Arm the scroll-lock so the stray WM_MOUSEMOVE that Windows emits
             // right after a wheel event (cursor is stationary) cannot snap the
             // highlight back to whatever icon is physically under the cursor.
-            g_scrollNavUntil = GetTickCount() + SCROLL_NAV_LOCK_MS;
+            g_scrollNavUntil = GetTickCount64() + (ULONGLONG)SCROLL_NAV_LOCK_MS;
             GetCursorPos(&g_scrollNavPt);
             SetCursor(LoadCursor(NULL, IDC_HAND));
         }
@@ -8119,7 +8693,7 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         GetCursorPos(&sp);
         // While the scroll-lock is active, ignore hover updates until the user
         // physically moves the cursor a real distance (releases the lock).
-        if (g_scrollNavUntil && GetTickCount() < g_scrollNavUntil) {
+        if (g_scrollNavUntil.load() && GetTickCount64() < g_scrollNavUntil.load()) {
             int dxl = sp.x - g_scrollNavPt.x, dyl = sp.y - g_scrollNavPt.y;
             if (dxl * dxl + dyl * dyl < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
                 if (!g_mouseTracking) {
@@ -8293,7 +8867,7 @@ LRESULT CALLBACK InputOwnerProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         if (changed) {
             // Arm the scroll-lock (see the primary proc for the rationale).
-            g_scrollNavUntil = GetTickCount() + SCROLL_NAV_LOCK_MS;
+            g_scrollNavUntil = GetTickCount64() + (ULONGLONG)SCROLL_NAV_LOCK_MS;
             GetCursorPos(&g_scrollNavPt);
             SetCursor(LoadCursor(NULL, IDC_HAND));
         }
@@ -8307,7 +8881,7 @@ LRESULT CALLBACK InputOwnerProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         GetCursorPos(&sp);
         // Honour the scroll-lock: ignore hover updates until the cursor
         // physically moves a real distance from where the wheel was used.
-        if (g_scrollNavUntil && GetTickCount() < g_scrollNavUntil) {
+        if (g_scrollNavUntil.load() && GetTickCount64() < g_scrollNavUntil.load()) {
             int dxl = sp.x - g_scrollNavPt.x, dyl = sp.y - g_scrollNavPt.y;
             if (dxl * dxl + dyl * dyl < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
                 if (!g_mouseTracking) {
@@ -8491,10 +9065,6 @@ static void UnpinForegroundApp() {
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
-    // match the UI thread's per-monitor-v2 DPI context
-    // so the worker's geometry polling (GetWindowRect on the taskbar/Start, dock
-    // anchoring, GetDpiForWindow) reads true physical pixels in the tool process.
-
     // the optional startup delay now runs HERE, on the worker
     // thread, instead of blocking WhTool_ModInit (which runs on the process main
     // thread at load, or the Windhawk Engine thread on a live reload -- either
@@ -8506,6 +9076,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
             return 0;
     }
 
+    QpInitWorkerUia();
+    g_uiaStartCacheDirty.store(true);
+
     bool  lastLDown         = false;
     bool  lastRDown         = false;
     bool  lastEscDown       = false;
@@ -8513,50 +9086,74 @@ DWORD WINAPI WorkerThread(LPVOID) {
     DWORD pendingDockClickTick = 0;
     int   rPressDockIdx        = -1;
     POINT rPressDockPt         = {};
-    DWORD lastGeometryCheck = GetTickCount();
-    DWORD bootWatchdogStart = GetTickCount();
+    // Seed lastGeometryCheck in the past so the first geometry pass runs
+    // immediately on WorkerThread startup (0 ms delay on live reloads).
+    DWORD lastGeometryCheck   = GetTickCount() - 1000u;
+    DWORD bootWatchdogStart   = GetTickCount();
+    int   bootWatchdogRetries = 0;
 
     while (WaitForSingleObject(g_exitEvent, 0) != WAIT_OBJECT_0) {
         if (!g_csInitialized) { WaitForSingleObject(g_exitEvent, 16); continue; }
 
         // ================================================================
-        //  SETTINGS RELOAD  --  marshaled onto the worker thread
+        //  SETTINGS RELOAD & FULL RECOVERY  --  marshaled onto WorkerThread
         // ================================================================
-        // WhTool_ModSettingsChanged runs on an arbitrary Windhawk thread and now
-        // only raises g_settingsReloadPending. ALL setting reads and worker-owned
-        // geometry writes happen HERE, on the worker -- their sole owner -- so a
-        // settings change can never race the worker's reads/writes. Reload + clamp,
-        // invalidate the width/position caches (under g_cs, matching how
-        // RefreshTaskbarCache guards them), then let the normal geometry poll below
-        // re-resolve and re-show the dock. Backdrop + hotkey depend on the freshly
-        // read settings, so (re)apply them here too, after LoadSettings has run.
         if (g_settingsReloadPending.exchange(false)) {
             LoadSettings();
+            bool doResetTaskbar = g_resetTaskbarPending.exchange(false);
+            bool doFullRecovery = g_fullRecoveryPending.exchange(false);
             EnterCriticalSection(&g_cs);
-            g_dockPositionLocked = false;   // a settings change is explicit, not jitter: let DOCK_GAP_FROM_START apply live
-            g_fixedDockWidth     = 0;       // force a width recompute at the new settings
+            if (doResetTaskbar) g_cachedTaskbar = NULL;
+            g_dockPositionLocked = false;
+            g_fixedDockWidth     = 0;
             g_lastDpiForWidth    = 0;
+            if (doFullRecovery) {
+                g_dockWidthLocked     = false;
+                g_positionInitialized = false;
+                g_stableGeometryCount = 0;
+                g_lastStableWidth     = 0;
+                g_lastStartLeft       = 0;
+                g_layoutUnsupported   = false;
+                g_systemState         = STATE_BOOT;
+                g_dockLocalW          = 0;
+                g_dockLocalH          = 0;
+                g_cachedDockRect      = {};
+                g_bootStartTime       = GetTickCount();
+                bootWatchdogRetries   = 0;
+            }
             LeaveCriticalSection(&g_cs);
-            g_dockWidthDirty     = true;    // next poll runs RefreshTaskbarCache + RepositionOverlay
+            g_dockWidthDirty = true;
             if (g_overlayWnd && IsWindow(g_overlayWnd)) {
                 InvalidateRect(g_overlayWnd, NULL, FALSE);
                 PostMessageW(g_overlayWnd, WM_QPD_REREGISTER_HOTKEY, 0, 0);
             }
-            Wh_Log(L"SETTINGS APPLIED (worker): maxPins=%d iconSz=%d reorder=%d explorerWorkspaces=%d",
+            Wh_Log(L"SETTINGS APPLIED (worker): maxPins=%d iconSz=%d reorder=%d explorerWorkspaces=%d fullRecovery=%d",
                    MAX_PINNED_APPS, BASE_ICON_SIZE, (int)ENABLE_REORDER,
-                   (int)ENABLE_EXPLORER_WORKSPACE_PINS);
+                   (int)ENABLE_EXPLORER_WORKSPACE_PINS, (int)doFullRecovery);
         }
 
         POINT cursor = {};
         GetCursorPos(&cursor);
         DWORD now = GetTickCount();
 
+        // Keep the scoped Shell_TrayWnd EVENT_OBJECT_LOCATIONCHANGE hook armed in
+        // both STATE_BOOT and STATE_STABLE so Start-button UIA probing stays strictly
+        // event-driven (zero timer-based UIA queries at rest) and late-centering or
+        // live alignment changes wake immediately.
+        if (g_overlayWnd && IsWindow(g_overlayWnd)) {
+            static DWORD s_lastBootHookSyncMs = 0;
+            if (!g_bootHookActive.load() && (DWORD)(now - s_lastBootHookSyncMs) >= 250u) {
+                s_lastBootHookSyncMs = now;
+                PostMessageW(g_overlayWnd, WM_QPD_SYNC_BOOT_HOOK, 1, 0);
+            }
+        }
+
+        // Event-driven wake from Shell_TrayWnd EVENT_OBJECT_LOCATIONCHANGE during boot
+        bool bootSignalFired = g_bootGeomSignal.exchange(false);
+
         // Safety geometry poll + running-state + auto-hide check.
-        // Poll every 100 ms while still in boot/stabilizing so the dock becomes
-        // visible within one poll cycle after WhTool_ModInit.  Once geometry is locked
-        // (STATE_STABLE), drop to a relaxed 500 ms cadence to save CPU.
         DWORD pollIntervalMs = (g_systemState != STATE_STABLE) ? 100u : (DWORD)RUNNING_STATE_CHECK_MS;
-        if (now - lastGeometryCheck > pollIntervalMs || g_dockWidthDirty) {
+        if (bootSignalFired || (now - lastGeometryCheck > pollIntervalMs) || g_dockWidthDirty) {
             // Fullscreen suppression is cheap and must be sampled every poll so
             // the dock hides/reappears in lock-step with fullscreen apps and the
             // snip overlay -- not only when taskbar geometry happens to change.
@@ -8610,15 +9207,38 @@ DWORD WINAPI WorkerThread(LPVOID) {
         // 100 ms forever on a left-aligned taskbar. RefreshTaskbarCache still runs
         // on the normal geometry poll above, which re-enables the dock if room
         // reappears -- the watchdog is only for the genuine zero-width boot race.
-        if (!g_layoutUnsupported && g_dockLocalW == 0 && (int)(now - bootWatchdogStart) > 100) {
-            Wh_Log(L"WATCHDOG: forcing geometry refresh");
-            RefreshTaskbarCache();
-            if (g_dockLocalW > 0) {
-                RepositionOverlay();
-                if (g_overlayWnd && IsWindow(g_overlayWnd))
-                    InvalidateRect(g_overlayWnd, NULL, FALSE);
+        // Bounded cold-boot watchdog: invalidates stale caches before retrying and
+        // backs off (100 -> 250 -> 500 -> 1000 ms) so it never spins CPU if Explorer
+        // is temporarily unavailable.
+        if (g_dockLocalW > 0 || g_layoutUnsupported) {
+            bootWatchdogRetries = 0;
+        } else {
+            DWORD wdInterval = (bootWatchdogRetries < 10) ? 100u
+                             : (bootWatchdogRetries < 25) ? 250u
+                             : (bootWatchdogRetries < 50) ? 500u : 1000u;
+            if ((DWORD)(now - bootWatchdogStart) > wdInterval) {
+                if (bootWatchdogRetries == 0 || (bootWatchdogRetries % 10) == 0) {
+                    Wh_Log(L"WATCHDOG: forcing geometry refresh (retry=%d state=%d fixedW=%d)",
+                           bootWatchdogRetries, (int)g_systemState, g_fixedDockWidth);
+                }
+                g_fixedDockWidth     = 0;
+                g_dockPositionLocked = false;
+                if (g_systemState == STATE_STABLE) g_systemState = STATE_BOOT;
+                // Re-arm boot hook if Shell_TrayWnd appeared after initial UiThread startup
+                if (g_overlayWnd && IsWindow(g_overlayWnd)) {
+                    PostMessageW(g_overlayWnd, WM_QPD_SYNC_BOOT_HOOK, 1, 0);
+                }
+                RefreshTaskbarCache();
+                if (g_dockLocalW > 0) {
+                    RepositionOverlay();
+                    if (g_overlayWnd && IsWindow(g_overlayWnd))
+                        InvalidateRect(g_overlayWnd, NULL, FALSE);
+                    bootWatchdogRetries = 0;
+                } else {
+                    if (bootWatchdogRetries < 1000) bootWatchdogRetries++;
+                }
+                bootWatchdogStart = now;
             }
-            bootWatchdogStart = now;
         }
 
         // ================================================================
@@ -8653,38 +9273,19 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
         if (!g_overlayWnd || !IsWindow(g_overlayWnd)) { WaitForSingleObject(g_exitEvent, 16); continue; }
 
-        // Re-assert HWND_TOPMOST every 3 s  --  avoids hammering DWM every frame.
-        // Per-frame SetWindowPos was the single largest source of input jitter.
+        // Re-assert HWND_TOPMOST every 3 s on the UI thread (single State Owner;
+        // avoids cross-thread synchronous SetWindowPos marshaling stalls and respects Fullscreen Gate).
         {
-            static DWORD s_lastTopMostMs = 0;
-            if (now - s_lastTopMostMs > 3000) {
-                // Z-order maintenance ONLY -- do NOT pass
-                // SWP_SHOWWINDOW here. This periodic re-assert must never change
-                // visibility: with SWP_SHOWWINDOW it would silently re-show a
-                // dock that another code path intentionally hid (e.g. the
-                // unsupported/left-aligned layout, or auto-hide). Visibility is
-                // owned solely by the ShowWindow calls in those paths; this block
-                // only keeps the windows on top.
-                if (g_inputWnd && IsWindow(g_inputWnd))
-                    SetWindowPos(g_inputWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                SetWindowPos(g_overlayWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                if (g_wsPopupWnd && IsWindow(g_wsPopupWnd) && g_wsPopupState.load() != WS_POPUP_CLOSED)
-                    SetWindowPos(g_wsPopupWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                if (g_tooltipWnd && IsWindow(g_tooltipWnd) && IsWindowVisible(g_tooltipWnd))
-                    SetWindowPos(g_tooltipWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                if (g_ewpPillWnd && IsWindow(g_ewpPillWnd)) {
-                    if (IsWindowVisible(g_ewpPillWnd)) {
-                        SetWindowPos(g_ewpPillWnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                    } else if (!(g_fullscreenActive && FULLSCREEN_BEHAVIOR == 0)) {
+            static ULONGLONG s_lastTopMostMs = 0;
+            ULONGLONG now64 = GetTickCount64();
+            if (now64 - s_lastTopMostMs > 3000) {
+                if (!(g_fullscreenActive.load() && FULLSCREEN_BEHAVIOR == 0)) {
+                    PostMessageW(g_overlayWnd, WM_QPD_REASSERT_TOPMOST, 0, 0);
+                    if (g_ewpPillWnd && IsWindow(g_ewpPillWnd) && !IsWindowVisible(g_ewpPillWnd)) {
                         PostMessageW(g_overlayWnd, WM_QPD_RENDER_DOCK, 0, 0);
                     }
                 }
-                s_lastTopMostMs = now;
+                s_lastTopMostMs = now64;
             }
         }
 
@@ -8754,7 +9355,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
             // here is thread-consistent.
             if (g_wsPopupState.load() != WS_POPUP_CLOSED && g_overlayWnd)
                 PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_CLOSE, 1, 0);
-            HideTooltipWindow();
+            if (g_overlayWnd)
+                PostMessageW(g_overlayWnd, WM_QPD_HIDE_TOOLTIP, 0, 0);
             if (g_dragState != DRAG_IDLE || g_dragCandidateWindow ||
                 g_dragGlowHold || g_lockGlowStart != 0) {
                 GhostCleanup();                 // drag fields reset, tether hidden, state -> IDLE
@@ -8772,7 +9374,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
             // inactive states (fullscreen / taskbar gone / booting) poll a little
             // faster so the dock re-arms the instant it returns.
             SetHighResTimer(false);
-            WaitForSingleObject(g_exitEvent, 150);
+            if (g_bootGeomWakeEvent) {
+                HANDLE hs[2] = { g_exitEvent, g_bootGeomWakeEvent };
+                WaitForMultipleObjects(2, hs, FALSE, 150);
+            } else {
+                WaitForSingleObject(g_exitEvent, 150);
+            }
             continue;
         }
 
@@ -9225,18 +9832,18 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 if (onGroupedWs) {
                     if (g_wsPopupHoverPin != hi) {
                         g_wsPopupHoverPin   = hi;
-                        g_wsPopupHoverSince = GetTickCount();
-                    } else if (GetTickCount() - g_wsPopupHoverSince >= 120) {
+                        g_wsPopupHoverSince = GetTickCount64();
+                    } else if (GetTickCount64() - g_wsPopupHoverSince >= 120ULL) {
                         if (wsState == WS_POPUP_CLOSED || g_wsPopupPinIdx.load() != hi)
                             PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_OPEN, (WPARAM)hi, 0);
                     }
-                    g_wsPopupLingerUntil = GetTickCount() + 200;
+                    g_wsPopupLingerUntil = GetTickCount64() + 200;
                 } else {
                     g_wsPopupHoverPin = -1;
                     if (wsState == WS_POPUP_OPEN_HOVER) {
                         if (PtInWsPopupRectSafe(cursor)) {
-                            g_wsPopupLingerUntil = GetTickCount() + 200;
-                        } else if (GetTickCount() > g_wsPopupLingerUntil) {
+                            g_wsPopupLingerUntil = GetTickCount64() + 200;
+                        } else if (GetTickCount64() > g_wsPopupLingerUntil) {
                             PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_CLOSE, 0, 0);
                         }
                     }
@@ -9250,7 +9857,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 int appendTarget = HitTestWorkspaceAppendTarget(cursor);
                 if (appendTarget >= 0) {
                     PostMessageW(g_overlayWnd, WM_QPD_WSPOPUP_OPEN, (WPARAM)appendTarget, 0);
-                    g_wsPopupLingerUntil = GetTickCount() + 250;
+                    g_wsPopupLingerUntil = GetTickCount64() + 250;
                 }
             }
             // Drag-to-PIN feedback glow. ONLY for a PIN drag (a NEW app dragged in,
@@ -9379,8 +9986,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
                             }
                         }
                         DragTraceLog(L"DROP: on Edge Pill/Preview -> PIN/ADD", dropPath.c_str());
-                        PostMessageW(g_ewpPillWnd, WM_EWP_DROP_APP_PATH_FWD, (WPARAM)targetWs,
-                                     (LPARAM)(new std::wstring(dropPath)));
+                        auto* pDrop = new std::wstring(dropPath);
+                        if (!PostMessageW(g_ewpPillWnd, WM_EWP_DROP_APP_PATH, (WPARAM)targetWs, (LPARAM)pDrop)) {
+                            delete pDrop;
+                        }
                     } else {
                         DragTraceLog(L"DROP: outside zone -> cancel");
                     }
@@ -9447,11 +10056,11 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     if (app.opacity != targetOpacity) animActive = true;
                     app.opacity = targetOpacity;
                 } else if (app.opacity < targetOpacity) {
-                    app.opacity += PIN_FADE_SPEED * (g_frameDeltaMs / 16.f);
+                    app.opacity += PIN_FADE_SPEED * std::min(g_frameDeltaMs / 16.f, 2.0f);
                     if (app.opacity > targetOpacity) app.opacity = targetOpacity;
                     animActive = true;
                 } else if (app.opacity > targetOpacity) {
-                    app.opacity -= ICON_HIDE_FADE_SPEED * (g_frameDeltaMs / 16.f);
+                    app.opacity -= ICON_HIDE_FADE_SPEED * std::min(g_frameDeltaMs / 16.f, 2.0f);
                     if (app.opacity < targetOpacity) app.opacity = targetOpacity;
                     animActive = true;
                 }
@@ -9473,7 +10082,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     app.isNew     = false;
                 } else {
                     float tf = std::min((g_frameDeltaMs / 16.0f) * ICON_ANIM_SPEED, 0.5f);
-                    app.velocityX = (app.velocityX + diff * tf) * powf(ANIM_MOMENTUM_DECAY, g_frameDeltaMs / 16.0f);
+                    float decayBase = g_qpLowTierMode.load(std::memory_order_relaxed) ? 0.52f : ANIM_MOMENTUM_DECAY;
+                    app.velocityX = (app.velocityX + diff * tf) * powf(decayBase, std::min(g_frameDeltaMs / 16.0f, 2.0f));
                     app.currentX += app.velocityX;
                     animActive = true;
                 }
@@ -9500,8 +10110,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
         }
 
         g_anyAnimationActive = animActive;
-        if (animActive && localOverlay && IsWindow(localOverlay) && !g_renderQueued.exchange(true))
-            PostMessageW(localOverlay, WM_QPD_RENDER_DOCK, 0, 0);
+        if (animActive && localOverlay && IsWindow(localOverlay) && !g_renderQueued.exchange(true)) {
+            if (!PostMessageW(localOverlay, WM_QPD_RENDER_DOCK, 0, 0))
+                g_renderQueued.store(false);
+        }
 
         // (Limit-flash expiry removed: the RED "dock full" glow self-expires via
         // LockGlowShouldTeardown, exactly like every other lock-glow flash.)
@@ -9576,7 +10188,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
             WaitForSingleObject(g_exitEvent, 8);
         } else if (g_idleFrames < 10 || notStableYet) {
             if (!notStableYet) g_idleFrames++;   // don't accrue idle frames during boot
-            WaitForSingleObject(g_exitEvent, 16);
+            if (notStableYet && g_bootGeomWakeEvent) {
+                HANDLE hs[2] = { g_exitEvent, g_bootGeomWakeEvent };
+                WaitForMultipleObjects(2, hs, FALSE, 16);
+            } else {
+                WaitForSingleObject(g_exitEvent, 16);
+            }
         } else {
             SetHighResTimer(false);
             WaitForSingleObject(g_exitEvent, 50);
@@ -9589,6 +10206,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
     // windows); the worker only PRESENTS into it. Its DIB is freed in
     // WhTool_ModUninit. Keeping the window on a message-pumping thread is what stops
     // a broadcast SendMessage / WM_SETTINGCHANGE from hanging on this dock.
+    QpReleaseWorkerUia();
 
     return 0;
 }
@@ -9727,6 +10345,7 @@ static void UpdateRunningState() {
             g_pidPathCache.erase(g_pidPathCache.begin() + (long)i);
         else ++i;
     }
+    g_runningStateGen.fetch_add(1, std::memory_order_relaxed);
 }
 
 // ============================================================
@@ -9870,7 +10489,7 @@ static const wchar_t* EWP_DROPZONE_CLASS = L"QPDockEdgeDropZoneWnd";
 static const UINT WM_EWP_CAPTURE_DONE    = WM_APP + 0x31;
 static const UINT WM_EWP_MOVESIZE_STATE  = WM_APP + 0x32;
 static const UINT WM_EWP_OBJSHOW_EVENT   = WM_APP + 0x33;
-static const UINT WM_EWP_DROP_APP_PATH   = WM_APP + 0x34;
+// WM_EWP_DROP_APP_PATH defined above (WM_APP + 0x34)
 
 static const UINT_PTR EWP_TIMER_MOTION       = 0x6201;
 static const UINT_PTR EWP_TIMER_PROX         = 0x6202;
@@ -9904,6 +10523,8 @@ struct EwpAppLayoutEntry {
 struct EwpLayoutWorkspace {
     std::wstring                    id;
     std::wstring                    name;
+    std::wstring                    monitorDevice;
+    std::wstring                    monitorDeviceId;
     std::vector<EwpAppLayoutEntry>  apps;
     int                             ratioPresetState = 0;
 };
@@ -9911,8 +10532,8 @@ struct EwpLayoutWorkspace {
 struct EwpPendingRestore {
     EwpAppLayoutEntry entry;
     RECT              targetWorkRect = {};
-    DWORD             launchTick = 0;
-    DWORD             expireTick = 0;
+    ULONGLONG         launchTick = 0;
+    ULONGLONG         expireTick = 0;
     DWORD             launchedPid = 0;
     bool              matched = false;
 };
@@ -9950,6 +10571,7 @@ static int                  g_ewpMaxApps            = 8;
 static bool                 g_ewpIgnoreOccluded     = true;
 static bool                 g_ewpCaptureUrl         = false;
 static bool                 g_ewpReuseOpen          = true;
+static bool                 g_ewpAutoGroupByMonitor = false;
 static std::vector<std::wstring> g_ewpUserExcluded;
 static std::wstring         g_ewpToggleHk           = L"none";
 static std::wstring         g_ewpCaptureHk          = L"none";
@@ -10035,7 +10657,6 @@ static ULONGLONG            g_ewpDropDwellStart = 0;
 static std::vector<EwpPendingRestore> g_ewpPendingRestores;
 static HANDLE               g_ewpCapThread      = NULL;
 static std::atomic<bool>    g_ewpCapBusy{false};
-static int                  g_ewpAppendTargetWs = -1; // >=0 when adding an app into an existing workspace from Thumbnail '+'
 
 static const wchar_t* const kEwpCriticalExclusions[] = {
     L"SystemSettings.exe", L"Taskmgr.exe", L"windhawk.exe", L"windhawk-mod.exe",
@@ -10366,7 +10987,9 @@ static void EwpSaveWorkspaces() {
         int prevAppCount = Wh_GetIntValue((wsPrefix + L"appCount").c_str(), 0);
 
         std::wstring meta = EwpEscape(SanitizeSingleLineValue(ws.id, 128)) + L"|" +
-                            EwpEscape(SanitizeSingleLineValue(ws.name, 128));
+                            EwpEscape(SanitizeSingleLineValue(ws.name, 128)) + L"|" +
+                            EwpEscape(SanitizeSingleLineValue(ws.monitorDevice, 64)) + L"|" +
+                            EwpEscape(SanitizeSingleLineValue(ws.monitorDeviceId, 256));
         if (!Wh_SetStringValue((wsPrefix + L"meta").c_str(), meta.c_str())) {
             allOk = false;
             break;
@@ -10464,6 +11087,8 @@ static void EwpLoadWorkspaces() {
             auto cols = EwpSplit(metaBuf.data(), L'|');
             if (cols.size() >= 1) ws.id = EwpUnescape(cols[0]);
             if (cols.size() >= 2) ws.name = EwpUnescape(cols[1]);
+            if (cols.size() >= 3) ws.monitorDevice = EwpUnescape(cols[2]);
+            if (cols.size() >= 4) ws.monitorDeviceId = EwpUnescape(cols[3]);
         }
         if (ws.id.empty()) ws.id = MakeWorkspaceId();
 
@@ -10552,6 +11177,24 @@ static RECT EwpComputePillRect() {
     return rc;
 }
 
+static HDC     g_ewpPresentDC   = NULL;
+static HBITMAP g_ewpPresentDIB  = NULL;
+static HBITMAP g_ewpPresentOld  = NULL;
+static void*   g_ewpPresentBits = NULL;
+static int     g_ewpPresentW    = 0;
+static int     g_ewpPresentH    = 0;
+
+static void EwpReleasePresentCache() {
+    if (g_ewpPresentDC && g_ewpPresentOld) {
+        SelectObject(g_ewpPresentDC, g_ewpPresentOld);
+        g_ewpPresentOld = NULL;
+    }
+    if (g_ewpPresentDIB) { DeleteObject(g_ewpPresentDIB); g_ewpPresentDIB = NULL; }
+    if (g_ewpPresentDC)  { DeleteDC(g_ewpPresentDC);      g_ewpPresentDC  = NULL; }
+    g_ewpPresentBits = NULL;
+    g_ewpPresentW = g_ewpPresentH = 0;
+}
+
 static void EwpPresentLayered(HWND hwnd, const RECT& rc, BYTE alpha,
                               void (*drawFn)(Gdiplus::Graphics&, int, int, float)) {
     if (!hwnd || !IsWindow(hwnd)) return;
@@ -10559,35 +11202,45 @@ static void EwpPresentLayered(HWND hwnd, const RECT& rc, BYTE alpha,
     if (w <= 0 || h <= 0) return;
     HDC sdc = GetDC(NULL);
     if (!sdc) return;
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-    void* bits = NULL;
-    HBITMAP dib = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
-    HDC mdc = dib ? CreateCompatibleDC(sdc) : NULL;
-    if (dib && mdc && bits) {
-        HBITMAP old = (HBITMAP)SelectObject(mdc, dib);
-        memset(bits, 0, (size_t)w * h * 4);
+    if (!g_ewpPresentDC || !g_ewpPresentDIB || g_ewpPresentW < w || g_ewpPresentH < h) {
+        EwpReleasePresentCache();
+        int allocW = std::max(w, 64);
+        int allocH = std::max(h, 64);
+        BITMAPINFO bi = {};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = allocW;
+        bi.bmiHeader.biHeight = -allocH;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        g_ewpPresentDIB = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &g_ewpPresentBits, NULL, 0);
+        g_ewpPresentDC  = g_ewpPresentDIB ? CreateCompatibleDC(sdc) : NULL;
+        if (g_ewpPresentDC && g_ewpPresentDIB && g_ewpPresentBits) {
+            g_ewpPresentOld = (HBITMAP)SelectObject(g_ewpPresentDC, g_ewpPresentDIB);
+            g_ewpPresentW = allocW;
+            g_ewpPresentH = allocH;
+        } else {
+            EwpReleasePresentCache();
+        }
+    }
+    if (g_ewpPresentDC && g_ewpPresentDIB && g_ewpPresentBits) {
+        for (int row = 0; row < h; ++row) {
+            memset((BYTE*)g_ewpPresentBits + (size_t)row * g_ewpPresentW * 4, 0, (size_t)w * 4);
+        }
         {
-            Gdiplus::Graphics g(mdc);
+            Gdiplus::Graphics g(g_ewpPresentDC);
             g.SetSmoothingMode(Gdiplus::SmoothingModeHighQuality);
             g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
             g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
             g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+            g.SetClip(Gdiplus::Rect(0, 0, w, h));
             drawFn(g, w, h, EwpDpiScale(hwnd));
         }
         POINT dst = { rc.left, rc.top }, src = { 0, 0 };
         SIZE sz = { w, h };
         BLENDFUNCTION bf = { AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA };
-        UpdateLayeredWindow(hwnd, sdc, &dst, &sz, mdc, &src, 0, &bf, ULW_ALPHA);
-        SelectObject(mdc, old);
+        UpdateLayeredWindow(hwnd, sdc, &dst, &sz, g_ewpPresentDC, &src, 0, &bf, ULW_ALPHA);
     }
-    if (mdc) DeleteDC(mdc);
-    if (dib) DeleteObject(dib);
     ReleaseDC(NULL, sdc);
 }
 
@@ -11052,6 +11705,7 @@ static void EwpDrawToastBanner(Gdiplus::Graphics& g, int w, int h, float s) {
     AddRoundedRectPath(path, rc, rc.Height * 0.5f);
     Gdiplus::SolidBrush bgBr(Gdiplus::Color(238, 18, 20, 26));
     g.FillPath(&bgBr, &path);
+    QpDrawTopEdgeHighlight(g, rc.X, rc.Y, rc.Width, rc.Height * 0.5f);
 
     Gdiplus::FontFamily ff(L"Segoe UI");
     Gdiplus::Font font(&ff, 11.5f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
@@ -11638,7 +12292,29 @@ struct EwpCaptureParams {
     int                  maxApps = 8;
     bool                 ignoreOccluded = true;
     EwpCaptureFilterMode captureFilter = EWP_CAP_EDGE_TOUCHING;
+    int                  appendToWsIdx = -1;
 };
+
+#ifndef EDD_GET_DEVICE_INTERFACE_NAME
+#define EDD_GET_DEVICE_INTERFACE_NAME 0x00000001
+#endif
+
+static std::wstring EwpGetMonitorDeviceInterfaceId(const wchar_t* gdiDevice) {
+    if (!gdiDevice || !gdiDevice[0]) return L"";
+    DISPLAY_DEVICEW dd = {};
+    dd.cb = sizeof(dd);
+    for (DWORD idx = 0; EnumDisplayDevicesW(gdiDevice, idx, &dd, EDD_GET_DEVICE_INTERFACE_NAME); ++idx) {
+        if ((dd.StateFlags & DISPLAY_DEVICE_ACTIVE) && dd.DeviceID[0])
+            return std::wstring(dd.DeviceID);
+        dd = {};
+        dd.cb = sizeof(dd);
+    }
+    dd = {};
+    dd.cb = sizeof(dd);
+    if (EnumDisplayDevicesW(gdiDevice, 0, &dd, EDD_GET_DEVICE_INTERFACE_NAME) && dd.DeviceID[0])
+        return std::wstring(dd.DeviceID);
+    return L"";
+}
 
 static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
     EwpCaptureParams* p = (EwpCaptureParams*)param;
@@ -11647,7 +12323,8 @@ static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
 
     HMONITOR mon = cfg.mon;
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-    MONITORINFO mi = { sizeof(mi) };
+    MONITORINFOEXW mi = {};
+    mi.cbSize = sizeof(mi);
     if (!GetMonitorInfoW(mon, &mi)) {
         mon = MonitorFromPoint(POINT{ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
         GetMonitorInfoW(mon, &mi);
@@ -11659,6 +12336,8 @@ static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
     if (cfg.captureUrl) CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia));
 
     auto* outWs = new EwpLayoutWorkspace();
+    outWs->monitorDevice   = mi.szDevice;
+    outWs->monitorDeviceId = EwpGetMonitorDeviceInterfaceId(mi.szDevice);
     int workW = std::max<LONG>(1, mi.rcWork.right - mi.rcWork.left);
     int workH = std::max<LONG>(1, mi.rcWork.bottom - mi.rcWork.top);
 
@@ -11666,6 +12345,7 @@ static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
         outWs->apps.clear();
         std::vector<RECT> occluders;
         for (const auto& w : ctx.list) {
+            if (g_launchWorkspaceStop.load()) break;
             if ((int)outWs->apps.size() >= cfg.maxApps) break;
             RECT clip = {};
             if (!IntersectRect(&clip, &w.frame, &mi.rcWork)) continue;
@@ -11718,25 +12398,32 @@ static DWORD WINAPI EwpCaptureWorkerThread(LPVOID param) {
         outWs->id = MakeWorkspaceId();
         EwpNormalizeNonOverlappingLayout(*outWs, true);
     }
-    if (g_ewpPillWnd && IsWindow(g_ewpPillWnd))
-        PostMessageW(g_ewpPillWnd, WM_EWP_CAPTURE_DONE, 0, (LPARAM)outWs);
-    else
+    if (g_ewpPillWnd && IsWindow(g_ewpPillWnd)) {
+        if (!PostMessageW(g_ewpPillWnd, WM_EWP_CAPTURE_DONE, (WPARAM)cfg.appendToWsIdx, (LPARAM)outWs))
+            delete outWs;
+    } else {
         delete outWs;
+    }
     g_ewpCapBusy.store(false);
     return 0;
 }
 
 static void EwpTriggerCapture(int appendToWsIdx = -1) {
     if (g_launchWorkspaceStop.load() || g_ewpCapBusy.exchange(true)) return;
-    g_ewpAppendTargetWs = appendToWsIdx;
     POINT pt = {}; GetCursorPos(&pt);
     HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    if (g_ewpCapThread) { WaitForSingleObject(g_ewpCapThread, INFINITE); CloseHandle(g_ewpCapThread); g_ewpCapThread = NULL; }
-    auto* capParams = new EwpCaptureParams{ mon, g_ewpCaptureUrl, g_ewpMaxApps, g_ewpIgnoreOccluded, g_ewpCaptureFilter };
+    if (g_ewpCapThread) {
+        if (WaitForSingleObject(g_ewpCapThread, 0) != WAIT_OBJECT_0) {
+            g_ewpCapBusy.store(false);
+            return;
+        }
+        CloseHandle(g_ewpCapThread);
+        g_ewpCapThread = NULL;
+    }
+    auto* capParams = new EwpCaptureParams{ mon, g_ewpCaptureUrl, g_ewpMaxApps, g_ewpIgnoreOccluded, g_ewpCaptureFilter, appendToWsIdx };
     g_ewpCapThread = CreateThread(NULL, 0, EwpCaptureWorkerThread, (LPVOID)capParams, 0, NULL);
     if (!g_ewpCapThread) {
         delete capParams;
-        g_ewpAppendTargetWs = -1;
         g_ewpCapBusy.store(false);
     }
 }
@@ -11779,6 +12466,91 @@ static void EwpPlaceWindowGuarded(HWND hwnd, const EwpAppLayoutEntry& a, const R
     }
 }
 
+struct EwpAsyncLaunchItem {
+    EwpAppLayoutEntry entry;
+    RECT              targetWorkRect = {};
+};
+
+static DWORD WINAPI EwpAsyncLaunchWorker(LPVOID param) {
+    auto* items = (std::vector<EwpAsyncLaunchItem>*)param;
+    if (!items) return 0;
+    HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    for (const auto& item : *items) {
+        if (g_launchWorkspaceStop.load()) break;
+        const auto& a = item.entry;
+        DWORD launchedPid = 0;
+        bool launched = false;
+        if (a.kind == EWP_KIND_UWP && !a.aumid.empty()) {
+            std::wstring st = L"shell:AppsFolder\\" + a.aumid;
+            SHELLEXECUTEINFOW sei = { sizeof(sei) };
+            sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+            sei.lpVerb = L"open"; sei.lpFile = st.c_str(); sei.nShow = SW_SHOWNORMAL;
+            launched = (ShellExecuteExW(&sei) != FALSE);
+            if (sei.hProcess) {
+                launchedPid = GetProcessId(sei.hProcess);
+                CloseHandle(sei.hProcess);
+            }
+        } else if (!a.exePath.empty()) {
+            std::wstring launchPath = ResolveWow64Path(a.exePath);
+            if (GetFileAttributesW(launchPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                std::wstring safeUrl = (a.kind == EWP_KIND_URL) ? EwpSanitizeBrowserUrl(a.activeUrl) : L"";
+                std::wstring args = !safeUrl.empty()
+                                        ? (L"--new-window \"" + safeUrl + L"\"") : L"";
+                SHELLEXECUTEINFOW sei = { sizeof(sei) };
+                sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+                sei.lpVerb = L"open"; sei.lpFile = launchPath.c_str();
+                sei.lpParameters = args.empty() ? NULL : args.c_str();
+                sei.nShow = SW_SHOWNORMAL;
+                launched = (ShellExecuteExW(&sei) != FALSE);
+                if (!launched && !args.empty()) {
+                    sei.lpParameters = NULL;
+                    launched = (ShellExecuteExW(&sei) != FALSE);
+                }
+                if (sei.hProcess) {
+                    launchedPid = GetProcessId(sei.hProcess);
+                    CloseHandle(sei.hProcess);
+                }
+            }
+        }
+        if (launched && g_csInitialized) {
+            ULONGLONG itemStartTick = GetTickCount64();
+            ULONGLONG itemExpire = itemStartTick + 5000ULL;
+            EnterCriticalSection(&g_cs);
+            g_ewpPendingRestores.push_back({ a, item.targetWorkRect, itemStartTick, itemExpire, launchedPid, false });
+            LeaveCriticalSection(&g_cs);
+        }
+    }
+    delete items;
+    g_ewpAsyncLaunchInFlight.fetch_sub(1);
+    if (SUCCEEDED(hrCom)) CoUninitialize();
+    return 0;
+}
+
+struct EwpMonFindCtx {
+    const wchar_t* dev;
+    const wchar_t* devId;
+    HMONITOR       exactIdMatch;
+    HMONITOR       devNameMatch;
+};
+
+static BOOL CALLBACK EwpFindMonitorByDeviceProc(HMONITOR hMon, HDC, LPRECT, LPARAM lp) {
+    auto* c = (EwpMonFindCtx*)lp;
+    MONITORINFOEXW mex = {};
+    mex.cbSize = sizeof(mex);
+    if (!GetMonitorInfoW(hMon, &mex)) return TRUE;
+    if (c->devId && c->devId[0]) {
+        std::wstring liveId = EwpGetMonitorDeviceInterfaceId(mex.szDevice);
+        if (!liveId.empty() && _wcsicmp(liveId.c_str(), c->devId) == 0) {
+            c->exactIdMatch = hMon;
+            return FALSE;
+        }
+    }
+    if (!c->devNameMatch && c->dev && c->dev[0] && _wcsicmp(mex.szDevice, c->dev) == 0) {
+        c->devNameMatch = hMon;
+    }
+    return TRUE;
+}
+
 static void EwpRestoreWorkspaceSlot(int idx) {
     EwpLayoutWorkspace ws;
     if (g_csInitialized) EnterCriticalSection(&g_cs);
@@ -11791,11 +12563,16 @@ static void EwpRestoreWorkspaceSlot(int idx) {
 
     POINT pt = {}; GetCursorPos(&pt);
     HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (g_ewpAutoGroupByMonitor && (!ws.monitorDeviceId.empty() || !ws.monitorDevice.empty())) {
+        EwpMonFindCtx mctx = { ws.monitorDevice.c_str(), ws.monitorDeviceId.c_str(), NULL, NULL };
+        EnumDisplayMonitors(NULL, NULL, EwpFindMonitorByDeviceProc, (LPARAM)&mctx);
+        if (mctx.exactIdMatch)      mon = mctx.exactIdMatch;
+        else if (mctx.devNameMatch) mon = mctx.devNameMatch;
+    }
     MONITORINFO mi = { sizeof(mi) };
     if (!GetMonitorInfoW(mon, &mi)) return;
 
-    DWORD nowTick = GetTickCount();
-    DWORD expire = nowTick + 5000;
+    auto* toLaunch = new std::vector<EwpAsyncLaunchItem>();
     for (const auto& a : ws.apps) {
         HWND running = (g_ewpReuseOpen && a.kind != EWP_KIND_URL && !a.exePath.empty())
                            ? FindRunningAppWindow(a.exePath)
@@ -11803,47 +12580,37 @@ static void EwpRestoreWorkspaceSlot(int idx) {
         if (running) {
             EwpPlaceWindowGuarded(running, a, mi.rcWork);
         } else {
-            DWORD launchedPid = 0;
-            bool launched = false;
-            if (a.kind == EWP_KIND_UWP && !a.aumid.empty()) {
-                std::wstring st = L"shell:AppsFolder\\" + a.aumid;
-                SHELLEXECUTEINFOW sei = { sizeof(sei) };
-                sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
-                sei.lpVerb = L"open"; sei.lpFile = st.c_str(); sei.nShow = SW_SHOWNORMAL;
-                launched = (ShellExecuteExW(&sei) != FALSE);
-                if (sei.hProcess) {
-                    launchedPid = GetProcessId(sei.hProcess);
-                    CloseHandle(sei.hProcess);
-                }
-            } else if (!a.exePath.empty()) {
-                std::wstring launchPath = ResolveWow64Path(a.exePath);
-                if (GetFileAttributesW(launchPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                    std::wstring safeUrl = (a.kind == EWP_KIND_URL) ? EwpSanitizeBrowserUrl(a.activeUrl) : L"";
-                    std::wstring args = !safeUrl.empty()
-                                            ? (L"--new-window \"" + safeUrl + L"\"") : L"";
-                    SHELLEXECUTEINFOW sei = { sizeof(sei) };
-                    sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
-                    sei.lpVerb = L"open"; sei.lpFile = launchPath.c_str();
-                    sei.lpParameters = args.empty() ? NULL : args.c_str();
-                    sei.nShow = SW_SHOWNORMAL;
-                    launched = (ShellExecuteExW(&sei) != FALSE);
-                    if (!launched && !args.empty()) {
-                        sei.lpParameters = NULL;
-                        launched = (ShellExecuteExW(&sei) != FALSE);
-                    }
-                    if (sei.hProcess) {
-                        launchedPid = GetProcessId(sei.hProcess);
-                        CloseHandle(sei.hProcess);
-                    }
-                }
-            }
-            if (launched) {
-                g_ewpPendingRestores.push_back({ a, mi.rcWork, nowTick, expire, launchedPid, false });
-            }
+            toLaunch->push_back({ a, mi.rcWork });
         }
     }
-    if (!g_ewpPendingRestores.empty() && g_ewpPillWnd)
-        SetTimer(g_ewpPillWnd, EWP_TIMER_RESTORE, 250, NULL);
+    if (!toLaunch->empty()) {
+        if (g_ewpPillWnd) SetTimer(g_ewpPillWnd, EWP_TIMER_RESTORE, 250, NULL);
+        g_ewpAsyncLaunchInFlight.fetch_add(1);
+        HANDLE h = CreateThread(NULL, 0, EwpAsyncLaunchWorker, (LPVOID)toLaunch, 0, NULL);
+        if (h) {
+            if (g_launchCsInit) {
+                EnterCriticalSection(&g_launchCs);
+                for (size_t i = 0; i < g_launchWorkspaceThreads.size();) {
+                    HANDLE t = g_launchWorkspaceThreads[i];
+                    if (WaitForSingleObject(t, 0) == WAIT_OBJECT_0) {
+                        CloseHandle(t);
+                        g_launchWorkspaceThreads.erase(g_launchWorkspaceThreads.begin() + i);
+                    } else {
+                        ++i;
+                    }
+                }
+                g_launchWorkspaceThreads.push_back(h);
+                LeaveCriticalSection(&g_launchCs);
+            } else {
+                CloseHandle(h);
+            }
+        } else {
+            g_ewpAsyncLaunchInFlight.fetch_sub(1);
+            delete toLaunch;
+        }
+    } else {
+        delete toLaunch;
+    }
 }
 
 static bool EwpIsNearPill(POINT pt) {
@@ -11905,13 +12672,39 @@ static bool EwpParseShortcut(const std::wstring& spec, UINT& mods, UINT& vk) {
     std::wstring tok;
     while (std::getline(ss, tok, L'+')) {
         tok = EwpTrim(tok);
-        if (_wcsicmp(tok.c_str(), L"Alt") == 0) mods |= MOD_ALT;
-        else if (_wcsicmp(tok.c_str(), L"Ctrl") == 0) mods |= MOD_CONTROL;
+        if (tok.empty()) continue;
+        if (_wcsicmp(tok.c_str(), L"Alt") == 0)        mods |= MOD_ALT;
+        else if (_wcsicmp(tok.c_str(), L"Ctrl") == 0)  mods |= MOD_CONTROL;
         else if (_wcsicmp(tok.c_str(), L"Shift") == 0) mods |= MOD_SHIFT;
-        else if (_wcsicmp(tok.c_str(), L"Win") == 0) mods |= MOD_WIN;
+        else if (_wcsicmp(tok.c_str(), L"Win") == 0)   mods |= MOD_WIN;
+        else if ((tok[0] == L'F' || tok[0] == L'f') && tok.size() >= 2 && tok.size() <= 3 && iswdigit(tok[1])) {
+            int fnum = _wtoi(tok.c_str() + 1);
+            if (fnum >= 1 && fnum <= 24) vk = VK_F1 + (UINT)(fnum - 1);
+        }
+        else if (_wcsicmp(tok.c_str(), L"Space") == 0)                           vk = VK_SPACE;
+        else if (_wcsicmp(tok.c_str(), L"Enter") == 0 || _wcsicmp(tok.c_str(), L"Return") == 0) vk = VK_RETURN;
+        else if (_wcsicmp(tok.c_str(), L"Tab") == 0)                             vk = VK_TAB;
+        else if (_wcsicmp(tok.c_str(), L"Esc") == 0 || _wcsicmp(tok.c_str(), L"Escape") == 0)   vk = VK_ESCAPE;
+        else if (_wcsicmp(tok.c_str(), L"Backspace") == 0)                       vk = VK_BACK;
+        else if (_wcsicmp(tok.c_str(), L"Home") == 0)                            vk = VK_HOME;
+        else if (_wcsicmp(tok.c_str(), L"End") == 0)                             vk = VK_END;
+        else if (_wcsicmp(tok.c_str(), L"PageUp") == 0 || _wcsicmp(tok.c_str(), L"PgUp") == 0)   vk = VK_PRIOR;
+        else if (_wcsicmp(tok.c_str(), L"PageDown") == 0 || _wcsicmp(tok.c_str(), L"PgDn") == 0) vk = VK_NEXT;
+        else if (_wcsicmp(tok.c_str(), L"Left") == 0)                            vk = VK_LEFT;
+        else if (_wcsicmp(tok.c_str(), L"Right") == 0)                           vk = VK_RIGHT;
+        else if (_wcsicmp(tok.c_str(), L"Up") == 0)                              vk = VK_UP;
+        else if (_wcsicmp(tok.c_str(), L"Down") == 0)                            vk = VK_DOWN;
+        else if (_wcsicmp(tok.c_str(), L"Insert") == 0 || _wcsicmp(tok.c_str(), L"Ins") == 0)    vk = VK_INSERT;
+        else if (_wcsicmp(tok.c_str(), L"Delete") == 0 || _wcsicmp(tok.c_str(), L"Del") == 0)    vk = VK_DELETE;
+        else if (_wcsicmp(tok.c_str(), L"Minus") == 0)                           vk = VK_OEM_MINUS;
+        else if (_wcsicmp(tok.c_str(), L"Plus") == 0 || _wcsicmp(tok.c_str(), L"Equals") == 0)   vk = VK_OEM_PLUS;
         else if (tok.size() == 1) vk = (UINT)towupper(tok[0]);
     }
-    return (mods != 0 && vk != 0);
+    if (mods == 0 || vk == 0) {
+        Wh_Log(L"EWP: invalid shortcut spec '%s'", clean.c_str());
+        return false;
+    }
+    return true;
 }
 
 static void EwpRegisterHotkeys() {
@@ -11920,10 +12713,14 @@ static void EwpRegisterHotkeys() {
     UnregisterHotKey(g_ewpPillWnd, HOTKEY_EWP_CAPTURE);
     if (!g_ewpEnabled.load()) return;
     UINT m = 0, k = 0;
-    if (EwpParseShortcut(g_ewpToggleHk, m, k))
-        RegisterHotKey(g_ewpPillWnd, HOTKEY_EWP_TRIGGER, m | MOD_NOREPEAT, k);
-    if (EwpParseShortcut(g_ewpCaptureHk, m, k))
-        RegisterHotKey(g_ewpPillWnd, HOTKEY_EWP_CAPTURE, m | MOD_NOREPEAT, k);
+    if (EwpParseShortcut(g_ewpToggleHk, m, k)) {
+        if (!RegisterHotKey(g_ewpPillWnd, HOTKEY_EWP_TRIGGER, m | MOD_NOREPEAT, k))
+            Wh_Log(L"EWP: RegisterHotKey failed for toggle '%s' (err=%lu)", g_ewpToggleHk.c_str(), GetLastError());
+    }
+    if (EwpParseShortcut(g_ewpCaptureHk, m, k)) {
+        if (!RegisterHotKey(g_ewpPillWnd, HOTKEY_EWP_CAPTURE, m | MOD_NOREPEAT, k))
+            Wh_Log(L"EWP: RegisterHotKey failed for capture '%s' (err=%lu)", g_ewpCaptureHk.c_str(), GetLastError());
+    }
 }
 
 static int EwpHitTestArcDock(POINT pt, int* outWsIdx, int* outSubAppIdx, bool* outAdd, bool* outOnCardDel) {
@@ -12020,6 +12817,8 @@ static void EwpDeleteWorkspaceAt(int wsIdx) {
     if (wsIdx >= 0 && wsIdx < (int)g_ewpWorkspaces.size()) {
         g_ewpWorkspaces.erase(g_ewpWorkspaces.begin() + wsIdx);
         remaining = (int)g_ewpWorkspaces.size();
+        if (wsIdx < g_ewpFocusIdx) --g_ewpFocusIdx;
+        if (wsIdx < g_ewpScrollIdx) --g_ewpScrollIdx;
         if (g_ewpFocusIdx >= remaining)
             g_ewpFocusIdx = std::max(0, remaining - 1);
         if (g_ewpScrollIdx >= remaining)
@@ -12036,7 +12835,8 @@ static void EwpDeleteWorkspaceAt(int wsIdx) {
     g_ewpPreviewEditMode = false;
     g_ewpPrevActiveWsIdx = -1;
     g_ewpPrevChipIdx     = -1;
-    EwpRenderHoverDock();
+    if (g_ewpDockState != EWP_DOCK_CLOSED)
+        EwpRenderHoverDock();
 }
 
 static void EwpOpenWorkspaceCustomizeMode(int wsIdx, int subAppIdx) {
@@ -12533,13 +13333,17 @@ static LRESULT CALLBACK EwpPillProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             return 0;
         }
         if (wParam == EWP_TIMER_RESTORE) {
-            DWORD nowTick = GetTickCount();
+            ULONGLONG nowTick = GetTickCount64();
+            bool isEmpty = true;
+            if (g_csInitialized) EnterCriticalSection(&g_cs);
             for (size_t i = 0; i < g_ewpPendingRestores.size();) {
-                if (g_ewpPendingRestores[i].matched || (int)(nowTick - g_ewpPendingRestores[i].expireTick) >= 0)
+                if (g_ewpPendingRestores[i].matched || nowTick >= g_ewpPendingRestores[i].expireTick)
                     g_ewpPendingRestores.erase(g_ewpPendingRestores.begin() + i);
                 else ++i;
             }
-            if (g_ewpPendingRestores.empty()) KillTimer(hwnd, EWP_TIMER_RESTORE);
+            isEmpty = g_ewpPendingRestores.empty();
+            if (g_csInitialized) LeaveCriticalSection(&g_cs);
+            if (isEmpty && g_ewpAsyncLaunchInFlight.load() <= 0) KillTimer(hwnd, EWP_TIMER_RESTORE);
             return 0;
         }
         break;
@@ -12668,8 +13472,10 @@ static LRESULT CALLBACK EwpPillProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                             if (hitWs >= 0 && !hitAdd) targetWs = hitWs;
                         }
                     }
-                    PostMessageW(hwnd, WM_EWP_DROP_APP_PATH, (WPARAM)targetWs,
-                                 (LPARAM)(new std::wstring(exe)));
+                    auto* pDrop = new std::wstring(exe);
+                    if (!PostMessageW(hwnd, WM_EWP_DROP_APP_PATH, (WPARAM)targetWs, (LPARAM)pDrop)) {
+                        delete pDrop;
+                    }
                     return 0;
                 }
             }
@@ -12679,7 +13485,13 @@ static LRESULT CALLBACK EwpPillProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     }
     case WM_EWP_OBJSHOW_EVENT: {
         HWND shown = (HWND)lParam;
-        if (!shown || !IsWindow(shown) || !IsWindowVisible(shown) || g_ewpPendingRestores.empty()) return 0;
+        bool hasPending = false;
+        if (g_csInitialized) {
+            EnterCriticalSection(&g_cs);
+            hasPending = !g_ewpPendingRestores.empty();
+            LeaveCriticalSection(&g_cs);
+        }
+        if (!shown || !IsWindow(shown) || !IsWindowVisible(shown) || !hasPending) return 0;
         if (GetAncestor(shown, GA_ROOT) != shown) return 0;
         if (GetWindow(shown, GW_OWNER) != NULL) return 0;
         if (GetWindowLongPtrW(shown, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return 0;
@@ -12688,46 +13500,68 @@ static LRESULT CALLBACK EwpPillProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         GetWindowThreadProcessId(shown, &shownPid);
 
         // Prefer exact PID match when available
-        if (shownPid != 0) {
+        if (shownPid != 0 && g_csInitialized) {
+            EwpAppLayoutEntry matchedEntry;
+            RECT matchedRect = {};
+            bool foundPid = false;
+            EnterCriticalSection(&g_cs);
             for (auto& slot : g_ewpPendingRestores) {
                 if (!slot.matched && slot.launchedPid != 0 && slot.launchedPid == shownPid) {
                     slot.matched = true;
-                    EwpPlaceWindowGuarded(shown, slot.entry, slot.targetWorkRect);
-                    return 0;
+                    matchedEntry = slot.entry;
+                    matchedRect = slot.targetWorkRect;
+                    foundPid = true;
+                    break;
                 }
+            }
+            LeaveCriticalSection(&g_cs);
+            if (foundPid) {
+                EwpPlaceWindowGuarded(shown, matchedEntry, matchedRect);
+                return 0;
             }
         }
 
         std::wstring exe, aumid;
         if (!EwpResolveWindowApp(shown, exe, aumid)) return 0;
-        DWORD nowTick = GetTickCount();
-        for (auto& slot : g_ewpPendingRestores) {
-            if (slot.matched || slot.entry.exePath.empty()) continue;
-            bool allowExeFallback = (slot.launchedPid == 0) ||
-                                    ((nowTick - slot.launchTick) >= 1000);
-            if (!allowExeFallback) {
-                HANDLE hProc = OpenProcess(SYNCHRONIZE, FALSE, slot.launchedPid);
-                if (!hProc) {
-                    allowExeFallback = true;
-                } else {
-                    if (WaitForSingleObject(hProc, 0) == WAIT_OBJECT_0)
+        ULONGLONG nowTick = GetTickCount64();
+        EwpAppLayoutEntry matchedExeEntry;
+        RECT matchedExeRect = {};
+        bool foundExe = false;
+        if (g_csInitialized) {
+            EnterCriticalSection(&g_cs);
+            for (auto& slot : g_ewpPendingRestores) {
+                if (slot.matched || slot.entry.exePath.empty()) continue;
+                bool allowExeFallback = (slot.launchedPid == 0) ||
+                                        ((nowTick - slot.launchTick) >= 1000ULL);
+                if (!allowExeFallback) {
+                    HANDLE hProc = OpenProcess(SYNCHRONIZE, FALSE, slot.launchedPid);
+                    if (!hProc) {
                         allowExeFallback = true;
-                    CloseHandle(hProc);
+                    } else {
+                        if (WaitForSingleObject(hProc, 0) == WAIT_OBJECT_0)
+                            allowExeFallback = true;
+                        CloseHandle(hProc);
+                    }
+                }
+                if (allowExeFallback &&
+                    _wcsicmp(PathFindFileNameW(slot.entry.exePath.c_str()), PathFindFileNameW(exe.c_str())) == 0) {
+                    slot.matched = true;
+                    matchedExeEntry = slot.entry;
+                    matchedExeRect = slot.targetWorkRect;
+                    foundExe = true;
+                    break;
                 }
             }
-            if (allowExeFallback &&
-                _wcsicmp(PathFindFileNameW(slot.entry.exePath.c_str()), PathFindFileNameW(exe.c_str())) == 0) {
-                slot.matched = true;
-                EwpPlaceWindowGuarded(shown, slot.entry, slot.targetWorkRect);
-                break;
-            }
+            LeaveCriticalSection(&g_cs);
+        }
+        if (foundExe) {
+            EwpPlaceWindowGuarded(shown, matchedExeEntry, matchedExeRect);
         }
         return 0;
     }
     case WM_EWP_CAPTURE_DONE: {
         auto* ws = (EwpLayoutWorkspace*)lParam;
-        int appendIdx = g_ewpAppendTargetWs;
-        g_ewpAppendTargetWs = -1;
+        int appendIdx = (int)(INT_PTR)wParam;
         if (ws) {
             if (ws->apps.empty()) {
                 EwpShowToast(L"No visible windows");
@@ -12822,7 +13656,6 @@ static LRESULT CALLBACK EwpPillProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 }
 
 static bool g_ewpClassesRegistered = false;
-static bool g_ewpCreateFailed      = false;
 
 static void EwpSyncWinEventHooksOnUiThread() {
     if (g_ewpEnabled.load() && g_ewpPillWnd && IsWindow(g_ewpPillWnd)) {
@@ -12895,7 +13728,8 @@ static void EwpLoadSettingsOnUiThread() {
     g_ewpMaxApps        = std::max(2, std::min(12, rawMaxApps > 0 ? rawMaxApps : 8));
     g_ewpIgnoreOccluded = (Wh_GetIntSetting(L"edgeWorkspaces.ignoreOccludedWindows") != 0);
     g_ewpCaptureUrl     = (Wh_GetIntSetting(L"edgeWorkspaces.captureBrowserActiveTab") != 0);
-    g_ewpReuseOpen      = (Wh_GetIntSetting(L"edgeWorkspaces.reuseOpenWindows") != 0);
+    g_ewpReuseOpen          = (Wh_GetIntSetting(L"edgeWorkspaces.reuseOpenWindows") != 0);
+    g_ewpAutoGroupByMonitor = (Wh_GetIntSetting(L"edgeWorkspaces.autoGroupByMonitor") != 0);
     {
         std::wstring rawEx = ReadStringSetting(L"edgeWorkspaces.excludedProcesses");
         for (wchar_t& c : rawEx) if (c == L';' || c == L'|') c = L',';
@@ -12940,11 +13774,18 @@ static void EwpApplySettingsOnUiThread() {
     EwpApplyLoadedSettingsOnUiThread();
 }
 
+static void EwpRecoverOnUiThread() {
+    EwpCreateWindowsOnUiThread();
+    if (g_ewpEnabled.load()) {
+        EwpRenderPill();
+        if (g_ewpDockState != EWP_DOCK_CLOSED) EwpRenderHoverDock();
+    }
+}
+
 static void EwpCreateWindowsOnUiThread() {
     if (g_ewpPillWnd && IsWindow(g_ewpPillWnd)) {
         return;
     }
-    if (g_ewpCreateFailed) return;
 
     HINSTANCE hInst = GetModHInstance();
     if (!g_ewpClassesRegistered) {
@@ -12991,7 +13832,7 @@ static void EwpCreateWindowsOnUiThread() {
                                         EWP_TOAST_CLASS, L"", WS_POPUP, 0, 0, 160, 28, NULL, NULL, hInst, NULL);
 
     if (!g_ewpPillWnd) {
-        g_ewpCreateFailed = true;
+        Wh_Log(L"EWP: CreateWindowExW failed for pill window (err=%lu) -- will retry", GetLastError());
         return;
     }
 
@@ -13015,6 +13856,7 @@ static void EwpDestroyWindowsOnUiThread() {
         UnregisterHotKey(g_ewpPillWnd, HOTKEY_EWP_CAPTURE);
         DestroyWindow(g_ewpPillWnd); g_ewpPillWnd = NULL;
     }
+    EwpReleasePresentCache();
     EwpDestroyPreviewCache();
     EwpClearIconCache();
     HINSTANCE hInst = GetModHInstance();
@@ -13023,6 +13865,7 @@ static void EwpDestroyWindowsOnUiThread() {
     UnregisterClassW(EWP_PREVIEW_CLASS,  hInst);
     UnregisterClassW(EWP_DOCK_CLASS,     hInst);
     UnregisterClassW(EWP_PILL_CLASS,     hInst);
+    g_ewpClassesRegistered = false;
 }
 
 static DWORD WINAPI UiThreadProc(LPVOID) {
@@ -13039,6 +13882,7 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     if (ok) ok = CreateGhostWindow();
     if (ok) {
         SyncKeyboardGestureHookOnUiThread();
+        QpArmBootTrayHookOnUiThread();
         EwpCreateWindowsOnUiThread();
 
         // Snap position immediately so there is no fly-in from (0,0) at startup.
@@ -13087,11 +13931,14 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     // happens here; the plain GDI/DIB/CS/icon frees stay in WhTool_ModUninit (which runs
     // this teardown's globals as harmless no-ops after it joins this thread). DIBs
     // are intentionally NOT deleted here to avoid a double-free with WhTool_ModUninit.
+    QpDisarmBootTrayHookOnUiThread();
     StopKeyboardGestureHookThread();
     if (g_overlayWnd && IsWindow(g_overlayWnd) && g_hotkeyKey != 0 && g_hotkeyMods != 0)
         UnregisterHotKey(g_overlayWnd, HOTKEY_PIN_ID);
     EwpDestroyWindowsOnUiThread();
     if (g_wsPopupWnd) { DestroyWindow(g_wsPopupWnd);  g_wsPopupWnd  = NULL; }
+    HideLiveThumbnailWindow();
+    if (g_thumbWnd)   { DestroyWindow(g_thumbWnd);    g_thumbWnd    = NULL; }
     if (g_tooltipWnd) { DestroyWindow(g_tooltipWnd);  g_tooltipWnd  = NULL; }
     if (g_ghostWnd)  { DestroyWindow(g_ghostWnd);  g_ghostWnd  = NULL; }
     if (g_overlayWnd){ DestroyWindow(g_overlayWnd);g_overlayWnd= NULL; }
@@ -13103,6 +13950,10 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
         UnregisterClassW(GHOST_CLASS,           hInst);   // QPDockGhost
         UnregisterClassW(L"QPDockWorkspacePopup", hInst);
         UnregisterClassW(L"QPDockTooltip",      hInst);
+        UnregisterClassW(L"QPDockLiveThumb",    hInst);
+        g_wsClassRegistered    = false;
+        g_ttClassRegistered    = false;
+        g_thumbClassRegistered = false;
     }
     if (SUCCEEDED(hrCom)) CoUninitialize();
     return 0;
@@ -13126,6 +13977,17 @@ static void LoadSettings() {
     SHOW_WORKSPACE_DIVIDER      = Wh_GetIntSetting(L"workspaces.showWorkspaceDivider") != 0;
     CORNER_ROUNDNESS            = std::max(0, std::min(100, Wh_GetIntSetting(L"dock.cornerRoundness")));
     SHOW_TOOLTIPS               = Wh_GetIntSetting(L"dock.showTooltips") != 0;
+    ENABLE_LIVE_THUMBNAIL       = Wh_GetIntSetting(L"dock.enableLiveThumbnail") != 0;
+    {
+        std::wstring ts = ReadStringSetting(L"dock.thumbnailSize");
+        if (_wcsicmp(ts.c_str(), L"small") == 0) {
+            THUMBNAIL_SIZE_PRESET = 0;
+        } else if (_wcsicmp(ts.c_str(), L"large") == 0) {
+            THUMBNAIL_SIZE_PRESET = 2;
+        } else {
+            THUMBNAIL_SIZE_PRESET = 1;
+        }
+    }
     {
         std::wstring st = ReadStringSetting(L"dock.dockStyle");
         if (_wcsicmp(st.c_str(), L"glassBorder") == 0) {
@@ -13264,6 +14126,7 @@ BOOL WhTool_ModInit() {
 
     // set per-monitor-v2 DPI before the first RefreshTaskbarCache()
     // geometry probe below, matching the UI/worker threads (tool host isn't Explorer).
+    g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     // Windows 11 only. On older builds the mod can never produce
     // a supported layout, so return FALSE immediately -- creating NO resources
@@ -13304,21 +14167,25 @@ BOOL WhTool_ModInit() {
 
     g_exitEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!g_exitEvent) { WhTool_ModUninit(); return FALSE; }
+    g_bootGeomWakeEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
 
     QueryPerformanceFrequency(&g_perfFreq);  // enable sub-ms animation timing
-    g_bootStartTime = GetTickCount();
-    g_systemState   = STATE_BOOT;
+    g_bootStartTime     = GetTickCount();
+    g_systemState       = STATE_BOOT;
     g_layoutUnsupported = false;   // re-probe layout fresh on init
+    g_resetTaskbarPending.store(false);
+    g_fullRecoveryPending.store(false);
+    g_bootGeomSignal.store(false);
+    g_bootHookActive.store(false);
+    g_uiaStartCacheDirty.store(true);
 
-
-    // single non-blocking geometry probe. Try once so the FIRST
-    // paint uses correct geometry when the taskbar/DWM are already up (the common
-    // reload case). If composition isn't ready yet (cold boot) g_dockLocalW stays
-    // 0 -- but we no longer Sleep-retry on the lifecycle thread: the worker's
-    // 100 ms boot poll + snap-position logic recovers the geometry within one
-    // cycle, so we don't block Explorer startup / the Windhawk UI here.
+    // Initialize theme + DPI-scaled constants (ICON_SIZE, GHOST_SIZE) and load
+    // pins BEFORE starting threads, while leaving RefreshTaskbarCache() strictly
+    // to WorkerThread (single geometry State Owner). WorkerThread runs its first
+    // geometry pass immediately on startup (0 ms wait) and wakes instantaneously
+    // on Shell_TrayWnd layout events via g_bootGeomWakeEvent.
     RefreshSystemLightTheme();
-    RefreshTaskbarCache();
+    RefreshDpiScale();
     LoadPinnedApps();
 
     // all top-level windows and the pin hotkey are now
@@ -13344,7 +14211,7 @@ BOOL WhTool_ModInit() {
     // write g_taskbarAutoHide and call RepositionOverlay() concurrently. The worker is
     // now the single owner of the auto-hide state, so there is no startup race window.
 
-    Wh_Log(L"INIT: v3.2026.1811 OK. state=%d pinned=%d reorder=%d explorerWorkspaces=%d delay=%d hotkey=0x%X+0x%X autohide=%d",
+    Wh_Log(L"INIT: v3.2026.2512 OK. state=%d pinned=%d reorder=%d explorerWorkspaces=%d delay=%d hotkey=0x%X+0x%X autohide=%d",
               g_systemState, (int)g_pinnedApps.size(),
               (int)ENABLE_REORDER,
               (int)ENABLE_EXPLORER_WORKSPACE_PINS,
@@ -13407,7 +14274,10 @@ void WhTool_ModUninit() {
     }
 
     if (g_ewpCapThread) {
-        WaitForSingleObject(g_ewpCapThread, INFINITE);
+        if (WaitForSingleObject(g_ewpCapThread, 3000) == WAIT_TIMEOUT) {
+            Wh_Log(L"UNINIT: g_ewpCapThread still waiting on external UIA -- completing wait");
+            WaitForSingleObject(g_ewpCapThread, INFINITE);
+        }
         CloseHandle(g_ewpCapThread);
         g_ewpCapThread = NULL;
     }
@@ -13434,6 +14304,10 @@ void WhTool_ModUninit() {
         g_restoreExecCsInit = false;
     }
 
+    if (g_bootGeomWakeEvent) {
+        CloseHandle(g_bootGeomWakeEvent);
+        g_bootGeomWakeEvent = NULL;
+    }
     if (g_exitEvent) {
         CloseHandle(g_exitEvent);
         g_exitEvent = NULL;

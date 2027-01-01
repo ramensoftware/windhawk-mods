@@ -2,7 +2,7 @@
 // @id              taskbar-audio-flipper
 // @name            Taskbar Audio Flipper
 // @description     A taskbar widget that switches between your speakers, headsets and microphones with a click, and turns a webcam on and off
-// @version         1.5.0
+// @version         1.7.0
 // @author          Lucidic15
 // @github          https://github.com/Lucidic15
 // @include         explorer.exe
@@ -30,11 +30,13 @@ On the Output and Input sections:
 
 - **Hover**: a flyout opens above it with the device's name, a volume slider, and the device icon
   as a mute button, like the Windows 11 volume flyout. The output's has a volume mixer too: each
-  app using the output, with its icon (click it to mute the app) and volume, and a gear for
-  Windows' volume mixer settings. **More volume settings** at the bottom opens Windows' Sound
-  settings. To do without it, turn off **Show volume flyout on hover** in the menu.
+  app using the output, with its icon (click it to mute the app) and volume (scroll over it to
+  turn it up or down), and a gear for Windows' volume mixer settings. **More volume settings** at
+  the bottom opens Windows' Sound settings. To do without it, turn off **Show volume flyout on
+  hover** in the menu.
 - **Left-click**: switch to the next device.
-- **Scroll**: turn the volume (or microphone level) up or down.
+- **Scroll**: turn the volume (or microphone level) up or down. To do without it, turn off
+  **Change volume by scrolling** in the menu (scrolling over the volume flyout still works).
 - **Middle-click**: mute / unmute.
 
 After you change the output volume, the mod plays the Windows "Default Beep" ding at the new level,
@@ -46,16 +48,28 @@ rotation, whether to switch the communications device too, and links to the Wind
 
 **Icons only**, in the menu, shows just the sections' icons, without the names, volume levels and
 bars. Switching the output or input then shows its name in a popup for a moment (**Show popup on
-change**, in the Output or Input submenu, turns that off).
+change**, in the Output or Input submenu, turns that off). **Icon size**, also in the menu, makes the
+icons smaller or larger.
 
 **Position**, in the menu or the mod's settings (whichever you changed last), puts the widget left
 of the notification area, of the Wi-Fi, volume and battery icons, or of the clock, where the
 taskbar makes room for it. It can also go at the left end of the taskbar, over it, right of the
 Widgets button: that's free when the taskbar's icons are centered.
 
+**Show on**, in the menu or the mod's settings (**Show on display**, whichever you changed last),
+puts the widget on another display's taskbar, when Windows shows the taskbar on all displays (**Show
+my taskbar on all displays**, in Settings > Personalization > Taskbar > Taskbar behaviors). The menu
+lists each display with its number and its monitor's name. The number is Windows' own for the
+display, which may not be the one Settings > System > Display shows; a display chosen from the menu
+stays with its monitor if Windows numbers the displays anew. While the chosen display has no taskbar
+(it isn't connected, say), the widget is on the main display's, and it goes back once there is one.
+
 **Change icons…**, at the end of the menu, picks other glyphs from the Windows icon font for the
 widget's icons (each kind of device, muted, and the webcam), and for the icons of Taskbar Snipper
-and Taskbar RDP Launcher when they're running.
+and Taskbar RDP Launcher when they're running. It also lists each active output and input, to give
+one an icon of its own: to tell two microphones apart, say. **Default** gives it back its kind's.
+**Change device icons…**, in the Output and Input submenus, opens it too. A device with an icon of
+its own keeps it while muted, struck through.
 
 Devices are shown with the name they have in the Windows Sound control panel, and a Fluent icon for
 their kind (speakers, headphones, headset, monitor or microphone) in the taskbar's color, like the
@@ -84,19 +98,19 @@ your User Account Control settings.
 From the left: [Taskbar Snipper](https://windhawk.net/mods/taskbar-snipper),
 [Taskbar Audio Flipper](https://windhawk.net/mods/taskbar-audio-flipper) and
 [Taskbar RDP Launcher](https://windhawk.net/mods/taskbar-rdp-launcher). With their mods running
-too, widgets in the same position sit side by side, in that order; right-click one and choose
-**Move left** or **Move right** to change it.
+too, widgets in the same position, on the same display, sit side by side, in that order;
+right-click one and choose **Move left** or **Move right** to change it.
 
 ## Good to know
 
 - The mod needs Windows 11, whose taskbar the widget is part of. The first time it starts,
   Windhawk downloads Microsoft's symbols for the taskbar, to find its way in; that can take a
   moment.
-- The widget is on the main display's taskbar only.
+- On a taskbar made shorter (with Taskbar height and icon size, say), the widget shrinks to fit.
 
 ## Settings
 
-The sections, the click rotation and the webcam settings are kept in the mod's storage, which
+The sections, the click rotation, the icons and the webcam settings are kept in the mod's storage, which
 Windhawk removes along with the mod. The first time it runs, the mod takes on the settings of the
 AudioFlipper app, if you have it (from `%APPDATA%\AudioFlipper\settings.txt`, which it doesn't
 change). Use the app or the mod, not both: each shows its own widget.
@@ -107,12 +121,15 @@ change). Use the app or the mod, not both: each shows its own widget.
 /*
 - position: tray
   $name: Position
-  $description: Where on the taskbar the widget goes. At the left end, it's over the taskbar, right of the Widgets button, which is free when the taskbar's icons are centered. The widget's right-click menu can change this too; whichever you changed last is used. The Taskbar Snipper and Taskbar RDP Launcher widgets in the same position sit beside it.
+  $description: Where on the taskbar the widget goes. At the left end, it's over the taskbar, right of the Widgets button, which is free when the taskbar's icons are centered. The widget's right-click menu can change this too; whichever you changed last is used. The Taskbar Snipper and Taskbar RDP Launcher widgets in the same position, on the same display, sit beside it.
   $options:
   - tray: Left of the notification area
   - systemIcons: Left of the Wi-Fi, volume and battery icons
   - clock: Left of the clock
   - left: At the left end of the taskbar
+- display: 0
+  $name: Show on display
+  $description: Which display's taskbar the widget is on, when Windows shows the taskbar on all displays. 0 is the main display; another display goes by Windows' number for it (n of its device name, DISPLAYn), which may not be the one Settings > System > Display shows. The widget's right-click menu lists each display's number under Show on. While that display has no taskbar, the widget is on the main display's. The menu can change this too; whichever you changed last is used.
 */
 // ==/WindhawkModSettings==
 
@@ -1103,6 +1120,25 @@ HWND OwnTaskbar() {
     return nullptr;
 }
 
+// The taskbars of the displays other than the main one, when Windows shows the taskbar on all
+// displays.
+std::vector<HWND> OtherTaskbars() {
+    std::vector<HWND> taskbars;
+    for (HWND window = FindWindowExW(nullptr, nullptr, L"Shell_SecondaryTrayWnd", nullptr); window;
+         window = FindWindowExW(nullptr, window, L"Shell_SecondaryTrayWnd", nullptr)) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(window, &process);
+        if (process == GetCurrentProcessId()) {
+            taskbars.push_back(window);
+        }
+    }
+    return taskbars;
+}
+
+// The taskbar the widget is in, or going into (the main display's or another's), for the app's
+// thread to know; null while it's in none.
+std::atomic<HWND> g_widgetTaskbar{nullptr};
+
 // Whether the process is an Explorer.
 bool IsExplorerProcess(DWORD processId) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
@@ -1235,6 +1271,16 @@ struct PickerWidget {
     std::vector<PickerIcon> icons;
 };
 
+// A widget's further icons, which the picker shows in groups of their own, each under its heading
+// (Taskbar Audio Flipper's outputs and inputs). Set by the widget, and called on the app's thread:
+// g_setMore gives one a glyph, or its own back (0), and is false without such an icon.
+struct MoreIcons {
+    std::wstring heading;
+    std::vector<PickerIcon> icons;
+};
+std::function<std::vector<MoreIcons>()> g_moreIcons;
+std::function<bool(std::wstring_view id, int glyph)> g_setMore;
+
 std::vector<std::wstring_view> SplitText(std::wstring_view text, wchar_t separator) {
     std::vector<std::wstring_view> parts;
     while (true) {
@@ -1291,6 +1337,23 @@ LRESULT OnCopyData(HWND self, HWND from, const COPYDATASTRUCT& data, bool& chang
                         L"\t" + std::to_wstring((int)g_glyphs[i].load());
             }
             Send(from, self, kList, list);
+            // The further icons go as more lists, which any widget's picker shows as more groups.
+            auto field = [](std::wstring text) {
+                std::replace_if(text.begin(), text.end(), [](wchar_t c) { return c == L'\t' || c == L'\n' || c == L'\r'; }, L' ');
+                return text;
+            };
+            for (const MoreIcons& more : g_moreIcons ? g_moreIcons() : std::vector<MoreIcons>()) {
+                if (more.icons.empty()) {
+                    continue;
+                }
+                list = field(more.heading) + L"\t" + std::to_wstring(g_widgetOrder);
+                for (size_t i = 0; i < more.icons.size() && i < kMaxIcons; i++) {
+                    const PickerIcon& icon = more.icons[i];
+                    list += L"\n" + field(icon.id) + L"\t" + field(icon.name) + L"\t" + std::to_wstring((int)icon.glyph) + L"\t" +
+                            std::to_wstring((int)icon.current);
+                }
+                Send(from, self, kList, list);
+            }
             return TRUE;
         }
         case kList: {
@@ -1325,7 +1388,7 @@ LRESULT OnCopyData(HWND self, HWND from, const COPYDATASTRUCT& data, bool& chang
             if (glyph != 0 && !IsGlyph(glyph)) {
                 return FALSE;
             }
-            changed = Set(fields[0], glyph);
+            changed = Set(fields[0], glyph) || (g_setMore && g_setMore(fields[0], glyph));
             return changed;
         }
     }
@@ -1342,6 +1405,9 @@ public:
     std::function<void(WPARAM event)> onDeviceChange;
     std::function<void()> onTaskbarCreated;  // Explorer made the taskbar (as it started, say).
     std::function<void()> onIconsChanged;    // The icon picker gave one of the widget's icons another glyph.
+    // A display, or another display's taskbar, came or went: the widget may belong elsewhere now.
+    // Called a few times over the next seconds, as the taskbars settle.
+    std::function<void()> onTaskbarsChanged;
 
     bool Create(const wchar_t* className) {
         if (const wchar_t* registered = RegisterForwardingClass<OwnerWindow>(className)) {
@@ -1349,11 +1415,23 @@ public:
         }
         if (hwnd_) {
             SetPropW(hwnd_, WidgetIcons::kWindowProperty, (HANDLE)1);  // For the other widgets to find.
+            // Windows made or destroyed in Explorer, to see other displays' taskbars come and go
+            // (with Show my taskbar on all displays, say), which no message tells. Heard on this
+            // thread, later.
+            watching_ = this;
+            winEventHook_ = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, nullptr, OnWinEvent, GetCurrentProcessId(), 0,
+                                            WINEVENT_OUTOFCONTEXT);
         }
         return hwnd_ != nullptr;
     }
 
     ~OwnerWindow() {
+        if (winEventHook_) {
+            UnhookWinEvent(winEventHook_);
+        }
+        if (watching_ == this) {
+            watching_ = nullptr;
+        }
         if (hwnd_) {
             RemovePropW(hwnd_, WidgetIcons::kWindowProperty);
             DestroyWindow(hwnd_);
@@ -1362,6 +1440,13 @@ public:
 
     HWND Handle() const { return hwnd_; }
 
+    // Calls onTaskbarsChanged a few times over the next seconds: a display's taskbar is made some
+    // time after the display comes, and set in place on it after that.
+    void TaskbarsChanged() {
+        taskbarChecks_ = 0;
+        SetTimer(hwnd_, kTaskbarsTimer, kTaskbarCheckDelays[0], nullptr);
+    }
+
     bool HandleMessage(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& result) {
         if (message == WM_SETTINGCHANGE && onSettingChange) {
             onSettingChange();
@@ -1369,6 +1454,18 @@ public:
             onDeviceChange(wParam);
         } else if (message == TaskbarCreatedMessage() && onTaskbarCreated) {
             onTaskbarCreated();
+        } else if (message == WM_DISPLAYCHANGE) {
+            TaskbarsChanged();
+        } else if (message == WM_TIMER && wParam == kTaskbarsTimer) {
+            if (++taskbarChecks_ < (int)std::size(kTaskbarCheckDelays)) {
+                SetTimer(hwnd_, kTaskbarsTimer, kTaskbarCheckDelays[taskbarChecks_], nullptr);
+            } else {
+                KillTimer(hwnd_, kTaskbarsTimer);
+            }
+            if (onTaskbarsChanged) {
+                onTaskbarsChanged();
+            }
+            return true;
         } else if (message == WM_COPYDATA && lParam) {
             bool changed = false;
             result = WidgetIcons::OnCopyData(hwnd_, (HWND)wParam, *(const COPYDATASTRUCT*)lParam, changed);
@@ -1381,6 +1478,31 @@ public:
     }
 
     HWND hwnd_ = nullptr;
+
+private:
+    static constexpr UINT_PTR kTaskbarsTimer = 0x7442;
+    static constexpr UINT kTaskbarCheckDelays[] = {500, 1500, 3000, 5000};  // Between the checks, in ms.
+
+    // Another display's taskbar was made, or the taskbar the widget is in was destroyed.
+    static void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object, LONG child, DWORD, DWORD) {
+        if (!watching_ || !window || object != OBJID_WINDOW || child != CHILDID_SELF) {
+            return;
+        }
+        if (event == EVENT_OBJECT_DESTROY) {
+            if (window == g_widgetTaskbar) {
+                watching_->TaskbarsChanged();
+            }
+            return;
+        }
+        wchar_t className[32];
+        if (GetClassNameW(window, className, (int)std::size(className)) && wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) {
+            watching_->TaskbarsChanged();
+        }
+    }
+
+    static inline OwnerWindow* watching_ = nullptr;
+    HWINEVENTHOOK winEventHook_ = nullptr;
+    int taskbarChecks_ = 0;
 };
 
 // Forgets what the versions that dragged the widget along the taskbar kept: where it was, and its
@@ -1496,6 +1618,10 @@ namespace TaskbarXaml {
 void* g_taskBandSiteVftable = nullptr;  // CTaskBand's vftable for its ITaskListWndSite part.
 using GetTaskbarHost_t = void*(WINAPI*)(void* self, void* result);
 GetTaskbarHost_t g_getTaskbarHost = nullptr;
+// The same for the other displays' taskbars (CSecondaryTaskBand); without them the widget stays on
+// the main display's.
+void* g_secondaryTaskBandSiteVftable = nullptr;
+GetTaskbarHost_t g_getSecondaryTaskbarHost = nullptr;
 using FrameHeight_t = int(WINAPI*)(void* self);
 FrameHeight_t g_frameHeight = nullptr;
 using Decref_t = void(WINAPI*)(void* self);
@@ -1524,11 +1650,22 @@ bool HookTaskbarDll() {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_taskBandSiteVftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, &g_getTaskbarHost},
+        {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_secondaryTaskBandSiteVftable, nullptr, true},
+        {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+         &g_getSecondaryTaskbarHost,
+         nullptr,
+         true},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &g_frameHeight},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &g_decref},
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"}, &g_startTaskbarOriginal, StartTaskbarHook},
     };
-    return WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        return false;
+    }
+    if (!g_secondaryTaskBandSiteVftable || !g_getSecondaryTaskbarHost) {
+        Wh_Log(L"No symbols for the other displays' taskbars: the widget stays on the main display's");
+    }
+    return true;
 }
 
 UINT RunOnWindowThreadMessage() {
@@ -1594,12 +1731,22 @@ size_t ElementOffset() {
     return 0;
 }
 
+// Whether the window is another display's taskbar, rather than the main display's.
+bool IsSecondaryTaskbar(HWND taskbar) {
+    wchar_t className[32];
+    return GetClassNameW(taskbar, className, (int)std::size(className)) && wcscmp(className, L"Shell_SecondaryTrayWnd") == 0;
+}
+
 // The taskbar's XAML (on its thread): the task band behind the taskbar window has the
-// TaskbarHost, which has the taskbar's XAML element.
+// TaskbarHost, which has the taskbar's XAML element. Another display's taskbar has a task band of
+// its own (a CSecondaryTaskBand), behind its WorkerW window.
 wux::XamlRoot GetXamlRoot(HWND taskbar) {
-    HWND taskSwitcher = (HWND)GetPropW(taskbar, L"TaskbandHWND");
+    bool secondary = IsSecondaryTaskbar(taskbar);
+    void* siteVftable = secondary ? g_secondaryTaskBandSiteVftable : g_taskBandSiteVftable;
+    GetTaskbarHost_t getTaskbarHost = secondary ? g_getSecondaryTaskbarHost : g_getTaskbarHost;
+    HWND taskSwitcher = secondary ? FindWindowExW(taskbar, nullptr, L"WorkerW", nullptr) : (HWND)GetPropW(taskbar, L"TaskbandHWND");
     void* taskBand = taskSwitcher ? (void*)GetWindowLongPtrW(taskSwitcher, 0) : nullptr;
-    if (!taskBand || !g_taskBandSiteVftable || !g_getTaskbarHost || !g_frameHeight || !g_decref) {
+    if (!taskBand || !siteVftable || !getTaskbarHost || !g_frameHeight || !g_decref) {
         return nullptr;
     }
     // Its ITaskListWndSite part: the first slot with that vftable.
@@ -1608,12 +1755,12 @@ wux::XamlRoot GetXamlRoot(HWND taskbar) {
         if (i > 20 || !IsReadable(site, sizeof(void*))) {
             return nullptr;
         }
-        if (*site == g_taskBandSiteVftable) {
+        if (*site == siteVftable) {
             break;
         }
     }
     void* host[2] = {};  // A std::shared_ptr<TaskbarHost>: the object, and its reference count.
-    g_getTaskbarHost(site, host);
+    getTaskbarHost(site, host);
     wux::XamlRoot root{nullptr};
     size_t offset = ElementOffset();
     if (host[0] && offset && IsReadable((BYTE*)host[0] + offset, sizeof(IUnknown*))) {
@@ -1707,6 +1854,218 @@ void ChooseSlot(Slot slot) {
     Storage::SetString(L"PositionSetting", WindhawkUtils::StringSetting::make(L"position").get());
 }
 
+// ---- Which display's taskbar the widget is on: the main display's, or another's when Windows shows
+// the taskbar on all displays. Displays go by their number, n of their device name \\.\DISPLAYn (0
+// is the main display, whichever that is).
+
+int DisplaySetting() {
+    return std::max(0, Wh_GetIntSetting(L"display"));
+}
+
+// The display's number, from its device name (\\.\DISPLAYn); 0 if it hasn't one.
+int DeviceNumber(std::wstring_view device) {
+    std::wstring_view prefix = L"\\\\.\\DISPLAY";
+    if (device.substr(0, prefix.size()) != prefix) {
+        return 0;
+    }
+    return std::max(0, _wtoi(std::wstring(device.substr(prefix.size())).c_str()));
+}
+
+int DisplayNumber(HMONITOR monitor) {
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    return monitor && GetMonitorInfoW(monitor, &info) ? DeviceNumber(info.szDevice) : 0;
+}
+
+int TaskbarDisplay(HWND taskbar) {
+    return DisplayNumber(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST));
+}
+
+// The monitors' names (like "DELL U2720Q"), by their displays' device names (\\.\DISPLAYn). And in
+// devices, if given, the displays' device names by their monitors' device paths, which stay the
+// same when Windows numbers the displays anew.
+std::map<std::wstring, std::wstring> MonitorNames(std::map<std::wstring, std::wstring>* devices = nullptr) {
+    std::map<std::wstring, std::wstring> names;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+    LONG result = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER; attempt++) {  // The displays can change in between.
+        UINT32 pathCount = 0, modeCount = 0;
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) {
+            return names;
+        }
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        paths.resize(pathCount);
+    }
+    if (result != ERROR_SUCCESS) {
+        return names;
+    }
+    for (const DISPLAYCONFIG_PATH_INFO& path : paths) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = path.sourceInfo.adapterId;
+        source.header.id = path.sourceInfo.id;
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = path.targetInfo.adapterId;
+        target.header.id = path.targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
+            continue;
+        }
+        std::wstring name = Trim(target.monitorFriendlyDeviceName);
+        if (name.empty() && (target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED ||
+                             target.outputTechnology == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS)) {
+            name = L"Built-in display";
+        }
+        if (!name.empty()) {
+            names.emplace(source.viewGdiDeviceName, name);
+        }
+        if (devices && target.monitorDevicePath[0]) {
+            devices->emplace(target.monitorDevicePath, source.viewGdiDeviceName);
+        }
+    }
+    return names;
+}
+
+// The display chosen from the widget's menu, until the Show on display setting is changed; then the
+// setting's. One chosen from the menu goes with its monitor, as Windows can number the displays anew
+// (as one is plugged in again, say): while that monitor isn't there and another display has its
+// number, the main display.
+int ReadDisplay() {
+    int setting = DisplaySetting();
+    int chosen = Storage::GetInt(L"Display", -1);
+    if (chosen >= 0 && Storage::GetInt(L"DisplaySetting", -1) == setting) {
+        std::wstring monitor = chosen > 0 ? Storage::GetString(L"DisplayMonitor") : std::wstring();
+        if (monitor.empty()) {
+            return chosen;
+        }
+        std::map<std::wstring, std::wstring> devices;
+        MonitorNames(&devices);
+        if (auto found = devices.find(monitor); found != devices.end()) {
+            int now = DeviceNumber(found->second);
+            if (now > 0 && now != chosen) {
+                Storage::SetInt(L"Display", now);
+            }
+            return now > 0 ? now : chosen;
+        }
+        for (auto const& [path, device] : devices) {
+            if (DeviceNumber(device) == chosen) {
+                return 0;
+            }
+        }
+        return chosen;
+    }
+    if (chosen != -1) {
+        // The setting was changed after the display was chosen: the setting wins.
+        Storage::Delete(L"Display");
+        Storage::Delete(L"DisplaySetting");
+        Storage::Delete(L"DisplayMonitor");
+    }
+    return setting;
+}
+
+// Keeps the display chosen from the widget's menu, with its monitor and the setting it was chosen
+// over.
+void ChooseDisplay(int display) {
+    Storage::SetInt(L"Display", display);
+    Storage::SetInt(L"DisplaySetting", DisplaySetting());
+    std::wstring monitor;
+    if (display > 0) {
+        std::map<std::wstring, std::wstring> devices;
+        MonitorNames(&devices);
+        for (auto const& [path, device] : devices) {
+            if (DeviceNumber(device) == display) {
+                monitor = path;
+                break;
+            }
+        }
+    }
+    if (monitor.empty()) {
+        Storage::Delete(L"DisplayMonitor");
+    } else {
+        Storage::SetString(L"DisplayMonitor", monitor);
+    }
+}
+
+// The taskbar on the display (by its number; 0 for the main display): one of the other displays',
+// on the main taskbar's thread (where the widget's XAML lives), or else the main display's. Not
+// skip, a taskbar whose layout never came.
+HWND ChosenTaskbar(HWND main, int display, HWND skip) {
+    if (display <= 0 || !main || !g_secondaryTaskBandSiteVftable || !g_getSecondaryTaskbarHost || TaskbarDisplay(main) == display) {
+        return main;
+    }
+    DWORD thread = GetWindowThreadProcessId(main, nullptr);
+    for (HWND taskbar : OtherTaskbars()) {
+        if (taskbar != skip && GetWindowThreadProcessId(taskbar, nullptr) == thread && TaskbarDisplay(taskbar) == display) {
+            return taskbar;
+        }
+    }
+    return main;
+}
+
+// A display the widget can be on, for the widget's menu: one with a taskbar.
+struct DisplayChoice {
+    int display;  // Its number, 0 for the main display.
+    std::wstring label;
+    bool enabled = true;
+};
+
+// The displays with a taskbar: the main display first, then the others by number, each with its
+// monitor's name and where it is from the main one. And the chosen display, if it has no taskbar
+// now (unplugged, say), to show why the widget isn't there; not when the other displays' taskbars
+// can't be reached (their symbols weren't found), where only the main display is listed.
+std::vector<DisplayChoice> DisplayChoices(HWND main, int chosen) {
+    std::vector<DisplayChoice> choices;
+    if (!main) {
+        return choices;
+    }
+    std::map<std::wstring, std::wstring> names = MonitorNames();
+    auto nameOf = [&](HMONITOR monitor) {
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        auto found = GetMonitorInfoW(monitor, &info) ? names.find(info.szDevice) : names.end();
+        return found != names.end() ? found->second : std::wstring();
+    };
+    HMONITOR mainMonitor = MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST);
+    std::wstring mainName = nameOf(mainMonitor);
+    choices.push_back({0, mainName.empty() ? L"Main display" : L"Main display: " + mainName});
+    MONITORINFO mainInfo{sizeof(mainInfo)};
+    GetMonitorInfoW(mainMonitor, &mainInfo);
+    int mainDisplay = DisplayNumber(mainMonitor);
+    std::map<int, std::wstring> others;
+    bool reachable = g_secondaryTaskBandSiteVftable && g_getSecondaryTaskbarHost;
+    if (reachable) {
+        DWORD thread = GetWindowThreadProcessId(main, nullptr);
+        for (HWND taskbar : OtherTaskbars()) {
+            HMONITOR monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
+            int display = DisplayNumber(monitor);
+            MONITORINFO info{sizeof(info)};
+            if (display <= 0 || display == mainDisplay || GetWindowThreadProcessId(taskbar, nullptr) != thread || !GetMonitorInfoW(monitor, &info)) {
+                continue;
+            }
+            // Which way it is from the main display, to tell apart two of the same monitor.
+            double dx = (info.rcMonitor.left + info.rcMonitor.right - mainInfo.rcMonitor.left - mainInfo.rcMonitor.right) / 2.0;
+            double dy = (info.rcMonitor.top + info.rcMonitor.bottom - mainInfo.rcMonitor.top - mainInfo.rcMonitor.bottom) / 2.0;
+            const wchar_t* side = std::abs(dx) >= std::abs(dy) ? (dx < 0 ? L"left" : L"right") : (dy < 0 ? L"above" : L"below");
+            std::wstring name = nameOf(monitor);
+            others[display] = L"Display " + std::to_wstring(display) + (name.empty() ? L"" : L": " + name) + L" (" + side + L")";
+        }
+    }
+    for (auto const& [display, label] : others) {
+        choices.push_back({display, label});
+    }
+    if (reachable && chosen > 0 && chosen != mainDisplay && !others.count(chosen)) {
+        choices.push_back({chosen, L"Display " + std::to_wstring(chosen) + L" (no taskbar there now)", false});
+    }
+    return choices;
+}
+
 std::wstring PanelName(Slot slot) {
     return L"TaskbarWidgets.Panel." + std::to_wstring((int)slot);
 }
@@ -1719,10 +2078,54 @@ wuxc::StackPanel NewPanel(Slot slot) {
     return panel;
 }
 
+// Where the notification area's element is: its column in a grid, or its place in the row.
+int TrayPosition(wuxc::Panel const& tray, wux::FrameworkElement const& child) {
+    if (tray.try_as<wuxc::Grid>()) {
+        return wuxc::Grid::GetColumn(child);
+    }
+    uint32_t index = 0;
+    return tray.Children().IndexOf(child, index) ? (int)index : -1;
+}
+
+// What the slot's panel goes before in the notification area: the element holding the system icons
+// or the clock (null for the notification area's start). On another display's taskbar, the system
+// icons are mostly hidden, and some builds draw the clock in SecondaryClockStack: both slots go left
+// of that, or the system icons slot left of the icons when they're shown before it. Once
+// another display's taskbar has had a while to make its layout (lenient), a slot whose element
+// never came goes left of the other's, or at the start.
+wux::FrameworkElement SlotAnchor(wuxc::Panel const& tray, Slot slot, bool secondary, bool lenient, bool& found) {
+    found = true;
+    if (slot == Slot::Tray) {
+        return nullptr;
+    }
+    if (secondary) {
+        auto clock = ChildHolding(tray, FindByName(tray, L"SecondaryClockStack"));
+        if (clock && clock.Visibility() == wux::Visibility::Visible) {
+            auto button = slot == Slot::SystemIcons ? FindByName(tray, L"ControlCenterButton") : nullptr;
+            auto icons = ChildHolding(tray, button);
+            if (icons && button.Visibility() == wux::Visibility::Visible && icons.Visibility() == wux::Visibility::Visible &&
+                TrayPosition(tray, icons) < TrayPosition(tray, clock)) {
+                return icons;
+            }
+            return clock;
+        }
+    }
+    const wchar_t* name = slot == Slot::Clock ? L"NotificationCenterButton" : L"ControlCenterButton";
+    if (auto anchor = ChildHolding(tray, FindByName(tray, name))) {
+        return anchor;
+    }
+    if (lenient) {
+        const wchar_t* other = slot == Slot::Clock ? L"ControlCenterButton" : L"NotificationCenterButton";
+        return ChildHolding(tray, FindByName(tray, other));  // Or the start.
+    }
+    found = false;
+    return nullptr;
+}
+
 // The slot's panel, made if it isn't there yet: among the notification area's elements, which
 // make room for it. They're in a row (a StackPanel) in recent builds of Windows 11, and in the
 // columns of a Grid in earlier ones. Null while the taskbar's layout isn't ready.
-wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot) {
+wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot, bool secondary, bool lenient) {
     std::wstring name = PanelName(slot);
     auto tray = FindByName(root, L"SystemTrayFrameGrid").try_as<wuxc::Panel>();
     if (slot == Slot::Left) {
@@ -1756,14 +2159,10 @@ wuxc::StackPanel PanelFor(wux::FrameworkElement const& root, Slot slot) {
     if (auto panel = FindByName(tray, name, 1).try_as<wuxc::StackPanel>()) {
         return panel;
     }
-    // What it goes before: the notification area's first element, or the one holding the
-    // system icons or the clock.
-    wux::FrameworkElement anchor{nullptr};
-    if (slot != Slot::Tray) {
-        anchor = ChildHolding(tray, FindByName(tray, slot == Slot::Clock ? L"NotificationCenterButton" : L"ControlCenterButton"));
-        if (!anchor) {
-            return nullptr;
-        }
+    bool found = false;
+    wux::FrameworkElement anchor = SlotAnchor(tray, slot, secondary, lenient, found);
+    if (!found) {
+        return nullptr;
     }
     wuxc::StackPanel panel = NewPanel(slot);
     auto grid = tray.try_as<wuxc::Grid>();
@@ -1959,11 +2358,19 @@ void ForgetIconPicker(bool hide);  // Below.
 
 class WidgetHost {
 public:
-    // Puts the view's elements into the slot (once the taskbar's layout is ready, trying again
-    // for a few seconds while it isn't), and tells the app.
-    void Attach(HWND taskbar, Slot slot, View* view) {
+    // Puts the view's elements into the slot, on the chosen display's taskbar, or on the main
+    // display's (main) while that has none (once the taskbar's layout is ready, trying again for a
+    // while while it isn't), and tells the app.
+    void Attach(HWND main, Slot slot, View* view) {
         Detach();
-        taskbar_ = taskbar;
+        wanted_ = true;
+        main_ = main;
+        display_ = ReadDisplay();
+        if (display_ != failedDisplay_) {
+            failed_ = nullptr;  // Another display is chosen now: the next time, that one gets another try.
+        }
+        taskbar_ = ChosenTaskbar(main, display_, failed_);
+        g_widgetTaskbar = taskbar_;
         slot_ = slot;
         view_ = view;
         attempts_ = 0;
@@ -1972,6 +2379,7 @@ public:
 
     // Takes the elements out (and the slot's panel, if they were the last in it).
     void Detach() {
+        wanted_ = false;
         StopRetrying();
         ForgetMenu(true);
         ForgetIconPicker(true);
@@ -1979,14 +2387,15 @@ public:
         Forget();
     }
 
-    // Lets go of the elements without taking them out: the taskbar they were in has gone, and
-    // Explorer has made it again.
+    // Lets go of the elements without taking them out: the taskbar they were in has gone (Explorer
+    // makes the main display's again, and the widget goes back in it).
     void Forget() {
         StopRetrying();
         ForgetMenu(false);
         ForgetIconPicker(false);
         StopFollowingWidgetsButton();
         g_menuTarget = nullptr;
+        g_widgetTaskbar = nullptr;
         element_ = nullptr;
         if (view_) {
             view_->Forget();
@@ -1997,11 +2406,56 @@ public:
 
     Slot CurrentSlot() const { return slot_; }
 
+    HWND MainTaskbar() const { return main_; }
+
+    // The taskbar the widget is in, or going into.
+    HWND Taskbar() const { return taskbar_; }
+
+    // Whether the widget is on the main display's taskbar as the chosen display's layout never came.
+    bool CouldntShowOn(int display) const {
+        return failed_ && display > 0 && display == failedDisplay_ && taskbar_ == main_ && IsWindow(failed_);
+    }
+
     // Moves the widget to another slot, chosen from its menu, to stay there.
     void MoveTo(Slot slot) {
-        if (slot != slot_ && taskbar_) {
+        if (slot != slot_ && main_) {
             ChooseSlot(slot);
-            Attach(taskbar_, slot, view_);
+            Attach(main_, slot, view_);
+        }
+    }
+
+    // Moves the widget to another display's taskbar (by the display's number; 0 for the main
+    // display), chosen from its menu, to stay there.
+    void MoveToDisplay(int display) {
+        if (!main_ || !view_) {
+            return;
+        }
+        ChooseDisplay(display);
+        if (element_ && ChosenTaskbar(main_, display, nullptr) == taskbar_) {
+            display_ = ReadDisplay();
+            return;  // It's there already.
+        }
+        failed_ = nullptr;  // Chosen again: another try.
+        Attach(main_, slot_, view_);
+    }
+
+    // As displays and their taskbars come and go: moves the widget onto the chosen display's
+    // taskbar once there is one, back onto the main display's when it has gone, and into a new
+    // one when the taskbar it was in has gone.
+    void FollowDisplays(HWND main) {
+        if (!wanted_ || !view_ || !main) {
+            return;
+        }
+        if (taskbar_ && !IsWindow(taskbar_)) {
+            Forget();  // The elements went with it.
+            taskbar_ = nullptr;
+        }
+        int display = ReadDisplay();
+        if (failed_ && (!IsWindow(failed_) || display != failedDisplay_)) {
+            failed_ = nullptr;
+        }
+        if (main != main_ || display != display_ || ChosenTaskbar(main, display, failed_) != taskbar_) {
+            Attach(main, slot_, view_);
         }
     }
 
@@ -2066,7 +2520,8 @@ private:
         try {
             auto root = GetXamlRoot(taskbar_);
             auto content = root ? root.Content().try_as<wux::FrameworkElement>() : nullptr;
-            auto panel = content ? PanelFor(content, slot_) : nullptr;
+            bool secondary = IsSecondaryTaskbar(taskbar_);
+            auto panel = content ? PanelFor(content, slot_, secondary, secondary && attempts_ >= kLenientAttempts) : nullptr;
             if (!panel) {
                 RetrySoon();
                 return;
@@ -2086,7 +2541,9 @@ private:
             if (slot_ == Slot::Left) {
                 FollowWidgetsButton();
             }
-            g_bridge->SetDispatcher(element_.Dispatcher(), taskbar_);
+            // With the main display's taskbar, which lasts as long as the thread (another display's
+            // can go first).
+            g_bridge->SetDispatcher(element_.Dispatcher(), main_);
             PostToApp(kAttachedMessage, 0, 0);
         } catch (...) {
             // The taskbar may still be setting up, as Explorer starts: try again.
@@ -2102,7 +2559,15 @@ private:
 
     // Tries again a moment later, for up to a minute: as Explorer starts, the taskbar's XAML comes
     // some time after its window. With a timer of the thread's, as XAML's own need XAML there.
+    // Another display's taskbar gets 20 seconds, and then the widget goes on the main display's.
     void RetrySoon() {
+        if (taskbar_ != main_ && attempts_ + 1 > kSecondaryAttempts) {
+            Wh_Log(L"Couldn't find the layout of the chosen display's taskbar: on the main display's instead");
+            failed_ = taskbar_;
+            failedDisplay_ = display_;
+            Attach(main_, slot_, view_);
+            return;
+        }
         if (++attempts_ > 240) {
             Wh_Log(L"Couldn't find the taskbar's layout");
             return;
@@ -2195,7 +2660,15 @@ private:
         return nullptr;
     }
 
-    HWND taskbar_ = nullptr;
+    static constexpr int kLenientAttempts = 20;    // 5 seconds: then a slot's missing element doesn't hold up another display's taskbar.
+    static constexpr int kSecondaryAttempts = 80;  // 20 seconds.
+
+    HWND main_ = nullptr;     // The main display's taskbar.
+    HWND taskbar_ = nullptr;  // The one the widget is in, or going into.
+    int display_ = 0;         // The display chosen, as Attach last read it.
+    HWND failed_ = nullptr;   // Another display's taskbar whose layout never came,
+    int failedDisplay_ = -1;  // while this display was chosen.
+    bool wanted_ = false;     // The widget belongs in a taskbar (until Detach).
     Slot slot_ = Slot::Tray;
     View* view_ = nullptr;
     wux::FrameworkElement element_{nullptr};
@@ -2207,6 +2680,14 @@ private:
 };
 
 [[clang::no_destroy]] std::optional<WidgetHost> g_host{std::in_place};  // Not destroyed: see g_bridge.
+
+// From the app's thread, as displays and their taskbars come and go: the widget follows its display
+// (WidgetHost::FollowDisplays).
+void FollowChosenDisplay() {
+    if (HWND main = OwnTaskbar()) {
+        RunOnWindowThread(main, [main]() { g_host->FollowDisplays(main); });
+    }
+}
 
 // The colors of the widget's highlights, as the taskbar's buttons have them. Its text and icons
 // follow the taskbar's light or dark theme by themselves.
@@ -2276,8 +2757,16 @@ public:
         // So the taskbar doesn't open its own menu too.
         rightTappedRevoker_ = border_.RightTapped(winrt::auto_revoke, [](auto const&, wux::Input::RightTappedRoutedEventArgs const& args) { args.Handled(true); });
         wheelRevoker_ = border_.PointerWheelChanged(winrt::auto_revoke, [this](auto const&, wux::Input::PointerRoutedEventArgs const& args) {
+            if (part_ < 0) {
+                return;  // Not one of the widget's parts (an app's icon in a list, say): what holds it gets the wheel.
+            }
+            auto properties = args.GetCurrentPoint(border_).Properties();
+            if (properties.IsHorizontalMouseWheel()) {
+                args.Handled(true);  // Sideways (a tilted wheel, or a touchpad swiped sideways): taken, and left alone.
+                return;
+            }
             // Precision touchpads scroll by fractions of a notch; they're added up.
-            wheelRemainder_ += args.GetCurrentPoint(border_).Properties().MouseWheelDelta();
+            wheelRemainder_ += properties.MouseWheelDelta();
             int notches = wheelRemainder_ / WHEEL_DELTA;
             wheelRemainder_ -= notches * WHEEL_DELTA;
             if (notches != 0) {
@@ -2505,16 +2994,34 @@ void AddMenuEntries(winrt::Windows::Foundation::Collections::IVector<wuxc::MenuF
     }
 }
 
-// Commands of the widget's own: moving it among the others in its slot, the widgets' icons, and
-// putting it in another slot (down from kFirstSlotCommand, one for each of kSlotChoices).
+// Commands of the widget's own: moving it among the others in its slot, the widgets' icons,
+// putting it in another slot (down from kFirstSlotCommand, one for each of kSlotChoices), and on
+// another display's taskbar (down from kFirstDisplayCommand, one for each of DisplayChoices).
 constexpr int kMoveLeftCommand = -1;
 constexpr int kMoveRightCommand = -2;
 constexpr int kChangeIconsCommand = -3;
 constexpr int kFirstSlotCommand = -10;
+constexpr int kFirstDisplayCommand = -100;
 
-// Opens the menu where the widget was last right-clicked, with Position, Move left and Move right
-// when other widgets share its slot, and Change icons…. The chosen item goes to the app once the
-// menu has closed, so what it does (a screenshot, say) doesn't have the menu in it.
+// A submenu item with a check if it's the one chosen; command goes in chosen when it's clicked.
+wuxc::MenuFlyoutItem ChoiceItem(const std::wstring& text, bool checked, int command, std::shared_ptr<int> const& chosen) {
+    wuxc::MenuFlyoutItem item{nullptr};
+    if (checked) {
+        wuxc::ToggleMenuFlyoutItem toggle;
+        toggle.IsChecked(true);
+        item = toggle;
+    } else {
+        item = wuxc::MenuFlyoutItem();
+    }
+    item.Text(text);
+    g_menuClicks->push_back(item.Click(winrt::auto_revoke, [chosen, command](auto const&, auto const&) { *chosen = command; }));
+    return item;
+}
+
+// Opens the menu where the widget was last right-clicked, with Position, Show on (with more than
+// one display's taskbar), Move left and Move right when other widgets share its slot, and Change
+// icons…. The chosen item goes to the app once the menu has closed, so what it does (a screenshot,
+// say) doesn't have the menu in it.
 void ShowMenu(const std::vector<MenuEntry>& entries) {
     auto target = g_menuTarget && g_menuTarget.XamlRoot() ? g_menuTarget : g_host->Element();
     if (!target || !target.XamlRoot()) {
@@ -2528,20 +3035,30 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
     wuxc::MenuFlyoutSubItem position;
     position.Text(L"Position");
     for (size_t i = 0; i < std::size(kSlotChoices); i++) {
-        wuxc::MenuFlyoutItem item{nullptr};
-        if (kSlotChoices[i].slot == g_host->CurrentSlot()) {
-            wuxc::ToggleMenuFlyoutItem toggle;
-            toggle.IsChecked(true);
-            item = toggle;
-        } else {
-            item = wuxc::MenuFlyoutItem();
-        }
-        item.Text(kSlotChoices[i].label);
-        int command = kFirstSlotCommand - (int)i;
-        g_menuClicks->push_back(item.Click(winrt::auto_revoke, [chosen, command](auto const&, auto const&) { *chosen = command; }));
-        position.Items().Append(item);
+        position.Items().Append(ChoiceItem(kSlotChoices[i].label, kSlotChoices[i].slot == g_host->CurrentSlot(), kFirstSlotCommand - (int)i, chosen));
     }
     menu.Items().Append(position);
+    int display = ReadDisplay();
+    auto displays = std::make_shared<std::vector<DisplayChoice>>(DisplayChoices(g_host->MainTaskbar(), display));
+    if (displays->size() > 1) {
+        // The main display is the one chosen by its number too.
+        if (display == TaskbarDisplay(g_host->MainTaskbar())) {
+            display = 0;
+        }
+        wuxc::MenuFlyoutSubItem showOn;
+        showOn.Text(L"Show on");
+        for (size_t i = 0; i < displays->size(); i++) {
+            bool checked = (*displays)[i].display == display;
+            std::wstring label = (*displays)[i].label;
+            if (checked && g_host->CouldntShowOn(display)) {
+                label += L" (couldn't show it there: click to try again)";
+            }
+            auto item = ChoiceItem(label, checked, kFirstDisplayCommand - (int)i, chosen);
+            item.IsEnabled((*displays)[i].enabled);
+            showOn.Items().Append(item);
+        }
+        menu.Items().Append(showOn);
+    }
     if (g_host->CanMove(-1) || g_host->CanMove(1)) {
         for (int command : {kMoveLeftCommand, kMoveRightCommand}) {
             wuxc::MenuFlyoutItem item;
@@ -2555,7 +3072,7 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
     icons.Text(L"Change icons…");
     g_menuClicks->push_back(icons.Click(winrt::auto_revoke, [chosen](auto const&, auto const&) { *chosen = kChangeIconsCommand; }));
     menu.Items().Append(icons);
-    g_menuClosed = menu.Closed([chosen](auto const& sender, auto const&) {
+    g_menuClosed = menu.Closed([chosen, displays](auto const& sender, auto const&) {
         if (g_menu == sender) {
             ForgetMenu(false);  // This handler too, which runs to its end.
         }
@@ -2565,6 +3082,8 @@ void ShowMenu(const std::vector<MenuEntry>& entries) {
             PostToApp(kChangeIconsMessage, 0, 0);
         } else if (*chosen <= kFirstSlotCommand && kFirstSlotCommand - *chosen < (int)std::size(kSlotChoices)) {
             g_host->MoveTo(kSlotChoices[kFirstSlotCommand - *chosen].slot);
+        } else if (*chosen <= kFirstDisplayCommand && kFirstDisplayCommand - *chosen < (int)displays->size()) {
+            g_host->MoveToDisplay((*displays)[kFirstDisplayCommand - *chosen].display);
         } else if (*chosen > 0) {
             PostToApp(kMenuCommandMessage, *chosen, 0);
         }
@@ -2635,11 +3154,14 @@ public:
         hint.Opacity(0.75);
         hint.Margin(wux::ThicknessHelper::FromLengths(0, 2, 0, 0));
         panel.Children().Append(hint);
+        // The icons scroll on their own once there are too many to fit (Taskbar Audio Flipper lists
+        // its devices too), so the glyphs below stay in view in a flyout as tall as it can be.
+        wuxc::StackPanel groups;
         for (size_t w = 0; w < widgets_.size(); w++) {
             auto name = Text(widgets_[w].name, 12);
             name.Opacity(0.75);
             name.Margin(wux::ThicknessHelper::FromLengths(0, 12, 0, 4));
-            panel.Children().Append(name);
+            groups.Children().Append(name);
             wuxc::VariableSizedWrapGrid tiles;
             tiles.Orientation(wuxc::Orientation::Horizontal);
             tiles.ItemWidth(70);
@@ -2647,8 +3169,29 @@ public:
             for (size_t i = 0; i < widgets_[w].icons.size(); i++) {
                 tiles.Children().Append(MakeTile(w, i));
             }
-            panel.Children().Append(tiles);
+            groups.Children().Append(tiles);
         }
+        // As tall as fits above the taskbar the widget is in with the rest of the flyout: its title
+        // and hint (37), the Code row (50), the glyphs (180), and the flyout's padding (25), in at
+        // most the 758 a flyout can have. The room is its display's work area's, or less up to the
+        // taskbar's top, when the work area takes it in (it hides itself).
+        double groupsHeight = 460;
+        HWND tray = g_host->Taskbar() ? g_host->Taskbar() : OwnTaskbar();
+        RECT bar{};
+        MONITORINFO monitor{sizeof(monitor)};
+        if (tray && target.XamlRoot() && GetWindowRect(tray, &bar) && GetMonitorInfoW(MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            double room = monitor.rcWork.bottom - monitor.rcWork.top;
+            if (bar.top > monitor.rcMonitor.top) {
+                room = std::min(room, (double)(bar.top - monitor.rcMonitor.top));
+            }
+            double above = room / target.XamlRoot().RasterizationScale();
+            groupsHeight = std::clamp(std::min(758.0, above - 8) - 25 - 37 - 50 - 180, 62.0, 460.0);
+        }
+        wuxc::ScrollViewer scroller;
+        scroller.MaxHeight(groupsHeight);
+        scroller.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Auto);
+        scroller.Content(groups);
+        panel.Children().Append(scroller);
 
         // The chosen icon, its glyph's code, and its own glyph back.
         wuxc::Grid row;
@@ -2713,6 +3256,8 @@ public:
         flyout_.ShouldConstrainToRootBounds(false);  // Above the taskbar, outside its XAML.
         flyout_.Content(panel);
         closed_ = flyout_.Closed(winrt::auto_revoke, [this](auto const&, auto const&) { Forget(false); });
+        // Again once it's open: the glyphs can only be scrolled to the chosen icon's then.
+        opened_ = flyout_.Opened(winrt::auto_revoke, [this](auto const&, auto const&) { ShowSelected(); });
         Select(0, 0);
         wuxc::Primitives::FlyoutShowOptions options;
         options.Placement(wuxc::Primitives::FlyoutPlacementMode::Top);
@@ -2723,6 +3268,7 @@ public:
     // the widget goes.
     void Forget(bool hide) {
         closed_.revoke();
+        opened_.revoke();
         if (hide && flyout_) {
             try {
                 flyout_.Hide();
@@ -2870,6 +3416,7 @@ private:
     wuxc::TextBox code_{nullptr};
     wuxc::TextBlock selected_{nullptr};
     wuxc::Primitives::FlyoutBase::Closed_revoker closed_;
+    wuxc::Primitives::FlyoutBase::Opened_revoker opened_;
     wux::UIElement::KeyDown_revoker codeKey_;
     wuxc::Primitives::ButtonBase::Click_revoker resetClick_;
     wuxc::ListViewBase::ItemClick_revoker itemClick_;
@@ -3192,13 +3739,14 @@ struct AudioStatus {
     AudioDevice device;
     float level = 0;  // Volume from 0 to 1.
     bool muted = false;
+    wchar_t glyph = 0;  // The glyph chosen for the device in the icon picker, or 0 for its kind's.
 
     int Percent() const { return (int)std::lround(level * 100); }
 
     bool operator==(const AudioStatus& other) const {
         return device.id == other.device.id && device.name == other.device.name && device.description == other.device.description &&
                device.fullName == other.device.fullName && device.kind == other.device.kind && level == other.level &&
-               muted == other.muted;
+               muted == other.muted && glyph == other.glyph;
     }
 };
 
@@ -3563,16 +4111,20 @@ public:
         return apps;
     }
 
-    // Sets an app's volume (0 to 1) on the default output, unmuting it when turned up.
-    void SetAppVolume(DWORD processId, float level) {
+    // Sets an app's volume (0 to 1) on the default output, and unmutes it if asked. Returns whether
+    // it was muted and isn't now.
+    bool SetAppVolume(DWORD processId, float level, bool unmute) {
+        bool unmuted = false;
         ForEachSession([&](DWORD sessionProcess, ISimpleAudioVolume* volume) {
             if (sessionProcess == processId) {
                 volume->SetMasterVolume(std::max(0.0f, std::min(1.0f, level)), nullptr);
-                if (level > 0) {
-                    volume->SetMute(FALSE, nullptr);
+                BOOL muted = FALSE;
+                if (unmute && SUCCEEDED(volume->GetMute(&muted)) && muted && SUCCEEDED(volume->SetMute(FALSE, nullptr))) {
+                    unmuted = true;
                 }
             }
         });
+        return unmuted;
     }
 
     // Mutes an app on the default output, or unmutes it when it's muted.
@@ -3693,16 +4245,25 @@ constexpr size_t kMutedOutputIcon = 5;
 constexpr size_t kMutedInputIcon = 6;
 constexpr size_t kWebcamIcon = 7;
 
+// The sizes the sections' icons can have, in pixels, and what the menu's Icon size calls them.
+constexpr int kIconSizes[] = {16, 18, 22, 26};
+constexpr const wchar_t* kIconSizeNames[] = {L"Small", L"Default", L"Large", L"Extra large"};
+constexpr int kDefaultIconSize = 18;
+
 // The glyph for a muted (or missing) output or input: a struck-through speaker or microphone.
 std::wstring MutedGlyph(EDataFlow flow) {
     return WidgetIcons::Glyph(flow == eCapture ? kMutedInputIcon : kMutedOutputIcon);
 }
 
-// The glyph for the output's or input's kind, or the muted one when there's no device. Inputs of
-// other kinds (line in, S/PDIF, Remote Audio) are microphones, and outputs of other kinds speakers.
+// The glyph chosen for the output or input, else its kind's, or the muted one when there's no
+// device. Inputs of other kinds (line in, S/PDIF, Remote Audio) are microphones, and outputs of
+// other kinds speakers.
 std::wstring GlyphFor(EDataFlow flow, const std::optional<AudioStatus>& status) {
     if (!status) {
         return MutedGlyph(flow);
+    }
+    if (WidgetIcons::IsGlyph(status->glyph)) {
+        return std::wstring(1, status->glyph);
     }
     switch (status->device.kind) {
         case DeviceKind::Headphones:
@@ -3716,6 +4277,15 @@ std::wstring GlyphFor(EDataFlow flow, const std::optional<AudioStatus>& status) 
         default:
             return WidgetIcons::Glyph(flow == eCapture ? kMicrophoneIcon : kSpeakersIcon);
     }
+}
+
+// The glyph the output or input is shown with, and whether to strike it through: the muted glyph
+// while it's muted, but a device given an icon of its own keeps it, struck through, so two muted
+// microphones still look different.
+std::wstring ShownGlyph(EDataFlow flow, const std::optional<AudioStatus>& status, bool& slashed) {
+    bool muted = status && status->muted;
+    slashed = muted && WidgetIcons::IsGlyph(status->glyph);
+    return muted && !slashed ? MutedGlyph(flow) : GlyphFor(flow, status);
 }
 
 // Draws an icon-font glyph at one font size, centered in the box by its ink, the way the taskbar
@@ -3748,8 +4318,18 @@ gp::RectF DrawGlyphAtSize(gp::Graphics& graphics, const wchar_t* glyph, float em
 // the size of the taskbar's own icons, struck through when the device is muted.
 void DrawDeviceIcon(gp::Graphics& graphics, EDataFlow flow, const std::optional<AudioStatus>& status, const gp::RectF& bounds,
                     const gp::Color& color) {
-    bool muted = status && status->muted;
-    DrawGlyphAtSize(graphics, (muted ? MutedGlyph(flow) : GlyphFor(flow, status)).c_str(), bounds.Height * 0.75f, bounds, color);
+    bool slashed = false;
+    DrawGlyphAtSize(graphics, ShownGlyph(flow, status, slashed).c_str(), bounds.Height * 0.75f, bounds, color);
+    if (slashed) {
+        gp::Pen pen(color, std::max(1.5f, bounds.Height / 16));
+        pen.SetStartCap(gp::LineCapRound);
+        pen.SetEndCap(gp::LineCapRound);
+        // Corner to corner of the square in the middle of the box, a sixth of it in from each.
+        float side = std::min(bounds.Width, bounds.Height);
+        float x = bounds.X + (bounds.Width - side) / 2;
+        float y = bounds.Y + (bounds.Height - side) / 2;
+        graphics.DrawLine(&pen, x + side / 6, y + side / 6, x + side * 5 / 6, y + side * 5 / 6);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3906,6 +4486,8 @@ struct Settings {
     bool volumeDing = true;                 // Play the Windows "Default Beep" after changing the output volume.
     bool iconsOnly = false;                 // The sections show their icons, without names and volumes.
     bool hoverFlyout = true;                // Hovering the output or input opens its volume flyout.
+    bool scrollVolume = true;               // Scrolling over the output or input changes its volume.
+    int iconSize = kDefaultIconSize;        // The sections' icons, in pixels (one of kIconSizes).
     bool showOutput = true;
     bool showInput = false;
     bool showWebcam = false;
@@ -3915,8 +4497,35 @@ struct Settings {
     // Names given to webcams (Windows has no way to rename one), by device instance ID, in the
     // order they were given.
     std::vector<std::pair<std::wstring, std::wstring>> webcamNicknames;
+    // Glyphs chosen for single outputs and inputs in the icon picker, by endpoint ID, in the order
+    // they were chosen. The others have their kind's.
+    std::vector<std::pair<std::wstring, wchar_t>> deviceGlyphs;
 
     bool SwitchesCommunications(EDataFlow flow) const { return flow == eCapture ? switchInputCommunications : switchCommunications; }
+
+    // The glyph chosen for the device, or 0 for its kind's.
+    wchar_t DeviceGlyph(const std::wstring& id) const {
+        for (const auto& [deviceId, glyph] : deviceGlyphs) {
+            if (EqualsIgnoreCase(deviceId, id)) {
+                return glyph;
+            }
+        }
+        return 0;
+    }
+
+    // Gives the device a glyph of its own, or its kind's back (0).
+    void SetDeviceGlyph(const std::wstring& id, int glyph) {
+        auto found = std::find_if(deviceGlyphs.begin(), deviceGlyphs.end(), [&](const auto& entry) { return EqualsIgnoreCase(entry.first, id); });
+        if (!WidgetIcons::IsGlyph(glyph)) {
+            if (found != deviceGlyphs.end()) {
+                deviceGlyphs.erase(found);
+            }
+        } else if (found != deviceGlyphs.end()) {
+            found->second = (wchar_t)glyph;
+        } else {
+            deviceGlyphs.emplace_back(id, (wchar_t)glyph);
+        }
+    }
 
     bool IsExcluded(const std::wstring& id) const {
         return std::any_of(excluded.begin(), excluded.end(), [&](const std::wstring& e) { return EqualsIgnoreCase(e, id); });
@@ -3975,6 +4584,11 @@ struct Settings {
         volumeDing = Storage::GetInt(L"VolumeDing", volumeDing) != 0;
         iconsOnly = Storage::GetInt(L"IconsOnly", iconsOnly) != 0;
         hoverFlyout = Storage::GetInt(L"HoverFlyout", hoverFlyout) != 0;
+        scrollVolume = Storage::GetInt(L"ScrollVolume", scrollVolume) != 0;
+        iconSize = Storage::GetInt(L"IconSize", iconSize);
+        if (std::find(std::begin(kIconSizes), std::end(kIconSizes), iconSize) == std::end(kIconSizes)) {
+            iconSize = kDefaultIconSize;
+        }
         showOutput = Storage::GetInt(L"ShowOutput", showOutput) != 0;
         showInput = Storage::GetInt(L"ShowInput", showInput) != 0;
         showWebcam = Storage::GetInt(L"ShowWebcam", showWebcam) != 0;
@@ -4006,6 +4620,13 @@ struct Settings {
                 SetWebcamNickname(id, Storage::GetString(EntryName(L"WebcamNickname", i, L"Name").c_str()));
             }
         }
+        int deviceIconCount = Storage::GetInt(L"DeviceIconCount", 0);
+        for (int i = 0; i < deviceIconCount; i++) {
+            std::wstring id = Storage::GetString(EntryName(L"DeviceIcon", i, L"Id").c_str());
+            if (!id.empty()) {
+                SetDeviceGlyph(id, Storage::GetInt(EntryName(L"DeviceIcon", i, L"Glyph").c_str(), 0));
+            }
+        }
     }
 
     bool Save() const {
@@ -4015,6 +4636,8 @@ struct Settings {
         saved = Storage::SetInt(L"VolumeDing", volumeDing) && saved;
         saved = Storage::SetInt(L"IconsOnly", iconsOnly) && saved;
         saved = Storage::SetInt(L"HoverFlyout", hoverFlyout) && saved;
+        saved = Storage::SetInt(L"ScrollVolume", scrollVolume) && saved;
+        saved = Storage::SetInt(L"IconSize", iconSize) && saved;
         saved = Storage::SetInt(L"ShowOutput", showOutput) && saved;
         saved = Storage::SetInt(L"ShowInput", showInput) && saved;
         saved = Storage::SetInt(L"ShowWebcam", showWebcam) && saved;
@@ -4028,7 +4651,12 @@ struct Settings {
             saved = Storage::SetString(EntryName(L"WebcamNickname", i, L"Id").c_str(), webcamNicknames[i].first) && saved;
             saved = Storage::SetString(EntryName(L"WebcamNickname", i, L"Name").c_str(), webcamNicknames[i].second) && saved;
         }
-        return SaveCount(L"WebcamNickname", (int)webcamNicknames.size(), {L"Id", L"Name"}) && saved;
+        saved = SaveCount(L"WebcamNickname", (int)webcamNicknames.size(), {L"Id", L"Name"}) && saved;
+        for (int i = 0; i < (int)deviceGlyphs.size(); i++) {
+            saved = Storage::SetString(EntryName(L"DeviceIcon", i, L"Id").c_str(), deviceGlyphs[i].first) && saved;
+            saved = Storage::SetInt(EntryName(L"DeviceIcon", i, L"Glyph").c_str(), deviceGlyphs[i].second) && saved;
+        }
+        return SaveCount(L"DeviceIcon", (int)deviceGlyphs.size(), {L"Id", L"Glyph"}) && saved;
     }
 
 private:
@@ -4153,6 +4781,7 @@ struct WidgetContent {
     bool showInput = false;
     bool iconsOnly = false;    // The sections' icons, without their names and volumes.
     bool hoverFlyout = true;   // Hovering the output or input opens its volume flyout.
+    int iconSize = kDefaultIconSize;  // The sections' icons, in pixels.
     std::optional<AudioStatus> output;
     std::optional<AudioStatus> input;
     std::optional<WebcamStatus> webcam;  // Nothing hides the webcam section.
@@ -4174,6 +4803,15 @@ constexpr UINT kVolumeDoneMessage = WM_APP + 0x311;  // The slider was let go.
 constexpr UINT kMixerMessage = WM_APP + 0x312;      // wParam: 1 when it opened, 0 when it closed.
 constexpr UINT kAppVolumeMessage = WM_APP + 0x313;  // wParam: the app's process. lParam: its level, 0 to 1000.
 constexpr UINT kAppMuteMessage = WM_APP + 0x314;    // wParam: the app's process.
+// From the volume flyout: scrolling over its device, which turns the volume even while scrolling over
+// the sections doesn't. wParam: the section's part. lParam: notches (up is positive).
+constexpr UINT kFlyoutWheelMessage = WM_APP + 0x315;
+// From the volume mixer: scrolling over an app's volume. wParam: the app's process. lParam: its new
+// level, 0 to 1000, with kUnmuteFlag when it was turned up.
+constexpr UINT kAppWheelMessage = WM_APP + 0x316;
+constexpr LPARAM kUnmuteFlag = 0x10000;
+// A notch of scrolling turns a volume this much, as in the Windows volume flyout.
+constexpr int kVolumeStepPercent = 2;
 
 const wchar_t* const kGlyphSettings = L"\uE713";
 const wchar_t* const kGlyphApp = L"\uECAA";  // For an app without an icon.
@@ -4262,9 +4900,6 @@ wuxc::Grid MakeIconAndText(wux::UIElement const& icon, wux::FrameworkElement con
     return grid;
 }
 
-std::wstring DeviceGlyph(EDataFlow flow, const std::optional<AudioStatus>& status) {
-    return status && status->muted ? MutedGlyph(flow) : GlyphFor(flow, status);
-}
 
 std::wstring DeviceName(EDataFlow flow, const std::optional<AudioStatus>& status) {
     if (status) {
@@ -4284,7 +4919,18 @@ public:
         row_.Children().Append(BuildAudio(input_, kInputPart));
         row_.Children().Append(BuildWebcam());
         Show(content_);
-        return row_;
+        fit_ = wuxc::Viewbox();
+        fit_.StretchDirection(wuxc::StretchDirection::DownOnly);
+        fit_.Child(row_);
+        loadedRevoker_ = fit_.Loaded(winrt::auto_revoke, [this](auto const&, auto const&) { FollowFrame(); });
+        unloadedRevoker_ = fit_.Unloaded(winrt::auto_revoke, [this](auto const&, auto const&) {
+            // Only once it's out of the taskbar: moving it beside another widget (Move left or
+            // right) can raise Loaded before Unloaded.
+            if (fit_ && !wuxm::VisualTreeHelper::GetParent(fit_)) {
+                frameSizeRevoker_.revoke();
+            }
+        });
+        return fit_;
     }
 
     void Forget() override {
@@ -4293,8 +4939,14 @@ public:
         StopHoverTimer();
         hoverTimer_ = nullptr;
         themeRevoker_.revoke();
+        loadedRevoker_.revoke();
+        unloadedRevoker_.revoke();
+        frameSizeRevoker_.revoke();
+        fit_ = nullptr;
         for (AudioSection* section : {&output_, &input_}) {
             section->part.Forget();
+            section->iconBox = nullptr;
+            section->slash = nullptr;
             section->icon = nullptr;
             section->lines = nullptr;
             section->name = nullptr;
@@ -4334,8 +4986,79 @@ public:
     }
 
 private:
+    // ---- The widget's height. Another mod (Taskbar height and icon size) can make the taskbar shorter
+    // than the height it measures the widget with, so the widget follows the height of the taskbar
+    // part it's in (the notification area's frame, or the taskbar's own at the left end): a taller
+    // widget would make the notification area's row taller than the taskbar, and move its icons
+    // down. The sections fill that height, as the taskbar's buttons do; on a short taskbar they give
+    // up the room above and below them first, and under kContentHeight the widget is scaled down.
+
+    static constexpr double kContentHeight = 32;  // The two lines of text, or the largest icon's box.
+    static constexpr double kRoom = 4;            // Above and below the sections, on a taskbar of 40 or more.
+
+    void FollowFrame() {
+        frameSizeRevoker_.revoke();
+        wux::FrameworkElement frame{nullptr};
+        wux::FrameworkElement sized{nullptr};  // The nearest with a taskbar's height set, as the frames have.
+        for (auto parent = wuxm::VisualTreeHelper::GetParent(fit_); parent && !frame; parent = wuxm::VisualTreeHelper::GetParent(parent)) {
+            auto element = parent.try_as<wux::FrameworkElement>();
+            winrt::hstring name = winrt::get_class_name(parent);
+            if (name == L"SystemTray.SystemTrayFrame" || name == L"Taskbar.TaskbarFrame") {
+                frame = element;
+            } else if (!sized && element && element.Height() >= 16 && element.Height() <= 160) {
+                sized = element;
+            }
+        }
+        bool fixed = true;  // The widget takes the frame's height, rather than just filling its row.
+        if (!frame) {
+            frame = sized;
+        }
+        if (!frame) {
+            // Elsewhere, the slot's row: as tall as the widget makes it, so it fills that at least.
+            fixed = false;
+            frame = fit_ ? wuxm::VisualTreeHelper::GetParent(fit_).try_as<wux::FrameworkElement>() : nullptr;
+            frame = frame ? wuxm::VisualTreeHelper::GetParent(frame).try_as<wux::FrameworkElement>() : nullptr;
+            Wh_Log(L"The taskbar's frame wasn't found; the widget fills its row");
+        }
+        if (!frame) {
+            return;
+        }
+        frameSizeRevoker_ = frame.SizeChanged(winrt::auto_revoke, [this, fixed](auto const&, wux::SizeChangedEventArgs const& args) {
+            FitTo(args.NewSize().Height, fixed);
+        });
+        FitTo(frame.ActualHeight(), fixed);
+    }
+
+    void FitTo(double height, bool fixed) {
+        if (!fit_ || !row_ || !(height > 0) || std::isinf(height)) {
+            return;
+        }
+        double room = std::clamp((height - kContentHeight) / 2, 0.0, kRoom);
+        for (TaskbarXaml::Part* part : {&output_.part, &input_.part, &webcam_.part}) {
+            if (auto border = part->Border()) {
+                border.Margin(wux::ThicknessHelper::FromLengths(2, room, 2, room));
+            }
+        }
+        // The frame's height itself, not just a maximum: the frame can measure the widget with another
+        // height than it gives it (Taskbar height and icon size measures it with the stock 48, on a
+        // shorter or a taller taskbar), and the Viewbox would scale to that.
+        // In the slot's row (no frame found), the widget's own height is part of the row's, so it
+        // keeps its size there: a MinHeight from the row could only ever grow.
+        if (!fixed) {
+            return;
+        }
+        if (std::isnan(fit_.Height()) || std::abs(fit_.Height() - height) >= 0.5) {
+            fit_.Height(height);
+        }
+        if (std::abs(row_.MinHeight() - height) >= 0.5) {
+            row_.MinHeight(height);
+        }
+    }
+
     struct AudioSection {
         TaskbarXaml::Part part;
+        wuxc::Grid iconBox{nullptr};         // The icon, and the slash through a device's own icon while muted.
+        wux::Shapes::Line slash{nullptr};
         wuxc::FontIcon icon{nullptr};
         wuxc::StackPanel lines{nullptr};  // The name, level and bar, beside the icon.
         wuxc::TextBlock name{nullptr};
@@ -4359,8 +5082,7 @@ private:
     // lines.
     wuxc::Border BuildAudio(AudioSection& section, int part) {
         section.icon = TaskbarXaml::MakeGlyph(kGlyphSpeakers, 18);
-        section.icon.Width(24);
-        section.icon.Margin(wux::ThicknessHelper::FromLengths(8, 0, 0, 0));
+        section.iconBox = MakeIconBox(section.icon, section.slash);
         wuxc::StackPanel lines;
         lines.VerticalAlignment(wux::VerticalAlignment::Center);
         lines.Margin(wux::ThicknessHelper::FromLengths(10, 0, 12, 0));
@@ -4395,7 +5117,7 @@ private:
         second.Children().Append(section.bar);
         lines.Children().Append(second);
         section.lines = lines;
-        auto border = section.part.Make(part, MakeIconAndText(section.icon, lines), part == kOutputPart ? L"Output" : L"Input");
+        auto border = section.part.Make(part, MakeIconAndText(section.iconBox, lines), part == kOutputPart ? L"Output" : L"Input");
         // Sized to fit the device's name, like the weather widget sizes itself to its text.
         border.MaxWidth(256);
         section.part.onHover = [this, part](bool entered) { OnSectionHover(part, entered); };
@@ -4413,10 +5135,42 @@ private:
         icon.Margin(wux::ThicknessHelper::FromLengths(8, 0, iconsOnly ? 8 : 0, 0));
     }
 
+    // An icon's box: the glyph, and a slash over it (hidden for now) for when it's off or muted.
+    static wuxc::Grid MakeIconBox(wuxc::FontIcon const& glyph, wux::Shapes::Line& slash) {
+        wuxc::Grid box;
+        box.Margin(wux::ThicknessHelper::FromLengths(8, 0, 0, 0));
+        box.VerticalAlignment(wux::VerticalAlignment::Center);
+        box.Children().Append(glyph);
+        slash = wux::Shapes::Line();
+        slash.StrokeThickness(1.5);
+        slash.StrokeStartLineCap(wuxm::PenLineCap::Round);
+        slash.StrokeEndLineCap(wuxm::PenLineCap::Round);
+        slash.Visibility(wux::Visibility::Collapsed);
+        box.Children().Append(slash);
+        return box;
+    }
+
+    // Sizes an icon's box for the icon size: the glyph with a little room (24 at the default size),
+    // and the slash corner to corner, a sixth of the box in from each.
+    void SizeIconBox(wuxc::Grid const& box, wuxc::FontIcon const& glyph, wux::Shapes::Line const& slash) {
+        double side = content_.iconSize + 6;
+        box.Width(side);
+        box.Height(side);
+        glyph.FontSize(content_.iconSize);
+        slash.X1(side / 6);
+        slash.Y1(side / 6);
+        slash.X2(side - side / 6);
+        slash.Y2(side - side / 6);
+    }
+
     void ShowAudio(AudioSection& section, EDataFlow flow, bool shown, const std::optional<AudioStatus>& status, const ThemeColors& colors) {
         section.part.Border().Visibility(shown ? wux::Visibility::Visible : wux::Visibility::Collapsed);
-        ShowIconOnly(section.icon, section.lines);
-        section.icon.Glyph(DeviceGlyph(flow, status));
+        ShowIconOnly(section.iconBox, section.lines);
+        SizeIconBox(section.iconBox, section.icon, section.slash);
+        bool slashed = false;
+        section.icon.Glyph(ShownGlyph(flow, status, slashed));
+        section.slash.Stroke(Brush(colors.foreground));
+        section.slash.Visibility(slashed ? wux::Visibility::Visible : wux::Visibility::Collapsed);
         section.name.Text(DeviceName(flow, status));
         bool hasLevel = status.has_value();
         section.level.Visibility(hasLevel ? wux::Visibility::Visible : wux::Visibility::Collapsed);
@@ -4435,22 +5189,8 @@ private:
 
     // The camera icon (struck through while off), then the webcam's name over "On" or "Off".
     wuxc::Border BuildWebcam() {
-        webcam_.icon = wuxc::Grid();
-        webcam_.icon.Width(24);
-        webcam_.icon.Height(24);
-        webcam_.icon.Margin(wux::ThicknessHelper::FromLengths(8, 0, 0, 0));
-        webcam_.icon.VerticalAlignment(wux::VerticalAlignment::Center);
         webcam_.glyph = TaskbarXaml::MakeGlyph(WidgetIcons::Glyph(kWebcamIcon).c_str(), 18);
-        webcam_.icon.Children().Append(webcam_.glyph);
-        webcam_.slash = wux::Shapes::Line();
-        webcam_.slash.X1(4);
-        webcam_.slash.Y1(4);
-        webcam_.slash.X2(20);
-        webcam_.slash.Y2(20);
-        webcam_.slash.StrokeThickness(1.5);
-        webcam_.slash.StrokeStartLineCap(wuxm::PenLineCap::Round);
-        webcam_.slash.StrokeEndLineCap(wuxm::PenLineCap::Round);
-        webcam_.icon.Children().Append(webcam_.slash);
+        webcam_.icon = MakeIconBox(webcam_.glyph, webcam_.slash);
         wuxc::StackPanel lines;
         lines.VerticalAlignment(wux::VerticalAlignment::Center);
         lines.Margin(wux::ThicknessHelper::FromLengths(6, 0, 12, 0));
@@ -4474,6 +5214,7 @@ private:
             return;
         }
         ShowIconOnly(webcam_.icon, webcam_.lines);
+        SizeIconBox(webcam_.icon, webcam_.glyph, webcam_.slash);
         webcam_.glyph.Glyph(WidgetIcons::Glyph(kWebcamIcon));
         webcam_.icon.Opacity(webcam->busy ? 0.43 : 1.0);
         webcam_.slash.Stroke(Brush(colors.foreground));
@@ -4541,7 +5282,15 @@ private:
         controls.ColumnDefinitions().Append(valueColumn);
         // The device icon, which doubles as the mute button.
         flyoutIcon_ = TaskbarXaml::MakeGlyph(kGlyphSpeakers, 18);
-        auto mute = muteButton_.Make(output ? kOutputMutePart : kInputMutePart, flyoutIcon_, L"Mute");
+        auto iconBox = MakeIconBox(flyoutIcon_, flyoutSlash_);
+        iconBox.Margin(wux::ThicknessHelper::FromUniformLength(0));
+        iconBox.Width(24);
+        iconBox.Height(24);
+        flyoutSlash_.X1(4);
+        flyoutSlash_.Y1(4);
+        flyoutSlash_.X2(20);
+        flyoutSlash_.Y2(20);
+        auto mute = muteButton_.Make(output ? kOutputMutePart : kInputMutePart, iconBox, L"Mute");
         mute.Width(36);
         mute.Height(36);
         controls.Children().Append(mute);
@@ -4568,11 +5317,16 @@ private:
         master.Children().Append(controls);
         // Scrolling over the device turns its volume, as over the section.
         wheelHandler_ = winrt::box_value(wux::Input::PointerEventHandler([this](auto const&, wux::Input::PointerRoutedEventArgs const& args) {
-            wheelRemainder_ += args.GetCurrentPoint(nullptr).Properties().MouseWheelDelta();
+            auto properties = args.GetCurrentPoint(nullptr).Properties();
+            if (properties.IsHorizontalMouseWheel()) {
+                args.Handled(true);  // Sideways: taken, and left alone, as over the sections.
+                return;
+            }
+            wheelRemainder_ += properties.MouseWheelDelta();
             int notches = wheelRemainder_ / WHEEL_DELTA;
             wheelRemainder_ -= notches * WHEEL_DELTA;
             if (notches != 0) {
-                TaskbarXaml::PostToApp(TaskbarXaml::kWheelMessage, flyoutPart_, notches);
+                TaskbarXaml::PostToApp(kFlyoutWheelMessage, flyoutPart_, notches);
             }
             args.Handled(true);
         }));
@@ -4682,7 +5436,13 @@ private:
         std::wstring description = status ? status->device.description : L"";
         flyoutDetail_.Text(description);
         flyoutDetail_.Visibility(description.empty() ? wux::Visibility::Collapsed : wux::Visibility::Visible);
-        flyoutIcon_.Glyph(DeviceGlyph(flow, status));
+        bool slashed = false;
+        flyoutIcon_.Glyph(ShownGlyph(flow, status, slashed));
+        // In the flyout's theme: the taskbar's when it opened (the icon's own color isn't known before
+        // then), and the one it keeps while it's open.
+        wux::ElementTheme theme = flyoutIcon_.XamlRoot() ? flyoutIcon_.ActualTheme() : row_ ? row_.ActualTheme() : wux::ElementTheme::Dark;
+        flyoutSlash_.Stroke(Brush(ThemeColorsFor(theme == wux::ElementTheme::Light).foreground));
+        flyoutSlash_.Visibility(slashed ? wux::Visibility::Visible : wux::Visibility::Collapsed);
         muteButton_.Border().IsHitTestVisible(status.has_value());
         slider_.IsEnabled(status.has_value());
         ShowMuted(slider_, status && status->muted);
@@ -4706,8 +5466,22 @@ private:
         TaskbarXaml::Part button;
         wuxc::Slider slider{nullptr};
         wuxc::Primitives::RangeBase::ValueChanged_revoker changed;
+        winrt::Windows::Foundation::IInspectable wheelHandler{nullptr};  // Added with AddHandler, to take off again.
+        int wheelRemainder = 0;
         bool setting = false;
         DWORD movedAt = 0;
+
+        AppRow() = default;
+        AppRow(const AppRow&) = delete;
+        AppRow& operator=(const AppRow&) = delete;
+        ~AppRow() {
+            try {
+                if (slider && wheelHandler) {
+                    slider.RemoveHandler(wux::UIElement::PointerWheelChangedEvent(), wheelHandler);
+                }
+            } catch (...) {
+            }
+        }
     };
 
     // The app's icon (a button that mutes it), then its volume.
@@ -4744,6 +5518,29 @@ private:
                 TaskbarXaml::PostToApp(kAppVolumeMessage, raw->processId, (LPARAM)std::lround(args.NewValue() * 10));
             }
         });
+        // Scrolling over the slider turns the app's volume, as over the device's: unmuting it only
+        // when turning it up. The slider moves at once, and the app gets its level, as when it's
+        // dragged. Over the apps' icons (and the scroll bar), the list scrolls, when it's too long.
+        row->wheelHandler = winrt::box_value(wux::Input::PointerEventHandler([raw](auto const&, wux::Input::PointerRoutedEventArgs const& args) {
+            auto properties = args.GetCurrentPoint(nullptr).Properties();
+            if (properties.IsHorizontalMouseWheel()) {
+                args.Handled(true);  // Sideways: taken, and left alone, as over the sections.
+                return;
+            }
+            raw->wheelRemainder += properties.MouseWheelDelta();
+            int notches = raw->wheelRemainder / WHEEL_DELTA;
+            raw->wheelRemainder -= notches * WHEEL_DELTA;
+            if (notches != 0) {
+                double value = std::clamp(std::round(raw->slider.Value()) + notches * kVolumeStepPercent, 0.0, 100.0);
+                raw->setting = true;
+                raw->slider.Value(value);
+                raw->setting = false;
+                raw->movedAt = GetTickCount();
+                TaskbarXaml::PostToApp(kAppWheelMessage, raw->processId, (LPARAM)std::lround(value * 10) | (notches > 0 ? kUnmuteFlag : 0));
+            }
+            args.Handled(true);
+        }));
+        row->slider.AddHandler(wux::UIElement::PointerWheelChangedEvent(), row->wheelHandler, true);
         row->grid = wuxc::Grid();
         row->grid.Margin(wux::ThicknessHelper::FromLengths(-4, 0, 40, 0));  // Its slider lines up with the device's.
         wuxc::ColumnDefinition iconColumn;
@@ -4827,6 +5624,7 @@ private:
         flyoutTitle_ = nullptr;
         flyoutDetail_ = nullptr;
         flyoutIcon_ = nullptr;
+        flyoutSlash_ = nullptr;
         slider_ = nullptr;
         flyoutValue_ = nullptr;
         flyoutPart_ = -1;
@@ -4836,7 +5634,11 @@ private:
 
     WidgetContent content_;
     wuxc::StackPanel row_{nullptr};
+    wuxc::Viewbox fit_{nullptr};  // Holds row_, scaling it down on a taskbar too short for it.
     wux::FrameworkElement::ActualThemeChanged_revoker themeRevoker_;
+    wux::FrameworkElement::Loaded_revoker loadedRevoker_;
+    wux::FrameworkElement::Unloaded_revoker unloadedRevoker_;
+    wux::FrameworkElement::SizeChanged_revoker frameSizeRevoker_;
     AudioSection output_;
     AudioSection input_;
     WebcamSection webcam_;
@@ -4850,6 +5652,7 @@ private:
     wuxc::TextBlock flyoutTitle_{nullptr};
     wuxc::TextBlock flyoutDetail_{nullptr};
     wuxc::FontIcon flyoutIcon_{nullptr};
+    wux::Shapes::Line flyoutSlash_{nullptr};
     TaskbarXaml::Part muteButton_;
     TaskbarXaml::Part mixerSettings_;
     TaskbarXaml::Part moreSettings_;
@@ -4905,6 +5708,8 @@ public:
 
     ~AfApp() {
         TaskbarXaml::g_appWindow = nullptr;
+        WidgetIcons::g_moreIcons = nullptr;
+        WidgetIcons::g_setMore = nullptr;
         // A webcam switch in progress stops waiting for pnputil. (One at a UAC prompt waits for the
         // answer: the prompt can't be cancelled.)
         SetEvent(stop_);
@@ -4918,7 +5723,6 @@ private:
     static constexpr UINT_PTR kMixerTimer = 4;  // Reads the apps again while the volume mixer is open.
     static constexpr UINT kWebcamChangedMessage = WM_APP + 1;
     static constexpr UINT kAudioChangedMessage = WM_APP + 2;
-    static constexpr int kVolumeStepPercent = 2;  // Same step as the Windows volume flyout.
 
     struct WebcamRequest {
         HWND replyTo;
@@ -4942,7 +5746,14 @@ private:
             SendContent();
         };
         owner_.onTaskbarCreated = []() { AttachIfMissing(); };
-        owner_.onIconsChanged = [this]() { SendContent(); };
+        owner_.onTaskbarsChanged = []() { TaskbarXaml::FollowChosenDisplay(); };
+        owner_.TaskbarsChanged();  // For another display's taskbar made before the owner was there to hear of it.
+        owner_.onIconsChanged = [this]() {
+            RefreshStatus(false);  // A device's own glyph goes with its status.
+            SendContent();
+        };
+        WidgetIcons::g_moreIcons = [this]() { return DeviceIcons(); };
+        WidgetIcons::g_setMore = [this](std::wstring_view id, int glyph) { return SetDeviceIcon(id, glyph); };
         owner_.onDeviceChange = [this](WPARAM event) {
             // Windows tells every top-level window when a device is added or removed, or turned on
             // or off (as Device Manager does).
@@ -4954,6 +5765,7 @@ private:
         content_.showInput = settings_.showInput;
         content_.iconsOnly = settings_.iconsOnly;
         content_.hoverFlyout = settings_.hoverFlyout;
+        content_.iconSize = settings_.iconSize;
         RefreshStatus(false);
         RefreshWebcam();
         // The widget may be in the taskbar already, or will say when it is.
@@ -5053,6 +5865,11 @@ private:
         }
         if (inputFailed) {
             input = lastInput_;
+        }
+        for (std::optional<AudioStatus>* status : {&output, &input}) {
+            if (*status) {
+                (*status)->glyph = settings_.DeviceGlyph((*status)->device.id);
+            }
         }
         bool outputChanged = hasRefreshed_ && (output ? output->device.id : L"") != (lastOutput_ ? lastOutput_->device.id : L"");
         bool inputChanged = hasRefreshed_ && lastInput_ && (input ? input->device.id : L"") != lastInput_->device.id;
@@ -5238,6 +6055,12 @@ private:
                 OnWidgetClick((int)wParam, (TaskbarXaml::MouseButton)lParam);
                 return;
             case TaskbarXaml::kWheelMessage:
+                // Only over the sections: over the flyout's mute button, its own handler covers it.
+                if (!settings_.scrollVolume || ((int)wParam != kOutputPart && (int)wParam != kInputPart)) {
+                    return;
+                }
+                [[fallthrough]];
+            case kFlyoutWheelMessage:
                 if (std::optional<EDataFlow> flow = FlowOfPart((int)wParam)) {
                     ChangeVolume(*flow, (int)lParam * kVolumeStepPercent);
                 }
@@ -5268,8 +6091,16 @@ private:
                 }
                 return;
             case kAppVolumeMessage:
-                audio_.SetAppVolume((DWORD)wParam, std::clamp((float)lParam / 1000.0f, 0.0f, 1.0f));
+            case kAppWheelMessage: {
+                // Moving the slider unmutes the app once it's above 0; the wheel only when turning it
+                // up, as for the device.
+                int level = (int)(lParam & 0xFFFF);
+                bool unmute = message == kAppVolumeMessage ? level > 0 : (lParam & kUnmuteFlag) != 0;
+                if (audio_.SetAppVolume((DWORD)wParam, std::clamp(level / 1000.0f, 0.0f, 1.0f), unmute)) {
+                    RefreshApps();  // To show it unmuted.
+                }
                 return;
+            }
             case kAppMuteMessage:
                 audio_.ToggleAppMute((DWORD)wParam);
                 RefreshApps();
@@ -5359,6 +6190,8 @@ private:
         submenu.Add(L"Rename devices…", [isOutput]() {
             Launch(SystemFolder() + L"\\control.exe", isOutput ? L"mmsys.cpl,,0" : L"mmsys.cpl,,1");
         });
+        // The icon picker, which lists each device too.
+        submenu.Add(L"Change device icons…", [this]() { WidgetIcons::OpenPicker(owner_.Handle()); });
         submenu.Add(L"Sound settings…", []() { OpenWithShell(L"ms-settings:sound"); });
     }
 
@@ -5416,13 +6249,71 @@ private:
             content_.iconsOnly = settings_.iconsOnly;
             SendContent();
         }, settings_.iconsOnly);
+        Menu& sizes = menu.AddSubmenu(L"Icon size");
+        for (size_t i = 0; i < std::size(kIconSizes); i++) {
+            int size = kIconSizes[i];
+            sizes.Add(kIconSizeNames[i], [this, size]() {
+                settings_.iconSize = size;
+                Save();
+                content_.iconSize = size;
+                SendContent();
+            }, settings_.iconSize == size);
+        }
         menu.Add(L"Show volume flyout on hover", [this]() {
             settings_.hoverFlyout = !settings_.hoverFlyout;
             Save();
             content_.hoverFlyout = settings_.hoverFlyout;
             SendContent();
         }, settings_.hoverFlyout);
+        menu.Add(L"Change volume by scrolling", [this]() {
+            settings_.scrollVolume = !settings_.scrollVolume;
+            Save();
+        }, settings_.scrollVolume);
         TaskbarXaml::g_bridge->Post([entries = menu.Entries()]() { TaskbarXaml::ShowMenu(entries); });
+    }
+
+    static constexpr std::wstring_view kDeviceIconPrefix = L"Device:";
+
+    // The active outputs and inputs, which the icon picker shows in two groups of their own, so one
+    // can have a glyph of its own instead of its kind's: two microphones, say.
+    std::vector<WidgetIcons::MoreIcons> DeviceIcons() {
+        std::vector<WidgetIcons::MoreIcons> groups;
+        for (EDataFlow flow : {eRender, eCapture}) {
+            WidgetIcons::MoreIcons& group = groups.emplace_back();
+            group.heading = flow == eRender ? L"Taskbar Audio Flipper outputs" : L"Taskbar Audio Flipper inputs";
+            std::vector<AudioDevice> devices = audio_.ActiveDevices(flow);
+            for (const AudioDevice& device : devices) {
+                AudioStatus kind;
+                kind.device = device;
+                wchar_t own = GlyphFor(flow, kind)[0];
+                wchar_t chosen = settings_.DeviceGlyph(device.id);
+                group.icons.push_back({std::wstring(kDeviceIconPrefix) + device.id, PickerName(device, devices), own, chosen ? chosen : own});
+            }
+            if (group.icons.size() > WidgetIcons::kMaxIcons) {
+                Wh_Log(L"The icon picker shows %d of the %d %s", (int)WidgetIcons::kMaxIcons, (int)group.icons.size(),
+                       flow == eRender ? L"outputs" : L"inputs");
+            }
+        }
+        return groups;
+    }
+
+    // A device's name in the picker, whose tiles only have room for its first few letters: what tells
+    // it apart first. That's its full name, which starts with its own ("Headset (USB Audio)"), unless
+    // another device of the same direction has that name too ("Microphone"); then the audio
+    // hardware's goes first ("Blue Yeti (Microphone)").
+    static std::wstring PickerName(const AudioDevice& device, const std::vector<AudioDevice>& devices) {
+        bool shared = std::count_if(devices.begin(), devices.end(), [&](const AudioDevice& other) { return EqualsIgnoreCase(other.name, device.name); }) > 1;
+        return shared && !device.description.empty() ? device.description + L" (" + device.name + L")" : device.fullName;
+    }
+
+    // A glyph chosen in the icon picker for a single device, or its kind's back (0).
+    bool SetDeviceIcon(std::wstring_view id, int glyph) {
+        if (!id.starts_with(kDeviceIconPrefix)) {
+            return false;
+        }
+        settings_.SetDeviceGlyph(std::wstring(id.substr(kDeviceIconPrefix.size())), glyph);
+        Save();
+        return true;
     }
 
     Settings settings_;

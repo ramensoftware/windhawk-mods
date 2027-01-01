@@ -1,11 +1,11 @@
 // ==WindhawkMod==
 // @id              taskbar-split
 // @name            Taskbar Split: Running Left, Pinned Right
-// @description     Places running apps on the left and closed pinned apps on the right, with flexible empty space between them (Windows 11).
-// @version         0.3.22
+// @description     Separates running apps and closed pinned apps on opposite sides, with flexible empty space between them (Windows 11).
+// @version         0.3.24
 // @author          Arkadiusz
-// @github          https://github.com/Artllex
-// @homepage        https://github.com/Artllex/taskbar-split
+// @github          https://github.com/artllex
+// @homepage        https://github.com/artllex/TaskbarSplit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject
@@ -30,6 +30,7 @@
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-centered-start-split-icons.wh.cpp
 // Pointer-handler ABI and symbol names follow m417z's GPL-3.0 mod:
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-reorder-right-drag.wh.cpp
+// Windows build 26300 frame and tray detection: mgamerszone (TaskbarSplit PR #1).
 // Jump-list position hook adapted from m417z's GPL-3.0 mod:
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-jump-list-on-cursor-pos.wh.cpp
 //
@@ -62,13 +63,14 @@
 
 Creates two dynamic application zones on the Windows 11 taskbar:
 
-![Taskbar Split: running applications on the left and closed pinned applications on the right](https://raw.githubusercontent.com/Artllex/taskbar-split/main/assets/taskbar-split.png)
+![Taskbar Split: running applications on the left and closed pinned applications on the right](https://raw.githubusercontent.com/artllex/TaskbarSplit/main/assets/taskbar-split.png)
 
 `[Start/System] [Running apps]  <flexible empty space>  [Closed pinned apps] [Tray/Clock]`
 
-Launching a pinned app moves it to the left zone and restores its normal size.
-Closing the app returns its pinned icon to the right zone, where icons can be
-smaller and packed more densely. Newly running buttons are appended to the right end of the running zone.
+Enable **Running apps on the right** to swap the two app sections.
+System buttons and the tray stay in place. Launching a pinned app moves it
+to the end of the running section at full size. Closing it returns it to
+the pinned section at the configured scale.
 
 Drag with the left mouse button to reorder within a section. The dragged
 icon follows the mouse within that section and neighbours make room as it
@@ -113,21 +115,24 @@ easy to configure; enable only one positioning mod at a time.
 
 // ==WindhawkModSettings==
 /*
+- runningRight: false
+  $name: Running apps on the right
+  $description: Place closed pinned apps on the left and running apps on the right. Keep the order within each section.
 - leftPadding: 0
   $name: Left edge padding
   $description: Empty space before the first system button, in device-independent pixels (DIPs).
 - runningGap: 0
   $name: Gap after system buttons
-  $description: Space between Start/Search/Widgets/Task View and running apps.
+  $description: Space between Start/Search/Widgets/Task View and the left app section.
 - trayGap: 8
   $name: Gap before tray
-  $description: Space between closed pinned apps and the notification area, or native Widgets placed before it.
+  $description: Space between the right app section and the notification area, or native Widgets placed before it.
 - middleGap: 48
   $name: Minimum middle gap
   $description: Preferred minimum empty space between running and closed pinned groups. When crowded, this gap shrinks to zero before icon spacing is compressed.
 - pinnedIconScale: 90
   $name: Closed pinned icon size
-  $description: Size and packing density of icons in the right group, as a percentage from 50 to 100. Running icons always use 100%.
+  $description: Size and packing density of closed pinned icons on either side, as a percentage from 50 to 100. Running icons always use 100%.
 - sectionDragging: true
   $name: Enable section dragging
   $description: Reorder apps within each section with the left mouse button. Disable to retain native mouse handling; the split layout remains active, but drag boundaries are not enforced.
@@ -161,6 +166,7 @@ easy to configure; enable only one positioning mod at a time.
 #include <winrt/Windows.Devices.Input.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
@@ -178,6 +184,7 @@ namespace media = winrt::Windows::UI::Xaml::Media;
 namespace numerics = winrt::Windows::Foundation::Numerics;
 
 struct Settings {
+    std::atomic<bool> runningRight{false};
     std::atomic<int> leftPadding{0};
     std::atomic<int> runningGap{0};
     std::atomic<int> trayGap{8};
@@ -197,6 +204,7 @@ std::atomic<bool> g_taskbarSubclassed{false};
 thread_local bool g_insideArrange = false;
 
 void LoadSettings() {
+    g_settings.runningRight = Wh_GetIntSetting(L"runningRight") != 0;
     g_settings.sectionDragging = Wh_GetIntSetting(L"sectionDragging") != 0;
     g_settings.leftPadding = std::max(0, Wh_GetIntSetting(L"leftPadding"));
     g_settings.runningGap = std::max(0, Wh_GetIntSetting(L"runningGap"));
@@ -389,8 +397,15 @@ XamlRoot TaskbarXamlRoot(HWND taskbarWindow) {
     return hostedElement ? hostedElement.XamlRoot() : nullptr;
 }
 
+FrameworkElement ResolveTaskbarFrame(FrameworkElement const& root) {
+    // On build 26300 the frame itself is the XamlRoot content.
+    return winrt::get_class_name(root) == L"Taskbar.TaskbarFrame"
+               ? root
+               : FindDirectChildByClass(root, L"Taskbar.TaskbarFrame");
+}
+
 FrameworkElement FindTaskbarRepeater(FrameworkElement const& root) {
-    auto frame = FindDirectChildByClass(root, L"Taskbar.TaskbarFrame");
+    auto frame = ResolveTaskbarFrame(root);
     auto grid = frame ? FindDirectChildByName(frame, L"RootGrid") : nullptr;
     return grid ? FindDirectChildByName(grid, L"TaskbarFrameRepeater")
                 : nullptr;
@@ -415,6 +430,14 @@ FrameworkElement GetTaskbarRepeater() {
     auto root = window ? TaskbarXamlRoot(window) : nullptr;
     auto content = root ? root.Content().try_as<FrameworkElement>() : nullptr;
     auto repeater = content ? FindTaskbarRepeater(content) : nullptr;
+    // Only report transitions on cache misses, never app names or window titles.
+    static int previousStage = -1;
+    int stage = !window ? 0 : !root ? 1 : !content ? 2 : !repeater ? 3 : 4;
+    if (stage != previousStage) {
+        previousStage = stage;
+        Wh_Log(L"Taskbar Split: window=%d XamlRoot=%d content=%d repeater=%d",
+               !!window, !!root, !!content, !!repeater);
+    }
     if (repeater) {
         g_repeaterCache = repeater;
     }
@@ -496,7 +519,7 @@ FrameworkElement FindWidgets(FrameworkElement const& node, int depth = 0) {
 
 void ReserveNativeWidgets(FrameworkElement const& content,
                           double& leftEdge, double& rightEdge) {
-    auto frame = FindDirectChildByClass(content, L"Taskbar.TaskbarFrame");
+    auto frame = ResolveTaskbarFrame(content);
     if (!frame) return;
     if (g_widgetsInvalidated.exchange(false) || g_widgetsFrame.get() != frame) {
         g_widgetsCache = nullptr;
@@ -690,11 +713,13 @@ std::wstring ButtonAppId(FrameworkElement const& element) {
 
 // Bounded, length-prefixed format: IDs can contain punctuation/newlines.
 std::wstring EncodeAppOrder(std::vector<std::wstring> const& ids) {
+    // Portable Windhawk stores values in INI files. Keep each entry whole.
+    constexpr size_t kMaxStoredOrderChars = 32767;
     std::wstring data = L"1;";
     for (auto const& id : ids) {
         if (id.empty() || id.size() > 1024) continue;
         auto part = std::to_wstring(id.size()) + L":" + id;
-        if (data.size() + part.size() >= 65535) break;
+        if (data.size() + part.size() > kMaxStoredOrderChars) break;
         data += part;
     }
     return data;
@@ -850,6 +875,7 @@ bool BuildLayoutPlan() {
         LoadAppOrders();
         auto children = RepeaterElements(repeater);
         PruneVisualStates(children);
+        auto tray = FindDirectChildByClass(content, L"SystemTray.SystemTrayFrame");
         std::vector<ButtonInfo> buttons;
         std::vector<FrameworkElement> systemButtons;
         FrameworkElement overflow{nullptr};
@@ -857,6 +883,18 @@ bool BuildLayoutPlan() {
         for (auto const& child : children) {
             if (child.Visibility() != Visibility::Visible) {
                 continue;
+            }
+            // Build 26300 hosts the tray in a repeater slot, the same
+            // element class used for Search. Keep the tray in its native slot.
+            if (winrt::get_class_name(child) == L"Taskbar.TaskbarExtensionElement") {
+                auto slot = child.try_as<Controls::ContentControl>();
+                auto hosted = slot ? slot.Content().try_as<FrameworkElement>()
+                                   : nullptr;
+                if (hosted && winrt::get_class_name(hosted) ==
+                                  L"SystemTray.SystemTrayFrame") {
+                    if (!tray) tray = hosted;
+                    continue;
+                }
             }
             if (IsTaskButton(child) && ElementWidth(child) > 0) {
                 buttons.push_back({child, ElementWidth(child),
@@ -903,8 +941,6 @@ bool BuildLayoutPlan() {
             }
         }
 
-        auto tray = FindDirectChildByClass(content,
-                                            L"SystemTray.SystemTrayFrame");
         double rightEdge = tray ? ElementX(tray, content)
                                 : static_cast<double>(content.ActualWidth());
         if (!g_settings.systemButtonsLeft.load()) {
@@ -936,6 +972,14 @@ bool BuildLayoutPlan() {
             return total;
         };
 
+        static int previousLayout = -1;
+        int state = (!!tray) | ((!running.empty()) << 1) | ((!pinned.empty()) << 2)
+                    | ((rightEdge > leftEdge) << 3);
+        if (state != previousLayout) {
+            previousLayout = state;
+            Wh_Log(L"Taskbar Split: tray=%d runningOrOverflow=%d pinned=%d space=%d",
+                   !!tray, !running.empty(), !pinned.empty(), rightEdge > leftEdge);
+        }
         double runningWidth = totalWidth(running, 1.0);
         double pinnedWidth = totalWidth(pinned, pinnedVisualScale);
         double requested = runningWidth + pinnedWidth;
@@ -952,25 +996,21 @@ bool BuildLayoutPlan() {
             pinnedAllocation = available - runningAllocation;
         }
 
-        double runningStep =
-            StepScale(running, runningAllocation, 1.0, true);
-        double pinnedStep = StepScale(pinned, pinnedAllocation,
-                                      pinnedVisualScale, false);
-
-        double x = leftEdge;
-        for (auto item : running) {
-            PlanElement(item->element, x - repeaterX, 1.0);
-            x += item->width * runningStep;
-        }
-
-        x = rightEdge;
-        for (auto item = pinned.rbegin(); item != pinned.rend(); ++item) {
-            double visualWidth = (*item)->width * pinnedVisualScale;
-            x -= visualWidth;
-            PlanElement((*item)->element, x - repeaterX, pinnedVisualScale);
-            x += visualWidth;
-            x -= visualWidth * pinnedStep;
-        }
+        const bool runningRight = g_settings.runningRight.load();
+        auto place = [&](const std::vector<ButtonInfo*>& group, double allocation,
+                         double scale, bool left) {
+            double step = StepScale(group, allocation, scale, left);
+            double edge = left ? leftEdge : rightEdge;
+            for (size_t i = 0; i < group.size(); ++i) {
+                auto item = group[left ? i : group.size() - 1 - i];
+                double width = item->width * scale;
+                double x = left ? edge : edge - width;
+                PlanElement(item->element, x - repeaterX, scale);
+                edge += (left ? width : -width) * step;
+            }
+        };
+        place(running, runningAllocation, 1.0, !runningRight);
+        place(pinned, pinnedAllocation, pinnedVisualScale, runningRight);
         return true;
     } catch (...) {
         g_arrangePlan.clear();
@@ -1845,7 +1885,7 @@ bool HookTaskbarViewSymbols(HMODULE module) {
     bool result = WindhawkUtils::HookSymbols(
         module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks));
     if (!TaskListButton_GetIsRunning_Original) {
-        Wh_Log(L"Taskbar Split: IsRunning unavailable; keeping task buttons left");
+        Wh_Log(L"Taskbar Split: IsRunning unavailable; treating all task buttons as running");
     }
     return result && ArrangeOverride_Original;
 }

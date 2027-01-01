@@ -2,7 +2,7 @@
 // @id              taskbar-start-button-position
 // @name            Start button always on the left
 // @description     Forces the Start button to be on the left of the taskbar, even when taskbar icons are centered, with an option to also move the search and task view buttons (Windows 11 only)
-// @version         1.3.4
+// @version         1.3.5
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -308,8 +308,14 @@ SystemButton IdentifySystemButton(FrameworkElement element) {
         // On newer builds, the system tray is an extension element too.
         auto contentControl = element.try_as<Controls::ContentControl>();
         auto content = contentControl ? contentControl.Content() : nullptr;
-        if (content && winrt::get_class_name(content) ==
-                           L"SearchUx.SearchUI.SearchButtonControl") {
+        if (!content) {
+            return SystemButton::None;
+        }
+
+        // The second is the search button of the WinUI 3 search app.
+        auto contentClassName = winrt::get_class_name(content);
+        if (contentClassName == L"SearchUx.SearchUI.SearchButtonControl" ||
+            contentClassName == L"ComposerTaskbarUX.SystemComposerEntryButton") {
             return SystemButton::Search;
         }
     }

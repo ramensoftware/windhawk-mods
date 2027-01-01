@@ -2,7 +2,7 @@
 // @id              instant-taskbar-thumbnail-previews
 // @name            Instant Taskbar Thumbnail Previews
 // @description     Controls taskbar thumbnail preview show and close behavior.
-// @version         1.2.1
+// @version         1.2.3
 // @author          Alchemy
 // @github          https://github.com/alchemyyy
 // @license         MIT
@@ -34,6 +34,10 @@ The trick is tracking the *motion* of the cursor. If the cursor is not moving to
 
 
 ## Changelog 
+### Version 1.2.3
+
+* Keep "Close on outside click" from closing previews when a click arrives before the hover notification.
+
 ### Version 1.2.1
 
 * Fixed the hover delay, the aim boundary, and "Close on outside click" not working on recent Windows 11 taskbar updates.
@@ -255,6 +259,7 @@ thread_local HoverAimState g_hoverAimState = {};
 bool HasActiveHoverFlyoutLifecycleSymbols();
 bool HasFlyoutPointerTrackingSymbols();
 bool HasOutsideClickSymbols();
+bool IsPreviewInteraction();
 bool HasStartButtonHoverSymbols();
 bool HasTaskbarLightDismissSymbols();
 bool HasThumbnailRemovalSymbols();
@@ -966,11 +971,10 @@ void WINAPI TaskbarControllerOnLightDismissTriggered_Hook(
         return;
     }
 
-    bool pointerOverFlyoutFrame =
-        g_pointerOverFlyoutFrameModel != nullptr;
-    void* activeHoverFlyoutController =
-        g_activeHoverFlyoutController;
-    if (!pointerOverFlyoutFrame) {
+    void* activeHoverFlyoutController = g_activeHoverFlyoutController;
+    const bool previewInteraction = IsPreviewInteraction();
+    if (!previewInteraction &&
+        g_activeHoverFlyoutController == activeHoverFlyoutController) {
         DismissActiveHoverFlyoutForOutsideClick();
     }
 
@@ -979,7 +983,7 @@ void WINAPI TaskbarControllerOnLightDismissTriggered_Hook(
 
     // The native action unregisters before raising this event. Rearming after
     // the native handler returns avoids reentrancy without deferred callbacks.
-    if (pointerOverFlyoutFrame && activeHoverFlyoutController &&
+    if (previewInteraction && activeHoverFlyoutController &&
         g_activeHoverFlyoutController == activeHoverFlyoutController) {
         ArmPreviewLightDismiss();
     }
@@ -1289,6 +1293,11 @@ struct HoverAimBounds {
     double top;
     double right;
     double bottom;
+
+    constexpr bool Contains(POINT point) const noexcept {
+        return point.x >= left && point.x < right &&
+               point.y >= top && point.y < bottom;
+    }
 };
 
 struct HoverAimGeometry {
@@ -1419,7 +1428,7 @@ void TrackFlyoutFrameTargets(void* frame, const void* targets) {
 
 void WINAPI FlyoutFrameTargets_Hook(void* object, void* targets) {
     // Read before the original moves the vector into the frame
-    if (HasHoverAimSymbols() && targets) {
+    if (targets && (HasHoverAimSymbols() || HasOutsideClickSymbols())) {
         TrackFlyoutFrameTargets(object, targets);
     }
 
@@ -1541,24 +1550,63 @@ winrt::Windows::UI::Xaml::FrameworkElement GetHoverAimPreviewCard() {
         .try_as<winrt::Windows::UI::Xaml::FrameworkElement>();
 }
 
-bool GetHoverAimGeometry(HoverAimGeometry* geometry) {
-    const HoverAimState& state = g_hoverAimState;
-    HWND taskbarWindow = g_activeTaskbarWindow;
-    if (!taskbarWindow || !state.flyoutWindow ||
-        !state.frameWeakReference || !state.targetCount) {
+bool GetPreviewCardBounds(HoverAimBounds* bounds) {
+    const HWND flyoutWindow = g_hoverAimState.flyoutWindow;
+    if (!flyoutWindow || !g_hoverAimState.frameWeakReference) {
         return false;
     }
 
     try {
         winrt::Windows::UI::Xaml::FrameworkElement card =
             GetHoverAimPreviewCard();
-        HoverAimBounds flyoutBounds = {};
-        if (!card ||
-            !GetElementScreenBounds(card, state.flyoutWindow,
-                                    &flyoutBounds)) {
+        return card && GetElementScreenBounds(card, flyoutWindow, bounds);
+    } catch (const winrt::hresult_error&) {
+        return false;
+    }
+}
+
+bool IsPreviewInteraction() {
+    if (g_pointerOverFlyoutFrameModel) {
+        return true;
+    }
+
+    const HWND flyoutWindow = g_hoverAimState.flyoutWindow;
+    if (!flyoutWindow) {
+        return false;
+    }
+
+    // Light dismiss can precede XAML pointer entry. A pressed thumbnail activates on release.
+    const HWND capture = GetCapture();
+    const bool previewCaptured =
+        capture && GetAncestor(capture, GA_ROOT) == flyoutWindow;
+    if (!previewCaptured) {
+        // The host spans the monitor. Only the visible card counts.
+        POINT cursor;
+        HoverAimBounds bounds;
+        if (!GetCursorPos(&cursor) || !GetPreviewCardBounds(&bounds) ||
+            !bounds.Contains(cursor)) {
             return false;
         }
+    }
 
+    Wh_Log(L"Preview input without frame hover (capture=%d)", previewCaptured);
+    static thread_local bool reported = false;
+    if (!reported) {
+        reported = Wh_SetIntValue(L"PreviewHitWithoutHover", 1);
+    }
+    return true;
+}
+
+bool GetHoverAimGeometry(HoverAimGeometry* geometry) {
+    const HoverAimState& state = g_hoverAimState;
+    HWND taskbarWindow = g_activeTaskbarWindow;
+    HoverAimBounds flyoutBounds;
+    if (!taskbarWindow || !state.targetCount ||
+        !GetPreviewCardBounds(&flyoutBounds)) {
+        return false;
+    }
+
+    try {
         HoverAimBounds buttonBounds = {};
         bool buttonFound = false;
         for (size_t index = 0; index < state.targetCount; index++) {

@@ -2,7 +2,7 @@
 // @id              multiwm-companion
 // @name            MultiWM Companion
 // @description     Opens new windows directly in the slot MultiWM will give them, so they don't appear elsewhere first and jump.
-// @version         0.3.2
+// @version         0.6.0
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @license         MIT
@@ -21,16 +21,20 @@
 // @exclude         GameBarPresenceWriter.exe
 // @exclude         backgroundTaskHost.exe
 // @exclude         SecurityHealthSystray.exe
-// @compilerOptions -ldwmapi
+// @compilerOptions -ldwmapi -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # MultiWM Companion
 
-An optional add-on for [MultiWM](https://github.com/Meteoni/MultiWM). Without it,
+An optional add-on for [MultiWM](https://windhawk.net/mods/multiwm). Without it,
 a new window first appears where the app puts it, then jumps into its tile. With
 it, the window opens in its tile directly.
+
+![MultiWM alone on the left, with the companion on the right](https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/MultiWM/MultiWM-Companion.gif)
+
+*Left: MultiWM alone. Right: with the companion.*
 
 ## What it does
 - New windows open in the tile MultiWM will give them, with your gap, insets and
@@ -40,13 +44,16 @@ it, the window opens in its tile directly.
   don't fit) open where they'll float.
 - If a guess turns out wrong (say the app resizes itself right after opening),
   MultiWM moves the window as usual.
+- Optional **Disable Minimum Size for Windows** to let resizable windows shrink further
+  (excluding Avalonia windows).
+- While MultiWM's **Border Color** is on, apps can't set their own border colors,
+  so VS Code and other Electron apps keep MultiWM's.
 
-Dialogs, tool windows, excluded windows, and windows that open maximized or
-fullscreen are left alone.
+Placement leaves dialogs, tool windows, excluded windows, and windows that
+open maximized or fullscreen alone.
 
 ## Requirements
-- MultiWM installed and running, in Automatic mode. In Manual mode this mod does
-  nothing.
+- Placement needs MultiWM running in Automatic mode.
 - A matching MultiWM release (see the version chart below). Try to update MultiWM
   and the companion together: mismatched versions may give no hints.
 
@@ -59,26 +66,57 @@ Enable logging for this mod in Windhawk to see each placement decision.
 
 ## Version chart 
 
-| Companion | MultiWM |
-| --------- | ------- |
-| 0.3.2     | 1.16.1+ |
+| Companion | MultiWM        |
+| --------- | -------------- |
+| 0.6.0     | 1.18.3         |
+| 0.5.1     | 1.18.1, 1.18.2 |
+| 0.4.0     | 1.17.0         |
+| 0.3.2     | 1.16.1         |
 */
 // ==/WindhawkModReadme==
 
+// ==WindhawkModSettings==
+/*
+- minimumSizeMode: opt_in
+  $name: Disable Minimum Size for Windows
+  $options:
+    - opt_in: Opt-In
+    - opt_out: Opt-Out
+  $description: Opt-In overrides matching windows only. Opt-Out overrides eligible windows except matches.
+- minimumSizeWindows:
+    - - Match:
+          - Process: ""
+            $name: App File Name
+            $description: Required. Enter an executable name, such as notepad.exe.
+          - Class: ""
+            $name: Window Class
+            $description: Leave blank to match any class in the app.
+        $name: Match
+  $name: Window List
+  $description: In Opt-In, leave empty to turn off the override.
+*/
+// ==/WindhawkModSettings==
+
 // Like src/multiwm/multiwm.cpp, the headers below are chapters of this one file, pasted
 // in order by WHAM into output/companion/multiwm-companion.wh.cpp. This mod runs inside
-// every application, so it stays small: one decision per window as it is shown.
+// every application, so it stays small: one decision as a window is shown or
+// restored, then holding it there until MultiWM's lease ends.
 
 #include <windows.h>
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <windhawk_utils.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Shared with MultiWM (src/multiwm/multiwm.cpp): rule matching and the snapshot ABI.
@@ -95,12 +133,17 @@ Enable logging for this mod in Windhawk to see each placement decision.
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cwctype>
+#include <iterator>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
-// What a matching window rule does. The numeric values are part of the companion
-// snapshot ABI (shared/companion_snapshot.h): append new values, never reorder.
+// What one command of a matching window rule does. The numeric values are part
+// of the companion snapshot ABI (shared/companion_snapshot.h): append new
+// values, never reorder. kWindowRuleCommands describes each.
 enum class WindowRuleTreatment {
   Exclude,
   DefaultToFloating,
@@ -108,7 +151,118 @@ enum class WindowRuleTreatment {
   TraceToOwner,
   FloatingPlacementOverride,
   InitialPlacement,
+  Minimize,
+  KeepOnTop,
+  Close,
+  Tile,
+  Maximize,
+  MakeMaster,
+  LeaveArrowKeysToApp,
+  LeaveCloseKeyToApp,
 };
+
+// The events a rule's actions run on, as bits.
+enum WindowRuleEvent : uint8_t {
+  kRuleOnDiscovered = 1u << 0,   // MultiWM starts managing the window.
+  kRuleOnTitleChange = 1u << 1,
+  kRuleOnFocus = 1u << 2,
+};
+
+// How a rule field compares the window's text with its values. The numeric
+// values are part of the companion snapshot ABI: append new values only.
+enum class RuleTextMatch : uint8_t { Equals, Contains, Regex, NotEquals, NotContains, NotRegex };
+
+// A compiled regular expression. MultiWM supplies one for every Regex and
+// NotRegex field; the companion never does, so it can't decide those fields
+// (SharedRules::RuleMatch::Unknown) and gives no hint instead.
+class RuleRegex {
+ public:
+  virtual ~RuleRegex() = default;
+  // True when the pattern matches anywhere in `text`; nothing when the search
+  // couldn't finish (too complex for this text).
+  virtual std::optional<bool> Search(const std::wstring& text) const = 0;
+};
+
+// One field of a match group: the window's app, class or title compared with
+// `values`. No values means the field is blank and matches anything.
+struct RuleTextCondition {
+  RuleTextMatch match = RuleTextMatch::Equals;
+  // Alternatives for Equals and Contains (and their negations, which then mean
+  // none of them); a regular expression is a single pattern.
+  std::vector<std::wstring> values;
+  std::shared_ptr<const RuleRegex> regex;  // Compiled `values[0]`, MultiWM only.
+  bool Blank() const { return values.empty(); }
+  bool operator==(const RuleTextCondition& other) const {
+    return match == other.match && values == other.values;
+  }
+};
+
+// A window matches a group when every non-blank field matches it, and a rule
+// when it matches any of the rule's groups.
+struct RuleMatchGroup {
+  RuleTextCondition process;
+  RuleTextCondition windowClass;
+  RuleTextCondition title;
+  bool caseSensitive = false;
+  bool Blank() const { return process.Blank() && windowClass.Blank() && title.Blank(); }
+  bool operator==(const RuleMatchGroup&) const = default;
+};
+
+// What a command is, for everything that reads or writes one: settings, the
+// companion snapshot, and the runtime.
+struct WindowRuleCommandInfo {
+  WindowRuleTreatment treatment;
+  // A property's field under a rule's Properties, or an action's Action value.
+  const wchar_t* settingName;
+  // A property: MultiWM asks about it wherever it decides, for as long as the
+  // window matches; Run On and Run Once don't apply. Otherwise an action: it
+  // runs on the rule's events.
+  bool property;
+  bool discoveryOnly;  // An action that runs only when MultiWM starts managing a window.
+  // Can change where or whether a new window first appears, so the companion
+  // needs it to predict that.
+  bool affectsFirstFrame;
+};
+
+// Every command, in WindowRuleTreatment order.
+inline constexpr WindowRuleCommandInfo kWindowRuleCommands[] = {
+    {WindowRuleTreatment::Exclude, L"Exclude", true, false, true},
+    {WindowRuleTreatment::DefaultToFloating, L"float", false, false, true},
+    {WindowRuleTreatment::AlwaysFloating, L"AlwaysFloat", true, false, true},
+    {WindowRuleTreatment::TraceToOwner, L"DragMovesOwner", true, false, false},
+    {WindowRuleTreatment::FloatingPlacementOverride, L"FloatingSize", true, false, true},
+    {WindowRuleTreatment::InitialPlacement, L"move", false, true, true},
+    {WindowRuleTreatment::Minimize, L"minimize", false, false, true},
+    {WindowRuleTreatment::KeepOnTop, L"KeepOnTop", true, false, false},
+    {WindowRuleTreatment::Close, L"close", false, false, true},
+    {WindowRuleTreatment::Tile, L"tile", false, false, true},
+    {WindowRuleTreatment::Maximize, L"maximize", false, false, true},
+    {WindowRuleTreatment::MakeMaster, L"make_master", false, false, true},
+    {WindowRuleTreatment::LeaveArrowKeysToApp, L"LeaveArrowKeysToApp", true, false, false},
+    {WindowRuleTreatment::LeaveCloseKeyToApp, L"LeaveCloseKeyToApp", true, false, false},
+};
+static_assert([] {
+  for (size_t i = 0; i < std::size(kWindowRuleCommands); ++i) {
+    if (static_cast<size_t>(kWindowRuleCommands[i].treatment) != i) return false;
+  }
+  return true;
+}(), "kWindowRuleCommands lists every WindowRuleTreatment, in order");
+
+inline const WindowRuleCommandInfo& RuleCommandInfo(WindowRuleTreatment treatment) {
+  return kWindowRuleCommands[static_cast<size_t>(treatment)];
+}
+
+// The action an Action value names, ignoring case, or nullptr ("none" and unknown).
+inline const WindowRuleCommandInfo* FindRuleAction(const std::wstring& settingName) {
+  for (const WindowRuleCommandInfo& info : kWindowRuleCommands) {
+    if (!info.property && _wcsicmp(settingName.c_str(), info.settingName) == 0) return &info;
+  }
+  return nullptr;
+}
+
+inline bool IsRuleProperty(WindowRuleTreatment treatment) {
+  return RuleCommandInfo(treatment).property;
+}
 
 namespace SharedRules {
 
@@ -199,13 +353,24 @@ class LazyWindowFacts {
     return className_;
   }
 
+  // Up to kMaxTitleLength characters, which bounds the time a regular
+  // expression can take. A longer title is cut there (TitleCut).
+  static constexpr int kMaxTitleLength = 2047;
   const std::wstring& Title() {
     if (!haveTitle_) {
-      wchar_t buffer[512]{};
-      if (InternalGetWindowText(hwnd_, buffer, ARRAYSIZE(buffer))) title_ = buffer;
+      title_.resize(kMaxTitleLength + 1);
+      const int length = std::max(0, InternalGetWindowText(hwnd_, title_.data(), kMaxTitleLength + 1));
+      title_.resize(static_cast<size_t>(length));
+      titleCut_ = length >= kMaxTitleLength;
       haveTitle_ = true;
     }
     return title_;
+  }
+  // True when the title may go on past what Title() holds: no comparison can
+  // then be decided from it.
+  bool TitleCut() {
+    Title();
+    return titleCut_;
   }
 
   const std::wstring& ProcessName() {
@@ -224,39 +389,149 @@ class LazyWindowFacts {
   std::wstring processName_;
   bool haveClass_ = false;
   bool haveTitle_ = false;
+  bool titleCut_ = false;
   bool haveProcess_ = false;
 };
 
-// True when every non-empty match field of `rule` matches the window: an exact
-// class name, a title fragment, an exact process file name, all ignoring case.
-// Within a field the values are alternatives. `Rule` is any type with
-// `classNames`, `titleFragments` and `processNames` string vectors.
-template <class Rule>
-bool RuleMatchesWindow(const Rule& rule, LazyWindowFacts& facts) {
-  auto anyEqual = [](const std::vector<std::wstring>& candidates, const std::wstring& value) {
-    return std::any_of(candidates.begin(), candidates.end(),
-                       [&](const std::wstring& candidate) { return EqualsInsensitive(value, candidate); });
-  };
-  // Cheapest observation first; the process name is last because it can be costly.
-  if (!rule.classNames.empty() && !anyEqual(rule.classNames, facts.ClassName())) return false;
-  if (!rule.titleFragments.empty() &&
-      std::none_of(rule.titleFragments.begin(), rule.titleFragments.end(),
-                   [&](const std::wstring& fragment) { return ContainsInsensitive(facts.Title(), fragment); })) {
-    return false;
-  }
-  if (!rule.processNames.empty() && !anyEqual(rule.processNames, facts.ProcessName())) return false;
-  return true;
+inline bool ContainsSensitive(const std::wstring& text, const std::wstring& needle) {
+  return !needle.empty() && text.find(needle) != std::wstring::npos;
 }
 
-// The first rule with `treatment` that matches the window, or nullptr. `Rule`
-// also needs a `treatment` member.
+// Whether a rule matches a window. Unknown where a regular expression can't
+// be evaluated (the companion's copy of the rules, or a search that couldn't
+// finish) or a title was cut off; MultiWM treats Unknown as No.
+enum class RuleMatch { No, Yes, Unknown };
+
+// `appName`: `text` is an app's file name, which also matches without ".exe"
+// ("msedge" matches msedge.exe).
+inline RuleMatch MatchCondition(const RuleTextCondition& condition, const std::wstring& text, bool caseSensitive,
+                                bool appName = false) {
+  auto any = [&](auto&& test) {
+    return std::any_of(condition.values.begin(), condition.values.end(), test);
+  };
+  auto same = [&](const std::wstring& a, const std::wstring& b) {
+    return caseSensitive ? a == b : EqualsInsensitive(a, b);
+  };
+  constexpr size_t kExeLength = 4;
+  const bool exe = appName && text.size() > kExeLength &&
+                   _wcsicmp(text.c_str() + text.size() - kExeLength, L".exe") == 0;
+  bool hit = false;
+  switch (condition.match) {
+    case RuleTextMatch::Equals:
+    case RuleTextMatch::NotEquals:
+      hit = any([&](const std::wstring& value) {
+        return same(text, value) || (exe && same(text.substr(0, text.size() - kExeLength), value));
+      });
+      break;
+    case RuleTextMatch::Contains:
+    case RuleTextMatch::NotContains:
+      hit = any([&](const std::wstring& value) {
+        return caseSensitive ? ContainsSensitive(text, value) : ContainsInsensitive(text, value);
+      });
+      break;
+    case RuleTextMatch::Regex:
+    case RuleTextMatch::NotRegex:
+      if (!condition.regex) return RuleMatch::Unknown;
+      if (const std::optional<bool> found = condition.regex->Search(text)) {
+        hit = *found;
+        break;
+      }
+      return RuleMatch::Unknown;  // Neither "matches" nor "doesn't match" is known.
+  }
+  const bool negated = condition.match == RuleTextMatch::NotEquals ||
+                       condition.match == RuleTextMatch::NotContains || condition.match == RuleTextMatch::NotRegex;
+  return hit != negated ? RuleMatch::Yes : RuleMatch::No;
+}
+
+// A group matches when every non-blank field does. Cheapest observation first;
+// the process name is last because reading it can be costly. A group with an
+// app field never matches a window whose app name couldn't be read.
+inline RuleMatch MatchGroup(const RuleMatchGroup& group, LazyWindowFacts& facts) {
+  if (group.Blank()) return RuleMatch::No;
+  bool unknown = false;
+  auto field = [&](const RuleTextCondition& condition, auto&& read, bool appName = false) {
+    if (condition.Blank()) return true;
+    const std::wstring& text = read();
+    // An app name Windows couldn't give matches no comparison: "is not
+    // keep.exe" mustn't claim a window whose app is unknown.
+    if (appName && text.empty()) return false;
+    const RuleMatch result = MatchCondition(condition, text, group.caseSensitive, appName);
+    unknown |= result == RuleMatch::Unknown;
+    return result != RuleMatch::No;
+  };
+  // A cut-off title can't decide a comparison: "doesn't contain" could miss
+  // text past the cut, "contains" could find it only there.
+  auto title = [&] {
+    if (group.title.Blank()) return true;
+    if (facts.TitleCut()) {
+      unknown = true;
+      return true;
+    }
+    return field(group.title, [&]() -> const std::wstring& { return facts.Title(); });
+  };
+  if (!field(group.windowClass, [&]() -> const std::wstring& { return facts.ClassName(); }) || !title() ||
+      !field(group.process, [&]() -> const std::wstring& { return facts.ProcessName(); }, true)) {
+    return RuleMatch::No;
+  }
+  return unknown ? RuleMatch::Unknown : RuleMatch::Yes;
+}
+
+// A rule matches when any of its groups does. `Rule` is any type with a
+// `matchGroups` vector.
+template <class Rule>
+RuleMatch MatchRule(const Rule& rule, LazyWindowFacts& facts) {
+  bool unknown = false;
+  for (const RuleMatchGroup& group : rule.matchGroups) {
+    const RuleMatch result = MatchGroup(group, facts);
+    if (result == RuleMatch::Yes) return RuleMatch::Yes;
+    unknown |= result == RuleMatch::Unknown;
+  }
+  return unknown ? RuleMatch::Unknown : RuleMatch::No;
+}
+
+template <class Rule>
+bool RuleMatchesWindow(const Rule& rule, LazyWindowFacts& facts) {
+  return MatchRule(rule, facts) == RuleMatch::Yes;
+}
+
+// True when `rule` is asked about as the window is admitted: every property,
+// and actions whose rule runs when a window is discovered.
+template <class Rule>
+bool AppliesAtDiscovery(const Rule& rule) {
+  return IsRuleProperty(rule.treatment) || (rule.events & kRuleOnDiscovered) != 0;
+}
+
+// The first rule with `treatment` that applies at discovery and matches the
+// window, or nullptr. `Rule` also needs `treatment` and `events` members.
 template <class Rule>
 const Rule* FindFirstMatchingRule(
     const std::vector<Rule>& rules, WindowRuleTreatment treatment, LazyWindowFacts& facts) {
   for (const Rule& rule : rules) {
-    if (rule.treatment == treatment && RuleMatchesWindow(rule, facts)) return &rule;
+    if (rule.treatment == treatment && AppliesAtDiscovery(rule) && RuleMatchesWindow(rule, facts)) return &rule;
   }
   return nullptr;
+}
+
+// True when the Float and Tile commands that run as a window is discovered
+// float it: as for every kind of command, the first matching one wins, so a
+// Tile rule above a Float rule makes an exception to it.
+template <class Rule>
+bool FloatsAtDiscovery(const std::vector<Rule>& rules, LazyWindowFacts& facts) {
+  for (const Rule& rule : rules) {
+    const bool isFloat = rule.treatment == WindowRuleTreatment::DefaultToFloating;
+    if ((isFloat || rule.treatment == WindowRuleTreatment::Tile) && AppliesAtDiscovery(rule) &&
+        RuleMatchesWindow(rule, facts)) {
+      return isFloat;
+    }
+  }
+  return false;
+}
+
+// True when some rule can't be decided for the window (RuleMatch::Unknown).
+template <class Rule>
+bool AnyRuleUndecided(const std::vector<Rule>& rules, LazyWindowFacts& facts) {
+  return std::any_of(rules.begin(), rules.end(),
+                     [&](const Rule& rule) { return MatchRule(rule, facts) == RuleMatch::Unknown; });
 }
 
 }  // namespace SharedRules
@@ -449,7 +724,8 @@ inline std::optional<RECT> SolveBspPath(const RECT& area, LONG gap, double devia
 //
 // MultiWM (64-bit, one writer) fills a named shared-memory section; the companion
 // (loaded into every process, 32- or 64-bit, many readers) maps it read-only.
-// Nothing ever flows back to MultiWM.
+// The section is one-way. What the companion tells MultiWM it leaves on the
+// window itself (shared/app_frame.h): the frame the app chose, and its placement.
 //
 // Both mods compile this file: only Windows and the standard library here.
 // Include shared/window_rules.h and shared/split_geometry.h first.
@@ -474,20 +750,22 @@ namespace CompanionAbi {
 
 // The section exists while MultiWM or any reader holds a handle, so it outlives a
 // MultiWM restart; a restarted MultiWM reopens it and rewrites the header.
-inline constexpr wchar_t kSectionName[] = L"Local\\MultiWM.Companion.Snapshot.v6";
+inline constexpr wchar_t kSectionName[] = L"Local\\MultiWM.Companion.Snapshot.v12";
 // Held open by MultiWM only. Readers probe it to tell a live MultiWM from a
 // section that only their own handles keep alive.
-inline constexpr wchar_t kAliveEventName[] = L"Local\\MultiWM.Companion.Alive.v6";
+inline constexpr wchar_t kAliveEventName[] = L"Local\\MultiWM.Companion.Alive.v12";
 
 inline constexpr uint32_t kMagic = 0x5343574D;  // "MWCS"
-inline constexpr uint16_t kAbiMajor = 6;
+inline constexpr uint16_t kAbiMajor = 12;
 inline constexpr uint16_t kAbiMinor = 0;
 
 inline constexpr uint32_t kMaxWorkspaces = 16;
 inline constexpr uint32_t kMaxTrackedWindows = 2048;
 inline constexpr uint32_t kRulesCapacity = 32768;
 inline constexpr uint32_t kMaxRestoreWindows = 128;
-inline constexpr uint32_t kMaxBspArrivalTiles = 4;
+inline constexpr uint32_t kMaxInactiveWorkspaces = 32;
+// Two per tile (both split directions): about 8 tiles a workspace.
+inline constexpr uint32_t kMaxBspArrivalTiles = 16;
 inline constexpr uint32_t kMaxBspPathSplits = 16;
 
 enum SnapshotFlags : uint32_t {
@@ -505,6 +783,8 @@ enum SnapshotFlags : uint32_t {
   // another monitor or desktop instead; they then float where they are. With
   // one display and desktop creation off, monitor-only routing centres directly.
   kFlagOverflowCentersFloat = 1u << 4,
+  // MultiWM colors window borders (Appearance > Border Color is on).
+  kFlagBorderColors = 1u << 5,
 };
 
 // The current desktop's workspace on one monitor. All rectangles are physical
@@ -524,17 +804,36 @@ struct WorkspaceHint {
   // Tiled layouts: the next new window will float regardless of its size,
   // because the limit is reached or even a minimal window cannot fit.
   uint8_t newWindowFloats;
+  // Valid when hasMasterFrame: the tile of a new window that a Make master
+  // rule promotes. Its Discovered actions run before its first arrangement, so
+  // this is its first tile: tiledFrame when the promotion changes nothing.
+  uint8_t hasMasterFrame;
+  uint8_t reserved0[3];
+  RECT masterFrame;
+};
+
+// Another desktop's workspace on one monitor, published only when it has a
+// RestoreWindowHint. A window minimized there is restored there, still cloaked,
+// before Windows switches to that desktop.
+struct InactiveWorkspaceHint {
+  GUID desktopId;
+  RECT monitorRect;
+  RECT workArea;
+  uint32_t dpi;
+  uint8_t floatingLayout;
+  uint8_t bspLayout;
+  uint8_t reserved0[2];
 };
 
 enum class WindowTreatment : uint32_t {
   Unknown,  // Missing/ambiguous ownership: never infer new admission from it.
-  Tiled,    // Includes suspended tiled members keeping a saved slot.
+  Tiled,    // Includes suspended tiled members, which keep their slot.
   Floating,
   Ignored,
 };
 
 // Sorted by HWND. Ownership is model state, not a claim that a native desktop
-// move has completed. Destination hints describe this snapshot's desktop only.
+// move has completed. Arrival hints describe this snapshot's desktop only.
 struct TrackedWindowHint {
   uint32_t hwnd;
   uint32_t processId;
@@ -545,18 +844,62 @@ struct TrackedWindowHint {
   // DPI means unavailable; readers must also match the destination's DPI.
   RECT frameMargins;
   uint32_t marginsDpi;
+  // When MultiWM's hold on the window where it placed it ends (its conformance
+  // lease; GetTickCount64, the same clock in every process), or zero without
+  // one. The companion holds a window it placed until then (placement.h).
+  uint64_t leaseUntilTick;
+  uint32_t holdAppSize;  // 1 when the lease keeps the app's size centered.
+  uint32_t restorePendingRules;  // Queued actions can change the first restored frame.
+  RECT leaseFrame;  // Visible frame, or the frame whose center the lease holds.
+  // What placing a tiled window that arrives on a Floating-layout workspace
+  // needs (Reconcile::MigrateManagedWindow). Like the tiled arrival tile, the
+  // companion works the frame out itself: a passive restore of this frame.
+  RECT floatingFrame;    // Its remembered floating frame, captured at floatingDpi.
+  uint32_t floatingDpi;  // 0: no remembered frame.
+  uint8_t floatingArrival;  // 1 when MultiWM places it as it arrives; else it stays where it is.
+  uint8_t canResize;
+  uint8_t hasAppFrame;   // MultiWM knows the app's own size for it.
+  uint8_t reserved0;
 };
 
-// A suspended member of a published workspace, and its planned restore tile.
+// How a RestoreWindowHint frame is applied.
+enum class RestoreFrameKind : uint32_t {
+  Tile,             // A tile: the companion fits it to the window's live limits as MultiWM does.
+  Floating,         // A floating frame, already fitted to the window's cached limits.
+  FloatingAppSize,  // Only moved: the app's size, centred where this frame is centred.
+};
+
+// A window MultiWM will place when it is shown or restored on a published
+// workspace (`workspaceIndex`: in `workspaces`, or past kMaxWorkspaces in
+// `inactiveWorkspaces`), and where. MultiWM runs its own operation on a
+// copy of the workspace, planned with the window's cached size limits:
+//  - a suspended member's Restore: its tile, or in the Floating layout its
+//    floating frame;
+//  - a floating window's waiting floating placement.
+// No floating frame for a window that can't resize.
 struct RestoreWindowHint {
   uint32_t hwnd;
   uint32_t processId;
   uint32_t workspaceIndex;
   uint32_t hasFrame;  // 1 when `frame` is valid.
-  // The window's tile once restored: MultiWM's own Restore on a copy of the
-  // workspace, planned with the window's cached size limits. Absent when that
-  // plan is unsatisfiable (MultiWM would then move or float the window).
+  // Absent when the plan is unsatisfiable (MultiWM would then move or float
+  // the window) or depends on something MultiWM can't know before the show.
   RECT frame;
+  RestoreFrameKind frameKind;
+  // A suspended member's floating frame if an Always Float rule matches it by
+  // the time it is restored: MultiWM floats it then instead of restoring its
+  // tile. 1 when `alwaysFloatFrame` is valid; zero also when MultiWM would
+  // leave the window where it is.
+  uint32_t hasAlwaysFloatFrame;
+  RECT alwaysFloatFrame;
+  RestoreFrameKind alwaysFloatKind;  // Floating or FloatingAppSize.
+  // The rule outcomes the floating frames were planned with, read from the
+  // window's title when published. A title change doesn't republish, so the
+  // companion matches them again at the show and gives no hint if they differ:
+  // the matching Floating Size rule (RuleOrdinal) and whether a rule floats it.
+  uint16_t sizeRule;
+  uint8_t startsFloating;
+  uint8_t reserved0;
 };
 
 // One tile a BSP arrival may get, for a window whose size limits MultiWM
@@ -572,16 +915,18 @@ struct BspArrivalTile {
 };
 
 // The tiles MultiWM tries for the next arrival on a BSP workspace, in its order:
-// the split tile (focused or largest), that split turned, the largest other
-// tile, and that split turned. A window takes the first one that fits it and
-// floats when none does.
+// the split tile (focused or largest), that split turned, then each other tile
+// in its fallback order (ADR 0004), each followed by its split turned. A window
+// takes the first one that fits it; when none does, it goes to overflow.
 struct BspArrivalTiles {
   uint32_t count;  // Up to kMaxBspArrivalTiles.
   // 0 while another arrival hasn't settled: arrangement may then turn that one's
   // split instead, so only the first tile, which needs no turn, is certain.
   uint32_t othersSettled;
   int32_t gap;           // The gap MultiWM plans with, physical pixels.
-  uint32_t reserved0;
+  // 1 when MultiWM tries more tiles than fit here: one that fits none of these
+  // may still fit a later one.
+  uint32_t truncated;
   double adaptiveDeviation;  // How far adaptive splits may move (SharedSplits::SplitFit).
   BspArrivalTile tiles[kMaxBspArrivalTiles];
 };
@@ -595,9 +940,11 @@ struct BspArrivalChoice {
 // Decides as MultiWM's arrangement does: tries `tiles` in its order, fitting
 // the minimum to each one's published splits with the planner's own arithmetic
 // (SharedSplits::SolveBspPath). The first that fits is MultiWM's tile exactly;
-// none means MultiWM floats the window. Unknown when the snapshot can't say: no
-// tiles, a path too deep to publish, or a later tile while another arrival
-// hasn't settled (arrangement may turn that one's split instead). Pure.
+// none means the window goes to overflow (Floats: where overflow puts it is the
+// caller's to work out). Unknown when the snapshot can't say: no tiles, a path
+// too deep to publish, a later tile while another arrival hasn't settled
+// (arrangement may turn that one's split instead), or none fitting a truncated
+// list. Pure.
 inline BspArrivalChoice ChooseBspArrivalTile(const BspArrivalTiles& tiles, const RECT& workArea, LONG minWidth,
                                              LONG minHeight) {
   const uint32_t count = tiles.count < kMaxBspArrivalTiles ? tiles.count : kMaxBspArrivalTiles;
@@ -609,7 +956,7 @@ inline BspArrivalChoice ChooseBspArrivalTile(const BspArrivalTiles& tiles, const
       return {BspArrivalChoice::Outcome::Tile, *frame};
     }
   }
-  if (count == 0 || !tiles.othersSettled) return {};
+  if (count == 0 || !tiles.othersSettled || tiles.truncated) return {};
   return {BspArrivalChoice::Outcome::Floats, {}};
 }
 
@@ -623,13 +970,20 @@ struct SnapshotBody {
   uint32_t restoreWindowCount;
   // One bit per workspace. Zero from older writers.
   uint16_t bspWorkspaces;  // BSP tile hints may require the full tree to refit.
-  uint16_t bspLocalFloats; // Definite BSP admission floats that stay on this monitor.
+  // How long MultiWM holds a window where it placed it (Keep Windows in Place,
+  // ms; 0 is off). The companion holds a window it placed until MultiWM's
+  // hold on it ends (TrackedWindowHint::leaseUntilTick), and this long at most
+  // for a window MultiWM hasn't taken yet.
+  uint16_t holdMs;
+  uint32_t inactiveWorkspaceCount;
+  uint32_t reserved0;
   WorkspaceHint workspaces[kMaxWorkspaces];
   // Every known window, including owners on other desktops. HWND values are
-  // 32-bit significant on Windows. Duplicate owners publish Unknown treatment.
+  // 32-bit significant on Windows.
   TrackedWindowHint trackedWindows[kMaxTrackedWindows];
   uint8_t rules[kRulesCapacity];  // See SerializeRules.
-  RestoreWindowHint restoreWindows[kMaxRestoreWindows];
+  RestoreWindowHint restoreWindows[kMaxRestoreWindows];  // The current desktop's first.
+  InactiveWorkspaceHint inactiveWorkspaces[kMaxInactiveWorkspaces];
   // Per workspace; count 0 unless its bspWorkspaces bit is set.
   BspArrivalTiles bspArrivals[kMaxWorkspaces];
 };
@@ -648,19 +1002,29 @@ struct SnapshotSection {
 };
 
 static_assert(kMaxWorkspaces <= 16, "Workspace masks use 16 bits");
-static_assert(sizeof(WorkspaceHint) == 72, "WorkspaceHint layout");
-static_assert(sizeof(TrackedWindowHint) == 64, "TrackedWindowHint layout");
+static_assert(sizeof(WorkspaceHint) == 92, "WorkspaceHint layout");
+static_assert(offsetof(WorkspaceHint, masterFrame) == 76, "WorkspaceHint master frame");
 static_assert(offsetof(TrackedWindowHint, frameMargins) == 44, "TrackedWindowHint margins");
-static_assert(sizeof(RestoreWindowHint) == 32, "RestoreWindowHint layout");
+static_assert(offsetof(TrackedWindowHint, leaseUntilTick) == 64, "TrackedWindowHint lease");
+static_assert(offsetof(TrackedWindowHint, holdAppSize) == 72, "TrackedWindowHint app size");
+static_assert(offsetof(TrackedWindowHint, leaseFrame) == 80, "TrackedWindowHint frame");
+static_assert(sizeof(TrackedWindowHint) == 120, "TrackedWindowHint layout");
+static_assert(offsetof(TrackedWindowHint, floatingFrame) == 96, "TrackedWindowHint floating frame");
+static_assert(offsetof(TrackedWindowHint, floatingArrival) == 116, "TrackedWindowHint floating arrival");
+static_assert(sizeof(RestoreWindowHint) == 64, "RestoreWindowHint layout");
+static_assert(offsetof(RestoreWindowHint, alwaysFloatFrame) == 40, "RestoreWindowHint Always Float frame");
+static_assert(offsetof(RestoreWindowHint, sizeRule) == 60, "RestoreWindowHint rule outcomes");
+static_assert(sizeof(InactiveWorkspaceHint) == 56, "InactiveWorkspaceHint layout");
 static_assert(sizeof(BspArrivalTile) == 24 + sizeof(SharedSplits::BspPathSplit) * kMaxBspPathSplits, "BspArrivalTile layout");
 static_assert(offsetof(BspArrivalTiles, tiles) == 24, "BspArrivalTiles layout");
 static_assert(sizeof(BspArrivalTiles) == 24 + sizeof(BspArrivalTile) * kMaxBspArrivalTiles, "BspArrivalTiles layout");
 static_assert(offsetof(SnapshotBody, bspArrivals) % 8 == 0, "SnapshotBody layout");
 static_assert(offsetof(SnapshotBody, desktopId) == 8, "SnapshotBody layout");
-static_assert(offsetof(SnapshotBody, workspaces) == 48, "SnapshotBody layout");
-static_assert(offsetof(SnapshotBody, trackedWindows) == 48 + sizeof(WorkspaceHint) * kMaxWorkspaces, "SnapshotBody layout");
-static_assert(sizeof(SnapshotBody) == 48 + sizeof(WorkspaceHint) * kMaxWorkspaces + sizeof(TrackedWindowHint) * kMaxTrackedWindows +
+static_assert(offsetof(SnapshotBody, workspaces) == 56, "SnapshotBody layout");
+static_assert(offsetof(SnapshotBody, trackedWindows) == 56 + sizeof(WorkspaceHint) * kMaxWorkspaces, "SnapshotBody layout");
+static_assert(sizeof(SnapshotBody) == 56 + sizeof(WorkspaceHint) * kMaxWorkspaces + sizeof(TrackedWindowHint) * kMaxTrackedWindows +
                                          kRulesCapacity + sizeof(RestoreWindowHint) * kMaxRestoreWindows +
+                                         sizeof(InactiveWorkspaceHint) * kMaxInactiveWorkspaces +
                                          sizeof(BspArrivalTiles) * kMaxWorkspaces,
               "SnapshotBody layout");
 static_assert(offsetof(SnapshotSection, sequence) == 16, "SnapshotSection layout");
@@ -691,9 +1055,10 @@ inline void EndWrite(SnapshotSection* section) {
   InterlockedIncrement(&section->sequence);  // Full barrier; the value is even again.
 }
 
-// Copies a consistent body into `*out`. Returns false when the writer was busy
-// on every attempt; `*out` then holds partial data and must be discarded.
-inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out) {
+// Copies a consistent body into `*out` and optionally its writer's process ID.
+// Returns false when the writer was busy on every attempt; `*out` then holds
+// partial data and must be discarded.
+inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out, uint32_t* writerPid = nullptr) {
   for (int attempt = 0; attempt < 4; ++attempt) {
     const LONG before = section->sequence;
     std::atomic_thread_fence(std::memory_order_acquire);
@@ -702,8 +1067,12 @@ inline bool ReadConsistentBody(const SnapshotSection* section, SnapshotBody* out
       continue;
     }
     std::memcpy(out, &section->body, sizeof(*out));
+    const uint32_t readPid = section->writerPid;
     std::atomic_thread_fence(std::memory_order_acquire);
-    if (section->sequence == before) return true;
+    if (section->sequence == before) {
+      if (writerPid) *writerPid = readPid;
+      return true;
+    }
   }
   return false;
 }
@@ -732,17 +1101,19 @@ inline bool ReadConsistentGeneration(const SnapshotSection* section, uint64_t* g
 // Encoding, little-endian, no padding, rules back to back:
 //   u8  treatment (WindowRuleTreatment)
 //   u8  flags: bit 0 preserveFloatingSize, bit 1 useWorkspaceSize
+//   u8  events (WindowRuleEvent bits)
 //   i32 floatingSizeDip.width, i32 floatingSizeDip.height
-//   then classNames, titleFragments, processNames, each as
+//   u8  match group count, then per group:
+//     u8 flags: bit 0 caseSensitive
+//     then windowClass, title, process, each as u8 match (RuleTextMatch) and
 //     u16 count, and per string: u16 length, then that many UTF-16 code units.
 
 // The rule fields the companion needs, with the same member names as MultiWM's
-// WindowRule so SharedRules matching works on both.
+// WindowRule so SharedRules matching works on both (see IsRuleUsefulToCompanion).
 struct SnapshotRule {
   WindowRuleTreatment treatment = WindowRuleTreatment::Exclude;
-  std::vector<std::wstring> classNames;
-  std::vector<std::wstring> titleFragments;
-  std::vector<std::wstring> processNames;
+  std::vector<RuleMatchGroup> matchGroups;
+  uint8_t events = kRuleOnDiscovered;
   bool preserveFloatingSize = true;
   bool useWorkspaceSize = false;
   struct {
@@ -751,9 +1122,27 @@ struct SnapshotRule {
   } floatingSizeDip;
 };
 
-// Trace-to-owner only affects drags of already-managed windows.
-inline bool IsRuleUsefulToCompanion(WindowRuleTreatment treatment) {
-  return treatment != WindowRuleTreatment::TraceToOwner;
+// The rules that can change where or whether a new window first appears. That
+// includes actions on a title change or focus: MultiWM runs them as it admits
+// a window whose title changed, or that came to the front, before then.
+template <class Rule>
+bool IsRuleUsefulToCompanion(const Rule& rule) {
+  return RuleCommandInfo(rule.treatment).affectsFirstFrame;
+}
+
+// `rule`'s position, from 1, among the rules of its treatment in `rules`; 0 for
+// none. The same in both mods: the companion gets every rule of a treatment it
+// needs, in MultiWM's order (SerializeRules).
+template <class Rule>
+uint16_t RuleOrdinal(const std::vector<Rule>& rules, const Rule* rule) {
+  if (!rule) return 0;
+  uint16_t ordinal = 0;
+  for (const Rule& candidate : rules) {
+    if (candidate.treatment != rule->treatment) continue;
+    ++ordinal;
+    if (&candidate == rule) return ordinal;
+  }
+  return 0;
 }
 
 namespace Detail {
@@ -846,6 +1235,19 @@ class ByteReader {
   bool ok_ = true;
 };
 
+inline void WriteCondition(ByteWriter& writer, const RuleTextCondition& condition) {
+  writer.U8(static_cast<uint8_t>(condition.match));
+  writer.Strings(condition.values);
+}
+
+inline bool ReadCondition(ByteReader& reader, RuleTextCondition* condition) {
+  const uint8_t match = reader.U8();
+  if (match > static_cast<uint8_t>(RuleTextMatch::NotRegex)) return false;
+  condition->match = static_cast<RuleTextMatch>(match);
+  condition->values = reader.Strings();
+  return reader.Ok();
+}
+
 }  // namespace Detail
 
 // Writes the rules the companion needs into `out`, in order. Returns the number
@@ -857,14 +1259,23 @@ uint32_t SerializeRules(const std::vector<Rule>& rules, uint8_t* out, uint32_t c
   uint32_t lastWholeRule = 0;
   bool allFit = true;
   for (const Rule& rule : rules) {
-    if (!IsRuleUsefulToCompanion(rule.treatment)) continue;
+    if (!IsRuleUsefulToCompanion(rule)) continue;
     writer.U8(static_cast<uint8_t>(rule.treatment));
     writer.U8(static_cast<uint8_t>((rule.preserveFloatingSize ? 1 : 0) | (rule.useWorkspaceSize ? 2 : 0)));
+    writer.U8(rule.events);
     writer.I32(static_cast<int32_t>(rule.floatingSizeDip.width));
     writer.I32(static_cast<int32_t>(rule.floatingSizeDip.height));
-    writer.Strings(rule.classNames);
-    writer.Strings(rule.titleFragments);
-    writer.Strings(rule.processNames);
+    if (rule.matchGroups.size() > 0xFF) {
+      allFit = false;
+      break;
+    }
+    writer.U8(static_cast<uint8_t>(rule.matchGroups.size()));
+    for (const RuleMatchGroup& group : rule.matchGroups) {
+      writer.U8(group.caseSensitive ? 1 : 0);
+      Detail::WriteCondition(writer, group.windowClass);
+      Detail::WriteCondition(writer, group.title);
+      Detail::WriteCondition(writer, group.process);
+    }
     if (!writer.Ok()) {
       allFit = false;
       break;
@@ -883,7 +1294,7 @@ inline bool DeserializeRules(const uint8_t* data, uint32_t size, std::vector<Sna
   while (reader.Ok() && !reader.AtEnd()) {
     SnapshotRule rule;
     const uint8_t treatment = reader.U8();
-    if (treatment > static_cast<uint8_t>(WindowRuleTreatment::InitialPlacement)) {
+    if (treatment >= std::size(kWindowRuleCommands)) {
       out->clear();
       return false;
     }
@@ -891,11 +1302,18 @@ inline bool DeserializeRules(const uint8_t* data, uint32_t size, std::vector<Sna
     const uint8_t flags = reader.U8();
     rule.preserveFloatingSize = (flags & 1) != 0;
     rule.useWorkspaceSize = (flags & 2) != 0;
+    rule.events = reader.U8();
     rule.floatingSizeDip.width = reader.I32();
     rule.floatingSizeDip.height = reader.I32();
-    rule.classNames = reader.Strings();
-    rule.titleFragments = reader.Strings();
-    rule.processNames = reader.Strings();
+    rule.matchGroups.resize(reader.U8());
+    for (RuleMatchGroup& group : rule.matchGroups) {
+      group.caseSensitive = (reader.U8() & 1) != 0;
+      if (!Detail::ReadCondition(reader, &group.windowClass) || !Detail::ReadCondition(reader, &group.title) ||
+          !Detail::ReadCondition(reader, &group.process)) {
+        out->clear();
+        return false;
+      }
+    }
     if (reader.Ok()) out->push_back(std::move(rule));
   }
   if (!reader.Ok()) out->clear();
@@ -931,6 +1349,10 @@ struct FrameLimits {
 
 inline LONG Width(const RECT& rect) { return rect.right - rect.left; }
 inline LONG Height(const RECT& rect) { return rect.bottom - rect.top; }
+
+inline bool SameSize(const RECT& a, const RECT& b) {
+  return Width(a) == Width(b) && Height(a) == Height(b);
+}
 
 inline POINT RectCenter(const RECT& rect) {
   return {rect.left + (rect.right - rect.left) / 2,
@@ -971,7 +1393,7 @@ inline RECT CenteredClampedIn(const RECT& area, LONG width, LONG height) {
   return ClampToArea(CenteredIn(area, width, height), area);
 }
 
-// The size an override-size window rule gives a centred floating window: the
+// The size a rule's Floating Size gives a centred floating window: the
 // whole work area for "Workspace", else the rule's DIP size at `dpi`. `Rule` is
 // MultiWM's WindowRule or the snapshot's SnapshotRule; both have
 // `useWorkspaceSize` and `floatingSizeDip.width/height`.
@@ -1052,6 +1474,9 @@ struct TrackingDefaults {
   POINT maximum;
 };
 
+// The minimum the companion's Disable Minimum Size gives a window: none.
+inline constexpr POINT kUnrestrictedMinimumTrackSize{1, 1};
+
 inline TrackingDefaults DefaultTrackingLimits(UINT windowDpi) {
   const UINT dpi = windowDpi ? windowDpi : 96;
   const LONG minWidth = std::max<LONG>(1, GetSystemMetricsForDpi(SM_CXMINTRACK, dpi));
@@ -1061,10 +1486,29 @@ inline TrackingDefaults DefaultTrackingLimits(UINT windowDpi) {
            std::max<LONG>(minHeight, GetSystemMetricsForDpi(SM_CYMAXTRACK, dpi))}};
 }
 
+// `reply` with its minimum raised to `systemMinimum`: what Windows enforces when
+// the app resizes a window with a caption itself (SetWindowPos without
+// SWP_NOSENDCHANGING), whatever it replies; measured, a 1×1 reply still leaves
+// it at the system minimum. The companion predicts such resizes, so it raises
+// the reply before TrackingLimitsToFrame (a window without a caption has a
+// smaller floor of its own; raising it too is the companion's cautious choice).
+inline MINMAXINFO WithSystemMinimumFloor(MINMAXINFO reply, POINT systemMinimum) {
+  reply.ptMinTrackSize.x = std::max(reply.ptMinTrackSize.x, systemMinimum.x);
+  reply.ptMinTrackSize.y = std::max(reply.ptMinTrackSize.y, systemMinimum.y);
+  return reply;
+}
+
 // Convert an application's WM_GETMINMAXINFO reply and the supplied defaults
 // from window-DPI units to physical frame sizes. Decoration spans are already
 // physical. Callers obtain the metrics and send the message using their own
 // timeout/reentrancy policy; both DPIs must be nonzero.
+//
+// The app's minimum is taken as it is, per axis. MultiWM places windows with
+// SWP_NOSENDCHANGING, which skips Windows' own clamp, so the app's minimum is
+// the only one its placements meet (measured: any reply, down to 1×1). An app
+// that leaves the reply alone reports `systemMinimum`, which the query is seeded
+// with; a nonpositive one counts as that too. To predict the app's own resize
+// instead, raise the reply first (WithSystemMinimumFloor).
 inline FrameLimits TrackingLimitsToFrame(
     const MINMAXINFO& reply, POINT systemMinimum, POINT systemMaximum,
     UINT windowDpi, UINT physicalDpi, LONG decorationWidth, LONG decorationHeight) {
@@ -1072,10 +1516,10 @@ inline FrameLimits TrackingLimitsToFrame(
     return MulDiv(windowUnits, static_cast<int>(physicalDpi), static_cast<int>(windowDpi));
   };
   FrameLimits frame;
-  frame.minWidth = std::max<LONG>(
-      1, toPhysical(std::max(systemMinimum.x, reply.ptMinTrackSize.x)) - decorationWidth);
-  frame.minHeight = std::max<LONG>(
-      1, toPhysical(std::max(systemMinimum.y, reply.ptMinTrackSize.y)) - decorationHeight);
+  const LONG minimumWidth = reply.ptMinTrackSize.x > 0 ? reply.ptMinTrackSize.x : systemMinimum.x;
+  const LONG minimumHeight = reply.ptMinTrackSize.y > 0 ? reply.ptMinTrackSize.y : systemMinimum.y;
+  frame.minWidth = std::max<LONG>(1, toPhysical(minimumWidth) - decorationWidth);
+  frame.minHeight = std::max<LONG>(1, toPhysical(minimumHeight) - decorationHeight);
   // Identify an explicit maximum in the window's units, before scaling.
   if (reply.ptMaxTrackSize.x < systemMaximum.x) {
     frame.maxWidth = std::max<LONG>(frame.minWidth, toPhysical(reply.ptMaxTrackSize.x) - decorationWidth);
@@ -1112,20 +1556,20 @@ inline RECT MoveInsideArea(const RECT& frame, const RECT& area) {
 // --- Floating placement -------------------------------------------------------
 //
 // Where a floating window goes. One rule for both mods: MultiWM places windows
-// with it (RepairFloatingGeometry) and the companion predicts where MultiWM will
+// with it (PlaceFloatingWindowByHint) and the companion predicts where MultiWM will
 // put a new window with it (PredictWindowPlacement). Each mod reads the size
 // limits its own way (docs/ARCHITECTURE.md).
 
 // What sizes a floating placement.
 enum class FloatingSizeSource {
   Remembered,  // The window's remembered floating size; without one, as Fallback.
-  Fallback,    // An override-size rule's size, else the default floating size.
-  Own,         // The window's current size, unless an override-size rule names
+  Fallback,    // A rule's Floating Size, else the default floating size.
+  Own,         // The window's current size, unless a rule's Floating Size names
                // another and the window can resize. At its own size it is only
                // moved, and may extend past the work area.
 };
 
-// An override-size rule as it applies to one placement.
+// A rule's Floating Size as it applies to one placement.
 struct FloatingSizeRule {
   bool preserveSize = false;  // Keep the window's current size.
   SIZE size{};                // Otherwise this size (physical pixels).
@@ -1146,14 +1590,15 @@ struct FloatingRequest {
   std::optional<SIZE> remembered;        // The remembered size, at this DPI.
   std::optional<SIZE> current;           // The window's current size.
   bool canResize = true;
-  std::optional<FloatingSizeRule> rule;  // A matching override-size rule.
-  bool honorPreserveSize = true;         // False: a preserve-size rule is ignored.
+  std::optional<FloatingSizeRule> rule;  // A matching rule's Floating Size.
+  bool honorPreserveSize = true;         // False: a Floating Size of "App" is ignored.
   std::optional<POINT> center;           // Default: the work area's center.
 };
 
 struct FloatingPlacement {
   RECT frame{};
-  bool moveOnly = false;       // Keeps its own size, unclamped; only moved.
+  bool moveOnly = false;       // The app owns its size: only moved, unclamped, and
+                               // centred again if the app resizes it while held.
   bool appliesLimits = false;  // Its size still has to fit the window's size
                                // limits (FitFloatingPlacementToLimits).
   POINT center{};              // Where it is centred, and the work area it is
@@ -1179,6 +1624,7 @@ inline std::optional<FloatingPlacement> PlanFloatingPlacement(const FloatingRequ
   } else if (request.source == FloatingSizeSource::Remembered && request.remembered) {
     size = request.remembered;
   } else if (rule && rule->preserveSize && request.current) {
+    placement.moveOnly = true;
     size = request.current;
   } else {
     size = ruleNamesSize ? std::optional<SIZE>{rule->size} : request.defaultSize;
@@ -1219,8 +1665,122 @@ inline bool CenterWithinMaximumSize(LONG& start, LONG& end, LONG maximum) {
 
 #endif  // MULTIWM_SHARED_GEOMETRY_H
 // WHAM@5 end 4
+// WHAM@5 begin 5: src/shared/app_frame.h
+// Optional app geometry passed from the companion's owning thread to MultiWM.
+#ifndef MULTIWM_SHARED_APP_FRAME_H
+#define MULTIWM_SHARED_APP_FRAME_H
 
-// WHAM@5 begin 5: src/companion/snapshot_reader.h
+namespace AppFrame {
+
+struct Sample {
+  RECT frame{};  // Visible frame in physical screen pixels.
+  UINT dpi = 0;
+};
+
+struct Published {
+  Sample sample;
+  DWORD revision;
+};
+
+inline constexpr wchar_t kRevision[] = L"MultiWM.AppFrame.Revision.v2";
+inline constexpr const wchar_t* kFields[] = {
+    L"MultiWM.AppFrame.Left.v2", L"MultiWM.AppFrame.Top.v2", L"MultiWM.AppFrame.Right.v2",
+    L"MultiWM.AppFrame.Bottom.v2", L"MultiWM.AppFrame.Dpi.v2"};
+
+inline DWORD ReadValue(HWND hwnd, const wchar_t* name) {
+  return static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(GetPropW(hwnd, name)));
+}
+
+inline bool HasCompanionPlacement(HWND hwnd) {
+  return ReadValue(hwnd, kRevision) != 0;
+}
+
+inline void MarkCompanionPlacement(HWND hwnd) {
+  if (!HasCompanionPlacement(hwnd)) SetPropW(hwnd, kRevision, reinterpret_cast<HANDLE>(ULONG_PTR{1}));
+}
+
+inline std::optional<Published> Read(HWND hwnd) {
+  const DWORD revision = ReadValue(hwnd, kRevision);
+  if (!revision || (revision & 1)) return std::nullopt;
+  const Sample sample{{static_cast<LONG>(ReadValue(hwnd, kFields[0])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[1])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[2])),
+                       static_cast<LONG>(ReadValue(hwnd, kFields[3]))},
+                      ReadValue(hwnd, kFields[4])};
+  if (ReadValue(hwnd, kRevision) != revision || !sample.dpi || sample.dpi > INT_MAX || IsRectEmpty(&sample.frame) ||
+      static_cast<int64_t>(sample.frame.right) - sample.frame.left > LONG_MAX ||
+      static_cast<int64_t>(sample.frame.bottom) - sample.frame.top > LONG_MAX) return std::nullopt;
+  return Published{sample, revision};
+}
+
+inline void Forget(HWND hwnd) {
+  RemovePropW(hwnd, kRevision);
+  for (const auto* field : kFields) RemovePropW(hwnd, field);
+}
+
+inline void Publish(HWND hwnd, const Sample& sample) {
+  if (IsRectEmpty(&sample.frame) || !sample.dpi) return;
+  const auto previous = Read(hwnd);
+  if (previous && previous->sample.dpi == sample.dpi && EqualRect(&previous->sample.frame, &sample.frame)) return;
+  auto put = [&](const wchar_t* name, DWORD value) {
+    return SetPropW(hwnd, name, reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(value))) != FALSE;
+  };
+  // A reader in the middle of these writes gets no sample this time. Odd while
+  // writing. Starts anywhere, so a reloaded companion doesn't repeat a revision
+  // MultiWM already took.
+  static thread_local DWORD writing = 0;
+  if (!writing) writing = GetTickCount() | 1;
+  writing += 2;
+  if (writing == MAXDWORD) writing = 1;
+  if (!put(kRevision, writing)) return;
+  const DWORD values[] = {static_cast<DWORD>(sample.frame.left), static_cast<DWORD>(sample.frame.top),
+                          static_cast<DWORD>(sample.frame.right), static_cast<DWORD>(sample.frame.bottom), sample.dpi};
+  for (size_t i = 0; i < ARRAYSIZE(values); ++i) {
+    if (!values[i]) {
+      RemovePropW(hwnd, kFields[i]);
+    } else if (!put(kFields[i], values[i])) {
+      Forget(hwnd);
+      return;
+    }
+  }
+  if (!put(kRevision, writing + 1)) Forget(hwnd);
+}
+
+// Launches can show a system-minimum placeholder before requesting their size.
+inline bool IsUsefulLaunchFrame(const Sample& sample) {
+  return sample.dpi && !IsRectEmpty(&sample.frame) &&
+         (SharedGeometry::Width(sample.frame) > GetSystemMetricsForDpi(SM_CXMINTRACK, sample.dpi) ||
+          SharedGeometry::Height(sample.frame) > GetSystemMetricsForDpi(SM_CYMINTRACK, sample.dpi));
+}
+
+}  // namespace AppFrame
+
+#endif  // MULTIWM_SHARED_APP_FRAME_H
+// WHAM@5 end 5
+// WHAM@5 begin 6: src/shared/colorable_border.h
+// Which windows' borders MultiWM colors: MultiWM writes their colors, and the
+// companion keeps apps from writing over them.
+#ifndef MULTIWM_SHARED_COLORABLE_BORDER_H
+#define MULTIWM_SHARED_COLORABLE_BORDER_H
+
+namespace SharedBorders {
+
+// True for a top-level window whose border MultiWM colors: one with a caption,
+// a sizing frame, or no popup style, as the accent-border mod picks them with
+// "Target special windows" on. Tool windows count (Flow Launcher's is one), and
+// so do hidden ones, which then have their color when they show.
+inline bool HasColorableBorder(HWND hwnd) {
+  const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+  if (style & WS_CHILD) return false;
+  return (style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME) || !(style & WS_POPUP);
+}
+
+}  // namespace SharedBorders
+
+#endif  // MULTIWM_SHARED_COLORABLE_BORDER_H
+// WHAM@5 end 6
+
+// WHAM@5 begin 7: src/companion/snapshot_reader.h
 // Reads MultiWM's companion snapshot (shared/companion_snapshot.h).
 // Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
 //
@@ -1237,14 +1797,30 @@ struct HintInputs {
   uint32_t flags = 0;
   bool tracked = false;  // MultiWM already has a record for the window.
   bool bspLayout = false;
-  bool bspFloatsLocally = false;
   // BSP: the tiles an arrival tries, in MultiWM's order; count 0 when unknown.
-  CompanionAbi::BspArrivalTiles bspArrivals{};
+  // Null in other layouts. On the heap: a few kilobytes, and hints run on app stacks.
+  std::unique_ptr<CompanionAbi::BspArrivalTiles> bspArrivals;
   PlacementIntent intent = PlacementIntent::Admission;
   std::optional<CompanionAbi::WorkspaceHint> workspace;  // The workspace on the window's monitor.
-  // Where MultiWM will tile the window once restored (visible frame). Absent
-  // when MultiWM can't tell, or the window isn't a suspended member.
+  // Where MultiWM will place the window when it shows or is restored here
+  // (visible frame, RestoreWindowHint), and how. Absent when MultiWM can't
+  // tell, or publishes nothing for the window on this workspace.
   std::optional<RECT> restoreFrame;
+  CompanionAbi::RestoreFrameKind restoreKind = CompanionAbi::RestoreFrameKind::Tile;
+  // Where it goes instead if an Always Float rule matches it now.
+  std::optional<RECT> alwaysFloatFrame;
+  CompanionAbi::RestoreFrameKind alwaysFloatKind = CompanionAbi::RestoreFrameKind::Floating;
+  // The rule outcomes MultiWM planned those floating frames with
+  // (RestoreWindowHint::sizeRule).
+  uint16_t restoreSizeRule = 0;
+  bool restoreStartsFloating = false;
+  // A tiled window's own data for arriving on a Floating-layout workspace
+  // (TrackedWindowHint::floatingFrame).
+  bool floatingArrival = false;
+  bool canResize = false;
+  bool hasAppFrame = false;
+  std::optional<RECT> rememberedFloatingFrame;
+  uint32_t rememberedFloatingDpi = 0;
   // The window's resize borders as MultiWM measured them while it was restored,
   // with the DPI they belong to. Absent when MultiWM never measured them.
   std::optional<RECT> restoreFrameMargins;
@@ -1339,18 +1915,13 @@ static bool RefreshBodyLocked() {
       generation == g_reader.bodyGeneration && writerPid == g_reader.bodyWriterPid) {
     return true;
   }
-  if (!CompanionAbi::ReadConsistentBody(section, g_reader.body.get())) {
+  if (!CompanionAbi::ReadConsistentBody(section, g_reader.body.get(), &g_reader.bodyWriterPid)) {
     g_reader.bodyCurrent = false;
     return false;
   }
   RefreshRulesLocked(*g_reader.body);
-  // Remember which publish this copy is. If another write landed in between,
-  // use the copy for this check but don't trust it for the next one.
-  const uint64_t copied = g_reader.body->generation;
-  g_reader.bodyCurrent = CompanionAbi::ReadConsistentGeneration(section, &generation, &writerPid) &&
-                         generation == copied;
-  g_reader.bodyGeneration = copied;
-  g_reader.bodyWriterPid = writerPid;
+  g_reader.bodyCurrent = true;
+  g_reader.bodyGeneration = g_reader.body->generation;
   return true;
 }
 
@@ -1377,39 +1948,51 @@ static const CompanionAbi::TrackedWindowHint* FindTrackedWindow(const CompanionA
 }
 
 // Fills `*out` for a decision about `hwnd` on the monitor whose rectangle is
-// `monitorRect`. Returns false when there is no usable snapshot: MultiWM not
-// running, an unknown ABI, or a writer that stayed busy.
-static bool ReadHintInputs(HWND hwnd, const RECT& monitorRect, HintInputs* out) {
+// `monitorRect`. `onOwnDesktop`: a window MultiWM has on another desktop is
+// being restored there, rather than arriving on the current one. Returns false
+// when there is no usable snapshot: MultiWM not running, an unknown ABI, or a
+// writer that stayed busy.
+static bool ReadHintInputs(HWND hwnd, const RECT& monitorRect, HintInputs* out, bool onOwnDesktop = false) {
   return ReadCurrentBody([&](const CompanionAbi::SnapshotBody& body) {
+    *out = {};
     out->flags = body.flags;
-    out->tracked = false;
-    out->intent = PlacementIntent::Admission;
     out->rules = g_reader.rules;
-    out->workspace.reset();
-    out->bspLayout = false;
-    out->bspFloatsLocally = false;
-    out->bspArrivals = {};
-    out->restoreFrame.reset();
-    out->restoreFrameMargins.reset();
-    out->restoreMarginsDpi = 0;
-    const uint32_t count = std::min(body.workspaceCount, CompanionAbi::kMaxWorkspaces);
-    uint32_t workspaceIndex = count;
+    const auto* window = FindTrackedWindow(body, hwnd);
+    const bool elsewhere = onOwnDesktop && window && !IsEqualGUID(window->desktopId, GUID{}) &&
+                           !IsEqualGUID(window->desktopId, body.desktopId);
+    const GUID& desktopId = elsewhere ? window->desktopId : body.desktopId;
+    uint32_t workspaceIndex = UINT32_MAX;
+    const uint32_t inactiveCount = std::min(body.inactiveWorkspaceCount, CompanionAbi::kMaxInactiveWorkspaces);
+    for (uint32_t i = 0; elsewhere && i < inactiveCount; ++i) {
+      const auto& inactive = body.inactiveWorkspaces[i];
+      if (IsEqualGUID(inactive.desktopId, desktopId) && EqualRect(&inactive.monitorRect, &monitorRect)) {
+        // Only what a restore needs: it has no arrival tile or default frame.
+        out->workspace = CompanionAbi::WorkspaceHint{};
+        out->workspace->monitorRect = inactive.monitorRect;
+        out->workspace->workArea = inactive.workArea;
+        out->workspace->dpi = inactive.dpi;
+        out->workspace->floatingLayout = inactive.floatingLayout;
+        out->bspLayout = inactive.bspLayout != 0;
+        workspaceIndex = CompanionAbi::kMaxWorkspaces + i;
+        break;
+      }
+    }
+    const uint32_t count = elsewhere ? 0 : std::min(body.workspaceCount, CompanionAbi::kMaxWorkspaces);
     for (uint32_t i = 0; i < count; ++i) {
       if (EqualRect(&body.workspaces[i].monitorRect, &monitorRect)) {
         out->workspace = body.workspaces[i];
         out->bspLayout = (body.bspWorkspaces & (1u << i)) != 0;
-        out->bspFloatsLocally = (body.bspLocalFloats & (1u << i)) != 0;
-        if (out->bspLayout) out->bspArrivals = body.bspArrivals[i];
+        if (out->bspLayout) out->bspArrivals = std::make_unique<CompanionAbi::BspArrivalTiles>(body.bspArrivals[i]);
         workspaceIndex = i;
         break;
       }
     }
     const uint32_t windowValue = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(hwnd));
-    if (const auto* window = FindTrackedWindow(body, hwnd)) {
+    if (window) {
       out->tracked = true;
       out->intent = PlacementIntent::Unavailable;
       // A stale or ambiguous record must never fall back to new admission.
-      if (window->processId == GetCurrentProcessId()) {
+      if (window->processId == GetCurrentProcessId() && !window->restorePendingRules) {
         if (window->marginsDpi) {
           out->restoreFrameMargins = window->frameMargins;
           out->restoreMarginsDpi = window->marginsDpi;
@@ -1420,19 +2003,36 @@ static bool ReadHintInputs(HWND hwnd, const RECT& monitorRect, HintInputs* out) 
                    !IsEqualGUID(window->desktopId, GUID{}) && !IsEqualGUID(body.desktopId, GUID{}) &&
                    window->monitorRect.right > window->monitorRect.left &&
                    window->monitorRect.bottom > window->monitorRect.top) {
-          const bool sameWorkspace = IsEqualGUID(window->desktopId, body.desktopId) &&
+          const bool sameWorkspace = IsEqualGUID(window->desktopId, desktopId) &&
                                      EqualRect(&window->monitorRect, &out->workspace->monitorRect);
           out->intent = sameWorkspace ? PlacementIntent::Restore : PlacementIntent::Arrival;
+          out->floatingArrival = window->floatingArrival != 0;
+          out->canResize = window->canResize != 0;
+          out->hasAppFrame = window->hasAppFrame != 0;
+          if (window->floatingDpi) {
+            out->rememberedFloatingFrame = window->floatingFrame;
+            out->rememberedFloatingDpi = window->floatingDpi;
+          }
         }
       }
     }
-    if (out->intent == PlacementIntent::Restore) {
+    // A restore, or a floating window's waiting placement.
+    if (out->intent == PlacementIntent::Restore || out->intent == PlacementIntent::KeepFloating) {
       const uint32_t restoreCount = std::min(body.restoreWindowCount, CompanionAbi::kMaxRestoreWindows);
       for (uint32_t i = 0; i < restoreCount; ++i) {
         const auto& restore = body.restoreWindows[i];
         if (restore.hwnd == windowValue && restore.processId == GetCurrentProcessId() &&
             restore.workspaceIndex == workspaceIndex) {
-          if (restore.hasFrame) out->restoreFrame = restore.frame;
+          if (restore.hasFrame) {
+            out->restoreFrame = restore.frame;
+            out->restoreKind = restore.frameKind;
+          }
+          if (restore.hasAlwaysFloatFrame) {
+            out->alwaysFloatFrame = restore.alwaysFloatFrame;
+            out->alwaysFloatKind = restore.alwaysFloatKind;
+          }
+          out->restoreSizeRule = restore.sizeRule;
+          out->restoreStartsFloating = restore.startsFloating != 0;
           break;
         }
       }
@@ -1440,17 +2040,43 @@ static bool ReadHintInputs(HWND hwnd, const RECT& monitorRect, HintInputs* out) 
   });
 }
 
+// The borders MultiWM measured on `hwnd` while it was visible, if it tracks it.
+static std::optional<RECT> ReadPublishedFrameMargins(HWND hwnd) {
+  std::optional<RECT> margins;
+  ReadCurrentBody([&](const CompanionAbi::SnapshotBody& body) {
+    const auto* window = FindTrackedWindow(body, hwnd);
+    if (window && window->processId == GetCurrentProcessId() && window->marginsDpi) margins = window->frameMargins;
+  });
+  return margins;
+}
+
+// MultiWM's rules, or nullptr when there is no usable snapshot.
+static std::shared_ptr<const std::vector<CompanionAbi::SnapshotRule>> ReadRules(bool* complete = nullptr) {
+  std::shared_ptr<const std::vector<CompanionAbi::SnapshotRule>> rules;
+  ReadCurrentBody([&](const CompanionAbi::SnapshotBody& body) {
+    rules = g_reader.rules;
+    if (complete) *complete = (body.flags & CompanionAbi::kFlagRulesComplete) != 0;
+  });
+  return rules;
+}
+
 // What MultiWM's snapshot says about one window: its tracked entry (zero when
 // untracked) and whether it has a restore entry. When MultiWM processes a
 // window's show, this changes: an unknown window becomes tracked, a hidden
 // member loses its restore entry, an arriving one gets its new desktop or
 // monitor, an overflowed one becomes floating. Unrelated republishes don't.
+// The floating-arrival data at the entry's end isn't compared: MultiWM updates
+// it as it learns the app's frame, without having processed the show.
 struct WindowFacts {
   CompanionAbi::TrackedWindowHint entry{};
   bool restoreEntry = false;
+  // Settings, not about the window: not compared.
+  uint16_t holdMs = 0;     // SnapshotBody::holdMs.
+  bool automatic = false;  // kFlagAutomaticMode: MultiWM takes in new windows.
 
   bool operator==(const WindowFacts& other) const {
-    return restoreEntry == other.restoreEntry && std::memcmp(&entry, &other.entry, sizeof(entry)) == 0;
+    return restoreEntry == other.restoreEntry &&
+           std::memcmp(&entry, &other.entry, offsetof(CompanionAbi::TrackedWindowHint, floatingFrame)) == 0;
   }
 };
 
@@ -1458,6 +2084,8 @@ struct WindowFacts {
 static bool ReadWindowFacts(HWND hwnd, WindowFacts* out) {
   return ReadCurrentBody([&](const CompanionAbi::SnapshotBody& body) {
     *out = {};
+    out->holdMs = body.holdMs;
+    out->automatic = (body.flags & CompanionAbi::kFlagAutomaticMode) != 0;
     if (const auto* window = FindTrackedWindow(body, hwnd)) out->entry = *window;
     const uint32_t windowValue = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(hwnd));
     const uint32_t restoreCount = std::min(body.restoreWindowCount, CompanionAbi::kMaxRestoreWindows);
@@ -1482,16 +2110,16 @@ static void CloseSnapshotReader() {
 }
 
 }  // namespace Companion
-// WHAM@5 end 5
-// WHAM@5 begin 6: src/companion/placement.h
+// WHAM@5 end 7
+// WHAM@5 begin 8: src/companion/placement.h
 // Places a hidden window at the frame MultiWM will give it: the admission frame
 // for an unknown window, or its published restore frame for a suspended member.
 // Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
 //
-// One-shot: one decision when a window goes from hidden to shown, nothing after.
-// No per-window state is kept. A window MultiWM already knows (say, hidden to the
-// tray) uses its own restore frame or a destination arrival frame. restoration.h
-// separately prepares the normal rectangle for minimized/maximized restores.
+// One decision when a window is shown or restored; after it, the window is only
+// held there until MultiWM's lease on it ends. A window MultiWM already knows
+// (say, hidden to the tray, or minimized) uses its own restore frame or a
+// destination arrival frame.
 // Unknown windows will be admitted as new, so the next slot is right on any show.
 // MultiWM stays the authority: a wrong guess costs one move by MultiWM afterwards,
 // the same as without the companion.
@@ -1562,7 +2190,38 @@ static RECT FrameOf(HWND hwnd, const RECT& windowRect) {
   return windowRect;
 }
 
+// The invisible resize borders of `hwnd`, now at `windowRect`. As a window leaves its
+// minimized state, DWM doesn't report the bottom one yet (measured on 26320); it is
+// as wide as those at the sides.
+static RECT BordersOf(HWND hwnd, const RECT& windowRect) {
+  RECT borders = SharedGeometry::FrameMargins(windowRect, FrameOf(hwnd, windowRect));
+  if (!borders.bottom) borders.bottom = borders.left;
+  return borders;
+}
+
 // --- Decision -----------------------------------------------------------------------
+
+// Explorer's virtual-desktop switchers. twinui.pcshell creates a new one on
+// Explorer's UI thread as each switch starts: VirtualDesktopGestureSwitcher for
+// a touchpad swipe, VirtualDesktopHotkeySwitcher for Ctrl+Win+Arrow (measured on
+// 26100). Work on it there delays the swipe's finger tracking, and it is no app
+// window to place, so the companion turns it away by class before anything else.
+static constexpr const wchar_t* kDesktopSwitcherClasses[] = {
+    L"VirtualDesktopGestureSwitcher",
+    L"VirtualDesktopHotkeySwitcher",
+};
+
+static bool IsDesktopSwitcherClass(const wchar_t* className) {
+  for (const wchar_t* switcher : kDesktopSwitcherClasses) {
+    if (_wcsicmp(className, switcher) == 0) return true;
+  }
+  return false;
+}
+
+static bool IsDesktopSwitcher(HWND hwnd) {
+  wchar_t className[32];
+  return GetClassNameW(hwnd, className, ARRAYSIZE(className)) && IsDesktopSwitcherClass(className);
+}
 
 // Cheap checks that need no snapshot: the structural part of MultiWM's
 // WindowCanBeManaged, plus the companion's own limits. Returns nullptr when the
@@ -1572,6 +2231,7 @@ static const char* RejectStructurally(HWND hwnd, bool allowSuspended = false) {
   const DWORD threadId = GetWindowThreadProcessId(hwnd, &processId);
   // Moving another thread's window would wait on that thread mid-show.
   if (processId != GetCurrentProcessId() || threadId != GetCurrentThreadId()) return "not shown by its own thread";
+  if (IsDesktopSwitcher(hwnd)) return "virtual desktop switcher";
   if (const char* reason = SharedRules::RejectNonTopLevel(hwnd)) return reason;
   if (!allowSuspended && (GetWindowLongPtrW(hwnd, GWL_STYLE) & (WS_MINIMIZE | WS_MAXIMIZE))) {
     return "minimized or maximized";
@@ -1608,8 +2268,10 @@ static std::optional<SharedGeometry::FrameLimits> QueryFrameLimits(HWND hwnd, UI
       (GetWindowLongPtrW(hwnd, GWL_STYLE) & (WS_MINIMIZE | WS_MAXIMIZE)) != showState) {
     return std::nullopt;
   }
-  return SharedGeometry::TrackingLimitsToFrame(limits, defaults.minimum, defaults.maximum,
-      windowDpi, dpi, margins.left + margins.right, margins.top + margins.bottom);
+  // The companion's hint rewrites the app's own resize, which Windows clamps
+  // to the system minimum: predict that, not MultiWM's own placement.
+  return SharedGeometry::TrackingLimitsToFrame(SharedGeometry::WithSystemMinimumFloor(limits, defaults.minimum),
+      defaults.minimum, defaults.maximum, windowDpi, dpi, margins.left + margins.right, margins.top + margins.bottom);
 }
 
 // One axis of FitSlotToLimits. `start`/`end` are the slot's edges, `areaStart`/
@@ -1676,15 +2338,16 @@ static std::optional<RECT> FitSlotToLimits(
 // size limits.
 enum class TargetKind {
   Tile,      // A tiled slot, fitted to the limits as FitSlotToLimits does.
+  Master,    // A Make master rule's slot: as Tile, but never another BSP arrival tile.
   Float,     // A floating frame, fitted by SharedGeometry::FitFloatingPlacementToLimits.
   KeepSize,  // Only moved; the app keeps its size.
 };
 
 // Where MultiWM will centre a new floating window, by the rule both mods share
-// (SharedGeometry::PlanFloatingPlacement, as RepairFloatingGeometry uses it):
+// (SharedGeometry::PlanFloatingPlacement, as PlaceFloatingWindowByHint uses it):
 // sized by `source` from the window's matching size rule (`sizeRule`, may be
 // null), its own frame `frame`, and the workspace's default floating frame. A
-// preserve-size rule is ignored when `ignorePreserveSize` (FailureCenter, for a
+// Floating Size of "App" is ignored when `ignorePreserveSize` (FailureCenter, for a
 // window overflow floats). Nothing when the size it needs is unknown.
 static std::optional<SharedGeometry::FloatingPlacement> PredictFloatingPlacement(
     const CompanionAbi::WorkspaceHint& workspace, const CompanionAbi::SnapshotRule* sizeRule, const RECT& frame,
@@ -1703,8 +2366,39 @@ static std::optional<SharedGeometry::FloatingPlacement> PredictFloatingPlacement
   return SharedGeometry::PlanFloatingPlacement(request);
 }
 
+// Where MultiWM places a tiled window arriving on a Floating-layout workspace:
+// a passive restore (Placement::PlanFloatingTarget) from the window's own data
+// (HintInputs::rememberedFloatingFrame). Its remembered size, scaled to this
+// DPI, centred where that frame was when it is on this monitor; without one,
+// the default size or what its Floating Size rule `sizeRule` (may be null) says.
+// `frame` is the app's frame. Nothing when the size it needs is unknown.
+static std::optional<SharedGeometry::FloatingPlacement> PredictFloatingArrival(
+    const HintInputs& inputs, const CompanionAbi::SnapshotRule* sizeRule, const RECT& frame) {
+  const CompanionAbi::WorkspaceHint& workspace = *inputs.workspace;
+  SharedGeometry::FloatingRequest request;
+  request.source = SharedGeometry::FloatingSizeSource::Remembered;
+  request.workArea = workspace.workArea;
+  if (workspace.hasFloatingFrame) {
+    request.defaultSize = SIZE{Width(workspace.floatingFrame), Height(workspace.floatingFrame)};
+  }
+  if (inputs.hasAppFrame) request.current = SIZE{Width(frame), Height(frame)};
+  request.canResize = inputs.canResize;
+  if (sizeRule) request.rule = SharedGeometry::ResolveFloatingSizeRule(*sizeRule, workspace.workArea, workspace.dpi);
+  if (const auto& remembered = inputs.rememberedFloatingFrame) {
+    const int dpi = static_cast<int>(workspace.dpi);
+    const int source = static_cast<int>(inputs.rememberedFloatingDpi);
+    request.remembered = SIZE{MulDiv(Width(*remembered), dpi, source), MulDiv(Height(*remembered), dpi, source)};
+    MONITORINFO info{sizeof(info)};
+    const HMONITOR monitor = MonitorFromRect(&*remembered, MONITOR_DEFAULTTONULL);
+    if (monitor && GetMonitorInfoW(monitor, &info) && EqualRect(&info.rcMonitor, &workspace.monitorRect)) {
+      request.center = SharedGeometry::RectCenter(*remembered);
+    }
+  }
+  return SharedGeometry::PlanFloatingPlacement(request);
+}
+
 // Why there is no hint, which decides what happens to a window the companion
-// is holding (settling) when a later show finds none:
+// is holding when a later show finds none:
 //  - Unmanaged: MultiWM won't tile the window as asked (fullscreen, fixed-size,
 //    a rule, Manual mode, a float), so the hold ends at the app's own frame;
 //  - Undecided: a running MultiWM's snapshot can't say yet (another BSP
@@ -1712,6 +2406,13 @@ static std::optional<SharedGeometry::FloatingPlacement> PredictFloatingPlacement
 //    MultiWM will still place the window, so the hold stays.
 // A reason not known to be undecided counts as unmanaged, as every one did before.
 enum class NoHint { Unmanaged, Undecided };
+
+// True when a rule floats a new window, so MultiWM takes it even without a
+// resize border.
+static bool FloatedByRule(const std::vector<CompanionAbi::SnapshotRule>& rules, SharedRules::LazyWindowFacts& facts) {
+  return SharedRules::FindFirstMatchingRule(rules, WindowRuleTreatment::AlwaysFloating, facts) ||
+         SharedRules::FloatsAtDiscovery(rules, facts);
+}
 
 // The frame MultiWM will give `hwnd` (currently at `frame`), using its restore
 // hint when known or Automatic discovery otherwise, and how MultiWM applies the
@@ -1746,14 +2447,94 @@ static std::optional<RECT> PredictFrame(HWND hwnd, const RECT& frame, const Hint
   auto matches = [&](WindowRuleTreatment treatment) {
     return SharedRules::FindFirstMatchingRule(rules, treatment, facts);
   };
+  // Regular expressions are only evaluated by MultiWM: a rule that needs one
+  // to decide leaves the window undecided.
+  auto undecidedFor = [&](WindowRuleTreatment treatment) {
+    return std::any_of(rules.begin(), rules.end(), [&](const SnapshotRule& rule) {
+      return rule.treatment == treatment && SharedRules::MatchRule(rule, facts) == SharedRules::RuleMatch::Unknown;
+    });
+  };
   if (matches(WindowRuleTreatment::Exclude)) return reject("excluded by a rule");
+  if (undecidedFor(WindowRuleTreatment::Exclude)) return undecided("a regular-expression rule may exclude it");
   const WorkspaceHint& workspace = *inputs.workspace;
   if (inputs.tracked) {
-    if (inputs.intent == PlacementIntent::KeepFloating) return reject("retaining this window's floating treatment");
+    using CompanionAbi::RestoreFrameKind;
+    auto isFloatingFrame = [](const std::optional<RECT>& frame, RestoreFrameKind frameKind) {
+      return frame && frameKind != RestoreFrameKind::Tile && Width(*frame) > 0 && Height(*frame) > 0;
+    };
+    // A floating frame MultiWM published for this show (RestoreWindowHint),
+    // already fitted to the window's limits, or centred at the app's size.
+    auto publishedFloat = [&](const RECT& published, RestoreFrameKind frameKind, const char* why) -> std::optional<RECT> {
+      if (!inputs.restoreFrameMargins || inputs.restoreMarginsDpi != workspace.dpi) {
+        return undecided("no current restore border measurement");
+      }
+      // MultiWM read these from the title as it planned; a title change since
+      // doesn't publish again.
+      if (SharedRules::AnyRuleUndecided(rules, facts)) return undecided("a regular-expression rule may apply");
+      if (CompanionAbi::RuleOrdinal(rules, matches(WindowRuleTreatment::FloatingPlacementOverride)) !=
+              inputs.restoreSizeRule ||
+          FloatedByRule(rules, facts) != inputs.restoreStartsFloating) {
+        return undecided("its rules changed since MultiWM planned its frame");
+      }
+      SharedGeometry::FloatingPlacement placement;
+      placement.moveOnly = frameKind == RestoreFrameKind::FloatingAppSize;
+      placement.appliesLimits = !placement.moveOnly;
+      placement.center = SharedGeometry::RectCenter(published);
+      placement.workArea = workspace.workArea;
+      // The app keeps its size: centred there at the size it asks for.
+      placement.frame = placement.moveOnly
+                            ? SharedGeometry::CenteredRect(placement.center, Width(frame), Height(frame))
+                            : published;
+      *floating = placement;
+      *kind = placement.moveOnly ? TargetKind::KeepSize : TargetKind::Float;
+      *reason = why;
+      return placement.frame;
+    };
+    if (inputs.intent == PlacementIntent::KeepFloating) {
+      if (isFloatingFrame(inputs.restoreFrame, inputs.restoreKind)) {
+        return publishedFloat(*inputs.restoreFrame, inputs.restoreKind, "using MultiWM's waiting floating placement");
+      }
+      return reject("retaining this window's floating treatment");
+    }
+    // Always Float follows its match: a title that matches now floats the window.
+    if (matches(WindowRuleTreatment::AlwaysFloating)) {
+      if (inputs.intent == PlacementIntent::Restore && isFloatingFrame(inputs.alwaysFloatFrame, inputs.alwaysFloatKind)) {
+        return publishedFloat(*inputs.alwaysFloatFrame, inputs.alwaysFloatKind,
+                              "using MultiWM's frame for an Always Float rule");
+      }
+      return reject("an Always Float rule now floats it");
+    }
+    if (undecidedFor(WindowRuleTreatment::AlwaysFloating)) return undecided("a regular-expression rule may float it");
     if (inputs.intent != PlacementIntent::Restore && inputs.intent != PlacementIntent::Arrival) {
       return undecided("known window has no usable ownership or treatment");
     }
-    if (workspace.floatingLayout) return reject("known window's destination uses the Floating layout");
+    if (workspace.floatingLayout) {
+      if (inputs.intent == PlacementIntent::Arrival) {
+        // As migration places it (Reconcile::MigrateManagedWindow).
+        if (!inputs.floatingArrival) return reject("arrives keeping its frame on a Floating-layout workspace");
+        if (!inputs.canResize) return reject("can't resize: left to MultiWM");
+        if (!inputs.restoreFrameMargins || inputs.restoreMarginsDpi != workspace.dpi) {
+          return undecided("no current restore border measurement");
+        }
+        // Only a window without a remembered frame is sized by a rule.
+        const SnapshotRule* sizeRule = nullptr;
+        if (!inputs.rememberedFloatingFrame) {
+          if (undecidedFor(WindowRuleTreatment::FloatingPlacementOverride)) {
+            return undecided("a regular-expression rule may size it");
+          }
+          sizeRule = matches(WindowRuleTreatment::FloatingPlacementOverride);
+        }
+        *floating = PredictFloatingArrival(inputs, sizeRule, frame);
+        if (!*floating) return reject("no floating frame for the arrival");
+        *kind = (*floating)->moveOnly ? TargetKind::KeepSize : TargetKind::Float;
+        *reason = "a floating arrival, placed as MultiWM restores its frame";
+        return (*floating)->frame;
+      }
+      if (isFloatingFrame(inputs.restoreFrame, inputs.restoreKind)) {
+        return publishedFloat(*inputs.restoreFrame, inputs.restoreKind, "using MultiWM's floating restore frame");
+      }
+      return reject("known window's destination uses the Floating layout");
+    }
     if (!inputs.restoreFrameMargins || inputs.restoreMarginsDpi != workspace.dpi) {
       return undecided("no current restore border measurement");
     }
@@ -1767,20 +2548,35 @@ static std::optional<RECT> PredictFrame(HWND hwnd, const RECT& frame, const Hint
       *reason = "using MultiWM's destination arrival tile";
       return workspace.tiledFrame;
     }
-    if (!inputs.restoreFrame || Width(*inputs.restoreFrame) <= 0 || Height(*inputs.restoreFrame) <= 0) {
+    if (!inputs.restoreFrame || inputs.restoreKind != RestoreFrameKind::Tile || Width(*inputs.restoreFrame) <= 0 ||
+        Height(*inputs.restoreFrame) <= 0) {
       return reject("no restore tile for this workspace member");
     }
     *reason = "using MultiWM's restore tile";
     return inputs.restoreFrame;
   }
-  if (matches(WindowRuleTreatment::InitialPlacement)) return reject("routed by an Open-on-monitor rule");
-  const bool floatingRule =
-      matches(WindowRuleTreatment::AlwaysFloating) || matches(WindowRuleTreatment::DefaultToFloating);
+  if (SharedRules::AnyRuleUndecided(rules, facts)) return undecided("a regular-expression rule may apply");
+  // MultiWM runs these as it admits a window whose title changed, or that came
+  // to the front, before then: whether they will is unknown here.
+  const bool laterAction = std::any_of(rules.begin(), rules.end(), [&](const SnapshotRule& rule) {
+    return !IsRuleProperty(rule.treatment) && (rule.events & (kRuleOnTitleChange | kRuleOnFocus)) &&
+           SharedRules::RuleMatchesWindow(rule, facts);
+  });
+  if (laterAction) return undecided("a title-change or focus rule may act on it");
+  if (matches(WindowRuleTreatment::InitialPlacement)) return reject("routed by a rule's Move action");
+  if (matches(WindowRuleTreatment::Minimize) || matches(WindowRuleTreatment::Close) ||
+      matches(WindowRuleTreatment::Maximize)) {
+    return reject("a rule minimizes, closes or maximizes it");
+  }
+  // Promoted before its first arrangement, so its first tile is the master
+  // slot. A floating window isn't promoted.
+  const bool makeMaster = matches(WindowRuleTreatment::MakeMaster) != nullptr;
+  const bool floatingRule = FloatedByRule(rules, facts);
   const bool resizable = (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_SIZEBOX) != 0;
   if (!resizable && !floatingRule) return reject("fixed-size window");
 
   // Rule-floated windows are centered (RuleFloatedCenter), in every layout: at
-  // the size a matching override-size rule names, else at the app's own size
+  // the size a matching Floating Size names, else at the app's own size
   // without clamping. A window that can't resize keeps its size either way.
   using SharedGeometry::FloatingSizeSource;
   const SnapshotRule* sizeRule = matches(WindowRuleTreatment::FloatingPlacementOverride);
@@ -1794,24 +2590,29 @@ static std::optional<RECT> PredictFrame(HWND hwnd, const RECT& frame, const Hint
 
   if (workspace.floatingLayout) {
     // NewWindowCenter: the default size unless a size rule says otherwise.
-    *kind = TargetKind::Float;
     *floating = PredictFloatingPlacement(workspace, sizeRule, frame, resizable, FloatingSizeSource::Fallback, false);
     if (!*floating) return reject("no floating default");
+    *kind = (*floating)->moveOnly ? TargetKind::KeepSize : TargetKind::Float;
     return (*floating)->frame;
   }
 
-  // FailureCenter uses the default floating size for a new window. BSP floats
-  // a failed split locally, while a release at the window limit uses overflow.
-  if ((inputs.flags & kFlagOverflowCentersFloat) || inputs.bspFloatsLocally ||
-      (inputs.bspLayout && workspace.hasTiledFrame)) {
+  // FailureCenter uses the default floating size for a new window: where
+  // overflow puts a window it floats rather than routes.
+  if (inputs.flags & kFlagOverflowCentersFloat) {
     *floating = PredictFloatingPlacement(workspace, sizeRule, frame, resizable, FloatingSizeSource::Fallback, true);
   }
   if (!workspace.hasTiledFrame) {
     if (!workspace.newWindowFloats) return reject("no free tiled slot");
     if (!*floating) return reject("overflow routes the window");
     *kind = TargetKind::Float;
-    *reason = inputs.bspFloatsLocally ? "BSP floats it locally" : "overflow floats it";
+    *reason = "overflow floats it";
     return (*floating)->frame;
+  }
+  if (makeMaster) {
+    if (!workspace.hasMasterFrame) return reject("a rule moves it to the master slot; no master slot hint");
+    *kind = TargetKind::Master;
+    *reason = "using MultiWM's master slot for a Make master rule";
+    return workspace.masterFrame;
   }
   return workspace.tiledFrame;
 }
@@ -1828,9 +2629,23 @@ static void LogDecision(HWND hwnd, const char* path, const char* outcome) {
   Wh_Log(L"%S hwnd=%p class=%s: %S", path, hwnd, ClassNameOf(hwnd).c_str(), outcome);
 }
 
+// Where a window whose size is the app's (TargetKind::KeepSize) is centred, at
+// whatever size the app gives it. Physical screen pixels.
+struct AppSizePlacement {
+  POINT center;  // Of its visible frame.
+  RECT margins;  // Its resize borders.
+
+  // The window rectangle for the size of `requested`, a window rectangle.
+  RECT At(const RECT& requested) const {
+    const RECT frame = SharedGeometry::RemoveFrameMargins(requested, margins);
+    return SharedGeometry::AddFrameMargins(
+        SharedGeometry::CenteredRect(center, Width(frame), Height(frame)), margins);
+  }
+};
+
 struct PredictedPlacement {
   RECT windowRect;
-  bool keepSize;
+  std::optional<AppSizePlacement> appSize;  // Set when the app keeps its size.
 };
 
 // Where `target`, a frame of `kind` from PredictFrame, ends up once MultiWM
@@ -1859,11 +2674,12 @@ static std::optional<RECT> FitTargetToLimits(
     return std::nullopt;
   };
   if (kind == TargetKind::Float) return SharedGeometry::FitFloatingPlacementToLimits(*floating, limits);
-  const bool bspArrival = inputs.bspArrivals.count > 0 && (!inputs.tracked || inputs.intent == PlacementIntent::Arrival);
+  const bool bspArrival = kind == TargetKind::Tile && inputs.bspArrivals && inputs.bspArrivals->count > 0 &&
+                          (!inputs.tracked || inputs.intent == PlacementIntent::Arrival);
   if (bspArrival) {
     using CompanionAbi::BspArrivalChoice;
     BspArrivalChoice choice =
-        CompanionAbi::ChooseBspArrivalTile(inputs.bspArrivals, workArea, limits.minWidth, limits.minHeight);
+        CompanionAbi::ChooseBspArrivalTile(*inputs.bspArrivals, workArea, limits.minWidth, limits.minHeight);
     if (choice.outcome == BspArrivalChoice::Outcome::Tile) {
       // A capped window is centred in its tile, as MultiWM's planner centres it.
       SharedGeometry::CenterWithinMaximumSize(choice.tile.left, choice.tile.right, limits.maxWidth);
@@ -1871,7 +2687,8 @@ static std::optional<RECT> FitTargetToLimits(
       return choice.tile;
     }
     if (choice.outcome == BspArrivalChoice::Outcome::Unknown) return undecided("BSP tile depends on another arrival");
-    return floating && !inputs.tracked ? floatLocally("no BSP tile fits: floats locally") : noHint("no BSP tile fits");
+    return floating && !inputs.tracked ? floatLocally("no BSP tile fits: overflow floats it")
+                                       : noHint("no BSP tile fits: overflow decides");
   }
   if (const auto fitted = FitSlotToLimits(target, workArea, limits, !inputs.bspLayout)) return fitted;
   if (inputs.bspLayout && FitsMinimum(workArea, limits)) return undecided("BSP tile needs a new layout plan");
@@ -1879,24 +2696,43 @@ static std::optional<RECT> FitTargetToLimits(
   return noHint("minimum larger than the work area; no floating hint");
 }
 
+static bool IsShellCloaked(HWND hwnd) {
+  DWORD cloaked = 0;
+  return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+         (cloaked & DWM_CLOAKED_SHELL);
+}
+
+static bool WasShownCloaked(HWND hwnd);
+
+// Whether `hwnd`, being restored, is on another virtual desktop. Windows
+// restores a minimized window there while the shell still cloaks it, and only
+// then switches desktops (traced on Discord). A window hidden there and shown
+// again comes to the current desktop instead, but the shell uncloaks it only
+// later, maybe after the app has restored it too (measured): the cloak alone
+// can't tell.
+static bool IsRestoredOnOtherDesktop(HWND hwnd) {
+  return !WasShownCloaked(hwnd) && IsShellCloaked(hwnd);
+}
+
 // Calculates without placing. `proposed` is the app's intended window rectangle
 // in physical screen pixels, including resize borders. DWM margins translate
 // new windows; known members use the published measured borders and restore tile.
 // Caller holds PlacementScope on the window's
 // own thread, so application callbacks cannot recursively predict another show.
+// `restoring`: the window is leaving its minimized or maximized state. Only a
+// window MultiWM knows is placed then, and it may be visible already.
 // With no placement, `*noHint` (optional) says whether MultiWM won't tile the
 // window as asked or the snapshot can't say yet (NoHint).
 static std::optional<PredictedPlacement> PredictWindowPlacement(
-    HWND hwnd, const RECT& proposed, const char* path, NoHint* noHint = nullptr) {
+    HWND hwnd, const RECT& proposed, const char* path, bool restoring = false, NoHint* noHint = nullptr) {
   NoHint unused = NoHint::Unmanaged;
   NoHint& why = noHint ? *noHint : unused;
   why = NoHint::Unmanaged;
   PhysicalCoordinatesScope physical;
   RECT windowRect{};
   if (!GetWindowRect(hwnd, &windowRect)) return std::nullopt;
-  const RECT currentFrame = FrameOf(hwnd, windowRect);
-  RECT margins = SharedGeometry::FrameMargins(windowRect, currentFrame);
-  const RECT frame = SharedGeometry::RemoveFrameMargins(proposed, margins);
+  RECT margins = BordersOf(hwnd, windowRect);
+  RECT frame = SharedGeometry::RemoveFrameMargins(proposed, margins);
 
   // The monitor MultiWM will assign: the one holding the frame (GetWindowPhysicalMonitor).
   HMONITOR monitor = MonitorFromRect(&frame, MONITOR_DEFAULTTONULL);
@@ -1912,18 +2748,32 @@ static std::optional<PredictedPlacement> PredictWindowPlacement(
   }
 
   HintInputs inputs;
-  if (!ReadHintInputs(hwnd, monitorInfo.rcMonitor, &inputs)) {
-    LogDecision(hwnd, path, "no snapshot (MultiWM not running?)");  // Nothing will tile it: unmanaged.
+  if (!ReadHintInputs(hwnd, monitorInfo.rcMonitor, &inputs, restoring && IsRestoredOnOtherDesktop(hwnd))) {
+    if (IsMultiWmRunning()) why = NoHint::Undecided;
+    LogDecision(hwnd, path, "no usable snapshot");
     return std::nullopt;
   }
+  if (restoring && !inputs.tracked) return std::nullopt;
   // MultiWM already has this window; it places it, not the app's frame.
-  if (inputs.tracked && IsWindowVisible(hwnd)) {
+  if (inputs.tracked && !restoring && IsWindowVisible(hwnd)) {
     why = NoHint::Undecided;
     return std::nullopt;
   }
-  // Known hidden members use the same measured borders as minimized restores;
-  // a hidden window's current DWM bounds can be missing or stale.
-  if (inputs.tracked && inputs.restoreFrameMargins) margins = *inputs.restoreFrameMargins;
+  // Known members use the borders MultiWM measured while the window was
+  // restored: a hidden or minimized window's DWM bounds can be missing or stale.
+  // One it hasn't seen restored (minimized since before it started), or not since the
+  // display scale changed, uses its own, which are for the monitor and scale it is at.
+  const bool ownBordersApply =
+      inputs.tracked && inputs.workspace && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) == monitor &&
+      (!inputs.restoreFrameMargins ||
+       (inputs.restoreMarginsDpi != inputs.workspace->dpi && GetDpiForWindow(hwnd) == inputs.workspace->dpi));
+  if (inputs.tracked && inputs.restoreFrameMargins && !ownBordersApply) {
+    margins = *inputs.restoreFrameMargins;
+    frame = SharedGeometry::RemoveFrameMargins(proposed, margins);
+  } else if (ownBordersApply) {
+    inputs.restoreFrameMargins = margins;
+    inputs.restoreMarginsDpi = inputs.workspace->dpi;
+  }
   TargetKind kind = TargetKind::Tile;
   std::optional<SharedGeometry::FloatingPlacement> floating;
   const char* reason = nullptr;
@@ -1938,9 +2788,19 @@ static std::optional<PredictedPlacement> PredictWindowPlacement(
   RECT frameTarget = *target;
   if (kind != TargetKind::KeepSize) {
     const UINT dpi = inputs.workspace->dpi ? inputs.workspace->dpi : 96;
+    SharedRules::LazyWindowFacts before(hwnd, CurrentProcessName);
+    const std::wstring title = before.Title();
     const auto limits = QueryFrameLimits(hwnd, dpi, margins);
     // The window changed while answering, possibly into one MultiWM won't tile.
-    if (!limits) return std::nullopt;
+    if (!limits) {
+      if (!RejectStructurally(hwnd)) why = NoHint::Undecided;
+      return std::nullopt;
+    }
+    SharedRules::LazyWindowFacts after(hwnd, CurrentProcessName);
+    if (after.Title() != title) {
+      why = NoHint::Undecided;
+      return std::nullopt;
+    }
     const auto fitted = FitTargetToLimits(*target, kind, floating, inputs, *limits, &reason, &why);
     if (!fitted) {
       LogDecision(hwnd, path, reason);
@@ -1948,36 +2808,96 @@ static std::optional<PredictedPlacement> PredictWindowPlacement(
     }
     frameTarget = *fitted;
   }
+  if (MonitorFromRect(&frameTarget, MONITOR_DEFAULTTONULL) != monitor) {
+    why = NoHint::Undecided;
+    LogDecision(hwnd, path, "prediction changes monitor ownership");
+    return std::nullopt;
+  }
   if (reason) LogDecision(hwnd, path, reason);
   // The snapshot holds visible frames; SetWindowPos takes the window rectangle,
   // which includes the invisible resize borders.
   const RECT placement = SharedGeometry::AddFrameMargins(frameTarget, margins);
-  return PredictedPlacement{placement, kind == TargetKind::KeepSize};
+  if (kind != TargetKind::KeepSize) return PredictedPlacement{placement, std::nullopt};
+  return PredictedPlacement{placement, AppSizePlacement{floating->center, margins}};
 }
 
-// --- Settling ----------------------------------------------------------------------
+// --- Holding -----------------------------------------------------------------------
 //
 // After the companion places a window at its show, the app may still move it
 // before MultiWM gets to it: WeChat restores its pre-hide position 64 ms after
 // showing, ApplicationFrameHost the app's last position just before uncloaking
 // (traced). MultiWM would move it back, so the move is a visible jump. Until
 // MultiWM takes the window over, the app's own moves are kept at the frame the
-// companion chose (show_hooks.h, SteerSettlingWindow).
+// companion chose (window_guard.h, SteerHeldMove).
 //
 // "Taken over" is read from MultiWM itself, never guessed: its snapshot entry
 // for the window changes once it has processed the show (WindowFacts), or its
-// own placement arrives. One window per thread: the last one placed.
-struct SettlingWindow {
-  HWND hwnd = nullptr;
+// own placement arrives. Each window has its own hold.
+//
+// After the takeover, MultiWM holds the window where it placed it for
+// Keep Windows in Place (its conformance lease), undoing the app's moves. The
+// companion holds it at MultiWM's frame until that lease ends, read from the
+// snapshot (TrackedWindowHint::leaseUntilTick), never longer, so those moves
+// never show (LibreWolf restores its saved position about 270 ms after
+// showing, traced) and MultiWM still judges the window when its lease ends.
+// Before the takeover the hold lasts Keep Windows in Place at most, and ends
+// once MultiWM won't take the window (Manual mode). With the setting off
+// (holdMs zero) it lasts until the takeover and ends there.
+//
+// A window whose size is the app's is held centred, not at a size: it takes each
+// size the app asks for (HoldAtRequestedSize), as MultiWM's lease on it does.
+// Its size when placed may not be the app's yet: a spare UWP frame still has its
+// own when a launch sets its title, and ApplicationFrameHost sizes it after.
+struct HeldWindow {
+  HWND hwnd = nullptr;  // Null while the window isn't held.
   RECT windowRect{};  // Physical screen pixels, including resize borders.
-  WindowFacts facts;  // MultiWM's view of the window when it was placed.
+  WindowFacts facts;  // MultiWM's view of the window when placed or last taken.
+  ULONGLONG placedTick = 0;  // When the companion placed it.
+  bool taken = false;        // MultiWM has taken the window.
+  ULONGLONG untilTick = 0;   // Once taken: when MultiWM's hold, and so this one, ends.
   // The frame the app last asked for (physical): its creation or show frame, or
   // the move the companion rewrote, then each move the steering held. Where the
   // window goes when the hold ends because MultiWM won't tile it after all, so
   // no request the app made while held is lost. Empty when unknown.
   RECT appRect{};
+  // Where to center app sizes. The snapshot decides this once MultiWM has a lease.
+  std::optional<AppSizePlacement> appSize;
 };
-static thread_local SettlingWindow g_settling;
+
+struct GuardedWindow {
+  bool overridesMinimum = false;  // minimum_size.h.
+  HeldWindow held;
+  // Shown from hidden while the shell cloaked it, and not minimized or
+  // maximized since: it is coming to the current desktop.
+  bool shownCloaked = false;
+};
+
+// The windows of this process the guard is on (window_guard.h), and where each
+// is held. The lock guards the map. An entry is used only on its window's own
+// thread and lives until the window is destroyed; app code can end the hold or
+// destroy the window, so look it up again after any call that may run some.
+static std::mutex g_guardedWindowsMutex;
+static std::unordered_map<HWND, GuardedWindow> g_guardedWindows;
+
+// Puts the guard on `hwnd`. True when it is on, also from before.
+static bool AttachWindowGuard(HWND hwnd, bool existing = false);  // window_guard.h.
+
+static GuardedWindow* FindGuardedWindow(HWND hwnd) {
+  const std::lock_guard lock(g_guardedWindowsMutex);
+  const auto it = g_guardedWindows.find(hwnd);
+  return it != g_guardedWindows.end() ? &it->second : nullptr;
+}
+
+// The hold on `hwnd`, or nullptr when it isn't held.
+static HeldWindow* FindHold(HWND hwnd) {
+  GuardedWindow* window = FindGuardedWindow(hwnd);
+  return window && window->held.hwnd ? &window->held : nullptr;
+}
+
+static bool WasShownCloaked(HWND hwnd) {
+  const GuardedWindow* window = FindGuardedWindow(hwnd);
+  return window && window->shownCloaked;
+}
 
 static bool IsUwpFrame(HWND hwnd) {
   wchar_t className[32];
@@ -1990,255 +2910,437 @@ static bool HasTitle(HWND hwnd) {
   return InternalGetWindowText(hwnd, first, ARRAYSIZE(first)) > 0;
 }
 
-static void EndSettling() { g_settling = {}; }
+static void EndHold(HWND hwnd) {
+  if (HeldWindow* held = FindHold(hwnd)) *held = {};
+}
 
-// Starts settling `hwnd` at `windowRect`, replacing any earlier window on this
-// thread. A spare UWP frame (no title yet) is not settled: no app uses it yet,
-// and the launch that takes it places it again (show_hooks.h).
-// `appRect` (physical) is the frame the app asked for (SettlingWindow::appRect).
-static void BeginSettling(HWND hwnd, const RECT& windowRect, const RECT& appRect) {
+// The window's owning thread writes this before MultiWM can mistake its tile
+// for the app's geometry. The local request also keeps the rollback rectangle.
+// A hidden member's borders are the ones MultiWM measured, as in
+// PredictWindowPlacement: its DWM bounds can be missing or stale.
+static void PublishAppRequest(HWND hwnd, const RECT& request, bool launch = false) {
+  PhysicalCoordinatesScope physical;
+  RECT live{};
+  if (!GetWindowRect(hwnd, &live)) return;
+  std::optional<RECT> published;
+  if (!IsWindowVisible(hwnd)) published = ReadPublishedFrameMargins(hwnd);
+  const RECT margins = published ? *published : BordersOf(hwnd, live);
+  const AppFrame::Sample sample{SharedGeometry::RemoveFrameMargins(request, margins), GetDpiForWindow(hwnd)};
+  if (!launch || AppFrame::IsUsefulLaunchFrame(sample)) AppFrame::Publish(hwnd, sample);
+}
+
+// Whether MultiWM has yet to see the window's own frame, and would take the companion's
+// tile for it: a new window, or one minimized or hidden since before MultiWM started.
+static bool IsUnseen(HWND hwnd) {
   WindowFacts facts;
-  if ((IsUwpFrame(hwnd) && !HasTitle(hwnd)) || !ReadWindowFacts(hwnd, &facts)) {
-    EndSettling();
+  return ReadWindowFacts(hwnd, &facts) &&
+         (!facts.entry.hwnd || (!facts.entry.marginsDpi && !facts.entry.hasAppFrame));
+}
+
+static void PrepareAppFrameHandoff(HWND hwnd, const RECT& appRect) {
+  if (AppFrame::HasCompanionPlacement(hwnd)) return;
+  DWORD cloaked = 0;
+  const bool reusedFrame = IsUwpFrame(hwnd) &&
+      SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked;
+  if (!reusedFrame && IsUnseen(hwnd)) PublishAppRequest(hwnd, appRect, true);
+  AppFrame::MarkCompanionPlacement(hwnd);
+}
+
+// Starts holding `hwnd` at `placed`. A spare UWP frame (no title yet) is not
+// held: no app uses it yet, and the launch that takes it places it again
+// (window_guard.h).
+// `appRect` (physical) is the frame the app asked for (HeldWindow::appRect).
+static void BeginHold(HWND hwnd, const PredictedPlacement& placed, const RECT& appRect) {
+  WindowFacts facts;
+  if ((IsUwpFrame(hwnd) && !HasTitle(hwnd)) || !ReadWindowFacts(hwnd, &facts) ||
+      (facts.entry.hwnd && facts.entry.processId != GetCurrentProcessId()) || !AttachWindowGuard(hwnd)) {
+    EndHold(hwnd);
     return;
   }
-  g_settling = {hwnd, windowRect, facts, appRect};
+  GuardedWindow* window = FindGuardedWindow(hwnd);
+  if (!window) return;
+  HeldWindow& held = window->held;
+  const ULONGLONG placedTick = held.hwnd && !held.taken ? held.placedTick : GetTickCount64();
+  held = {hwnd, placed.windowRect, facts, placedTick, false, 0, appRect, placed.appSize};
+}
+
+// The app asked for `requested` (physical) while held: a window whose size is
+// the app's is held at that size from now on, centred where it was.
+static void HoldAtRequestedSize(HeldWindow& held, const RECT& requested) {
+  if (held.appSize) held.windowRect = held.appSize->At(requested);
+}
+
+// Whether `now`, the held window's rectangle, is where the hold has it. At the
+// app's size, centred at any size counts: a resize is steered again on its way,
+// before the window has it.
+static bool IsWhereHeld(const HeldWindow& held, const RECT& now) {
+  if (EqualRect(&now, &held.windowRect)) return true;
+  if (!held.appSize) return false;
+  const RECT centred = held.appSize->At(now);
+  return EqualRect(&now, &centred) != FALSE;
+}
+
+// Adopts the published frame and size policy as one decision.
+static bool FollowPublishedSize(HeldWindow& held, const CompanionAbi::TrackedWindowHint& entry) {
+  const bool holdAppSize = entry.holdAppSize != 0;
+  const bool hasFrame = !IsRectEmpty(&entry.leaseFrame);
+  if (!hasFrame && holdAppSize == held.appSize.has_value()) return true;
+  PhysicalCoordinatesScope physical;
+  RECT current{};
+  if (!GetWindowRect(held.hwnd, &current)) return false;
+  const RECT frame = FrameOf(held.hwnd, current);
+  const RECT margins = SharedGeometry::FrameMargins(current, frame);
+  const RECT target = hasFrame ? entry.leaseFrame : frame;
+  if (holdAppSize) {
+    held.appSize = AppSizePlacement{SharedGeometry::RectCenter(target), margins};
+    held.windowRect = held.appSize->At(current);
+  } else {
+    held.appSize.reset();
+    held.windowRect = SharedGeometry::AddFrameMargins(target, margins);
+  }
+  return true;
+}
+
+// Whether the hold goes on, MultiWM's view of the window now being `facts`.
+// Unchanged, MultiWM hasn't taken the window yet. Changed, it has, and the
+// hold lasts as long as MultiWM's own if it tiles or floats the window: no
+// published lease then means it ended. Only a takeover published before its
+// lease is held to Keep Windows in Place from the companion's placement, never
+// from when the change is seen.
+static bool KeepHolding(HeldWindow& held, const WindowFacts& facts) {
+  using CompanionAbi::WindowTreatment;
+  const ULONGLONG now = GetTickCount64();
+  if (facts.entry.hwnd && facts.entry.processId != GetCurrentProcessId()) return false;
+  if (!(facts == held.facts)) {
+    const WindowTreatment treatment = facts.entry.treatment;
+    if (!facts.entry.hwnd || (treatment != WindowTreatment::Tiled && treatment != WindowTreatment::Floating)) {
+      return false;
+    }
+    if (facts.entry.leaseUntilTick && !FollowPublishedSize(held, facts.entry)) return false;
+    held.untilTick = facts.entry.leaseUntilTick ? facts.entry.leaseUntilTick
+                       : held.taken          ? 0
+                                               : held.placedTick + facts.holdMs;
+    held.facts = facts;
+    held.taken = true;
+  }
+  if (held.taken) return now < held.untilTick;
+  // An untracked window in Manual mode: MultiWM won't take it.
+  if (!facts.automatic && !facts.entry.hwnd) return false;
+  return !facts.holdMs || now < held.placedTick + facts.holdMs;
+}
+
+// MultiWM placed the held window itself: it has taken it, and holds it at
+// this frame. Its lease for this placement is published after it: until
+// then, the published one if it still runs, else holdMs from now, as MultiWM
+// starts it. `resized`: the placement set the size, so it isn't the app's, even
+// while the published policy still says so. Caller holds PhysicalCoordinatesScope.
+static void FollowMultiWmPlacement(HeldWindow& held, bool resized) {
+  const HWND hwnd = held.hwnd;
+  WindowFacts facts;
+  RECT windowRect{};
+  if (IsIconic(hwnd) || IsZoomed(hwnd) || !ReadWindowFacts(hwnd, &facts) || !facts.holdMs ||
+      !GetWindowRect(hwnd, &windowRect)) {
+    held = {};
+    return;
+  }
+  // The published frame can be the one before this placement, so only the lease's
+  // size policy and end are taken from it.
+  if (!(facts == held.facts) && facts.entry.leaseUntilTick && !KeepHolding(held, facts)) {
+    held = {};
+    return;
+  }
+  if (resized) held.appSize.reset();
+  const ULONGLONG now = GetTickCount64();
+  // MultiWM put it somewhere else: the app's later sizes are centred there.
+  if (held.appSize && !IsWhereHeld(held, windowRect)) {
+    held.appSize->center =
+        SharedGeometry::RectCenter(SharedGeometry::RemoveFrameMargins(windowRect, held.appSize->margins));
+  }
+  held.windowRect = windowRect;
+  held.facts = facts;
+  held.taken = true;
+  held.untilTick = facts.entry.leaseUntilTick > now ? facts.entry.leaseUntilTick : now + facts.holdMs;
 }
 
 // The app's frame for a window about to be placed at `current`: while it is
-// already settling, `current` is the companion's frame, so the app's last
+// already held, `current` is the companion's frame, so the app's last
 // request is kept instead.
 static RECT AppFrameBeforePlacing(HWND hwnd, const RECT& current) {
-  return g_settling.hwnd == hwnd ? g_settling.appRect : current;
+  const HeldWindow* held = FindHold(hwnd);
+  return held && !IsRectEmpty(&held->appRect) ? held->appRect : current;
 }
 
-// Why MultiWM's discovery will now refuse an untracked settling window that
+// Why MultiWM's discovery will now refuse an untracked held window that
 // passed at its show, or nullptr: the parts of WindowCanBeManaged and its
 // enabled check that an app can change after showing. A framework window
 // created resizable can drop its resize border by its show (PowerToys' WinUI
-// overlays, traced). Tracked windows tolerate these, as in MultiWM.
-static const char* SettlingIneligibility(HWND hwnd) {
-  if (g_settling.facts.entry.hwnd) return nullptr;
-  if (!(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_SIZEBOX)) return "fixed-size window";
+// overlays, traced); a rule that floats it still lets MultiWM take it. Tracked
+// windows tolerate these, as in MultiWM.
+static const char* HoldIneligibility(const HeldWindow& held) {
+  const HWND hwnd = held.hwnd;
+  if (held.facts.entry.hwnd) return nullptr;
+  if (!(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_SIZEBOX)) {
+    bool complete = false;
+    const auto rules = ReadRules(&complete);
+    SharedRules::LazyWindowFacts facts(hwnd, CurrentProcessName);
+    if (rules && complete && !FloatedByRule(*rules, facts) &&
+        std::ranges::none_of(*rules, [&](const auto& rule) {
+          return (rule.treatment == WindowRuleTreatment::AlwaysFloating ||
+                  rule.treatment == WindowRuleTreatment::DefaultToFloating) &&
+                 SharedRules::AppliesAtDiscovery(rule) &&
+                 SharedRules::MatchRule(rule, facts) == SharedRules::RuleMatch::Unknown;
+        })) return "fixed-size window";
+  }
   if (const char* reason = SharedRules::RejectNonTopLevel(hwnd)) return reason;
   if (const char* reason = SharedRules::RejectToolOrShellWindow(hwnd)) return reason;
   if (!IsWindowEnabled(hwnd)) return "disabled";
   return nullptr;
 }
 
-// Ends settling `hwnd` because it turned out ineligible after all (a later show
-// found it so, or SettlingIneligibility). MultiWM won't tile it, so holding its
-// moves would only fight the app. It goes to the frame the app last asked for,
-// as if the companion had never acted. Callers hold PlacementScope and
-// PhysicalCoordinatesScope.
-static void ReleaseIneligibleSettling(HWND hwnd, const char* path) {
-  if (!hwnd || g_settling.hwnd != hwnd) return;
-  const RECT appRect = g_settling.appRect;
-  EndSettling();
+// Moves `hwnd`, which the companion moved, to `appRect`, the frame the app last
+// asked for, as if the companion had never acted. Callers hold PlacementScope
+// and PhysicalCoordinatesScope.
+static void MoveToAppFrame(HWND hwnd, const RECT& appRect, const char* path) {
   if (IsRectEmpty(&appRect)) return;
-  g_setWindowPosForOwnMoves(hwnd, nullptr, appRect.left, appRect.top, Width(appRect), Height(appRect),
-                            SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+  if (g_setWindowPosForOwnMoves(hwnd, nullptr, appRect.left, appRect.top, Width(appRect), Height(appRect),
+                                SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE)) {
+    AppFrame::Forget(hwnd);
+  }
   LogDecision(hwnd, path, "released the predicted frame: moved to the app's own frame");
 }
 
+// Ends the hold on `hwnd` because it turned out ineligible after all (a later show
+// found it so, or HoldIneligibility). MultiWM won't tile it, so holding its
+// moves would only fight the app: it goes to the app's frame (MoveToAppFrame).
+static void ReleaseIneligibleHold(HWND hwnd, const char* path) {
+  const HeldWindow* held = FindHold(hwnd);
+  if (!held) return;
+  const RECT appRect = held->appRect;
+  EndHold(hwnd);
+  MoveToAppFrame(hwnd, appRect, path);
+}
+
 // Used by show and creation hooks that have no geometry arguments to rewrite.
-static bool PlaceAtPredictedFrame(HWND hwnd, const char* path) {
-  if (g_placing || !hwnd) return false;
+static bool PlaceAtPredictedFrame(HWND hwnd, const char* path, bool retitling = false) {
+  // Another thread's window: its guard places it there as the show arrives.
+  if (g_placing || !hwnd || GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId()) return false;
   PlacementScope placing;
   PhysicalCoordinatesScope physical;
   RECT current{};
   if (RejectStructurally(hwnd) || !GetWindowRect(hwnd, &current)) {
-    ReleaseIneligibleSettling(hwnd, path);
+    ReleaseIneligibleHold(hwnd, path);
     return false;
   }
-  NoHint noHint = NoHint::Unmanaged;
-  const auto prediction = PredictWindowPlacement(hwnd, current, path, &noHint);
-  if (!prediction) {
-    // Undecided: MultiWM will still tile it, so it stays where the hold has it.
-    if (noHint == NoHint::Unmanaged) ReleaseIneligibleSettling(hwnd, path);
-    return false;
-  }
+  const RECT appRect = AppFrameBeforePlacing(hwnd, current);
+  // Calls into the window can change its title. Reconsider once on the latest
+  // title, then let MultiWM handle a window that keeps changing during placement,
+  // back at the app's frame.
+  bool moved = false;
+  auto stillProvisional = [&] {
+    WindowFacts facts;
+    const HeldWindow* held = FindHold(hwnd);
+    return IsWindow(hwnd) && !IsIconic(hwnd) && !IsZoomed(hwnd) &&
+           (!retitling || (held && !held->taken && ReadWindowFacts(hwnd, &facts) && !facts.entry.hwnd));
+  };
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    SharedRules::LazyWindowFacts before(hwnd, CurrentProcessName);
+    const std::wstring title = before.Title();
+    auto titleChanged = [&] {
+      SharedRules::LazyWindowFacts after(hwnd, CurrentProcessName);
+      return after.Title() != title;
+    };
+    NoHint noHint = NoHint::Unmanaged;
+    const auto prediction = PredictWindowPlacement(hwnd, appRect, path, false, &noHint);
+    if (!stillProvisional()) return false;
+    if (titleChanged()) continue;
+    if (!prediction) {
+      if (noHint == NoHint::Unmanaged) {
+        if (moved && !FindHold(hwnd)) {
+          MoveToAppFrame(hwnd, appRect, path);
+        } else {
+          ReleaseIneligibleHold(hwnd, path);
+        }
+      }
+      return false;
+    }
 
-  const RECT& placement = prediction->windowRect;
-  const bool samePosition = placement.left == current.left && placement.top == current.top;
-  const bool keepCurrentSize = prediction->keepSize ||
-                               (Width(placement) == Width(current) && Height(placement) == Height(current));
-  bool placed = true;
-  if (samePosition && keepCurrentSize) {
-    LogDecision(hwnd, path, "already at MultiWM's frame");
-  } else {
-    UINT flags = SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
-    if (keepCurrentSize) flags |= SWP_NOSIZE;
-    placed = g_setWindowPosForOwnMoves(hwnd, nullptr, placement.left, placement.top,
-                                     Width(placement), Height(placement), flags) != FALSE;
-    LogDecision(hwnd, path, placed ? "placed at MultiWM's frame" : "SetWindowPos failed");
+    const RECT& placement = prediction->windowRect;
+    const HeldWindow* held = FindHold(hwnd);
+    if (retitling && !moved && held && EqualRect(&placement, &held->windowRect) &&
+        prediction->appSize.has_value() == held->appSize.has_value()) return true;
+    PrepareAppFrameHandoff(hwnd, appRect);
+    if (!EqualRect(&placement, &current)) {
+      UINT flags = SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+      if (SharedGeometry::SameSize(placement, current)) flags |= SWP_NOSIZE;
+      if (!g_setWindowPosForOwnMoves(hwnd, nullptr, placement.left, placement.top,
+                                    Width(placement), Height(placement), flags)) {
+        LogDecision(hwnd, path, "SetWindowPos failed");
+        return false;
+      }
+      moved = true;
+      if (!stillProvisional() || !GetWindowRect(hwnd, &current)) return false;
+      if (titleChanged()) continue;
+    }
+    BeginHold(hwnd, *prediction, appRect);
+    return true;
   }
-  // A window MultiWM only centres (keepSize) has no exact frame to hold.
-  if (placed && !prediction->keepSize) BeginSettling(hwnd, placement, AppFrameBeforePlacing(hwnd, current));
-  return placed;
+  if (moved) {
+    EndHold(hwnd);
+    MoveToAppFrame(hwnd, appRect, path);
+  }
+  return false;
+}
+
+// Which of MultiWM's rules match `hwnd` now, in rule order.
+static std::vector<SharedRules::RuleMatch> MatchRules(HWND hwnd) {
+  std::vector<SharedRules::RuleMatch> matches;
+  if (const auto rules = ReadRules()) {
+    SharedRules::LazyWindowFacts facts(hwnd, CurrentProcessName);
+    for (const auto& rule : *rules) matches.push_back(SharedRules::MatchRule(rule, facts));
+  }
+  return matches;
+}
+
+// The held window `hwnd` got a new title; `before` is MatchRules under the old
+// one. Many apps set their title just after showing. If that changes which rules
+// match before MultiWM takes the window, it goes where a window shown with this
+// title would: the new prediction, else the frame the app asked for. Otherwise
+// an excluded window would keep the tile, and MultiWM would take the tile's size
+// for the app's own.
+static void FollowHeldTitle(HWND hwnd, const std::vector<SharedRules::RuleMatch>& before) {
+  WindowFacts facts;
+  auto waitsForMultiWm = [&] {
+    const HeldWindow* held = FindHold(hwnd);
+    return held && !held->taken && ReadWindowFacts(hwnd, &facts) && !facts.entry.hwnd;
+  };
+  if (!waitsForMultiWm() || MatchRules(hwnd) == before) return;
+  if (IsIconic(hwnd) || IsZoomed(hwnd) || !KeepHolding(*FindHold(hwnd), facts)) {
+    EndHold(hwnd);
+    return;
+  }
+  PlaceAtPredictedFrame(hwnd, "title change", true);
 }
 
 }  // namespace Companion
-// WHAM@5 end 6
-// WHAM@5 begin 7: src/companion/restoration.h
-// Restoring a minimized or maximized member straight into the tile MultiWM will
-// give it, using the exact restore tile MultiWM publishes for each suspended member.
-// Part of the companion; included after placement.h and before show_hooks.h.
-// This chapter also owns show-command and native coordinate conversion.
+// WHAM@5 end 8
+// WHAM@5 begin 9: src/companion/minimum_size.h
+// Optional override of a window's native minimum tracking size.
+// Part of the MultiWM Companion mod; follows placement.h for process matching.
+// The window guard applies it (window_guard.h).
 
 namespace Companion {
 
-static decltype(&SetWindowPlacement) g_unhookedSetWindowPlacement = nullptr;
+static bool g_minimumSizeOptIn = true;
+static std::vector<RuleMatchGroup> g_minimumSizeMatches;
 
-// Show commands that bring up a restored window. Maximized and minimized shows
-// are suspended by MultiWM rather than tiled, so they are left alone.
-static int ResolveShowCommand(int command) {
-  if (command == SW_SHOWDEFAULT) {
-    STARTUPINFOW startup{sizeof(startup)};
-    GetStartupInfoW(&startup);
-    command = (startup.dwFlags & STARTF_USESHOWWINDOW) ? startup.wShowWindow : SW_SHOWNORMAL;
+static void LoadMinimumSizeSettings() {
+  g_minimumSizeMatches.clear();
+  const auto listMode = WindhawkUtils::StringSetting::make(L"minimumSizeMode");
+  g_minimumSizeOptIn = wcscmp(listMode.get(), L"opt_out") != 0;
+  auto trim = [](std::wstring text) {
+    constexpr wchar_t whitespace[] = L" \t\r\n";
+    const auto first = text.find_first_not_of(whitespace);
+    return first == std::wstring::npos ? std::wstring{} : text.substr(first, text.find_last_not_of(whitespace) - first + 1);
+  };
+  constexpr int kBlankRowsEndingList = 4;
+  for (int index = 0, blankRows = 0; blankRows < kBlankRowsEndingList; ++index) {
+    const auto process = WindhawkUtils::StringSetting::make(L"minimumSizeWindows[%d].Match.Process", index);
+    const auto windowClass = WindhawkUtils::StringSetting::make(L"minimumSizeWindows[%d].Match.Class", index);
+    auto appName = trim(process.get());
+    auto className = trim(windowClass.get());
+    blankRows = appName.empty() && className.empty() ? blankRows + 1 : 0;
+    if (appName.empty()) continue;
+    RuleMatchGroup& match = g_minimumSizeMatches.emplace_back();
+    match.process.values.push_back(std::move(appName));
+    if (!className.empty()) match.windowClass.values.push_back(std::move(className));
   }
-  return command;
 }
 
-static bool IsRestoredShowCommand(int command) {
-  command = ResolveShowCommand(command);
-  return command == SW_SHOWNORMAL || command == SW_SHOW || command == SW_SHOWNA ||
-         command == SW_SHOWNOACTIVATE || command == SW_RESTORE;
+// Off only with Opt-In and an empty list: Opt-Out with no exceptions overrides
+// every eligible window.
+static bool IsMinimumSizeOverrideOn() {
+  return !g_minimumSizeOptIn || !g_minimumSizeMatches.empty();
 }
 
-// Geometry arguments use the caller's DPI coordinates. The conversion APIs use
-// the window's context, so skip unusual mixed-context calls rather than guess.
-// Per-monitor callers already use physical pixels, even for an unaware window.
+// Whether `hwnd` gets the override while it is resizable. The match groups name
+// only the app, this process's, and the class, so the answer never changes and
+// is read once, as the guard goes on.
+static bool OverridesMinimumSize(HWND hwnd) {
+  if (!IsMinimumSizeOverrideOn()) return false;
+  SharedRules::LazyWindowFacts facts(hwnd, CurrentProcessName);
+  // Avalonia can enforce its own geometry. Keep the standalone mod's exception.
+  const bool matches =
+      std::any_of(g_minimumSizeMatches.begin(), g_minimumSizeMatches.end(), [&](const auto& match) {
+        return SharedRules::MatchGroup(match, facts) == SharedRules::RuleMatch::Yes;
+      });
+  return !facts.ClassName().starts_with(L"Avalonia-") && matches == g_minimumSizeOptIn;
+}
+
+}  // namespace Companion
+// WHAM@5 end 9
+// WHAM@5 begin 10: src/companion/window_guard.h
+// The window guard: a subclass in front of the app's own procedure that places and
+// holds the window, whoever shows or moves it.
+// Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
+//
+// Every show, restore and move of a window, by any call from any thread or
+// process, sends it WM_WINDOWPOSCHANGING first, and changing its WINDOWPOS
+// changes the move before anyone sees it (measured for each call in
+// tests/guard_tests.cpp). So the one decision is made here, after the app's own
+// procedure, which may keep the message from DefWindowProc (Firefox) or change
+// the position itself. No such message tells of:
+//  - a move with SWP_NOSENDCHANGING, which is how MultiWM places windows;
+//  - a WS_VISIBLE bit set directly, or by WM_SETREDRAW: neither moves the window,
+//    and apps use both to repaint one that is already shown;
+//  - UpdateLayeredWindow, whose message says nothing moves. The app draws such a
+//    window at the size it gives, so the move is left to MultiWM.
+
+namespace Companion {
+
+// The guard is a comctl32 subclass, which stays below a procedure the app installs
+// later. Firefox installs its own just after creating its window and answers
+// WM_WINDOWPOSCHANGING itself, so the guard goes on just before a window's first show,
+// by when that has happened: from the show hooks (show_hooks.h), or for a show by
+// another thread or program from WaitForFirstShow. Where the app's still ends up in
+// front, SteerOwnMove holds the window.
+
+// --- Placing and holding --------------------------------------------------------------
+
+// Windows sets this WINDOWPOS flag (undocumented, seen as 0x8124 in traces) for
+// a minimize, maximize or restore.
+constexpr UINT kSwpStateChanged = 0x8000;
+
+// The window whose show this thread's ShowWindow hook has already decided
+// (show_hooks.h), so the guard doesn't decide it again.
+static thread_local HWND g_preparedShow = nullptr;
+
+// The window of this thread being dragged, from WM_ENTERSIZEMOVE to
+// WM_EXITSIZEMOVE. Tools that drag windows themselves send both too (AltSnap),
+// with no move loop of Windows' own to ask about. Dragging a maximized window
+// loose restores it, so a drag also keeps a restore from being placed.
+static thread_local HWND g_draggedWindow = nullptr;
+
+// WINDOWPOS uses the DPI coordinates of the code that reads it. The conversion
+// APIs use the window's context, so skip unusual mixed-context calls rather than
+// guess. Per-monitor threads already use physical pixels, even for an unaware window.
+static bool UsesPhysicalCoordinates() {
+  return GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) == DPI_AWARENESS_PER_MONITOR_AWARE;
+}
+
+static bool CanConvertScreenRect(HWND hwnd) {
+  return UsesPhysicalCoordinates() ||
+         AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), GetWindowDpiAwarenessContext(hwnd));
+}
+
 static std::optional<RECT> ConvertScreenRect(
     HWND hwnd, const RECT& rect, BOOL(WINAPI* convert)(HWND, LPPOINT)) {
-  const auto context = GetThreadDpiAwarenessContext();
-  if (GetAwarenessFromDpiAwarenessContext(context) == DPI_AWARENESS_PER_MONITOR_AWARE) return rect;
-  if (!AreDpiAwarenessContextsEqual(context, GetWindowDpiAwarenessContext(hwnd))) return std::nullopt;
+  if (UsesPhysicalCoordinates()) return rect;
+  if (!CanConvertScreenRect(hwnd)) return std::nullopt;
   POINT topLeft{rect.left, rect.top};
   POINT bottomRight{rect.right, rect.bottom};
   if (!convert(hwnd, &topLeft) || !convert(hwnd, &bottomRight)) return std::nullopt;
   return RECT{topLeft.x, topLeft.y, bottomRight.x, bottomRight.y};
 }
-
-// WINDOWPLACEMENT keeps rcNormalPosition in workspace coordinates (relative to
-// the work area) for non-tool top-level windows. These convert to and from
-// screen coordinates on the monitor `info` describes.
-static RECT WorkspaceToScreen(RECT rect, const MONITORINFO& info) {
-  OffsetRect(&rect, info.rcWork.left - info.rcMonitor.left, info.rcWork.top - info.rcMonitor.top);
-  return rect;
-}
-
-static RECT ScreenToWorkspace(RECT rect, const MONITORINFO& info) {
-  OffsetRect(&rect, info.rcMonitor.left - info.rcWork.left, info.rcMonitor.top - info.rcWork.top);
-  return rect;
-}
-
-// Points the window's restore at the tile MultiWM will give it. MultiWM
-// publishes that tile for each suspended member by running its own Restore on a
-// copy of the workspace, so the hint is exact, not a guess. Caller holds
-// PlacementScope. Only the copy's normal rectangle is changed.
-static bool AdjustRestorePlacement(HWND hwnd, WINDOWPLACEMENT* placement, const char* path) {
-  const int command = ResolveShowCommand(static_cast<int>(placement->showCmd));
-  if (command != SW_RESTORE && command != SW_SHOWNORMAL && command != SW_SHOWNOACTIVATE) return false;
-  if ((!IsIconic(hwnd) && !IsZoomed(hwnd)) || RejectStructurally(hwnd, true) ||
-      (IsIconic(hwnd) && (placement->flags & WPF_RESTORETOMAXIMIZED))) return false;
-
-  MONITORINFO monitorInfo{sizeof(monitorInfo)};
-  RECT monitorRect{};
-  {
-    PhysicalCoordinatesScope physical;
-    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitorInfo)) return false;
-    monitorRect = monitorInfo.rcMonitor;
-  }
-  HintInputs inputs;
-  if (!ReadHintInputs(hwnd, monitorRect, &inputs) || !inputs.tracked) return false;
-  TargetKind kind;
-  std::optional<SharedGeometry::FloatingPlacement> floating;
-  const char* reason = nullptr;
-  // Known transitions ignore the proposed rectangle. Both hidden-normal shows
-  // and min/max restores select the same model-owned restore or arrival intent.
-  const auto frame = PredictFrame(hwnd, placement->rcNormalPosition, inputs, &kind, &floating, &reason);
-  if (!frame) {
-    LogDecision(hwnd, path, reason);
-    return false;
-  }
-  const auto& workspace = *inputs.workspace;
-  RECT target = *frame;
-  // The tile is a visible frame; the restored window rectangle adds the
-  // invisible resize borders. A minimized or maximized window can't report them
-  // (see RememberFrameMargins in MultiWM), and system metrics overestimate them by
-  // a few pixels, within MultiWM's placement tolerance, so MultiWM would never
-  // correct the result. Use MultiWM's measurement from the restored window, or
-  // give no hint.
-  if (!inputs.restoreFrameMargins || inputs.restoreMarginsDpi != workspace.dpi) return false;
-  const RECT& margins = *inputs.restoreFrameMargins;
-  {
-    // MultiWM planned the tile with the window's cached limits. Apply the live
-    // ones the same way (FitSlotToLimits), which changes nothing unless they
-    // changed since, then add the borders to get the rectangle Windows restores to.
-    PhysicalCoordinatesScope physical;
-    const auto limits = QueryFrameLimits(hwnd, workspace.dpi ? workspace.dpi : 96, margins);
-    if (!limits) return false;
-    const auto fitted = FitSlotToLimits(target, workspace.workArea, *limits, !inputs.bspLayout);
-    if (!fitted) return false;
-    target = *fitted;
-  }
-  target = SharedGeometry::AddFrameMargins(target, margins);
-  const auto logicalTarget = ConvertScreenRect(hwnd, target, PhysicalToLogicalPointForPerMonitorDPI);
-  if (!logicalTarget || !GetMonitorInfoW(MonitorFromRect(&*logicalTarget, MONITOR_DEFAULTTONEAREST), &monitorInfo)) {
-    return false;
-  }
-  placement->rcNormalPosition = ScreenToWorkspace(*logicalTarget, monitorInfo);
-  LogDecision(hwnd, path, reason);
-  return true;
-}
-
-// The SetWindowPlacement show command that updates only the normal rectangle:
-// same visibility, same minimized/maximized state, no activation. Measured on a
-// private desktop: SW_SHOWMAXIMIZED and SW_SHOWMINNOACTIVE both show a hidden
-// window (SW_SHOWMAXIMIZED also activates it); SW_SHOWNA shows a hidden window;
-// SW_HIDE keeps a hidden window hidden and keeps its state.
-static UINT StatePreservingShowCommand(HWND hwnd) {
-  if (!IsWindowVisible(hwnd)) return SW_HIDE;
-  return IsIconic(hwnd) ? SW_SHOWMINNOACTIVE : SW_SHOWNA;
-}
-
-// Seed the rectangle Windows will restore, preserving the current min/max state.
-// Never move the iconic/maximized rectangle itself, show the window early or
-// activate it: the caller's own show call decides both.
-static bool PrepareRestorePlacement(HWND hwnd, int command, const char* path) {
-  if (g_placing || !hwnd || (!IsIconic(hwnd) && !IsZoomed(hwnd)) || RejectStructurally(hwnd, true)) return false;
-  WINDOWPLACEMENT placement{sizeof(placement)};
-  if (!GetWindowPlacement(hwnd, &placement)) return false;
-  placement.showCmd = static_cast<UINT>(command);
-  PlacementScope placing;
-  if (!AdjustRestorePlacement(hwnd, &placement, path)) return false;
-  placement.showCmd = StatePreservingShowCommand(hwnd);
-  return g_unhookedSetWindowPlacement && g_unhookedSetWindowPlacement(hwnd, &placement);
-}
-
-}  // namespace Companion
-// WHAM@5 end 7
-// WHAM@5 begin 8: src/companion/show_hooks.h
-// Hooks on the ways a top-level window becomes visible.
-// Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
-//
-// The same show paths Window Centralizer and Mobile Open Animation cover: the
-// win32u entry points (user32 and the dialog manager call them directly, so
-// hooking ShowWindow alone misses most dialogs), deferred positioning,
-// SetWindowPlacement (shows inside the kernel) and visible creation.
-
-namespace Companion {
-
-using NtUserShowWindow_t = BOOL(WINAPI*)(HWND, int);
-static NtUserShowWindow_t g_unhookedShowWindow = nullptr;
-static NtUserShowWindow_t g_unhookedShowWindowAsync = nullptr;
-static decltype(&DeferWindowPos) g_unhookedDeferWindowPos = nullptr;
-static decltype(&CreateWindowExW) g_unhookedCreateWindowExW = nullptr;
-static decltype(&CreateWindowExA) g_unhookedCreateWindowExA = nullptr;
-static decltype(&DefWindowProcW) g_unhookedDefWindowProcW = nullptr;
-static decltype(&DefWindowProcA) g_unhookedDefWindowProcA = nullptr;
 
 // ApplicationFrameHost keeps a spare UWP frame: it creates and shows the next
 // frame, still cloaked, whenever an app takes the current one, so that show is
@@ -2252,33 +3354,12 @@ static decltype(&DefWindowProcA) g_unhookedDefWindowProcA = nullptr;
 // The launch is recognised by the spare's title going from empty to set. Other
 // cloaked frames (an app on another virtual desktop, say) already have a title,
 // so their title changes are left alone. ApplicationFrameHost's follow-up move
-// to the app's saved position is held by settling (placement.h).
+// to the app's saved position is kept by the hold (placement.h).
 static bool IsCloakedUwpFrame(HWND hwnd) {
   if (!IsWindowVisible(hwnd) || !IsUwpFrame(hwnd)) return false;
   DWORD cloaked = 0;
   return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0;
 }
-
-// Calls that need a hint: a hidden window's show.
-static bool NeedsPositionHint(HWND hwnd, UINT flags) {
-  return (flags & SWP_SHOWWINDOW) && !IsWindowVisible(hwnd);
-}
-
-// True for a WM_SETTEXT that may be an app taking a spare UWP frame. Read
-// before the title changes.
-static bool MayAttachUwpFrame(HWND hwnd, UINT message) {
-  return message == WM_SETTEXT && !g_placing && IsCloakedUwpFrame(hwnd) && !HasTitle(hwnd);
-}
-
-// After the title is set (so title rules match): place the frame at the current
-// prediction, which also starts settling it.
-static void PlaceAttachingUwpFrame(HWND hwnd) {
-  if (HasTitle(hwnd) && IsCloakedUwpFrame(hwnd)) PlaceAtPredictedFrame(hwnd, "UWP frame launch");
-}
-
-// Windows sets this WINDOWPOS flag (undocumented, seen as 0x8124 in traces) for
-// a minimize, maximize or restore.
-constexpr UINT kSwpStateChanged = 0x8000;
 
 // Resolve the app's requested geometry before any hint rewrites WINDOWPOS. A
 // move or size alone keeps the other half from `base` (physical) when given,
@@ -2314,11 +3395,11 @@ static void SetWindowPosFrame(WINDOWPOS& position, const RECT& frame) {
   position.flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
 }
 
-// Why the hold on a settling window ends at the app's `requested` frame
+// Why the hold on a window ends at the app's `requested` frame
 // (physical), or nullptr: the window turned ineligible, or the request is its
 // monitor's size (fullscreen without maximizing, as MultiWM reads it).
-static const char* SettlingReleaseForRequest(HWND hwnd, const std::optional<RECT>& requested) {
-  if (const char* reason = SettlingIneligibility(hwnd)) return reason;
+static const char* HoldReleaseForRequest(const HeldWindow& held, const std::optional<RECT>& requested) {
+  if (const char* reason = HoldIneligibility(held)) return reason;
   if (!requested) return nullptr;
   PhysicalCoordinatesScope physical;
   MONITORINFO monitorInfo{sizeof(monitorInfo)};
@@ -2328,264 +3409,535 @@ static const char* SettlingReleaseForRequest(HWND hwnd, const std::optional<RECT
   return fullscreen ? "fullscreen" : nullptr;
 }
 
-// A style change alone moves nothing, so a settling window that turned
+// A style change alone moves nothing, so a held window that turned
 // ineligible would sit in a tile MultiWM won't keep: release it now.
-static void ReleaseSettlingAfterStyleChange(HWND hwnd) {
-  const char* reason = SettlingIneligibility(hwnd);
+static void ReleaseHoldAfterStyleChange(HWND hwnd) {
+  const HeldWindow* held = FindHold(hwnd);
+  const char* reason = held ? HoldIneligibility(*held) : nullptr;
   if (!reason) return;
   PlacementScope placing;
   PhysicalCoordinatesScope physical;
   LogDecision(hwnd, "WM_STYLECHANGED", reason);
-  ReleaseIneligibleSettling(hwnd, "WM_STYLECHANGED");
+  ReleaseIneligibleHold(hwnd, "WM_STYLECHANGED");
 }
 
-// Holds a settling window (placement.h) at the companion's frame. Every
-// positioning call (SetWindowPos, MoveWindow, SetWindowPlacement, the end of a
-// DeferWindowPos batch) sends WM_WINDOWPOSCHANGING, and changing its WINDOWPOS
-// changes the move (documented), so this one place covers them all. Runs before
-// DefWindowProc, after the window's own procedure. Settling ends:
-//  - when MultiWM has taken the window: its snapshot entry changed, or its own
-//    placement arrived (WM_WINDOWPOSCHANGED from another thread; MultiWM uses
-//    SWP_NOSENDCHANGING, so its moves never reach the steering);
-//  - when anything but the app's own thread positions it, the user moves or
-//    resizes it, or it is minimized, maximized, hidden or destroyed;
-//  - when an untracked window turns ineligible (SettlingIneligibility), or the
+// Keeps a held window (placement.h) at its frame, or only centred when its size
+// is the app's, `position` being the move asked for. The hold ends:
+//  - when MultiWM has taken the window (its snapshot entry changed, or its own
+//    placement arrived: FollowPositionChanged) and its lease on the window has
+//    ended (placement.h, KeepHolding);
+//  - before the takeover, after holdMs, or once MultiWM won't take the window;
+//  - when the user drags the window, or it is minimized, maximized, hidden or
+//    destroyed (WindowGuard). Who asks for a move says nothing: an app moves
+//    itself while handling another program's message (a tray click), and while
+//    MultiWM's lease runs only a drag is the user's (docs/KNOWN_ISSUES.md);
+//  - when an untracked window turns ineligible (HoldIneligibility), or the
 //    app asks for fullscreen (its whole monitor, maximized or not). The window
-//    then gets the frame the app last asked for, which the hold had replaced.
+//    then gets the frame the app last asked for, which the hold had replaced;
+//  - when a new title makes the window ineligible (FollowHeldTitle).
 // From then on MultiWM handles the app's moves as before. Each request is read
 // against the app's last one, not the held frame: an app that sizes a window to
 // its monitor in two steps (move, then size) asks for the whole monitor.
-static void SteerSettlingWindow(HWND hwnd, UINT message, LPARAM lparam) {
-  if (!hwnd || hwnd != g_settling.hwnd || g_placing) return;
-  if (message == WM_NCDESTROY) {
-    EndSettling();
-    return;
-  }
-  if (message == WM_STYLECHANGED) {
-    ReleaseSettlingAfterStyleChange(hwnd);
-    return;
-  }
-  if (message != WM_WINDOWPOSCHANGING && message != WM_WINDOWPOSCHANGED) return;
-  auto* position = reinterpret_cast<WINDOWPOS*>(lparam);
-  if (!position || position->hwnd != hwnd) return;
-  const bool fromOtherThread = InSendMessageEx(nullptr) != ISMEX_NOSEND;
-  if (message == WM_WINDOWPOSCHANGED) {
-    if (fromOtherThread || (position->flags & SWP_NOSENDCHANGING)) EndSettling();
-    return;
-  }
-  if ((position->flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE) &&
-      !(position->flags & SWP_HIDEWINDOW)) {
-    return;  // Z-order or activation only.
-  }
-  GUITHREADINFO gui{sizeof(gui)};
-  WindowFacts facts;
-  if (fromOtherThread || (position->flags & (SWP_HIDEWINDOW | kSwpStateChanged)) || IsIconic(hwnd) ||
-      IsZoomed(hwnd) || (GetGUIThreadInfo(GetCurrentThreadId(), &gui) && (gui.flags & GUI_INMOVESIZE)) ||
-      !ReadWindowFacts(hwnd, &facts) || !(facts == g_settling.facts)) {
-    EndSettling();
-    return;
-  }
-  const RECT appRect = g_settling.appRect;
-  const auto requested = ProposedPhysicalWindowRect(*position, IsRectEmpty(&appRect) ? nullptr : &appRect);
-  if (const char* release = SettlingReleaseForRequest(hwnd, requested)) {
-    EndSettling();
-    // This move becomes the app's whole request, including what the hold kept.
-    if (requested) SetWindowPosFrame(*position, *requested);
-    LogDecision(hwnd, "WM_WINDOWPOSCHANGING", release);
-    LogDecision(hwnd, "WM_WINDOWPOSCHANGING", "released the predicted frame: moved to the app's own frame");
-    return;
-  }
-  const auto target = ConvertScreenRect(hwnd, g_settling.windowRect, PhysicalToLogicalPointForPerMonitorDPI);
-  if (!target) {
-    EndSettling();
-    return;
-  }
-  if (requested) g_settling.appRect = *requested;
-  position->x = target->left;
-  position->y = target->top;
-  position->cx = Width(*target);
-  position->cy = Height(*target);
-  position->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
-  LogDecision(hwnd, "WM_WINDOWPOSCHANGING", "held at the companion's frame until MultiWM takes the window");
-}
-
-// ShowWindow and ShowWindowAsync: a restore of a minimized or maximized member
-// is prepared first; a hidden window being shown restored is placed while still
-// hidden. `show` is the original entry point, read at call time because Windhawk
-// fills it in after the hooks are applied. `path` names the call in logs.
-// Structural eligibility rejects cross-thread windows (an async show from another
-// thread) before any native probe.
-static BOOL ShowWithHint(NtUserShowWindow_t show, HWND hwnd, int command, const char* path,
-                         const char* restorePath) {
-  if (PrepareRestorePlacement(hwnd, command, restorePath)) {
-    PlacementScope placing;
-    return show(hwnd, command);
-  }
-  if (hwnd && IsRestoredShowCommand(command) && !IsWindowVisible(hwnd)) PlaceAtPredictedFrame(hwnd, path);
-  return show(hwnd, command);
-}
-
-static BOOL WINAPI ShowWindowHook(HWND hwnd, int command) {
-  return ShowWithHint(g_unhookedShowWindow, hwnd, command, "ShowWindow", "ShowWindow restore");
-}
-
-static BOOL WINAPI ShowWindowAsyncHook(HWND hwnd, int command) {
-  return ShowWithHint(g_unhookedShowWindowAsync, hwnd, command, "ShowWindowAsync", "ShowWindowAsync restore");
-}
-
-// DefWindowProcW and DefWindowProcA: default SC_RESTORE handling restores a
-// member into its tile; every message passes through the settling and UWP-frame
-// checks. `defWindowProc` is the original, read at call time.
-static LRESULT DefWindowProcWithHint(
-    decltype(&DefWindowProcW) defWindowProc, HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-  if (message == WM_SYSCOMMAND && (wparam & 0xFFF0) == SC_RESTORE &&
-      PrepareRestorePlacement(hwnd, SW_RESTORE, "SC_RESTORE")) {
-    PlacementScope placing;
-    return defWindowProc(hwnd, message, wparam, lparam);
-  }
-  SteerSettlingWindow(hwnd, message, lparam);
-  const bool attaching = MayAttachUwpFrame(hwnd, message);
-  const LRESULT result = defWindowProc(hwnd, message, wparam, lparam);
-  if (attaching) PlaceAttachingUwpFrame(hwnd);
-  return result;
-}
-
-static LRESULT WINAPI DefWindowProcWHook(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-  return DefWindowProcWithHint(g_unhookedDefWindowProcW, hwnd, message, wparam, lparam);
-}
-
-static LRESULT WINAPI DefWindowProcAHook(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-  return DefWindowProcWithHint(g_unhookedDefWindowProcA, hwnd, message, wparam, lparam);
-}
-
-// Both immediate and deferred placement take the same geometry. Rewrite it
-// without committing a move; a deferred batch must remain deferred. Callers
-// hold PlacementScope through the original API call to prevent nested hints.
-// Returns the frame to settle at (physical) when the hint set an exact frame,
-// with the app's request it replaced in `*appRect`.
-static std::optional<RECT> AdjustPositionForHint(WINDOWPOS& position, const char* path, RECT* appRect) {
+static void SteerHeldMove(HeldWindow& held, WINDOWPOS& position) {
+  if ((position.flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE)) return;  // Z-order, activation.
   const HWND hwnd = position.hwnd;
-  // A settling window's frame is the companion's; its app's is the last request.
-  const bool settling = hwnd == g_settling.hwnd && !IsRectEmpty(&g_settling.appRect);
-  const RECT settlingApp = g_settling.appRect;
-  if (const auto proposed = ProposedPhysicalWindowRect(position, settling ? &settlingApp : nullptr)) {
-    *appRect = *proposed;
-    NoHint noHint = NoHint::Unmanaged;
-    const auto prediction = PredictWindowPlacement(hwnd, *proposed, path, &noHint);
-    const auto target = prediction ? ConvertScreenRect(hwnd, prediction->windowRect,
-                                                       PhysicalToLogicalPointForPerMonitorDPI) : std::nullopt;
-    if (target) {
-      position.x = target->left;
-      position.y = target->top;
-      position.flags &= ~SWP_NOMOVE;
-      if (!prediction->keepSize) {
-        position.cx = Width(*target);
-        position.cy = Height(*target);
-        position.flags &= ~SWP_NOSIZE;
-      }
-      LogDecision(hwnd, path, "using MultiWM's predicted placement");
-      if (!prediction->keepSize) return prediction->windowRect;
+  WindowFacts facts = held.facts;
+  if ((!ReadWindowFacts(hwnd, &facts) && !IsMultiWmRunning()) || !KeepHolding(held, facts)) {
+    held = {};
+    return;
+  }
+  const RECT appRect = held.appRect;
+  const auto requested = ProposedPhysicalWindowRect(position, IsRectEmpty(&appRect) ? nullptr : &appRect);
+  if (const char* release = HoldReleaseForRequest(held, requested)) {
+    if (!held.taken) AppFrame::Forget(hwnd);
+    held = {};
+    // This move becomes the app's whole request, including what the hold kept.
+    if (requested) SetWindowPosFrame(position, *requested);
+    LogDecision(hwnd, "move", release);
+    LogDecision(hwnd, "move", "released the predicted frame: moved to the app's own frame");
+    return;
+  }
+  const bool keepLiveSize = held.appSize && (position.flags & SWP_NOSIZE);
+  // A request for the held frame leaves the app's earlier one standing.
+  const bool newRequest = requested && !EqualRect(&*requested, &held.windowRect);
+  if (newRequest) {
+    held.appRect = *requested;
+    if (!(position.flags & SWP_NOSIZE)) HoldAtRequestedSize(held, *requested);
+    if (!keepLiveSize && (!(position.flags & SWP_NOSIZE) || AppFrame::Read(hwnd))) PublishAppRequest(hwnd, *requested);
+  }
+  if (keepLiveSize) {
+    PhysicalCoordinatesScope physical;
+    RECT live{};
+    if (!GetWindowRect(hwnd, &live)) return;
+    HoldAtRequestedSize(held, live);
+    if (newRequest && AppFrame::Read(hwnd)) {
+      held.appRect.right = held.appRect.left + Width(live);
+      held.appRect.bottom = held.appRect.top + Height(live);
+      PublishAppRequest(hwnd, held.appRect);
     }
-    // A settling window this show finds ineligible gets the app's whole request,
-    // including what the hold kept from it. One the snapshot can't place yet
-    // stays held, with the request remembered for a later release.
-    if (!prediction && hwnd == g_settling.hwnd) {
-      if (noHint == NoHint::Undecided) {
-        g_settling.appRect = *proposed;
-        SetWindowPosFrame(position, g_settling.windowRect);
-        LogDecision(hwnd, path, "no hint yet: kept at the held frame");
-      } else {
-        EndSettling();
-        SetWindowPosFrame(position, *proposed);
-      }
+  }
+  const auto target = ConvertScreenRect(hwnd, held.windowRect, PhysicalToLogicalPointForPerMonitorDPI);
+  if (!target) {
+    held = {};
+    return;
+  }
+  position.x = target->left;
+  position.y = target->top;
+  position.cx = Width(*target);
+  position.cy = Height(*target);
+  position.flags &= ~SWP_NOMOVE;
+  if (!keepLiveSize) position.flags &= ~SWP_NOSIZE;
+  LogDecision(hwnd, "move", held.taken ? "held where MultiWM placed it"
+                                       : "held at the companion's frame until MultiWM takes the window");
+}
+
+// Rewrites a show or restore to where MultiWM will place the window. Caller
+// holds PlacementScope. Returns the placement to hold when there is a hint, with
+// the app's request it replaced in `*appRect`.
+static std::optional<PredictedPlacement> AdjustPositionForHint(WINDOWPOS& position, bool restoring, RECT* appRect) {
+  const HWND hwnd = position.hwnd;
+  const char* path = restoring ? "restore" : "show";
+  // A held window's frame is the companion's; its app's is the last request.
+  const HeldWindow* before = FindHold(hwnd);
+  const bool useHeld = before && !IsRectEmpty(&before->appRect);
+  const RECT heldApp = useHeld ? before->appRect : RECT{};
+  const bool keepLiveSize = useHeld && before->appSize && (position.flags & SWP_NOSIZE);
+  auto proposed = ProposedPhysicalWindowRect(position, useHeld ? &heldApp : nullptr);
+  if (!proposed) return std::nullopt;
+  *appRect = *proposed;
+  if (keepLiveSize) {
+    const auto live = ProposedPhysicalWindowRect(position);
+    if (!live) return std::nullopt;
+    proposed->right = proposed->left + Width(*live);
+    proposed->bottom = proposed->top + Height(*live);
+  }
+  NoHint noHint = NoHint::Unmanaged;
+  const auto prediction = PredictWindowPlacement(hwnd, *proposed, path, restoring, &noHint);
+  const auto target = prediction ? ConvertScreenRect(hwnd, prediction->windowRect,
+                                                     PhysicalToLogicalPointForPerMonitorDPI) : std::nullopt;
+  if (target) {
+    position.x = target->left;
+    position.y = target->top;
+    position.flags &= ~SWP_NOMOVE;
+    if (!prediction->appSize) {
+      position.cx = Width(*target);
+      position.cy = Height(*target);
+      position.flags &= ~SWP_NOSIZE;
     }
+    LogDecision(hwnd, path, "using MultiWM's predicted placement");
+    // appSize: the prediction is centred at the requested size, so exact too.
+    return prediction;
+  }
+  // A held window this show finds ineligible gets the app's whole request,
+  // including what the hold kept from it. One the snapshot can't place yet
+  // stays held, with the request remembered for a later release.
+  HeldWindow* held = FindHold(hwnd);
+  if (prediction || !held) return std::nullopt;
+  if (noHint == NoHint::Undecided) {
+    held->appRect = *appRect;
+    if (!(position.flags & SWP_NOSIZE) || AppFrame::Read(hwnd)) PublishAppRequest(hwnd, *proposed);
+    if (keepLiveSize || !(position.flags & SWP_NOSIZE)) HoldAtRequestedSize(*held, *proposed);
+    SetWindowPosFrame(position, held->windowRect);
+    if (keepLiveSize) position.flags |= SWP_NOSIZE;
+    LogDecision(hwnd, path, "no hint yet: kept at the held frame");
+  } else {
+    if (!held->taken) AppFrame::Forget(hwnd);
+    EndHold(hwnd);
+    SetWindowPosFrame(position, *appRect);
   }
   return std::nullopt;
 }
 
-static BOOL WINAPI SetWindowPosHook(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags) {
-  if (g_placing || !hwnd || !NeedsPositionHint(hwnd, flags) || RejectStructurally(hwnd)) {
-    return g_unhookedSetWindowPos(hwnd, after, x, y, cx, cy, flags);
+// Keeps GuardedWindow::shownCloaked, for IsRestoredOnOtherDesktop.
+static void NoteShowState(HWND hwnd, const WINDOWPOS& position) {
+  const bool shown = (position.flags & SWP_SHOWWINDOW) && !IsWindowVisible(hwnd);
+  if (!shown && (!(position.flags & kSwpStateChanged) || (!IsIconic(hwnd) && !IsZoomed(hwnd)))) return;
+  if (GuardedWindow* window = FindGuardedWindow(hwnd)) window->shownCloaked = shown && IsShellCloaked(hwnd);
+}
+
+// WM_WINDOWPOSCHANGING, after the app's own procedure: places a window that is
+// being shown or restored, and keeps a held one where it is.
+static void GuardPositionChanging(HWND hwnd, WINDOWPOS& position) {
+  if (position.hwnd != hwnd) return;
+  NoteShowState(hwnd, position);
+  if (g_placing) return;
+  const bool showing = (position.flags & SWP_SHOWWINDOW) && !IsWindowVisible(hwnd) && hwnd != g_preparedShow;
+  // A window minimized to the tray leaves both states at once, which is a show: to
+  // MultiWM it can be a new window.
+  const bool restoring = (position.flags & kSwpStateChanged) && !showing;
+  if (!restoring && !showing && !FindHold(hwnd)) return;
+  // Windows changes the state before it sends this, so a window going to
+  // minimized or maximized already is.
+  if (hwnd == g_draggedWindow || (position.flags & SWP_HIDEWINDOW) || IsIconic(hwnd) || IsZoomed(hwnd)) {
+    EndHold(hwnd);
+    return;
   }
-  BOOL result = FALSE;
-  std::optional<RECT> settleAt;
+  if (restoring) EndHold(hwnd);
+  if ((!restoring && !showing) || RejectStructurally(hwnd)) {
+    if (HeldWindow* held = FindHold(hwnd)) SteerHeldMove(*held, position);
+    return;
+  }
   RECT appRect{};
+  std::optional<PredictedPlacement> placed;
   {
     PlacementScope placing;
-    WINDOWPOS position{hwnd, after, x, y, cx, cy, flags};
-    settleAt = AdjustPositionForHint(position, "SetWindowPos", &appRect);
-    // Preserve the app's single native call, flags and result, including failure.
-    result = g_unhookedSetWindowPos(hwnd, after, position.x, position.y, position.cx, position.cy, position.flags);
+    placed = AdjustPositionForHint(position, restoring, &appRect);
+    if (placed && (!restoring || IsUnseen(hwnd))) PrepareAppFrameHandoff(hwnd, appRect);
   }
-  if (result && settleAt) BeginSettling(hwnd, *settleAt, appRect);
+  if (placed) BeginHold(hwnd, *placed, appRect);
+}
+
+// A SetWindowPos call by the window's own thread, before Windows makes the move: a
+// held window stays where it is even when the guard won't hear of the move, below a
+// procedure the app installed after its window was shown (Firefox over its startup
+// placeholder) or over another mod's subclass. A guard in front then decides again,
+// which changes nothing: the move already asks for the held frame. A show is left to
+// the guard, which reads the app's own frame from it.
+static void SteerOwnMove(WINDOWPOS& position) {
+  const HWND hwnd = position.hwnd;
+  if (g_placing || !hwnd || (position.flags & (SWP_NOSENDCHANGING | SWP_HIDEWINDOW)) ||
+      GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId()) {
+    return;
+  }
+  HeldWindow* held = FindHold(hwnd);
+  if (!held || hwnd == g_draggedWindow || IsIconic(hwnd) || IsZoomed(hwnd) || !CanConvertScreenRect(hwnd) ||
+      ((position.flags & SWP_SHOWWINDOW) && !IsWindowVisible(hwnd))) {
+    return;
+  }
+  SteerHeldMove(*held, position);
+}
+
+// WM_WINDOWPOSCHANGED of a held window. MultiWM places windows with
+// SWP_NOSENDCHANGING, which skips the steering: the held frame moves to where it
+// put the window (with holdMs zero, that ends the hold). Of the app's own moves
+// only the size it was given matters, when the size is its own.
+static void FollowPositionChanged(HWND hwnd, const WINDOWPOS& position) {
+  HeldWindow* held = FindHold(hwnd);
+  if (g_placing || !held || position.hwnd != hwnd) return;
+  PhysicalCoordinatesScope physical;
+  if (!(position.flags & SWP_NOSENDCHANGING)) {
+    RECT live{};
+    if (held->appSize && !(position.flags & SWP_NOSIZE) && GetWindowRect(hwnd, &live) &&
+        !SharedGeometry::SameSize(live, held->windowRect)) {
+      held->appRect.right = held->appRect.left + Width(live);
+      held->appRect.bottom = held->appRect.top + Height(live);
+      HoldAtRequestedSize(*held, live);
+      PublishAppRequest(hwnd, held->appRect);
+    }
+    return;
+  }
+  if (position.flags & (SWP_HIDEWINDOW | kSwpStateChanged)) {
+    EndHold(hwnd);
+  } else if ((position.flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
+    FollowMultiWmPlacement(*held, !(position.flags & SWP_NOSIZE));
+  } else if (!held->facts.holdMs) {
+    EndHold(hwnd);  // Any outside change ends the hold.
+  }
+}
+
+// WM_SETTEXT: an app may be taking a spare UWP frame, which is placed once its
+// title is set (so title rules match), and a held window's rules may change.
+static LRESULT GuardTitleChange(HWND hwnd, WPARAM wparam, LPARAM lparam) {
+  const bool attaching = IsCloakedUwpFrame(hwnd) && !HasTitle(hwnd);
+  if (attaching) AppFrame::Forget(hwnd);
+  const bool held = FindHold(hwnd) != nullptr;
+  const auto matchesBefore = held ? MatchRules(hwnd) : std::vector<SharedRules::RuleMatch>{};
+  const LRESULT result = DefSubclassProc(hwnd, WM_SETTEXT, wparam, lparam);
+  if (attaching && HasTitle(hwnd) && IsCloakedUwpFrame(hwnd)) PlaceAtPredictedFrame(hwnd, "UWP frame launch");
+  if (held) FollowHeldTitle(hwnd, matchesBefore);
   return result;
+}
+
+static LRESULT CALLBACK WindowGuard(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, DWORD_PTR) {
+  switch (message) {
+    case WM_WINDOWPOSCHANGING: {
+      const LRESULT result = DefSubclassProc(hwnd, message, wparam, lparam);
+      if (lparam) GuardPositionChanging(hwnd, *reinterpret_cast<WINDOWPOS*>(lparam));
+      return result;
+    }
+    case WM_WINDOWPOSCHANGED:
+      if (lparam) FollowPositionChanged(hwnd, *reinterpret_cast<const WINDOWPOS*>(lparam));
+      break;
+    case WM_GETMINMAXINFO: {
+      const LRESULT result = DefSubclassProc(hwnd, message, wparam, lparam);
+      const GuardedWindow* window = FindGuardedWindow(hwnd);
+      if (lparam && window && window->overridesMinimum && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
+        reinterpret_cast<MINMAXINFO*>(lparam)->ptMinTrackSize = SharedGeometry::kUnrestrictedMinimumTrackSize;
+      }
+      return result;
+    }
+    case WM_ENTERSIZEMOVE:
+      g_draggedWindow = hwnd;
+      EndHold(hwnd);
+      break;
+    case WM_EXITSIZEMOVE:
+      g_draggedWindow = nullptr;
+      break;
+    case WM_SETTEXT:
+      if (!g_placing) return GuardTitleChange(hwnd, wparam, lparam);
+      break;
+    case WM_STYLECHANGED: {
+      const LRESULT result = DefSubclassProc(hwnd, message, wparam, lparam);
+      if (!g_placing) ReleaseHoldAfterStyleChange(hwnd);
+      return result;
+    }
+    case WM_NCDESTROY: {
+      if (AppFrame::HasCompanionPlacement(hwnd)) AppFrame::Forget(hwnd);
+      if (g_draggedWindow == hwnd) g_draggedWindow = nullptr;
+      const std::lock_guard lock(g_guardedWindowsMutex);
+      g_guardedWindows.erase(hwnd);
+      break;
+    }
+  }
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+static bool CanBeGuarded(HWND hwnd) {
+  return !SharedRules::RejectNonTopLevel(hwnd) && !SharedRules::RejectToolOrShellWindow(hwnd) &&
+         !IsDesktopSwitcher(hwnd);
+}
+
+// --- Waiting for the first show -------------------------------------------------------
+//
+// Another thread or program can be the first to show a window. Windows tells the
+// window's own thread, where a message hook puts the guard on in time to get that very
+// message. The hook makes every message the thread sends itself several microseconds
+// slower, so a thread has it only while one of its windows waits.
+struct WaitingThread {
+  HHOOK hook = nullptr;
+  std::vector<HWND> windows;
+};
+static std::mutex g_waitingThreadsMutex;
+static std::unordered_map<DWORD, WaitingThread> g_waitingThreads;  // By thread id.
+// Threads inside FirstShowHook, which Windhawk doesn't know of, so the mod isn't
+// unloaded under them. They still are while the hooks after it run.
+static std::atomic<int> g_inFirstShowHook = 0;
+
+// `hwnd`, a window of thread `threadId`, waits no longer. Also drops windows that are
+// gone, and with the last one the hook.
+static void StopWaitingForShow(DWORD threadId, HWND hwnd) {
+  const std::lock_guard lock(g_waitingThreadsMutex);
+  const auto it = g_waitingThreads.find(threadId);
+  if (it == g_waitingThreads.end()) return;
+  std::erase_if(it->second.windows, [&](HWND window) { return window == hwnd || !IsWindow(window); });
+  if (!it->second.windows.empty()) return;
+  UnhookWindowsHookEx(it->second.hook);
+  g_waitingThreads.erase(it);
+}
+
+static bool IsWaitingForShow(HWND hwnd) {
+  const std::lock_guard lock(g_waitingThreadsMutex);
+  const auto it = g_waitingThreads.find(GetCurrentThreadId());
+  return it != g_waitingThreads.end() && std::ranges::find(it->second.windows, hwnd) != it->second.windows.end();
+}
+
+static LRESULT CALLBACK FirstShowHook(int code, WPARAM wparam, LPARAM lparam) {
+  ++g_inFirstShowHook;
+  if (code == HC_ACTION) {
+    const auto& sent = *reinterpret_cast<const CWPSTRUCT*>(lparam);
+    const bool shown = sent.message == WM_SHOWWINDOW ? sent.wParam != 0
+                       : sent.message == WM_WINDOWPOSCHANGING && sent.lParam &&
+                             (reinterpret_cast<const WINDOWPOS*>(sent.lParam)->flags & SWP_SHOWWINDOW);
+    if ((shown || sent.message == WM_NCDESTROY) && IsWaitingForShow(sent.hwnd)) {
+      if (shown) AttachWindowGuard(sent.hwnd);
+      StopWaitingForShow(GetCurrentThreadId(), sent.hwnd);
+    }
+  }
+  const LRESULT result = CallNextHookEx(nullptr, code, wparam, lparam);
+  --g_inFirstShowHook;
+  return result;
+}
+
+// Puts the guard on `hwnd`, a hidden window of any thread of this process, as it is
+// first shown.
+static void WaitForFirstShow(HWND hwnd) {
+  const DWORD threadId = GetWindowThreadProcessId(hwnd, nullptr);
+  if (!threadId || !CanBeGuarded(hwnd)) return;
+  StopWaitingForShow(threadId, nullptr);  // The hook of an ended thread with the same id is gone.
+  const std::lock_guard lock(g_waitingThreadsMutex);
+  WaitingThread& thread = g_waitingThreads[threadId];
+  if (!thread.hook) thread.hook = SetWindowsHookExW(WH_CALLWNDPROC, FirstShowHook, nullptr, threadId);
+  if (!thread.hook) {
+    g_waitingThreads.erase(threadId);
+  } else if (std::ranges::find(thread.windows, hwnd) == thread.windows.end()) {
+    thread.windows.push_back(hwnd);
+  }
+}
+
+static void StopWaitingForShows() {
+  {
+    const std::lock_guard lock(g_waitingThreadsMutex);
+    for (const auto& [threadId, thread] : g_waitingThreads) UnhookWindowsHookEx(thread.hook);
+    g_waitingThreads.clear();
+  }
+  while (g_inFirstShowHook) Sleep(1);
+}
+
+// `existing`: also a window of another thread, which the subclassing then waits
+// on. For windows from before the mod loaded.
+static bool AttachWindowGuard(HWND hwnd, bool existing) {
+  DWORD processId = 0;
+  const DWORD threadId = GetWindowThreadProcessId(hwnd, &processId);
+  if (processId != GetCurrentProcessId() || (threadId != GetCurrentThreadId() && !existing)) return false;
+  if (FindGuardedWindow(hwnd)) return true;
+  if (!CanBeGuarded(hwnd)) return false;
+  const bool overridesMinimum = OverridesMinimumSize(hwnd);
+  {
+    const std::lock_guard lock(g_guardedWindowsMutex);
+    const auto [it, added] = g_guardedWindows.try_emplace(hwnd);
+    if (!added) return true;
+    it->second.overridesMinimum = overridesMinimum;
+  }
+  if (WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, WindowGuard, 0)) {
+    StopWaitingForShow(threadId, hwnd);
+    return true;
+  }
+  const std::lock_guard lock(g_guardedWindowsMutex);
+  g_guardedWindows.erase(hwnd);
+  return false;
+}
+
+// A resizable window from before the mod loaded. One hidden then is guarded as it is
+// next shown: its thread may not be answering messages, which subclassing it waits for.
+static BOOL CALLBACK AttachExistingWindowGuard(HWND hwnd, LPARAM) {
+  DWORD processId = 0;
+  GetWindowThreadProcessId(hwnd, &processId);
+  if (processId != GetCurrentProcessId() || !(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) return TRUE;
+  if (!IsWindowVisible(hwnd)) {
+    WaitForFirstShow(hwnd);
+  } else if (!IsHungAppWindow(hwnd)) {
+    AttachWindowGuard(hwnd, true);
+  }
+  return TRUE;
+}
+
+// Mod unload, once the hooks are gone. Sent without holding the lock, since a
+// window may be handling its destruction on its thread.
+static void DetachWindowGuards() {
+  StopWaitingForShows();
+  std::vector<HWND> windows;
+  {
+    const std::lock_guard lock(g_guardedWindowsMutex);
+    for (const auto& [hwnd, window] : g_guardedWindows) windows.push_back(hwnd);
+  }
+  for (HWND hwnd : windows) {
+    DWORD processId = 0;
+    GetWindowThreadProcessId(hwnd, &processId);
+    if (processId == GetCurrentProcessId()) WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, WindowGuard);
+  }
+  // Each window's thread has left the guard, or looks its hold up again.
+  const std::lock_guard lock(g_guardedWindowsMutex);
+  g_guardedWindows.clear();
+}
+
+}  // namespace Companion
+// WHAM@5 end 10
+// WHAM@5 begin 11: src/companion/show_hooks.h
+// Hooks on the ways an app's own thread makes a top-level window visible.
+// Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
+//
+// The window guard (window_guard.h) places windows whoever shows them, so these
+// only make sure it is on in time, place a plain show a little earlier, and hold a
+// window whose app put its own procedure in front of the guard. The
+// win32u entry points are hooked because user32 and the dialog manager call them
+// directly, so hooking ShowWindow alone misses most dialogs.
+
+namespace Companion {
+
+using NtUserShowWindow_t = BOOL(WINAPI*)(HWND, int);
+static NtUserShowWindow_t g_unhookedShowWindow = nullptr;
+static NtUserShowWindow_t g_unhookedShowWindowAsync = nullptr;
+static decltype(&DeferWindowPos) g_unhookedDeferWindowPos = nullptr;
+static decltype(&SetWindowPlacement) g_unhookedSetWindowPlacement = nullptr;
+static decltype(&CreateWindowExW) g_unhookedCreateWindowExW = nullptr;
+static decltype(&CreateWindowExA) g_unhookedCreateWindowExA = nullptr;
+
+// Show commands that bring up a restored window. Maximized and minimized shows
+// are suspended by MultiWM rather than tiled, so they are left alone.
+static int ResolveShowCommand(int command) {
+  if (command == SW_SHOWDEFAULT) {
+    STARTUPINFOW startup{sizeof(startup)};
+    GetStartupInfoW(&startup);
+    command = (startup.dwFlags & STARTF_USESHOWWINDOW) ? startup.wShowWindow : SW_SHOWNORMAL;
+  }
+  return command;
+}
+
+static bool IsRestoredShowCommand(int command) {
+  command = ResolveShowCommand(command);
+  return command == SW_SHOWNORMAL || command == SW_SHOW || command == SW_SHOWNA ||
+         command == SW_SHOWNOACTIVATE || command == SW_RESTORE;
+}
+
+// Before a call that may show or restore `hwnd`: puts the guard on if it lacks one.
+// Not as the window is created: an app may install its own procedure after that,
+// and the guard has to be in front of it (window_guard.h).
+static void AttachBeforeShow(HWND hwnd) {
+  if (!hwnd || (IsWindowVisible(hwnd) && !IsIconic(hwnd) && !IsZoomed(hwnd))) return;
+  AttachWindowGuard(hwnd);
+}
+
+// ShowWindow and ShowWindowAsync: a hidden window being shown restored is placed
+// while still hidden, so it has drawn at its new size by the time it appears.
+// The guard does the rest, and doesn't decide this show again. `show` is the
+// original entry point, read at call time because Windhawk fills it in after the
+// hooks are applied. `path` names the call in logs.
+static BOOL ShowWithHint(NtUserShowWindow_t show, HWND hwnd, int command, const char* path) {
+  if (command != SW_HIDE) AttachBeforeShow(hwnd);
+  if (!hwnd || !IsRestoredShowCommand(command) || IsWindowVisible(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) {
+    return show(hwnd, command);
+  }
+  PlaceAtPredictedFrame(hwnd, path);
+  const HWND outer = std::exchange(g_preparedShow, hwnd);
+  const BOOL result = show(hwnd, command);
+  g_preparedShow = outer;
+  return result;
+}
+
+static BOOL WINAPI ShowWindowHook(HWND hwnd, int command) {
+  return ShowWithHint(g_unhookedShowWindow, hwnd, command, "ShowWindow");
+}
+
+static BOOL WINAPI ShowWindowAsyncHook(HWND hwnd, int command) {
+  return ShowWithHint(g_unhookedShowWindowAsync, hwnd, command, "ShowWindowAsync");
+}
+
+static BOOL WINAPI SetWindowPosHook(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags) {
+  if (flags & SWP_SHOWWINDOW) AttachBeforeShow(hwnd);
+  WINDOWPOS position{hwnd, after, x, y, cx, cy, flags};
+  SteerOwnMove(position);
+  return g_unhookedSetWindowPos(hwnd, after, position.x, position.y, position.cx, position.cy, position.flags);
 }
 
 static HDWP WINAPI DeferWindowPosHook(
     HDWP batch, HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags) {
-  if (g_placing || !batch || !hwnd || !NeedsPositionHint(hwnd, flags) || RejectStructurally(hwnd)) {
-    return g_unhookedDeferWindowPos(batch, hwnd, after, x, y, cx, cy, flags);
-  }
-  PlacementScope placing;
-  WINDOWPOS position{hwnd, after, x, y, cx, cy, flags};
-  RECT appRect{};
-  AdjustPositionForHint(position, "DeferWindowPos", &appRect);
-  return g_unhookedDeferWindowPos(batch, hwnd, after,
-                                 position.x, position.y, position.cx, position.cy, position.flags);
+  if (flags & SWP_SHOWWINDOW) AttachBeforeShow(hwnd);
+  return g_unhookedDeferWindowPos(batch, hwnd, after, x, y, cx, cy, flags);
 }
 
 // Programs that restore a saved position (7-Zip's file manager, for one) show
 // their window this way, with no show call to hook.
 static BOOL WINAPI SetWindowPlacementHook(HWND hwnd, const WINDOWPLACEMENT* placement) {
-  if (!g_placing && hwnd && placement && placement->length == sizeof(*placement) &&
-      (IsIconic(hwnd) || IsZoomed(hwnd))) {
-    PlacementScope placing;
-    WINDOWPLACEMENT adjusted = *placement;
-    if (AdjustRestorePlacement(hwnd, &adjusted, "SetWindowPlacement restore")) {
-      return g_unhookedSetWindowPlacement(hwnd, &adjusted);
-    }
-    return g_unhookedSetWindowPlacement(hwnd, placement);
-  }
-  if (g_placing || !hwnd || !placement || placement->length != sizeof(*placement) ||
-      !IsRestoredShowCommand(static_cast<int>(placement->showCmd)) ||
-      IsWindowVisible(hwnd) || RejectStructurally(hwnd)) {
-    return g_unhookedSetWindowPlacement(hwnd, placement);
-  }
-  std::optional<RECT> settleAt;
-  RECT appRect{};
-  BOOL result = FALSE;
-  {
-    PlacementScope placing;
-    // Non-tool top-level windows store rcNormalPosition in workspace coordinates.
-    // Convert to screen coordinates before prediction and back at its destination.
-    MONITORINFO monitorInfo{sizeof(monitorInfo)};
-    std::optional<WINDOWPLACEMENT> adjusted;
-    if (GetMonitorInfoW(MonitorFromRect(&placement->rcNormalPosition, MONITOR_DEFAULTTONEAREST), &monitorInfo)) {
-      const RECT proposedScreen = WorkspaceToScreen(placement->rcNormalPosition, monitorInfo);
-      const auto proposed = ConvertScreenRect(hwnd, proposedScreen, LogicalToPhysicalPointForPerMonitorDPI);
-      const auto prediction = proposed ? PredictWindowPlacement(hwnd, *proposed, "SetWindowPlacement") : std::nullopt;
-      const auto target = prediction ? ConvertScreenRect(hwnd, prediction->windowRect,
-                                                         PhysicalToLogicalPointForPerMonitorDPI) : std::nullopt;
-      if (target && GetMonitorInfoW(MonitorFromRect(&*target, MONITOR_DEFAULTTONEAREST), &monitorInfo)) {
-        adjusted = *placement;
-        adjusted->rcNormalPosition = ScreenToWorkspace(*target, monitorInfo);
-        LogDecision(hwnd, "SetWindowPlacement", "using MultiWM's predicted placement");
-        if (!prediction->keepSize) {
-          settleAt = prediction->windowRect;
-          appRect = *proposed;
-        }
-      }
-    }
-    result = g_unhookedSetWindowPlacement(hwnd, adjusted ? &*adjusted : placement);
-  }
-  if (result && settleAt) BeginSettling(hwnd, *settleAt, appRect);
-  return result;
+  AttachBeforeShow(hwnd);
+  return g_unhookedSetWindowPlacement(hwnd, placement);
 }
 
+// A window created hidden is guarded as it is first shown, whoever shows it.
 // Visible creation can show inside the kernel. Adjust as soon as creation
 // returns; apps that paint during creation may already have exposed a frame.
-static void PlaceIfCreatedVisible(HWND hwnd, DWORD style) {
-  if (hwnd && (style & WS_VISIBLE) && !(style & WS_CHILD)) PlaceAtPredictedFrame(hwnd, "CreateWindowEx");
+// `className` is the creation's class argument when it is a Unicode string: a
+// desktop switcher (kDesktopSwitcherClasses) named there is passed over without
+// reading the window. An atom, or the ANSI path, leaves it to RejectStructurally.
+static void FollowCreation(HWND hwnd, DWORD style, HWND parent, LPCWSTR className = nullptr) {
+  if (!hwnd || (style & WS_CHILD) || parent == HWND_MESSAGE) return;
+  if (className && !IS_INTRESOURCE(className) && IsDesktopSwitcherClass(className)) return;
+  if (!(style & WS_VISIBLE)) {
+    // The app may have shown it while it was created, which guarded it.
+    if ((style & WS_THICKFRAME) && !IsWindowVisible(hwnd) && !FindGuardedWindow(hwnd)) WaitForFirstShow(hwnd);
+    return;
+  }
+  if (style & WS_THICKFRAME) AttachWindowGuard(hwnd);
+  PlaceAtPredictedFrame(hwnd, "CreateWindowEx");
 }
 
 static HWND WINAPI CreateWindowExWHook(DWORD exStyle, LPCWSTR className, LPCWSTR windowName, DWORD style, int x,
@@ -2593,7 +3945,7 @@ static HWND WINAPI CreateWindowExWHook(DWORD exStyle, LPCWSTR className, LPCWSTR
                                        LPVOID param) {
   const HWND hwnd = g_unhookedCreateWindowExW(exStyle, className, windowName, style, x, y, width, height, parent,
                                               menu, instance, param);
-  PlaceIfCreatedVisible(hwnd, style);
+  FollowCreation(hwnd, style, parent, className);
   return hwnd;
 }
 
@@ -2602,7 +3954,7 @@ static HWND WINAPI CreateWindowExAHook(DWORD exStyle, LPCSTR className, LPCSTR w
                                        LPVOID param) {
   const HWND hwnd = g_unhookedCreateWindowExA(exStyle, className, windowName, style, x, y, width, height, parent,
                                               menu, instance, param);
-  PlaceIfCreatedVisible(hwnd, style);
+  FollowCreation(hwnd, style, parent);
   return hwnd;
 }
 
@@ -2623,8 +3975,6 @@ static bool InstallShowHooks() {
     }
   }
   ok &= WindhawkUtils::SetFunctionHook(DeferWindowPos, DeferWindowPosHook, &g_unhookedDeferWindowPos);
-  ok &= WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProcWHook, &g_unhookedDefWindowProcW);
-  ok &= WindhawkUtils::SetFunctionHook(DefWindowProcA, DefWindowProcAHook, &g_unhookedDefWindowProcA);
   ok &= WindhawkUtils::SetFunctionHook(SetWindowPlacement, SetWindowPlacementHook, &g_unhookedSetWindowPlacement);
   ok &= WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExWHook, &g_unhookedCreateWindowExW);
   ok &= WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExAHook, &g_unhookedCreateWindowExA);
@@ -2632,14 +3982,67 @@ static bool InstallShowHooks() {
 }
 
 }  // namespace Companion
-// WHAM@5 end 8
+// WHAM@5 end 11
+// WHAM@5 begin 12: src/companion/border_colors.h
+// Preserves MultiWM's border colors inside apps that would replace them.
+// Part of the MultiWM Companion mod; see the include order in src/companion/multiwm-companion.cpp.
+
+namespace Companion {
+
+static decltype(&DwmSetWindowAttribute) g_unhookedDwmSetWindowAttribute;
+
+static bool ShouldBlockBorderWrite(HWND hwnd, DWORD attribute) {
+  // Only a border MultiWM colors is kept: any other window keeps the app's own
+  // (often none, for a flyout or tooltip).
+  if (attribute != DWMWA_BORDER_COLOR || !SharedBorders::HasColorableBorder(hwnd)) return false;
+
+  // A WM-thread restart clears the flag until the next settled publish. App
+  // writes pass through in that gap; MultiWM's next focus or delayed write
+  // restores its color.
+  constexpr uint32_t requiredFlags = CompanionAbi::kFlagRunning | CompanionAbi::kFlagBorderColors;
+  const DWORD processId = GetCurrentProcessId();
+  bool block = false;
+  ReadCurrentBody([&](const CompanionAbi::SnapshotBody& body) {
+    block = (body.flags & requiredFlags) == requiredFlags && g_reader.bodyWriterPid != processId;
+  });
+  return block;
+}
+
+static HRESULT WINAPI DwmSetWindowAttributeHook(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
+  if (!ShouldBlockBorderWrite(hwnd, attribute)) return g_unhookedDwmSetWindowAttribute(hwnd, attribute, value, size);
+
+  // Log the first block per process, since apps can write on every focus change.
+  static std::atomic_flag logged;
+  if (!logged.test_and_set(std::memory_order_relaxed)) {
+    LogDecision(hwnd, "DwmSetWindowAttribute", "kept MultiWM's border color");
+  }
+  return S_OK;
+}
+
+}  // namespace Companion
+// WHAM@5 end 12
 
 BOOL Wh_ModInit() {
+  Companion::LoadMinimumSizeSettings();
   if (!Companion::InstallShowHooks()) Wh_Log(L"Some show hooks could not be installed");
+  if (!WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute, Companion::DwmSetWindowAttributeHook,
+                                     &Companion::g_unhookedDwmSetWindowAttribute)) {
+    Wh_Log(L"The border color hook could not be installed");
+  }
+  return TRUE;
+}
+
+void Wh_ModAfterInit() {
+  EnumWindows(Companion::AttachExistingWindowGuard, 0);
+}
+
+BOOL Wh_ModSettingsChanged(BOOL* reload) {
+  *reload = TRUE;
   return TRUE;
 }
 
 void Wh_ModUninit() {
+  Companion::DetachWindowGuards();
   Companion::CloseSnapshotReader();
 }
 // #region WHAM recovery
@@ -2651,38 +4054,58 @@ void Wh_ModUninit() {
 //   "root": "src/companion/multiwm-companion.cpp",
 //   "files": [
 //     {
+//       "path": "src/companion/border_colors.h",
+//       "hash": "725bc21253a0f812e0f644d4610a34529f2d0eefadec27d96a755451c7a17972",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/companion/minimum_size.h",
+//       "hash": "4c8c30fe6fec627aa3731e7b5e21cc6ea1a781b0e5034ef20649aeb7e8ae0c5d",
+//       "bom": false
+//     },
+//     {
 //       "path": "src/companion/multiwm-companion.cpp",
-//       "hash": "1ca5005a072283ecef9e485ef9b5484c04fa138842bd7785070b5681e12fde56",
+//       "hash": "c066da3076b8b094b0e8bb58248655a5fa8087f34afff261a251ee0bf18210f2",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/companion/placement.h",
-//       "hash": "2aefbb181e7d08ed63e09ce6909edda43cf8e527d8785531e896ab0a23bde730",
-//       "bom": false
-//     },
-//     {
-//       "path": "src/companion/restoration.h",
-//       "hash": "de29b58ad1b5eed6b0a5d4b4d5ca87be1f131c0e508449b01a5ef2b5b4f0504a",
+//       "hash": "55e82e3b7884f9290c52d15bef671be6cbc763dc8c1e7eb3cf985e40db3f9be1",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/companion/show_hooks.h",
-//       "hash": "31007dcffbc3092b6c50e346e53a20c5f4a1e17c2d6818bd132792c92de73c12",
+//       "hash": "d18c5b607ce7252add95c945b0f791743eb33e957da43442e7fa387f012a95a2",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/companion/snapshot_reader.h",
-//       "hash": "976606d99f4c033ff056da6fbd41c3d9c9bffc888f48470c19891f3b59796589",
+//       "hash": "16454c088dea4ccd73e0f8e23a20aab06d9cbbb0ab027a105c4e7c22f30ded21",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/companion/window_guard.h",
+//       "hash": "015937ef5d12bdc0467dfe159e32af7c992c28d9284fc1a5c06760e184426780",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/shared/app_frame.h",
+//       "hash": "f30df67f01e3d23226f543045842a5707b235d793f6d7af4df61db1ba8e6433e",
+//       "bom": false
+//     },
+//     {
+//       "path": "src/shared/colorable_border.h",
+//       "hash": "a105b1b2c63081dae8b68306ddc7bf95b21ee12526f3d64e52893a06eabef15c",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/shared/companion_snapshot.h",
-//       "hash": "40136d39bb7f7f9536e938548226f28d8333f7b132a8ffa3d56bb47cd7ae9e72",
+//       "hash": "0e6a5d8553ae1fa229f36a3b1d2ef1404b9fcf093499076ffeb55b4a8b0c908d",
 //       "bom": false
 //     },
 //     {
 //       "path": "src/shared/geometry.h",
-//       "hash": "0045607a098b8d01ac3ceb56f85f8385ec581ea9c44cfd439c3488c35db93587",
+//       "hash": "5e86e14e479a3af7b8b9e01cfafe5ff5748a840b6bb99a69d84369994a9af30f",
 //       "bom": false
 //     },
 //     {
@@ -2692,7 +4115,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/shared/window_rules.h",
-//       "hash": "c0db59769a1815fa2c0fa5909ab09fe4f4f563461bcf2a437e62894535ae4d48",
+//       "hash": "6c1ece00df934323a480df125b38bf76be0b9ea879607cb0596aeaeffe8b2957",
 //       "bom": false
 //     }
 //   ],
@@ -2708,9 +4131,7 @@ void Wh_ModUninit() {
 //       "src"
 //     ],
 //     "externalIncludes": [],
-//     "inlineAngleIncludes": false,
-//     "generate": "onSave",
-//     "debounceMs": 250
+//     "inlineAngleIncludes": false
 //   },
 //   "tail": "",
 //   "records": [
@@ -2741,26 +4162,50 @@ void Wh_ModUninit() {
 //     {
 //       "type": "include",
 //       "id": 5,
+//       "path": "src/shared/app_frame.h",
+//       "directive": "#include \"../shared/app_frame.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 6,
+//       "path": "src/shared/colorable_border.h",
+//       "directive": "#include \"../shared/colorable_border.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 7,
 //       "path": "src/companion/snapshot_reader.h",
 //       "directive": "#include \"snapshot_reader.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 6,
+//       "id": 8,
 //       "path": "src/companion/placement.h",
 //       "directive": "#include \"placement.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 7,
-//       "path": "src/companion/restoration.h",
-//       "directive": "#include \"restoration.h\"\r\n"
+//       "id": 9,
+//       "path": "src/companion/minimum_size.h",
+//       "directive": "#include \"minimum_size.h\"\r\n"
 //     },
 //     {
 //       "type": "include",
-//       "id": 8,
+//       "id": 10,
+//       "path": "src/companion/window_guard.h",
+//       "directive": "#include \"window_guard.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 11,
 //       "path": "src/companion/show_hooks.h",
 //       "directive": "#include \"show_hooks.h\"\r\n"
+//     },
+//     {
+//       "type": "include",
+//       "id": 12,
+//       "path": "src/companion/border_colors.h",
+//       "directive": "#include \"border_colors.h\"\r\n"
 //     }
 //   ]
 // }
