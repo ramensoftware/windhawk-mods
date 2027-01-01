@@ -1,13 +1,13 @@
 // ==WindhawkMod==
 // @id              quick-settings-screen-awake
 // @name            Keep Awake in Quick Settings
-// @name:it-IT      Tieni acceso lo schermo da Win+A
-// @name:de-DE      Bildschirm wach halten in den Schnelleinstellungen
-// @name:es-ES      Mantener la pantalla encendida desde la configuración rápida
-// @name:fr-FR      Garder l’écran allumé depuis les paramètres rapides
-// @name:pt-BR      Manter a tela ligada nas configurações rápidas
-// @description     Screen turns off and your PC goes to sleep mid-download? Press Win+A to prevent sleep and keep the display on until you turn it off or a timer runs out.
-// @description:it-IT Lo schermo si spegne e il PC va in standby a metà download? Usa il timer nelle Impostazioni rapide di Windows 11 per tenere il monitor acceso ed evitare la sospensione.
+// @name:it-IT      Tieni acceso il PC da Win+A
+// @name:de-DE      PC wach halten in den Schnelleinstellungen
+// @name:es-ES      Mantener el PC activo desde la configuración rápida
+// @name:fr-FR      Garder le PC actif depuis les paramètres rapides
+// @name:pt-BR      Manter o PC ativo nas configurações rápidas
+// @description     PC goes to sleep during a download or video export? Use Win+A to keep it awake with a timer, even when locked.
+// @description:it-IT Il PC va in standby durante un download o un’esportazione? Con Win+A puoi scegliere per quanto tempo tenerlo acceso, anche a PC bloccato.
 // @description:de-DE Der Bildschirm geht aus, der PC wechselt beim Download in den Standby? Mit Win+A kannst du den PC wach halten und den Energiesparmodus verhindern, mit oder ohne Timer.
 // @description:es-ES ¿La pantalla se apaga y el PC entra en suspensión a mitad de una descarga? Pulsa Win+A para mantener la pantalla encendida y evitar la suspensión, con o sin temporizador.
 // @description:fr-FR L’écran s’éteint et le PC se met en veille en plein téléchargement ? Appuyez sur Win+A pour éviter la mise en veille et garder l’écran allumé, avec ou sans minuterie.
@@ -19,78 +19,52 @@
 // @include         ShellHost.exe
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwtsapi32 -lpowrprof -ladvapi32 -lshell32 -ld2d1
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lwtsapi32 -ladvapi32 -lshell32 -ld2d1
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Keep Awake in Quick Settings
 
-You leave your PC to finish a download or export a video. When you
-come back, it's asleep and the work has stopped.
-
-Open **Win+A** and press the **moon** to keep your PC and screen on.
-Press the **sun** when you're done to restore your usual timeouts.
+Windows goes to sleep halfway through a download or a video export?
+Press **Win+A** and select the **moon** to keep your PC and screen awake.
+You can close Quick Settings. Select the **sun** to stop.
 
 ![Keep Awake turned off in Quick Settings](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-en-off.png)
 
-Choose **15 minutes**, **30 minutes**, **1, 2 or 4 hours**, or **Until I turn
-it off** with the arrow. A new duration starts immediately, even if a timer is
-already running. Closing Quick Settings leaves the timer running.
+Use the **arrow** to start a timer for **15 or 30 minutes**, **1, 2 or 4 hours**,
+or **Until I turn it off**. Changing the duration restarts the timer.
+The mod does not track when a download or export finishes.
 
-**If you don't know how long the job will take**, choose **Until I turn it
-off**. Locking Windows ends the session.
+Choose one position in the mod settings.
 
-![Keep Awake with a 30-minute timer](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-en-timer.png)
+* **Below the sliders** shows the time left in a row.
+* **In the grid** adds a tile you can drag. If the arrow is missing,
+  right-click the tile for the timer.
 
-* **Below the sliders** is the default. The row shows the remaining time.
-* **In the grid** adds a tile at the end of Quick Settings. Drag it to move
-  it. Right-click for the timer if the tile has no arrow.
+## Leaving your PC unattended
 
-Requires Windows 11 with ShellHost. The grid uses internal Windows controls
-that vary by build. On unsupported layouts or after an interrupted first
-render, the row is used instead. To retry the grid, switch to the row, open
-Win+A, then select the grid again.
+By default **Win+L** ends the session. Enable **Keep the PC awake when
+locked** to let your work continue on the original timer. Windows still
+locks normally and can turn the screen off. Unlocking before the timer
+ends requests the display again. Signing out, disconnecting, suspending
+or disabling the mod ends the session.
 
-## What changes in Windows
+The sun means Windows accepted the requests. Keep Awake makes temporary
+requests in Explorer. It never sets your power plan to **Never**.
+The screen may stay on if another app or your settings keep it awake.
+Manual sleep, lid actions and power policies can still take priority.
+On battery, [Modern Standby](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-powersetrequest)
+can end the system request five minutes after the Windows sleep timeout
+expires. Plug in for long jobs.
 
-While active, the mod sets the current power plan's **screen off** and
-**sleep** timeouts to **Never**, both plugged in and on battery. This uses
-more battery. Locking, disconnecting, suspending, turning it off or reaching
-the timer limit restores the original values. New nonzero timeouts you set
-yourself take precedence. The mod does not change lid actions, screen savers,
-presence detection or lock policies.
+Requires Windows 11 with ShellHost. If the private grid interface isn't
+available or the first render was interrupted, the mod uses the row.
+To try the grid again, select the row, open Win+A, then select the grid.
 
-**After a crash or power loss**, Never may remain set until the mod loads
-again in Explorer. Recovery data is saved in Windhawk's mod storage. If
-recovery cannot run, use **Open Power settings** and set your preferred
-screen and sleep times for both power sources. Turn the feature off before
-removing the mod.
-
-[Caffeine](https://windhawk.net/mods/caffeine) uses a tray icon and a
-temporary execution-state request. Choose this mod for a control inside
-Quick Settings that changes the timeouts shown in Windows Settings.
-
-## Tieni acceso
-
-Lasci il PC a scaricare un file o a esportare un video. Windows va in
-standby e il lavoro si ferma.
-
-Apri **Win+A** e premi la **luna** per tenere accesi schermo e PC.
-Se non sai quanto ci vorrà, scegli **Finché non lo disattivo**. Premi il
-**sole** quando hai finito. Se blocchi Windows, la mod si disattiva.
-
-La freccia apre il timer. Se manca, fai clic destro sul riquadro. Per spostarlo, scegli
-la griglia nelle impostazioni della mod e trascinalo. La riga sotto i cursori
-mostra il tempo rimasto.
-
-![Il menu con il timer di 30 minuti](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-it-timer.png)
-
-Il sole indica che i tempi di spegnimento dello schermo e sospensione sono
-su **Mai**, anche a batteria. Alla scadenza, al blocco del PC o quando premi
-il sole tornano i tempi precedenti. Se Explorer si chiude di colpo e la mod
-non riparte, i tempi possono restare su **Mai**. In quel caso apri le
-impostazioni di alimentazione e reimposta i tempi per batteria e alimentatore.
+[Caffeine](https://windhawk.net/mods/caffeine) offers similar timers in
+the notification area. Keep Awake integrates the timer into Quick Settings
+and can keep just the PC awake while Windows is locked.
 
 ## Credits
 
@@ -188,6 +162,19 @@ The Quick Settings integration builds on DoubleCrunch's
     - "60": "1 hora"
     - "120": "2 horas"
     - "240": "4 horas"
+- keepOnLock: false
+  $name: "Keep the PC awake when locked"
+  $name:it-IT: "Tieni il PC attivo anche quando lo blocco"
+  $name:de-DE: "PC bei gesperrtem Windows wach halten"
+  $name:es-ES: "Mantener el PC activo al bloquearlo"
+  $name:fr-FR: "Garder le PC actif une fois verrouillé"
+  $name:pt-BR: "Manter o PC ativo quando bloqueado"
+  $description: "Win+L keeps the timer running and lets the screen turn off. When disabled, locking ends the session."
+  $description:it-IT: "Con Win+L il timer continua e lo schermo può spegnersi. Se disattivi questa opzione, il blocco interrompe la sessione."
+  $description:de-DE: "Bei Win+L läuft der Timer weiter und der Bildschirm darf ausgehen. Ohne diese Option endet die Sitzung beim Sperren."
+  $description:es-ES: "Con Win+L el temporizador sigue en marcha y la pantalla puede apagarse. Sin esta opción, el bloqueo termina la sesión."
+  $description:fr-FR: "Avec Win+L, le minuteur continue et l’écran peut s’éteindre. Sans cette option, le verrouillage met fin à la session."
+  $description:pt-BR: "Com Win+L, o temporizador continua e a tela pode se apagar. Sem essa opção, o bloqueio encerra a sessão."
 - animations: true
   $name: "Animate the moon and sun"
   $name:it-IT: "Anima la luna e il sole"
@@ -233,7 +220,6 @@ The Quick Settings integration builds on DoubleCrunch's
 #include <winstring.h>
 #include <string_view>
 #include <wtsapi32.h>
-#include <powrprof.h>
 #include <shellapi.h>
 #include <cstring>
 #include <windhawk_utils.h>
@@ -312,6 +298,7 @@ using winrt::Windows::UI::Color;
 using winrt::Windows::Foundation::IInspectable;
 
 constexpr wchar_t kClass[] = L"Windhawk.ScreenAwake." WH_MOD_ID;
+constexpr UINT kDetach = WM_APP + 17;
 constexpr UINT kRemove = WM_APP + 18;
 constexpr UINT kRefresh = WM_APP + 19;
 constexpr UINT kOrderChanged = WM_APP + 20;
@@ -328,9 +315,18 @@ std::atomic<HWND> controller{};
 std::atomic<int> defaultMinutes{};
 std::atomic<bool> animateIcon{true};
 std::atomic<bool> gridRequested{};
+std::atomic<bool> keepOnLock{};
+std::atomic<HWND> agentWindow{};
 HINSTANCE instance;
 namespace ui {
 WORD language = LANG_ENGLISH;
+
+constexpr WORD LanguageFor(LANGID id) noexcept {
+    if (PRIMARYLANGID(id) == LANG_PORTUGUESE &&
+        id != MAKELANGID(LANG_PORTUGUESE, SUBLANG_PORTUGUESE_BRAZILIAN))
+        return LANG_ENGLISH;
+    return PRIMARYLANGID(id);
+}
 
 struct Phrase {
     PCWSTR en, it, de, es, fr, pt;
@@ -363,9 +359,8 @@ constexpr Phrase enable{
     L"Bildschirm und PC eingeschaltet lassen", L"Mantener la pantalla y el PC encendidos",
     L"Garder l’écran et le PC allumés", L"Manter a tela e o PC ligados"};
 constexpr Phrase disable{
-    L"Turn off and restore Windows timeouts", L"Disattiva e ripristina i tempi di Windows",
-    L"Deaktivieren und Windows-Zeitlimits wiederherstellen", L"Desactivar y restaurar los tiempos de espera de Windows",
-    L"Désactiver et rétablir les délais de Windows", L"Desativar e restaurar os tempos de espera do Windows"};
+    L"Turn off", L"Disattiva", L"Ausschalten",
+    L"Desactivar", L"Désactiver", L"Desativar"};
 constexpr Phrase timer{
     L"Timer and settings", L"Durata e impostazioni",
     L"Timer und Einstellungen", L"Temporizador y configuración",
@@ -374,10 +369,6 @@ constexpr Phrase openPower{
     L"Open Power settings", L"Apri impostazioni di alimentazione",
     L"Energieeinstellungen öffnen", L"Abrir configuración de energía",
     L"Ouvrir les paramètres d’alimentation", L"Abrir configurações de energia"};
-constexpr Phrase restore{
-    L"Turn off and restore timeouts", L"Disattiva e ripristina i tempi",
-    L"Ausschalten und Zeitlimits zurücksetzen", L"Desactivar y restaurar los tiempos de espera",
-    L"Désactiver et rétablir les délais", L"Desativar e restaurar os tempos de espera"};
 constexpr Phrase unlimited{
     L"Until I turn it off", L"Finché non lo disattivo",
     L"Bis zum Ausschalten", L"Hasta que lo desactive",
@@ -391,13 +382,6 @@ constexpr Phrase minutes{
 constexpr Phrase updating{
     L"Updating…", L"Un attimo…", L"Wird aktualisiert…",
     L"Actualizando…", L"Mise à jour…", L"Atualizando…"};
-constexpr Phrase retry{
-    L"Try again", L"Riprova", L"Erneut versuchen",
-    L"Reintentar", L"Réessayer", L"Tentar de novo"};
-constexpr Phrase tapRestore{
-    L"Tap to restore · ", L"Tocca per ripristinare · ",
-    L"Zum Wiederherstellen tippen · ", L"Toca para restaurar · ",
-    L"Toucher pour rétablir · ", L"Toque para restaurar · "};
 constexpr Phrase unavailable{
     L"Unavailable", L"Non disponibile", L"Nicht verfügbar",
     L"No disponible", L"Indisponible", L"Indisponível"};
@@ -431,10 +415,6 @@ constexpr Phrase off{
     L"Off", L"Disattivato", L"Aus", L"Desactivado", L"Désactivé", L"Desativado"};
 constexpr Phrase on{
     L"On", L"Attivo", L"Ein", L"Activado", L"Activé", L"Ativado"};
-constexpr Phrase changed{
-    L"Off · Power settings changed", L"Disattivato · Tempi modificati",
-    L"Aus · Energieoptionen geändert", L"Desactivado · Ajustes modificados",
-    L"Désactivé · Paramètres modifiés", L"Desativado · Tempos alterados"};
 constexpr Phrase automatic{
     L"Off · Windows timeouts", L"Disattivato · Tempi di Windows",
     L"Aus · Windows-Zeitlimits", L"Desactivado · Tiempos de Windows",
@@ -455,12 +435,10 @@ constexpr Phrase afterTime{
 }  // namespace ui
 
 void ReadSettings() {
-    PCWSTR placement = Wh_GetStringSetting(L"placement");
-    gridRequested = placement && std::wcscmp(placement, L"grid") == 0;
-    if (placement) Wh_FreeStringSetting(placement);
-    PCWSTR value = Wh_GetStringSetting(L"duration");
-    int n = value ? _wtoi(value) : 0;
-    if (value) Wh_FreeStringSetting(value);
+    WindhawkUtils::StringSetting placement(Wh_GetStringSetting(L"placement"));
+    WindhawkUtils::StringSetting duration(Wh_GetStringSetting(L"duration"));
+    gridRequested = std::wcscmp(placement, L"grid") == 0;
+    int n = _wtoi(duration);
     defaultMinutes = std::find(kChoices.begin() + 1, kChoices.end(), n) != kChoices.end() ? n : 0;
     animateIcon = Wh_GetIntSetting(L"animations") != 0;
 }
@@ -469,10 +447,12 @@ void LogException(PCWSTR where) noexcept {
     Wh_Log(L"%s (HRESULT 0x%08X)", where, static_cast<unsigned>(winrt::to_hresult()));
 }
 
-// Windhawk storage can be shared across Windows accounts. Scope the recovery
-// slot to the desktop user's SID, independent of display name and language.
-wchar_t kBackupName[200]{};
-bool GetBackupName() noexcept {
+// Windhawk storage is shared. Never read or overwrite another account's keys.
+wchar_t kPosition[200] = L"AwakeGridIndex_";
+wchar_t kPendingRender[200] = L"GridFirstRender_";
+bool gridStorageReady{};
+
+bool InitGridStorage() noexcept {
     alignas(TOKEN_USER) BYTE storage[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]{};
     DWORD used = 0;
     HANDLE token;
@@ -484,29 +464,34 @@ bool GetBackupName() noexcept {
     if (!IsValidSid(sid)) return false;
     const DWORD length = GetLengthSid(sid);
     if (length > SECURITY_MAX_SID_SIZE) return false;
-    constexpr wchar_t prefix[] = L"PendingTimeouts_";
     constexpr wchar_t hex[] = L"0123456789ABCDEF";
-    static_assert(ARRAYSIZE(prefix) + 2 * SECURITY_MAX_SID_SIZE <= ARRAYSIZE(kBackupName));
-    std::copy_n(prefix, ARRAYSIZE(prefix) - 1, kBackupName);
-    size_t index = ARRAYSIZE(prefix) - 1;
-    auto bytes = static_cast<const BYTE*>(sid);
-    for (DWORD i = 0; i < length; ++i) {
-        kBackupName[index++] = hex[bytes[i] >> 4];
-        kBackupName[index++] = hex[bytes[i] & 15];
-    }
-    kBackupName[index] = 0;
+    auto append = [&](auto& key, size_t i) {
+        auto bytes = static_cast<const BYTE*>(sid);
+        for (DWORD j = 0; j < length; ++j) {
+            key[i++] = hex[bytes[j] >> 4];
+            key[i++] = hex[bytes[j] & 15];
+        }
+        key[i] = 0;
+    };
+    static_assert(ARRAYSIZE(kPosition) >= 20 + 2 * SECURITY_MAX_SID_SIZE);
+    static_assert(ARRAYSIZE(kPendingRender) >= 20 + 2 * SECURITY_MAX_SID_SIZE);
+    append(kPosition, ARRAYSIZE(L"AwakeGridIndex_") - 1);
+    append(kPendingRender, ARRAYSIZE(L"GridFirstRender_") - 1);
+    gridStorageReady = true;
     return true;
 }
 
-// ShellHost renders snapshots. Only the desktop Explorer worker may change a plan.
-constexpr wchar_t kAgentClass[] = L"Windhawk.ScreenAwake.Agent.1." WH_MOD_ID;
+// Version the window and message contract so an older local worker cannot
+// receive an activation during a rolling update of the two processes.
+constexpr wchar_t kAgentClass[] = L"Windhawk.ScreenAwake.Agent.2." WH_MOD_ID;
 constexpr UINT kCommand = WM_APP + 174;
-constexpr WPARAM kProtocol = 0x51410101;
+constexpr UINT kPolicy = WM_APP + 175;
+constexpr WPARAM kProtocol = 0x51410102;
 constexpr int kRead = -2;
 constexpr WPARAM kToggle = kProtocol + 1;
 enum class Status : unsigned {
-    Normal, Expired, Locked, Suspended, Disconnected, Changed,
-    Applying, Unavailable, RestoreFailed, Failed
+    Normal, Expired, Locked, Suspended, Disconnected,
+    Applying, Unavailable, Failed
 };
 bool IsChoice(int n) noexcept {
     return std::find(kChoices.begin(), kChoices.end(), n) != kChoices.end();
@@ -542,174 +527,60 @@ bool Decode(uint64_t raw, ULONGLONG now, Snapshot& result) noexcept {
     return true;
 }
 
-// Power scheme indexes are in seconds. Zero is the Windows "Never" option.
-// These are the four actual Settings values, in the order screen AC/DC, sleep AC/DC.
-struct Timeout {
-    const GUID* group;
-    const GUID* setting;
-    bool dc;
+// The worker owns a separate, non-inheritable kernel object for each need.
+// Releasing the display at lock never touches the system request. No plan,
+// registry or recovery file to restore after process loss.
+struct PowerRequests {
+    HANDLE system{};
+    HANDLE display{};
 
-    DWORD read(const GUID& plan, DWORD& seconds) const noexcept {
-        auto fn = dc ? PowerReadDCValueIndex : PowerReadACValueIndex;
-        return fn(nullptr, &plan, group, setting, &seconds);
-    }
-    DWORD write(const GUID& plan, DWORD seconds) const noexcept {
-        auto fn = dc ? PowerWriteDCValueIndex : PowerWriteACValueIndex;
-        return fn(nullptr, &plan, group, setting, seconds);
-    }
-    DWORD access() const noexcept {
-        return PowerSettingAccessCheck(dc ? ACCESS_DC_POWER_SETTING_INDEX :
-                                            ACCESS_AC_POWER_SETTING_INDEX, setting);
-    }
-};
-constexpr Timeout kTimeouts[] = {
-    {&GUID_VIDEO_SUBGROUP, &GUID_VIDEO_POWERDOWN_TIMEOUT, false},
-    {&GUID_VIDEO_SUBGROUP, &GUID_VIDEO_POWERDOWN_TIMEOUT, true},
-    {&GUID_SLEEP_SUBGROUP, &GUID_STANDBY_TIMEOUT, false},
-    {&GUID_SLEEP_SUBGROUP, &GUID_STANDBY_TIMEOUT, true},
-};
-
-DWORD CurrentScheme(GUID& result) noexcept {
-    GUID* active = nullptr;
-    DWORD error = PowerGetActiveScheme(nullptr, &active);
-    if (error) return error;
-    if (!active) return ERROR_INVALID_DATA;
-    result = *active;
-    LocalFree(active);
-    return ERROR_SUCCESS;
-}
-
-// One per-user recovery record. It contains only the plan and the original
-// timeout values. A zero in this record is never written back on restore.
-constexpr DWORD kFormat = 0x51534101;
-struct Backup {
-    DWORD format = kFormat;
-    GUID plan{};
-    DWORD seconds[ARRAYSIZE(kTimeouts)]{};
-};
-static_assert(sizeof(Backup) == 36);
-
-DWORD LoadBackup(Backup& b) noexcept {
-    size_t size = Wh_GetBinaryValue(kBackupName, &b, sizeof(b));
-    if (!size) return ERROR_FILE_NOT_FOUND;
-    return size == sizeof(b) && b.format == kFormat &&
-           !IsEqualGUID(b.plan, GUID_NULL) ? ERROR_SUCCESS : ERROR_INVALID_DATA;
-}
-DWORD SaveBackup(const Backup& b) noexcept {
-    if (!Wh_SetBinaryValue(kBackupName, &b, sizeof(b))) return ERROR_WRITE_FAULT;
-    Backup check;
-    if (DWORD error = LoadBackup(check)) return error;
-    return std::memcmp(&check, &b, sizeof(b)) == 0 ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
-}
-DWORD ClearBackup() noexcept {
-    return Wh_DeleteValue(kBackupName) ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
-}
-
-struct PlanChange {
-    Backup saved;
-    bool pending = false;
-    bool applyPending = false;
-
-    DWORD samePlan() const noexcept {
-        GUID current;
-        if (DWORD error = CurrentScheme(current)) return error;
-        return IsEqualGUID(current, saved.plan) ? ERROR_SUCCESS : ERROR_REVISION_MISMATCH;
-    }
-    DWORD verify() const noexcept {
-        if (DWORD error = samePlan()) return error;
-        for (const auto& target : kTimeouts) {
-            DWORD sec;
-            if (DWORD error = target.read(saved.plan, sec)) return error;
-            if (sec) return ERROR_REVISION_MISMATCH;
+    static DWORD acquire(HANDLE& slot, POWER_REQUEST_TYPE kind) noexcept {
+        if (slot) return ERROR_SUCCESS;
+        REASON_CONTEXT reason{};
+        reason.Version = POWER_REQUEST_CONTEXT_VERSION;
+        reason.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+        wchar_t label[] = L"Keep Awake in Quick Settings (Windhawk)";
+        reason.Reason.SimpleReasonString = label;
+        auto h = PowerCreateRequest(&reason);
+        if (!h || h == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            return error ? error : ERROR_GEN_FAILURE;
         }
+        if (!PowerSetRequest(h, kind)) {
+            DWORD error = GetLastError();
+            if (!CloseHandle(h))
+                Wh_Log(L"Closing rejected power request failed (%lu)", GetLastError());
+            return error ? error : ERROR_GEN_FAILURE;
+        }
+        slot = h;
         return ERROR_SUCCESS;
     }
-    // Called only for the first activation. Changing the timer does not take
-    // a second snapshot of a plan that already contains our zeroes.
-    DWORD begin() noexcept {
-        if (pending) return ERROR_BUSY;
-        saved = {};
-        if (DWORD error = CurrentScheme(saved.plan)) return error;
-        DWORD originals[ARRAYSIZE(kTimeouts)]{};
-        for (size_t i = 0; i < ARRAYSIZE(kTimeouts); ++i) {
-            if (DWORD error = kTimeouts[i].read(saved.plan, originals[i])) return error;
-            if (originals[i]) {
-                if (DWORD error = kTimeouts[i].access()) return error;
-            }
-        }
-        // Journal each entry immediately before its write. A partial failure
-        // must never roll back a later field we did not touch.
-        for (size_t i = 0; i < ARRAYSIZE(kTimeouts); ++i) {
-            if (!originals[i]) continue;
-            if (DWORD error = samePlan()) return error;
-            DWORD current;
-            if (DWORD error = kTimeouts[i].read(saved.plan, current)) return error;
-            if (current != originals[i]) return ERROR_REVISION_MISMATCH;
-            saved.seconds[i] = current;
-            if (DWORD error = SaveBackup(saved)) {
-                saved.seconds[i] = 0;
-                return error;
-            }
-            pending = true;
-            if (DWORD error = kTimeouts[i].write(saved.plan, 0)) return error;
-            applyPending = true;
-        }
-        if (!pending) return verify();
-        if (DWORD error = samePlan()) return error;
-        if (DWORD error = PowerSetActiveScheme(nullptr, &saved.plan)) return error;
-        applyPending = false;
-        return verify();
+
+    static void release(HANDLE& slot, POWER_REQUEST_TYPE kind) noexcept {
+        auto h = std::exchange(slot, nullptr);
+        if (!h) return;
+        // A sleep transition can already have cancelled a request. Always
+        // close its handle, including on a failed clear.
+        if (!PowerClearRequest(h, kind))
+            Wh_Log(L"PowerClearRequest(%u) failed (%lu)", unsigned(kind), GetLastError());
+        if (!CloseHandle(h))
+            Wh_Log(L"Closing power request failed (%lu)", GetLastError());
     }
 
-    // Only undo a zero we set. Never reselect an inactive plan or overwrite
-    // a timeout that the user changed in Windows while the sun was on.
-    DWORD restore() noexcept {
-        if (!pending) return ERROR_SUCCESS;
-        DWORD firstError = ERROR_SUCCESS;
-        auto remember = [&](DWORD e) { if (e && !firstError) firstError = e; };
-        for (size_t i = 0; i < ARRAYSIZE(kTimeouts); ++i) {
-            if (!saved.seconds[i]) continue;
-            DWORD current;
-            DWORD error = kTimeouts[i].read(saved.plan, current);
-            if (error) { remember(error); continue; }
-            if (!current) {
-                error = kTimeouts[i].write(saved.plan, saved.seconds[i]);
-                if (error) { remember(error); continue; }
-                applyPending = true;
-                error = kTimeouts[i].read(saved.plan, current);
-                if (error || !current) {
-                    remember(error ? error : ERROR_WRITE_FAULT);
-                    continue;
-                }
-            }
-            saved.seconds[i] = 0;
-        }
-        if (applyPending) {
-            DWORD error = samePlan();
-            if (!error) error = PowerSetActiveScheme(nullptr, &saved.plan);
-            else if (error == ERROR_REVISION_MISMATCH) error = ERROR_SUCCESS;
-            if (!error) applyPending = false;
-            remember(error);
-        }
-        if (firstError) {
-            // Keep only unfinished entries across a second interruption.
-            if (DWORD error = SaveBackup(saved))
-                Wh_Log(L"Unable to update recovery record (%lu)", error);
-            return firstError;
-        }
-        if (DWORD error = ClearBackup()) return error;
-        pending = false;
-        return ERROR_SUCCESS;
+    void reset() noexcept {
+        release(display, PowerRequestDisplayRequired);
+        release(system, PowerRequestSystemRequired);
     }
-    DWORD recover() noexcept {
-        if (pending) return restore();
-        Backup record;
-        DWORD error = LoadBackup(record);
-        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return ERROR_SUCCESS;
-        if (error) return error;
-        saved = record;
-        pending = applyPending = true;
-        return restore();
+
+    DWORD apply(bool needDisplay) noexcept {
+        if (DWORD error = acquire(system, PowerRequestSystemRequired)) return error;
+        if (!needDisplay) {
+            release(display, PowerRequestDisplayRequired);
+        } else if (DWORD error = acquire(display, PowerRequestDisplayRequired)) {
+            reset();
+            return error;
+        }
+        return ERROR_SUCCESS;
     }
 };
 
@@ -724,42 +595,25 @@ DWORD DesktopPid() noexcept {
     return pid;
 }
 
-// Register only for session and setting changes. An inactive screen alone
-// is not an instruction to undo the user's choice of Windows timeouts.
+// WTS lock and unlock are distinct from a monitor going dark. Never use a
+// display notification as a reason to cancel work running in the background.
 struct Subscriptions {
     bool sessions{};
-    HPOWERNOTIFY changes[3]{};
     DWORD ensure(HWND hwnd) noexcept {
-        if (!sessions) {
-            sessions = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
-            if (!sessions) {
-                DWORD error = GetLastError();
-                return error ? error : ERROR_GEN_FAILURE;
-            }
+        if (sessions) return ERROR_SUCCESS;
+        if (WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION)) {
+            sessions = true;
+            return ERROR_SUCCESS;
         }
-        const GUID* const settings[] = {
-            &GUID_ACTIVE_POWERSCHEME, &GUID_VIDEO_POWERDOWN_TIMEOUT, &GUID_STANDBY_TIMEOUT};
-        for (size_t i = 0; i < ARRAYSIZE(settings); ++i) {
-            if (!changes[i]) {
-                changes[i] = RegisterPowerSettingNotification(hwnd, settings[i], DEVICE_NOTIFY_WINDOW_HANDLE);
-                if (!changes[i]) Wh_Log(L"Setting notification unavailable, index %u", unsigned(i));
-            }
-        }
-        return ERROR_SUCCESS;
+        DWORD error = GetLastError();
+        return error ? error : ERROR_GEN_FAILURE;
     }
     void close(HWND hwnd) noexcept {
-        for (auto& h : changes) {
-            if (h) UnregisterPowerSettingNotification(h);
-            h = nullptr;
-        }
         if (sessions) WTSUnRegisterSessionNotification(hwnd);
         sessions = false;
     }
 } subscriptions;
 
-// All mutable state belongs to a single desktop Explorer worker. The window
-// procedure only queues input, so Windows can broadcast power changes while
-// PowerSetActiveScheme runs without reentering a write or blocking Win+A.
 void NotifyPanel() noexcept {
     if (!stopping) {
         if (HWND client = FindWindowW(kClass, nullptr))
@@ -769,11 +623,10 @@ void NotifyPanel() noexcept {
 
 struct PowerOwner {
     Snapshot state;
-    PlanChange plan;
+    PowerRequests requests;
     int command = kRead;
     bool toggle{}, locked{}, checking{}, busy{};
-    // A broadcast during PowerSetActiveScheme can re-enter AgentProc.
-    // Keep requests in order, even while the previous write is in flight.
+    // Keep commands in order even if a notification re-enters AgentProc.
     struct Request { int mode; bool flip; };
     std::array<Request, 7> queued{};
     size_t count{};
@@ -788,101 +641,106 @@ struct PowerOwner {
         return true;
     }
     Status interruption = Status::Normal;
-    ULONGLONG retryAt{};
-
     void finish(Status reason, DWORD detail = 0) noexcept {
-        DWORD error = plan.restore();
-        if (error) {
-            state = {kAutomatic, 0, Status::RestoreFailed, error};
-            retryAt = GetTickCount64() + 30000;
-            Wh_Log(L"Restore pending, Windows error %lu", error);
-        } else {
-            state = {kAutomatic, 0, reason, detail};
-            retryAt = 0;
-        }
+        requests.reset();
+        state = {kAutomatic, 0, reason, detail};
     }
-    void recover() noexcept {
-        busy = true;
-        DWORD error = plan.recover();
-        if (error) {
-            state = {kAutomatic, 0, Status::RestoreFailed, error};
-            retryAt = GetTickCount64() + 30000;
-        } else {
-            state = {};
-            retryAt = 0;
-        }
-        busy = false;
-    }
+
     void interrupted(Status reason) noexcept {
-        if (interruption == Status::Normal) interruption = reason;
+        // A disconnect or suspend always wins over a lock notification.
+        if (interruption == Status::Normal || interruption == Status::Locked)
+            interruption = reason;
+        command = kRead;
+        toggle = false;
+        count = 0;
     }
+
+    void lockChanged(bool value) noexcept {
+        locked = value;
+        checking = true;
+        if (!locked) return;
+        if (!keepOnLock.load()) {
+            interrupted(Status::Locked);
+        } else if (!state.active() && !busy) {
+            // Drop unstarted sessions, but finish processing any stop or
+            // duration changes already accepted for an active session.
+            command = kRead;
+            toggle = false;
+            count = 0;
+        }
+    }
+
+    bool apply(bool needDisplay) noexcept {
+        DWORD error = requests.apply(needDisplay);
+        if (error) {
+            finish(Status::Failed, error);
+            Wh_Log(L"Windows refused the power request (%lu)", error);
+            return false;
+        }
+        return true;
+    }
+
     void select(int minutes) noexcept {
         if (minutes == kAutomatic) { finish(Status::Normal); return; }
-        if (locked) { finish(Status::Locked); return; }
-        DWORD error = state.active() ? plan.verify() : plan.begin();
-        if (error) {
-            finish(error == ERROR_REVISION_MISMATCH ? Status::Changed : Status::Failed, error);
-            Wh_Log(L"Could not set both Windows timeouts to Never, code %lu", error);
-            return;
-        }
+        // A queued timer edit can shorten an existing session on lock.
+        // Never start a new one, or re-enable the display while locked.
+        if (locked && !state.active()) return;
+        if (!apply(!locked)) return;
         const auto now = GetTickCount64();
         state = {minutes, minutes ? now + 60000ULL * minutes : 0, Status::Normal, 0};
-        Wh_Log(L"Windows confirmed VIDEOIDLE=0 and STANDBYIDLE=0 on AC and DC");
+        Wh_Log(L"Power requests accepted on worker %lu (display %d)",
+               GetCurrentThreadId(), requests.display != nullptr);
     }
+
     void run(HWND hwnd) noexcept {
         const auto now = GetTickCount64();
         const bool expired = state.mode > 0 && now >= state.deadline;
-        const bool retry = retryAt && now >= retryAt;
-        if (!expired && !retry && !checking && command == kRead &&
-            interruption == Status::Normal) return;
-
-        int requested = command;
-        const bool flip = toggle;
-        if (interruption != Status::Normal || state.status == Status::RestoreFailed)
-            count = 0;
-        if (count) {
-            command = queued[0].mode;
-            toggle = queued[0].flip;
-            --count;
-            for (size_t i = 0; i < count; ++i) queued[i] = queued[i + 1];
-        } else {
+        if (busy || (!expired && !checking && command == kRead &&
+                     interruption == Status::Normal)) return;
+        busy = true;
+        const auto reason = std::exchange(interruption, Status::Normal);
+        const bool check = std::exchange(checking, false);
+        bool notify = false;
+        if (reason != Status::Normal) {
             command = kRead;
             toggle = false;
-        }
-        const auto reason = interruption;
-        interruption = Status::Normal;
-        const bool check = checking;
-        checking = false;
-        bool notify = requested != kRead;
-        busy = true;
-
-        if (state.status == Status::RestoreFailed) {
-            // A click during a failed rollback means "try restore again".
-            if (retry || notify) { recover(); notify = true; }
-        } else if (reason != Status::Normal) {
-            if (state.active() || notify) { finish(reason); notify = true; }
+            count = 0;
+            finish(reason);
+            notify = true;
         } else {
             if (expired) { finish(Status::Expired); notify = true; }
-            if (requested != kRead && state.status != Status::RestoreFailed) {
-                if (flip && state.active()) requested = kAutomatic;
+            if (check && state.active()) {
+                // Keep the original deadline. Unlock must not renew a timer.
+                if (locked && !keepOnLock.load()) finish(Status::Locked);
+                else apply(!locked);
+                notify = true;
+            }
+            if (command != kRead) {
+                int requested = command;
+                if (toggle && state.active()) requested = kAutomatic;
+                if (count) {
+                    command = queued[0].mode;
+                    toggle = queued[0].flip;
+                    --count;
+                    for (size_t i = 0; i < count; ++i) queued[i] = queued[i + 1];
+                } else {
+                    command = kRead;
+                    toggle = false;
+                }
                 DWORD error = requested < 0 ? ERROR_SUCCESS : subscriptions.ensure(hwnd);
                 if (error) finish(Status::Failed, error);
                 else select(requested);
-            } else if (check && state.active()) {
-                if (DWORD error = plan.verify()) {
-                    finish(error == ERROR_REVISION_MISMATCH ? Status::Changed : Status::Failed, error);
-                    notify = true;
-                }
+                notify = true;
             }
         }
         busy = false;
         if (notify) NotifyPanel();
     }
+
     DWORD waitTime(ULONGLONG now) const noexcept {
         if (command != kRead || checking || interruption != Status::Normal) return 0;
-        const auto due = retryAt ? retryAt : state.deadline;
-        if (!due) return INFINITE;
-        return due > now ? DWORD(due - now) : 0;
+        if (!state.deadline) return INFINITE;
+        return state.deadline > now ? DWORD(state.deadline - now) : 0;
     }
 } owner;
 
@@ -893,28 +751,35 @@ LRESULT CALLBACK AgentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 lp < kRead || lp > 240 || (lp != kRead && !IsChoice(int(lp))) ||
                 (wp == kToggle && lp < 0)) return 0;
             const auto now = GetTickCount64();
+            if (owner.locked && lp >= 0)
+                return Pack({kAutomatic, 0, Status::Locked, 0}, now);
             if (lp != kRead && !owner.enqueue(int(lp), wp == kToggle))
                 return Pack({kAutomatic, 0, Status::Failed, ERROR_BUSY}, now);
-            if (owner.busy || owner.command != kRead ||
+            if (owner.busy || owner.checking || owner.interruption != Status::Normal ||
+                owner.command != kRead ||
                 (owner.state.mode > 0 && now >= owner.state.deadline))
                 return Pack({kAutomatic, 0, Status::Applying, 0}, now);
-            if (owner.state.active()) owner.checking = true;
             return Pack(owner.state, now);
         }
+        case kPolicy:
+            owner.checking = true;
+            return 0;
         case WM_WTSSESSION_CHANGE:
             switch (wp) {
                 case WTS_SESSION_LOCK:
+                    owner.lockChanged(true);
+                    break;
                 case WTS_SESSION_LOGOFF:
                 case WTS_CONSOLE_DISCONNECT:
                 case WTS_REMOTE_DISCONNECT:
                     owner.locked = true;
-                    owner.interrupted(wp == WTS_SESSION_LOCK ? Status::Locked : Status::Disconnected);
+                    owner.interrupted(Status::Disconnected);
                     break;
                 case WTS_SESSION_UNLOCK:
                 case WTS_SESSION_LOGON:
                 case WTS_CONSOLE_CONNECT:
                 case WTS_REMOTE_CONNECT:
-                    owner.locked = false;
+                    owner.lockChanged(false);
                     break;
             }
             return 0;
@@ -922,13 +787,8 @@ LRESULT CALLBACK AgentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == PBT_APMSUSPEND || wp == PBT_APMRESUMEAUTOMATIC ||
                 wp == PBT_APMRESUMESUSPEND) {
                 owner.interrupted(Status::Suspended);
-            } else if (wp == PBT_APMPOWERSTATUSCHANGE || wp == PBT_POWERSETTINGCHANGE) {
-                owner.checking = true;
             }
             return TRUE;
-        case WM_SETTINGCHANGE:
-            owner.checking = true;
-            return 0;
         case WM_ENDSESSION:
             if (wp) {
                 owner.interrupted(Status::Disconnected);
@@ -943,26 +803,26 @@ LRESULT CALLBACK AgentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 DWORD WINAPI AgentThread(void*) {
     // At sign-in Windhawk may load before Explorer has created its desktop.
-    // Wait for the shell identity before attempting crash recovery.
+    // Only the desktop Explorer may host the session worker.
     DWORD shell;
     while (!(shell = DesktopPid())) {
         if (stopping || WaitForSingleObject(workerStop, 500) != WAIT_TIMEOUT) return 0;
     }
     if (shell != GetCurrentProcessId() || stopping) return 0;
-    if (!GetBackupName()) return 1;
-    owner.recover();
     WNDCLASSW cls{};
     cls.hInstance = instance;
     cls.lpszClassName = kAgentClass;
     cls.lpfnWndProc = AgentProc;
     if (!RegisterClassW(&cls)) {
-        Wh_Log(L"Screen Awake: agent class failed (%lu)", GetLastError());
+        Wh_Log(L"agent class failed (%lu)", GetLastError());
         return 1;
     }
+    owner = {};
     HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                kAgentClass, L"", WS_POPUP, 0,0,0,0,
                                nullptr, nullptr, instance, nullptr);
     if (hwnd) {
+        agentWindow = hwnd;
         if (DWORD error = subscriptions.ensure(hwnd))
             Wh_Log(L"Session notifications pending (%lu)", error);
         for (;;) {
@@ -978,12 +838,13 @@ DWORD WINAPI AgentThread(void*) {
                 DispatchMessageW(&message);
             }
         }
+        agentWindow = nullptr;
         owner.busy = true;
         owner.finish(Status::Normal);
         subscriptions.close(hwnd);
         DestroyWindow(hwnd);
     } else {
-        Wh_Log(L"Screen Awake: agent window failed (%lu)", GetLastError());
+        Wh_Log(L"agent window failed (%lu)", GetLastError());
     }
     UnregisterClassW(kAgentClass, instance);
     return 0;
@@ -1031,7 +892,7 @@ struct Session : Snapshot {
                 !Decode(reply, GetTickCount64(), *this)) {
             const auto code = GetLastError();
             static_cast<Snapshot&>(*this) = {kAutomatic,0,Status::Unavailable,code};
-            Wh_Log(L"Screen Awake: no acknowledgement from desktop Explorer (%lu)", code);
+            Wh_Log(L"no acknowledgement from desktop Explorer (%lu)", code);
             // A timed-out command may have arrived. Re-read only, never replay.
             if (command != kRead) retries = 0;
             if (hwnd && retries < 4) {
@@ -1054,7 +915,7 @@ struct Session : Snapshot {
 
 std::wstring DurationName(int n) {
     switch (n) {
-        case kAutomatic: return ui::restore();
+        case kAutomatic: return ui::disable();
         case kUnlimited: return ui::unlimited();
         case 60: return ui::oneHour();
         case 120:
@@ -1066,10 +927,6 @@ std::wstring DurationName(int n) {
 std::wstring Subtitle(bool compact = false) {
     switch (session.status) {
         case Status::Applying: return ui::updating();
-        case Status::RestoreFailed:
-            if (compact) return ui::retry();
-            return std::wstring(ui::tapRestore()) +
-                   std::to_wstring(session.detail);
         case Status::Unavailable:
             return compact ? ui::unavailable() :
                    ui::explorerError();
@@ -1082,8 +939,6 @@ std::wstring Subtitle(bool compact = false) {
                        ui::policy();
             return std::wstring(ui::error()) + std::to_wstring(session.detail);
         case Status::Expired: return ui::expired();
-        case Status::Changed: return compact ? ui::off() :
-                   ui::changed();
         default: break;
     }
     if (session.mode == kAutomatic)
@@ -1191,7 +1046,7 @@ struct AwakeProvider : winrt::implements<AwakeProvider,
     // A denied or timed-out change must also undo a native optimistic toggle.
     void update(bool confirm = false) {
         bool waiting = session.status == Status::Applying;
-        bool unclear = session.status == Status::Unavailable || session.status == Status::RestoreFailed;
+        bool unclear = session.status == Status::Unavailable;
         bool isOn = !unclear && session.active();
         bool onChanged = !waiting && active.exchange(isOn) != isOn;
         bool errorChanged = !waiting && unknown.exchange(unclear) != unclear;
@@ -1797,6 +1652,10 @@ struct Panel {
     x::UIElement::ContextRequested_revoker simpleContext;
     bool checkingRender{}, renderDelayPassed{};
     x::FrameworkElement::LayoutUpdated_revoker renderLayout;
+    c::ListViewBase::ContainerContentChanging_revoker containerChanged;
+    std::vector<winrt::weak_ref<x::FrameworkElement>> ownedContainers;
+    void rememberContainer(x::DependencyObject const& value) noexcept;
+    void unlinkContainer(x::FrameworkElement const& item) noexcept;
     void checkRender(bool timerElapsed = false) noexcept;
     void finishRenderCheck() noexcept;
     glyph::mux::IAnimatedVisualSource2 iconSource{nullptr};
@@ -1916,7 +1775,12 @@ struct Panel {
             return;
         }
         if (session.status == Status::Applying) {
-            // Keep the previous icon until Windows has committed the change.
+            // The ToggleButton checks itself before Click. Keep the last
+            // confirmed state until the worker has both requests.
+            auto previous = lastState == 1;
+            auto checked = toggle.IsChecked();
+            if (!checked || checked.Value() != previous)
+                toggle.IsChecked(winrt::box_value(previous).as<winrt::Windows::Foundation::IReference<bool>>());
             animateOnCommit = animateOnCommit || animate;
             const auto text = Subtitle();
             status.Text(text);
@@ -1925,8 +1789,7 @@ struct Panel {
         }
         animate = animate || animateOnCommit;
         animateOnCommit = false;
-        const bool known = session.status != Status::Unavailable &&
-                           session.status != Status::RestoreFailed;
+        const bool known = session.status != Status::Unavailable;
         const bool on = session.active();
         auto checked = toggle.IsChecked();
         if (!known) toggle.IsChecked(nullptr);
@@ -2093,7 +1956,6 @@ bool FindIndex(const ActionList& list, const IInspectable& item, uint32_t& index
     return false;
 }
 
-constexpr wchar_t kPosition[] = L"AwakeGridIndex";
 int lastIndex = -1;  // Also keep the last drag if ShellHost cannot write mod storage.
 
 bool Panel::present() const {
@@ -2145,8 +2007,11 @@ void Panel::releaseArrow() noexcept {
     auto button = std::exchange(splitButton, nullptr);
     try {
         auto api = Query(button,kPaginatedButtonId);
-        if (api && ObjectAt(api,17) == timerCommand)
-            SetButtonCommand(api,previousCommand);
+        if (api && ObjectAt(api,17) == timerCommand) {
+            auto current = ObjectAt(api,15);
+            // Never install the old command on a recycled Windows action.
+            SetButtonCommand(api, current == model ? previousCommand : nullptr);
+        }
     } catch (...) { LogException(L"Restoring Quick Settings arrow"); }
     try {
         if (AP::GetName(button) == TimerLabel()) AP::SetName(button,savedName);
@@ -2180,6 +2045,7 @@ void Panel::bindArrow() noexcept {
             waitForArrow();
             return;
         }
+        rememberContainer(container);
         auto button = Descendant(container,L"SplitL2Button",16);
         auto api = Query(button,kPaginatedButtonId);
         if (!api) {
@@ -2298,11 +2164,10 @@ void Panel::observe() {
 // A fail-fast inside the Windows template selector ends the whole process.
 // On restart a pending first render means: stay on the row until the user
 // explicitly selects the row, then the grid again. Keep no power state here.
-constexpr wchar_t kPendingRender[] = L"GridFirstRender";
 constexpr UINT_PTR kRenderTimer = 2;
 
 void ResetRenderCheck() noexcept {
-    if (Wh_GetIntValue(kPendingRender, 0) != 0 && !Wh_SetIntValue(kPendingRender, 0))
+    if (gridStorageReady && Wh_GetIntValue(kPendingRender, 0) != 0 && !Wh_SetIntValue(kPendingRender, 0))
         Wh_Log(L"Could not clear the Quick Settings first-render marker");
 }
 
@@ -2318,6 +2183,7 @@ void Panel::checkRender(bool timerElapsed) noexcept {
             if (!item || tiles.ItemFromContainer(item) != model || !item.IsLoaded() ||
                 item.ActualWidth() <= 0 || item.ActualHeight() <= 0 ||
                 !media::VisualTreeHelper::GetChildrenCount(item)) return;
+            rememberContainer(item);
             renderLayout.revoke();
         } catch (...) { return; } // A container can disappear during a drag.
     }
@@ -2367,6 +2233,28 @@ bool Panel::insertAction(x::FrameworkElement const& toggles) {
     if (!wrapAction || !toggles || toggles.Visibility() != x::Visibility::Visible) return false;
     auto root = Descendant(toggles, L"RootGridView", 18);
     if (!root || !(tiles = root.try_as<c::GridView>())) return false;
+    // Arm the per-user fallback before FindGroup calls the private pager ABI.
+    // A previous interrupted attempt must not touch the ABI again until reset.
+    if (!gridStorageReady) return false;
+    if (Wh_GetIntValue(kPendingRender, 0)) {
+        Wh_Log(L"Previous grid initialization was interrupted. Using the row.");
+        return false;
+    }
+    renderLayout = tiles.LayoutUpdated(winrt::auto_revoke, [](auto const&, auto const&) noexcept {
+        if (panel) panel->checkRender();
+    });
+    auto hwnd = controller.load();
+    if (!hwnd || !SetTimer(hwnd, kRenderTimer, 3000, nullptr)) {
+        Wh_Log(L"Could not start the Quick Settings first-render timer. Using the row.");
+        return false;
+    }
+    checkingRender = Wh_SetIntValue(kPendingRender, 1) != FALSE;
+    if (!checkingRender || Wh_GetIntValue(kPendingRender, 0) != 1) {
+        KillTimer(hwnd, kRenderTimer);
+        Wh_Log(L"Could not save the Quick Settings first-render marker. Using the row.");
+        return false;
+    }
+
     auto group = FindGroup(tiles, toggles);
     if (!group) return false;
     userOrder = ObjectAt(group, 19).try_as<ActionList>(); // UserQuickActions
@@ -2434,39 +2322,106 @@ bool Panel::insertAction(x::FrameworkElement const& toggles) {
     else if (index < count && FindIndex(userOrder, displayed.GetAt(index), neighbour))
         userIndex = neighbour;
 
-    // Do not publish even briefly without the verified template key.
-    if (Wh_GetIntValue(kPendingRender, 0)) {
-        Wh_Log(L"Previous grid initialization was interrupted. Using the row.");
-        return false;
-    }
-    renderLayout = tiles.LayoutUpdated(winrt::auto_revoke, [](auto const&, auto const&) noexcept {
-        if (panel) panel->checkRender();
-    });
-    auto hwnd = controller.load();
-    if (!hwnd || !SetTimer(hwnd, kRenderTimer, 3000, nullptr)) {
-        Wh_Log(L"Could not start the Quick Settings first-render timer. Using the row.");
-        return false;
-    }
-    checkingRender = Wh_SetIntValue(kPendingRender, 1) != FALSE;
-    if (!checkingRender || Wh_GetIntValue(kPendingRender, 0) != 1) {
-        KillTimer(hwnd, kRenderTimer);
-        Wh_Log(L"Could not save the Quick Settings first-render marker. Using the row.");
-        return false;
-    }
+    // Do not write to the shell's persisted layout. Track our generated
+    // containers even after the pager no longer maps them to this item.
+    containerChanged = tiles.ContainerContentChanging(winrt::auto_revoke,
+        [](auto const& sender, c::ContainerContentChangingEventArgs const& args) noexcept {
+            try {
+                if (panel && !stopping && panel->tiles == sender &&
+                    panel->model && args.Item() == panel->model)
+                    panel->rememberContainer(args.ItemContainer());
+            } catch (...) { LogException(L"Tracking Quick Settings container"); }
+        });
     displayed.InsertAt(index, model);
     if (!FindIndex(userOrder, model, neighbour))
         userOrder.InsertAt(std::min(userIndex, userOrder.Size()), model);
     if (!present() || !FindIndex(userOrder, model, neighbour)) return false;
+    rememberContainer(tiles.ContainerFromItem(model));
     observe();
     bindArrow();
     Wh_Log(L"Added native Keep awake action at %u of %u", index + 1, displayed.Size());
     return true;
 }
 
+// The pager virtualizes and recycles GridViewItems. Remember every shell
+// container used for this model without keeping a removed container alive.
+void Panel::rememberContainer(x::DependencyObject const& value) noexcept {
+    try {
+        auto item = value.try_as<x::FrameworkElement>();
+        if (!item || !Query(item,kWeakSource)) return;
+        for (auto it = ownedContainers.begin(); it != ownedContainers.end();) {
+            auto live = it->get();
+            if (live == item) return;
+            if (!live) it = ownedContainers.erase(it);
+            else ++it;
+        }
+        ownedContainers.push_back(winrt::make_weak(item));
+    } catch (...) { LogException(L"Recording a tile container"); }
+}
+
+// An off-page or recycled container can retain the VM even when
+// ContainerFromItem returns null. Do not clear an inherited value, binding,
+// replacement action or template. Only remove local references to this VM.
+void Panel::unlinkContainer(x::FrameworkElement const& item) noexcept {
+    if (!item || !model) return;
+    auto clear = [&](x::DependencyObject const& node, x::DependencyProperty const& prop) {
+        if (node.ReadLocalValue(prop) != model || node.GetValue(prop) != model) return;
+        // A detached GridViewItem can cache its last non-null Content even
+        // after ClearValue. Evict only our own cached value. Setting Content
+        // can re-enter XAML, so check ownership again before removing it.
+        if (prop == c::ContentControl::ContentProperty() && node.try_as<c::GridViewItem>()) {
+            // A boxed empty string is reboxed by XAML, losing identity.
+            winrt::Windows::Foundation::Collections::PropertySet empty;
+            node.SetValue(prop, empty);
+            if (node.ReadLocalValue(prop) != empty || node.GetValue(prop) != empty) return;
+        }
+        node.ClearValue(prop);
+    };
+    auto visit = [&](auto&& self, x::DependencyObject const& node, int depth) -> void {
+        if (!node || depth > 24) return;
+        try {
+            // Visit children first: clearing Content can tear down the template.
+            for (int i = media::VisualTreeHelper::GetChildrenCount(node); i > 0; --i)
+                self(self, media::VisualTreeHelper::GetChild(node, i - 1), depth + 1);
+        } catch (...) { LogException(L"Reading the Quick Settings container"); }
+        try {
+            if (iconSource) {
+                auto icon = node.try_as<glyph::mux::AnimatedIcon>();
+                if (icon && icon.Source() == iconSource) icon.Source(nullptr);
+            }
+        } catch (...) { LogException(L"Detaching the animated tile"); }
+        try {
+            auto button = Query(node, kPaginatedButtonId);
+            if (button) {
+                if (timerCommand && ObjectAt(button, 17) == timerCommand)
+                    SetButtonCommand(button, nullptr);
+                if (ObjectAt(button, 15) == model) {
+                    auto raw = winrt::get_abi(button);
+                    using Setter = HRESULT (STDMETHODCALLTYPE*)(void*,void*);
+                    // IPaginatedToggleButton::put_ViewModel
+                    winrt::check_hresult((*reinterpret_cast<Setter**>(raw))[16](raw, nullptr));
+                }
+            }
+        } catch (...) { LogException(L"Detaching the quick action button"); }
+        try {
+            if (node.try_as<c::ContentControl>())
+                clear(node, c::ContentControl::ContentProperty());
+            else if (node.try_as<c::ContentPresenter>())
+                clear(node, c::ContentPresenter::ContentProperty());
+        } catch (...) { LogException(L"Detaching tile content"); }
+        try {
+            if (node.try_as<x::FrameworkElement>())
+                clear(node, x::FrameworkElement::DataContextProperty());
+        } catch (...) { LogException(L"Detaching tile data context"); }
+    };
+    visit(visit, item, 0);
+}
+
 void Panel::removeAction() noexcept {
+    containerChanged.revoke();
+    renderLayout.revoke();
     arrowLayout.revoke();
     releaseArrow();
-    timerCommand = nullptr;
     dragStart.revoke();
     dragEnd.revoke();
     orderChange.revoke();
@@ -2491,6 +2446,15 @@ void Panel::removeAction() noexcept {
             }
         } catch (...) { LogException(L"Releasing the animated icon"); }
     }
+    if (tiles && model) {
+        try {
+            rememberContainer(tiles.ContainerFromItem(model));
+        } catch (...) { LogException(L"Locating the outgoing tile"); }
+        for (auto const& weak : ownedContainers)
+            unlinkContainer(weak.get());
+    }
+    ownedContainers.clear();
+    timerCommand = nullptr;
     // Remove by identity only. A drag may have changed both indices.
     for (auto const& list : {displayed, userOrder}) {
         try {
@@ -2664,8 +2628,6 @@ void Panel::build() {
 // Restore only placements that still have our values. A later customization
 // or a page rebuild may have changed a row after the injection.
 void Panel::remove() noexcept {
-    removeRowIcon();
-    removeAction();
     settingsClick.revoke();
     theme.revoke();
     click.revoke();
@@ -2673,6 +2635,11 @@ void Panel::remove() noexcept {
     optionClicks.clear();
     try { if (menu) menu.Hide(); } catch (...) {}
     try { if (motion) motion.Stop(); } catch (...) {}
+    try { if (arrow && menu && arrow.Flyout() == menu) arrow.Flyout(nullptr); } catch (...) {}
+    menu = nullptr;
+    options.clear();
+    removeRowIcon();
+    removeAction();
     if (!host) return;
     try {
         uint32_t i = 0;
@@ -2808,6 +2775,9 @@ void Attach(x::FrameworkElement const& view) {
 // This UI window owns labels and animations only. Rebuilding the flyout
 // must never shorten, renew or release an active power request.
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (stopping && msg >= WM_APP && msg != kRemove && msg != kDetach) return 0;
+    if (stopping && (msg == WM_TIMER || msg == WM_SETTINGCHANGE ||
+                     msg == WM_THEMECHANGED || msg == WM_SYSCOLORCHANGE)) return 0;
     switch (msg) {
         case kInvoke:
         case kMenu:
@@ -2838,6 +2808,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     Attach(grid);
                 } catch (...) { LogException(L"Switching Keep awake placement"); }
             }
+            return 0;
+        case kDetach:
+            KillTimer(hwnd, kMinute);
+            KillTimer(hwnd, kRenderTimer);
+            Detach();
             return 0;
         case kRemove:
             DestroyWindow(hwnd);
@@ -2957,7 +2932,7 @@ HMODULE WINAPI OnLoad(PCWSTR path, HANDLE file, DWORD flags) {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    ui::language = PRIMARYLANGID(GetUserDefaultUILanguage());
+    ui::language = ui::LanguageFor(GetUserDefaultUILanguage());
     wchar_t file[MAX_PATH]{};
     const DWORD length = GetModuleFileNameW(nullptr, file, ARRAYSIZE(file));
     if (!length || length >= ARRAYSIZE(file)) return FALSE;
@@ -2969,7 +2944,11 @@ BOOL Wh_ModInit() {
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<PCWSTR>(&WindowProc), &instance)) return FALSE;
     stopping = false;
-    if (explorer) return StartAgent();
+    if (explorer) {
+        keepOnLock = Wh_GetIntSetting(L"keepOnLock") != 0;
+        return StartAgent();
+    }
+    gridStorageReady = InitGridStorage();
     hookStarted = false;
     wrapAction = nullptr;
     ReadSettings();
@@ -2999,7 +2978,12 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (explorer || stopping) return;
+    if (stopping) return;
+    if (explorer) {
+        keepOnLock = Wh_GetIntSetting(L"keepOnLock") != 0;
+        if (auto hwnd = agentWindow.load()) PostMessageW(hwnd, kPolicy, 0, 0);
+        return;
+    }
     const bool previous = gridRequested.load();
     ReadSettings();
     if (auto hwnd = controller.load())
@@ -3017,10 +3001,12 @@ void Wh_ModUninit() {
         StopAgent();
         return;
     }
-    if (auto hwnd = controller.load()) SendMessageW(hwnd, kRemove, 0, 0);
-    UnregisterClassW(kClass, instance);
-    // C++/WinRT counts outstanding providers, animated visuals and delegates.
-    // Once detached, XAML can finish releasing them on its own UI thread.
+    const auto start = GetTickCount64();
+    if (auto hwnd = controller.load()) SendMessageW(hwnd, kDetach, 0, 0);
+    // Keep the dispatcher window alive while deferred UI releases drain.
+    // A timeout cannot make it safe to unload a DLL with live WinRT vtables.
+    Wh_Log(L"UI detached after %llu ms, %u references",
+           GetTickCount64() - start, unsigned(uint32_t(winrt::get_module_lock())));
     auto nextLog = GetTickCount64() + 5000;
     while (winrt::get_module_lock() != 0) {
         if (GetTickCount64() >= nextLog) {
@@ -3028,6 +3014,10 @@ void Wh_ModUninit() {
                    unsigned(uint32_t(winrt::get_module_lock())));
             nextLog = GetTickCount64() + 30000;
         }
-        Sleep(10);
+        Sleep(5);
     }
+    // Final synchronous UI barrier after the last delegate destructor.
+    if (auto hwnd = controller.load()) SendMessageW(hwnd, kRemove, 0, 0);
+    UnregisterClassW(kClass, instance);
+    Wh_Log(L"UI references released in %llu ms", GetTickCount64() - start);
 }
