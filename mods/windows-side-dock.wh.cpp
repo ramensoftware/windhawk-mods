@@ -3,7 +3,7 @@
 // @name            Windows Side Dock
 // @description     An auto-hiding dock on the right edge of the screen for your apps, Store apps and files
 // @version         0.1.0
-// @author          Custom
+// @author          Ankit
 // @include         windhawk.exe
 // @compilerOptions  -lole32 -lgdi32 -ldwmapi -lcomdlg32 -lshlwapi -lshell32 -luser32 -lmsimg32 -lversion
 // ==/WindhawkMod==
