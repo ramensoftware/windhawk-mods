@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              startallback-liquid-glass
-// @name            StartAllBack Liquid Glass
+// @id              startallback-liquid-glass-dock
+// @name            StartAllBack Liquid Glass Dock
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
 // @version         1.0.4
 // @author          d00xy4b14n
@@ -12,6 +12,9 @@
 
 // ==WindhawkModReadme==
 /*
+
+![StartAllBack Liquid Glass Preview](https://raw.githubusercontent.com/upvalc/startallback-liquid-glass-assets/main/Animation.gif)
+
 # StartAllBack Liquid Glass
 
 Replaces the background of StartAllBack's centered taskbar segment with a
@@ -65,7 +68,7 @@ two paint handlers do not fight over `MSTaskListWClass`.
   - smart: Smart (auto-hide capture + wallpaper)
   - realtime: Realtime (DXGI capture, hidden from recordings)
   - wallpaper: Wallpaper only
-- GlassMode: auto
+- GlassMode: Dark
   $name: Glass tone
   $description: Auto adjusts light or dark glass tint from the backdrop luminance.
   $options:
