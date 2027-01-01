@@ -2,7 +2,7 @@
 // @id              windhawk-topbar
 // @name            Top Bar for Windows
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
-// @description     A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
+// @description     A Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
 // @author          WasiXGamer
 // @github          https://github.com/wasixgamer
@@ -91729,7 +91729,7 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
             if (!live_notif_popup::g_notifDbWatchTimer) {
                 live_notif_popup::g_notifDbWatchTimer = DispatcherTimer();
                 live_notif_popup::g_notifDbWatchTimer.Interval(std::chrono::milliseconds(300));
-                live_notif_popup::AddTickFn(g_notifDbWatchTimer, []() {
+                AddTickFn(live_notif_popup::g_notifDbWatchTimer, []() {
                     if (!g_settings.enableNotificationPopup && !g_settings.showNotificationsButton) return;
                     ULONGLONG st = live_notif_popup::ReadNotificationDbStamp();
                     if (st != 0 && st != live_notif_popup::g_lastDbStamp) {
