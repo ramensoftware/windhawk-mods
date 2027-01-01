@@ -2579,7 +2579,7 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
     }
 
     // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
             &TaskbarFrame_MeasureOverride_Original,
@@ -2594,8 +2594,8 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(module, taskbarViewDllHooks,
-                                    ARRAYSIZE(taskbarViewDllHooks)) ||
+    if (!WindhawkUtils::HookSymbols(module, symbolHooks,
+                                    ARRAYSIZE(symbolHooks)) ||
         (!TaskbarFrame_MeasureOverride_Original &&
          !TaskbarFrame_ArrangeOverride_Original)) {
         Wh_Log(L"Failed to hook TaskbarFrame symbols");
