@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Theme, resize or center the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, keep it open after pasting, and optionally include browser copies excluded from local history
+// @description     Theme, resize or center the Win+V panel, scale items, search history, quick-paste with Alt+1-9, label pinned previews, show pinned items, keep it open after pasting, and optionally include browser copies excluded from local history
 // @version         1.8.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
