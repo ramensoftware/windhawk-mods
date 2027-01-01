@@ -6,12 +6,12 @@
 // @name:es-ES      Mantener la pantalla encendida desde la configuración rápida
 // @name:fr-FR      Garder l’écran allumé depuis les paramètres rapides
 // @name:pt-BR      Manter a tela ligada nas configurações rápidas
-// @description     Screen turns off too soon? Use a timer in Windows 11 Quick Settings (Win+A) to keep the display on and prevent sleep when your PC is idle.
-// @description:it-IT Lo schermo si spegne da solo? Usa il timer di Win+A nelle Impostazioni rapide di Windows 11 per tenere il monitor acceso ed evitare lo standby e la sospensione del PC.
-// @description:de-DE Der Bildschirm geht zu früh aus? Mit dem Timer in den Schnelleinstellungen von Windows 11 (Win+A) kannst du den PC wach halten und den Standby oder Energiesparmodus verhindern.
-// @description:es-ES ¿La pantalla se apaga sola? Usa el temporizador de la configuración rápida de Windows 11 (Win+A) para evitar que el PC entre en suspensión y mantener el monitor encendido.
-// @description:fr-FR L’écran s’éteint tout seul ? Utilisez la minuterie des paramètres rapides de Windows 11 (Win+A) pour empêcher la mise en veille du PC et garder l’écran allumé.
-// @description:pt-BR A tela apaga sozinha? Use o temporizador nas configurações rápidas do Windows 11 (Win+A) para manter o monitor ligado e evitar a suspensão do PC.
+// @description     Screen turns off and your PC goes to sleep mid-download? Press Win+A to prevent sleep and keep the display on until you turn it off or a timer runs out.
+// @description:it-IT Lo schermo si spegne e il PC va in standby a metà download? Usa il timer nelle Impostazioni rapide di Windows 11 per tenere il monitor acceso ed evitare la sospensione.
+// @description:de-DE Der Bildschirm geht aus, der PC wechselt beim Download in den Standby? Mit Win+A kannst du den PC wach halten und den Energiesparmodus verhindern, mit oder ohne Timer.
+// @description:es-ES ¿La pantalla se apaga y el PC entra en suspensión a mitad de una descarga? Pulsa Win+A para mantener la pantalla encendida y evitar la suspensión, con o sin temporizador.
+// @description:fr-FR L’écran s’éteint et le PC se met en veille en plein téléchargement ? Appuyez sur Win+A pour éviter la mise en veille et garder l’écran allumé, avec ou sans minuterie.
+// @description:pt-BR A tela apaga e o PC entra em suspensão no meio de um download? Pressione Win+A para manter a tela ligada e evitar a suspensão, com ou sem temporizador.
 // @version         1.0.0
 // @author          mamt104
 // @github          https://github.com/mamt104
@@ -26,13 +26,22 @@
 /*
 # Keep Awake in Quick Settings
 
-When you're reading, following a recipe or giving a presentation, open
-**Win+A** and press the **moon** to keep your screen and PC on. Press the
-**sun** to restore your usual Windows idle timeouts.
+You leave your PC to finish a download or export a video. When you
+come back, it's asleep and the work has stopped.
+
+Open **Win+A** and press the **moon** to keep your PC and screen on.
+Press the **sun** when you're done to restore your usual timeouts.
+
+![Keep Awake turned off in Quick Settings](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-en-off.png)
 
 Choose **15 minutes**, **30 minutes**, **1, 2 or 4 hours**, or **Until I turn
 it off** with the arrow. A new duration starts immediately, even if a timer is
 already running. Closing Quick Settings leaves the timer running.
+
+**If you don't know how long the job will take**, choose **Until I turn it
+off**. Locking Windows ends the session.
+
+![Keep Awake with a 30-minute timer](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-en-timer.png)
 
 * **Below the sliders** is the default. The row shows the remaining time.
 * **In the grid** adds a tile at the end of Quick Settings. Drag it to move
@@ -64,10 +73,18 @@ Quick Settings that changes the timeouts shown in Windows Settings.
 
 ## Tieni acceso
 
-Apri **Win+A** e premi la luna per tenere accesi schermo e PC. La freccia
-apre il timer. Se manca, fai clic destro sul riquadro. Per spostarlo, scegli
+Lasci il PC a scaricare un file o a esportare un video. Windows va in
+standby e il lavoro si ferma.
+
+Apri **Win+A** e premi la **luna** per tenere accesi schermo e PC.
+Se non sai quanto ci vorrà, scegli **Finché non lo disattivo**. Premi il
+**sole** quando hai finito. Se blocchi Windows, la mod si disattiva.
+
+La freccia apre il timer. Se manca, fai clic destro sul riquadro. Per spostarlo, scegli
 la griglia nelle impostazioni della mod e trascinalo. La riga sotto i cursori
 mostra il tempo rimasto.
+
+![Il menu con il timer di 30 minuti](https://raw.githubusercontent.com/mamt104/windhawk-mods/eb4d0a14e634a1e120ae136be423a2b122fcb1e8/screenshots/keep-awake/release-it-timer.png)
 
 Il sole indica che i tempi di spegnimento dello schermo e sospensione sono
 su **Mai**, anche a batteria. Alla scadenza, al blocco del PC o quando premi
