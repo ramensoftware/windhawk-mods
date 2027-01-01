@@ -172,6 +172,21 @@ taskbar. Here, they are for looks only.
 
   ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/11-custom-chevron.png)
 
+## Make it yours
+
+The defaults stay those of Windows 98 and XP, but the settings mix freely:
+an emoji in the title, fonts and colors, a gripper or a chevron of your own.
+Two examples, the pointer resting on an item, then on the chevron:
+
+- **Launch**: **Title › Text** 🚀 Launch, in Bahnschrift bold; item names
+  shown; a dark blue background; ✨ grippers; a 🪐 chevron on green.
+
+  ![A space theme: a rocket in the title, item names, star grippers and a planet chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/22-fun-launch.gif)
+- **Programs**: 💾 Programs 💾, in Courier New bold; icons only; a dark purple
+  background; ⚡ grippers; a ► chevron in Courier New, on cyan.
+
+  ![A retro theme: floppy disks in the title, lightning grippers and an arrow chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/23-fun-retro.gif)
+
 ## Notes
 
 - Windows 11 only. Windows 10 can still show this directory as a toolbar.
