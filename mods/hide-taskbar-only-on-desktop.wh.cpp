@@ -68,8 +68,8 @@ Display 1 · windowed app      Display 2 · maximized app
 - **Hide taskbar when a window is maximized** — Hide the taskbar when the frontmost app on a selected display is maximized. Bring a windowed app in front of it and the taskbar returns. While this setting is on, supported versions of Explorer include the taskbar strip in the work area, so maximized and snapped windows can use that space. Hover can reveal the taskbar over a maximized app. Off by default.
 - **Displays for maximized-window hiding** — Defaults to **Follow desktop hiding selection**. To apply maximized hiding independently, replace that entry with **All displays** or individual slots. For example, choose **Display 1** to hide its taskbar when an app is maximized while keeping **Display 2** taskbar still visible when an app is maximized in **Display 2**.
 - **Reveal taskbar on taskbar-edge hover** — Choose the displays where moving the pointer to the docked edge reveals a taskbar hidden on the desktop or while an app is maximized. Defaults to **All displays**.
-- **Extra hover margin (px)** — Distance in pixels from the docked screen edge that reveals a hidden taskbar. At **0** (or less), the taskbar reveals only when the cursor touches the screen edge itself. Values of **1** or more extend the reveal area that many pixels inward from the edge (scaled for display DPI; defaults to 0 px). Once revealed by hover, the taskbar stays visible while the cursor moves across it until it leaves the taskbar and the auto-hide delay elapses.
-- **Auto-hide delay after hover (ms)** — Set how long the taskbar stays visible after the pointer leaves the reveal area. Defaults to 700 ms.
+- **Extra hover margin (px)** — Distance in pixels from the docked screen edge that reveals a hidden taskbar. At **0** (or less), the taskbar reveals only when the cursor touches an outer screen edge itself. Values of **1** or more extend the reveal area that many pixels inward from the edge (scaled for display DPI; defaults to 0 px). On an edge shared with another display where the pointer does not stop, the reveal area keeps the full taskbar thickness plus this margin so hover reveal remains reliable. Once revealed by hover, the taskbar stays visible while the cursor moves across it.
+- **Auto-hide delay after hover (ms)** — Set how long the taskbar stays visible after the pointer leaves the revealed taskbar. Defaults to 700 ms.
 
 ### Display mapping
 
@@ -161,21 +161,23 @@ in Windhawk. Restarting Windows Explorer also recreates the taskbar. [Taskbar Fa
   $description: >-
     Apply the per-display taskbar positions. Leave visibility, hover and window
     sizing to Windows. Other mod settings are saved for when this is turned off.
-- extraHoverMarginPx: 0
+- hoverRevealDepthPx: 0
   $name: Extra hover margin (px)
   $description: >-
     Distance in pixels from the docked screen edge that reveals a hidden
     taskbar on hover. A value of 0 or less reveals the taskbar only when
-    the cursor touches the screen edge itself. Values of 1 or more extend
-    the reveal zone that many pixels inward from the edge (scaled for the
-    display DPI, so 1 corresponds to 1 pixel inward from the edge at 100%
-    scaling). Once revealed, the taskbar stays visible while the cursor is
+    the cursor touches an outer screen edge itself. Values of 1 or more
+    extend the reveal zone that many pixels inward from the edge (scaled
+    for the display DPI, so 1 corresponds to 1 pixel inward from the edge
+    at 100% scaling). On an edge shared with another display where the
+    cursor does not stop, the full taskbar thickness plus this margin is
+    used. Once revealed, the taskbar stays visible while the cursor is
     over it. Default 0px.
 - autoHideDelayMs: 700
   $name: Auto-hide delay after hover (ms)
   $description: >-
-    How long to wait, after moving the mouse away from the taskbar-edge
-    hover zone, before the taskbar hides again. Only applies to that case
+    How long to wait, after moving the mouse away from the revealed
+    taskbar, before the taskbar hides again. Only applies to that case
     - other hides (e.g. minimizing the last window) are instant.
     Default 700ms.
 - monitorInterfaceMappings:
@@ -361,7 +363,7 @@ struct MonitorInterfaceMapping {
     WCHAR interfaceName[kMonitorInterfaceNameLength];
 };
 struct {
-    int extraHoverMarginPx;
+    int hoverRevealDepthPx;
     DWORD autoHideDelayMs;
     bool positionOnly;
     bool hideWhenMaximized;
@@ -421,6 +423,30 @@ struct CursorHoverSnapshot {
 CursorHoverSnapshot g_cursorHoverSnapshots[kMaxTaskbars] = {};
 size_t g_cursorHoverSnapshotCount = 0;
 SRWLOCK g_cursorHoverSnapshotLock = SRWLOCK_INIT;
+constexpr ULONGLONG kPendingHoverRevealWindowMs = 150;
+SRWLOCK g_pendingHoverRevealLock = SRWLOCK_INIT;
+HMONITOR g_pendingHoverRevealMonitor = nullptr;
+ULONGLONG g_pendingHoverRevealTick = 0;
+
+void SetPendingHoverReveal(HMONITOR monitor, ULONGLONG tick) {
+    AcquireSRWLockExclusive(&g_pendingHoverRevealLock);
+    g_pendingHoverRevealMonitor = monitor;
+    g_pendingHoverRevealTick = tick;
+    ReleaseSRWLockExclusive(&g_pendingHoverRevealLock);
+}
+
+void ClearPendingHoverReveal() {
+    SetPendingHoverReveal(nullptr, 0);
+}
+
+void TakePendingHoverReveal(HMONITOR& monitor, ULONGLONG& tick) {
+    AcquireSRWLockExclusive(&g_pendingHoverRevealLock);
+    monitor = g_pendingHoverRevealMonitor;
+    tick = g_pendingHoverRevealTick;
+    g_pendingHoverRevealMonitor = nullptr;
+    g_pendingHoverRevealTick = 0;
+    ReleaseSRWLockExclusive(&g_pendingHoverRevealLock);
+}
 constexpr wchar_t kTaskbarOwnershipProp[] = L"windhawk-hide-taskbar-only-on-desktop-ownership";
 constexpr wchar_t kTaskbarOriginalExStyleProp[] = L"windhawk-hide-taskbar-only-on-desktop-original-exstyle";
 constexpr wchar_t kTaskbarOriginalLayeredColorKeyProp[] = L"windhawk-hide-taskbar-only-on-desktop-original-color-key";
@@ -1789,6 +1815,43 @@ int FindMonitorIndex(const MonitorList& monitors, HMONITOR monitor) {
     return -1;
 }
 
+struct AdjacentMonitorContext {
+    HMONITOR self;
+    RECT edgeStrip;
+    bool found;
+};
+
+BOOL CALLBACK FindAdjacentMonitorProc(HMONITOR m, HDC, LPRECT, LPARAM lp) {
+    auto* ctx = reinterpret_cast<AdjacentMonitorContext*>(lp);
+    if (!ctx || m == ctx->self) return TRUE;
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    RECT intersection{};
+    if (GetMonitorInfoW(m, &info) &&
+        IntersectRect(&intersection, &info.rcMonitor, &ctx->edgeStrip)) {
+        ctx->found = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+// True when another display continues past the docked edge, so the pointer
+// does not stop at the last pixel.
+bool EdgeBordersAnotherMonitor(HMONITOR monitor, const RECT& screen, int edge) {
+    RECT probe = screen;
+    switch (edge) {
+        case ABE_LEFT:   probe.left = screen.left - 1; probe.right = screen.left; break;
+        case ABE_TOP:    probe.top = screen.top - 1;   probe.bottom = screen.top; break;
+        case ABE_RIGHT:  probe.left = screen.right;    probe.right = screen.right + 1; break;
+        case ABE_BOTTOM: probe.top = screen.bottom;    probe.bottom = screen.bottom + 1; break;
+        default: return false;
+    }
+    AdjacentMonitorContext ctx{monitor, probe, false};
+    EnumDisplayMonitors(nullptr, nullptr, FindAdjacentMonitorProc,
+                        reinterpret_cast<LPARAM>(&ctx));
+    return ctx.found;
+}
+
 bool GetTaskbarHoverRect(HWND taskbar, HMONITOR monitor, RECT* zone, RECT* taskbarZone) {
     MONITORINFO info{};
     info.cbSize = sizeof(info);
@@ -1801,10 +1864,13 @@ bool GetTaskbarHoverRect(HWND taskbar, HMONITOR monitor, RECT* zone, RECT* taskb
     UINT dpi = GetDpiForWindow(taskbar);
     if (!dpi) dpi = 96;
     const LONG tolerance = MulDiv(4, dpi, 96);
-    const LONG margin = g_settings.extraHoverMarginPx > 0
-                            ? MulDiv(g_settings.extraHoverMarginPx, dpi, 96)
-                            : 0;
-    const LONG depth = 1 + margin;
+    const LONG margin = MulDiv(g_settings.hoverRevealDepthPx, dpi, 96);
+    auto computeDepth = [&](int edge, LONG thickness) {
+        if (!zone) return 1 + margin;
+        return EdgeBordersAnotherMonitor(monitor, screen, edge)
+                   ? (thickness + margin)
+                   : (1 + margin);
+    };
     // Explorer can report a short vertical window while rebuilding a
     // secondary tray. A configured side uses that monitor's entire edge.
     for (size_t i = 0; i < g_taskbarStateCount; ++i) {
@@ -1816,6 +1882,7 @@ bool GetTaskbarHoverRect(HWND taskbar, HMONITOR monitor, RECT* zone, RECT* taskb
         if (width >= (screen.right - screen.left) / 2 ||
             (edge == ABE_LEFT ? clipped.left - screen.left : screen.right - clipped.right) > tolerance)
             break; // Use the observed edge when Explorer uses another layout.
+        const LONG depth = computeDepth(edge, width);
         RECT strip = screen;
         RECT keepAlive = screen;
         if (edge == ABE_LEFT) {
@@ -1833,18 +1900,22 @@ bool GetTaskbarHoverRect(HWND taskbar, HMONITOR monitor, RECT* zone, RECT* taskb
     if (width >= (screen.right - screen.left) / 2 &&
         height < (screen.bottom - screen.top) / 2 && width > height) {
         if (clipped.top - screen.top <= tolerance) {
+            const LONG depth = computeDepth(ABE_TOP, height);
             strip.top = screen.top;
             strip.bottom = (std::min)(screen.bottom, screen.top + depth);
         } else if (screen.bottom - clipped.bottom <= tolerance) {
+            const LONG depth = computeDepth(ABE_BOTTOM, height);
             strip.bottom = screen.bottom;
             strip.top = (std::max)(screen.top, screen.bottom - depth);
         } else return false;
     } else if (height >= (screen.bottom - screen.top) / 2 &&
                width < (screen.right - screen.left) / 2 && height > width) {
         if (clipped.left - screen.left <= tolerance) {
+            const LONG depth = computeDepth(ABE_LEFT, width);
             strip.left = screen.left;
             strip.right = (std::min)(screen.right, screen.left + depth);
         } else if (screen.right - clipped.right <= tolerance) {
+            const LONG depth = computeDepth(ABE_RIGHT, width);
             strip.right = screen.right;
             strip.left = (std::max)(screen.left, screen.right - depth);
         } else return false;
@@ -1887,16 +1958,20 @@ void UpdateCursorHoverSnapshot() {
     ReleaseSRWLockExclusive(&g_cursorHoverSnapshotLock);
 }
 
-bool IsCursorInConfiguredHoverZoneAtSnapshot(POINT pt, HMONITOR cursorMonitor) {
+bool IsCursorInConfiguredHoverZoneAtSnapshot(POINT pt, HMONITOR cursorMonitor,
+                                             bool* inRevealRect = nullptr) {
+    if (inRevealRect) *inRevealRect = false;
     if (!cursorMonitor) return false;
     AcquireSRWLockShared(&g_cursorHoverSnapshotLock);
     bool result = false;
     for ( size_t i = 0; i < g_cursorHoverSnapshotCount; ++i ) {
         const CursorHoverSnapshot& snapshot = g_cursorHoverSnapshots[i];
         if (snapshot.monitor != cursorMonitor) continue;
-        result = PtInRect(&snapshot.hoverRect, pt) ||
-                 (!IsRectEmpty(&snapshot.keepAliveRect) &&
-                  PtInRect(&snapshot.keepAliveRect, pt));
+        const bool inReveal = PtInRect(&snapshot.hoverRect, pt) != FALSE;
+        const bool inKeepAlive = !IsRectEmpty(&snapshot.keepAliveRect) &&
+                                 PtInRect(&snapshot.keepAliveRect, pt) != FALSE;
+        if (inRevealRect) *inRevealRect = inReveal;
+        result = inReveal || inKeepAlive;
         break;
     }
     ReleaseSRWLockShared(&g_cursorHoverSnapshotLock);
@@ -2076,6 +2151,7 @@ void UpdateTaskbarState() {
         g_hoverActive = false;
         g_hoverMonitor = nullptr;
         g_hoverDeadline = 0;
+        ClearPendingHoverReveal();
         CancelHoverExpireTimer();
         for (size_t i = 0; i < g_taskbarStateCount; ++i)
             SetTaskbarState(g_taskbarStates[i], true);
@@ -2151,6 +2227,7 @@ void UpdateTaskbarState() {
         g_hoverActive = false;
         g_hoverMonitor = nullptr;
         g_hoverDeadline = 0;
+        ClearPendingHoverReveal();
         CancelHoverExpireTimer();
     }
     HWND cursorTaskbar = nullptr;
@@ -2166,13 +2243,25 @@ void UpdateTaskbarState() {
         cursorHoverConfigured = ShouldRevealOnHover(state);
         break;
     }
+    HMONITOR pendingHoverMonitor = nullptr;
+    ULONGLONG pendingHoverTick = 0;
+    TakePendingHoverReveal(pendingHoverMonitor, pendingHoverTick);
+    const ULONGLONG hoverNow = GetTickCount64();
+    const bool recentEdgeHit =
+        pendingHoverTick != 0 &&
+        pendingHoverMonitor == cursorMonitor &&
+        hoverNow >= pendingHoverTick &&
+        hoverNow - pendingHoverTick <= kPendingHoverRevealWindowMs;
     RECT hoverZone = {};
     RECT taskbarZone = {};
     const bool haveHoverZones =
         cursorTaskbar && cursorMonitor && cursorHoverConfigured &&
         !cursorMonitorFullscreen &&
         GetTaskbarHoverRect(cursorTaskbar, cursorMonitor, &hoverZone, &taskbarZone);
-    const bool inRevealEdge = haveHoverZones && PtInRect(&hoverZone, cursorPoint);
+    const bool inRevealEdge =
+        haveHoverZones &&
+        (PtInRect(&hoverZone, cursorPoint) ||
+         (recentEdgeHit && PtInRect(&taskbarZone, cursorPoint)));
     const bool onRevealedTaskbar =
         haveHoverZones && g_hoverActive && g_hoverMonitor == cursorMonitor &&
         PtInRect(&taskbarZone, cursorPoint);
@@ -2465,6 +2554,7 @@ bool HasHoverSnapshots() {
 DWORD WINAPI CursorSamplingThread(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     bool lastHoverZone = false;
+    bool lastInRevealRect = false;
     HMONITOR lastMonitor = nullptr;
     int cursorPositionFailures = 0;
     for (;;) {
@@ -2486,9 +2576,16 @@ DWORD WINAPI CursorSamplingThread(LPVOID) {
         }
         cursorPositionFailures = 0;
         HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-        const bool hoverZone = IsCursorInConfiguredHoverZoneAtSnapshot(pt, monitor);
+        bool inRevealRect = false;
+        const bool hoverZone =
+            IsCursorInConfiguredHoverZoneAtSnapshot(pt, monitor, &inRevealRect);
+        if (inRevealRect && monitor &&
+            (!lastInRevealRect || monitor != lastMonitor)) {
+            SetPendingHoverReveal(monitor, GetTickCount64());
+        }
         const bool changed = hoverZone != lastHoverZone || (hoverZone && monitor != lastMonitor);
         lastHoverZone = hoverZone;
+        lastInRevealRect = inRevealRect;
         lastMonitor = monitor;
         if (changed) PostRefresh();
     }
@@ -2802,6 +2899,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             g_hoverActive = false;
             g_hoverMonitor = nullptr;
             g_hoverDeadline = 0;
+            ClearPendingHoverReveal();
             CancelHoverExpireTimer();
         }
         g_windowTransitionValidationAttempt = 0;
@@ -2962,6 +3060,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         g_hoverActive = false;
         g_hoverMonitor = nullptr;
         g_hoverDeadline = 0;
+        ClearPendingHoverReveal();
         CancelHoverExpireTimer();
         if (g_workerMessageWindow) {
             SetTimer(g_workerMessageWindow, kPostMinimizeReassertTimerId, 2000, nullptr);
@@ -3346,7 +3445,7 @@ void LoadSettings() {
         for (int edge = 0; edge < 4; ++edge)
             if (wcscmp(position.get(), edges[edge]) == 0) g_settings.position[slot] = edge;
     }
-    g_settings.extraHoverMarginPx = std::clamp(Wh_GetIntSetting(L"extraHoverMarginPx"), 0, 200);
+    g_settings.hoverRevealDepthPx = std::clamp(Wh_GetIntSetting(L"hoverRevealDepthPx"), 0, 200);
     g_settings.autoHideDelayMs = std::clamp(Wh_GetIntSetting(L"autoHideDelayMs"), 0, 10000);
     g_settings.hideAllMonitors = false;
     g_settings.hoverAllMonitors = false;
@@ -3539,6 +3638,7 @@ void WhTool_ModUninit() {
     g_hoverActive = false;
     g_hoverMonitor = nullptr;
     g_hoverDeadline = 0;
+    ClearPendingHoverReveal();
     g_lastMinimizeTransitionTick = 0;
     for (auto& owner : g_fullscreenOwners) owner = {};
     InterlockedExchange(&g_refreshPosted, 0);
@@ -3567,7 +3667,7 @@ UINT finishSecondaryMessage;
 thread_local int trayReadEdge = -1;
 thread_local void* secondarySettingsReader;
 
-int PositionForMonitor(HMONITOR monitor, int* displaySlot = nullptr) {
+int PositionForMonitor(HMONITOR monitor) {
     if (!monitor || releasingPositions.load()) return -1;
     std::lock_guard lock(positionMutex);
     MonitorList monitors = GetCurrentMonitors();
@@ -3575,7 +3675,6 @@ int PositionForMonitor(HMONITOR monitor, int* displaySlot = nullptr) {
     BuildMonitorSelectionSlots(monitors, slots);
     for (size_t i = 0; i < monitors.count; ++i) {
         if (monitors.entries[i].monitor != monitor) continue;
-        if (displaySlot) *displaySlot = slots[i];
         return g_settings.position[slots[i]];
     }
     return -1;
@@ -4086,6 +4185,9 @@ BOOL PositioningInit() {
 }
 }  // namespace
 
+// Note: explorer.exe runs the native layout/work-area hooks directly
+// (using Wh_ModSettingsChanged(BOOL*) and Wh_ModBeforeUninit()), while
+// windhawk.exe uses the tool-mod boilerplate below.
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
@@ -4098,9 +4200,7 @@ BOOL PositioningInit() {
 // * WhTool_ModSettingsChanged
 // * WhTool_ModUninit
 //
-// Note: explorer.exe runs the native layout/work-area hooks directly
-// (using Wh_ModSettingsChanged(BOOL*) and Wh_ModBeforeUninit()), while
-// windhawk.exe uses this tool-mod boilerplate.
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
