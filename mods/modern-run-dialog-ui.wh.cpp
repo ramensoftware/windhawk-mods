@@ -4,7 +4,7 @@
 // @name:vi-VN      Giao diện Hộp thoại Run Hiện đại cho Windows 10 & 11
 // @description Replaces Run (Win + R) and the Run new task dialog in Task Manager, adding themes, history, suggestions, and custom commands
 // @description:ru-RU Заменяет окно «Выполнить» (Win + R) и диалог запуска новой задачи в Диспетчере задач, добавляя темы, историю, подсказки и собственные команды
-// @description:vi-VN Thay hộp thoại Run (Win + R) và Tạo tác vụ mới trong Task Manager bằng giao diện hiện đại với 13 chủ đề, lịch sử lệnh, gợi ý ứng dụng và bí danh tùy chỉnh.
+// @description:vi-VN Thay hộp thoại Run (Win + R) và Tạo tác vụ mới trong Task Manager bằng giao diện hiện đại với 14 chủ đề, lịch sử lệnh, gợi ý ứng dụng và bí danh tùy chỉnh.
 // @description:zh-CN 替换“运行”（Win + R）和任务管理器中的“运行新任务”对话框，添加主题、历史记录、建议和自定义命令
 // @description:zh-TW 取代「執行」（Win + R）和工作管理員的「執行新工作」對話方塊，新增佈景主題、歷程記錄、建議與自訂命令
 // @description:ja-JP 「ファイル名を指定して実行」（Win + R）とタスク マネージャーの「新しいタスクを実行する」を置き換え、テーマ、履歴、候補、カスタム コマンドを追加します
@@ -23,15 +23,16 @@
 // @description:tr-TR Çalıştır (Win + R) ve Görev Yöneticisi’ndeki Yeni görev çalıştır pencerelerinin yerine geçerek temalar, geçmiş, öneriler ve özel komutlar ekler
 // @description:hi-IN रन (Win + R) और कार्य प्रबंधक के «नया कार्य चलाएँ» संवाद की जगह थीम, इतिहास, सुझाव और कस्टम कमांड वाला संवाद देता है
 // @description:ar يستبدل نافذة «تشغيل» (Win + R) ومربع حوار «تشغيل مهمة جديدة» في إدارة المهام ويضيف نُسقًا وسجلًا واقتراحات وأوامر مخصصة
-// @version         7.0.1.0
+// @version         7.0.2.0
 // @author          caotu2005
 // @github          https://github.com/caotu2005
+// @donateUrl       https://github.com/sponsors/caotu2005
 // @include         explorer.exe
 // @include         Taskmgr.exe
 // @include         windhawk.exe
-// @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32 -lshlwapi -lcomctl32 -lversion -limm32 -lcomdlg32 -ld2d1 -ldwrite -ladvapi32 -lole32 -luuid -lwindowscodecs -lruntimeobject -loleaut32
+// @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32 -lshlwapi -lcomctl32 -lversion -limm32 -lcomdlg32 -ld2d1 -ldwrite -ladvapi32 -lole32 -luuid -lwindowscodecs -lruntimeobject -loleaut32 -lwinhttp
 // ==/WindhawkMod==
-// Build: 72
+// Build: 79
 
 // ==WindhawkModReadme==
 /*
@@ -127,7 +128,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
 // ==WindhawkModSettings==
 /*
 - appearanceGroup:
-  - themePreset: windows_blur
+  - themePreset: startup_mica
     $name: "Theme"
     $name:ru-RU: "Тема"
     $name:vi-VN: "Chủ đề giao diện"
@@ -171,7 +172,8 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:hi-IN: "रंग, पृष्ठभूमि और कोनों की गोलाई का तैयार संयोजन"
     $description:ar: "مجموعة جاهزة من الألوان والخلفية واستدارة الزوايا"
     $options:
-    - windows_blur: Windows 11 Blur (Recommended Default)
+    - startup_mica: WinUI 3 Mica (Startup Manager Style - Default)
+    - windows_blur: Windows 11 Blur
     - liquid_glass: Liquid Glass (Refractive Glass)
     - mica_alt: Windows 11 Mica (Soft Native Mica)
     - fluent_solid: Fluent Solid (Opaque Win11 Pill)
@@ -185,6 +187,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Soft Light Ivory)
     - custom: Custom Colors & Corner Radius
     $options:ru-RU:
+    - startup_mica: WinUI 3 Mica (Стиль Startup Manager — по умолчанию)
     - windows_blur: Windows 11 Blur (Рекомендуется по умолчанию)
     - liquid_glass: Liquid Glass (Преломляющее стекло)
     - mica_alt: Windows 11 Mica (Мягкий системный эффект Mica)
@@ -199,6 +202,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Мягкая слоновая кость)
     - custom: Свои цвета и радиус углов
     $options:vi-VN:
+    - startup_mica: WinUI 3 Mica (Giao diện Startup Manager - Mặc định)
     - windows_blur: Windows 11 Blur (Mặc định khuyên dùng)
     - liquid_glass: Liquid Glass (Kính trong suốt khúc xạ)
     - mica_alt: Windows 11 Mica (Bề mặt Mica mềm mại)
@@ -213,6 +217,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Nền giấy sáng dịu mắt)
     - custom: Tự tùy chỉnh màu & bo góc (Custom)
     $options:zh-CN:
+    - startup_mica: WinUI 3 Mica（Startup Manager 风格 - 默认）
     - windows_blur: Windows 11 Blur (推荐的默认主题)
     - liquid_glass: Liquid Glass (折射玻璃)
     - mica_alt: Windows 11 Mica (柔和的系统 Mica 效果)
@@ -227,6 +232,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (柔和的象牙白)
     - custom: 自定义颜色和圆角半径
     $options:zh-TW:
+    - startup_mica: WinUI 3 Mica（Startup Manager 風格 - 預設）
     - windows_blur: Windows 11 Blur (建議的預設佈景主題)
     - liquid_glass: Liquid Glass (折射玻璃)
     - mica_alt: Windows 11 Mica (柔和的原生 Mica 效果)
@@ -241,6 +247,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (柔和的象牙白)
     - custom: 自訂色彩與圓角半徑
     $options:ja-JP:
+    - startup_mica: WinUI 3 Mica（Startup Manager スタイル・既定）
     - windows_blur: Windows 11 Blur (推奨の既定値)
     - liquid_glass: Liquid Glass (屈折ガラス)
     - mica_alt: Windows 11 Mica (柔らかい標準 Mica)
@@ -255,6 +262,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (柔らかいアイボリー)
     - custom: 色と角の丸みをカスタマイズ
     $options:ko-KR:
+    - startup_mica: WinUI 3 Mica (Startup Manager 스타일 - 기본값)
     - windows_blur: Windows 11 Blur (권장 기본값)
     - liquid_glass: Liquid Glass (굴절 유리)
     - mica_alt: Windows 11 Mica (은은한 기본 Mica)
@@ -269,6 +277,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (은은한 아이보리)
     - custom: 사용자 지정 색상 및 모서리 반경
     $options:th-TH:
+    - startup_mica: WinUI 3 Mica (สไตล์ Startup Manager - ค่าเริ่มต้น)
     - windows_blur: Windows 11 Blur (ค่าเริ่มต้นที่แนะนำ)
     - liquid_glass: Liquid Glass (กระจกหักเหแสง)
     - mica_alt: Windows 11 Mica (เอฟเฟ็กต์ไมกาของระบบแบบนุ่มนวล)
@@ -283,6 +292,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (สีงาช้างอ่อน)
     - custom: กำหนดสีและรัศมีมุมเอง
     $options:id-ID:
+    - startup_mica: WinUI 3 Mica (Gaya Startup Manager - Default)
     - windows_blur: Windows 11 Blur (Default yang disarankan)
     - liquid_glass: Liquid Glass (Kaca refraktif)
     - mica_alt: Windows 11 Mica (Efek mika bawaan yang lembut)
@@ -297,6 +307,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Gading lembut)
     - custom: Warna dan radius sudut khusus
     $options:ms-MY:
+    - startup_mica: WinUI 3 Mica (Gaya Startup Manager - Lalai)
     - windows_blur: Windows 11 Blur (Lalai yang disyorkan)
     - liquid_glass: Liquid Glass (Kaca biasan)
     - mica_alt: Windows 11 Mica (Kesan mika asli yang lembut)
@@ -311,6 +322,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Gading lembut)
     - custom: Warna dan jejari sudut tersuai
     $options:fr-FR:
+    - startup_mica: WinUI 3 Mica (Style Startup Manager - Par défaut)
     - windows_blur: Windows 11 Blur (Valeur par défaut recommandée)
     - liquid_glass: Liquid Glass (Verre à réfraction)
     - mica_alt: Windows 11 Mica (Mica natif doux)
@@ -325,6 +337,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Ivoire doux)
     - custom: Couleurs et rayon des angles personnalisés
     $options:de-DE:
+    - startup_mica: WinUI 3 Mica (Startup-Manager-Stil - Standard)
     - windows_blur: Windows 11 Blur (Empfohlener Standard)
     - liquid_glass: Liquid Glass (Lichtbrechendes Glas)
     - mica_alt: Windows 11 Mica (Sanftes natives Mica)
@@ -339,6 +352,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Sanftes Elfenbein)
     - custom: Benutzerdefinierte Farben und Eckenradien
     $options:es-ES:
+    - startup_mica: WinUI 3 Mica (Estilo Startup Manager - Predeterminado)
     - windows_blur: Windows 11 Blur (Predeterminado recomendado)
     - liquid_glass: Liquid Glass (Vidrio refractivo)
     - mica_alt: Windows 11 Mica (Mica nativa suave)
@@ -353,6 +367,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Marfil suave)
     - custom: Colores y redondeo personalizados
     $options:pt-BR:
+    - startup_mica: WinUI 3 Mica (Estilo Startup Manager - Padrão)
     - windows_blur: Windows 11 Blur (Padrão recomendado)
     - liquid_glass: Liquid Glass (Vidro refrativo)
     - mica_alt: Windows 11 Mica (Mica nativa suave)
@@ -367,6 +382,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Marfim suave)
     - custom: Cores e arredondamento personalizados
     $options:it-IT:
+    - startup_mica: WinUI 3 Mica (Stile Startup Manager - Predefinito)
     - windows_blur: Windows 11 Blur (Predefinito consigliato)
     - liquid_glass: Liquid Glass (Vetro rifrangente)
     - mica_alt: Windows 11 Mica (Mica nativa tenue)
@@ -381,6 +397,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Avorio tenue)
     - custom: Colori e arrotondamento personalizzati
     $options:uk-UA:
+    - startup_mica: WinUI 3 Mica (Стиль Startup Manager — за замовчуванням)
     - windows_blur: Windows 11 Blur (Рекомендовано за замовчуванням)
     - liquid_glass: Liquid Glass (Заломлювальне скло)
     - mica_alt: Windows 11 Mica (М’який системний ефект Mica)
@@ -395,6 +412,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (М’який колір слонової кістки)
     - custom: Власні кольори й заокруглення
     $options:pl-PL:
+    - startup_mica: WinUI 3 Mica (Styl Startup Manager - Domyślny)
     - windows_blur: Windows 11 Blur (Zalecany domyślny)
     - liquid_glass: Liquid Glass (Szkło załamujące światło)
     - mica_alt: Windows 11 Mica (Stonowana natywna mika)
@@ -409,6 +427,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Delikatna kość słoniowa)
     - custom: Własne kolory i zaokrąglenia
     $options:nl-NL:
+    - startup_mica: WinUI 3 Mica (Startup Manager-stijl - Standaard)
     - windows_blur: Windows 11 Blur (Aanbevolen standaard)
     - liquid_glass: Liquid Glass (Lichtbrekend glas)
     - mica_alt: Windows 11 Mica (Zachte ingebouwde mica)
@@ -423,6 +442,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Zacht ivoor)
     - custom: Aangepaste kleuren en hoekafronding
     $options:tr-TR:
+    - startup_mica: WinUI 3 Mica (Startup Manager Stili - Varsayılan)
     - windows_blur: Windows 11 Blur (Önerilen varsayılan)
     - liquid_glass: Liquid Glass (Işığı kıran cam)
     - mica_alt: Windows 11 Mica (Yumuşak yerel mika)
@@ -437,6 +457,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (Yumuşak fildişi)
     - custom: Özel renkler ve köşe yarıçapı
     $options:hi-IN:
+    - startup_mica: WinUI 3 Mica (Startup Manager शैली - डिफ़ॉल्ट)
     - windows_blur: Windows 11 Blur (सुझाया गया डिफ़ॉल्ट)
     - liquid_glass: Liquid Glass (प्रकाश मोड़ने वाला काँच)
     - mica_alt: Windows 11 Mica (हल्का सिस्टम माइका)
@@ -451,6 +472,7 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     - warm_paper: Warm Paper (हल्का हाथीदाँत)
     - custom: कस्टम रंग और कोनों की गोलाई
     $options:ar:
+    - startup_mica: WinUI 3 Mica (نمط Startup Manager - افتراضي)
     - windows_blur: Windows 11 Blur (الإعداد الافتراضي الموصى به)
     - liquid_glass: Liquid Glass (زجاج كاسر للضوء)
     - mica_alt: Windows 11 Mica (ميكا النظام الناعمة)
@@ -786,26 +808,26 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $name:hi-IN: "पृष्ठभूमि की अपारदर्शिता"
     $name:ar: "عتامة الخلفية"
     $description: "Opacity of the image and window background, including when no image is set. 12–100% (default 60%)"
-    $description:ru-RU: "Непрозрачность изображения и фона окна, в том числе без изображения; 12–100% (по умолчанию 84%)"
+    $description:ru-RU: "Непрозрачность изображения и фона окна, в том числе без изображения; 12–100% (по умолчанию 60%)"
     $description:vi-VN: "Điều chỉnh độ đậm/trong suốt của ảnh nền và nền hộp thoại, kể cả khi không đặt ảnh nền. 12–100% (mặc định 60%)"
-    $description:zh-CN: "图像和窗口背景的不透明度，未设置图像时也适用。12–100%（默认 84%）"
-    $description:zh-TW: "圖片與視窗背景的不透明度，即使未設定圖片也適用。12–100%（預設 84%）"
-    $description:ja-JP: "画像とウィンドウの背景の不透明度です。画像が未設定の場合にも適用されます。12～100% (既定値: 84%)"
-    $description:ko-KR: "이미지와 창 배경의 불투명도입니다. 이미지를 설정하지 않은 경우에도 적용됩니다. 12~100%(기본값: 84%)"
-    $description:th-TH: "ปรับความทึบของรูปภาพและพื้นหลังหน้าต่าง แม้ไม่ได้ตั้งรูปภาพพื้นหลัง ตั้งได้ 12–100% (ค่าเริ่มต้น 84%)"
+    $description:zh-CN: "图像和窗口背景的不透明度，未设置图像时也适用。12–100%（默认 60%）"
+    $description:zh-TW: "圖片與視窗背景的不透明度，即使未設定圖片也適用。12–100%（預設 60%）"
+    $description:ja-JP: "画像とウィンドウの背景の不透明度です。画像が未設定の場合にも適用されます。12～100% (既定値: 60%)"
+    $description:ko-KR: "이미지와 창 배경의 불투명도입니다. 이미지를 설정하지 않은 경우에도 적용됩니다. 12~100%(기본값: 60%)"
+    $description:th-TH: "ปรับความทึบของรูปภาพและพื้นหลังหน้าต่าง แม้ไม่ได้ตั้งรูปภาพพื้นหลัง ตั้งได้ 12–100% (ค่าเริ่มต้น 60%)"
     $description:id-ID: "Opasitas gambar dan latar belakang jendela, termasuk saat gambar belum dipilih. 12–100% (default 60%)"
-    $description:ms-MY: "Kelegapan imej dan latar belakang tetingkap, walaupun tiada imej dipilih. 12–100% (lalai 84%)"
-    $description:fr-FR: "Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)"
-    $description:de-DE: "Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)"
-    $description:es-ES: "Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)"
-    $description:pt-BR: "Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 84%)"
-    $description:it-IT: "Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (84% per impostazione predefinita)"
-    $description:uk-UA: "Непрозорість зображення й фону вікна, зокрема без зображення. 12–100% (за замовчуванням 84%)"
-    $description:pl-PL: "Krycie obrazu i tła okna, także bez obrazu. 12–100% (domyślnie 84%)"
-    $description:nl-NL: "Dekking van de afbeelding en de vensterachtergrond, ook zonder afbeelding. 12–100% (standaard 84%)"
-    $description:tr-TR: "Resmin ve pencere arka planının opaklığı. Resim seçilmediğinde de geçerlidir. %12–100 (varsayılan %84)"
-    $description:hi-IN: "छवि और विंडो की पृष्ठभूमि की अपारदर्शिता। छवि न चुने जाने पर भी लागू। 12–100% (डिफ़ॉल्ट 84%)"
-    $description:ar: "عتامة الصورة وخلفية النافذة حتى عند عدم تعيين صورة. من 12٪ إلى 100٪ (الافتراضي 84٪)"
+    $description:ms-MY: "Kelegapan imej dan latar belakang tetingkap, walaupun tiada imej dipilih. 12–100% (lalai 60%)"
+    $description:fr-FR: "Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (60 % par défaut)"
+    $description:de-DE: "Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 60 %)"
+    $description:es-ES: "Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (60 % de forma predeterminada)"
+    $description:pt-BR: "Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 60%)"
+    $description:it-IT: "Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (60% per impostazione predefinita)"
+    $description:uk-UA: "Непрозорість зображення й фону вікна, зокрема без зображення. 12–100% (за замовчуванням 60%)"
+    $description:pl-PL: "Krycie obrazu i tła okna, także bez obrazu. 12–100% (domyślnie 60%)"
+    $description:nl-NL: "Dekking van de afbeelding en de vensterachtergrond, ook zonder afbeelding. 12–100% (standaard 60%)"
+    $description:tr-TR: "Resmin ve pencere arka planının opaklığı. Resim seçilmediğinde de geçerlidir. %12–100 (varsayılan %60)"
+    $description:hi-IN: "छवि और विंडो की पृष्ठभूमि की अपारदर्शिता। छवि न चुने जाने पर भी लागू। 12–100% (डिफ़ॉल्ट 60%)"
+    $description:ar: "عتامة الصورة وخلفية النافذة حتى عند عدم تعيين صورة. من 12٪ إلى 100٪ (الافتراضي 60٪)"
   - language: auto
     $name: "Display Language"
     $name:ru-RU: "Язык интерфейса"
@@ -2527,6 +2549,411 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
     $description:tr-TR: "Ctrl + ,"
     $description:hi-IN: "Ctrl + ,"
     $description:ar: "Ctrl + ,"
+  - buttonOrder: modern
+    $name: "Button order"
+    $name:ru-RU: "Порядок кнопок действий"
+    $name:vi-VN: "Thứ tự nút thao tác"
+    $name:zh-CN: "操作按钮顺序"
+    $name:zh-TW: "動作按鈕順序"
+    $name:ja-JP: "ボタンの並び順"
+    $name:ko-KR: "작업 버튼 순서"
+    $name:th-TH: "ลำดับปุ่มคำสั่ง"
+    $name:id-ID: "Urutan Tombol Aksi"
+    $name:ms-MY: "Susunan Butang Tindakan"
+    $name:fr-FR: "Ordre des boutons"
+    $name:de-DE: "Schaltflächenreihenfolge"
+    $name:es-ES: "Orden de los botones"
+    $name:pt-BR: "Ordem dos botões"
+    $name:it-IT: "Ordine dei pulsanti"
+    $name:uk-UA: "Порядок кнопок дій"
+    $name:pl-PL: "Kolejność przycisków"
+    $name:nl-NL: "Knopvolgorde"
+    $name:tr-TR: "Düğme Sırası"
+    $name:hi-IN: "बटन क्रम"
+    $name:ar: "ترتيب أزرار الإجراءات"
+    $description: "Modern: Browse, Run, Close. Windows: Run, Close, Browse (same order as the original Run dialog: OK, Cancel, Browse)."
+    $description:ru-RU: "Современный: Обзор, ОК, Отмена. Windows: ОК, Отмена, Обзор (как в классическом Run)"
+    $description:vi-VN: "Hiện đại: Duyệt, Chạy, Đóng. Windows: Chạy, Đóng, Duyệt (giống hộp thoại Run gốc)"
+    $description:zh-CN: "现代：浏览、运行、关闭；Windows：运行、关闭、浏览"
+    $description:zh-TW: "現代：瀏覽、執行、關閉；Windows：執行、關閉、瀏覽"
+    $description:ja-JP: "モダン: 参照・実行・閉じる / Windows: 実行・閉じる・参照"
+    $description:ko-KR: "모던: 찾아보기, 실행, 닫기 / Windows: 실행, 닫기, 찾아보기"
+    $description:th-TH: "ทันสมัย: เรียกดู, รัน, ปิด / Windows: รัน, ปิด, เรียกดู"
+    $description:id-ID: "Modern: Telusuri, Jalankan, Tutup / Windows: Jalankan, Tutup, Telusuri"
+    $description:ms-MY: "Moden: Semak imbas, Jalan, Tutup / Windows: Jalan, Tutup, Semak imbas"
+    $description:fr-FR: "Moderne : Parcourir, Exécuter, Fermer / Windows : Exécuter, Fermer, Parcourir"
+    $description:de-DE: "Modern: Durchsuchen, OK, Abbrechen / Windows: OK, Abbrechen, Durchsuchen"
+    $description:es-ES: "Moderno: Examinar, Ejecutar, Cerrar / Windows: Ejecutar, Cerrar, Examinar"
+    $description:pt-BR: "Moderno: Procurar, Executar, Fechar / Windows: Executar, Fechar, Procurar"
+    $description:it-IT: "Moderno: Sfoglia, Esegui, Chiudi / Windows: Esegui, Chiudi, Sfoglia"
+    $description:uk-UA: "Сучасний: Огляд, Запуск, Закрити / Windows: Запуск, Закрити, Огляд"
+    $description:pl-PL: "Nowoczesny: Przeglądaj, Uruchom, Zamknij / Windows: Uruchom, Zamknij, Przeglądaj"
+    $description:nl-NL: "Modern: Bladeren, Uitvoeren, Sluiten / Windows: Uitvoeren, Sluiten, Bladeren"
+    $description:tr-TR: "Modern: Gözat, Çalıştır, Kapat / Windows: Çalıştır, Kapat, Gözat"
+    $description:hi-IN: "आधुनिक: ब्राउज़, चलाएँ, बंद / Windows: चलाएँ, बंद, ब्राउज़"
+    $description:ar: "حديث: استعراض، تشغيل، إغلاق / Windows: تشغيل، إغلاق، استعراض"
+    $options:
+    - modern: "Modern: Browse, Run, Close"
+    - windows: "Windows: Run, Close, Browse"
+    $options:ru-RU:
+    - modern: "Современный: Обзор, ОК, Отмена"
+    - windows: "Windows: ОК, Отмена, Обзор"
+    $options:vi-VN:
+    - modern: "Hiện đại: Duyệt, Chạy, Đóng"
+    - windows: "Windows: Chạy, Đóng, Duyệt"
+    $options:zh-CN:
+    - modern: "现代：浏览、运行、关闭"
+    - windows: "Windows：运行、关闭、浏览"
+    $options:zh-TW:
+    - modern: "現代：瀏覽、執行、關閉"
+    - windows: "Windows：執行、關閉、瀏覽"
+    $options:ja-JP:
+    - modern: "モダン: 参照、実行、閉じる"
+    - windows: "Windows: 実行、閉じる、参照"
+    $options:ko-KR:
+    - modern: "모던: 찾아보기, 실행, 닫기"
+    - windows: "Windows: 실행, 닫기, 찾아보기"
+    $options:th-TH:
+    - modern: "ทันสมัย: เรียกดู, รัน, ปิด"
+    - windows: "Windows: รัน, ปิด, เรียกดู"
+    $options:id-ID:
+    - modern: "Modern: Telusuri, Jalankan, Tutup"
+    - windows: "Windows: Jalankan, Tutup, Telusuri"
+    $options:ms-MY:
+    - modern: "Moden: Semak imbas, Jalan, Tutup"
+    - windows: "Windows: Jalan, Tutup, Semak imbas"
+    $options:fr-FR:
+    - modern: "Moderne : Parcourir, Exécuter, Fermer"
+    - windows: "Windows : Exécuter, Fermer, Parcourir"
+    $options:de-DE:
+    - modern: "Modern: Durchsuchen, Ausführen, Schließen"
+    - windows: "Windows: Ausführen, Schließen, Durchsuchen"
+    $options:es-ES:
+    - modern: "Moderno: Examinar, Ejecutar, Cerrar"
+    - windows: "Windows: Ejecutar, Cerrar, Examinar"
+    $options:pt-BR:
+    - modern: "Moderno: Procurar, Executar, Fechar"
+    - windows: "Windows: Executar, Fechar, Procurar"
+    $options:it-IT:
+    - modern: "Moderno: Sfoglia, Esegui, Chiudi"
+    - windows: "Windows: Esegui, Chiudi, Sfoglia"
+    $options:uk-UA:
+    - modern: "Сучасний: Огляд, Запуск, Закрити"
+    - windows: "Windows: Запуск, Закрити, Огляд"
+    $options:pl-PL:
+    - modern: "Nowoczesny: Przeglądaj, Uruchom, Zamknij"
+    - windows: "Windows: Uruchom, Zamknij, Przeglądaj"
+    $options:nl-NL:
+    - modern: "Modern: Bladeren, Uitvoeren, Sluiten"
+    - windows: "Windows: Uitvoeren, Sluiten, Bladeren"
+    $options:tr-TR:
+    - modern: "Modern: Gözat, Çalıştır, Kapat"
+    - windows: "Windows: Çalıştır, Kapat, Gözat"
+    $options:hi-IN:
+    - modern: "आधुनिक: ब्राउज़, चलाएँ, बंद"
+    - windows: "Windows: चलाएँ, बंद, ब्राउज़"
+    $options:ar:
+    - modern: "حديث: استعراض، تشغيل، إغلاق"
+    - windows: "Windows: تشغيل، إغلاق، استعراض"
+  - buttonColorStyle: default
+    $name: "Button colors"
+    $name:ru-RU: "Стиль цвета кнопок"
+    $name:vi-VN: "Kiểu màu nút thao tác"
+    $name:zh-CN: "按钮颜色样式"
+    $name:zh-TW: "按鈕色彩樣式"
+    $name:ja-JP: "ボタンの色スタイル"
+    $name:ko-KR: "버튼 색상 스타일"
+    $name:th-TH: "สไตล์สีปุ่ม"
+    $name:id-ID: "Gaya Warna Tombol"
+    $name:ms-MY: "Gaya Warna Butang"
+    $name:fr-FR: "Style de couleur des boutons"
+    $name:de-DE: "Schaltflächenfarben"
+    $name:es-ES: "Estilo de color de botones"
+    $name:pt-BR: "Estilo de cor dos botões"
+    $name:it-IT: "Stile colore pulsanti"
+    $name:uk-UA: "Стиль кольору кнопок"
+    $name:pl-PL: "Styl kolorów przycisków"
+    $name:nl-NL: "Knopkleurstijl"
+    $name:tr-TR: "Düğme Renk Stili"
+    $name:hi-IN: "बटन रंग शैली"
+    $name:ar: "نمط ألوان الأزرار"
+    $description: "Default: blue Run / red Close. Neutral: Run, Close and Settings look like Browse (and use the Browse button color). Transparent: no fill so the dialog background shows through, with a visible outline; the custom colors below are ignored."
+    $description:ru-RU: "По умолчанию, Нейтральный (все одинаковые) или Прозрачный (виден фон)"
+    $description:vi-VN: "Chọn màu mặc định (Chạy xanh / Đóng đỏ), Trung tính (đồng màu), hoặc Trong suốt"
+    $description:zh-CN: "默认（蓝运行/红关闭）、中性或透明描边"
+    $description:zh-TW: "預設（藍執行/紅關閉）、中性或透明外框"
+    $description:ja-JP: "既定（青/赤）、ニュートラル、または透明枠線"
+    $description:ko-KR: "기본(파란 실행/빨간 닫기), 중립 또는 투명"
+    $description:th-TH: "ค่าเริ่มต้น, สีกลาง หรือโปร่งใส"
+    $description:id-ID: "Default, Netral, atau Transparan"
+    $description:ms-MY: "Lalai, Neutral atau Lutsinar"
+    $description:fr-FR: "Défaut, Neutre ou Transparent"
+    $description:de-DE: "Standard, Neutral oder Transparent"
+    $description:es-ES: "Predeterminado, Neutro o Transparente"
+    $description:pt-BR: "Padrão, Neutro ou Transparente"
+    $description:it-IT: "Predefinito, Neutro o Trasparente"
+    $description:uk-UA: "Типово, Нейтральний або Прозорий"
+    $description:pl-PL: "Domyślny, Neutralny lub Przezroczysty"
+    $description:nl-NL: "Standaard, Neutraal of Transparant"
+    $description:tr-TR: "Varsayılan, Nötr veya Şeffaf"
+    $description:hi-IN: "डिफ़ॉल्ट, तटस्थ या पारदर्शी"
+    $description:ar: "افتراضي أو محايد أو شفاف"
+    $options:
+    - default: "Default (blue Run, red Close)"
+    - neutral: "Neutral (all buttons the same)"
+    - transparent: "Transparent (dialog background shows through)"
+    $options:ru-RU:
+    - default: "По умолчанию (синий ОК, красный Отмена)"
+    - neutral: "Нейтральный (все кнопки одинаковые)"
+    - transparent: "Прозрачный (прозрачный фон с контуром)"
+    $options:vi-VN:
+    - default: "Mặc định (Chạy xanh, Đóng đỏ)"
+    - neutral: "Trung tính (tất cả nút đồng màu)"
+    - transparent: "Trong suốt (lộ nền hộp thoại)"
+    $options:zh-CN:
+    - default: "默认（蓝运行，红关闭）"
+    - neutral: "中性（所有按钮统一）"
+    - transparent: "透明（透出背景）"
+    $options:zh-TW:
+    - default: "預設（藍執行，紅關閉）"
+    - neutral: "中性（所有按鈕一致）"
+    - transparent: "透明（透出背景）"
+    $options:ja-JP:
+    - default: "既定（青の実行、赤の閉じる）"
+    - neutral: "ニュートラル（すべて統一）"
+    - transparent: "透明（背景透過）"
+    $options:ko-KR:
+    - default: "기본 (파란 실행, 빨간 닫기)"
+    - neutral: "중립 (모든 버튼 동일)"
+    - transparent: "투명 (배경 비침)"
+    $options:th-TH:
+    - default: "ค่าเริ่มต้น (รันน้ำเงิน, ปิดแดง)"
+    - neutral: "สีกลาง (ทุกปุ่มเหมือนกัน)"
+    - transparent: "โปร่งใส (เห็นพื้นหลัง)"
+    $options:id-ID:
+    - default: "Default (Jalankan biru, Tutup merah)"
+    - neutral: "Netral (semua tombol sama)"
+    - transparent: "Transparan (tembus latar)"
+    $options:ms-MY:
+    - default: "Lalai (Jalan biru, Tutup merah)"
+    - neutral: "Neutral (semua butang sama)"
+    - transparent: "Lutsinar (tembus latar)"
+    $options:fr-FR:
+    - default: "Défaut (Exécuter bleu, Fermer rouge)"
+    - neutral: "Neutre (boutons identiques)"
+    - transparent: "Transparent (fond visible)"
+    $options:de-DE:
+    - default: "Standard (Blau / Rot)"
+    - neutral: "Neutral (alle gleich)"
+    - transparent: "Transparent (Hintergrund sichtbar)"
+    $options:es-ES:
+    - default: "Predeterminado (azul / rojo)"
+    - neutral: "Neutro (todos iguales)"
+    - transparent: "Transparente (fondo visible)"
+    $options:pt-BR:
+    - default: "Padrão (azul / vermelho)"
+    - neutral: "Neutro (todos iguais)"
+    - transparent: "Transparente (fundo visível)"
+    $options:it-IT:
+    - default: "Predefinito (blu / rosso)"
+    - neutral: "Neutro (tutti uguali)"
+    - transparent: "Trasparente (sfondo visibile)"
+    $options:uk-UA:
+    - default: "Типово (синій / червоний)"
+    - neutral: "Нейтральний (усі однакові)"
+    - transparent: "Прозорий (видно фон)"
+    $options:pl-PL:
+    - default: "Domyślny (niebieski / czerwony)"
+    - neutral: "Neutralny (wszystkie jednakowe)"
+    - transparent: "Przezroczysty (widoczne tło)"
+    $options:nl-NL:
+    - default: "Standaard (blauw / rood)"
+    - neutral: "Neutraal (alle knoppen gelijk)"
+    - transparent: "Transparant (achtergrond zichtbaar)"
+    $options:tr-TR:
+    - default: "Varsayılan (mavi / kırmızı)"
+    - neutral: "Nötr (tüm düğmeler aynı)"
+    - transparent: "Şeffaf (arka plan görünür)"
+    $options:hi-IN:
+    - default: "डिफ़ॉल्ट (नीला / लाल)"
+    - neutral: "तटस्थ (सभी बटन समान)"
+    - transparent: "पारदर्शी (पृष्ठभूमि दिखे)"
+    $options:ar:
+    - default: "افتراضي (تشغيل أزرق، إغلاق أحمر)"
+    - neutral: "محايد (جميع الأزرار متماثلة)"
+    - transparent: "شفاف (تظهر الخلفية)"
+  - browseButtonColor: ""
+    $name: "Custom Browse button color"
+    $name:ru-RU: "Цвет кнопки «Обзор»"
+    $name:vi-VN: "Màu nút Duyệt"
+    $name:zh-CN: "自定义浏览按钮颜色"
+    $name:zh-TW: "自訂瀏覽按鈕色彩"
+    $name:ja-JP: "参照ボタンの色"
+    $name:ko-KR: "찾아보기 버튼 색상"
+    $name:th-TH: "สีปุ่มเรียกดู"
+    $name:id-ID: "Warna Tombol Telusuri"
+    $name:ms-MY: "Warna Butang Semak Imbas"
+    $name:fr-FR: "Couleur du bouton Parcourir"
+    $name:de-DE: "Farbe Durchsuchen-Button"
+    $name:es-ES: "Color botón Examinar"
+    $name:pt-BR: "Cor do botão Procurar"
+    $name:it-IT: "Colore pulsante Sfoglia"
+    $name:uk-UA: "Колір кнопки Огляд"
+    $name:pl-PL: "Kolor przycisku Przeglądaj"
+    $name:nl-NL: "Kleur knop Bladeren"
+    $name:tr-TR: "Gözat Düğmesi Rengi"
+    $name:hi-IN: "ब्राउज़ बटन रंग"
+    $name:ar: "لون زر الاستعراض"
+    $description: "Hex color, e.g. #3A3F4B. Leave empty for the default. With Button colors set to Neutral, all buttons use this color."
+    $description:ru-RU: "Свой цвет кнопки «Обзор» (в нейтральном стиле применяется ко всем кнопкам)"
+    $description:vi-VN: "Màu tùy chỉnh cho nút Duyệt (cũng áp dụng cho tất cả nút khi chọn kiểu Trung tính)"
+    $description:zh-CN: "十六进制颜色，中性样式下应用于所有按钮"
+    $description:zh-TW: "十六進位色碼，中性樣式套用於所有按鈕"
+    $description:ja-JP: "16進カラー。ニュートラル時は全ボタンに適用"
+    $description:ko-KR: "HEX 색상. 중립 모드에서는 모든 버튼에 적용"
+    $description:th-TH: "รหัสสี Hex (ใช้กับทุกปุ่มเมื่อเลือกสีกลาง)"
+    $description:id-ID: "Warna Hex (dipakai semua tombol pada mode Netral)"
+    $description:ms-MY: "Warna Hex (diguna semua butang dalam mod Neutral)"
+    $description:fr-FR: "Couleur Hex (appliquée à tous en mode Neutre)"
+    $description:de-DE: "Hex-Farbe (bei Neutral für alle Buttons)"
+    $description:es-ES: "Color Hex (usado por todos en modo Neutro)"
+    $description:pt-BR: "Cor Hex (usada por todos no modo Neutro)"
+    $description:it-IT: "Colore Hex (usato da tutti in modalità Neutro)"
+    $description:uk-UA: "Hex-колір (у нейтральному режимі для всіх кнопок)"
+    $description:pl-PL: "Kolor Hex (dla wszystkich w trybie Neutralnym)"
+    $description:nl-NL: "Hex-kleur (voor alle knoppen bij Neutraal)"
+    $description:tr-TR: "Hex renk (Nötr modda tüm düğmelere uygulanır)"
+    $description:hi-IN: "हेक्स रंग (तटस्थ मोड में सभी बटनों पर लागू)"
+    $description:ar: "لون Hex (يُطبق على الكل في الوضع المحايد)"
+  - settingsButtonColor: ""
+    $name: "Custom Settings button color"
+    $name:ru-RU: "Цвет кнопки «Настройки»"
+    $name:vi-VN: "Màu nút Cài đặt"
+    $name:zh-CN: "自定义设置按钮颜色"
+    $name:zh-TW: "自訂設定按鈕色彩"
+    $name:ja-JP: "設定ボタンの色"
+    $name:ko-KR: "설정 버튼 색상"
+    $name:th-TH: "สีปุ่มตั้งค่า"
+    $name:id-ID: "Warna Tombol Pengaturan"
+    $name:ms-MY: "Warna Butang Tetapan"
+    $name:fr-FR: "Couleur du bouton Paramètres"
+    $name:de-DE: "Farbe Einstellungen-Button"
+    $name:es-ES: "Color botón Ajustes"
+    $name:pt-BR: "Cor do botão Configurações"
+    $name:it-IT: "Colore pulsante Impostazioni"
+    $name:uk-UA: "Колір кнопки Налаштування"
+    $name:pl-PL: "Kolor przycisku Ustawienia"
+    $name:nl-NL: "Kleur knop Instellingen"
+    $name:tr-TR: "Ayarlar Düğmesi Rengi"
+    $name:hi-IN: "सेटिंग्स बटन रंग"
+    $name:ar: "لون زر الإعدادات"
+    $description: "Hex color, e.g. #3A3F4B. Leave empty for the default. Ignored when Button colors is Neutral."
+    $description:ru-RU: "Свой цвет кнопки настроек (игнорируется в нейтральном/прозрачном стиле)"
+    $description:vi-VN: "Màu tùy chỉnh cho nút Cài đặt (bỏ qua khi chọn kiểu Trung tính hoặc Trong suốt)"
+    $description:zh-CN: "设置按钮的十六进制颜色"
+    $description:zh-TW: "設定按鈕的十六進位色碼"
+    $description:ja-JP: "設定ボタンの16進カラー"
+    $description:ko-KR: "설정 버튼 HEX 색상"
+    $description:th-TH: "รหัสสี Hex สำหรับปุ่มตั้งค่า"
+    $description:id-ID: "Warna Hex untuk tombol Pengaturan"
+    $description:ms-MY: "Warna Hex untuk butang Tetapan"
+    $description:fr-FR: "Couleur Hex du bouton Paramètres"
+    $description:de-DE: "Hex-Farbe für Einstellungen"
+    $description:es-ES: "Color Hex para Ajustes"
+    $description:pt-BR: "Cor Hex para Configurações"
+    $description:it-IT: "Colore Hex per Impostazioni"
+    $description:uk-UA: "Hex-колір для Налаштувань"
+    $description:pl-PL: "Kolor Hex dla Ustawień"
+    $description:nl-NL: "Hex-kleur voor Instellingen"
+    $description:tr-TR: "Ayarlar düğmesi Hex rengi"
+    $description:hi-IN: "सेटिंग्स बटन का हेक्स रंग"
+    $description:ar: "لون Hex لزر الإعدادات"
+  - runButtonColor: ""
+    $name: "Custom Run button color"
+    $name:ru-RU: "Цвет кнопки «Выполнить»"
+    $name:vi-VN: "Màu nút Chạy"
+    $name:zh-CN: "自定义运行按钮颜色"
+    $name:zh-TW: "自訂執行按鈕色彩"
+    $name:ja-JP: "実行ボタンの色"
+    $name:ko-KR: "실행 버튼 색상"
+    $name:th-TH: "สีปุ่มรัน"
+    $name:id-ID: "Warna Tombol Jalankan"
+    $name:ms-MY: "Warna Butang Jalan"
+    $name:fr-FR: "Couleur du bouton Exécuter"
+    $name:de-DE: "Farbe Ausführen-Button"
+    $name:es-ES: "Color botón Ejecutar"
+    $name:pt-BR: "Cor do botão Executar"
+    $name:it-IT: "Colore pulsante Esegui"
+    $name:uk-UA: "Колір кнопки Запуск"
+    $name:pl-PL: "Kolor przycisku Uruchom"
+    $name:nl-NL: "Kleur knop Uitvoeren"
+    $name:tr-TR: "Çalıştır Düğmesi Rengi"
+    $name:hi-IN: "चलाएँ बटन रंग"
+    $name:ar: "لون زر التشغيل"
+    $description: "Hex color, e.g. #2E7D32. Leave empty for the default. Ignored when Button colors is Neutral."
+    $description:ru-RU: "Свой цвет кнопки запуска (игнорируется в нейтральном/прозрачном стиле)"
+    $description:vi-VN: "Màu tùy chỉnh cho nút Chạy (bỏ qua khi chọn kiểu Trung tính hoặc Trong suốt)"
+    $description:zh-CN: "运行按钮的十六进制颜色"
+    $description:zh-TW: "執行按鈕的十六進位色碼"
+    $description:ja-JP: "実行ボタンの16進カラー"
+    $description:ko-KR: "실행 버튼 HEX 색상"
+    $description:th-TH: "รหัสสี Hex สำหรับปุ่มรัน"
+    $description:id-ID: "Warna Hex untuk tombol Jalankan"
+    $description:ms-MY: "Warna Hex untuk butang Jalan"
+    $description:fr-FR: "Couleur Hex du bouton Exécuter"
+    $description:de-DE: "Hex-Farbe für Ausführen"
+    $description:es-ES: "Color Hex para Ejecutar"
+    $description:pt-BR: "Cor Hex para Executar"
+    $description:it-IT: "Colore Hex per Esegui"
+    $description:uk-UA: "Hex-колір для Запуску"
+    $description:pl-PL: "Kolor Hex dla Uruchom"
+    $description:nl-NL: "Hex-kleur voor Uitvoeren"
+    $description:tr-TR: "Çalıştır düğmesi Hex rengi"
+    $description:hi-IN: "चलाएँ बटन का हेक्स रंग"
+    $description:ar: "لون Hex لزر التشغيل"
+  - closeButtonColor: ""
+    $name: "Custom Close button color"
+    $name:ru-RU: "Цвет кнопки «Закрыть»"
+    $name:vi-VN: "Màu nút Đóng"
+    $name:zh-CN: "自定义关闭按钮颜色"
+    $name:zh-TW: "自訂關閉按鈕色彩"
+    $name:ja-JP: "閉じるボタンの色"
+    $name:ko-KR: "닫기 버튼 색상"
+    $name:th-TH: "สีปุ่มปิด"
+    $name:id-ID: "Warna Tombol Tutup"
+    $name:ms-MY: "Warna Butang Tutup"
+    $name:fr-FR: "Couleur du bouton Fermer"
+    $name:de-DE: "Farbe Schließen-Button"
+    $name:es-ES: "Color botón Cerrar"
+    $name:pt-BR: "Cor do botão Fechar"
+    $name:it-IT: "Colore pulsante Chiudi"
+    $name:uk-UA: "Колір кнопки Закрити"
+    $name:pl-PL: "Kolor przycisku Zamknij"
+    $name:nl-NL: "Kleur knop Sluiten"
+    $name:tr-TR: "Kapat Düğmesi Rengi"
+    $name:hi-IN: "बंद बटन रंग"
+    $name:ar: "لون زر الإغلاق"
+    $description: "Hex color, e.g. #B3261E (shown on hover in the Fluent layout). Leave empty for the default. Ignored when Button colors is Neutral."
+    $description:ru-RU: "Свой цвет кнопки закрытия (в стиле Fluent виден при наведении)"
+    $description:vi-VN: "Màu tùy chỉnh cho nút Đóng (hiện khi di chuột ở bố cục Fluent)"
+    $description:zh-CN: "关闭按钮的十六进制颜色"
+    $description:zh-TW: "關閉按鈕的十六進位色碼"
+    $description:ja-JP: "閉じるボタンの16進カラー"
+    $description:ko-KR: "닫기 버튼 HEX 색상"
+    $description:th-TH: "รหัสสี Hex สำหรับปุ่มปิด"
+    $description:id-ID: "Warna Hex untuk tombol Tutup"
+    $description:ms-MY: "Warna Hex untuk butang Tutup"
+    $description:fr-FR: "Couleur Hex du bouton Fermer"
+    $description:de-DE: "Hex-Farbe für Schließen"
+    $description:es-ES: "Color Hex para Cerrar"
+    $description:pt-BR: "Cor Hex para Fechar"
+    $description:it-IT: "Colore Hex per Chiudi"
+    $description:uk-UA: "Hex-колір для Закрити"
+    $description:pl-PL: "Kolor Hex dla Zamknij"
+    $description:nl-NL: "Hex-kleur voor Sluiten"
+    $description:tr-TR: "Kapat düğmesi Hex rengi"
+    $description:hi-IN: "बंद बटन का हेक्स रंग"
+    $description:ar: "لون Hex لزر الإغلاق"
   $name: "Action Buttons"
   $name:ru-RU: "Кнопки действий"
   $name:vi-VN: "Các nút thao tác"
@@ -3345,43 +3772,925 @@ Use **Commands** in Modern Run Settings to add, edit, or remove custom commands.
 - experimentalGroup:
   - macOsUi: false
     $name: "macOS 27 UI Style"
-    $name:vi-VN: "Giao diện macOS 27 (Thử nghiệm)"
+    $name:ru-RU: "Переключить на macOS 27"
+    $name:vi-VN: "Chuyển sang giao diện macOS 27"
+    $name:zh-CN: "切换为 macOS 27 界面"
+    $name:zh-TW: "切換為 macOS 27 介面"
+    $name:ja-JP: "macOS 27 UI に切り替え"
+    $name:ko-KR: "macOS 27 UI로 전환"
+    $name:th-TH: "สลับเป็น UI แบบ macOS 27"
+    $name:id-ID: "Beralih ke UI macOS 27"
+    $name:ms-MY: "Tukar ke UI macOS 27"
+    $name:fr-FR: "Passer à l'interface macOS 27"
+    $name:de-DE: "Auf macOS 27 UI umschalten"
+    $name:es-ES: "Cambiar a interfaz macOS 27"
+    $name:pt-BR: "Mudar para interface macOS 27"
+    $name:it-IT: "Passa all'interfaccia macOS 27"
+    $name:uk-UA: "Перемкнути на macOS 27"
+    $name:pl-PL: "Przełącz na styl macOS 27"
+    $name:nl-NL: "Schakel naar macOS 27-UI"
+    $name:tr-TR: "macOS 27 Arayüzüne Geç"
+    $name:hi-IN: "macOS 27 UI पर स्विच करें"
+    $name:ar: "التبديل إلى واجهة macOS 27"
     $description: "Switch both Settings and Run dialog completely to macOS 27 style with traffic lights and San Francisco font"
-    $description:vi-VN: "Chuyển toàn bộ cửa sổ Cài đặt và hộp thoại Run sang phong cách macOS 27 (kèm 3 đèn giao thông và phông San Francisco)"
+    $description:ru-RU: "Полный стиль macOS 27 для настроек и окна Run со светофором и шрифтом San Francisco (без перезапуска Проводника)"
+    $description:vi-VN: "Chuyển toàn bộ Cài đặt & hộp thoại Run sang phong cách macOS 27, kèm 3 đèn giao thông và phông San Francisco (tự khởi động lại Run & Cài đặt)"
+    $description:zh-CN: "将设置和运行对话框切换为 macOS 27 风格与 San Francisco 字体"
+    $description:zh-TW: "將設定與執行對話方塊切換為 macOS 27 風格與 San Francisco 字型"
+    $description:ja-JP: "設定と実行ダイアログを macOS 27 スタイルと San Francisco フォントに変更"
+    $description:ko-KR: "설정 및 실행 대화 상자를 macOS 27 스타일과 San Francisco 글꼴로 전환"
+    $description:th-TH: "เปลี่ยนหน้าตั้งค่าและกล่อง Run เป็นสไตล์ macOS 27 พร้อมฟอนต์ San Francisco"
+    $description:id-ID: "Ubah Pengaturan dan dialog Run ke gaya macOS 27 dengan font San Francisco"
+    $description:ms-MY: "Tukar Tetapan dan dialog Run kepada gaya macOS 27 dengan fon San Francisco"
+    $description:fr-FR: "Afficher les paramètres et Exécuter en style macOS 27 avec San Francisco"
+    $description:de-DE: "Einstellungen und Ausführen im macOS 27-Stil mit San Francisco anzeigen"
+    $description:es-ES: "Cambiar Ajustes y Ejecutar al estilo macOS 27 con fuente San Francisco"
+    $description:pt-BR: "Mudar Configurações e Executar para o estilo macOS 27 com San Francisco"
+    $description:it-IT: "Passa Impostazioni ed Esegui allo stile macOS 27 con font San Francisco"
+    $description:uk-UA: "Перемкнути Налаштування й Виконати на стиль macOS 27 та San Francisco"
+    $description:pl-PL: "Przełącz Ustawienia i Uruchamianie na styl macOS 27 z czcionką San Francisco"
+    $description:nl-NL: "Zet Instellingen en Uitvoeren om naar macOS 27-stijl met San Francisco"
+    $description:tr-TR: "Ayarlar ve Çalıştır penceresini macOS 27 stiline ve San Francisco yazı tipine geçir"
+    $description:hi-IN: "सेटिंग्स और रन संवाद को macOS 27 शैली व San Francisco फ़ॉन्ट में बदलें"
+    $description:ar: "تحويل الإعدادات ونافذة التشغيل إلى نمط macOS 27 وخط San Francisco"
   - macOsTheme: macos_default
     $name: "macOS 27 Theme"
+    $name:ru-RU: "Тема macOS 27"
     $name:vi-VN: "Chủ đề macOS 27"
+    $name:zh-CN: "macOS 27 主题"
+    $name:zh-TW: "macOS 27 佈景主題"
+    $name:ja-JP: "macOS 27 テーマ"
+    $name:ko-KR: "macOS 27 테마"
+    $name:th-TH: "ธีม macOS 27"
+    $name:id-ID: "Tema macOS 27"
+    $name:ms-MY: "Tema macOS 27"
+    $name:fr-FR: "Thème macOS 27"
+    $name:de-DE: "macOS 27-Design"
+    $name:es-ES: "Tema macOS 27"
+    $name:pt-BR: "Tema macOS 27"
+    $name:it-IT: "Tema macOS 27"
+    $name:uk-UA: "Тема macOS 27"
+    $name:pl-PL: "Motyw macOS 27"
+    $name:nl-NL: "macOS 27-thema"
+    $name:tr-TR: "macOS 27 Teması"
+    $name:hi-IN: "macOS 27 थीम"
+    $name:ar: "سمة macOS 27"
     $description: "Choose between macOS 27 Default frosted glass and macOS 27 Liquid Glass"
-    $description:vi-VN: "Chọn giao diện macOS 27 Mặc định hoặc macOS 27 Liquid Glass"
+    $description:ru-RU: "Выберите стандартную тему macOS 27 или Liquid Glass"
+    $description:vi-VN: "Chọn kiểu nền mờ đều macOS 27 Mặc định hoặc hiệu ứng kính Liquid Glass"
+    $description:zh-CN: "选择 macOS 27 默认或液态玻璃主题"
+    $description:zh-TW: "選擇 macOS 27 預設或液態玻璃主題"
+    $description:ja-JP: "macOS 27 既定または Liquid Glass を選択"
+    $description:ko-KR: "macOS 27 기본 또는 Liquid Glass 선택"
+    $description:th-TH: "เลือกระหว่าง macOS 27 ค่าเริ่มต้น หรือ Liquid Glass"
+    $description:id-ID: "Pilih antara macOS 27 Default dan Liquid Glass"
+    $description:ms-MY: "Pilih antara macOS 27 Lalai dan Liquid Glass"
+    $description:fr-FR: "Choisir entre macOS 27 par défaut et Liquid Glass"
+    $description:de-DE: "Zwischen macOS 27 Standard und Liquid Glass wählen"
+    $description:es-ES: "Elegir entre macOS 27 Predeterminado y Liquid Glass"
+    $description:pt-BR: "Escolher entre macOS 27 Padrão e Liquid Glass"
+    $description:it-IT: "Scegli tra macOS 27 Predefinito e Liquid Glass"
+    $description:uk-UA: "Оберіть macOS 27 типово або Liquid Glass"
+    $description:pl-PL: "Wybierz macOS 27 Domyślny lub Liquid Glass"
+    $description:nl-NL: "Kies tussen macOS 27 Standaard en Liquid Glass"
+    $description:tr-TR: "macOS 27 Varsayılan veya Liquid Glass seçin"
+    $description:hi-IN: "macOS 27 डिफ़ॉल्ट या Liquid Glass चुनें"
+    $description:ar: "اختر بين macOS 27 الافتراضي وLiquid Glass"
     $options:
     - macos_default: macOS 27 Default
     - macos_liquid_glass: macOS 27 Liquid Glass
+    $options:ru-RU:
+    - macos_default: "macOS 27 по умолчанию"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
     $options:vi-VN:
-    - macos_default: macOS 27 Mặc định
-    - macos_liquid_glass: macOS 27 Liquid Glass
+    - macos_default: "macOS 27 Mặc định"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:zh-CN:
+    - macos_default: "macOS 27 默认"
+    - macos_liquid_glass: "macOS 27 液态玻璃"
+    $options:zh-TW:
+    - macos_default: "macOS 27 預設"
+    - macos_liquid_glass: "macOS 27 液態玻璃"
+    $options:ja-JP:
+    - macos_default: "macOS 27 既定"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:ko-KR:
+    - macos_default: "macOS 27 기본"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:th-TH:
+    - macos_default: "macOS 27 ค่าเริ่มต้น"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:id-ID:
+    - macos_default: "macOS 27 Default"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:ms-MY:
+    - macos_default: "macOS 27 Lalai"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:fr-FR:
+    - macos_default: "macOS 27 par défaut"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:de-DE:
+    - macos_default: "macOS 27 Standard"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:es-ES:
+    - macos_default: "macOS 27 Predeterminado"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:pt-BR:
+    - macos_default: "macOS 27 Padrão"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:it-IT:
+    - macos_default: "macOS 27 Predefinito"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:uk-UA:
+    - macos_default: "macOS 27 типово"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:pl-PL:
+    - macos_default: "macOS 27 Domyślny"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:nl-NL:
+    - macos_default: "macOS 27 Standaard"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:tr-TR:
+    - macos_default: "macOS 27 Varsayılan"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:hi-IN:
+    - macos_default: "macOS 27 डिफ़ॉल्ट"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
+    $options:ar:
+    - macos_default: "macOS 27 افتراضي"
+    - macos_liquid_glass: "macOS 27 Liquid Glass"
   - macOsGlassTint: 20
     $name: "Liquid Glass Clarity (0 = Clear, 100 = Tinted)"
-    $name:vi-VN: "Độ trong Liquid Glass (0 = Clear, 100 = Tinted)"
+    $name:ru-RU: "Прозрачность Liquid Glass"
+    $name:vi-VN: "Độ trong kính Liquid Glass"
+    $name:zh-CN: "液态玻璃透明度"
+    $name:zh-TW: "液態玻璃透明度"
+    $name:ja-JP: "Liquid Glass 透明度"
+    $name:ko-KR: "Liquid Glass 투명도"
+    $name:th-TH: "ความใส Liquid Glass"
+    $name:id-ID: "Kejernihan Liquid Glass"
+    $name:ms-MY: "Kejelasan Liquid Glass"
+    $name:fr-FR: "Clarté Liquid Glass"
+    $name:de-DE: "Liquid-Glass-Klarheit"
+    $name:es-ES: "Claridad Liquid Glass"
+    $name:pt-BR: "Transparência Liquid Glass"
+    $name:it-IT: "Chiarezza Liquid Glass"
+    $name:uk-UA: "Прозорість Liquid Glass"
+    $name:pl-PL: "Przejrzystość Liquid Glass"
+    $name:nl-NL: "Liquid Glass-helderheid"
+    $name:tr-TR: "Liquid Glass Netliği"
+    $name:hi-IN: "Liquid Glass पारदर्शिता"
+    $name:ar: "صفاء Liquid Glass"
     $description: "Adjust macOS 27 Liquid Glass transparency from 0 (crystal Clear) to 100 (Tinted)"
-    $description:vi-VN: "Kéo chỉnh độ trong suốt của kính macOS 27 Liquid Glass từ 0 (Clear siêu trong) đến 100 (Tinted đậm màu)"
+    $description:ru-RU: "Ползунок от 0 (Clear — прозрачное стекло) до 100 (Tinted — тонированное)"
+    $description:vi-VN: "Kéo thanh trượt từ 0 (Clear siêu trong) đến 100 (Tinted đậm màu dễ đọc)"
+    $description:zh-CN: "从 0（透明）拖动到 100（着色高对比度）"
+    $description:zh-TW: "從 0（透明）拖曳至 100（著色高對比）"
+    $description:ja-JP: "0（透明）から 100（着色）まで調整"
+    $description:ko-KR: "0(투명)에서 100(틴트)까지 조절"
+    $description:th-TH: "ลากจาก 0 (ใส) ถึง 100 (ทึบเข้มขึ้น)"
+    $description:id-ID: "Geser dari 0 (Bening) ke 100 (Berwarna)"
+    $description:ms-MY: "Seret dari 0 (Jelas) ke 100 (Berwarna)"
+    $description:fr-FR: "Glisser de 0 (Clair) à 100 (Teinté)"
+    $description:de-DE: "Von 0 (Klar) bis 100 (Getönt) ziehen"
+    $description:es-ES: "Arrastra de 0 (Claro) a 100 (Tintado)"
+    $description:pt-BR: "Arraste de 0 (Claro) a 100 (Tonalizado)"
+    $description:it-IT: "Trascina da 0 (Chiaro) a 100 (Colorato)"
+    $description:uk-UA: "Повзунок від 0 (Прозоро) до 100 (Тоновано)"
+    $description:pl-PL: "Przeciągnij od 0 (Przejrzyste) do 100 (Przyciemnione)"
+    $description:nl-NL: "Sleep van 0 (Helder) naar 100 (Getint)"
+    $description:tr-TR: "0 (Şeffaf) ile 100 (Renkli) arasında sürükleyin"
+    $description:hi-IN: "0 (स्पष्ट) से 100 (टिंटेड) तक खींचें"
+    $description:ar: "اسحب من 0 (شفاف) إلى 100 (ملون)"
   - uiFontFamily: segoe_ui
     $name: "Interface Font"
+    $name:ru-RU: "Шрифт интерфейса"
     $name:vi-VN: "Phông chữ giao diện"
+    $name:zh-CN: "界面字体"
+    $name:zh-TW: "介面字型"
+    $name:ja-JP: "UI フォント"
+    $name:ko-KR: "인터페이스 글꼴"
+    $name:th-TH: "ฟอนต์อินเทอร์เฟซ"
+    $name:id-ID: "Font Antarmuka"
+    $name:ms-MY: "Fon Antara Muka"
+    $name:fr-FR: "Police d'interface"
+    $name:de-DE: "Oberflächenschrift"
+    $name:es-ES: "Fuente de interfaz"
+    $name:pt-BR: "Fonte da interface"
+    $name:it-IT: "Font interfaccia"
+    $name:uk-UA: "Шрифт інтерфейсу"
+    $name:pl-PL: "Czcionka interfejsu"
+    $name:nl-NL: "Interfacelettertype"
+    $name:tr-TR: "Arayüz Yazı Tipi"
+    $name:hi-IN: "इंटरफ़ेस फ़ॉन्ट"
+    $name:ar: "خط الواجهة"
     $description: "Choose between Windows default (Segoe UI) and macOS default (San Francisco / SF Pro)"
-    $description:vi-VN: "Chọn phông chữ mặc định của Windows (Segoe UI) hoặc macOS (San Francisco / SF Pro)"
+    $description:ru-RU: "Выберите шрифт Windows (Segoe UI) или macOS (San Francisco)"
+    $description:vi-VN: "Chọn phông chữ mặc định của Windows (Segoe UI) hoặc macOS (San Francisco)"
+    $description:zh-CN: "选择 Windows 默认 (Segoe UI) 或 macOS (San Francisco)"
+    $description:zh-TW: "選擇 Windows 預設 (Segoe UI) 或 macOS (San Francisco)"
+    $description:ja-JP: "Windows 既定 (Segoe UI) または macOS (San Francisco) を選択"
+    $description:ko-KR: "Windows 기본(Segoe UI) 또는 macOS(San Francisco) 선택"
+    $description:th-TH: "เลือกฟอนต์ Windows (Segoe UI) หรือ macOS (San Francisco)"
+    $description:id-ID: "Pilih default Windows (Segoe UI) atau macOS (San Francisco)"
+    $description:ms-MY: "Pilih lalai Windows (Segoe UI) atau macOS (San Francisco)"
+    $description:fr-FR: "Choisir Windows (Segoe UI) ou macOS (San Francisco)"
+    $description:de-DE: "Windows-Standard (Segoe UI) oder macOS (San Francisco) wählen"
+    $description:es-ES: "Elegir Windows (Segoe UI) o macOS (San Francisco)"
+    $description:pt-BR: "Escolher padrão do Windows (Segoe UI) ou macOS (San Francisco)"
+    $description:it-IT: "Scegli Windows (Segoe UI) o macOS (San Francisco)"
+    $description:uk-UA: "Оберіть шрифт Windows (Segoe UI) або macOS (San Francisco)"
+    $description:pl-PL: "Wybierz Windows (Segoe UI) lub macOS (San Francisco)"
+    $description:nl-NL: "Kies Windows-standaard (Segoe UI) of macOS (San Francisco)"
+    $description:tr-TR: "Windows (Segoe UI) veya macOS (San Francisco) seçin"
+    $description:hi-IN: "Windows डिफ़ॉल्ट (Segoe UI) या macOS (San Francisco) चुनें"
+    $description:ar: "اختر خط Windows (Segoe UI) أو macOS (San Francisco)"
     $options:
     - segoe_ui: Windows Default (Segoe UI)
     - sf_pro: macOS Default (San Francisco)
+    $options:ru-RU:
+    - segoe_ui: "Windows по умолчанию (Segoe UI)"
+    - sf_pro: "macOS по умолчанию (San Francisco)"
     $options:vi-VN:
-    - segoe_ui: Mặc định Windows (Segoe UI)
-    - sf_pro: Mặc định macOS (San Francisco)
+    - segoe_ui: "Mặc định Windows (Segoe UI)"
+    - sf_pro: "Mặc định macOS (San Francisco)"
+    $options:zh-CN:
+    - segoe_ui: "Windows 默认 (Segoe UI)"
+    - sf_pro: "macOS 默认 (San Francisco)"
+    $options:zh-TW:
+    - segoe_ui: "Windows 預設 (Segoe UI)"
+    - sf_pro: "macOS 預設 (San Francisco)"
+    $options:ja-JP:
+    - segoe_ui: "Windows 既定 (Segoe UI)"
+    - sf_pro: "macOS 既定 (San Francisco)"
+    $options:ko-KR:
+    - segoe_ui: "Windows 기본 (Segoe UI)"
+    - sf_pro: "macOS 기본 (San Francisco)"
+    $options:th-TH:
+    - segoe_ui: "ค่าเริ่มต้น Windows (Segoe UI)"
+    - sf_pro: "ค่าเริ่มต้น macOS (San Francisco)"
+    $options:id-ID:
+    - segoe_ui: "Default Windows (Segoe UI)"
+    - sf_pro: "Default macOS (San Francisco)"
+    $options:ms-MY:
+    - segoe_ui: "Lalai Windows (Segoe UI)"
+    - sf_pro: "Lalai macOS (San Francisco)"
+    $options:fr-FR:
+    - segoe_ui: "Windows par défaut (Segoe UI)"
+    - sf_pro: "macOS par défaut (San Francisco)"
+    $options:de-DE:
+    - segoe_ui: "Windows-Standard (Segoe UI)"
+    - sf_pro: "macOS-Standard (San Francisco)"
+    $options:es-ES:
+    - segoe_ui: "Windows predeterminado (Segoe UI)"
+    - sf_pro: "macOS predeterminado (San Francisco)"
+    $options:pt-BR:
+    - segoe_ui: "Padrão Windows (Segoe UI)"
+    - sf_pro: "Padrão macOS (San Francisco)"
+    $options:it-IT:
+    - segoe_ui: "Predefinito Windows (Segoe UI)"
+    - sf_pro: "Predefinito macOS (San Francisco)"
+    $options:uk-UA:
+    - segoe_ui: "Типово Windows (Segoe UI)"
+    - sf_pro: "Типово macOS (San Francisco)"
+    $options:pl-PL:
+    - segoe_ui: "Domyślna Windows (Segoe UI)"
+    - sf_pro: "Domyślna macOS (San Francisco)"
+    $options:nl-NL:
+    - segoe_ui: "Windows-standaard (Segoe UI)"
+    - sf_pro: "macOS-standaard (San Francisco)"
+    $options:tr-TR:
+    - segoe_ui: "Windows Varsayılan (Segoe UI)"
+    - sf_pro: "macOS Varsayılan (San Francisco)"
+    $options:hi-IN:
+    - segoe_ui: "Windows डिफ़ॉल्ट (Segoe UI)"
+    - sf_pro: "macOS डिफ़ॉल्ट (San Francisco)"
+    $options:ar:
+    - segoe_ui: "افتراضي Windows (Segoe UI)"
+    - sf_pro: "افتراضي macOS (San Francisco)"
+  - showSystemStats: true
+    $name: "Show RAM, Disk & CPU/GPU Temp in Run Box (Experimental)"
+    $name:vi-VN: "Hiển thị RAM, Đĩa cứng & Nhiệt độ CPU/GPU trong hộp thoại Run"
+    $name:ru-RU: "Показывать RAM, диск и темп. CPU/GPU"
+    $name:zh-CN: "显示内存、硬盘与 CPU/GPU 温度"
+    $name:zh-TW: "顯示記憶體、硬碟與 CPU/GPU 溫度"
+    $name:ja-JP: "RAM・ディスク・CPU/GPU温度を表示"
+    $name:ko-KR: "RAM, 디스크 및 CPU/GPU 온도 표시"
+    $name:th-TH: "แสดง RAM, ดิสก์ และอุณหภูมิ CPU/GPU"
+    $name:id-ID: "Tampilkan RAM, Disk & Suhu CPU/GPU"
+    $name:ms-MY: "Papar RAM, Cakera & Suhu CPU/GPU"
+    $name:fr-FR: "Afficher RAM, Disque et Temp. CPU/GPU"
+    $name:de-DE: "RAM, Laufwerk & CPU/GPU-Temp. anzeigen"
+    $name:es-ES: "Mostrar RAM, Disco y Temp. CPU/GPU"
+    $name:pt-BR: "Mostrar RAM, Disco e Temp. CPU/GPU"
+    $name:it-IT: "Mostra RAM, Disco e Temp. CPU/GPU"
+    $name:uk-UA: "Показувати ОЗП, диск і темп. CPU/GPU"
+    $name:pl-PL: "Pokaż RAM, dysk i temp. CPU/GPU"
+    $name:nl-NL: "Toon RAM, schijf & CPU/GPU-temp."
+    $name:tr-TR: "RAM, Disk ve CPU/GPU Sıcaklığı Göster"
+    $name:hi-IN: "RAM, डिस्क और CPU/GPU तापमान दिखाएँ"
+    $name:ar: "عرض الذاكرة والقرص وحرارة CPU/GPU"
+    $description: "Display live RAM, system drive, and CPU/GPU temperature chips at the bottom of the Run dialog"
+    $description:vi-VN: "Hiển thị thanh thông số RAM, ổ đĩa hệ thống và nhiệt độ CPU/GPU theo thời gian thực bên dưới hộp thoại Run"
+    $description:ru-RU: "Компактная панель ОЗУ, системного диска и температуры CPU/GPU внизу окна Run"
+    $description:zh-CN: "在运行对话框底部显示实时内存、系统盘及 CPU/GPU 温度状态栏"
+    $description:zh-TW: "在執行對話方塊底部顯示即時記憶體、系統碟與 CPU/GPU 溫度"
+    $description:ja-JP: "実行ダイアログ下部にリアルタイムのメモリ・ディスク・CPU/GPU温度を表示"
+    $description:ko-KR: "실행 대화 상자 하단에 실시간 RAM, 디스크 및 CPU/GPU 온도 표시"
+    $description:th-TH: "แสดงแถบข้อมูล RAM, พื้นที่ดิสก์ และอุณหภูมิ CPU/GPU ด้านล่างกล่อง Run"
+    $description:id-ID: "Tampilkan bilah status RAM, disk sistem, dan suhu CPU/GPU di bawah dialog Run"
+    $description:ms-MY: "Papar bar penggunaan RAM, cakera sistem dan suhu CPU/GPU di bawah Run"
+    $description:fr-FR: "Afficher une barre RAM, disque système et températures CPU/GPU sous Exécuter"
+    $description:de-DE: "Zeigt RAM, Systemlaufwerk sowie CPU/GPU-Temperatur unter Ausführen an"
+    $description:es-ES: "Mostrar barra en vivo de RAM, disco del sistema y temperatura CPU/GPU"
+    $description:pt-BR: "Exibir barra ao vivo de RAM, disco do sistema e temperatura CPU/GPU"
+    $description:it-IT: "Mostra barra live di RAM, disco di sistema e temperatura CPU/GPU"
+    $description:uk-UA: "Показувати панель ОЗП, системного диска та температури CPU/GPU"
+    $description:pl-PL: "Wyświetl pasek użycia RAM, dysku systemowego oraz temperatur CPU/GPU"
+    $description:nl-NL: "Toon live balk met RAM, systeemschijf en CPU/GPU-temperatuur"
+    $description:tr-TR: "Çalıştır altında canlı RAM, sistem diski ve CPU/GPU sıcaklığını göster"
+    $description:hi-IN: "रन संवाद के नीचे लाइव RAM, डिस्क और CPU/GPU तापमान बार दिखाएँ"
+    $description:ar: "عرض شريط حي للذاكرة والقرص ودرجة حرارة CPU وGPU أسفل التشغيل"
   $name: "Experimental"
   $name:vi-VN: "Thử nghiệm"
+  $name:ru-RU: "Эксперименты"
+  $name:zh-CN: "实验性功能"
+  $name:zh-TW: "實驗性功能"
+  $name:ja-JP: "試験的機能"
+  $name:ko-KR: "실험적 기능"
+  $name:th-TH: "ทดลอง"
+  $name:id-ID: "Eksperimental"
+  $name:ms-MY: "Eksperimen"
+  $name:fr-FR: "Expérimental"
+  $name:de-DE: "Experimentell"
+  $name:es-ES: "Experimental"
+  $name:pt-BR: "Experimental"
+  $name:it-IT: "Sperimentale"
+  $name:uk-UA: "Експерименти"
+  $name:pl-PL: "Eksperymentalne"
+  $name:nl-NL: "Experimenteel"
+  $name:tr-TR: "Deneysel"
+  $name:hi-IN: "प्रयोगात्मक"
+  $name:ar: "تجريبي"
+- animationGroup:
+  - animationEnabled: true
+    $name: "Enable Open & Close Animations"
+    $name:vi-VN: "Bật hiệu ứng mở / đóng"
+    $name:ru-RU: "Включить анимацию"
+    $name:zh-CN: "启用打开和关闭动画"
+    $name:zh-TW: "啟用開啟與關閉動畫"
+    $name:ja-JP: "開閉アニメーションを有効化"
+    $name:ko-KR: "열기 및 닫기 애니메이션 사용"
+    $name:th-TH: "เปิดใช้แอนิเมชันเปิด/ปิด"
+    $name:id-ID: "Aktifkan Animasi Buka & Tutup"
+    $name:ms-MY: "Dayakan Animasi Buka & Tutup"
+    $name:fr-FR: "Activer les animations d'ouverture/fermeture"
+    $name:de-DE: "Öffnungs- & Schließanimationen aktivieren"
+    $name:es-ES: "Activar animaciones al abrir y cerrar"
+    $name:pt-BR: "Ativar animações ao abrir e fechar"
+    $name:it-IT: "Attiva animazioni di apertura/chiusura"
+    $name:uk-UA: "Увімкнути анімацію відкриття й закриття"
+    $name:pl-PL: "Włącz animacje otwierania i zamykania"
+    $name:nl-NL: "Open- en sluitanimaties inschakelen"
+    $name:tr-TR: "Açma ve Kapatma Animasyonlarını Etkinleştir"
+    $name:hi-IN: "खोलने व बंद करने का एनिमेशन"
+    $name:ar: "تفعيل حركات الفتح والإغلاق"
+    $description: "Smoothly animate the Run dialog when opening, restoring, or closing"
+    $description:vi-VN: "Hiển thị hiệu ứng chuyển động mượt mà khi mở, khôi phục hoặc đóng hộp thoại Run"
+    $description:ru-RU: "Плавное появление, восстановление и закрытие окна Выполнить"
+    $description:zh-CN: "打开、还原或关闭运行对话框时播放流畅动画"
+    $description:zh-TW: "開啟、還原或關閉執行對話方塊時播放流暢動畫"
+    $description:ja-JP: "実行ダイアログの表示・復元・終了時に滑らかな動きを再生"
+    $description:ko-KR: "실행 대화 상자를 열거나 복원하거나 닫을 때 부드럽게 표시"
+    $description:th-TH: "แสดงการเคลื่อนไหวอย่างนุ่มนวลเมื่อเปิด กู้คืน หรือปิดกล่อง Run"
+    $description:id-ID: "Animasikan dialog Run dengan halus saat dibuka, dipulihkan, atau ditutup"
+    $description:ms-MY: "Animasikan dialog Run dengan lancar semasa dibuka, dipulihkan atau ditutup"
+    $description:fr-FR: "Animer la fenêtre Exécuter à l'ouverture, restauration ou fermeture"
+    $description:de-DE: "Ausführen-Dialog beim Öffnen, Wiederherstellen und Schließen animieren"
+    $description:es-ES: "Animar suavemente el diálogo Ejecutar al abrir, restaurar o cerrar"
+    $description:pt-BR: "Animar suavemente o diálogo Executar ao abrir, restaurar ou fechar"
+    $description:it-IT: "Anima la finestra Esegui all'apertura, ripristino o chiusura"
+    $description:uk-UA: "Плавна поява, відновлення та закриття вікна Виконати"
+    $description:pl-PL: "Płynna animacja okna Uruchamianie przy otwieraniu i zamykaniu"
+    $description:nl-NL: "Animeer het dialoogvenster Uitvoeren soepel bij openen en sluiten"
+    $description:tr-TR: "Çalıştır penceresi açılırken, geri yüklenirken veya kapanırken akıcı hareket"
+    $description:hi-IN: "रन संवाद खोलते, पुनर्स्थापित करते या बंद करते समय सहज एनिमेशन"
+    $description:ar: "تحريك نافذة التشغيل بسلاسة عند الفتح أو الاستعادة أو الإغلاق"
+  - animationStyle: slide_fade
+    $name: "Animation Effect"
+    $name:vi-VN: "Kiểu hiệu ứng"
+    $name:ru-RU: "Эффект анимации"
+    $name:zh-CN: "动画效果"
+    $name:zh-TW: "動畫效果"
+    $name:ja-JP: "アニメーション効果"
+    $name:ko-KR: "애니메이션 효과"
+    $name:th-TH: "รูปแบบแอนิเมชัน"
+    $name:id-ID: "Efek Animasi"
+    $name:ms-MY: "Kesan Animasi"
+    $name:fr-FR: "Effet d'animation"
+    $name:de-DE: "Animationseffekt"
+    $name:es-ES: "Efecto de animación"
+    $name:pt-BR: "Efeito de animação"
+    $name:it-IT: "Effetto animazione"
+    $name:uk-UA: "Ефект анімації"
+    $name:pl-PL: "Efekt animacji"
+    $name:nl-NL: "Animatie-effect"
+    $name:tr-TR: "Animasyon Efekti"
+    $name:hi-IN: "एनिमेशन प्रभाव"
+    $name:ar: "تأثير الحركة"
+    $description: "Choose how the Run dialog enters and exits the screen"
+    $description:vi-VN: "Chọn kiểu chuyển động khi hộp thoại Run xuất hiện và ẩn đi"
+    $description:ru-RU: "Выберите направление скольжения, затухание или пружинный эффект"
+    $description:zh-CN: "选择滑动方向、纯淡入淡出或弹性弹出效果"
+    $description:zh-TW: "選擇滑動方向、純淡入淡出或彈性彈出效果"
+    $description:ja-JP: "スライド方向、フェードのみ、スプリング効果を選択"
+    $description:ko-KR: "슬라이드 방향, 순수 페이드 또는 스프링 탄성 효과 선택"
+    $description:th-TH: "เลือกทิศทางการเลื่อน จางเข้า-ออก หรือเด้งสปริง"
+    $description:id-ID: "Pilih arah geser, pudar murni, atau pantulan pegas"
+    $description:ms-MY: "Pilih arah gelongsor, pudar tulen atau lantunan spring"
+    $description:fr-FR: "Choisir un glissement, un fondu pur ou un rebond élastique"
+    $description:de-DE: "Gleitrichtung, reines Einblenden oder Feder-Effekt wählen"
+    $description:es-ES: "Elige dirección de deslizamiento, fundido puro o rebote elástico"
+    $description:pt-BR: "Escolha direção de deslizamento, esmaecimento ou mola"
+    $description:it-IT: "Scegli scorrimento, dissolvenza pura o rimbalzo elastico"
+    $description:uk-UA: "Оберіть напрямок зсуву, згасання або пружинний ефект"
+    $description:pl-PL: "Wybierz kierunek wysuwania, zanikanie lub sprężyste odbicie"
+    $description:nl-NL: "Kies schuifrichting, vervagen of elastisch veereffect"
+    $description:tr-TR: "Kaydırma yönü, sade solma veya yaylı sıçrama seçin"
+    $description:hi-IN: "स्लाइड दिशा, केवल फ़ेड या स्प्रिंग बाउंस चुनें"
+    $description:ar: "اختر اتجاه الانزلاق أو التلاشي أو الارتداد المرن"
+    $options:
+    - slide_fade: "Slide & Fade (Auto Direction)"
+    - fade: "Pure Fade (Opacity Only)"
+    - slide_up: "Slide Up (From Bottom)"
+    - slide_down: "Slide Down (From Top)"
+    - slide_left: "Slide Left (From Right)"
+    - slide_right: "Slide Right (From Left)"
+    - spring_pop: "Spring Pop (Bounce Overshoot)"
+    $options:vi-VN:
+    - slide_fade: "Trượt & Mờ dần (Tự động)"
+    - fade: "Mờ dần thuần túy"
+    - slide_up: "Trượt từ dưới lên"
+    - slide_down: "Trượt từ trên xuống"
+    - slide_left: "Trượt từ phải sang trái"
+    - slide_right: "Trượt từ trái sang phải"
+    - spring_pop: "Bật lò xo đàn hồi (Spring)"
+    $options:ru-RU:
+    - slide_fade: "Сдвиг и затухание (Авто)"
+    - fade: "Только затухание"
+    - slide_up: "Снизу вверх"
+    - slide_down: "Сверху вниз"
+    - slide_left: "Справа налево"
+    - slide_right: "Слева направо"
+    - spring_pop: "Пружина (Spring Pop)"
+    $options:zh-CN:
+    - slide_fade: "滑动并淡入（自动）"
+    - fade: "纯淡入淡出"
+    - slide_up: "向上滑动"
+    - slide_down: "向下滑动"
+    - slide_left: "向左滑动"
+    - slide_right: "向右滑动"
+    - spring_pop: "弹性弹出 (Spring)"
+    $options:zh-TW:
+    - slide_fade: "滑動與淡入（自動）"
+    - fade: "純淡入淡出"
+    - slide_up: "向上滑動"
+    - slide_down: "向下滑動"
+    - slide_left: "向左滑動"
+    - slide_right: "向右滑動"
+    - spring_pop: "彈性彈出 (Spring)"
+    $options:ja-JP:
+    - slide_fade: "スライド＆フェード（自動）"
+    - fade: "フェードのみ"
+    - slide_up: "上へスライド"
+    - slide_down: "下へスライド"
+    - slide_left: "左へスライド"
+    - slide_right: "右へスライド"
+    - spring_pop: "スプリングポップ"
+    $options:ko-KR:
+    - slide_fade: "슬라이드 및 페이드 (자동)"
+    - fade: "순수 페이드"
+    - slide_up: "위로 슬라이드"
+    - slide_down: "아래로 슬라이드"
+    - slide_left: "왼쪽으로 슬라이드"
+    - slide_right: "오른쪽으로 슬라이드"
+    - spring_pop: "스프링 팝 (탄성)"
+    $options:th-TH:
+    - slide_fade: "เลื่อนและจาง (อัตโนมัติ)"
+    - fade: "จางอย่างเดียว"
+    - slide_up: "เลื่อนขึ้น"
+    - slide_down: "เลื่อนลง"
+    - slide_left: "เลื่อนซ้าย"
+    - slide_right: "เลื่อนขวา"
+    - spring_pop: "เด้งสปริง (Spring Pop)"
+    $options:id-ID:
+    - slide_fade: "Geser & Pudar (Otomatis)"
+    - fade: "Pudar Murni"
+    - slide_up: "Geser ke Atas"
+    - slide_down: "Geser ke Bawah"
+    - slide_left: "Geser ke Kiri"
+    - slide_right: "Geser ke Kanan"
+    - spring_pop: "Spring Pop (Pantul)"
+    $options:ms-MY:
+    - slide_fade: "Gelongsor & Pudar (Auto)"
+    - fade: "Pudar Tulen"
+    - slide_up: "Gelongsor ke Atas"
+    - slide_down: "Gelongsor ke Bawah"
+    - slide_left: "Gelongsor ke Kiri"
+    - slide_right: "Gelongsor ke Kanan"
+    - spring_pop: "Spring Pop (Lantun)"
+    $options:fr-FR:
+    - slide_fade: "Glissement & Fondu (Auto)"
+    - fade: "Fondu pur"
+    - slide_up: "Glisser vers le haut"
+    - slide_down: "Glisser vers le bas"
+    - slide_left: "Glisser vers la gauche"
+    - slide_right: "Glisser vers la droite"
+    - spring_pop: "Rebond (Spring Pop)"
+    $options:de-DE:
+    - slide_fade: "Gleiten & Blenden (Auto)"
+    - fade: "Reines Blenden"
+    - slide_up: "Nach oben gleiten"
+    - slide_down: "Nach unten gleiten"
+    - slide_left: "Nach links gleiten"
+    - slide_right: "Nach rechts gleiten"
+    - spring_pop: "Feder-Pop (Spring)"
+    $options:es-ES:
+    - slide_fade: "Deslizar y fundir (Auto)"
+    - fade: "Fundido puro"
+    - slide_up: "Deslizar hacia arriba"
+    - slide_down: "Deslizar hacia abajo"
+    - slide_left: "Deslizar a la izquierda"
+    - slide_right: "Deslizar a la derecha"
+    - spring_pop: "Rebote (Spring Pop)"
+    $options:pt-BR:
+    - slide_fade: "Deslizar e esmaecer (Auto)"
+    - fade: "Apenas esmaecer"
+    - slide_up: "Deslizar para cima"
+    - slide_down: "Deslizar para baixo"
+    - slide_left: "Deslizar para a esquerda"
+    - slide_right: "Deslizar para a direita"
+    - spring_pop: "Mola (Spring Pop)"
+    $options:it-IT:
+    - slide_fade: "Scorrimento e dissolvenza (Auto)"
+    - fade: "Solo dissolvenza"
+    - slide_up: "Scorri in alto"
+    - slide_down: "Scorri in basso"
+    - slide_left: "Scorri a sinistra"
+    - slide_right: "Scorri a destra"
+    - spring_pop: "Rimbalzo (Spring Pop)"
+    $options:uk-UA:
+    - slide_fade: "Зсув і поява (Авто)"
+    - fade: "Лише поява"
+    - slide_up: "Зсув угору"
+    - slide_down: "Зсув униз"
+    - slide_left: "Зсув ліворуч"
+    - slide_right: "Зсув праворуч"
+    - spring_pop: "Пружина (Spring Pop)"
+    $options:pl-PL:
+    - slide_fade: "Wysuwanie i zanikanie (Auto)"
+    - fade: "Samo zanikanie"
+    - slide_up: "Wysuń w górę"
+    - slide_down: "Wysuń w dół"
+    - slide_left: "Wysuń w lewo"
+    - slide_right: "Wysuń w prawo"
+    - spring_pop: "Sprężyste (Spring Pop)"
+    $options:nl-NL:
+    - slide_fade: "Schuiven & vervagen (Auto)"
+    - fade: "Alleen vervagen"
+    - slide_up: "Omhoog schuiven"
+    - slide_down: "Omlaag schuiven"
+    - slide_left: "Naar links schuiven"
+    - slide_right: "Naar rechts schuiven"
+    - spring_pop: "Veereffect (Spring Pop)"
+    $options:tr-TR:
+    - slide_fade: "Kaydır ve Sol (Oto)"
+    - fade: "Sade Solma"
+    - slide_up: "Yukarı Kaydır"
+    - slide_down: "Aşağı Kaydır"
+    - slide_left: "Sola Kaydır"
+    - slide_right: "Sağa Kaydır"
+    - spring_pop: "Yaylı Sıçrama (Spring)"
+    $options:hi-IN:
+    - slide_fade: "स्लाइड और फ़ेड (ऑटो)"
+    - fade: "केवल फ़ेड"
+    - slide_up: "ऊपर स्लाइड"
+    - slide_down: "नीचे स्लाइड"
+    - slide_left: "बाएँ स्लाइड"
+    - slide_right: "दाएँ स्लाइड"
+    - spring_pop: "स्प्रिंग पॉप"
+    $options:ar:
+    - slide_fade: "انزلاق وتلاشي (تلقائي)"
+    - fade: "تلاشي فقط"
+    - slide_up: "انزلاق للأعلى"
+    - slide_down: "انزلاق للأسفل"
+    - slide_left: "انزلاق لليسار"
+    - slide_right: "انزلاق لليمين"
+    - spring_pop: "ارتداد مرن (Spring)"
+  - animationEasing: cubic_out
+    $name: "Easing Curve"
+    $name:vi-VN: "Đường cong gia tốc (Easing)"
+    $name:ru-RU: "Кривая плавности (Easing)"
+    $name:zh-CN: "缓动曲线 (Easing)"
+    $name:zh-TW: "緩動曲線 (Easing)"
+    $name:ja-JP: "イージング曲線"
+    $name:ko-KR: "가속 곡선 (Easing)"
+    $name:th-TH: "เส้นโค้งความเร็ว (Easing)"
+    $name:id-ID: "Kurva Easing"
+    $name:ms-MY: "Lengkung Easing"
+    $name:fr-FR: "Courbe d'accélération (Easing)"
+    $name:de-DE: "Beschleunigungskurve (Easing)"
+    $name:es-ES: "Curva de aceleración (Easing)"
+    $name:pt-BR: "Curva de aceleração (Easing)"
+    $name:it-IT: "Curva di accelerazione (Easing)"
+    $name:uk-UA: "Крива плавності (Easing)"
+    $name:pl-PL: "Krzywa przyspieszenia (Easing)"
+    $name:nl-NL: "Versnellingscurve (Easing)"
+    $name:tr-TR: "Hız Eğrisi (Easing)"
+    $name:hi-IN: "ईज़िंग वक्र (Easing)"
+    $name:ar: "منحنى التسارع (Easing)"
+    $description: "Motion curve controlling acceleration and deceleration"
+    $description:vi-VN: "Đường cong điều khiển độ mượt và độ nảy của hiệu ứng"
+    $description:ru-RU: "Управляет ускорением, замедлением и упругостью движения"
+    $description:zh-CN: "控制动画的加减速与回弹效果"
+    $description:zh-TW: "控制動畫的加減速與回彈幅度"
+    $description:ja-JP: "加速・減速およびバウンスの挙動を調整します"
+    $description:ko-KR: "가속, 감속 및 탄성 반동 곡선을 제어합니다"
+    $description:th-TH: "ควบคุมความนุ่มนวล ความเร็ว และแรงเด้งของแอนิเมชัน"
+    $description:id-ID: "Mengatur percepatan, perlambatan, dan pantulan akhir"
+    $description:ms-MY: "Kawal pecutan, nyahpecutan dan lantunan hujung"
+    $description:fr-FR: "Contrôle l'accélération, la décélération et le rebond"
+    $description:de-DE: "Steuert Beschleunigung, Abbremsen und Federung"
+    $description:es-ES: "Controla la aceleración, desaceleración y rebote"
+    $description:pt-BR: "Controla aceleração, desaceleração e elasticidade"
+    $description:it-IT: "Controlla accelerazione, decelerazione e rimbalzo"
+    $description:uk-UA: "Керує прискоренням, сповільненням і пружністю руху"
+    $description:pl-PL: "Steruje płynnością, hamowaniem i sprężystością ruchu"
+    $description:nl-NL: "Regelt versnelling, vertraging en terugvering"
+    $description:tr-TR: "Hızlanma, yavaşlama ve yaylanma eğrisini kontrol eder"
+    $description:hi-IN: "गति, मंदी और बाउंस प्रभाव को नियंत्रित करें"
+    $description:ar: "التحكم في التسارع والتباطؤ والارتداد النهائي"
+    $options:
+    - cubic_out: "Smooth (Cubic Out)"
+    - expo_out: "Snappy (Expo Out)"
+    - back_out: "Elastic Bounce (Back Out)"
+    - linear: "Linear (Constant Speed)"
+    $options:vi-VN:
+    - cubic_out: "Mượt mà (Cubic Out)"
+    - expo_out: "Nhanh dứt khoát (Expo Out)"
+    - back_out: "Nảy đàn hồi (Back Out)"
+    - linear: "Đều tốc (Linear)"
+    $options:ru-RU:
+    - cubic_out: "Плавно (Cubic Out)"
+    - expo_out: "Резко (Expo Out)"
+    - back_out: "Упруго (Back Out)"
+    - linear: "Линейно (Linear)"
+    $options:zh-CN:
+    - cubic_out: "平滑 (Cubic Out)"
+    - expo_out: "利落 (Expo Out)"
+    - back_out: "弹性回弹 (Back Out)"
+    - linear: "匀速 (Linear)"
+    $options:zh-TW:
+    - cubic_out: "平滑 (Cubic Out)"
+    - expo_out: "俐落 (Expo Out)"
+    - back_out: "彈性回彈 (Back Out)"
+    - linear: "等速 (Linear)"
+    $options:ja-JP:
+    - cubic_out: "滑らか (Cubic Out)"
+    - expo_out: "きびきび (Expo Out)"
+    - back_out: "弾性バウンス (Back Out)"
+    - linear: "等速 (Linear)"
+    $options:ko-KR:
+    - cubic_out: "부드럽게 (Cubic Out)"
+    - expo_out: "빠르게 (Expo Out)"
+    - back_out: "탄성 반동 (Back Out)"
+    - linear: "일정 속도 (Linear)"
+    $options:th-TH:
+    - cubic_out: "นุ่มนวล (Cubic Out)"
+    - expo_out: "ฉับไว (Expo Out)"
+    - back_out: "ยืดหยุ่นเด้ง (Back Out)"
+    - linear: "คงที่ (Linear)"
+    $options:id-ID:
+    - cubic_out: "Halus (Cubic Out)"
+    - expo_out: "Cepat (Expo Out)"
+    - back_out: "Elastis (Back Out)"
+    - linear: "Linear"
+    $options:ms-MY:
+    - cubic_out: "Lancar (Cubic Out)"
+    - expo_out: "Pantas (Expo Out)"
+    - back_out: "Anjal (Back Out)"
+    - linear: "Linear"
+    $options:fr-FR:
+    - cubic_out: "Fluide (Cubic Out)"
+    - expo_out: "Vif (Expo Out)"
+    - back_out: "Élastique (Back Out)"
+    - linear: "Linéaire (Linear)"
+    $options:de-DE:
+    - cubic_out: "Sanft (Cubic Out)"
+    - expo_out: "Zackig (Expo Out)"
+    - back_out: "Elastisch (Back Out)"
+    - linear: "Linear"
+    $options:es-ES:
+    - cubic_out: "Suave (Cubic Out)"
+    - expo_out: "Rápido (Expo Out)"
+    - back_out: "Elástico (Back Out)"
+    - linear: "Lineal (Linear)"
+    $options:pt-BR:
+    - cubic_out: "Suave (Cubic Out)"
+    - expo_out: "Rápido (Expo Out)"
+    - back_out: "Elástico (Back Out)"
+    - linear: "Linear"
+    $options:it-IT:
+    - cubic_out: "Fluido (Cubic Out)"
+    - expo_out: "Scattante (Expo Out)"
+    - back_out: "Elastico (Back Out)"
+    - linear: "Lineare (Linear)"
+    $options:uk-UA:
+    - cubic_out: "Плавно (Cubic Out)"
+    - expo_out: "Різко (Expo Out)"
+    - back_out: "Пружно (Back Out)"
+    - linear: "Лінійно (Linear)"
+    $options:pl-PL:
+    - cubic_out: "Płynnie (Cubic Out)"
+    - expo_out: "Dynamicznie (Expo Out)"
+    - back_out: "Sprężyście (Back Out)"
+    - linear: "Liniowo (Linear)"
+    $options:nl-NL:
+    - cubic_out: "Soepele curve (Cubic Out)"
+    - expo_out: "Vlot (Expo Out)"
+    - back_out: "Elastisch (Back Out)"
+    - linear: "Lineair (Linear)"
+    $options:tr-TR:
+    - cubic_out: "Akıcı (Cubic Out)"
+    - expo_out: "Atik (Expo Out)"
+    - back_out: "Esnek (Back Out)"
+    - linear: "Doğrusal (Linear)"
+    $options:hi-IN:
+    - cubic_out: "सहज (Cubic Out)"
+    - expo_out: "तेज़ (Expo Out)"
+    - back_out: "लचीला (Back Out)"
+    - linear: "रेखीय (Linear)"
+    $options:ar:
+    - cubic_out: "سلس (Cubic Out)"
+    - expo_out: "سريع (Expo Out)"
+    - back_out: "مرن (Back Out)"
+    - linear: "خطي (Linear)"
+  - animationDurationMs: 155
+    $name: "Animation Duration (ms)"
+    $name:vi-VN: "Thời lượng hiệu ứng (ms)"
+    $name:ru-RU: "Длительность (мс)"
+    $name:zh-CN: "动画时长 (ms)"
+    $name:zh-TW: "動畫時長 (ms)"
+    $name:ja-JP: "再生時間 (ms)"
+    $name:ko-KR: "애니메이션 시간 (ms)"
+    $name:th-TH: "ระยะเวลาแอนิเมชัน (ms)"
+    $name:id-ID: "Durasi Animasi (ms)"
+    $name:ms-MY: "Tempoh Animasi (ms)"
+    $name:fr-FR: "Durée de l'animation (ms)"
+    $name:de-DE: "Animationsdauer (ms)"
+    $name:es-ES: "Duración de la animación (ms)"
+    $name:pt-BR: "Duração da animação (ms)"
+    $name:it-IT: "Durata animazione (ms)"
+    $name:uk-UA: "Тривалість (мс)"
+    $name:pl-PL: "Czas trwania (ms)"
+    $name:nl-NL: "Animatieduur (ms)"
+    $name:tr-TR: "Animasyon Süresi (ms)"
+    $name:hi-IN: "एनिमेशन अवधि (ms)"
+    $name:ar: "مدة الحركة (مللي ثانية)"
+    $description: "Opening duration in milliseconds (40–600 ms, default 155 ms)"
+    $description:vi-VN: "Thời gian chạy hiệu ứng mở tính bằng mili-giây (40–600 ms, mặc định 155 ms)"
+    $description:ru-RU: "Время анимации открытия (40–600 мс, по умолчанию 155 мс)"
+    $description:zh-CN: "打开动画时长（40–600 毫秒，默认 155 毫秒）"
+    $description:zh-TW: "開啟動畫時間（40–600 毫秒，預設 155 毫秒）"
+    $description:ja-JP: "表示アニメーションの長さ（40–600 ms、既定 155 ms）"
+    $description:ko-KR: "열기 애니메이션 속도 (40–600 ms, 기본 155 ms)"
+    $description:th-TH: "ความเร็วในการเปิดเป็นมิลลิวินาที (40–600 ms, ค่าเริ่มต้น 155 ms)"
+    $description:id-ID: "Kecepatan animasi pembukaan dalam milidetik (40–600 ms)"
+    $description:ms-MY: "Kelajuan animasi pembukaan dalam milisaat (40–600 ms)"
+    $description:fr-FR: "Vitesse d'ouverture en millisecondes (40–600 ms, défaut 155 ms)"
+    $description:de-DE: "Öffnungsdauer in Millisekunden (40–600 ms, Standard 155 ms)"
+    $description:es-ES: "Velocidad de apertura en milisegundos (40–600 ms, defecto 155 ms)"
+    $description:pt-BR: "Velocidade de abertura em milissegundos (40–600 ms, padrão 155 ms)"
+    $description:it-IT: "Velocità di apertura in millisecondi (40–600 ms, predefinito 155 ms)"
+    $description:uk-UA: "Швидкість анімації відкриття (40–600 мс, типово 155 мс)"
+    $description:pl-PL: "Szybkość animacji otwierania w milisekundach (40–600 ms)"
+    $description:nl-NL: "Openingssnelheid in milliseconden (40–600 ms, standaard 155 ms)"
+    $description:tr-TR: "Açılış animasyonu süresi (40–600 ms, varsayılan 155 ms)"
+    $description:hi-IN: "खुलने का समय मिलीसेकंड में (40–600 ms, डिफ़ॉल्ट 155 ms)"
+    $description:ar: "سرعة حركة الفتح بالمللي ثانية (40–600، الافتراضي 155)"
+  - animationDistancePx: 14
+    $name: "Slide Distance (px)"
+    $name:vi-VN: "Khoảng cách trượt (px)"
+    $name:ru-RU: "Дистанция сдвига (px)"
+    $name:zh-CN: "滑动距离 (px)"
+    $name:zh-TW: "滑動距離 (px)"
+    $name:ja-JP: "スライド距離 (px)"
+    $name:ko-KR: "슬라이드 거리 (px)"
+    $name:th-TH: "ระยะทางการเลื่อน (px)"
+    $name:id-ID: "Jarak Geser (px)"
+    $name:ms-MY: "Jarak Gelongsor (px)"
+    $name:fr-FR: "Distance de glissement (px)"
+    $name:de-DE: "Gleitdistanz (px)"
+    $name:es-ES: "Distancia de deslizamiento (px)"
+    $name:pt-BR: "Distância de deslizamento (px)"
+    $name:it-IT: "Distanza di scorrimento (px)"
+    $name:uk-UA: "Дистанція зсуву (px)"
+    $name:pl-PL: "Dystans przesunięcia (px)"
+    $name:nl-NL: "Schuifafstand (px)"
+    $name:tr-TR: "Kaydırma Mesafesi (px)"
+    $name:hi-IN: "स्लाइड दूरी (px)"
+    $name:ar: "مسافة الانزلاق (بكسل)"
+    $description: "Travel distance in pixels for slide and spring effects (0–64 px, default 14 px)"
+    $description:vi-VN: "Quãng đường dịch chuyển tính bằng pixel cho hiệu ứng trượt (0–64 px, mặc định 14 px)"
+    $description:ru-RU: "Смещение окна при появлении (0–64 px, по умолчанию 14 px)"
+    $description:zh-CN: "滑动与弹性效果的位移像素（0–64 px，默认 14 px）"
+    $description:zh-TW: "滑動與彈性效果的移動像素（0–64 px，預設 14 px）"
+    $description:ja-JP: "スライドやスプリング効果の移動距離（0–64 px）"
+    $description:ko-KR: "슬라이드 및 스프링 효과의 이동 거리 (0–64 px)"
+    $description:th-TH: "ระยะการเคลื่อนที่ของกล่อง Run (0–64 px, ค่าเริ่มต้น 14 px)"
+    $description:id-ID: "Jarak perpindahan dalam piksel untuk efek geser (0–64 px)"
+    $description:ms-MY: "Jarak pergerakan dalam piksel untuk kesan gelongsor (0–64 px)"
+    $description:fr-FR: "Distance de déplacement en pixels (0–64 px, défaut 14 px)"
+    $description:de-DE: "Bewegungsstrecke in Pixeln für Gleiteffekte (0–64 px)"
+    $description:es-ES: "Desplazamiento en píxeles para efectos de deslizamiento (0–64 px)"
+    $description:pt-BR: "Deslocamento em pixels para efeitos de deslize (0–64 px)"
+    $description:it-IT: "Spostamento in pixel per gli effetti di scorrimento (0–64 px)"
+    $description:uk-UA: "Відстань зміщення вікна в пікселях (0–64 px)"
+    $description:pl-PL: "Zakres ruchu okna w pikselach (0–64 px, domyślnie 14 px)"
+    $description:nl-NL: "Bewegingsafstand in pixels voor schuifeffecten (0–64 px)"
+    $description:tr-TR: "Kaydırma efektleri için piksel mesafesi (0–64 px)"
+    $description:hi-IN: "स्लाइड प्रभाव की पिक्सेल दूरी (0–64 px)"
+    $description:ar: "مسافة الحركة بالبكسل لتأثيرات الانزلاق (0–64 بكسل)"
+  - animateClose: true
+    $name: "Animate on Close / Minimize"
+    $name:vi-VN: "Hiệu ứng khi đóng / thu nhỏ"
+    $name:ru-RU: "Анимация закрытия"
+    $name:zh-CN: "关闭/最小化动画"
+    $name:zh-TW: "關閉/最小化動畫"
+    $name:ja-JP: "閉じる/最小化アニメーション"
+    $name:ko-KR: "닫기/최소화 애니메이션"
+    $name:th-TH: "แอนิเมชันตอนปิด / ย่อหน้าต่าง"
+    $name:id-ID: "Animasi Saat Tutup / Minimalkan"
+    $name:ms-MY: "Animasi Semasa Tutup / Minimum"
+    $name:fr-FR: "Animer à la fermeture / réduction"
+    $name:de-DE: "Beim Schließen / Minimieren animieren"
+    $name:es-ES: "Animar al cerrar / minimizar"
+    $name:pt-BR: "Animar ao fechar / minimizar"
+    $name:it-IT: "Anima alla chiusura / riduzione"
+    $name:uk-UA: "Анімація закриття / згортання"
+    $name:pl-PL: "Animuj przy zamykaniu / minimalizacji"
+    $name:nl-NL: "Animeren bij sluiten / minimaliseren"
+    $name:tr-TR: "Kapatırken / Küçültürken Animasyon"
+    $name:hi-IN: "बंद / छोटा करने पर एनिमेशन"
+    $name:ar: "حركة عند الإغلاق / التصغير"
+    $description: "Play a quick exit animation when closing or minimizing the Run dialog"
+    $description:vi-VN: "Chạy hiệu ứng thoát mượt khi đóng hoặc thu nhỏ hộp thoại Run"
+    $description:ru-RU: "Плавное скрытие окна при закрытии или сворачивании"
+    $description:zh-CN: "关闭或最小化运行对话框时播放退出动画"
+    $description:zh-TW: "關閉或最小化執行對話方塊時播放結束動畫"
+    $description:ja-JP: "ダイアログを閉じる・最小化する際に終了アニメーションを再生"
+    $description:ko-KR: "대화 상자를 닫거나 최소화할 때 종료 애니메이션 재생"
+    $description:th-TH: "เล่นแอนิเมชันตอนปิดหรือย่อกล่องโต้ตอบ Run"
+    $description:id-ID: "Mainkan animasi keluar saat menutup atau meminimalkan dialog Run"
+    $description:ms-MY: "Mainkan animasi keluar apabila menutup atau meminimumkan Run"
+    $description:fr-FR: "Jouer une animation de sortie lors de la fermeture ou réduction"
+    $description:de-DE: "Kurze Ausblendanimation beim Schließen oder Minimieren abspielen"
+    $description:es-ES: "Reproducir animación de salida al cerrar o minimizar Ejecutar"
+    $description:pt-BR: "Reproduzir animação de saída ao fechar ou minimizar Executar"
+    $description:it-IT: "Riproduci animazione di uscita alla chiusura o riduzione a icona"
+    $description:uk-UA: "Плавне приховування вікна під час закриття або згортання"
+    $description:pl-PL: "Odtwórz animację wyjścia przy zamykaniu lub minimalizacji"
+    $description:nl-NL: "Speel een sluitanimatie af bij sluiten of minimaliseren"
+    $description:tr-TR: "Çalıştır kapatılırken veya küçültülürken çıkış animasyonu oynat"
+    $description:hi-IN: "संवाद बंद या छोटा करते समय निकास एनिमेशन चलाएँ"
+    $description:ar: "تشغيل حركة خروج سلسة عند إغلاق النافذة أو تصغيرها"
+  $name: "Animations"
+  $name:vi-VN: "Hiệu ứng & Hoạt ảnh"
+  $name:ru-RU: "Анимация"
+  $name:zh-CN: "动画"
+  $name:zh-TW: "動畫"
+  $name:ja-JP: "アニメーション"
+  $name:ko-KR: "애니메이션"
+  $name:th-TH: "แอนิเมชัน"
+  $name:id-ID: "Animasi"
+  $name:ms-MY: "Animasi"
+  $name:fr-FR: "Animations"
+  $name:de-DE: "Animationen"
+  $name:es-ES: "Animación"
+  $name:pt-BR: "Animação"
+  $name:it-IT: "Animazioni"
+  $name:uk-UA: "Анімація"
+  $name:pl-PL: "Animacje"
+  $name:nl-NL: "Animaties"
+  $name:tr-TR: "Animasyon"
+  $name:hi-IN: "एनिमेशन"
+  $name:ar: "الحركة"
 */
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
 #include <windows.h>
+#include <winhttp.h>
 #include <sddl.h>
 #include <commdlg.h>
 #include <dwmapi.h>
@@ -3474,10 +4783,12 @@ using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATT
 using ShowWindow_t = decltype(&ShowWindow);
 using SetForegroundWindow_t = decltype(&SetForegroundWindow);
 using SwitchToThisWindow_t = decltype(&SwitchToThisWindow);
+using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
 
 ShowWindow_t ShowWindow_Orig = nullptr;
 SetForegroundWindow_t SetForegroundWindow_Orig = nullptr;
 SwitchToThisWindow_t SwitchToThisWindow_Orig = nullptr;
+SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Orig = nullptr;
 
 bool g_fluentMenuClassRegistered = false;
 ID2D1Factory* g_pD2DFactory = nullptr;
@@ -3485,73 +4796,88 @@ IDWriteFactory* g_pDWriteFactory = nullptr;
 IDWriteRenderingParams* g_pNaturalRenderParams = nullptr;
 
 std::atomic<bool> g_useMacOsFont{false};
+static std::mutex g_fontDetectMutex;
 static std::wstring g_detectedMacFontFamily;
 static std::atomic<bool> g_macFontDetected{false};
+static std::atomic<int> g_hasVariableFont{-1};
+
+// Thread-safe helper for checking whether a macOS San Francisco / SF Pro font was detected
+bool HasDetectedMacOsFont() {
+    std::lock_guard<std::mutex> lock(g_fontDetectMutex);
+    return !g_detectedMacFontFamily.empty();
+}
 
 // Returns selected UI font: scans installed fonts (including per-user Fonts) for ANY San Francisco / SF Pro variant
 const wchar_t* GetPreferredFluentFontFamily() {
-    static int s_hasVariableFont = -1;
-    if ((s_hasVariableFont == -1 || !g_macFontDetected.load()) && g_pDWriteFactory) {
-        IDWriteFontCollection* pCollection = nullptr;
-        if (SUCCEEDED(g_pDWriteFactory->GetSystemFontCollection(&pCollection, TRUE)) && pCollection) {
-            UINT32 idx = 0;
-            BOOL exists = FALSE;
-            if (s_hasVariableFont == -1) {
-                s_hasVariableFont = (SUCCEEDED(pCollection->FindFamilyName(L"Segoe UI Variable Text", &idx, &exists)) && exists) ? 1 : 0;
-            }
-            if (!g_macFontDetected.load()) {
-                static constexpr const wchar_t* kExactCandidates[] = {
-                    L"SF Pro Display", L"SF Pro Text", L"SF Pro", L"SF Pro Rounded",
-                    L"San Francisco Display", L"San Francisco Text", L"San Francisco",
-                    L"SF UI Display", L"SF UI Text", L".SF NS", L"SFNS", L"Helvetica Neue", L"Inter"
-                };
-                std::wstring found;
-                for (const wchar_t* cand : kExactCandidates) {
-                    exists = FALSE;
-                    if (SUCCEEDED(pCollection->FindFamilyName(cand, &idx, &exists)) && exists) {
-                        found = cand;
-                        break;
-                    }
+    if ((g_hasVariableFont.load(std::memory_order_acquire) == -1 ||
+         !g_macFontDetected.load(std::memory_order_acquire)) && g_pDWriteFactory) {
+        std::lock_guard<std::mutex> lock(g_fontDetectMutex);
+        if (g_hasVariableFont.load(std::memory_order_relaxed) == -1 ||
+            !g_macFontDetected.load(std::memory_order_relaxed)) {
+            IDWriteFontCollection* pCollection = nullptr;
+            if (SUCCEEDED(g_pDWriteFactory->GetSystemFontCollection(&pCollection, TRUE)) && pCollection) {
+                UINT32 idx = 0;
+                BOOL exists = FALSE;
+                if (g_hasVariableFont.load(std::memory_order_relaxed) == -1) {
+                    int hasVar = (SUCCEEDED(pCollection->FindFamilyName(L"Segoe UI Variable Text", &idx, &exists)) && exists) ? 1 : 0;
+                    g_hasVariableFont.store(hasVar, std::memory_order_release);
                 }
-                if (found.empty()) {
-                    // Fallback prefix scan across all installed font families (catches custom SF-Pro builds)
-                    const UINT32 famCount = pCollection->GetFontFamilyCount();
-                    for (UINT32 i = 0; i < famCount && found.empty(); ++i) {
-                        IDWriteFontFamily* pFam = nullptr;
-                        if (SUCCEEDED(pCollection->GetFontFamily(i, &pFam)) && pFam) {
-                            IDWriteLocalizedStrings* pNames = nullptr;
-                            if (SUCCEEDED(pFam->GetFamilyNames(&pNames)) && pNames) {
-                                UINT32 nameLen = 0;
-                                if (SUCCEEDED(pNames->GetStringLength(0, &nameLen)) && nameLen > 0 && nameLen < 128) {
-                                    std::wstring nm(nameLen + 1, L'\0');
-                                    if (SUCCEEDED(pNames->GetString(0, nm.data(), nameLen + 1))) {
-                                        nm.resize(nameLen);
-                                        if (_wcsnicmp(nm.c_str(), L"SF Pro", 6) == 0 ||
-                                            _wcsnicmp(nm.c_str(), L"SF-Pro", 6) == 0 ||
-                                            _wcsnicmp(nm.c_str(), L"San Francisco", 13) == 0 ||
-                                            _wcsnicmp(nm.c_str(), L"SF UI", 5) == 0 ||
-                                            _wcsnicmp(nm.c_str(), L"SF Compact", 10) == 0 ||
-                                            _wcsnicmp(nm.c_str(), L"Helvetica", 9) == 0) {
-                                            found = nm;
-                                        }
-                                    }
-                                }
-                                pNames->Release();
-                            }
-                            pFam->Release();
+                if (!g_macFontDetected.load(std::memory_order_relaxed)) {
+                    static constexpr const wchar_t* kExactCandidates[] = {
+                        L"SF Pro Display", L"SF Pro Text", L"SF Pro", L"SF Pro Rounded",
+                        L"San Francisco Display", L"San Francisco Text", L"San Francisco",
+                        L"SF UI Display", L"SF UI Text", L".SF NS", L"SFNS", L"Helvetica Neue", L"Inter"
+                    };
+                    std::wstring found;
+                    for (const wchar_t* cand : kExactCandidates) {
+                        exists = FALSE;
+                        if (SUCCEEDED(pCollection->FindFamilyName(cand, &idx, &exists)) && exists) {
+                            found = cand;
+                            break;
                         }
                     }
+                    if (found.empty()) {
+                        // Fallback prefix scan across all installed font families (catches custom SF-Pro builds)
+                        const UINT32 famCount = pCollection->GetFontFamilyCount();
+                        for (UINT32 i = 0; i < famCount && found.empty(); ++i) {
+                            IDWriteFontFamily* pFam = nullptr;
+                            if (SUCCEEDED(pCollection->GetFontFamily(i, &pFam)) && pFam) {
+                                IDWriteLocalizedStrings* pNames = nullptr;
+                                if (SUCCEEDED(pFam->GetFamilyNames(&pNames)) && pNames) {
+                                    UINT32 nameLen = 0;
+                                    if (SUCCEEDED(pNames->GetStringLength(0, &nameLen)) && nameLen > 0 && nameLen < 128) {
+                                        std::wstring nm(nameLen + 1, L'\0');
+                                        if (SUCCEEDED(pNames->GetString(0, nm.data(), nameLen + 1))) {
+                                            nm.resize(nameLen);
+                                            if (_wcsnicmp(nm.c_str(), L"SF Pro", 6) == 0 ||
+                                                _wcsnicmp(nm.c_str(), L"SF-Pro", 6) == 0 ||
+                                                _wcsnicmp(nm.c_str(), L"San Francisco", 13) == 0 ||
+                                                _wcsnicmp(nm.c_str(), L"SF UI", 5) == 0 ||
+                                                _wcsnicmp(nm.c_str(), L"SF Compact", 10) == 0 ||
+                                                _wcsnicmp(nm.c_str(), L"Helvetica", 9) == 0) {
+                                                found = nm;
+                                            }
+                                        }
+                                    }
+                                    pNames->Release();
+                                }
+                                pFam->Release();
+                            }
+                        }
+                    }
+                    g_detectedMacFontFamily = std::move(found);
+                    g_macFontDetected.store(true, std::memory_order_release);
                 }
-                g_detectedMacFontFamily = found;
-                g_macFontDetected.store(true);
+                pCollection->Release();
             }
-            pCollection->Release();
         }
     }
-    if (g_useMacOsFont.load() && !g_detectedMacFontFamily.empty()) {
+    if (g_useMacOsFont.load(std::memory_order_relaxed) &&
+        g_macFontDetected.load(std::memory_order_acquire) &&
+        !g_detectedMacFontFamily.empty()) {
         return g_detectedMacFontFamily.c_str();
     }
-    return (s_hasVariableFont == 1) ? L"Segoe UI Variable Text" : L"Segoe UI";
+    return (g_hasVariableFont.load(std::memory_order_acquire) == 1) ? L"Segoe UI Variable Text" : L"Segoe UI";
 }
 
 void ApplyFluentTextRenderingToRT(ID2D1RenderTarget* pRT) {
@@ -3738,7 +5064,7 @@ constexpr int BackgroundOpacityToAlpha(int percent) {
 
 struct ModSettings {
     std::wstring language = L"auto";
-    std::wstring themePreset = L"windows_blur";
+    std::wstring themePreset = L"startup_mica";
     SurfaceTheme surfaceTheme = SurfaceTheme::Blur;
     ColorMode colorMode = ColorMode::Auto;
     std::wstring customBgColor;
@@ -3750,6 +5076,13 @@ struct ModSettings {
     DialogLayout dialogLayout = DialogLayout::Classic;
     DialogWidthPreset dialogWidthPreset = DialogWidthPreset::Default;
     HiddenActions hiddenActions{};
+    bool windowsButtonOrder = false;
+    bool neutralButtons = false;
+    bool transparentButtons = false;
+    std::wstring browseButtonColor;
+    std::wstring settingsButtonColor;
+    std::wstring runButtonColor;
+    std::wstring closeButtonColor;
     bool rememberPosition = false;
     int uiScalePercent = 100;
     int customDialogWidth = 0;
@@ -3773,6 +5106,13 @@ struct ModSettings {
     std::wstring macOsTheme = L"macos_default";
     int macOsGlassTint = 20;
     std::wstring uiFontFamily = L"segoe_ui";
+    bool showSystemStats = true;
+    bool animationEnabled = true;
+    std::wstring animationStyle = L"slide_fade";
+    std::wstring animationEasing = L"cubic_out";
+    int animationDurationMs = 155;
+    int animationDistancePx = 14;
+    bool animateClose = true;
     std::vector<CommandAlias> customAliases;
 };
 
@@ -3883,13 +5223,16 @@ constexpr ThemePreset kThemePresets[] = {
     {L"custom", nullptr, SurfaceTheme::Solid, 14.0f,
      ThemeColors{{0.96f, 0.96f, 0.98f, 0.98f}, {0.12f, 0.12f, 0.15f, 0.98f}},
      ThemeColors{{0.76f, 0.78f, 0.82f, 0.95f}, {0.32f, 0.34f, 0.40f, 0.95f}}},
+    {L"startup_mica", L"WinUI 3 Mica (Startup Manager)", SurfaceTheme::Blur, 8.0f,
+     std::nullopt,
+     ThemeColors{{0.00f, 0.00f, 0.00f, 0.09f}, {0.714f, 0.616f, 0.973f, 0.24f}}},
 };
 
 constexpr size_t GetThemePresetIndex(std::wstring_view key) {
     for (size_t i = 0; i < std::size(kThemePresets); ++i) {
         if (key == kThemePresets[i].key) return i;
     }
-    return 0; // Windows 11 Blur
+    return std::size(kThemePresets) - 1; // WinUI 3 Mica (Startup Manager)
 }
 
 ResolvedThemeVisuals ResolveEffectiveThemeVisuals(const ModSettings& s, bool isLight) {
@@ -3975,7 +5318,8 @@ enum ToggleAction : WPARAM {
     kActionRestore = 2,
     kActionToggleWinR = 3,
     kActionReloadSettings = 4,
-    kActionDeferredInputUpdate = 5
+    kActionDeferredInputUpdate = 5,
+    kActionPreviewAnim = 6
 };
 
 // Base dimensions at 96 DPI
@@ -3997,7 +5341,7 @@ constexpr int windowWidth = 928;
 constexpr int windowHeight = 808;
 constexpr int minWidth = 808;
 constexpr int minHeight = 460;
-constexpr int sidebarWidth = 238;
+constexpr int sidebarWidth = 256;
 constexpr int compactSidebarWidth = 196;
 constexpr int pageInset = 26;
 constexpr int headingHeight = 72;
@@ -4016,14 +5360,16 @@ constexpr int dialogButtonWidth = 106;
 constexpr int dialogFieldInset = 10;
 constexpr int floatingButtonSize = 48;
 constexpr int floatingButtonInset = 16;
-constexpr float labelSize = 13.5f;
-constexpr float controlTextSize = 12.5f;
-constexpr float descriptionSize = 11.5f;
+constexpr float labelSize = 14.0f;
+constexpr float controlTextSize = 13.5f;
+constexpr float descriptionSize = 12.0f;
 }
 constexpr UINT_PTR kTimerCaret              = 9010;
 constexpr UINT_PTR kTimerLuminance          = 9011;
 constexpr UINT_PTR kTimerOpenAnim           = 9014;
 constexpr UINT_PTR kTimerBgMedia            = 9012;
+constexpr UINT_PTR kTimerSystemStats        = 9015;
+constexpr int kBaseSystemStatsHeight        = 36;
 constexpr int kModernEditId         = 9901;
 constexpr size_t kMaxMruEntries     = kMaxHistoryItems;
 
@@ -5949,6 +7295,12 @@ struct WindhawkRawSnapshot {
     std::wstring colorMode;
     DialogLayout dialogLayout = DialogLayout::Classic;
     HiddenActions hiddenActions{};
+    std::wstring buttonOrder;
+    std::wstring buttonColorStyle;
+    std::wstring browseButtonColor;
+    std::wstring settingsButtonColor;
+    std::wstring runButtonColor;
+    std::wstring closeButtonColor;
     std::wstring uiScalePercent;
     std::wstring dialogWidthPreset;
     int customDialogWidth = 0;
@@ -5956,6 +7308,7 @@ struct WindhawkRawSnapshot {
     int customFontSize = 0;
     std::wstring taskbarClickAction;
     int maxHistoryItems = 20;
+    int visibleHistoryRows = 5;
     int rememberPosition = 0;
     int showTimestamp = 1;
     int clearInitialInput = 0;
@@ -5967,6 +7320,13 @@ struct WindhawkRawSnapshot {
     std::wstring macOsTheme;
     int macOsGlassTint = 20;
     std::wstring uiFontFamily;
+    int showSystemStats = 1;
+    int animationEnabled = 1;
+    std::wstring animationStyle;
+    std::wstring animationEasing;
+    int animationDurationMs = 155;
+    int animationDistancePx = 14;
+    int animateClose = 1;
     std::vector<CommandAlias> customAliases;
 };
 
@@ -6095,6 +7455,12 @@ void LoadSettings(bool fromSettingsChanged = false) {
     for (size_t i = 0; i < kRunActionCount; ++i) {
         curWh.hiddenActions[i] = Wh_GetIntSetting(L"actionButtonsGroup.%s", kHiddenActionKeys[i]) != 0;
     }
+    curWh.buttonOrder             = ReadGroupedStringSetting(L"actionButtonsGroup.buttonOrder", nullptr, L"modern");
+    curWh.buttonColorStyle        = ReadGroupedStringSetting(L"actionButtonsGroup.buttonColorStyle", nullptr, L"default");
+    curWh.browseButtonColor       = ReadGroupedStringSetting(L"actionButtonsGroup.browseButtonColor", nullptr, L"");
+    curWh.settingsButtonColor     = ReadGroupedStringSetting(L"actionButtonsGroup.settingsButtonColor", nullptr, L"");
+    curWh.runButtonColor          = ReadGroupedStringSetting(L"actionButtonsGroup.runButtonColor", nullptr, L"");
+    curWh.closeButtonColor        = ReadGroupedStringSetting(L"actionButtonsGroup.closeButtonColor", nullptr, L"");
     curWh.uiScalePercent          = ReadGroupedStringSetting(L"layoutGroup.uiScalePercent", L"uiScalePercent", L"100");
     curWh.dialogWidthPreset       = ReadGroupedStringSetting(L"layoutGroup.dialogWidthPreset", nullptr, L"default");
     curWh.customDialogWidth       = ReadGroupedIntSetting(L"layoutGroup.customDialogWidth", L"customDialogWidth", 0);
@@ -6102,6 +7468,7 @@ void LoadSettings(bool fromSettingsChanged = false) {
     curWh.customFontSize          = ReadGroupedIntSetting(L"layoutGroup.customFontSize", L"customFontSize", 0);
     curWh.taskbarClickAction      = ReadGroupedStringSetting(L"historyBehaviorGroup.taskbarClickAction", L"taskbarClickAction", L"minimize");
     curWh.maxHistoryItems         = Wh_GetIntSetting(L"historyBehaviorGroup.maxHistoryItems");
+    curWh.visibleHistoryRows      = ReadGroupedIntSetting(L"historyBehaviorGroup.visibleHistoryRows", L"visibleHistoryRows", 5);
     curWh.rememberPosition        = (Wh_GetIntSetting(L"layoutGroup.rememberPosition") != 0) ? 1 : 0;
     curWh.showTimestamp           = (Wh_GetIntSetting(L"historyBehaviorGroup.showTimestamp") != 0) ? 1 : 0;
     curWh.clearInitialInput       = (Wh_GetIntSetting(L"historyBehaviorGroup.clearInitialInput") != 0) ? 1 : 0;
@@ -6113,6 +7480,17 @@ void LoadSettings(bool fromSettingsChanged = false) {
     curWh.macOsTheme = ReadGroupedStringSetting(L"experimentalGroup.macOsTheme", nullptr, L"macos_default");
     curWh.macOsGlassTint = std::clamp(Wh_GetIntSetting(L"experimentalGroup.macOsGlassTint"), 0, 100);
     curWh.uiFontFamily = ReadGroupedStringSetting(L"experimentalGroup.uiFontFamily", nullptr, L"segoe_ui");
+    curWh.showSystemStats = (Wh_GetIntSetting(L"experimentalGroup.showSystemStats") != 0) ? 1 : 0;
+    curWh.animationEnabled = (Wh_GetIntSetting(L"animationGroup.animationEnabled") != 0) ? 1 : 0;
+    curWh.animationStyle = ReadGroupedStringSetting(L"animationGroup.animationStyle", nullptr, L"slide_fade");
+    curWh.animationEasing = ReadGroupedStringSetting(L"animationGroup.animationEasing", nullptr, L"cubic_out");
+    {
+        int rawDur = Wh_GetIntSetting(L"animationGroup.animationDurationMs");
+        curWh.animationDurationMs = (rawDur > 0) ? std::clamp(rawDur, 40, 600) : 155;
+        int rawDist = Wh_GetIntSetting(L"animationGroup.animationDistancePx");
+        curWh.animationDistancePx = std::clamp(rawDist, 0, 64);
+    }
+    curWh.animateClose = (Wh_GetIntSetting(L"animationGroup.animateClose") != 0) ? 1 : 0;
     for (int i = 0; i < 64; ++i) {
         auto aStr = WindhawkUtils::StringSetting::make(L"customAliases[%d].alias", i);
         auto cStr = WindhawkUtils::StringSetting::make(L"customAliases[%d].command", i);
@@ -6145,6 +7523,12 @@ void LoadSettings(bool fromSettingsChanged = false) {
             for (size_t i = 0; i < kRunActionCount; ++i) {
                 dropIfChanged(curWh.hiddenActions[i] != g_lastWhSnapshot.hiddenActions[i], kHiddenActionKeys[i]);
             }
+            dropIfChanged(curWh.buttonOrder != g_lastWhSnapshot.buttonOrder, L"buttonOrder");
+            dropIfChanged(curWh.buttonColorStyle != g_lastWhSnapshot.buttonColorStyle, L"buttonColorStyle");
+            dropIfChanged(curWh.browseButtonColor != g_lastWhSnapshot.browseButtonColor, L"browseButtonColor");
+            dropIfChanged(curWh.settingsButtonColor != g_lastWhSnapshot.settingsButtonColor, L"settingsButtonColor");
+            dropIfChanged(curWh.runButtonColor != g_lastWhSnapshot.runButtonColor, L"runButtonColor");
+            dropIfChanged(curWh.closeButtonColor != g_lastWhSnapshot.closeButtonColor, L"closeButtonColor");
             dropIfChanged(curWh.uiScalePercent != g_lastWhSnapshot.uiScalePercent, L"uiScalePercent");
             dropIfChanged(curWh.dialogWidthPreset != g_lastWhSnapshot.dialogWidthPreset, L"dialogWidthPreset");
             dropIfChanged(curWh.customDialogWidth != g_lastWhSnapshot.customDialogWidth, L"customDialogWidth");
@@ -6152,6 +7536,7 @@ void LoadSettings(bool fromSettingsChanged = false) {
             dropIfChanged(curWh.customFontSize != g_lastWhSnapshot.customFontSize, L"customFontSize");
             dropIfChanged(curWh.taskbarClickAction != g_lastWhSnapshot.taskbarClickAction, L"taskbarClickAction");
             dropIfChanged(curWh.maxHistoryItems != g_lastWhSnapshot.maxHistoryItems, L"maxHistoryItems");
+            dropIfChanged(curWh.visibleHistoryRows != g_lastWhSnapshot.visibleHistoryRows, L"visibleHistoryRows");
             dropIfChanged(curWh.rememberPosition != g_lastWhSnapshot.rememberPosition, L"rememberPosition");
             dropIfChanged(curWh.showTimestamp != g_lastWhSnapshot.showTimestamp, L"showTimestamp");
             dropIfChanged(curWh.clearInitialInput != g_lastWhSnapshot.clearInitialInput, L"clearInitialInput");
@@ -6164,6 +7549,13 @@ void LoadSettings(bool fromSettingsChanged = false) {
             dropIfChanged(curWh.macOsTheme != g_lastWhSnapshot.macOsTheme, L"macOsTheme");
             dropIfChanged(curWh.macOsGlassTint != g_lastWhSnapshot.macOsGlassTint, L"macOsGlassTint");
             dropIfChanged(curWh.uiFontFamily != g_lastWhSnapshot.uiFontFamily, L"uiFontFamily");
+            dropIfChanged(curWh.showSystemStats != g_lastWhSnapshot.showSystemStats, L"showSystemStats");
+            dropIfChanged(curWh.animationEnabled != g_lastWhSnapshot.animationEnabled, L"animationEnabled");
+            dropIfChanged(curWh.animationStyle != g_lastWhSnapshot.animationStyle, L"animationStyle");
+            dropIfChanged(curWh.animationEasing != g_lastWhSnapshot.animationEasing, L"animationEasing");
+            dropIfChanged(curWh.animationDurationMs != g_lastWhSnapshot.animationDurationMs, L"animationDurationMs");
+            dropIfChanged(curWh.animationDistancePx != g_lastWhSnapshot.animationDistancePx, L"animationDistancePx");
+            dropIfChanged(curWh.animateClose != g_lastWhSnapshot.animateClose, L"animateClose");
             if (!AliasesEqual(curWh.customAliases, g_lastWhSnapshot.customAliases)) {
                 ClearInAppAliasesOverride();
             }
@@ -6267,6 +7659,31 @@ void LoadSettings(bool fromSettingsChanged = false) {
         int value = Wh_GetIntValue(GetUserOverrideKey(kHiddenActionKeys[i]).c_str(), -1);
         newSettings.hiddenActions[i] = value < 0 ? curWh.hiddenActions[i] : value != 0;
     }
+    {
+        wchar_t ordOv[32] = {};
+        Wh_GetStringValue(GetUserOverrideKey(L"buttonOrder").c_str(), ordOv, ARRAYSIZE(ordOv));
+        const std::wstring ordVal = ordOv[0] ? std::wstring(ordOv) : curWh.buttonOrder;
+        newSettings.windowsButtonOrder = (ordVal == L"windows");
+    }
+    {
+        wchar_t csOv[32] = {};
+        Wh_GetStringValue(GetUserOverrideKey(L"buttonColorStyle").c_str(), csOv, ARRAYSIZE(csOv));
+        const std::wstring colorStyle = csOv[0] ? std::wstring(csOv) : curWh.buttonColorStyle;
+        newSettings.neutralButtons = (colorStyle == L"neutral");
+        newSettings.transparentButtons = (colorStyle == L"transparent");
+    }
+    auto loadBtnColorOv = [](const wchar_t* key, const std::wstring& fallback) -> std::wstring {
+        wchar_t buf[32] = {};
+        if (Wh_GetStringValue(GetUserOverrideKey(key).c_str(), buf, ARRAYSIZE(buf)) > 0 && buf[0]) {
+            if (wcscmp(buf, L"__NONE__") == 0) return L"";
+            return buf;
+        }
+        return fallback;
+    };
+    newSettings.browseButtonColor   = loadBtnColorOv(L"browseButtonColor", curWh.browseButtonColor);
+    newSettings.settingsButtonColor = loadBtnColorOv(L"settingsButtonColor", curWh.settingsButtonColor);
+    newSettings.runButtonColor      = loadBtnColorOv(L"runButtonColor", curWh.runButtonColor);
+    newSettings.closeButtonColor    = loadBtnColorOv(L"closeButtonColor", curWh.closeButtonColor);
 
     std::wstring scaleStr = curWh.uiScalePercent;
     int scaleSetting = !scaleStr.empty() ? _wtoi(scaleStr.c_str()) : 100;
@@ -6318,9 +7735,10 @@ void LoadSettings(bool fromSettingsChanged = false) {
     int maxHistOverride = Wh_GetIntValue(GetUserOverrideKey(L"maxHistoryItems").c_str(), -1);
     newSettings.maxHistoryItems = std::clamp(maxHistOverride >= 0 ? maxHistOverride : maxHistSetting, 0, kMaxHistoryItems);
 
-    int visRowsSetting = ReadGroupedIntSetting(L"historyBehaviorGroup.visibleHistoryRows", L"visibleHistoryRows", 5);
+    int visRowsSetting = curWh.visibleHistoryRows;
     if (visRowsSetting <= 0) visRowsSetting = 5;
-    newSettings.visibleHistoryRows = std::clamp(visRowsSetting, 3, 10);
+    int visRowsOverride = Wh_GetIntValue(GetUserOverrideKey(L"visibleHistoryRows").c_str(), -1);
+    newSettings.visibleHistoryRows = std::clamp(visRowsOverride > 0 ? visRowsOverride : visRowsSetting, 3, 10);
 
     int rememberPosOverride = Wh_GetIntValue(GetUserOverrideKey(L"rememberPosition").c_str(), -1);
     if (rememberPosOverride >= 0) {
@@ -6371,6 +7789,24 @@ void LoadSettings(bool fromSettingsChanged = false) {
         if (newSettings.uiFontFamily != L"sf_pro") newSettings.uiFontFamily = L"segoe_ui";
     }
     g_useMacOsFont.store(newSettings.uiFontFamily == L"sf_pro");
+    newSettings.showSystemStats = Wh_GetIntValue(GetUserOverrideKey(L"showSystemStats").c_str(), curWh.showSystemStats) != 0;
+    newSettings.animationEnabled = Wh_GetIntValue(GetUserOverrideKey(L"animationEnabled").c_str(), curWh.animationEnabled) != 0;
+    {
+        wchar_t animStyleOv[32] = {};
+        Wh_GetStringValue(GetUserOverrideKey(L"animationStyle").c_str(), animStyleOv, ARRAYSIZE(animStyleOv));
+        newSettings.animationStyle = animStyleOv[0] ? std::wstring(animStyleOv) : curWh.animationStyle;
+        if (newSettings.animationStyle.empty()) newSettings.animationStyle = L"slide_fade";
+
+        wchar_t animEaseOv[32] = {};
+        Wh_GetStringValue(GetUserOverrideKey(L"animationEasing").c_str(), animEaseOv, ARRAYSIZE(animEaseOv));
+        newSettings.animationEasing = animEaseOv[0] ? std::wstring(animEaseOv) : curWh.animationEasing;
+        if (newSettings.animationEasing.empty()) newSettings.animationEasing = L"cubic_out";
+    }
+    newSettings.animationDurationMs = std::clamp(
+        Wh_GetIntValue(GetUserOverrideKey(L"animationDurationMs").c_str(), curWh.animationDurationMs), 40, 600);
+    newSettings.animationDistancePx = std::clamp(
+        Wh_GetIntValue(GetUserOverrideKey(L"animationDistancePx").c_str(), curWh.animationDistancePx), 0, 64);
+    newSettings.animateClose = Wh_GetIntValue(GetUserOverrideKey(L"animateClose").c_str(), curWh.animateClose) != 0;
 
     newSettings.customAliases.clear();
     int aliasCountOv = Wh_GetIntValue(GetUserOverrideKey(L"aliasCount").c_str(), -1);
@@ -7773,6 +9209,8 @@ struct RunDialogState {
     bool userMoved = false;
     bool useLayeredPresentation = true;
     bool isPresenting = false;
+    bool resettingLayeredMode = false;
+    uint64_t cachedWindowRgnSig = 0;
     float animAlpha = 1.0f;
     bool openAnimActive = false;
     bool closingAnimActive = false;
@@ -7806,7 +9244,25 @@ struct RunDialogState {
     bool suppressSuggestionUpdate = false;
     bool inputUpdateQueued = false;
     std::wstring lastSuggestedQuery;
+    std::wstring lastInputText;
     bool pendingUninit = false;
+    bool isInitializing = false;
+
+    struct SystemStatsSnapshot {
+        double ramUsedGb = 0.0;
+        double ramTotalGb = 0.0;
+        int ramPct = 0;
+        double diskUsedGb = 0.0;
+        double diskTotalGb = 0.0;
+        int diskPct = 0;
+        std::wstring diskDrive = L"C:";
+        int cpuTempC = -1;
+        bool hasCpuTemp = false;
+        int gpuTempC = -1;
+        bool hasGpuTemp = false;
+        bool valid = false;
+    };
+    SystemStatsSnapshot sysStats;
 
     // Zero-latency direct window dragging state
     bool windowDragging = false;
@@ -7855,7 +9311,29 @@ std::atomic<bool> g_isBrowsingFile{false};
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_dlgIsForeground{false};
 std::atomic<ULONGLONG> g_deactivatedByTaskbarTick{0};
-thread_local bool g_internalActivation = false;
+thread_local int g_internalActivationDepth = 0;
+
+struct ScopedInternalActivation {
+    ScopedInternalActivation() { ++g_internalActivationDepth; }
+    ~ScopedInternalActivation() { --g_internalActivationDepth; }
+    ScopedInternalActivation(const ScopedInternalActivation&) = delete;
+    ScopedInternalActivation& operator=(const ScopedInternalActivation&) = delete;
+};
+
+inline bool IsInternalActivation() {
+    return g_internalActivationDepth > 0;
+}
+
+inline void SanitizeTrackedRunHandles() {
+    if (HWND tracked = g_hTrackedRunDlg.load(); tracked && !IsWindow(tracked)) {
+        g_hTrackedRunDlg.compare_exchange_strong(tracked, nullptr);
+        HWND active = tracked;
+        g_hActiveRunDlg.compare_exchange_strong(active, nullptr);
+    }
+    if (HWND active = g_hActiveRunDlg.load(); active && !IsWindow(active)) {
+        g_hActiveRunDlg.compare_exchange_strong(active, nullptr);
+    }
+}
 
 void ReleaseDialogState(RunDialogState* state);
 
@@ -8732,12 +10210,82 @@ void ClampDialogToMonitorWorkArea(HWND hDlg, int* inOutX, int* inOutY, int width
     }
 }
 
+float ApplyRunAnimationEasing(float t, const std::wstring& easing, bool isSpringPop) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    if (isSpringPop || easing == L"back_out") {
+        constexpr float c1 = 1.70158f;
+        constexpr float c3 = c1 + 1.0f;
+        float u = t - 1.0f;
+        return 1.0f + c3 * u * u * u + c1 * u * u;
+    }
+    if (easing == L"expo_out") {
+        return (t >= 1.0f) ? 1.0f : (1.0f - std::pow(2.0f, -10.0f * t));
+    }
+    if (easing == L"linear") {
+        return t;
+    }
+    // Default: smooth cubic_out
+    float inv = 1.0f - t;
+    return 1.0f - inv * inv * inv;
+}
+
+void EvaluateRunDialogAnimationFrame(const RunDialogState* state, float t, bool isClosing,
+                                     int* outX, int* outY, float* outAlpha) {
+    if (!state) return;
+    const std::wstring& style = state->settings.animationStyle;
+    const std::wstring& easing = state->settings.animationEasing;
+    const bool isSpringPop = (style == L"spring_pop");
+
+    float dirX = 0.0f;
+    float dirY = 0.0f;
+    if (style == L"fade") {
+        dirX = 0.0f; dirY = 0.0f;
+    } else if (style == L"slide_up") {
+        dirY = 1.0f;
+    } else if (style == L"slide_down") {
+        dirY = -1.0f;
+    } else if (style == L"slide_left") {
+        dirX = 1.0f;
+    } else if (style == L"slide_right") {
+        dirX = -1.0f;
+    } else {
+        // slide_fade & spring_pop: follow anchor direction automatically
+        dirY = state->anchoredTop ? -1.0f : 1.0f;
+    }
+
+    const float distPx = static_cast<float>(DpiScaleS(std::clamp(state->settings.animationDistancePx, 0, 64), state));
+    t = std::clamp(t, 0.0f, 1.0f);
+
+    if (!isClosing) {
+        const float ease = ApplyRunAnimationEasing(t, easing, isSpringPop);
+        const float alphaEase = std::clamp(ease, 0.0f, 1.0f);
+        const int offX = static_cast<int>(std::round((1.0f - ease) * distPx * dirX));
+        const int offY = static_cast<int>(std::round((1.0f - ease) * distPx * dirY));
+        if (outX) *outX = state->normalX + offX;
+        if (outY) *outY = state->normalY + offY;
+        if (outAlpha) *outAlpha = std::clamp(0.06f + 0.94f * alphaEase, 0.06f, 1.0f);
+    } else {
+        const float ease = 1.0f - t * t;
+        const int offX = static_cast<int>(std::round((1.0f - ease) * distPx * dirX));
+        const int offY = static_cast<int>(std::round((1.0f - ease) * distPx * dirY));
+        if (outX) *outX = state->normalX + offX;
+        if (outY) *outY = state->normalY + offY;
+        if (outAlpha) *outAlpha = std::clamp(ease * 0.92f, 0.0f, 1.0f);
+    }
+}
+
 void StartDialogOpenAnimation(RunDialogState* state) {
     if (!state || !state->hDlg || !IsWindow(state->hDlg)) return;
     state->closingAnimActive = false;
+    if (!state->settings.animationEnabled) {
+        KillTimer(state->hDlg, kTimerOpenAnim);
+        state->openAnimActive = false;
+        state->animAlpha = 1.0f;
+        return;
+    }
     state->openAnimActive = true;
     state->openAnimStartTick = GetTickCount64();
-    state->animAlpha = 0.08f;
+    state->animAlpha = 0.06f;
     SetTimer(state->hDlg, kTimerOpenAnim, 12, nullptr);
 }
 
@@ -8745,6 +10293,7 @@ void PlayDialogCloseAnimationSync(HWND hDlg, RunDialogState* state) {
     if (!state || !hDlg || !IsWindow(hDlg) || !IsWindowVisible(hDlg) || IsIconic(hDlg)) return;
     if (GetWindowThreadProcessId(hDlg, nullptr) != GetCurrentThreadId()) return;
     if (state->closingAnimActive) return;
+    if (!state->settings.animationEnabled || !state->settings.animateClose) return;
 
     KillTimer(hDlg, kTimerOpenAnim);
     state->openAnimActive = false;
@@ -8754,16 +10303,17 @@ void PlayDialogCloseAnimationSync(HWND hDlg, RunDialogState* state) {
     PresentDialogWindow(hDlg, state, true, state->normalX, state->normalY);
 
     ULONGLONG startTick = GetTickCount64();
-    constexpr float kCloseDurationMs = 90.0f;
-    int maxSlide = DpiScaleS(10, state) * (state->anchoredTop ? -1 : 1);
+    const float closeDurationMs = std::clamp(static_cast<float>(state->settings.animationDurationMs) * 0.65f, 40.0f, 350.0f);
 
     while (IsWindow(hDlg)) {
-        float t = std::clamp((float)(GetTickCount64() - startTick) / kCloseDurationMs, 0.0f, 1.0f);
-        float ease = 1.0f - t * t;
-        state->animAlpha = ease * 0.92f;
-        int curY = state->normalY + (int)std::round((1.0f - ease) * maxSlide);
+        float t = std::clamp((float)(GetTickCount64() - startTick) / closeDurationMs, 0.0f, 1.0f);
+        int curX = state->normalX;
+        int curY = state->normalY;
+        float curAlpha = 1.0f;
+        EvaluateRunDialogAnimationFrame(state, t, true, &curX, &curY, &curAlpha);
+        state->animAlpha = curAlpha;
 
-        PresentDialogWindow(hDlg, state, false, state->normalX, curY);
+        PresentDialogWindow(hDlg, state, false, curX, curY);
         if (t >= 1.0f) break;
         if (FAILED(DwmFlush())) {
             Sleep(12);
@@ -8867,14 +10417,31 @@ void ForceFocusModernEdit(HWND hDlg, RunDialogState* state) {
 
     HWND hFg = GetForegroundWindow();
     if (hFg != hDlg) {
-        g_internalActivation = true;
-        if (SetForegroundWindow_Orig) {
-            SetForegroundWindow_Orig(hDlg);
+        ScopedInternalActivation internalGuard;
+        auto trySetForeground = [&]() {
+            if (SetForegroundWindow_Orig) {
+                SetForegroundWindow_Orig(hDlg);
+            } else {
+                SetForegroundWindow(hDlg);
+            }
+        };
+        trySetForeground();
+        if (GetForegroundWindow() != hDlg && hFg && IsWindow(hFg)) {
+            // Reliably acquire focus when a third-party file manager / shell (e.g. Rustyfiles)
+            // holds the Windows foreground lock on another process thread (Issue #8765).
+            DWORD fgTid = GetWindowThreadProcessId(hFg, nullptr);
+            DWORD curTid = GetCurrentThreadId();
+            bool attached = (fgTid != 0 && fgTid != curTid) &&
+                            (AttachThreadInput(curTid, fgTid, TRUE) != FALSE);
+            BringWindowToTop(hDlg);
+            trySetForeground();
+            SetActiveWindow(hDlg);
+            if (attached) {
+                AttachThreadInput(curTid, fgTid, FALSE);
+            }
         } else {
-            SetForegroundWindow(hDlg);
+            SetActiveWindow(hDlg);
         }
-        SetActiveWindow(hDlg);
-        g_internalActivation = false;
     } else if (GetActiveWindow() != hDlg) {
         SetActiveWindow(hDlg);
     }
@@ -8914,13 +10481,14 @@ void MinimizeRunDialog(RunDialogState* state) {
     DisableWindowDwmTransitions(state->hDlg);
     SetWindowDwmCloak(state->hDlg, true);
 
-    g_internalActivation = true;
-    if (ShowWindow_Orig) {
-        ShowWindow_Orig(state->hDlg, SW_MINIMIZE);
-    } else {
-        ShowWindow(state->hDlg, SW_MINIMIZE);
+    {
+        ScopedInternalActivation internalGuard;
+        if (ShowWindow_Orig) {
+            ShowWindow_Orig(state->hDlg, SW_MINIMIZE);
+        } else {
+            ShowWindow(state->hDlg, SW_MINIMIZE);
+        }
     }
-    g_internalActivation = false;
     state->animAlpha = 1.0f;
     state->renderX = state->normalX;
     state->renderY = state->normalY;
@@ -8938,7 +10506,8 @@ void RestoreRunDialog(RunDialogState* state) {
     int dlgW = GetDlgWidth(state);
     ClampDialogToMonitorWorkArea(state->hDlg, &state->normalX, &state->normalY, dlgW, state->totalHeight, state->dpi);
 
-    g_internalActivation = true;
+    {
+        ScopedInternalActivation internalGuard;
     if (IsIconic(state->hDlg)) {
         if (ShowWindow_Orig) {
             ShowWindow_Orig(state->hDlg, SW_RESTORE);
@@ -8963,9 +10532,15 @@ void RestoreRunDialog(RunDialogState* state) {
     ApplyWindowAppearance(state->hDlg, state);
 
     StartDialogOpenAnimation(state);
-    int startSlideOff = DpiScaleS(10, state) * (state->anchoredTop ? -1 : 1);
-    state->renderX = state->normalX;
-    state->renderY = state->normalY + startSlideOff;
+    int startX = state->normalX;
+    int startY = state->normalY;
+    if (state->settings.animationEnabled) {
+        float startAlpha = 0.06f;
+        EvaluateRunDialogAnimationFrame(state, 0.0f, false, &startX, &startY, &startAlpha);
+        state->animAlpha = startAlpha;
+    }
+    state->renderX = startX;
+    state->renderY = startY;
     state->lastCommittedW = dlgW;
     state->hasCommittedPos = true;
 
@@ -8988,8 +10563,7 @@ void RestoreRunDialog(RunDialogState* state) {
     } else {
         SetForegroundWindow(state->hDlg);
     }
-
-    g_internalActivation = false;
+    }
     g_dlgIsForeground.store(true);
     g_deactivatedByTaskbarTick.store(0);
 
@@ -9231,13 +10805,14 @@ void CloseRunDialog(HWND hDlg) {
         if (state && state->detached) return;
         SetWindowDwmCloak(hDlg, true);
         DwmFlush();
-        g_internalActivation = true;
-        if (ShowWindow_Orig) {
-            ShowWindow_Orig(hDlg, SW_HIDE);
-        } else {
-            ShowWindow(hDlg, SW_HIDE);
+        {
+            ScopedInternalActivation internalGuard;
+            if (ShowWindow_Orig) {
+                ShowWindow_Orig(hDlg, SW_HIDE);
+            } else {
+                ShowWindow(hDlg, SW_HIDE);
+            }
         }
-        g_internalActivation = false;
     } else {
         SetWindowDwmCloak(hDlg, true);
     }
@@ -10337,6 +11912,45 @@ bool ResolveDialogLightContrast(const RunDialogState* state) {
     return state->effectiveSurface == SurfaceTheme::Glass ? state->backdropLightSample : systemLight;
 }
 
+void StripExternalDwmBackdrop(HWND hDlg) {
+    if (!hDlg || !IsWindow(hDlg)) return;
+
+    // Disable DWM non-client rendering/frame/shadow completely so no rectangular
+    // DWM backdrop or shadow box bleeds behind our per-pixel rounded glass corners.
+    DWMNCRENDERINGPOLICY ncrp = DWMNCRP_DISABLED;
+    DwmSetWindowAttribute(hDlg, DWMWA_NCRENDERING_POLICY, &ncrp, sizeof(ncrp));
+
+    DWORD corner = 1; // DWMWCP_DONOTROUND
+    DwmSetWindowAttribute(hDlg, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+
+    COLORREF borderCol = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+    DwmSetWindowAttribute(hDlg, DWMWA_BORDER_COLOR, &borderCol, sizeof(borderCol));
+
+    // Explicitly cancel Windows 11 System Backdrop (Mica/Acrylic/Tabbed) in case Windows
+    // or another mod (e.g. Translucent Windows / MicaForEveryone / DWMBlurGlass) applied it.
+    DWORD noBackdrop = 1; // DWMSBT_NONE
+    DwmSetWindowAttribute(hDlg, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &noBackdrop, sizeof(noBackdrop));
+
+    MARGINS zeroMargins = { 0, 0, 0, 0 };
+    DwmExtendFrameIntoClientArea(hDlg, &zeroMargins);
+
+    DWM_BLURBEHIND bb = {};
+    bb.dwFlags = DWM_BB_ENABLE;
+    bb.fEnable = FALSE;
+    DwmEnableBlurBehindWindow(hDlg, &bb);
+
+    if (HMODULE hUser = GetModuleHandleW(L"user32.dll")) {
+        auto pSetWca = reinterpret_cast<SetWindowCompositionAttribute_t>(
+            GetProcAddress(hUser, "SetWindowCompositionAttribute"));
+        if (pSetWca) {
+            ACCENT_POLICY accent = {};
+            accent.AccentState = static_cast<ACCENT_STATE>(0); // ACCENT_DISABLED
+            WINDOWCOMPOSITIONATTRIBDATA data = { 19 /*WCA_ACCENT_POLICY*/, &accent, sizeof(accent) };
+            pSetWca(hDlg, &data);
+        }
+    }
+}
+
 void ApplyWindowAppearance(HWND hDlg, RunDialogState* state) {
     if (!hDlg || !state) return;
 
@@ -10351,13 +11965,7 @@ void ApplyWindowAppearance(HWND hDlg, RunDialogState* state) {
     BOOL dark = state->isLightMode ? FALSE : TRUE;
     DwmSetWindowAttribute(hDlg, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
 
-    // Disable Windows 11 rectangular DWM frame/shadow so our Pill Input Bar and
-    // Detached Squircle Card have 100% transparent per-pixel outer corners and separation gap!
-    DWORD corner = 1; // DWMWCP_DONOTROUND
-    DwmSetWindowAttribute(hDlg, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
-
-    COLORREF borderCol = 0xFFFFFFFE; // DWMWA_COLOR_NONE
-    DwmSetWindowAttribute(hDlg, DWMWA_BORDER_COLOR, &borderCol, sizeof(borderCol));
+    StripExternalDwmBackdrop(hDlg);
 
     LONG_PTR exStyle = GetWindowLongPtrW(hDlg, GWL_EXSTYLE);
     exStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_COMPOSITED);
@@ -10366,6 +11974,7 @@ void ApplyWindowAppearance(HWND hDlg, RunDialogState* state) {
         exStyle |= WS_EX_LAYERED;
     }
     SetWindowLongPtrW(hDlg, GWL_EXSTYLE, exStyle);
+    state->cachedWindowRgnSig = 0;
 }
 
 void CheckAndUpdateBackdropInRealtime(HWND hWnd, RunDialogState* state, bool forceImmediate) {
@@ -11320,6 +12929,264 @@ int GetAdminBannerGap(const RunDialogState* state) {
     return GetDetachedGap(state);
 }
 
+int GetSystemStatsHeight(const RunDialogState* state) {
+    if (!state || !state->settings.showSystemStats) return 0;
+    return DpiScaleS(kBaseSystemStatsHeight, state);
+}
+
+int GetSystemStatsGap(const RunDialogState* state) {
+    if (GetSystemStatsHeight(state) <= 0) return 0;
+    return GetDetachedGap(state);
+}
+
+int GetSystemStatsTopY(const RunDialogState* state) {
+    int statsH = GetSystemStatsHeight(state);
+    if (!state || statsH <= 0) return 0;
+    return (std::max)(0, state->totalHeight - statsH);
+}
+
+static std::atomic<int> g_cachedCpuTempC{-1};
+static std::atomic<int> g_cachedGpuTempC{-1};
+static std::atomic<ULONGLONG> g_lastTempPollTick{0};
+static std::atomic<bool> g_tempPollActive{false};
+
+static int QueryNvidiaGpuTempC() {
+    HMODULE hNvml = LoadLibraryW(L"nvml.dll");
+    if (!hNvml) return -1;
+    using nvmlInit_t = int(__cdecl*)();
+    using nvmlShutdown_t = int(__cdecl*)();
+    using nvmlGetHandle_t = int(__cdecl*)(unsigned int, void**);
+    using nvmlGetTemp_t = int(__cdecl*)(void*, int, unsigned int*);
+    auto pInit = reinterpret_cast<nvmlInit_t>(GetProcAddress(hNvml, "nvmlInit_v2"));
+    if (!pInit) pInit = reinterpret_cast<nvmlInit_t>(GetProcAddress(hNvml, "nvmlInit"));
+    auto pShut = reinterpret_cast<nvmlShutdown_t>(GetProcAddress(hNvml, "nvmlShutdown"));
+    auto pDev = reinterpret_cast<nvmlGetHandle_t>(GetProcAddress(hNvml, "nvmlDeviceGetHandleByIndex_v2"));
+    if (!pDev) pDev = reinterpret_cast<nvmlGetHandle_t>(GetProcAddress(hNvml, "nvmlDeviceGetHandleByIndex"));
+    auto pTemp = reinterpret_cast<nvmlGetTemp_t>(GetProcAddress(hNvml, "nvmlDeviceGetTemperature"));
+    int result = -1;
+    if (pInit && pShut && pDev && pTemp && pInit() == 0) {
+        void* dev = nullptr;
+        unsigned int t = 0;
+        if (pDev(0, &dev) == 0 && dev && pTemp(dev, 0, &t) == 0) {
+            if (t >= 15 && t <= 115) result = static_cast<int>(t);
+        }
+        pShut();
+    }
+    FreeLibrary(hNvml);
+    return result;
+}
+
+static int QueryWddmGpuTempC() {
+    HMODULE hGdi = GetModuleHandleW(L"gdi32.dll");
+    if (!hGdi) return -1;
+    struct D3dkmtAdapterInfo { UINT hAdapter; LUID AdapterLuid; ULONG NumOfSources; BOOL bPresentMoveRegionsPreferred; };
+    struct D3dkmtEnumAdapters2 { ULONG NumAdapters; D3dkmtAdapterInfo* pAdapters; };
+    struct D3dkmtCloseAdapter { UINT hAdapter; };
+    struct D3dkmtQueryAdapterInfo { UINT hAdapter; UINT Type; void* pPrivateDriverData; UINT PrivateDriverDataSize; };
+    struct D3dkmtAdapterPerfData {
+        UINT32 PhysicalAdapterIndex;
+        UINT64 MemoryFrequency;
+        UINT64 MaxMemoryFrequency;
+        UINT64 MaxMemoryFrequencyOC;
+        UINT64 MemoryBandwidth;
+        UINT64 PCIEBandwidth;
+        ULONG FanRPM;
+        ULONG Power;
+        ULONG Temperature; // Tenths of degrees Celsius (e.g. 420 -> 42.0 C)
+        UCHAR PowerStateOverride;
+    };
+    using Enum2_t = LONG(APIENTRY*)(D3dkmtEnumAdapters2*);
+    using Query_t = LONG(APIENTRY*)(const D3dkmtQueryAdapterInfo*);
+    using Close_t = LONG(APIENTRY*)(const D3dkmtCloseAdapter*);
+    auto pEnum2 = reinterpret_cast<Enum2_t>(GetProcAddress(hGdi, "D3DKMTEnumAdapters2"));
+    auto pQuery = reinterpret_cast<Query_t>(GetProcAddress(hGdi, "D3DKMTQueryAdapterInfo"));
+    auto pClose = reinterpret_cast<Close_t>(GetProcAddress(hGdi, "D3DKMTCloseAdapter"));
+    if (!pEnum2 || !pQuery || !pClose) return -1;
+
+    D3dkmtEnumAdapters2 en{};
+    if (pEnum2(&en) != 0 || en.NumAdapters == 0 || en.NumAdapters > 16) return -1;
+    std::vector<D3dkmtAdapterInfo> adapters(en.NumAdapters);
+    en.pAdapters = adapters.data();
+    if (pEnum2(&en) != 0) return -1;
+
+    int bestGpuC = -1;
+    for (ULONG i = 0; i < en.NumAdapters; ++i) {
+        D3dkmtAdapterPerfData perf{};
+        perf.PhysicalAdapterIndex = 0;
+        D3dkmtQueryAdapterInfo qi{};
+        qi.hAdapter = adapters[i].hAdapter;
+        qi.Type = 62; // KMTQAITYPE_ADAPTERPERFDATA
+        qi.pPrivateDriverData = &perf;
+        qi.PrivateDriverDataSize = sizeof(perf);
+        if (pQuery(&qi) == 0 && perf.Temperature > 0) {
+            int c = static_cast<int>(std::lround(static_cast<double>(perf.Temperature) / 10.0));
+            if (c >= 15 && c <= 115 && c > bestGpuC) {
+                bestGpuC = c;
+            }
+        }
+        D3dkmtCloseAdapter ca{ adapters[i].hAdapter };
+        pClose(&ca);
+    }
+    return bestGpuC;
+}
+
+static void QueryCpuAndGpuTempsOnce(int* outCpuC, int* outGpuC) {
+    int cpuNamedC = -1, cpuFallbackC = -1, pdhGpuC = -1;
+    HMODULE hPdh = LoadLibraryW(L"pdh.dll");
+    if (hPdh) {
+        using PdhOpenQueryW_t = LONG(WINAPI*)(LPCWSTR, DWORD_PTR, HANDLE*);
+        using PdhAddEnglishCounterW_t = LONG(WINAPI*)(HANDLE, LPCWSTR, DWORD_PTR, HANDLE*);
+        using PdhAddCounterW_t = LONG(WINAPI*)(HANDLE, LPCWSTR, DWORD_PTR, HANDLE*);
+        using PdhCollectQueryData_t = LONG(WINAPI*)(HANDLE);
+        using PdhGetFormattedCounterArrayW_t = LONG(WINAPI*)(HANDLE, DWORD, LPDWORD, LPDWORD, void*);
+        using PdhCloseQuery_t = LONG(WINAPI*)(HANDLE);
+
+        auto pOpen = reinterpret_cast<PdhOpenQueryW_t>(GetProcAddress(hPdh, "PdhOpenQueryW"));
+        auto pAddEng = reinterpret_cast<PdhAddEnglishCounterW_t>(GetProcAddress(hPdh, "PdhAddEnglishCounterW"));
+        auto pAdd = reinterpret_cast<PdhAddCounterW_t>(GetProcAddress(hPdh, "PdhAddCounterW"));
+        auto pCollect = reinterpret_cast<PdhCollectQueryData_t>(GetProcAddress(hPdh, "PdhCollectQueryData"));
+        auto pGetArr = reinterpret_cast<PdhGetFormattedCounterArrayW_t>(GetProcAddress(hPdh, "PdhGetFormattedCounterArrayW"));
+        auto pClose = reinterpret_cast<PdhCloseQuery_t>(GetProcAddress(hPdh, "PdhCloseQuery"));
+
+        if (pOpen && (pAddEng || pAdd) && pCollect && pGetArr && pClose) {
+            HANDLE hQuery = nullptr;
+            if (pOpen(nullptr, 0, &hQuery) == 0 && hQuery) {
+                HANDLE hCounter = nullptr;
+                constexpr LPCWSTR kPath = L"\\Thermal Zone Information(*)\\Temperature";
+                LONG st = pAddEng ? pAddEng(hQuery, kPath, 0, &hCounter) : pAdd(hQuery, kPath, 0, &hCounter);
+                if (st == 0 && hCounter && pCollect(hQuery) == 0) {
+                    DWORD bufSize = 0, itemCount = 0;
+                    constexpr DWORD kPdhFmtDouble = 0x00000200;
+                    pGetArr(hCounter, kPdhFmtDouble, &bufSize, &itemCount, nullptr);
+                    if (bufSize > 0 && bufSize < 65536 && itemCount > 0) {
+                        struct PdhFmtVal { DWORD CStatus; union { LONG l; double d; LONGLONG ll; }; };
+                        struct PdhFmtItemW { LPWSTR szName; PdhFmtVal FmtValue; };
+                        std::vector<BYTE> buf(bufSize);
+                        if (pGetArr(hCounter, kPdhFmtDouble, &bufSize, &itemCount, buf.data()) == 0) {
+                            auto* items = reinterpret_cast<const PdhFmtItemW*>(buf.data());
+                            for (DWORD i = 0; i < itemCount; ++i) {
+                                if (items[i].FmtValue.CStatus == 0) {
+                                    double val = items[i].FmtValue.d;
+                                    double c = (val > 200.0) ? (val - 273.15) : val;
+                                    int ci = static_cast<int>(std::lround(c));
+                                    if (ci < 15 || ci > 115) continue;
+                                    std::wstring nm = items[i].szName ? ToLowerString(items[i].szName) : L"";
+                                    if (nm.find(L"gpu") != std::wstring::npos || nm.find(L"vga") != std::wstring::npos ||
+                                        nm.find(L"gfx") != std::wstring::npos || nm.find(L"peg") != std::wstring::npos) {
+                                        if (ci > pdhGpuC) pdhGpuC = ci;
+                                    } else if (nm.find(L"cpu") != std::wstring::npos || nm.find(L"proc") != std::wstring::npos ||
+                                               nm.find(L"pkg") != std::wstring::npos || nm.find(L"tz00") != std::wstring::npos) {
+                                        if (ci > cpuNamedC) cpuNamedC = ci;
+                                    } else {
+                                        if (ci > cpuFallbackC) cpuFallbackC = ci;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                pClose(hQuery);
+            }
+        }
+        FreeLibrary(hPdh);
+    }
+
+    int gpuC = QueryNvidiaGpuTempC();
+    if (gpuC < 0) gpuC = QueryWddmGpuTempC();
+    if (gpuC < 0) gpuC = pdhGpuC;
+
+    if (outCpuC) *outCpuC = (cpuNamedC > 0) ? cpuNamedC : cpuFallbackC;
+    if (outGpuC) *outGpuC = gpuC;
+}
+
+static DWORD WINAPI TempPollThreadProc(LPVOID) {
+    if (!g_unloading.load()) {
+        int cpuC = -1, gpuC = -1;
+        QueryCpuAndGpuTempsOnce(&cpuC, &gpuC);
+        if (!g_unloading.load()) {
+            if (cpuC > 0) g_cachedCpuTempC.store(cpuC);
+            if (gpuC > 0) g_cachedGpuTempC.store(gpuC);
+        }
+    }
+    g_tempPollActive.store(false);
+    return 0;
+}
+
+static void TriggerAsyncTemperaturePoll() {
+    if (g_unloading.load()) return;
+    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG last = g_lastTempPollTick.load();
+    if (last != 0 && (now - last) < 3000) return;
+    bool expected = false;
+    if (!g_tempPollActive.compare_exchange_strong(expected, true)) return;
+    g_lastTempPollTick.store(now);
+    HANDLE hThread = CreateThread(nullptr, 0, TempPollThreadProc, nullptr, 0, nullptr);
+    if (hThread) {
+        CloseHandle(hThread);
+    } else {
+        g_tempPollActive.store(false);
+    }
+}
+
+bool RefreshSystemStatsSnapshot(RunDialogState* state) {
+    if (!state) return false;
+    RunDialogState::SystemStatsSnapshot next;
+    MEMORYSTATUSEX mem{};
+    mem.dwLength = sizeof(mem);
+    if (GlobalMemoryStatusEx(&mem) && mem.ullTotalPhys > 0) {
+        constexpr double kGiB = 1024.0 * 1024.0 * 1024.0;
+        const ULONGLONG usedBytes = (mem.ullTotalPhys >= mem.ullAvailPhys)
+            ? (mem.ullTotalPhys - mem.ullAvailPhys) : 0ULL;
+        next.ramTotalGb = static_cast<double>(mem.ullTotalPhys) / kGiB;
+        next.ramUsedGb  = static_cast<double>(usedBytes) / kGiB;
+        next.ramPct     = std::clamp(static_cast<int>(mem.dwMemoryLoad), 0, 100);
+        next.valid      = true;
+    }
+
+    wchar_t winDir[MAX_PATH] = {};
+    std::wstring root = L"C:\\";
+    if (GetSystemWindowsDirectoryW(winDir, ARRAYSIZE(winDir)) >= 2 && winDir[1] == L':') {
+        root = { winDir[0], L':', L'\\' };
+        next.diskDrive = { winDir[0], L':' };
+    } else {
+        next.diskDrive = L"C:";
+    }
+    ULARGE_INTEGER freeAvail{}, totalBytes{}, totalFree{};
+    if (GetDiskFreeSpaceExW(root.c_str(), &freeAvail, &totalBytes, &totalFree) && totalBytes.QuadPart > 0) {
+        constexpr double kGiB = 1024.0 * 1024.0 * 1024.0;
+        const ULONGLONG usedDisk = (totalBytes.QuadPart >= totalFree.QuadPart)
+            ? (totalBytes.QuadPart - totalFree.QuadPart) : 0ULL;
+        next.diskTotalGb = static_cast<double>(totalBytes.QuadPart) / kGiB;
+        next.diskUsedGb  = static_cast<double>(usedDisk) / kGiB;
+        next.diskPct     = std::clamp(static_cast<int>(std::round((static_cast<double>(usedDisk) * 100.0) / static_cast<double>(totalBytes.QuadPart))), 0, 100);
+        next.valid       = true;
+    }
+
+    TriggerAsyncTemperaturePoll();
+    const int cachedCpu = g_cachedCpuTempC.load();
+    if (cachedCpu > 0) {
+        next.cpuTempC = cachedCpu;
+        next.hasCpuTemp = true;
+    }
+    const int cachedGpu = g_cachedGpuTempC.load();
+    if (cachedGpu > 0) {
+        next.gpuTempC = cachedGpu;
+        next.hasGpuTemp = true;
+    }
+
+    const bool changed = !state->sysStats.valid ||
+        state->sysStats.ramPct != next.ramPct ||
+        state->sysStats.diskPct != next.diskPct ||
+        state->sysStats.cpuTempC != next.cpuTempC ||
+        state->sysStats.hasCpuTemp != next.hasCpuTemp ||
+        state->sysStats.gpuTempC != next.gpuTempC ||
+        state->sysStats.hasGpuTemp != next.hasGpuTemp ||
+        static_cast<int>(std::round(state->sysStats.ramUsedGb * 10.0)) != static_cast<int>(std::round(next.ramUsedGb * 10.0)) ||
+        static_cast<int>(std::round(state->sysStats.diskUsedGb)) != static_cast<int>(std::round(next.diskUsedGb));
+    state->sysStats = std::move(next);
+    return changed;
+}
+
 int GetHistoryCardHeight(const RunDialogState* state) {
     if (!state) return 0;
     return (std::max)(0, state->historyCardHeight);
@@ -11424,7 +13291,22 @@ ActionButtonsLayout GetActionButtonsLayout(const RunDialogState* state) {
         right = rect.left - gap;
         return rect;
     };
-    if (state->settings.dialogLayout == DialogLayout::Fluent) {
+    if (state->settings.windowsButtonOrder) {
+        // Original Run dialog order (L->R): Run (OK), Close (Cancel), Browse. Settings stays at the outer edge.
+        if (state->settings.dialogLayout == DialogLayout::Fluent) {
+            // L->R: Settings, Run, Close, Browse
+            layout.rcBrowse = placeControl(widths[static_cast<size_t>(RunAction::Browse)]);
+            layout.rcClose  = placeControl(widths[static_cast<size_t>(RunAction::Close)]);
+            layout.rcRun    = placeControl(widths[static_cast<size_t>(RunAction::Run)]);
+            layout.rcGear   = placeControl(widths[static_cast<size_t>(RunAction::Settings)]);
+        } else {
+            // L->R: Run, Close, Browse, Settings
+            layout.rcGear   = placeControl(widths[static_cast<size_t>(RunAction::Settings)]);
+            layout.rcBrowse = placeControl(widths[static_cast<size_t>(RunAction::Browse)]);
+            layout.rcClose  = placeControl(widths[static_cast<size_t>(RunAction::Close)]);
+            layout.rcRun    = placeControl(widths[static_cast<size_t>(RunAction::Run)]);
+        }
+    } else if (state->settings.dialogLayout == DialogLayout::Fluent) {
         // Consistent Fluent order (L->R): Browse, Settings, Run (Primary), Close
         layout.rcClose  = placeControl(widths[static_cast<size_t>(RunAction::Close)]);
         layout.rcRun    = placeControl(widths[static_cast<size_t>(RunAction::Run)]);
@@ -13323,7 +15205,11 @@ const SettingsOptionDetails& GetSettingsOptionDetails(const std::wstring& langua
 
 std::wstring GetThemeSettingLabel(size_t index, const SettingsOptionDetails& details, const wchar_t* customLabel) {
     const auto* themeName = kThemePresets[index].label;
-    return themeName ? std::wstring(themeName) + L" (" + details.themes[index] + L")" : customLabel;
+    if (!themeName) return customLabel;
+    if (index < std::size(details.themes) && details.themes[index] && details.themes[index][0]) {
+        return std::wstring(themeName) + L" (" + details.themes[index] + L")";
+    }
+    return themeName;
 }
 
 std::wstring GetInterfaceScaleLabel(int percent, const SettingsOptionDetails& details) {
@@ -13336,7 +15222,7 @@ std::wstring GetInterfaceScaleLabel(int percent, const SettingsOptionDetails& de
     return label;
 }
 
-constexpr wchar_t kSettingsVersion[] = WH_MOD_VERSION L" (build 72)";
+constexpr wchar_t kSettingsVersion[] = WH_MOD_VERSION L" (build 79)";
 constexpr wchar_t kColorModeSettingsGlyph[] = L"\u25D0";
 
 struct SettingsLocalizedStrings {
@@ -13432,7 +15318,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Цвета, фон и углы", L"", L"Цвет фона",
         L"Цвет в формате #RRGGBB, например #1E1E24. Пустое значение использует цвет темы", L"Цвет рамок", L"Цвет рамок в режиме по умолчанию. Формат #RRGGBB, например #4C566A. Пустое значение использует цвет темы",
         L"От -1 до 28 px; -1 — следование теме, 0 — прямые углы, 14 — стиль Windows, 27 — капсула", L"Фоновое изображение", L"PNG, JPG, BMP, WebP или GIF до 25 МБ",
-        L"Выбрано: ", L"Видимость фонового изображения", L"Непрозрачность изображения и фона окна, в том числе без изображения; 12–100% (по умолчанию 84%)",
+        L"Выбрано: ", L"Видимость фонового изображения", L"Непрозрачность изображения и фона окна, в том числе без изображения; 12–100% (по умолчанию 60%)",
         L"Макет и положение", L"", L"Положение окна",
         L"В автоматическом режиме определяется макетом", L"Запоминать положение окна", L"Открытие в последнем сохраненном месте, Ctrl + 0 сбрасывает положение",
         L"Масштаб интерфейса", L"Общий размер окна, элементов управления и текста", L"История и закрытие",
@@ -13486,7 +15372,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"颜色、背景和圆角", L"", L"背景色",
         L"使用 #RRGGBB 格式，例如 #1E1E24。留空则使用主题颜色", L"边框颜色", L"默认模式下的边框颜色。使用 #RRGGBB 格式，例如 #4C566A。留空则使用主题颜色",
         L"范围为 -1 至 28 px。-1 跟随主题，0 为直角，14 为 Windows 样式，27 为胶囊形", L"背景图像", L"支持 PNG、JPG、BMP、WebP 或 GIF，最大 25 MB",
-        L"当前： ", L"背景图像不透明度", L"图像和窗口背景的不透明度，未设置图像时也适用。12–100%（默认 84%）",
+        L"当前： ", L"背景图像不透明度", L"图像和窗口背景的不透明度，未设置图像时也适用。12–100%（默认 60%）",
         L"布局和位置", L"", L"窗口位置",
         L"自动模式下的位置由布局决定", L"记住窗口位置", L"在上次保存的位置打开。按 Ctrl + 0 重置",
         L"界面缩放比例", L"窗口、控件和文字的整体大小", L"历史记录和关闭方式",
@@ -13513,7 +15399,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"色彩、背景與圓角", L"", L"背景色彩",
         L"使用 #RRGGBB 格式，例如 #1E1E24。留白時使用佈景主題的色彩", L"邊框色彩", L"預設模式的邊框色彩。使用 #RRGGBB 格式，例如 #4C566A。留白時使用佈景主題的色彩",
         L"範圍為 -1 至 28 px。-1 依佈景主題，0 為直角，14 為 Windows 樣式，27 為膠囊形", L"背景圖片", L"支援 PNG、JPG、BMP、WebP 或 GIF，上限為 25 MB",
-        L"目前使用： ", L"背景圖片不透明度", L"圖片與視窗背景的不透明度，即使未設定圖片也適用。12–100%（預設 84%）",
+        L"目前使用： ", L"背景圖片不透明度", L"圖片與視窗背景的不透明度，即使未設定圖片也適用。12–100%（預設 60%）",
         L"版面配置與位置", L"", L"視窗位置",
         L"自動模式下的位置由版面配置決定", L"記住視窗位置", L"在上次儲存的位置開啟。按 Ctrl + 0 重設",
         L"介面縮放比例", L"視窗、控制項和文字的整體大小", L"歷程記錄與關閉方式",
@@ -13540,7 +15426,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"色、背景、角の丸み", L"", L"背景色",
         L"#RRGGBB 形式で指定します (例: #1E1E24)。空欄の場合はテーマの色を使用します", L"枠線の色", L"既定モードの枠線の色です。#RRGGBB 形式で指定します (例: #4C566A)。空欄の場合はテーマの色を使用します",
         L"範囲は -1 ～ 28 px。-1 はテーマに従い、0 は直角、14 は Windows 風の角、27 はカプセル型になります", L"背景画像", L"PNG、JPG、BMP、WebP、GIF に対応 (最大 25 MB)",
-        L"使用中: ", L"背景画像の不透明度", L"画像とウィンドウの背景の不透明度です。画像が未設定の場合にも適用されます。12～100% (既定値: 84%)",
+        L"使用中: ", L"背景画像の不透明度", L"画像とウィンドウの背景の不透明度です。画像が未設定の場合にも適用されます。12～100% (既定値: 60%)",
         L"レイアウトと位置", L"", L"ウィンドウの位置",
         L"自動モードではレイアウトに応じて位置が決まります", L"ウィンドウの位置を記憶する", L"最後に保存した位置で開きます。Ctrl + 0 でリセットできます",
         L"インターフェイスの拡大率", L"ウィンドウ、コントロール、テキスト全体のサイズ", L"履歴とウィンドウの閉じ方",
@@ -13567,7 +15453,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"색상, 배경 및 모서리", L"", L"배경색",
         L"#RRGGBB 형식으로 입력합니다(예: #1E1E24). 비워 두면 테마 색상을 사용합니다", L"테두리 색", L"기본 모드의 테두리 색입니다. #RRGGBB 형식으로 입력합니다(예: #4C566A). 비워 두면 테마 색상을 사용합니다",
         L"범위는 -1~28 px입니다. -1은 테마 설정, 0은 직각, 14는 Windows 스타일, 27은 캡슐 모양입니다", L"배경 이미지", L"PNG, JPG, BMP, WebP 또는 GIF(최대 25 MB)",
-        L"사용 중: ", L"배경 이미지 불투명도", L"이미지와 창 배경의 불투명도입니다. 이미지를 설정하지 않은 경우에도 적용됩니다. 12~100%(기본값: 84%)",
+        L"사용 중: ", L"배경 이미지 불투명도", L"이미지와 창 배경의 불투명도입니다. 이미지를 설정하지 않은 경우에도 적용됩니다. 12~100%(기본값: 60%)",
         L"레이아웃 및 위치", L"", L"창 위치",
         L"자동 모드에서는 레이아웃에 따라 위치가 결정됩니다", L"창 위치 기억", L"마지막으로 저장한 위치에서 열립니다. Ctrl + 0으로 초기화할 수 있습니다",
         L"인터페이스 배율", L"창, 컨트롤 및 텍스트의 전체 크기", L"기록 및 닫기",
@@ -13594,7 +15480,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"สี พื้นหลัง และมุม", L"", L"สีพื้นหลัง",
         L"ระบุสีในรูปแบบ #RRGGBB เช่น #1E1E24 หากเว้นว่าง จะใช้สีของธีม", L"สีเส้นขอบ", L"สีเส้นขอบในโหมดเริ่มต้น ใช้รูปแบบ #RRGGBB เช่น #4C566A หากเว้นว่าง จะใช้สีของธีม",
         L"ตั้งได้ตั้งแต่ -1 ถึง 28 px โดย -1 ใช้ค่าของธีม, 0 เป็นมุมฉาก, 14 เป็นมุมแบบ Windows และ 27 เป็นทรงแคปซูล", L"รูปภาพพื้นหลัง", L"รองรับ PNG, JPG, BMP, WebP หรือ GIF ขนาดไม่เกิน 25 MB",
-        L"กำลังใช้: ", L"ความทึบของรูปภาพพื้นหลัง", L"ปรับความทึบของรูปภาพและพื้นหลังหน้าต่าง แม้ไม่ได้ตั้งรูปภาพพื้นหลัง ตั้งได้ 12–100% (ค่าเริ่มต้น 84%)",
+        L"กำลังใช้: ", L"ความทึบของรูปภาพพื้นหลัง", L"ปรับความทึบของรูปภาพและพื้นหลังหน้าต่าง แม้ไม่ได้ตั้งรูปภาพพื้นหลัง ตั้งได้ 12–100% (ค่าเริ่มต้น 60%)",
         L"เค้าโครงและตำแหน่ง", L"", L"ตำแหน่งหน้าต่าง",
         L"ในโหมดอัตโนมัติ เค้าโครงจะกำหนดตำแหน่งหน้าต่าง", L"จดจำตำแหน่งหน้าต่าง", L"เปิดที่ตำแหน่งที่บันทึกล่าสุด กด Ctrl + 0 เพื่อรีเซ็ตตำแหน่ง",
         L"อัตราส่วนอินเทอร์เฟซ", L"ขนาดโดยรวมของหน้าต่าง ตัวควบคุม และข้อความ", L"ประวัติและการปิดหน้าต่าง",
@@ -13648,7 +15534,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Warna, latar belakang dan sudut", L"", L"Warna latar belakang",
         L"Warna dalam format #RRGGBB, contohnya #1E1E24. Jika kosong, warna tema digunakan", L"Warna sempadan", L"Warna sempadan dalam mod lalai. Gunakan format #RRGGBB, contohnya #4C566A. Jika kosong, warna tema digunakan",
         L"Antara -1 hingga 28 px. -1 mengikut tema, 0 untuk sudut segi empat, 14 untuk sudut gaya Windows dan 27 untuk bentuk kapsul", L"Imej latar belakang", L"PNG, JPG, BMP, WebP atau GIF sehingga 25 MB",
-        L"Fail aktif: ", L"Kelegapan latar belakang", L"Kelegapan imej dan latar belakang tetingkap, walaupun tiada imej dipilih. 12–100% (lalai 84%)",
+        L"Fail aktif: ", L"Kelegapan latar belakang", L"Kelegapan imej dan latar belakang tetingkap, walaupun tiada imej dipilih. 12–100% (lalai 60%)",
         L"Susun atur dan kedudukan", L"", L"Kedudukan tetingkap",
         L"Dalam mod automatik, kedudukan ditentukan oleh susun atur", L"Ingat kedudukan tetingkap", L"Tetingkap dibuka pada kedudukan terakhir yang disimpan. Ctrl + 0 menetapkan semula kedudukan",
         L"Skala antara muka", L"Saiz keseluruhan tetingkap, kawalan dan teks", L"Sejarah dan penutupan tetingkap",
@@ -13675,7 +15561,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Couleurs, arrière-plan et angles", L"", L"Couleur d’arrière-plan",
         L"Couleur au format #RRGGBB, par exemple #1E1E24. Si le champ est vide, utilise la couleur du thème", L"Couleur de bordure", L"Couleur de bordure dans le mode par défaut. Utilisez le format #RRGGBB, par exemple #4C566A. Si le champ est vide, utilise la couleur du thème",
         L"De -1 à 28 px. -1 suit le thème, 0 donne des angles droits, 14 reprend le style Windows et 27 donne une forme de capsule", L"Image d’arrière-plan", L"PNG, JPG, BMP, WebP ou GIF, jusqu’à 25 Mo",
-        L"En cours : ", L"Opacité de l’arrière-plan", L"Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (84 % par défaut)",
+        L"En cours : ", L"Opacité de l’arrière-plan", L"Opacité de l’image et du fond de la fenêtre, même sans image. 12–100 % (60 % par défaut)",
         L"Disposition et position", L"", L"Position de la fenêtre",
         L"En mode automatique, la disposition détermine la position", L"Mémoriser la position de la fenêtre", L"Rouvre la fenêtre à la dernière position enregistrée. Ctrl + 0 la réinitialise",
         L"Échelle de l’interface", L"Taille de la fenêtre, des éléments d’interface et du texte", L"Historique et fermeture",
@@ -13702,7 +15588,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Farben, Hintergrund und Ecken", L"", L"Hintergrundfarbe",
         L"Farbe im Format #RRGGBB, zum Beispiel #1E1E24. Ein leeres Feld übernimmt die Designfarbe", L"Rahmenfarbe", L"Rahmenfarbe im Standardmodus. Format #RRGGBB, zum Beispiel #4C566A. Ein leeres Feld übernimmt die Designfarbe",
         L"Von -1 bis 28 px. -1 übernimmt das Design, 0 ergibt rechte Winkel, 14 entspricht dem Windows-Stil und 27 ergibt eine Kapselform", L"Hintergrundbild", L"PNG, JPG, BMP, WebP oder GIF bis 25 MB",
-        L"Aktiv: ", L"Deckkraft des Hintergrunds", L"Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 84 %)",
+        L"Aktiv: ", L"Deckkraft des Hintergrunds", L"Deckkraft von Bild und Fensterhintergrund, auch ohne Bild. 12–100 % (Standard: 60 %)",
         L"Layout und Position", L"", L"Fensterposition",
         L"Im automatischen Modus bestimmt das Layout die Position", L"Fensterposition speichern", L"Öffnet das Fenster an der zuletzt gespeicherten Position. Strg + 0 setzt sie zurück",
         L"Skalierung der Oberfläche", L"Größe von Fenster, Steuerelementen und Text", L"Verlauf und Schließen",
@@ -13729,7 +15615,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Colores, fondo y esquinas", L"", L"Color de fondo",
         L"Color en formato #RRGGBB, por ejemplo #1E1E24. Si se deja vacío, se usa el color del tema", L"Color del borde", L"Color del borde en el modo predeterminado. Usa el formato #RRGGBB, por ejemplo #4C566A. Si se deja vacío, se usa el color del tema",
         L"De -1 a 28 px. -1 sigue el tema, 0 da esquinas rectas, 14 usa el estilo de Windows y 27 da forma de cápsula", L"Imagen de fondo", L"PNG, JPG, BMP, WebP o GIF de hasta 25 MB",
-        L"Activo: ", L"Opacidad del fondo", L"Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (84 % de forma predeterminada)",
+        L"Activo: ", L"Opacidad del fondo", L"Opacidad de la imagen y del fondo de la ventana, incluso si no se ha elegido una imagen. 12–100 % (60 % de forma predeterminada)",
         L"Distribución y posición", L"", L"Posición de la ventana",
         L"En el modo automático, la distribución determina la posición", L"Recordar la posición de la ventana", L"Abre la ventana en la última posición guardada. Ctrl + 0 la restablece",
         L"Escala de la interfaz", L"Tamaño de la ventana, los controles y el texto", L"Historial y cierre",
@@ -13756,7 +15642,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Cores, fundo e cantos", L"", L"Cor de fundo",
         L"Cor no formato #RRGGBB, por exemplo #1E1E24. Se o campo estiver vazio, usa a cor do tema", L"Cor da borda", L"Cor da borda no modo padrão. Use o formato #RRGGBB, por exemplo #4C566A. Se o campo estiver vazio, usa a cor do tema",
         L"De -1 a 28 px. -1 segue o tema, 0 deixa os cantos retos, 14 usa o estilo do Windows e 27 dá formato de cápsula", L"Imagem de fundo", L"PNG, JPG, BMP, WebP ou GIF de até 25 MB",
-        L"Em uso: ", L"Opacidade do fundo", L"Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 84%)",
+        L"Em uso: ", L"Opacidade do fundo", L"Opacidade da imagem e do fundo da janela, mesmo sem imagem. 12–100% (padrão: 60%)",
         L"Layout e posição", L"", L"Posição da janela",
         L"No modo automático, o layout determina a posição", L"Lembrar a posição da janela", L"Abre a janela na última posição salva. Ctrl + 0 a redefine",
         L"Escala da interface", L"Tamanho da janela, dos controles e do texto", L"Histórico e fechamento",
@@ -13783,7 +15669,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Colori, sfondo e angoli", L"", L"Colore di sfondo",
         L"Colore in formato #RRGGBB, ad esempio #1E1E24. Lasciare vuoto per usare il colore del tema", L"Colore del bordo", L"Colore del bordo nella modalità predefinita. Usare il formato #RRGGBB, ad esempio #4C566A. Lasciare vuoto per usare il colore del tema",
         L"Da -1 a 28 px. -1 segue il tema, 0 lascia gli angoli retti, 14 usa lo stile di Windows e 27 crea una forma a capsula", L"Immagine di sfondo", L"PNG, JPG, BMP, WebP o GIF fino a 25 MB",
-        L"In uso: ", L"Opacità dello sfondo", L"Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (84% per impostazione predefinita)",
+        L"In uso: ", L"Opacità dello sfondo", L"Opacità dell’immagine e dello sfondo della finestra, anche senza immagine. 12–100% (60% per impostazione predefinita)",
         L"Layout e posizione", L"", L"Posizione della finestra",
         L"In modalità automatica, il layout determina la posizione", L"Memorizza la posizione della finestra", L"Apre la finestra nell’ultima posizione salvata. Ctrl + 0 la ripristina",
         L"Ridimensionamento dell’interfaccia", L"Dimensione della finestra, dei controlli e del testo", L"Cronologia e chiusura",
@@ -13810,7 +15696,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Кольори, фон і кути", L"", L"Колір фону",
         L"Колір у форматі #RRGGBB, наприклад #1E1E24. Якщо поле порожнє, використовується колір теми", L"Колір рамки", L"Колір рамки в режимі за замовчуванням. Формат #RRGGBB, наприклад #4C566A. Якщо поле порожнє, використовується колір теми",
         L"Від -1 до 28 px. -1 — як у темі, 0 — прямі кути, 14 — як у Windows, 27 — капсула", L"Фонове зображення", L"PNG, JPG, BMP, WebP або GIF, до 25 МБ",
-        L"Поточний файл: ", L"Непрозорість фону", L"Непрозорість зображення й фону вікна, зокрема без зображення. 12–100% (за замовчуванням 84%)",
+        L"Поточний файл: ", L"Непрозорість фону", L"Непрозорість зображення й фону вікна, зокрема без зображення. 12–100% (за замовчуванням 60%)",
         L"Макет і розташування", L"", L"Розташування вікна",
         L"В автоматичному режимі розташування залежить від макета", L"Запам’ятовувати розташування вікна", L"Відкриває вікно в останньому збереженому місці. Ctrl + 0 скидає розташування",
         L"Масштаб інтерфейсу", L"Загальний розмір вікна, елементів керування й тексту", L"Журнал і закриття вікна",
@@ -13837,7 +15723,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Kolory, tło i narożniki", L"", L"Kolor tła",
         L"Kolor w formacie #RRGGBB, np. #1E1E24. Puste pole oznacza kolor motywu", L"Kolor obramowania", L"Kolor obramowania w trybie domyślnym. Format #RRGGBB, np. #4C566A. Puste pole oznacza kolor motywu",
         L"Od -1 do 28 px. -1 używa ustawienia motywu, 0 daje ostre narożniki, 14 odpowiada stylowi systemu Windows, a 27 nadaje kształt kapsuły", L"Obraz tła", L"PNG, JPG, BMP, WebP lub GIF do 25 MB",
-        L"Aktywny plik: ", L"Krycie tła", L"Krycie obrazu i tła okna, także bez obrazu. 12–100% (domyślnie 84%)",
+        L"Aktywny plik: ", L"Krycie tła", L"Krycie obrazu i tła okna, także bez obrazu. 12–100% (domyślnie 60%)",
         L"Układ i położenie", L"", L"Położenie okna",
         L"W trybie automatycznym położenie zależy od układu", L"Zapamiętaj położenie okna", L"Otwiera okno w ostatnim zapisanym położeniu. Ctrl + 0 przywraca położenie domyślne",
         L"Skala interfejsu", L"Rozmiar okna, elementów sterujących i tekstu", L"Historia i zamykanie",
@@ -13864,7 +15750,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Kleuren, achtergrond en hoeken", L"", L"Achtergrondkleur",
         L"Kleur in de indeling #RRGGBB, bijvoorbeeld #1E1E24. Leeg gebruikt de themakleur", L"Randkleur", L"Randkleur in de standaardmodus. Gebruik #RRGGBB, bijvoorbeeld #4C566A. Leeg gebruikt de themakleur",
         L"Van -1 tot 28 px. -1 volgt het thema, 0 geeft rechte hoeken, 14 gebruikt de Windows-stijl en 27 geeft een capsulevorm", L"Achtergrondafbeelding", L"PNG, JPG, BMP, WebP of GIF tot 25 MB",
-        L"Actief: ", L"Dekking van de achtergrond", L"Dekking van de afbeelding en de vensterachtergrond, ook zonder afbeelding. 12–100% (standaard 84%)",
+        L"Actief: ", L"Dekking van de achtergrond", L"Dekking van de afbeelding en de vensterachtergrond, ook zonder afbeelding. 12–100% (standaard 60%)",
         L"Indeling en positie", L"", L"Vensterpositie",
         L"In de automatische modus bepaalt de indeling de positie", L"Vensterpositie onthouden", L"Opent het venster op de laatst opgeslagen positie. Ctrl + 0 zet deze terug",
         L"Schaal van de interface", L"Grootte van het venster, de bedieningselementen en de tekst", L"Geschiedenis en sluiten",
@@ -13891,7 +15777,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"Renkler, arka plan ve köşeler", L"", L"Arka plan rengi",
         L"#RRGGBB biçiminde bir renk, örneğin #1E1E24. Boş bırakılırsa tema rengi kullanılır", L"Kenarlık rengi", L"Varsayılan moddaki kenarlık rengi. #RRGGBB biçimini kullanın, örneğin #4C566A. Boş bırakılırsa tema rengi kullanılır",
         L"-1 ile 28 px arası. -1 temayı izler, 0 köşeleri dik bırakır, 14 Windows köşelerini kullanır, 27 kapsül şekli verir", L"Arka plan resmi", L"25 MB’a kadar PNG, JPG, BMP, WebP veya GIF",
-        L"Etkin dosya: ", L"Arka plan opaklığı", L"Resmin ve pencere arka planının opaklığı. Resim seçilmediğinde de geçerlidir. %12–100 (varsayılan %84)",
+        L"Etkin dosya: ", L"Arka plan opaklığı", L"Resmin ve pencere arka planının opaklığı. Resim seçilmediğinde de geçerlidir. %12–100 (varsayılan %60)",
         L"Düzen ve konum", L"", L"Pencere konumu",
         L"Otomatik modda konumu pencere düzeni belirler", L"Pencere konumunu hatırla", L"Pencere son kaydedilen konumda açılır. Ctrl + 0 konumu sıfırlar",
         L"Arayüz ölçeği", L"Pencerenin, denetimlerin ve metnin genel boyutu", L"Geçmiş ve pencereyi kapatma",
@@ -13918,7 +15804,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"रंग, पृष्ठभूमि और कोने", L"", L"पृष्ठभूमि का रंग",
         L"#RRGGBB फ़ॉर्मैट में रंग, जैसे #1E1E24। फ़ील्ड खाली होने पर थीम का रंग इस्तेमाल होगा", L"बॉर्डर का रंग", L"डिफ़ॉल्ट मोड में बॉर्डर का रंग। #RRGGBB फ़ॉर्मैट इस्तेमाल करें, जैसे #4C566A। फ़ील्ड खाली होने पर थीम का रंग इस्तेमाल होगा",
         L"-1 से 28 px। -1 थीम के अनुसार, 0 चौकोर कोने, 14 Windows जैसे कोने और 27 कैप्सूल का आकार", L"पृष्ठभूमि की छवि", L"25 MB तक की PNG, JPG, BMP, WebP या GIF फ़ाइल",
-        L"मौजूदा फ़ाइल: ", L"पृष्ठभूमि की अपारदर्शिता", L"छवि और विंडो की पृष्ठभूमि की अपारदर्शिता। छवि न चुने जाने पर भी लागू। 12–100% (डिफ़ॉल्ट 84%)",
+        L"मौजूदा फ़ाइल: ", L"पृष्ठभूमि की अपारदर्शिता", L"छवि और विंडो की पृष्ठभूमि की अपारदर्शिता। छवि न चुने जाने पर भी लागू। 12–100% (डिफ़ॉल्ट 60%)",
         L"लेआउट और स्थान", L"", L"विंडो का स्थान",
         L"स्वचालित मोड में लेआउट से विंडो का स्थान तय होता है", L"विंडो का स्थान याद रखें", L"विंडो पिछली बार सहेजे गए स्थान पर खुलती है। Ctrl + 0 स्थान रीसेट करता है",
         L"इंटरफ़ेस का स्केल", L"विंडो, नियंत्रणों और टेक्स्ट का कुल आकार", L"इतिहास और विंडो बंद करना",
@@ -13945,7 +15831,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
         L"الألوان والخلفية والزوايا", L"", L"لون الخلفية",
         L"لون بالتنسيق #RRGGBB، مثل #1E1E24. يُستخدم لون النسق إذا تُرك الحقل فارغًا", L"لون الإطار", L"لون الإطار في الوضع الافتراضي. استخدم التنسيق #RRGGBB، مثل #4C566A. يُستخدم لون النسق إذا تُرك الحقل فارغًا",
         L"من -1 إلى 28 px. -1 لتطبيق إعداد النسق، و0 لزوايا مربعة، و14 لزوايا بنمط Windows، و27 لشكل كبسولة", L"صورة الخلفية", L"ملف PNG أو JPG أو BMP أو WebP أو GIF بحجم يصل إلى 25 ميغابايت",
-        L"الملف الحالي: ", L"عتامة الخلفية", L"عتامة الصورة وخلفية النافذة حتى عند عدم تعيين صورة. من 12٪ إلى 100٪ (الافتراضي 84٪)",
+        L"الملف الحالي: ", L"عتامة الخلفية", L"عتامة الصورة وخلفية النافذة حتى عند عدم تعيين صورة. من 12٪ إلى 100٪ (الافتراضي 60٪)",
         L"التخطيط والموضع", L"", L"موضع النافذة",
         L"يحدد التخطيط موضع النافذة في الوضع التلقائي", L"تذكّر موضع النافذة", L"تُفتح النافذة في آخر موضع محفوظ. يعيد Ctrl + 0 تعيين الموضع",
         L"مقياس الواجهة", L"الحجم الإجمالي للنافذة وعناصر التحكم والنص", L"السجل وإغلاق النافذة",
@@ -13988,7 +15874,7 @@ static SettingsLocalizedStrings GetSettingsLocalizedStrings(const std::wstring& 
 }
 
 enum class SettingsGroup : size_t {
-    Theme, Appearance, Borders, Layout, ActionButtons, History, Administrator, Commands, Language, Experimental,
+    Theme, Appearance, Borders, Layout, ActionButtons, History, Administrator, Commands, Language, Experimental, Animation,
     Count
 };
 constexpr int kSettingsGroupHitBase = 3000;
@@ -14009,6 +15895,12 @@ struct Win11SettingsState {
     std::array<bool, static_cast<size_t>(SettingsGroup::Count)> collapsedGroups{};
     HICON hAppIcon = nullptr;
     ID2D1HwndRenderTarget* pHwndRT = nullptr;
+    ID2D1DCRenderTarget* pDcRT = nullptr;
+    HDC hMemDC = nullptr;
+    HBITMAP hDib = nullptr;
+    HGDIOBJ hOldBmp = nullptr;
+    int dibW = 0;
+    int dibH = 0;
     ModSettings settings;
 
     struct HitItem {
@@ -14096,7 +15988,7 @@ struct SettingsPalette {
     D2D1_COLOR_F colChipSel;
 };
 
-SettingsPalette GetSettingsPalette(bool isLight, bool macOsUi = false, bool macOsGlass = false) {
+SettingsPalette GetSettingsPalette(bool isLight, bool macOsUi = false, bool macOsGlass = false, bool translucentMica = false) {
     if (macOsUi) {
         // macOS 27 Golden Gate: Default (even frosted) vs Ultra-Clear Liquid Glass (iOS 27 / macOS 27 crystal glass!)
         D2D1_COLOR_F colBg        = macOsGlass
@@ -14123,19 +16015,40 @@ SettingsPalette GetSettingsPalette(bool isLight, bool macOsUi = false, bool macO
         D2D1_COLOR_F colChipSel   = D2D1::ColorF(colAccent.r, colAccent.g, colAccent.b, isLight ? 0.16f : 0.26f);
         return {colBg, colSide, colCard, colCardHover, colBorder, colDivider, colText, colSub, colAccent, colNavSel, colCtlBg, colChipSel};
     }
-    // Balanced Windows 11 Mica / Fluent palette (even, subtle translucency matching Task Manager & Win11 Settings)
-    D2D1_COLOR_F colBg        = isLight ? D2D1::ColorF(0.953f, 0.957f, 0.969f, 0.76f) : D2D1::ColorF(0.118f, 0.120f, 0.132f, 0.74f);
-    D2D1_COLOR_F colSide      = isLight ? D2D1::ColorF(0.953f, 0.957f, 0.969f, 0.00f) : D2D1::ColorF(0.118f, 0.120f, 0.132f, 0.00f);
-    D2D1_COLOR_F colCard      = isLight ? D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.86f) : D2D1::ColorF(0.178f, 0.180f, 0.196f, 0.76f);
-    D2D1_COLOR_F colCardHover = isLight ? D2D1::ColorF(0.972f, 0.976f, 0.986f, 0.94f) : D2D1::ColorF(0.224f, 0.228f, 0.248f, 0.86f);
-    D2D1_COLOR_F colBorder    = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.09f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.10f);
-    D2D1_COLOR_F colDivider   = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.06f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.07f);
-    D2D1_COLOR_F colText      = isLight ? D2D1::ColorF(0.095f, 0.100f, 0.118f, 1.00f) : D2D1::ColorF(0.965f, 0.970f, 0.982f, 1.00f);
-    D2D1_COLOR_F colSub       = isLight ? D2D1::ColorF(0.340f, 0.355f, 0.390f, 1.00f) : D2D1::ColorF(0.710f, 0.725f, 0.760f, 1.00f);
-    D2D1_COLOR_F colAccent    = GetWindowsSystemAccentColor(isLight);
-    D2D1_COLOR_F colNavSel    = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.06f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.085f);
-    D2D1_COLOR_F colCtlBg     = isLight ? D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.78f) : D2D1::ColorF(0.215f, 0.222f, 0.248f, 0.64f);
-    D2D1_COLOR_F colChipSel   = D2D1::ColorF(colAccent.r, colAccent.g, colAccent.b, isLight ? 0.14f : 0.22f);
+    // Authentic Windows 11 WinUI 3 Mica palette (Startup Process Manager design language)
+    D2D1_COLOR_F colAccent    = isLight ? D2D1::ColorF(107.0f/255.0f, 78.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                        : D2D1::ColorF(182.0f/255.0f, 157.0f/255.0f, 248.0f/255.0f, 1.0f);
+    D2D1_COLOR_F colText      = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.90f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 1.00f);
+    D2D1_COLOR_F colSub       = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.61f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.72f);
+    D2D1_COLOR_F colChipSel   = isLight ? D2D1::ColorF(107.0f/255.0f, 78.0f/255.0f, 255.0f/255.0f, 0.12f)
+                                        : D2D1::ColorF(182.0f/255.0f, 157.0f/255.0f, 248.0f/255.0f, 0.16f);
+    if (!translucentMica) {
+        // Opaque Startup Manager WinUI 3 surface tokens for ComboFlyout, ColorPicker, and Alias Editor dialogs
+        D2D1_COLOR_F colBg        = isLight ? D2D1::ColorF(243.0f/255.0f, 243.0f/255.0f, 247.0f/255.0f, 1.0f)
+                                            : D2D1::ColorF(28.0f/255.0f, 28.0f/255.0f, 34.0f/255.0f, 1.0f);
+        D2D1_COLOR_F colSide      = colBg;
+        D2D1_COLOR_F colCard      = isLight ? D2D1::ColorF(252.0f/255.0f, 252.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                            : D2D1::ColorF(36.0f/255.0f, 36.0f/255.0f, 44.0f/255.0f, 1.0f);
+        D2D1_COLOR_F colCardHover = isLight ? D2D1::ColorF(236.0f/255.0f, 236.0f/255.0f, 244.0f/255.0f, 1.0f)
+                                            : D2D1::ColorF(52.0f/255.0f, 52.0f/255.0f, 64.0f/255.0f, 1.0f);
+        D2D1_COLOR_F colBorder    = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.11f)
+                                            : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.13f);
+        D2D1_COLOR_F colDivider   = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.07f)
+                                            : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.09f);
+        D2D1_COLOR_F colNavSel    = isLight ? D2D1::ColorF(236.0f/255.0f, 232.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                            : D2D1::ColorF(50.0f/255.0f, 46.0f/255.0f, 66.0f/255.0f, 1.0f);
+        D2D1_COLOR_F colCtlBg     = isLight ? D2D1::ColorF(255.0f/255.0f, 255.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                            : D2D1::ColorF(44.0f/255.0f, 44.0f/255.0f, 54.0f/255.0f, 1.0f);
+        return {colBg, colSide, colCard, colCardHover, colBorder, colDivider, colText, colSub, colAccent, colNavSel, colCtlBg, colChipSel};
+    }
+    D2D1_COLOR_F colBg        = D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.00f); // Pure transparent so native DWM Mica shines through
+    D2D1_COLOR_F colSide      = D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.00f);
+    D2D1_COLOR_F colCard      = isLight ? D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.70f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.051f);
+    D2D1_COLOR_F colCardHover = isLight ? D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.52f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.082f);
+    D2D1_COLOR_F colBorder    = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.065f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.09f);
+    D2D1_COLOR_F colDivider   = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.06f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.075f);
+    D2D1_COLOR_F colNavSel    = isLight ? D2D1::ColorF(0.000f, 0.000f, 0.000f, 0.045f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.060f);
+    D2D1_COLOR_F colCtlBg     = isLight ? D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.75f) : D2D1::ColorF(1.000f, 1.000f, 1.000f, 0.065f);
     return {colBg, colSide, colCard, colCardHover, colBorder, colDivider, colText, colSub, colAccent, colNavSel, colCtlBg, colChipSel};
 }
 
@@ -14152,6 +16065,17 @@ static BOOL CALLBACK BroadcastReloadEnumProc(HWND hWnd, LPARAM) {
 
 void BroadcastReloadToAllModernRunDialogs() {
     EnumWindows(BroadcastReloadEnumProc, 0);
+}
+
+static BOOL CALLBACK BroadcastPreviewAnimEnumProc(HWND hWnd, LPARAM) {
+    if (GetPropW(hWnd, L"WindhawkModernRunApplied") != nullptr && g_msgToggle != 0) {
+        PostMessageW(hWnd, g_msgToggle, kActionPreviewAnim, 0);
+    }
+    return TRUE;
+}
+
+void BroadcastPreviewAnimToAllModernRunDialogs() {
+    EnumWindows(BroadcastPreviewAnimEnumProc, 0);
 }
 
 static BOOL CALLBACK CloseRunDialogsEnumProc(HWND hWnd, LPARAM) {
@@ -14312,7 +16236,7 @@ static void PaintWinUI3ColorPicker(HWND hWnd, WinUI3ColorPickerSession* s) {
     ID2D1HwndRenderTarget* pRT = s->pRT;
     pRT->BeginDraw();
     pRT->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-    pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     pRT->Clear(colBg);
 
     ID2D1SolidColorBrush *pBrCard = nullptr, *pBrBorder = nullptr, *pBrText = nullptr, *pBrSub = nullptr;
@@ -14722,13 +16646,15 @@ void DrawWin11NativeToggle(ID2D1RenderTarget* pRT, float rightX, float cy, UINT 
 
     D2D1_COLOR_F trackCol = checked
         ? (amber ? D2D1::ColorF(0.85f, 0.50f, 0.05f, 1.0f) : accentCol)
-        : (isLight ? D2D1::ColorF(0.95f, 0.95f, 0.96f, 1.0f) : D2D1::ColorF(0.18f, 0.18f, 0.20f, 1.0f));
+        : (isLight
+            ? (hovered ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.06f) : D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.025f))
+            : (hovered ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.06f) : D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.12f)));
     D2D1_COLOR_F borderCol = checked
         ? trackCol
-        : (isLight ? D2D1::ColorF(0.48f, 0.49f, 0.52f, 1.0f) : D2D1::ColorF(0.62f, 0.63f, 0.66f, 1.0f));
+        : (isLight ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.45f) : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.56f));
     D2D1_COLOR_F thumbCol = checked
-        ? (isLight ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f) : D2D1::ColorF(0.06f, 0.06f, 0.08f, 1.0f))
-        : (isLight ? D2D1::ColorF(0.36f, 0.37f, 0.40f, 1.0f) : D2D1::ColorF(0.82f, 0.83f, 0.86f, 1.0f));
+        ? (isLight ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f) : D2D1::ColorF(18.0f/255.0f, 18.0f/255.0f, 22.0f/255.0f, 1.0f))
+        : (isLight ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.62f) : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.78f));
 
     ID2D1SolidColorBrush *pTr = nullptr, *pBd = nullptr, *pTh = nullptr;
     if (SUCCEEDED(pRT->CreateSolidColorBrush(trackCol, &pTr))) {
@@ -14905,6 +16831,8 @@ struct ExperimentalSettingsStrings {
     const wchar_t* fontDesc;
     const wchar_t* fontWindows;
     const wchar_t* fontMacOs;
+    const wchar_t* sysStatsTitle;
+    const wchar_t* sysStatsDesc;
 };
 
 ExperimentalSettingsStrings GetExperimentalSettingsStrings(const std::wstring& rawLang) {
@@ -14923,7 +16851,9 @@ ExperimentalSettingsStrings GetExperimentalSettingsStrings(const std::wstring& r
         L"Phông chữ giao diện",
         L"Chọn phông chữ mặc định của Windows (Segoe UI) hoặc macOS (San Francisco)",
         L"Mặc định Windows (Segoe UI)",
-        L"Mặc định macOS (San Francisco)"
+        L"Mặc định macOS (San Francisco)",
+        L"Hiển thị RAM, Đĩa cứng & Nhiệt độ CPU/GPU",
+        L"Hiển thị thanh thông số RAM, ổ đĩa hệ thống và nhiệt độ CPU/GPU trực tiếp bên dưới hộp thoại Run"
     };
     if (code == L"ru") return {
         L"Эксперименты",
@@ -14939,8 +16869,28 @@ ExperimentalSettingsStrings GetExperimentalSettingsStrings(const std::wstring& r
         L"Шрифт интерфейса",
         L"Выберите шрифт Windows (Segoe UI) или macOS (San Francisco)",
         L"Windows по умолчанию (Segoe UI)",
-        L"macOS по умолчанию (San Francisco)"
+        L"macOS по умолчанию (San Francisco)",
+        L"Показывать RAM, диск и темп. CPU/GPU",
+        L"Компактная панель ОЗУ, системного диска и температуры CPU/GPU внизу окна Run"
     };
+    if (code == L"zh_cn") return {L"实验性功能", L"macOS 27 界面与字体", L"切换为 macOS 27 界面", L"将设置和运行对话框切换为 macOS 27 风格与 San Francisco 字体", L"macOS 27 主题", L"选择 macOS 27 默认或液态玻璃主题", L"macOS 27 默认", L"macOS 27 液态玻璃", L"液态玻璃透明度", L"从 0（透明）拖动到 100（着色高对比度）", L"界面字体", L"选择 Windows 默认 (Segoe UI) 或 macOS (San Francisco)", L"Windows 默认 (Segoe UI)", L"macOS 默认 (San Francisco)", L"显示内存、硬盘与 CPU/GPU 温度", L"在运行对话框底部显示实时内存、系统盘及 CPU/GPU 温度状态栏"};
+    if (code == L"zh_tw") return {L"實驗性功能", L"macOS 27 介面與字型", L"切換為 macOS 27 介面", L"將設定與執行對話方塊切換為 macOS 27 風格與 San Francisco 字型", L"macOS 27 佈景主題", L"選擇 macOS 27 預設或液態玻璃主題", L"macOS 27 預設", L"macOS 27 液態玻璃", L"液態玻璃透明度", L"從 0（透明）拖曳至 100（著色高對比）", L"介面字型", L"選擇 Windows 預設 (Segoe UI) 或 macOS (San Francisco)", L"Windows 預設 (Segoe UI)", L"macOS 預設 (San Francisco)", L"顯示記憶體、硬碟與 CPU/GPU 溫度", L"在執行對話方塊底部顯示即時記憶體、系統碟與 CPU/GPU 溫度"};
+    if (code == L"ja") return {L"試験的機能", L"macOS 27 UI とフォント", L"macOS 27 UI に切り替え", L"設定と実行ダイアログを macOS 27 スタイルと San Francisco フォントに変更", L"macOS 27 テーマ", L"macOS 27 既定または Liquid Glass を選択", L"macOS 27 既定", L"macOS 27 Liquid Glass", L"Liquid Glass 透明度", L"0（透明）から 100（着色）まで調整", L"UI フォント", L"Windows 既定 (Segoe UI) または macOS (San Francisco) を選択", L"Windows 既定 (Segoe UI)", L"macOS 既定 (San Francisco)", L"RAM・ディスク・CPU/GPU温度を表示", L"実行ダイアログ下部にリアルタイムのメモリ・ディスク・CPU/GPU温度を表示"};
+    if (code == L"ko") return {L"실험적 기능", L"macOS 27 UI 및 글꼴", L"macOS 27 UI로 전환", L"설정 및 실행 대화 상자를 macOS 27 스타일과 San Francisco 글꼴로 전환", L"macOS 27 테마", L"macOS 27 기본 또는 Liquid Glass 선택", L"macOS 27 기본", L"macOS 27 Liquid Glass", L"Liquid Glass 투명도", L"0(투명)에서 100(틴트)까지 조절", L"인터페이스 글꼴", L"Windows 기본(Segoe UI) 또는 macOS(San Francisco) 선택", L"Windows 기본 (Segoe UI)", L"macOS 기본 (San Francisco)", L"RAM, 디스크 및 CPU/GPU 온도 표시", L"실행 대화 상자 하단에 실시간 RAM, 디스크 및 CPU/GPU 온도 표시"};
+    if (code == L"th") return {L"ทดลอง", L"อินเทอร์เฟซ macOS 27 และฟอนต์", L"สลับเป็น UI แบบ macOS 27", L"เปลี่ยนหน้าตั้งค่าและกล่อง Run เป็นสไตล์ macOS 27 พร้อมฟอนต์ San Francisco", L"ธีม macOS 27", L"เลือกระหว่าง macOS 27 ค่าเริ่มต้น หรือ Liquid Glass", L"macOS 27 ค่าเริ่มต้น", L"macOS 27 Liquid Glass", L"ความใส Liquid Glass", L"ลากจาก 0 (ใส) ถึง 100 (ทึบเข้มขึ้น)", L"ฟอนต์อินเทอร์เฟซ", L"เลือกฟอนต์ Windows (Segoe UI) หรือ macOS (San Francisco)", L"ค่าเริ่มต้น Windows (Segoe UI)", L"ค่าเริ่มต้น macOS (San Francisco)", L"แสดง RAM, ดิสก์ และอุณหภูมิ CPU/GPU", L"แสดงแถบข้อมูล RAM, พื้นที่ดิสก์ และอุณหภูมิ CPU/GPU ด้านล่างกล่อง Run"};
+    if (code == L"id") return {L"Eksperimental", L"UI macOS 27 & Font", L"Beralih ke UI macOS 27", L"Ubah Pengaturan dan dialog Run ke gaya macOS 27 dengan font San Francisco", L"Tema macOS 27", L"Pilih antara macOS 27 Default dan Liquid Glass", L"macOS 27 Default", L"macOS 27 Liquid Glass", L"Kejernihan Liquid Glass", L"Geser dari 0 (Bening) ke 100 (Berwarna)", L"Font Antarmuka", L"Pilih default Windows (Segoe UI) atau macOS (San Francisco)", L"Default Windows (Segoe UI)", L"Default macOS (San Francisco)", L"Tampilkan RAM, Disk & Suhu CPU/GPU", L"Tampilkan bilah status RAM, disk sistem, dan suhu CPU/GPU di bawah dialog Run"};
+    if (code == L"ms") return {L"Eksperimen", L"UI macOS 27 & Fon", L"Tukar ke UI macOS 27", L"Tukar Tetapan dan dialog Run kepada gaya macOS 27 dengan fon San Francisco", L"Tema macOS 27", L"Pilih antara macOS 27 Lalai dan Liquid Glass", L"macOS 27 Lalai", L"macOS 27 Liquid Glass", L"Kejelasan Liquid Glass", L"Seret dari 0 (Jelas) ke 100 (Berwarna)", L"Fon Antara Muka", L"Pilih lalai Windows (Segoe UI) atau macOS (San Francisco)", L"Lalai Windows (Segoe UI)", L"Lalai macOS (San Francisco)", L"Papar RAM, Cakera & Suhu CPU/GPU", L"Papar bar penggunaan RAM, cakera sistem dan suhu CPU/GPU di bawah Run"};
+    if (code == L"fr") return {L"Expérimental", L"Interface macOS 27 et police", L"Passer à l'interface macOS 27", L"Afficher les paramètres et Exécuter en style macOS 27 avec San Francisco", L"Thème macOS 27", L"Choisir entre macOS 27 par défaut et Liquid Glass", L"macOS 27 par défaut", L"macOS 27 Liquid Glass", L"Clarté Liquid Glass", L"Glisser de 0 (Clair) à 100 (Teinté)", L"Police d'interface", L"Choisir Windows (Segoe UI) ou macOS (San Francisco)", L"Windows par défaut (Segoe UI)", L"macOS par défaut (San Francisco)", L"Afficher RAM, Disque et Temp. CPU/GPU", L"Afficher une barre RAM, disque système et températures CPU/GPU sous Exécuter"};
+    if (code == L"de") return {L"Experimentell", L"macOS 27 UI & Schriftart", L"Auf macOS 27 UI umschalten", L"Einstellungen und Ausführen im macOS 27-Stil mit San Francisco anzeigen", L"macOS 27-Design", L"Zwischen macOS 27 Standard und Liquid Glass wählen", L"macOS 27 Standard", L"macOS 27 Liquid Glass", L"Liquid-Glass-Klarheit", L"Von 0 (Klar) bis 100 (Getönt) ziehen", L"Oberflächenschrift", L"Windows-Standard (Segoe UI) oder macOS (San Francisco) wählen", L"Windows-Standard (Segoe UI)", L"macOS-Standard (San Francisco)", L"RAM, Laufwerk & CPU/GPU-Temp. anzeigen", L"Zeigt RAM, Systemlaufwerk sowie CPU/GPU-Temperatur unter Ausführen an"};
+    if (code == L"es") return {L"Experimental", L"Interfaz macOS 27 y fuente", L"Cambiar a interfaz macOS 27", L"Cambiar Ajustes y Ejecutar al estilo macOS 27 con fuente San Francisco", L"Tema macOS 27", L"Elegir entre macOS 27 Predeterminado y Liquid Glass", L"macOS 27 Predeterminado", L"macOS 27 Liquid Glass", L"Claridad Liquid Glass", L"Arrastra de 0 (Claro) a 100 (Tintado)", L"Fuente de interfaz", L"Elegir Windows (Segoe UI) o macOS (San Francisco)", L"Windows predeterminado (Segoe UI)", L"macOS predeterminado (San Francisco)", L"Mostrar RAM, Disco y Temp. CPU/GPU", L"Mostrar barra en vivo de RAM, disco del sistema y temperatura CPU/GPU"};
+    if (code == L"pt") return {L"Experimental", L"Interface macOS 27 e fonte", L"Mudar para interface macOS 27", L"Mudar Configurações e Executar para o estilo macOS 27 com San Francisco", L"Tema macOS 27", L"Escolher entre macOS 27 Padrão e Liquid Glass", L"macOS 27 Padrão", L"macOS 27 Liquid Glass", L"Transparência Liquid Glass", L"Arraste de 0 (Claro) a 100 (Tonalizado)", L"Fonte da interface", L"Escolher padrão do Windows (Segoe UI) ou macOS (San Francisco)", L"Padrão Windows (Segoe UI)", L"Padrão macOS (San Francisco)", L"Mostrar RAM, Disco e Temp. CPU/GPU", L"Exibir barra ao vivo de RAM, disco do sistema e temperatura CPU/GPU"};
+    if (code == L"it") return {L"Sperimentale", L"Interfaccia macOS 27 e font", L"Passa all'interfaccia macOS 27", L"Passa Impostazioni ed Esegui allo stile macOS 27 con font San Francisco", L"Tema macOS 27", L"Scegli tra macOS 27 Predefinito e Liquid Glass", L"macOS 27 Predefinito", L"macOS 27 Liquid Glass", L"Chiarezza Liquid Glass", L"Trascina da 0 (Chiaro) a 100 (Colorato)", L"Font interfaccia", L"Scegli Windows (Segoe UI) o macOS (San Francisco)", L"Predefinito Windows (Segoe UI)", L"Predefinito macOS (San Francisco)", L"Mostra RAM, Disco e Temp. CPU/GPU", L"Mostra barra live di RAM, disco di sistema e temperatura CPU/GPU"};
+    if (code == L"uk") return {L"Експерименти", L"Інтерфейс macOS 27 і шрифт", L"Перемкнути на macOS 27", L"Перемкнути Налаштування й Виконати на стиль macOS 27 та San Francisco", L"Тема macOS 27", L"Оберіть macOS 27 типово або Liquid Glass", L"macOS 27 типово", L"macOS 27 Liquid Glass", L"Прозорість Liquid Glass", L"Повзунок від 0 (Прозоро) до 100 (Тоновано)", L"Шрифт інтерфейсу", L"Оберіть шрифт Windows (Segoe UI) або macOS (San Francisco)", L"Типово Windows (Segoe UI)", L"Типово macOS (San Francisco)", L"Показувати ОЗП, диск і темп. CPU/GPU", L"Показувати панель ОЗП, системного диска та температури CPU/GPU"};
+    if (code == L"pl") return {L"Eksperymentalne", L"Interfejs macOS 27 i czcionka", L"Przełącz na styl macOS 27", L"Przełącz Ustawienia i Uruchamianie na styl macOS 27 z czcionką San Francisco", L"Motyw macOS 27", L"Wybierz macOS 27 Domyślny lub Liquid Glass", L"macOS 27 Domyślny", L"macOS 27 Liquid Glass", L"Przejrzystość Liquid Glass", L"Przeciągnij od 0 (Przejrzyste) do 100 (Przyciemnione)", L"Czcionka interfejsu", L"Wybierz Windows (Segoe UI) lub macOS (San Francisco)", L"Domyślna Windows (Segoe UI)", L"Domyślna macOS (San Francisco)", L"Pokaż RAM, dysk i temp. CPU/GPU", L"Wyświetl pasek użycia RAM, dysku systemowego oraz temperatur CPU/GPU"};
+    if (code == L"nl") return {L"Experimenteel", L"macOS 27-UI & lettertype", L"Schakel naar macOS 27-UI", L"Zet Instellingen en Uitvoeren om naar macOS 27-stijl met San Francisco", L"macOS 27-thema", L"Kies tussen macOS 27 Standaard en Liquid Glass", L"macOS 27 Standaard", L"macOS 27 Liquid Glass", L"Liquid Glass-helderheid", L"Sleep van 0 (Helder) naar 100 (Getint)", L"Interfacelettertype", L"Kies Windows-standaard (Segoe UI) of macOS (San Francisco)", L"Windows-standaard (Segoe UI)", L"macOS-standaard (San Francisco)", L"Toon RAM, schijf & CPU/GPU-temp.", L"Toon live balk met RAM, systeemschijf en CPU/GPU-temperatuur"};
+    if (code == L"tr") return {L"Deneysel", L"macOS 27 Arayüzü ve Yazı Tipi", L"macOS 27 Arayüzüne Geç", L"Ayarlar ve Çalıştır penceresini macOS 27 stiline ve San Francisco yazı tipine geçir", L"macOS 27 Teması", L"macOS 27 Varsayılan veya Liquid Glass seçin", L"macOS 27 Varsayılan", L"macOS 27 Liquid Glass", L"Liquid Glass Netliği", L"0 (Şeffaf) ile 100 (Renkli) arasında sürükleyin", L"Arayüz Yazı Tipi", L"Windows (Segoe UI) veya macOS (San Francisco) seçin", L"Windows Varsayılan (Segoe UI)", L"macOS Varsayılan (San Francisco)", L"RAM, Disk ve CPU/GPU Sıcaklığı Göster", L"Çalıştır altında canlı RAM, sistem diski ve CPU/GPU sıcaklığını göster"};
+    if (code == L"hi") return {L"प्रयोगात्मक", L"macOS 27 UI और फ़ॉन्ट", L"macOS 27 UI पर स्विच करें", L"सेटिंग्स और रन संवाद को macOS 27 शैली व San Francisco फ़ॉन्ट में बदलें", L"macOS 27 थीम", L"macOS 27 डिफ़ॉल्ट या Liquid Glass चुनें", L"macOS 27 डिफ़ॉल्ट", L"macOS 27 Liquid Glass", L"Liquid Glass पारदर्शिता", L"0 (स्पष्ट) से 100 (टिंटेड) तक खींचें", L"इंटरफ़ेस फ़ॉन्ट", L"Windows डिफ़ॉल्ट (Segoe UI) या macOS (San Francisco) चुनें", L"Windows डिफ़ॉल्ट (Segoe UI)", L"macOS डिफ़ॉल्ट (San Francisco)", L"RAM, डिस्क और CPU/GPU तापमान दिखाएँ", L"रन संवाद के नीचे लाइव RAM, डिस्क और CPU/GPU तापमान बार दिखाएँ"};
+    if (code == L"ar") return {L"تجريبي", L"واجهة macOS 27 والخط", L"التبديل إلى واجهة macOS 27", L"تحويل الإعدادات ونافذة التشغيل إلى نمط macOS 27 وخط San Francisco", L"سمة macOS 27", L"اختر بين macOS 27 الافتراضي وLiquid Glass", L"macOS 27 افتراضي", L"macOS 27 Liquid Glass", L"صفاء Liquid Glass", L"اسحب من 0 (شفاف) إلى 100 (ملون)", L"خط الواجهة", L"اختر خط Windows (Segoe UI) أو macOS (San Francisco)", L"افتراضي Windows (Segoe UI)", L"افتراضي macOS (San Francisco)", L"عرض الذاكرة والقرص وحرارة CPU/GPU", L"عرض شريط حي للذاكرة والقرص ودرجة حرارة CPU وGPU أسفل التشغيل"};
     return {
         L"Experimental",
         L"macOS 27 UI & Typography",
@@ -14955,13 +16905,1300 @@ ExperimentalSettingsStrings GetExperimentalSettingsStrings(const std::wstring& r
         L"Interface Font",
         L"Choose Windows default (Segoe UI) or macOS default (San Francisco)",
         L"Windows Default (Segoe UI)",
-        L"macOS Default (San Francisco)"
+        L"macOS Default (San Francisco)",
+        L"Show RAM, Disk & CPU/GPU Temp in Run Box",
+        L"Display live RAM, system drive, and CPU/GPU temperature chips at the bottom of the Run dialog"
+    };
+}
+
+struct ExtraGuiSettingsStrings {
+    const wchar_t* customWidthTitle;
+    const wchar_t* customWidthDesc;
+    const wchar_t* customBarHTitle;
+    const wchar_t* customBarHDesc;
+    const wchar_t* customFontTitle;
+    const wchar_t* customFontDesc;
+    const wchar_t* btnOrderTitle;
+    const wchar_t* btnOrderDesc;
+    const wchar_t* btnOrderModern;
+    const wchar_t* btnOrderWindows;
+    const wchar_t* btnColorStyleTitle;
+    const wchar_t* btnColorStyleDesc;
+    const wchar_t* btnStyleDefault;
+    const wchar_t* btnStyleNeutral;
+    const wchar_t* btnStyleTransparent;
+    const wchar_t* browseColTitle;
+    const wchar_t* browseColDesc;
+    const wchar_t* settingsColTitle;
+    const wchar_t* settingsColDesc;
+    const wchar_t* runColTitle;
+    const wchar_t* runColDesc;
+    const wchar_t* closeColTitle;
+    const wchar_t* closeColDesc;
+    const wchar_t* maxHistTitle;
+    const wchar_t* maxHistDesc;
+    const wchar_t* visRowsTitle;
+    const wchar_t* visRowsDesc;
+};
+
+ExtraGuiSettingsStrings GetExtraGuiSettingsStrings(const std::wstring& rawLang) {
+    const std::wstring code = ResolveEffectiveLanguageCode(rawLang);
+    if (code == L"vi") return {
+        L"Chiều rộng hộp thoại tùy chỉnh",
+        L"Chiều rộng cố định theo px (360–1200). Chọn Tự động để dùng theo mức cài sẵn",
+        L"Chiều cao thanh nhập tùy chỉnh",
+        L"Chiều cao thanh nhập lệnh theo px (36–96). Chọn Tự động để dùng mặc định",
+        L"Cỡ chữ tùy chỉnh",
+        L"Cỡ chữ trong hộp thoại theo px (9–24). Chọn Tự động để dùng mặc định",
+        L"Thứ tự nút thao tác",
+        L"Hiện đại: Duyệt, Chạy, Đóng. Windows: Chạy, Đóng, Duyệt (giống hộp thoại Run gốc)",
+        L"Hiện đại: Duyệt, Chạy, Đóng",
+        L"Windows: Chạy, Đóng, Duyệt",
+        L"Kiểu màu nút thao tác",
+        L"Chọn màu mặc định (Chạy xanh / Đóng đỏ), Trung tính (đồng màu), hoặc Trong suốt",
+        L"Mặc định (Chạy xanh, Đóng đỏ)",
+        L"Trung tính (tất cả nút đồng màu)",
+        L"Trong suốt (lộ nền hộp thoại)",
+        L"Màu nút Duyệt",
+        L"Màu tùy chỉnh cho nút Duyệt (cũng áp dụng cho tất cả nút khi chọn kiểu Trung tính)",
+        L"Màu nút Cài đặt",
+        L"Màu tùy chỉnh cho nút Cài đặt (bỏ qua khi chọn kiểu Trung tính hoặc Trong suốt)",
+        L"Màu nút Chạy",
+        L"Màu tùy chỉnh cho nút Chạy (bỏ qua khi chọn kiểu Trung tính hoặc Trong suốt)",
+        L"Màu nút Đóng",
+        L"Màu tùy chỉnh cho nút Đóng (hiện khi di chuột ở bố cục Fluent)",
+        L"Số lệnh lịch sử tối đa",
+        L"Số lượng lệnh tối đa hiển thị trong danh sách lịch sử (0–100)",
+        L"Số dòng lịch sử hiển thị",
+        L"Số dòng hiển thị cùng lúc trước khi cuộn danh sách (3–10)"
+    };
+    if (code == L"ru") return {
+        L"Пользовательская ширина окна",
+        L"Ширина окна в пикселях (360–1200). Авто — по выбранному пресету",
+        L"Пользовательская высота панели",
+        L"Высота строки ввода в пикселях (36–96). Авто — стандартная",
+        L"Пользовательский размер шрифта",
+        L"Размер шрифта в пикселях (9–24). Авто — стандартный",
+        L"Порядок кнопок действий",
+        L"Современный: Обзор, ОК, Отмена. Windows: ОК, Отмена, Обзор (как в классическом Run)",
+        L"Современный: Обзор, ОК, Отмена",
+        L"Windows: ОК, Отмена, Обзор",
+        L"Стиль цвета кнопок",
+        L"По умолчанию, Нейтральный (все одинаковые) или Прозрачный (виден фон)",
+        L"По умолчанию (синий ОК, красный Отмена)",
+        L"Нейтральный (все кнопки одинаковые)",
+        L"Прозрачный (прозрачный фон с контуром)",
+        L"Цвет кнопки «Обзор»",
+        L"Свой цвет кнопки «Обзор» (в нейтральном стиле применяется ко всем кнопкам)",
+        L"Цвет кнопки «Настройки»",
+        L"Свой цвет кнопки настроек (игнорируется в нейтральном/прозрачном стиле)",
+        L"Цвет кнопки «Выполнить»",
+        L"Свой цвет кнопки запуска (игнорируется в нейтральном/прозрачном стиле)",
+        L"Цвет кнопки «Закрыть»",
+        L"Свой цвет кнопки закрытия (в стиле Fluent виден при наведении)",
+        L"Максимум записей истории",
+        L"Максимальное число команд в списке истории (0–100)",
+        L"Видимых строк истории",
+        L"Количество видимых строк до появления прокрутки (3–10)"
+    };
+    if (code == L"zh_cn") return {L"自定义对话框宽度", L"固定宽度像素 (360–1200)，设为自动使用预设", L"自定义输入栏高度", L"输入栏高度像素 (36–96)，设为自动使用默认", L"自定义字体大小", L"字体大小像素 (9–24)，设为自动使用默认", L"操作按钮顺序", L"现代：浏览、运行、关闭；Windows：运行、关闭、浏览", L"现代：浏览、运行、关闭", L"Windows：运行、关闭、浏览", L"按钮颜色样式", L"默认（蓝运行/红关闭）、中性或透明描边", L"默认（蓝运行，红关闭）", L"中性（所有按钮统一）", L"透明（透出背景）", L"自定义浏览按钮颜色", L"十六进制颜色，中性样式下应用于所有按钮", L"自定义设置按钮颜色", L"设置按钮的十六进制颜色", L"自定义运行按钮颜色", L"运行按钮的十六进制颜色", L"自定义关闭按钮颜色", L"关闭按钮的十六进制颜色", L"最大历史记录数", L"历史列表最多显示的命令数量 (0–100)", L"可见历史行数", L"滚动前可见的历史行数 (3–10)"};
+    if (code == L"zh_tw") return {L"自訂對話方塊寬度", L"固定寬度像素 (360–1200)，設為自動使用預設", L"自訂輸入列高度", L"輸入列高度像素 (36–96)，設為自動使用預設", L"自訂字型大小", L"字型大小像素 (9–24)，設為自動使用預設", L"動作按鈕順序", L"現代：瀏覽、執行、關閉；Windows：執行、關閉、瀏覽", L"現代：瀏覽、執行、關閉", L"Windows：執行、關閉、瀏覽", L"按鈕色彩樣式", L"預設（藍執行/紅關閉）、中性或透明外框", L"預設（藍執行，紅關閉）", L"中性（所有按鈕一致）", L"透明（透出背景）", L"自訂瀏覽按鈕色彩", L"十六進位色碼，中性樣式套用於所有按鈕", L"自訂設定按鈕色彩", L"設定按鈕的十六進位色碼", L"自訂執行按鈕色彩", L"執行按鈕的十六進位色碼", L"自訂關閉按鈕色彩", L"關閉按鈕的十六進位色碼", L"最大歷程記錄數", L"歷程清單最多顯示的命令數量 (0–100)", L"可見歷程列數", L"捲動前可見的歷程列數 (3–10)"};
+    if (code == L"ja") return {L"カスタムダイアログ幅", L"固定幅 px (360–1200)。自動でプリセットを使用", L"カスタム入力バー高さ", L"入力バーの高さ px (36–96)。自動で既定値を使用", L"カスタムフォントサイズ", L"文字サイズ px (9–24)。自動で既定値を使用", L"ボタンの並び順", L"モダン: 参照・実行・閉じる / Windows: 実行・閉じる・参照", L"モダン: 参照、実行、閉じる", L"Windows: 実行、閉じる、参照", L"ボタンの色スタイル", L"既定（青/赤）、ニュートラル、または透明枠線", L"既定（青の実行、赤の閉じる）", L"ニュートラル（すべて統一）", L"透明（背景透過）", L"参照ボタンの色", L"16進カラー。ニュートラル時は全ボタンに適用", L"設定ボタンの色", L"設定ボタンの16進カラー", L"実行ボタンの色", L"実行ボタンの16進カラー", L"閉じるボタンの色", L"閉じるボタンの16進カラー", L"最大履歴件数", L"履歴に表示する最大コマンド数 (0–100)", L"表示する履歴行数", L"スクロール前に表示する行数 (3–10)"};
+    if (code == L"ko") return {L"사용자 지정 창 너비", L"고정 너비 px (360–1200). 자동 선택 시 프리셋 사용", L"사용자 지정 입력줄 높이", L"입력줄 높이 px (36–96). 자동 선택 시 기본값 사용", L"사용자 지정 글꼴 크기", L"글꼴 크기 px (9–24). 자동 선택 시 기본값 사용", L"작업 버튼 순서", L"모던: 찾아보기, 실행, 닫기 / Windows: 실행, 닫기, 찾아보기", L"모던: 찾아보기, 실행, 닫기", L"Windows: 실행, 닫기, 찾아보기", L"버튼 색상 스타일", L"기본(파란 실행/빨간 닫기), 중립 또는 투명", L"기본 (파란 실행, 빨간 닫기)", L"중립 (모든 버튼 동일)", L"투명 (배경 비침)", L"찾아보기 버튼 색상", L"HEX 색상. 중립 모드에서는 모든 버튼에 적용", L"설정 버튼 색상", L"설정 버튼 HEX 색상", L"실행 버튼 색상", L"실행 버튼 HEX 색상", L"닫기 버튼 색상", L"닫기 버튼 HEX 색상", L"최대 기록 항목 수", L"기록 목록에 표시할 최대 명령 수 (0–100)", L"표시할 기록 행 수", L"스크롤 전 표시할 행 수 (3–10)"};
+    if (code == L"th") return {L"ความกว้างกล่องกำหนดเอง", L"ความกว้างคงที่ px (360–1200) หรืออัตโนมัติ", L"ความสูงแถบป้อนกำหนดเอง", L"ความสูงแถบป้อนคำสั่ง px (36–96) หรืออัตโนมัติ", L"ขนาดตัวอักษรกำหนดเอง", L"ขนาดตัวอักษร px (9–24) หรืออัตโนมัติ", L"ลำดับปุ่มคำสั่ง", L"ทันสมัย: เรียกดู, รัน, ปิด / Windows: รัน, ปิด, เรียกดู", L"ทันสมัย: เรียกดู, รัน, ปิด", L"Windows: รัน, ปิด, เรียกดู", L"สไตล์สีปุ่ม", L"ค่าเริ่มต้น, สีกลาง หรือโปร่งใส", L"ค่าเริ่มต้น (รันน้ำเงิน, ปิดแดง)", L"สีกลาง (ทุกปุ่มเหมือนกัน)", L"โปร่งใส (เห็นพื้นหลัง)", L"สีปุ่มเรียกดู", L"รหัสสี Hex (ใช้กับทุกปุ่มเมื่อเลือกสีกลาง)", L"สีปุ่มตั้งค่า", L"รหัสสี Hex สำหรับปุ่มตั้งค่า", L"สีปุ่มรัน", L"รหัสสี Hex สำหรับปุ่มรัน", L"สีปุ่มปิด", L"รหัสสี Hex สำหรับปุ่มปิด", L"จำนวนประวัติสูงสุด", L"จำนวนคำสั่งสูงสุดในรายการประวัติ (0–100)", L"จำนวนแถวประวัติที่แสดง", L"จำนวนแถวที่มองเห็นก่อนเลื่อน (3–10)"};
+    if (code == L"id") return {L"Lebar Dialog Kustom", L"Lebar tetap dalam px (360–1200) atau Otomatis", L"Tinggi Bilah Input Kustom", L"Tinggi bilah input dalam px (36–96) atau Otomatis", L"Ukuran Font Kustom", L"Ukuran font dalam px (9–24) atau Otomatis", L"Urutan Tombol Aksi", L"Modern: Telusuri, Jalankan, Tutup / Windows: Jalankan, Tutup, Telusuri", L"Modern: Telusuri, Jalankan, Tutup", L"Windows: Jalankan, Tutup, Telusuri", L"Gaya Warna Tombol", L"Default, Netral, atau Transparan", L"Default (Jalankan biru, Tutup merah)", L"Netral (semua tombol sama)", L"Transparan (tembus latar)", L"Warna Tombol Telusuri", L"Warna Hex (dipakai semua tombol pada mode Netral)", L"Warna Tombol Pengaturan", L"Warna Hex untuk tombol Pengaturan", L"Warna Tombol Jalankan", L"Warna Hex untuk tombol Jalankan", L"Warna Tombol Tutup", L"Warna Hex untuk tombol Tutup", L"Maksimum Item Riwayat", L"Jumlah maksimum perintah dalam riwayat (0–100)", L"Baris Riwayat Terlihat", L"Jumlah baris terlihat sebelum menggulir (3–10)"};
+    if (code == L"ms") return {L"Lebar Dialog Tersuai", L"Lebar tetap dalam px (360–1200) atau Auto", L"Tinggi Bar Input Tersuai", L"Tinggi bar input dalam px (36–96) atau Auto", L"Saiz Fon Tersuai", L"Saiz fon dalam px (9–24) atau Auto", L"Susunan Butang Tindakan", L"Moden: Semak imbas, Jalan, Tutup / Windows: Jalan, Tutup, Semak imbas", L"Moden: Semak imbas, Jalan, Tutup", L"Windows: Jalan, Tutup, Semak imbas", L"Gaya Warna Butang", L"Lalai, Neutral atau Lutsinar", L"Lalai (Jalan biru, Tutup merah)", L"Neutral (semua butang sama)", L"Lutsinar (tembus latar)", L"Warna Butang Semak Imbas", L"Warna Hex (diguna semua butang dalam mod Neutral)", L"Warna Butang Tetapan", L"Warna Hex untuk butang Tetapan", L"Warna Butang Jalan", L"Warna Hex untuk butang Jalan", L"Warna Butang Tutup", L"Warna Hex untuk butang Tutup", L"Item Sejarah Maksimum", L"Bilangan maksimum arahan dalam sejarah (0–100)", L"Baris Sejarah Kelihatan", L"Bilangan baris kelihatan sebelum tatal (3–10)"};
+    if (code == L"fr") return {L"Largeur personnalisée", L"Largeur fixe en px (360–1200) ou Auto", L"Hauteur de barre personnalisée", L"Hauteur de la barre de saisie en px (36–96) ou Auto", L"Taille de police personnalisée", L"Taille de police en px (9–24) ou Auto", L"Ordre des boutons", L"Moderne : Parcourir, Exécuter, Fermer / Windows : Exécuter, Fermer, Parcourir", L"Moderne : Parcourir, Exécuter, Fermer", L"Windows : Exécuter, Fermer, Parcourir", L"Style de couleur des boutons", L"Défaut, Neutre ou Transparent", L"Défaut (Exécuter bleu, Fermer rouge)", L"Neutre (boutons identiques)", L"Transparent (fond visible)", L"Couleur du bouton Parcourir", L"Couleur Hex (appliquée à tous en mode Neutre)", L"Couleur du bouton Paramètres", L"Couleur Hex du bouton Paramètres", L"Couleur du bouton Exécuter", L"Couleur Hex du bouton Exécuter", L"Couleur du bouton Fermer", L"Couleur Hex du bouton Fermer", L"Nombre max d'historique", L"Nombre maximal de commandes dans l'historique (0–100)", L"Lignes d'historique visibles", L"Nombre de lignes visibles avant défilement (3–10)"};
+    if (code == L"de") return {L"Benutzerdefinierte Breite", L"Feste Breite in px (360–1200) oder Auto", L"Benutzerdefinierte Eingabehöhe", L"Höhe der Eingabeleiste in px (36–96) oder Auto", L"Benutzerdefinierte Schriftgröße", L"Schriftgröße in px (9–24) oder Auto", L"Schaltflächenreihenfolge", L"Modern: Durchsuchen, OK, Abbrechen / Windows: OK, Abbrechen, Durchsuchen", L"Modern: Durchsuchen, Ausführen, Schließen", L"Windows: Ausführen, Schließen, Durchsuchen", L"Schaltflächenfarben", L"Standard, Neutral oder Transparent", L"Standard (Blau / Rot)", L"Neutral (alle gleich)", L"Transparent (Hintergrund sichtbar)", L"Farbe Durchsuchen-Button", L"Hex-Farbe (bei Neutral für alle Buttons)", L"Farbe Einstellungen-Button", L"Hex-Farbe für Einstellungen", L"Farbe Ausführen-Button", L"Hex-Farbe für Ausführen", L"Farbe Schließen-Button", L"Hex-Farbe für Schließen", L"Maximale Verlaufseinträge", L"Maximale Anzahl Befehle im Verlauf (0–100)", L"Sichtbare Verlaufszeilen", L"Sichtbare Zeilen vor dem Scrollen (3–10)"};
+    if (code == L"es") return {L"Ancho personalizado", L"Ancho fijo en px (360–1200) o Automático", L"Alto de barra personalizado", L"Alto de la barra de entrada en px (36–96) o Automático", L"Tamaño de fuente personalizado", L"Tamaño de fuente en px (9–24) o Automático", L"Orden de los botones", L"Moderno: Examinar, Ejecutar, Cerrar / Windows: Ejecutar, Cerrar, Examinar", L"Moderno: Examinar, Ejecutar, Cerrar", L"Windows: Ejecutar, Cerrar, Examinar", L"Estilo de color de botones", L"Predeterminado, Neutro o Transparente", L"Predeterminado (azul / rojo)", L"Neutro (todos iguales)", L"Transparente (fondo visible)", L"Color botón Examinar", L"Color Hex (usado por todos en modo Neutro)", L"Color botón Ajustes", L"Color Hex para Ajustes", L"Color botón Ejecutar", L"Color Hex para Ejecutar", L"Color botón Cerrar", L"Color Hex para Cerrar", L"Máximo de historial", L"Número máximo de comandos en el historial (0–100)", L"Filas visibles del historial", L"Número de filas visibles antes de desplazarse (3–10)"};
+    if (code == L"pt") return {L"Largura personalizada", L"Largura fixa em px (360–1200) ou Automático", L"Altura da barra personalizada", L"Altura da barra de entrada em px (36–96) ou Automático", L"Tamanho da fonte personalizado", L"Tamanho da fonte em px (9–24) ou Automático", L"Ordem dos botões", L"Moderno: Procurar, Executar, Fechar / Windows: Executar, Fechar, Procurar", L"Moderno: Procurar, Executar, Fechar", L"Windows: Executar, Fechar, Procurar", L"Estilo de cor dos botões", L"Padrão, Neutro ou Transparente", L"Padrão (azul / vermelho)", L"Neutro (todos iguais)", L"Transparente (fundo visível)", L"Cor do botão Procurar", L"Cor Hex (usada por todos no modo Neutro)", L"Cor do botão Configurações", L"Cor Hex para Configurações", L"Cor do botão Executar", L"Cor Hex para Executar", L"Cor do botão Fechar", L"Cor Hex para Fechar", L"Máximo de itens no histórico", L"Número máximo de comandos no histórico (0–100)", L"Linhas visíveis do histórico", L"Número de linhas visíveis antes de rolar (3–10)"};
+    if (code == L"it") return {L"Larghezza personalizzata", L"Larghezza fissa in px (360–1200) o Automatico", L"Altezza barra personalizzata", L"Altezza barra di input in px (36–96) o Automatico", L"Dimensione font personalizzata", L"Dimensione font in px (9–24) o Automatico", L"Ordine dei pulsanti", L"Moderno: Sfoglia, Esegui, Chiudi / Windows: Esegui, Chiudi, Sfoglia", L"Moderno: Sfoglia, Esegui, Chiudi", L"Windows: Esegui, Chiudi, Sfoglia", L"Stile colore pulsanti", L"Predefinito, Neutro o Trasparente", L"Predefinito (blu / rosso)", L"Neutro (tutti uguali)", L"Trasparente (sfondo visibile)", L"Colore pulsante Sfoglia", L"Colore Hex (usato da tutti in modalità Neutro)", L"Colore pulsante Impostazioni", L"Colore Hex per Impostazioni", L"Colore pulsante Esegui", L"Colore Hex per Esegui", L"Colore pulsante Chiudi", L"Colore Hex per Chiudi", L"Voci massime cronologia", L"Numero massimo di comandi nella cronologia (0–100)", L"Righe cronologia visibili", L"Numero di righe visibili prima dello scorrimento (3–10)"};
+    if (code == L"uk") return {L"Власна ширина вікна", L"Фіксована ширина в px (360–1200) або Авто", L"Власна висота поля вводу", L"Висота рядка вводу в px (36–96) або Авто", L"Власний розмір шрифту", L"Розмір шрифту в px (9–24) або Авто", L"Порядок кнопок дій", L"Сучасний: Огляд, Запуск, Закрити / Windows: Запуск, Закрити, Огляд", L"Сучасний: Огляд, Запуск, Закрити", L"Windows: Запуск, Закрити, Огляд", L"Стиль кольору кнопок", L"Типово, Нейтральний або Прозорий", L"Типово (синій / червоний)", L"Нейтральний (усі однакові)", L"Прозорий (видно фон)", L"Колір кнопки Огляд", L"Hex-колір (у нейтральному режимі для всіх кнопок)", L"Колір кнопки Налаштування", L"Hex-колір для Налаштувань", L"Колір кнопки Запуск", L"Hex-колір для Запуску", L"Колір кнопки Закрити", L"Hex-колір для Закрити", L"Макс. записів журналу", L"Максимальна кількість команд у журналі (0–100)", L"Видимих рядків журналу", L"Кількість рядків до прокручування (3–10)"};
+    if (code == L"pl") return {L"Własna szerokość okna", L"Stała szerokość w px (360–1200) lub Auto", L"Własna wysokość paska", L"Wysokość paska wprowadzania w px (36–96) lub Auto", L"Własny rozmiar czcionki", L"Rozmiar czcionki w px (9–24) lub Auto", L"Kolejność przycisków", L"Nowoczesny: Przeglądaj, Uruchom, Zamknij / Windows: Uruchom, Zamknij, Przeglądaj", L"Nowoczesny: Przeglądaj, Uruchom, Zamknij", L"Windows: Uruchom, Zamknij, Przeglądaj", L"Styl kolorów przycisków", L"Domyślny, Neutralny lub Przezroczysty", L"Domyślny (niebieski / czerwony)", L"Neutralny (wszystkie jednakowe)", L"Przezroczysty (widoczne tło)", L"Kolor przycisku Przeglądaj", L"Kolor Hex (dla wszystkich w trybie Neutralnym)", L"Kolor przycisku Ustawienia", L"Kolor Hex dla Ustawień", L"Kolor przycisku Uruchom", L"Kolor Hex dla Uruchom", L"Kolor przycisku Zamknij", L"Kolor Hex dla Zamknij", L"Maks. liczba wpisów historii", L"Maksymalna liczba poleceń w historii (0–100)", L"Widoczne wiersze historii", L"Liczba wierszy przed przewijaniem (3–10)"};
+    if (code == L"nl") return {L"Aangepaste vensterbreedte", L"Vaste breedte in px (360–1200) of Auto", L"Aangepaste balkhoogte", L"Hoogte van invoerbalk in px (36–96) of Auto", L"Aangepaste lettergrootte", L"Lettergrootte in px (9–24) of Auto", L"Knopvolgorde", L"Modern: Bladeren, Uitvoeren, Sluiten / Windows: Uitvoeren, Sluiten, Bladeren", L"Modern: Bladeren, Uitvoeren, Sluiten", L"Windows: Uitvoeren, Sluiten, Bladeren", L"Knopkleurstijl", L"Standaard, Neutraal of Transparant", L"Standaard (blauw / rood)", L"Neutraal (alle knoppen gelijk)", L"Transparant (achtergrond zichtbaar)", L"Kleur knop Bladeren", L"Hex-kleur (voor alle knoppen bij Neutraal)", L"Kleur knop Instellingen", L"Hex-kleur voor Instellingen", L"Kleur knop Uitvoeren", L"Hex-kleur voor Uitvoeren", L"Kleur knop Sluiten", L"Hex-kleur voor Sluiten", L"Max. geschiedenisitems", L"Maximaal aantal opdrachten in geschiedenis (0–100)", L"Zichtbare geschiedenisrijen", L"Aantal zichtbare rijen voor scrollen (3–10)"};
+    if (code == L"tr") return {L"Özel Pencere Genişliği", L"Sabit genişlik px (360–1200) veya Otomatik", L"Özel Giriş Çubuğu Yüksekliği", L"Giriş çubuğu yüksekliği px (36–96) veya Otomatik", L"Özel Yazı Tipi Boyutu", L"Yazı tipi boyutu px (9–24) veya Otomatik", L"Düğme Sırası", L"Modern: Gözat, Çalıştır, Kapat / Windows: Çalıştır, Kapat, Gözat", L"Modern: Gözat, Çalıştır, Kapat", L"Windows: Çalıştır, Kapat, Gözat", L"Düğme Renk Stili", L"Varsayılan, Nötr veya Şeffaf", L"Varsayılan (mavi / kırmızı)", L"Nötr (tüm düğmeler aynı)", L"Şeffaf (arka plan görünür)", L"Gözat Düğmesi Rengi", L"Hex renk (Nötr modda tüm düğmelere uygulanır)", L"Ayarlar Düğmesi Rengi", L"Ayarlar düğmesi Hex rengi", L"Çalıştır Düğmesi Rengi", L"Çalıştır düğmesi Hex rengi", L"Kapat Düğmesi Rengi", L"Kapat düğmesi Hex rengi", L"Maksimum Geçmiş Öğesi", L"Geçmişte gösterilecek en fazla komut (0–100)", L"Görünür Geçmiş Satırları", L"Kaydırma öncesi görünür satır sayısı (3–10)"};
+    if (code == L"hi") return {L"कस्टम संवाद चौड़ाई", L"निश्चित चौड़ाई px (360–1200) या ऑटो", L"कस्टम इनपुट बार ऊँचाई", L"इनपुट बार ऊँचाई px (36–96) या ऑटो", L"कस्टम फ़ॉन्ट आकार", L"फ़ॉन्ट आकार px (9–24) या ऑटो", L"बटन क्रम", L"आधुनिक: ब्राउज़, चलाएँ, बंद / Windows: चलाएँ, बंद, ब्राउज़", L"आधुनिक: ब्राउज़, चलाएँ, बंद", L"Windows: चलाएँ, बंद, ब्राउज़", L"बटन रंग शैली", L"डिफ़ॉल्ट, तटस्थ या पारदर्शी", L"डिफ़ॉल्ट (नीला / लाल)", L"तटस्थ (सभी बटन समान)", L"पारदर्शी (पृष्ठभूमि दिखे)", L"ब्राउज़ बटन रंग", L"हेक्स रंग (तटस्थ मोड में सभी बटनों पर लागू)", L"सेटिंग्स बटन रंग", L"सेटिंग्स बटन का हेक्स रंग", L"चलाएँ बटन रंग", L"चलाएँ बटन का हेक्स रंग", L"बंद बटन रंग", L"बंद बटन का हेक्स रंग", L"अधिकतम इतिहास आइटम", L"इतिहास सूची में अधिकतम कमांड (0–100)", L"दिखने वाली इतिहास पंक्तियाँ", L"स्क्रॉल से पहले दिखने वाली पंक्तियाँ (3–10)"};
+    if (code == L"ar") return {L"عرض النافذة المخصص", L"عرض ثابت بالبكسل (360–1200) أو تلقائي", L"ارتفاع شريط الإدخال المخصص", L"ارتفاع شريط الإدخال بالبكسل (36–96) أو تلقائي", L"حجم الخط المخصص", L"حجم الخط بالبكسل (9–24) أو تلقائي", L"ترتيب أزرار الإجراءات", L"حديث: استعراض، تشغيل، إغلاق / Windows: تشغيل، إغلاق، استعراض", L"حديث: استعراض، تشغيل، إغلاق", L"Windows: تشغيل، إغلاق، استعراض", L"نمط ألوان الأزرار", L"افتراضي أو محايد أو شفاف", L"افتراضي (تشغيل أزرق، إغلاق أحمر)", L"محايد (جميع الأزرار متماثلة)", L"شفاف (تظهر الخلفية)", L"لون زر الاستعراض", L"لون Hex (يُطبق على الكل في الوضع المحايد)", L"لون زر الإعدادات", L"لون Hex لزر الإعدادات", L"لون زر التشغيل", L"لون Hex لزر التشغيل", L"لون زر الإغلاق", L"لون Hex لزر الإغلاق", L"الحد الأقصى لعناصر السجل", L"أقصى عدد للأوامر في السجل (0–100)", L"صفوف السجل المرئية", L"عدد الصفوف المرئية قبل التمرير (3–10)"};
+    return {
+        L"Custom dialog width",
+        L"Override width in pixels (360–1200). Auto uses the selected width preset",
+        L"Custom input bar height",
+        L"Override input bar height in pixels (36–96). Auto uses the layout default",
+        L"Custom font size",
+        L"Override text size in pixels (9–24). Auto uses the layout default",
+        L"Button order",
+        L"Modern: Browse, Run, Close. Windows: Run, Close, Browse (original Run order)",
+        L"Modern: Browse, Run, Close",
+        L"Windows: Run, Close, Browse",
+        L"Button colors",
+        L"Default (blue Run / red Close), Neutral (uniform style), or Transparent (outline only)",
+        L"Default (blue Run, red Close)",
+        L"Neutral (all buttons the same)",
+        L"Transparent (dialog background shows through)",
+        L"Custom Browse button color",
+        L"Hex color for Browse (used by all buttons when Button colors is Neutral)",
+        L"Custom Settings button color",
+        L"Hex color for Settings (ignored when Neutral or Transparent)",
+        L"Custom Run button color",
+        L"Hex color for Run (ignored when Neutral or Transparent)",
+        L"Custom Close button color",
+        L"Hex color for Close (shown on hover in Fluent layout)",
+        L"Maximum history items",
+        L"Maximum number of commands shown in the history list (0–100)",
+        L"Visible history rows",
+        L"Number of history rows visible before scrolling (3–10)"
     };
 }
 
 constexpr int kExpMacOsToggleHit = 3500;
 constexpr int kExpFontComboHit = 3501;
 constexpr int kExpMacOsThemeHit = 3502;
+constexpr int kExpSystemStatsToggleHit = 3503;
+constexpr int kSidebarQuickThemeHit = 1090;
+constexpr int kAnimEnabledToggleHit = 3600;
+constexpr int kAnimStyleComboHit = 3601;
+constexpr int kAnimEasingComboHit = 3602;
+constexpr int kAnimDurationDecHit = 3603;
+constexpr int kAnimDurationIncHit = 3604;
+constexpr int kAnimDurationResetHit = 3605;
+constexpr int kAnimDistanceDecHit = 3606;
+constexpr int kAnimDistanceIncHit = 3607;
+constexpr int kAnimDistanceResetHit = 3608;
+constexpr int kAnimCloseToggleHit = 3609;
+constexpr int kAnimPreviewHit = 3610;
+constexpr int kChangelogRefreshHit = 3620;
+constexpr UINT kMsgChangelogUpdated = WM_APP + 0x52;
+
+struct WhatsNewSettingsStrings {
+    const wchar_t* tabTitle;
+    const wchar_t* upToDateTitle;
+    const wchar_t* updateAvailPrefix;
+    const wchar_t* updateViaWindhawk;
+    const wchar_t* latestPrefix;
+    const wchar_t* installedPrefix;
+    const wchar_t* checkingTitle;
+    const wchar_t* loadingText;
+    const wchar_t* errorText;
+    const wchar_t* emptyText;
+    const wchar_t* refreshBtn;
+    const wchar_t* retryBtn;
+    const wchar_t* currentBadge;
+    const wchar_t* latestBadge;
+};
+
+WhatsNewSettingsStrings GetWhatsNewSettingsStrings(const std::wstring& rawLang) {
+    const auto lang = ResolveEffectiveLanguageCode(rawLang);
+    if (lang == L"vi") {
+        return {
+            L"Có gì mới?", L"Bạn đang dùng phiên bản mới nhất", L"Có bản cập nhật mới: ",
+            L"Hãy mở Windhawk để cập nhật phiên bản mới.", L"Mới nhất: ", L"Hiện tại: ",
+            L"Đang kiểm tra cập nhật...", L"Đang tải lịch sử phiên bản...",
+            L"Không thể tải lịch sử phiên bản. Kiểm tra mạng rồi thử lại.",
+            L"Chưa có nội dung lịch sử phiên bản.", L"Làm mới", L"Thử lại",
+            L"Đang dùng", L"Mới nhất"
+        };
+    }
+    if (lang == L"ru") {
+        return {
+            L"Что нового?", L"Установлена последняя версия", L"Доступно обновление: ",
+            L"Откройте Windhawk, чтобы обновить мод.", L"Последняя: ", L"Текущая: ",
+            L"Проверка обновлений...", L"Загрузка истории версий...",
+            L"Не удалось загрузить список изменений. Проверьте сеть и повторите.",
+            L"Список изменений пуст.", L"Обновить", L"Повторить",
+            L"Установлена", L"Последняя"
+        };
+    }
+    if (lang == L"zh_cn") {
+        return {
+            L"更新日志", L"当前已是最新版本", L"发现新版本：",
+            L"请打开 Windhawk 更新到此版本。", L"最新：", L"当前：",
+            L"正在检查更新...", L"正在加载版本历史...",
+            L"无法加载更新日志，请检查网络连接后重试。",
+            L"暂无更新日志内容。", L"刷新", L"重试",
+            L"当前版本", L"最新"
+        };
+    }
+    if (lang == L"zh_tw") {
+        return {
+            L"最新消息", L"目前已是最新版本", L"有新版本可用：",
+            L"請開啟 Windhawk 更新至此版本。", L"最新：", L"目前：",
+            L"正在檢查更新...", L"正在載入版本紀錄...",
+            L"無法載入更新紀錄，請檢查網路連線後重試。",
+            L"尚無更新紀錄內容。", L"重新整理", L"重試",
+            L"目前版本", L"最新"
+        };
+    }
+    if (lang == L"ja") {
+        return {
+            L"新機能・更新履歴", L"最新バージョンを使用中です", L"アップデートがあります: ",
+            L"Windhawk を開いて更新してください。", L"最新: ", L"現在: ",
+            L"更新を確認しています...", L"変更履歴を読み込んでいます...",
+            L"変更履歴を読み込めませんでした。接続を確認して再試行してください。",
+            L"変更履歴が見つかりません。", L"更新", L"再試行",
+            L"現在", L"最新"
+        };
+    }
+    if (lang == L"ko") {
+        return {
+            L"새로운 기능", L"최신 버전을 사용 중입니다", L"새 업데이트 가능: ",
+            L"Windhawk에서 최신 버전으로 업데이트하세요.", L"최신: ", L"현재: ",
+            L"업데이트 확인 중...", L"버전 기록 불러오는 중...",
+            L"변경 기록을 불러올 수 없습니다. 네트워크 연결을 확인 후 다시 시도하세요.",
+            L"변경 기록이 없습니다.", L"새로고침", L"다시 시도",
+            L"설치됨", L"최신"
+        };
+    }
+    if (lang == L"th") {
+        return {
+            L"มีอะไรใหม่?", L"คุณกำลังใช้เวอร์ชันล่าสุดแล้ว", L"มีเวอร์ชันใหม่พร้อมใช้งาน: ",
+            L"โปรดเปิด Windhawk เพื่ออัปเดตเป็นเวอร์ชันล่าสุด", L"ล่าสุด: ", L"ปัจจุบัน: ",
+            L"กำลังตรวจสอบอัปเดต...", L"กำลังโหลดประวัติเวอร์ชัน...",
+            L"ไม่สามารถโหลดประวัติเวอร์ชันได้ โปรดตรวจสอบเครือข่ายแล้วลองใหม่",
+            L"ไม่พบข้อมูลประวัติเวอร์ชัน", L"รีเฟรช", L"ลองใหม่",
+            L"ใช้อยู่", L"ล่าสุด"
+        };
+    }
+    if (lang == L"id") {
+        return {
+            L"Apa yang Baru?", L"Anda menggunakan versi terbaru", L"Pembaruan tersedia: ",
+            L"Buka Windhawk untuk memperbarui mod ini.", L"Terbaru: ", L"Terpasang: ",
+            L"Memeriksa pembaruan...", L"Memuat riwayat versi...",
+            L"Gagal memuat riwayat versi. Periksa koneksi lalu coba lagi.",
+            L"Belum ada catatan perubahan.", L"Segarkan", L"Coba lagi",
+            L"Terpasang", L"Terbaru"
+        };
+    }
+    if (lang == L"ms") {
+        return {
+            L"Apa yang Baharu?", L"Anda menggunakan versi terkini", L"Kemas kini tersedia: ",
+            L"Buka Windhawk untuk mengemas kini mod ini.", L"Terkini: ", L"Dipasang: ",
+            L"Menyemak kemas kini...", L"Memuatkan sejarah versi...",
+            L"Gagal memuatkan sejarah versi. Semak sambungan dan cuba lagi.",
+            L"Tiada catatan perubahan ditemui.", L"Muat semula", L"Cuba lagi",
+            L"Dipasang", L"Terkini"
+        };
+    }
+    if (lang == L"fr") {
+        return {
+            L"Nouveautés", L"Vous disposez de la dernière version", L"Mise à jour disponible : ",
+            L"Ouvrez Windhawk pour effectuer la mise à jour.", L"Dernière : ", L"Installée : ",
+            L"Vérification des mises à jour...", L"Chargement de l'historique...",
+            L"Impossible de charger l'historique. Vérifiez votre connexion puis réessayez.",
+            L"Aucune entrée dans le journal.", L"Actualiser", L"Réessayer",
+            L"Installée", L"Dernière"
+        };
+    }
+    if (lang == L"de") {
+        return {
+            L"Neuigkeiten", L"Sie verwenden die neueste Version", L"Update verfügbar: ",
+            L"Öffnen Sie Windhawk, um das Mod zu aktualisieren.", L"Neueste: ", L"Installiert: ",
+            L"Suche nach Updates...", L"Versionsverlauf wird geladen...",
+            L"Versionsverlauf konnte nicht geladen werden. Verbindung prüfen und erneut versuchen.",
+            L"Keine Einträge vorhanden.", L"Aktualisieren", L"Erneut",
+            L"Installiert", L"Neueste"
+        };
+    }
+    if (lang == L"es") {
+        return {
+            L"Novedades", L"Tienes la última versión", L"Actualización disponible: ",
+            L"Abre Windhawk para actualizar a la última versión.", L"Última: ", L"Instalada: ",
+            L"Buscando actualizaciones...", L"Cargando historial de versiones...",
+            L"No se pudo cargar el historial. Comprueba tu conexión e inténtalo de nuevo.",
+            L"No hay entradas de cambios.", L"Actualizar", L"Reintentar",
+            L"Instalada", L"Última"
+        };
+    }
+    if (lang == L"pt") {
+        return {
+            L"Novidades", L"Você está na versão mais recente", L"Atualização disponível: ",
+            L"Abra o Windhawk para atualizar este mod.", L"Mais recente: ", L"Instalada: ",
+            L"Verificando atualizações...", L"Carregando histórico de versões...",
+            L"Não foi possível carregar o histórico. Verifique a conexão e tente novamente.",
+            L"Nenhuma alteração encontrada.", L"Atualizar", L"Tentar novamente",
+            L"Instalada", L"Mais recente"
+        };
+    }
+    if (lang == L"it") {
+        return {
+            L"Novità", L"Stai usando la versione più recente", L"Aggiornamento disponibile: ",
+            L"Apri Windhawk per aggiornare alla nuova versione.", L"Ultima: ", L"Installata: ",
+            L"Controllo aggiornamenti...", L"Caricamento cronologia versioni...",
+            L"Impossibile caricare la cronologia. Controlla la connessione e riprova.",
+            L"Nessuna voce di changelog.", L"Aggiorna", L"Riprova",
+            L"Installata", L"Ultima"
+        };
+    }
+    if (lang == L"uk") {
+        return {
+            L"Що нового?", L"У вас найновіша версія", L"Доступне оновлення: ",
+            L"Відкрийте Windhawk, щоб оновити мод.", L"Остання: ", L"Поточна: ",
+            L"Перевірка оновлень...", L"Завантаження історії версій...",
+            L"Не вдалося завантажити список змін. Перевірте з’єднання та повторіть.",
+            L"Записів про зміни немає.", L"Оновити", L"Повторити",
+            L"Поточна", L"Остання"
+        };
+    }
+    if (lang == L"pl") {
+        return {
+            L"Co nowego?", L"Używasz najnowszej wersji", L"Dostępna aktualizacja: ",
+            L"Otwórz Windhawk, aby zaktualizować mod.", L"Najnowsza: ", L"Zainstalowana: ",
+            L"Sprawdzanie aktualizacji...", L"Pobieranie historii wersji...",
+            L"Nie udało się pobrać listy zmian. Sprawdź połączenie i spróbuj ponownie.",
+            L"Brak wpisów w dzienniku zmian.", L"Odśwież", L"Ponów",
+            L"Zainstalowana", L"Najnowsza"
+        };
+    }
+    if (lang == L"nl") {
+        return {
+            L"Wat is er nieuw?", L"Je gebruikt de nieuwste versie", L"Update beschikbaar: ",
+            L"Open Windhawk om naar de nieuwste versie bij te werken.", L"Nieuwste: ", L"Geïnstalleerd: ",
+            L"Controleren op updates...", L"Versiegeschiedenis laden...",
+            L"Kan versiegeschiedenis niet laden. Controleer je verbinding en probeer opnieuw.",
+            L"Geen wijzigingen gevonden.", L"Vernieuwen", L"Opnieuw",
+            L"Geïnstalleerd", L"Nieuwste"
+        };
+    }
+    if (lang == L"tr") {
+        return {
+            L"Yenilikler", L"En güncel sürümü kullanıyorsunuz", L"Güncelleme mevcut: ",
+            L"Güncellemek için Windhawk'ı açın.", L"En yeni: ", L"Yüklü: ",
+            L"Güncellemeler denetleniyor...", L"Sürüm geçmişi yükleniyor...",
+            L"Sürüm geçmişi yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+            L"Değişiklik kaydı bulunamadı.", L"Yenile", L"Tekrar dene",
+            L"Yüklü", L"En yeni"
+        };
+    }
+    if (lang == L"hi") {
+        return {
+            L"नया क्या है?", L"आप नवीनतम संस्करण का उपयोग कर रहे हैं", L"नया अपडेट उपलब्ध: ",
+            L"अपडेट करने के लिए Windhawk खोलें।", L"नवीनतम: ", L"स्थापित: ",
+            L"अपडेट की जाँच हो रही है...", L"संस्करण इतिहास लोड हो रहा है...",
+            L"संस्करण इतिहास लोड नहीं हो सका। कनेक्शन जांचें और फिर प्रयास करें।",
+            L"कोई चेंजलॉग प्रविष्टि नहीं मिली।", L"रीफ़्रेश", L"पुनः प्रयास",
+            L"स्थापित", L"नवीनतम"
+        };
+    }
+    if (lang == L"ar") {
+        return {
+            L"ما الجديد؟", L"أنت تستخدم أحدث إصدار", L"يتوفر تحديث جديد: ",
+            L"افتح Windhawk للتحديث إلى أحدث إصدار.", L"الأحدث: ", L"المثبّت: ",
+            L"جارٍ التحقق من التحديثات...", L"جارٍ تحميل سجل الإصدارات...",
+            L"تعذّر تحميل سجل التغييرات. تحقق من الاتصال وحاول مجددًا.",
+            L"لا توجد إدخالات في سجل التغييرات.", L"تحديث", L"إعادة المحاولة",
+            L"المثبّت", L"الأحدث"
+        };
+    }
+    return {
+        L"What's New", L"You're up to date", L"Update available: ",
+        L"Open Windhawk to update to the latest version.", L"Latest: ", L"Installed: ",
+        L"Checking for updates...", L"Loading release history...",
+        L"Could not load release history. Check your connection and try again.",
+        L"No changelog entries found.", L"Refresh", L"Retry",
+        L"Installed", L"Latest"
+    };
+}
+
+enum class ChangelogLineKind {
+    Bullet,
+    Subheading,
+    Paragraph
+};
+
+struct ChangelogLineItem {
+    ChangelogLineKind kind = ChangelogLineKind::Bullet;
+    std::wstring text;
+};
+
+struct ChangelogVersionEntry {
+    std::wstring version;
+    std::wstring date;
+    std::vector<ChangelogLineItem> lines;
+};
+
+enum class ChangelogFetchStatus {
+    NotLoaded,
+    Loading,
+    Loaded,
+    Error
+};
+
+static std::mutex g_changelogMutex;
+static std::mutex g_changelogNetMutex;
+static HINTERNET g_changelogActiveSession = nullptr;
+static std::atomic<int> g_changelogThreadsInFlight{0};
+static ChangelogFetchStatus g_changelogStatus = ChangelogFetchStatus::NotLoaded;
+static std::vector<ChangelogVersionEntry> g_changelogEntries;
+static std::wstring g_changelogErrorDetail;
+static std::wstring g_changelogRequestedLang;
+
+static void CancelActiveChangelogFetchAndWait() {
+    HINTERNET hToClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_changelogNetMutex);
+        hToClose = g_changelogActiveSession;
+        g_changelogActiveSession = nullptr;
+    }
+    if (hToClose) {
+        WinHttpCloseHandle(hToClose);
+    }
+    for (int i = 0; i < 200 && g_changelogThreadsInFlight.load() > 0; ++i) {
+        Sleep(10);
+    }
+}
+
+static std::wstring TrimWideCopy(const std::wstring& s) {
+    size_t start = 0;
+    while (start < s.size() && (s[start] == L' ' || s[start] == L'\t' || s[start] == L'\r' || s[start] == L'\n')) {
+        ++start;
+    }
+    size_t end = s.size();
+    while (end > start && (s[end - 1] == L' ' || s[end - 1] == L'\t' || s[end - 1] == L'\r' || s[end - 1] == L'\n')) {
+        --end;
+    }
+    return s.substr(start, end - start);
+}
+
+static std::wstring StripInlineMarkdown(const std::wstring& in) {
+    std::wstring out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size(); ++i) {
+        if (in[i] == L'`') continue;
+        if (in[i] == L'*' && i + 1 < in.size() && in[i + 1] == L'*') {
+            ++i;
+            continue;
+        }
+        if (in[i] == L'_' && i + 1 < in.size() && in[i + 1] == L'_') {
+            ++i;
+            continue;
+        }
+        out.push_back(in[i]);
+    }
+    return TrimWideCopy(out);
+}
+
+static std::vector<int> ExtractVersionParts(const std::wstring& ver) {
+    std::vector<int> parts;
+    size_t i = 0;
+    while (i < ver.size() && (ver[i] < L'0' || ver[i] > L'9')) ++i;
+    while (i < ver.size() && parts.size() < 6) {
+        if (ver[i] >= L'0' && ver[i] <= L'9') {
+            int val = 0;
+            while (i < ver.size() && ver[i] >= L'0' && ver[i] <= L'9') {
+                val = val * 10 + (ver[i] - L'0');
+                ++i;
+            }
+            parts.push_back(val);
+            if (i < ver.size() && ver[i] == L'.') {
+                ++i;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    return parts;
+}
+
+// Returns >0 if a > b, <0 if a < b, 0 if equal
+static int CompareVersionStrings(const std::wstring& a, const std::wstring& b) {
+    auto pa = ExtractVersionParts(a);
+    auto pb = ExtractVersionParts(b);
+    size_t n = (std::max)(pa.size(), pb.size());
+    for (size_t i = 0; i < n; ++i) {
+        int va = (i < pa.size()) ? pa[i] : 0;
+        int vb = (i < pb.size()) ? pb[i] : 0;
+        if (va != vb) return (va > vb) ? 1 : -1;
+    }
+    return 0;
+}
+
+// Optional single-file multi-language selector: supports [lang:vi], [lang:en], [lang:zh_cn], etc.
+static std::wstring SelectChangelogLanguageSection(const std::wstring& rawText, const std::wstring& langCode) {
+    auto lowerStr = [](std::wstring s) {
+        for (auto& c : s) {
+            if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
+            if (c == L'-') c = L'_';
+        }
+        return s;
+    };
+
+    std::vector<std::pair<std::wstring, std::wstring>> sections;
+    std::wstring currentTag;
+    std::wstring currentBody;
+    bool foundAnyTag = false;
+
+    size_t pos = 0;
+    while (pos <= rawText.size()) {
+        size_t nl = rawText.find(L'\n', pos);
+        std::wstring rawLine = (nl == std::wstring::npos) ? rawText.substr(pos) : rawText.substr(pos, nl - pos);
+        std::wstring trimmed = TrimWideCopy(rawLine);
+
+        if (trimmed.size() >= 8 && _wcsnicmp(trimmed.c_str(), L"[lang:", 6) == 0 && trimmed.back() == L']') {
+            if (foundAnyTag) {
+                sections.emplace_back(currentTag, currentBody);
+            }
+            foundAnyTag = true;
+            currentTag = lowerStr(TrimWideCopy(trimmed.substr(6, trimmed.size() - 7)));
+            currentBody.clear();
+        } else if (foundAnyTag) {
+            currentBody += rawLine;
+            currentBody.push_back(L'\n');
+        }
+
+        if (nl == std::wstring::npos) break;
+        pos = nl + 1;
+    }
+    if (foundAnyTag) {
+        sections.emplace_back(currentTag, currentBody);
+    }
+    if (!foundAnyTag || sections.empty()) {
+        return rawText;
+    }
+
+    const std::wstring target = lowerStr(langCode);
+    for (const auto& [tag, body] : sections) {
+        if (tag == target) return body;
+    }
+    for (const auto& [tag, body] : sections) {
+        if (tag == L"en" || tag == L"default") return body;
+    }
+    return sections.front().second;
+}
+
+static bool TryParseChangelogVersionHeader(const std::wstring& rawLine, std::wstring& outVer, std::wstring& outDate) {
+    std::wstring line = TrimWideCopy(rawLine);
+    if (line.empty()) return false;
+
+    int hashCount = 0;
+    while (hashCount < static_cast<int>(line.size()) && line[hashCount] == L'#') {
+        ++hashCount;
+    }
+    if (hashCount > 0) {
+        line = TrimWideCopy(line.substr(hashCount));
+    }
+    if (line.empty()) return false;
+
+    std::wstring probe = line;
+    if (!probe.empty() && probe.front() == L'[') {
+        size_t closeBr = probe.find(L']');
+        if (closeBr != std::wstring::npos) {
+            std::wstring inside = TrimWideCopy(probe.substr(1, closeBr - 1));
+            std::wstring rest = TrimWideCopy(probe.substr(closeBr + 1));
+            if (!rest.empty() && (rest.front() == L'-' || rest.front() == L'\u2013' || rest.front() == L'\u2014' || rest.front() == L':' || rest.front() == L'|')) {
+                rest = TrimWideCopy(rest.substr(1));
+            }
+            bool hasDigit = false;
+            for (wchar_t ch : inside) {
+                if (ch >= L'0' && ch <= L'9') { hasDigit = true; break; }
+            }
+            if (hasDigit) {
+                outVer = StripInlineMarkdown(inside);
+                outDate = StripInlineMarkdown(rest);
+                return true;
+            }
+        }
+    }
+
+    auto startsWithDigitVersion = [](const std::wstring& s) -> bool {
+        if (s.empty()) return false;
+        size_t idx = 0;
+        if (s[0] == L'v' || s[0] == L'V') idx = 1;
+        else if (s.size() >= 8 && _wcsnicmp(s.c_str(), L"version ", 8) == 0) idx = 8;
+        if (idx >= s.size() || s[idx] < L'0' || s[idx] > L'9') return false;
+        size_t dotPos = s.find(L'.', idx);
+        return dotPos != std::wstring::npos && dotPos <= idx + 4;
+    };
+
+    const bool isExplicitVersionHeading = startsWithDigitVersion(probe);
+    if (!isExplicitVersionHeading) {
+        if (hashCount == 1 || hashCount == 2) {
+            bool hasDottedVer = false;
+            for (size_t i = 0; i + 2 < probe.size(); ++i) {
+                if (probe[i] >= L'0' && probe[i] <= L'9' && probe[i + 1] == L'.' &&
+                    probe[i + 2] >= L'0' && probe[i + 2] <= L'9') {
+                    hasDottedVer = true;
+                    break;
+                }
+            }
+            if (!hasDottedVer) return false;
+        } else {
+            return false;
+        }
+    }
+
+    std::wstring clean = StripInlineMarkdown(probe);
+    outVer = clean;
+    outDate.clear();
+
+    const wchar_t* seps[] = { L" - ", L" \u2013 ", L" \u2014 ", L" | " };
+    for (const wchar_t* sep : seps) {
+        size_t pos = clean.find(sep);
+        if (pos != std::wstring::npos) {
+            outVer = TrimWideCopy(clean.substr(0, pos));
+            outDate = TrimWideCopy(clean.substr(pos + wcslen(sep)));
+            break;
+        }
+    }
+    if (outDate.empty() && !outVer.empty() && outVer.back() == L')') {
+        size_t openP = outVer.rfind(L'(');
+        if (openP != std::wstring::npos && openP > 1) {
+            outDate = TrimWideCopy(outVer.substr(openP + 1, outVer.size() - openP - 2));
+            outVer = TrimWideCopy(outVer.substr(0, openP));
+        }
+    }
+    if (!outVer.empty() && outVer.back() == L':') {
+        outVer = TrimWideCopy(outVer.substr(0, outVer.size() - 1));
+    }
+    return !outVer.empty();
+}
+
+static std::vector<ChangelogVersionEntry> ParseChangelogText(const std::wstring& rawText, const std::wstring& langCode) {
+    const std::wstring filteredText = SelectChangelogLanguageSection(rawText, langCode);
+    std::vector<ChangelogVersionEntry> entries;
+    ChangelogVersionEntry current;
+    bool hasCurrent = false;
+
+    size_t pos = 0;
+    while (pos <= filteredText.size()) {
+        size_t nl = filteredText.find(L'\n', pos);
+        std::wstring rawLine = (nl == std::wstring::npos)
+            ? filteredText.substr(pos)
+            : filteredText.substr(pos, nl - pos);
+        if (!rawLine.empty() && rawLine.back() == L'\r') rawLine.pop_back();
+        std::wstring line = TrimWideCopy(rawLine);
+
+        if (!line.empty()) {
+            bool isRule = line.size() >= 3 && std::all_of(line.begin(), line.end(), [](wchar_t c) {
+                return c == L'-' || c == L'=' || c == L'*' || c == L'_';
+            });
+            if (!isRule) {
+                std::wstring ver, dt;
+                if (TryParseChangelogVersionHeader(line, ver, dt)) {
+                    if (hasCurrent && (!current.lines.empty() || !current.version.empty())) {
+                        entries.push_back(std::move(current));
+                    }
+                    current = ChangelogVersionEntry{};
+                    current.version = std::move(ver);
+                    current.date = std::move(dt);
+                    hasCurrent = true;
+                } else {
+                    if (!hasCurrent) {
+                        if (line.front() == L'#') {
+                            if (nl == std::wstring::npos) break;
+                            pos = nl + 1;
+                            continue;
+                        }
+                        current = ChangelogVersionEntry{};
+                        current.version = std::wstring(L"v") + WH_MOD_VERSION;
+                        hasCurrent = true;
+                    }
+
+                    ChangelogLineItem item;
+                    if (line.size() >= 2 && (line[0] == L'-' || line[0] == L'*' || line[0] == L'+' || line[0] == L'\u2022' || line[0] == L'\u25E6') &&
+                        (line[1] == L' ' || line[1] == L'\t')) {
+                        item.kind = ChangelogLineKind::Bullet;
+                        item.text = StripInlineMarkdown(line.substr(2));
+                    } else if (line.front() == L'#') {
+                        size_t hEnd = 0;
+                        while (hEnd < line.size() && line[hEnd] == L'#') ++hEnd;
+                        item.kind = ChangelogLineKind::Subheading;
+                        item.text = StripInlineMarkdown(line.substr(hEnd));
+                    } else if (line.size() >= 4 && line[0] == L'*' && line[1] == L'*' && line.back() == L'*') {
+                        item.kind = ChangelogLineKind::Subheading;
+                        item.text = StripInlineMarkdown(line);
+                    } else {
+                        item.kind = ChangelogLineKind::Paragraph;
+                        item.text = StripInlineMarkdown(line);
+                    }
+                    if (!item.text.empty()) {
+                        current.lines.push_back(std::move(item));
+                    }
+                }
+            }
+        }
+
+        if (nl == std::wstring::npos) break;
+        pos = nl + 1;
+    }
+
+    if (hasCurrent && (!current.lines.empty() || !current.version.empty())) {
+        entries.push_back(std::move(current));
+    }
+    return entries;
+}
+
+static bool FetchChangelogPathRawUtf8(const std::wstring& path, std::string& outUtf8, DWORD& outHttpStatus, std::wstring& outErr) {
+    outUtf8.clear();
+    outHttpStatus = 0;
+    outErr.clear();
+
+    HINTERNET hSession = WinHttpOpen(
+        L"ModernRunDialogUI/" WH_MOD_VERSION,
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_NO_PROXY_NAME,
+        WINHTTP_NO_PROXY_BYPASS,
+        0);
+    if (!hSession) {
+        hSession = WinHttpOpen(
+            L"ModernRunDialogUI/" WH_MOD_VERSION,
+            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+            WINHTTP_NO_PROXY_NAME,
+            WINHTTP_NO_PROXY_BYPASS,
+            0);
+    }
+    if (!hSession) {
+        outErr = L"WinHttpOpen failed";
+        return false;
+    }
+    if (g_unloading.load()) {
+        WinHttpCloseHandle(hSession);
+        outErr = L"Unloading";
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_changelogNetMutex);
+        g_changelogActiveSession = hSession;
+    }
+    WinHttpSetTimeouts(hSession, 5000, 6000, 6000, 8000);
+
+    auto closeSessionSafe = [&]() {
+        HINTERNET hClose = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(g_changelogNetMutex);
+            if (g_changelogActiveSession == hSession) {
+                hClose = g_changelogActiveSession;
+                g_changelogActiveSession = nullptr;
+            }
+        }
+        if (hClose) WinHttpCloseHandle(hClose);
+    };
+
+    HINTERNET hConnect = WinHttpConnect(hSession, L"raw.githubusercontent.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!hConnect) {
+        outErr = L"WinHttpConnect failed";
+        closeSessionSafe();
+        return false;
+    }
+
+    HINTERNET hRequest = WinHttpOpenRequest(
+        hConnect,
+        L"GET",
+        path.c_str(),
+        nullptr,
+        WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES,
+        WINHTTP_FLAG_SECURE | WINHTTP_FLAG_REFRESH);
+    if (!hRequest) {
+        outErr = L"WinHttpOpenRequest failed";
+        WinHttpCloseHandle(hConnect);
+        closeSessionSafe();
+        return false;
+    }
+
+    bool ok = false;
+    if (WinHttpSendRequest(hRequest, L"Cache-Control: no-cache\r\n", static_cast<DWORD>(-1L),
+                           WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(hRequest, nullptr)) {
+        DWORD statusSize = sizeof(outHttpStatus);
+        WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &outHttpStatus, &statusSize, WINHTTP_NO_HEADER_INDEX);
+        if (outHttpStatus >= 200 && outHttpStatus < 300) {
+            constexpr size_t kMaxBytes = 256 * 1024;
+            DWORD avail = 0;
+            while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+                DWORD toRead = avail;
+                if (outUtf8.size() + toRead > kMaxBytes) {
+                    toRead = static_cast<DWORD>(kMaxBytes - outUtf8.size());
+                }
+                if (toRead == 0) break;
+                size_t prevSize = outUtf8.size();
+                outUtf8.resize(prevSize + toRead);
+                DWORD readBytes = 0;
+                if (!WinHttpReadData(hRequest, &outUtf8[prevSize], toRead, &readBytes)) {
+                    outUtf8.resize(prevSize);
+                    break;
+                }
+                outUtf8.resize(prevSize + readBytes);
+                if (readBytes == 0 || outUtf8.size() >= kMaxBytes) break;
+            }
+            ok = true;
+        } else {
+            outErr = L"HTTP " + std::to_wstring(outHttpStatus);
+        }
+    } else {
+        outErr = L"ERR " + std::to_wstring(GetLastError());
+    }
+
+    WinHttpCloseHandle(hRequest);
+    WinHttpCloseHandle(hConnect);
+    closeSessionSafe();
+    return ok;
+}
+
+struct ChangelogFetchArgs {
+    HWND hNotifyWnd = nullptr;
+    std::wstring langCode;
+};
+
+static DWORD WINAPI ChangelogFetchThreadProc(LPVOID lpParam) {
+    struct ScopedChangelogThread {
+        ~ScopedChangelogThread() { g_changelogThreadsInFlight.fetch_sub(1); }
+    } threadGuard;
+    std::unique_ptr<ChangelogFetchArgs> args(reinterpret_cast<ChangelogFetchArgs*>(lpParam));
+    if (g_unloading.load()) return 0;
+    const HWND hNotifyWnd = args ? args->hNotifyWnd : nullptr;
+    const std::wstring langCode = args ? args->langCode : L"en";
+
+    // Build localized candidate paths: changelog-<lang> -> changelog-en -> changelog
+    std::vector<std::wstring> paths;
+    const std::wstring base = L"/caotu2k5/windhawk-mods-run-dialog/refs/heads/main/changelog";
+    if (!langCode.empty()) {
+        paths.push_back(base + L"-" + langCode);
+    }
+    if (langCode != L"en") {
+        paths.push_back(base + L"-en");
+    }
+    paths.push_back(base);
+
+    std::string utf8;
+    std::wstring err;
+    bool ok = false;
+    for (const auto& p : paths) {
+        if (g_unloading.load()) return 0;
+        DWORD httpStatus = 0;
+        if (FetchChangelogPathRawUtf8(p, utf8, httpStatus, err)) {
+            ok = true;
+            break;
+        }
+        // Only fall back to next file on 404; stop early on network/DNS errors
+        if (httpStatus != 404) {
+            break;
+        }
+    }
+
+    std::vector<ChangelogVersionEntry> parsed;
+    if (ok) {
+        size_t offset = 0;
+        if (utf8.size() >= 3 &&
+            static_cast<unsigned char>(utf8[0]) == 0xEF &&
+            static_cast<unsigned char>(utf8[1]) == 0xBB &&
+            static_cast<unsigned char>(utf8[2]) == 0xBF) {
+            offset = 3;
+        }
+        std::wstring wide;
+        if (utf8.size() > offset) {
+            int needed = MultiByteToWideChar(CP_UTF8, 0, utf8.data() + offset,
+                                             static_cast<int>(utf8.size() - offset), nullptr, 0);
+            if (needed > 0) {
+                wide.resize(static_cast<size_t>(needed));
+                MultiByteToWideChar(CP_UTF8, 0, utf8.data() + offset,
+                                    static_cast<int>(utf8.size() - offset), wide.data(), needed);
+            }
+        }
+        parsed = ParseChangelogText(wide, langCode);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_changelogMutex);
+        if (ok) {
+            g_changelogEntries = std::move(parsed);
+            g_changelogErrorDetail.clear();
+            g_changelogStatus = ChangelogFetchStatus::Loaded;
+        } else {
+            g_changelogErrorDetail = std::move(err);
+            g_changelogStatus = ChangelogFetchStatus::Error;
+        }
+    }
+
+    HWND target = hNotifyWnd;
+    if (!target || !IsWindow(target)) {
+        target = g_hWin11SettingsWnd.load();
+    }
+    if (target && IsWindow(target)) {
+        PostMessageW(target, kMsgChangelogUpdated, 0, 0);
+    }
+    return 0;
+}
+
+static void StartAsyncChangelogFetch(HWND hNotifyWnd, const std::wstring& rawLang, bool forceRefresh) {
+    if (g_unloading.load()) return;
+    const std::wstring langCode = ResolveEffectiveLanguageCode(rawLang);
+    {
+        std::lock_guard<std::mutex> lock(g_changelogMutex);
+        if (g_changelogStatus == ChangelogFetchStatus::Loading) return;
+        if (!forceRefresh && g_changelogStatus == ChangelogFetchStatus::Loaded && g_changelogRequestedLang == langCode) return;
+        g_changelogStatus = ChangelogFetchStatus::Loading;
+        g_changelogRequestedLang = langCode;
+        g_changelogErrorDetail.clear();
+    }
+    auto* args = new ChangelogFetchArgs{ hNotifyWnd, langCode };
+    g_changelogThreadsInFlight.fetch_add(1);
+    HANDLE hThread = CreateThread(nullptr, 0, ChangelogFetchThreadProc, reinterpret_cast<LPVOID>(args), 0, nullptr);
+    if (hThread) {
+        CloseHandle(hThread);
+    } else {
+        g_changelogThreadsInFlight.fetch_sub(1);
+        delete args;
+        std::lock_guard<std::mutex> lock(g_changelogMutex);
+        g_changelogStatus = ChangelogFetchStatus::Error;
+        g_changelogErrorDetail = L"Thread error";
+    }
+}
+
+struct AnimationSettingsStrings {
+    const wchar_t* tabTitle;
+    const wchar_t* groupTitle;
+    const wchar_t* enableTitle;
+    const wchar_t* enableDesc;
+    const wchar_t* styleTitle;
+    const wchar_t* styleDesc;
+    const wchar_t* easingTitle;
+    const wchar_t* easingDesc;
+    const wchar_t* durationTitle;
+    const wchar_t* durationDesc;
+    const wchar_t* distanceTitle;
+    const wchar_t* distanceDesc;
+    const wchar_t* closeAnimTitle;
+    const wchar_t* closeAnimDesc;
+    const wchar_t* previewTitle;
+    const wchar_t* previewDesc;
+    const wchar_t* previewBtn;
+    const wchar_t* styleSlideFade;
+    const wchar_t* styleFade;
+    const wchar_t* styleSlideUp;
+    const wchar_t* styleSlideDown;
+    const wchar_t* styleSlideLeft;
+    const wchar_t* styleSlideRight;
+    const wchar_t* styleSpringPop;
+    const wchar_t* easeCubic;
+    const wchar_t* easeExpo;
+    const wchar_t* easeBack;
+    const wchar_t* easeLinear;
+    const wchar_t* quickThemePrefix;
+    const wchar_t* themeAuto;
+    const wchar_t* themeDark;
+    const wchar_t* themeLight;
+};
+
+AnimationSettingsStrings GetAnimationSettingsStrings(const std::wstring& lang) {
+    const auto code = ResolveEffectiveLanguageCode(lang);
+    if (code == L"vi") return {
+        L"Hiệu ứng", L"Tùy biến hoạt ảnh (Animation)",
+        L"Bật hiệu ứng mở / đóng", L"Chạy chuyển động mượt mà khi mở, khôi phục hoặc đóng hộp thoại Run",
+        L"Kiểu hiệu ứng", L"Chọn hướng trượt, mờ dần hoặc hiệu ứng bật lò xo đàn hồi",
+        L"Đường cong gia tốc (Easing)", L"Điều chỉnh độ mượt, tốc độ giảm tốc và độ nảy cuối hiệu ứng",
+        L"Thời lượng hiệu ứng (ms)", L"Tốc độ chạy hoạt ảnh mở (40–600 ms, mặc định 155 ms)",
+        L"Khoảng cách trượt (px)", L"Quãng đường dịch chuyển của hộp thoại Run (0–64 px, mặc định 14 px)",
+        L"Hiệu ứng khi đóng / thu nhỏ", L"Phát hiệu ứng thoát mượt khi nhấn Esc hoặc thu nhỏ hộp thoại",
+        L"Xem trước hiệu ứng", L"Phát lại hiệu ứng hiện tại ngay trên hộp thoại Run đang mở (Win + R)",
+        L"Chạy thử",
+        L"Trượt & Mờ dần (Tự động)", L"Mờ dần thuần túy", L"Trượt từ dưới lên", L"Trượt từ trên xuống",
+        L"Trượt từ phải sang trái", L"Trượt từ trái sang phải", L"Bật lò xo đàn hồi (Spring)",
+        L"Mượt mà (Cubic Out)", L"Nhanh dứt khoát (Expo Out)", L"Nảy đàn hồi (Back Out)", L"Đều tốc (Linear)",
+        L"Giao diện: ", L"Tự động", L"Tối", L"Sáng"
+    };
+    if (code == L"ru") return {
+        L"Анимация", L"Настройка анимации",
+        L"Включить анимацию", L"Плавное появление, восстановление и закрытие окна Выполнить",
+        L"Эффект анимации", L"Выберите направление скольжения, затухание или пружинный эффект",
+        L"Кривая плавности (Easing)", L"Управляет ускорением, замедлением и упругостью движения",
+        L"Длительность (мс)", L"Время анимации открытия (40–600 мс, по умолчанию 155 мс)",
+        L"Дистанция сдвига (px)", L"Смещение окна при появлении (0–64 px, по умолчанию 14 px)",
+        L"Анимация закрытия", L"Плавное скрытие окна при закрытии или сворачивании",
+        L"Проверка эффекта", L"Повторить анимацию на открытом окне Выполнить (Win + R)",
+        L"Тест",
+        L"Сдвиг и затухание (Авто)", L"Только затухание", L"Снизу вверх", L"Сверху вниз",
+        L"Справа налево", L"Слева направо", L"Пружина (Spring Pop)",
+        L"Плавно (Cubic Out)", L"Резко (Expo Out)", L"Упруго (Back Out)", L"Линейно (Linear)",
+        L"Тема: ", L"Авто", L"Тёмная", L"Светлая"
+    };
+    if (code == L"zh_cn") return {
+        L"动画", L"动画与动效自定义",
+        L"启用打开和关闭动画", L"打开、还原或关闭运行对话框时播放流畅动画",
+        L"动画效果", L"选择滑动方向、纯淡入淡出或弹性弹出效果",
+        L"缓动曲线 (Easing)", L"控制动画的加减速与回弹效果",
+        L"动画时长 (ms)", L"打开动画时长（40–600 毫秒，默认 155 毫秒）",
+        L"滑动距离 (px)", L"滑动与弹性效果的位移像素（0–64 px，默认 14 px）",
+        L"关闭/最小化动画", L"关闭或最小化运行对话框时播放退出动画",
+        L"预览动画", L"立即在当前打开的运行对话框上重播动画",
+        L"预览",
+        L"滑动并淡入（自动）", L"纯淡入淡出", L"向上滑动", L"向下滑动",
+        L"向左滑动", L"向右滑动", L"弹性弹出 (Spring)",
+        L"平滑 (Cubic Out)", L"利落 (Expo Out)", L"弹性回弹 (Back Out)", L"匀速 (Linear)",
+        L"主题：", L"自动", L"深色", L"浅色"
+    };
+    if (code == L"zh_tw") return {
+        L"動畫", L"動畫與動態效果自訂",
+        L"啟用開啟與關閉動畫", L"開啟、還原或關閉執行對話方塊時播放流暢動畫",
+        L"動畫效果", L"選擇滑動方向、純淡入淡出或彈性彈出效果",
+        L"緩動曲線 (Easing)", L"控制動畫的加減速與回彈幅度",
+        L"動畫時長 (ms)", L"開啟動畫時間（40–600 毫秒，預設 155 毫秒）",
+        L"滑動距離 (px)", L"滑動與彈性效果的移動像素（0–64 px，預設 14 px）",
+        L"關閉/最小化動畫", L"關閉或最小化執行對話方塊時播放結束動畫",
+        L"預覽動畫", L"立即在已開啟的執行對話方塊上重播目前動畫",
+        L"預覽",
+        L"滑動與淡入（自動）", L"純淡入淡出", L"向上滑動", L"向下滑動",
+        L"向左滑動", L"向右滑動", L"彈性彈出 (Spring)",
+        L"平滑 (Cubic Out)", L"俐落 (Expo Out)", L"彈性回彈 (Back Out)", L"等速 (Linear)",
+        L"佈景：", L"自動", L"深色", L"淺色"
+    };
+    if (code == L"ja") return {
+        L"アニメーション", L"アニメーションとモーション設定",
+        L"開閉アニメーションを有効化", L"実行ダイアログの表示・復元・終了時に滑らかな動きを再生",
+        L"アニメーション効果", L"スライド方向、フェードのみ、スプリング効果を選択",
+        L"イージング曲線", L"加速・減速およびバウンスの挙動を調整します",
+        L"再生時間 (ms)", L"表示アニメーションの長さ（40–600 ms、既定 155 ms）",
+        L"スライド距離 (px)", L"スライドやスプリング効果の移動距離（0–64 px）",
+        L"閉じる/最小化アニメーション", L"ダイアログを閉じる・最小化する際に終了アニメーションを再生",
+        L"アニメーションをプレビュー", L"開いている実行ダイアログで現在の効果を再生します",
+        L"プレビュー",
+        L"スライド＆フェード（自動）", L"フェードのみ", L"上へスライド", L"下へスライド",
+        L"左へスライド", L"右へスライド", L"スプリングポップ",
+        L"滑らか (Cubic Out)", L"きびきび (Expo Out)", L"弾性バウンス (Back Out)", L"等速 (Linear)",
+        L"テーマ: ", L"自動", L"ダーク", L"ライト"
+    };
+    if (code == L"ko") return {
+        L"애니메이션", L"애니메이션 및 모션 사용자 지정",
+        L"열기 및 닫기 애니메이션 사용", L"실행 대화 상자를 열거나 복원하거나 닫을 때 부드럽게 표시",
+        L"애니메이션 효과", L"슬라이드 방향, 순수 페이드 또는 스프링 탄성 효과 선택",
+        L"가속 곡선 (Easing)", L"가속, 감속 및 탄성 반동 곡선을 제어합니다",
+        L"애니메이션 시간 (ms)", L"열기 애니메이션 속도 (40–600 ms, 기본 155 ms)",
+        L"슬라이드 거리 (px)", L"슬라이드 및 스프링 효과의 이동 거리 (0–64 px)",
+        L"닫기/최소화 애니메이션", L"대화 상자를 닫거나 최소화할 때 종료 애니메이션 재생",
+        L"애니메이션 미리보기", L"열려 있는 실행 대화 상자에서 현재 효과를 즉시 재생",
+        L"미리보기",
+        L"슬라이드 및 페이드 (자동)", L"순수 페이드", L"위로 슬라이드", L"아래로 슬라이드",
+        L"왼쪽으로 슬라이드", L"오른쪽으로 슬라이드", L"스프링 팝 (탄성)",
+        L"부드럽게 (Cubic Out)", L"빠르게 (Expo Out)", L"탄성 반동 (Back Out)", L"일정 속도 (Linear)",
+        L"테마: ", L"자동", L"어둡게", L"밝게"
+    };
+    if (code == L"th") return {
+        L"แอนิเมชัน", L"ปรับแต่งแอนิเมชันและการเคลื่อนไหว",
+        L"เปิดใช้แอนิเมชันเปิด/ปิด", L"แสดงการเคลื่อนไหวอย่างนุ่มนวลเมื่อเปิด กู้คืน หรือปิดกล่อง Run",
+        L"รูปแบบแอนิเมชัน", L"เลือกทิศทางการเลื่อน จางเข้า-ออก หรือเด้งสปริง",
+        L"เส้นโค้งความเร็ว (Easing)", L"ควบคุมความนุ่มนวล ความเร็ว และแรงเด้งของแอนิเมชัน",
+        L"ระยะเวลาแอนิเมชัน (ms)", L"ความเร็วในการเปิดเป็นมิลลิวินาที (40–600 ms, ค่าเริ่มต้น 155 ms)",
+        L"ระยะทางการเลื่อน (px)", L"ระยะการเคลื่อนที่ของกล่อง Run (0–64 px, ค่าเริ่มต้น 14 px)",
+        L"แอนิเมชันตอนปิด / ย่อหน้าต่าง", L"เล่นแอนิเมชันตอนปิดหรือย่อกล่องโต้ตอบ Run",
+        L"ทดสอบแอนิเมชัน", L"เล่นแอนิเมชันปัจจุบันซ้ำบนกล่อง Run ที่เปิดอยู่",
+        L"ทดสอบ",
+        L"เลื่อนและจาง (อัตโนมัติ)", L"จางอย่างเดียว", L"เลื่อนขึ้น", L"เลื่อนลง",
+        L"เลื่อนซ้าย", L"เลื่อนขวา", L"เด้งสปริง (Spring Pop)",
+        L"นุ่มนวล (Cubic Out)", L"ฉับไว (Expo Out)", L"ยืดหยุ่นเด้ง (Back Out)", L"คงที่ (Linear)",
+        L"ธีม: ", L"อัตโนมัติ", L"มืด", L"สว่าง"
+    };
+    if (code == L"id") return {
+        L"Animasi", L"Kustomisasi Animasi & Gerakan",
+        L"Aktifkan Animasi Buka & Tutup", L"Animasikan dialog Run dengan halus saat dibuka, dipulihkan, atau ditutup",
+        L"Efek Animasi", L"Pilih arah geser, pudar murni, atau pantulan pegas",
+        L"Kurva Easing", L"Mengatur percepatan, perlambatan, dan pantulan akhir",
+        L"Durasi Animasi (ms)", L"Kecepatan animasi pembukaan dalam milidetik (40–600 ms)",
+        L"Jarak Geser (px)", L"Jarak perpindahan dalam piksel untuk efek geser (0–64 px)",
+        L"Animasi Saat Tutup / Minimalkan", L"Mainkan animasi keluar saat menutup atau meminimalkan dialog Run",
+        L"Pratinjau Animasi", L"Putar ulang animasi saat ini pada dialog Run yang terbuka",
+        L"Pratinjau",
+        L"Geser & Pudar (Otomatis)", L"Pudar Murni", L"Geser ke Atas", L"Geser ke Bawah",
+        L"Geser ke Kiri", L"Geser ke Kanan", L"Spring Pop (Pantul)",
+        L"Halus (Cubic Out)", L"Cepat (Expo Out)", L"Elastis (Back Out)", L"Linear",
+        L"Tema: ", L"Otomatis", L"Gelap", L"Terang"
+    };
+    if (code == L"ms") return {
+        L"Animasi", L"Penyesuaian Animasi & Gerakan",
+        L"Dayakan Animasi Buka & Tutup", L"Animasikan dialog Run dengan lancar semasa dibuka, dipulihkan atau ditutup",
+        L"Kesan Animasi", L"Pilih arah gelongsor, pudar tulen atau lantunan spring",
+        L"Lengkung Easing", L"Kawal pecutan, nyahpecutan dan lantunan hujung",
+        L"Tempoh Animasi (ms)", L"Kelajuan animasi pembukaan dalam milisaat (40–600 ms)",
+        L"Jarak Gelongsor (px)", L"Jarak pergerakan dalam piksel untuk kesan gelongsor (0–64 px)",
+        L"Animasi Semasa Tutup / Minimum", L"Mainkan animasi keluar apabila menutup atau meminimumkan Run",
+        L"Pratonton Animasi", L"Main semula animasi semasa pada dialog Run yang terbuka",
+        L"Pratonton",
+        L"Gelongsor & Pudar (Auto)", L"Pudar Tulen", L"Gelongsor ke Atas", L"Gelongsor ke Bawah",
+        L"Gelongsor ke Kiri", L"Gelongsor ke Kanan", L"Spring Pop (Lantun)",
+        L"Lancar (Cubic Out)", L"Pantas (Expo Out)", L"Anjal (Back Out)", L"Linear",
+        L"Tema: ", L"Auto", L"Gelap", L"Cerah"
+    };
+    if (code == L"fr") return {
+        L"Animations", L"Personnalisation des animations",
+        L"Activer les animations d'ouverture/fermeture", L"Animer la fenêtre Exécuter à l'ouverture, restauration ou fermeture",
+        L"Effet d'animation", L"Choisir un glissement, un fondu pur ou un rebond élastique",
+        L"Courbe d'accélération (Easing)", L"Contrôle l'accélération, la décélération et le rebond",
+        L"Durée de l'animation (ms)", L"Vitesse d'ouverture en millisecondes (40–600 ms, défaut 155 ms)",
+        L"Distance de glissement (px)", L"Distance de déplacement en pixels (0–64 px, défaut 14 px)",
+        L"Animer à la fermeture / réduction", L"Jouer une animation de sortie lors de la fermeture ou réduction",
+        L"Aperçu de l'animation", L"Rejouer l'animation sur la fenêtre Exécuter ouverte",
+        L"Aperçu",
+        L"Glissement & Fondu (Auto)", L"Fondu pur", L"Glisser vers le haut", L"Glisser vers le bas",
+        L"Glisser vers la gauche", L"Glisser vers la droite", L"Rebond (Spring Pop)",
+        L"Fluide (Cubic Out)", L"Vif (Expo Out)", L"Élastique (Back Out)", L"Linéaire (Linear)",
+        L"Thème : ", L"Auto", L"Sombre", L"Clair"
+    };
+    if (code == L"de") return {
+        L"Animationen", L"Animation & Bewegung anpassen",
+        L"Öffnungs- & Schließanimationen aktivieren", L"Ausführen-Dialog beim Öffnen, Wiederherstellen und Schließen animieren",
+        L"Animationseffekt", L"Gleitrichtung, reines Einblenden oder Feder-Effekt wählen",
+        L"Beschleunigungskurve (Easing)", L"Steuert Beschleunigung, Abbremsen und Federung",
+        L"Animationsdauer (ms)", L"Öffnungsdauer in Millisekunden (40–600 ms, Standard 155 ms)",
+        L"Gleitdistanz (px)", L"Bewegungsstrecke in Pixeln für Gleiteffekte (0–64 px)",
+        L"Beim Schließen / Minimieren animieren", L"Kurze Ausblendanimation beim Schließen oder Minimieren abspielen",
+        L"Animation testen", L"Aktuelle Animation im geöffneten Ausführen-Dialog abspielen",
+        L"Vorschau",
+        L"Gleiten & Blenden (Auto)", L"Reines Blenden", L"Nach oben gleiten", L"Nach unten gleiten",
+        L"Nach links gleiten", L"Nach rechts gleiten", L"Feder-Pop (Spring)",
+        L"Sanft (Cubic Out)", L"Zackig (Expo Out)", L"Elastisch (Back Out)", L"Linear",
+        L"Design: ", L"Auto", L"Dunkel", L"Hell"
+    };
+    if (code == L"es") return {
+        L"Animación", L"Personalización de animaciones",
+        L"Activar animaciones al abrir y cerrar", L"Animar suavemente el diálogo Ejecutar al abrir, restaurar o cerrar",
+        L"Efecto de animación", L"Elige dirección de deslizamiento, fundido puro o rebote elástico",
+        L"Curva de aceleración (Easing)", L"Controla la aceleración, desaceleración y rebote",
+        L"Duración de la animación (ms)", L"Velocidad de apertura en milisegundos (40–600 ms, defecto 155 ms)",
+        L"Distancia de deslizamiento (px)", L"Desplazamiento en píxeles para efectos de deslizamiento (0–64 px)",
+        L"Animar al cerrar / minimizar", L"Reproducir animación de salida al cerrar o minimizar Ejecutar",
+        L"Probar animación", L"Reproducir la animación actual en el diálogo Ejecutar abierto",
+        L"Probar",
+        L"Deslizar y fundir (Auto)", L"Fundido puro", L"Deslizar hacia arriba", L"Deslizar hacia abajo",
+        L"Deslizar a la izquierda", L"Deslizar a la derecha", L"Rebote (Spring Pop)",
+        L"Suave (Cubic Out)", L"Rápido (Expo Out)", L"Elástico (Back Out)", L"Lineal (Linear)",
+        L"Tema: ", L"Auto", L"Oscuro", L"Claro"
+    };
+    if (code == L"pt") return {
+        L"Animação", L"Personalização de animações",
+        L"Ativar animações ao abrir e fechar", L"Animar suavemente o diálogo Executar ao abrir, restaurar ou fechar",
+        L"Efeito de animação", L"Escolha direção de deslizamento, esmaecimento ou mola",
+        L"Curva de aceleração (Easing)", L"Controla aceleração, desaceleração e elasticidade",
+        L"Duração da animação (ms)", L"Velocidade de abertura em milissegundos (40–600 ms, padrão 155 ms)",
+        L"Distância de deslizamento (px)", L"Deslocamento em pixels para efeitos de deslize (0–64 px)",
+        L"Animar ao fechar / minimizar", L"Reproduzir animação de saída ao fechar ou minimizar Executar",
+        L"Testar animação", L"Reproduzir a animação atual no diálogo Executar aberto",
+        L"Testar",
+        L"Deslizar e esmaecer (Auto)", L"Apenas esmaecer", L"Deslizar para cima", L"Deslizar para baixo",
+        L"Deslizar para a esquerda", L"Deslizar para a direita", L"Mola (Spring Pop)",
+        L"Suave (Cubic Out)", L"Rápido (Expo Out)", L"Elástico (Back Out)", L"Linear",
+        L"Tema: ", L"Auto", L"Escuro", L"Claro"
+    };
+    if (code == L"it") return {
+        L"Animazioni", L"Personalizzazione animazioni",
+        L"Attiva animazioni di apertura/chiusura", L"Anima la finestra Esegui all'apertura, ripristino o chiusura",
+        L"Effetto animazione", L"Scegli scorrimento, dissolvenza pura o rimbalzo elastico",
+        L"Curva di accelerazione (Easing)", L"Controlla accelerazione, decelerazione e rimbalzo",
+        L"Durata animazione (ms)", L"Velocità di apertura in millisecondi (40–600 ms, predefinito 155 ms)",
+        L"Distanza di scorrimento (px)", L"Spostamento in pixel per gli effetti di scorrimento (0–64 px)",
+        L"Anima alla chiusura / riduzione", L"Riproduci animazione di uscita alla chiusura o riduzione a icona",
+        L"Anteprima animazione", L"Riproduci l'animazione sulla finestra Esegui aperta",
+        L"Anteprima",
+        L"Scorrimento e dissolvenza (Auto)", L"Solo dissolvenza", L"Scorri in alto", L"Scorri in basso",
+        L"Scorri a sinistra", L"Scorri a destra", L"Rimbalzo (Spring Pop)",
+        L"Fluido (Cubic Out)", L"Scattante (Expo Out)", L"Elastico (Back Out)", L"Lineare (Linear)",
+        L"Tema: ", L"Auto", L"Scuro", L"Chiaro"
+    };
+    if (code == L"uk") return {
+        L"Анімація", L"Налаштування анімації",
+        L"Увімкнути анімацію відкриття й закриття", L"Плавна поява, відновлення та закриття вікна Виконати",
+        L"Ефект анімації", L"Оберіть напрямок зсуву, згасання або пружинний ефект",
+        L"Крива плавності (Easing)", L"Керує прискоренням, сповільненням і пружністю руху",
+        L"Тривалість (мс)", L"Швидкість анімації відкриття (40–600 мс, типово 155 мс)",
+        L"Дистанція зсуву (px)", L"Відстань зміщення вікна в пікселях (0–64 px)",
+        L"Анімація закриття / згортання", L"Плавне приховування вікна під час закриття або згортання",
+        L"Перевірити ефект", L"Відтворити анімацію на відкритому вікні Виконати",
+        L"Тест",
+        L"Зсув і поява (Авто)", L"Лише поява", L"Зсув угору", L"Зсув униз",
+        L"Зсув ліворуч", L"Зсув праворуч", L"Пружина (Spring Pop)",
+        L"Плавно (Cubic Out)", L"Різко (Expo Out)", L"Пружно (Back Out)", L"Лінійно (Linear)",
+        L"Тема: ", L"Авто", L"Темна", L"Світла"
+    };
+    if (code == L"pl") return {
+        L"Animacje", L"Dostosowywanie animacji",
+        L"Włącz animacje otwierania i zamykania", L"Płynna animacja okna Uruchamianie przy otwieraniu i zamykaniu",
+        L"Efekt animacji", L"Wybierz kierunek wysuwania, zanikanie lub sprężyste odbicie",
+        L"Krzywa przyspieszenia (Easing)", L"Steruje płynnością, hamowaniem i sprężystością ruchu",
+        L"Czas trwania (ms)", L"Szybkość animacji otwierania w milisekundach (40–600 ms)",
+        L"Dystans przesunięcia (px)", L"Zakres ruchu okna w pikselach (0–64 px, domyślnie 14 px)",
+        L"Animuj przy zamykaniu / minimalizacji", L"Odtwórz animację wyjścia przy zamykaniu lub minimalizacji",
+        L"Podgląd animacji", L"Odtwórz ponownie animację w otwartym oknie Uruchamianie",
+        L"Podgląd",
+        L"Wysuwanie i zanikanie (Auto)", L"Samo zanikanie", L"Wysuń w górę", L"Wysuń w dół",
+        L"Wysuń w lewo", L"Wysuń w prawo", L"Sprężyste (Spring Pop)",
+        L"Płynnie (Cubic Out)", L"Dynamicznie (Expo Out)", L"Sprężyście (Back Out)", L"Liniowo (Linear)",
+        L"Motyw: ", L"Auto", L"Ciemny", L"Jasny"
+    };
+    if (code == L"nl") return {
+        L"Animaties", L"Animatie & beweging aanpassen",
+        L"Open- en sluitanimaties inschakelen", L"Animeer het dialoogvenster Uitvoeren soepel bij openen en sluiten",
+        L"Animatie-effect", L"Kies schuifrichting, vervagen of elastisch veereffect",
+        L"Versnellingscurve (Easing)", L"Regelt versnelling, vertraging en terugvering",
+        L"Animatieduur (ms)", L"Openingssnelheid in milliseconden (40–600 ms, standaard 155 ms)",
+        L"Schuifafstand (px)", L"Bewegingsafstand in pixels voor schuifeffecten (0–64 px)",
+        L"Animeren bij sluiten / minimaliseren", L"Speel een sluitanimatie af bij sluiten of minimaliseren",
+        L"Animatie testen", L"Speel de huidige animatie af op het geopende venster Uitvoeren",
+        L"Testen",
+        L"Schuiven & vervagen (Auto)", L"Alleen vervagen", L"Omhoog schuiven", L"Omlaag schuiven",
+        L"Naar links schuiven", L"Naar rechts schuiven", L"Veereffect (Spring Pop)",
+        L"Soepele curve (Cubic Out)", L"Vlot (Expo Out)", L"Elastisch (Back Out)", L"Lineair (Linear)",
+        L"Thema: ", L"Auto", L"Donker", L"Licht"
+    };
+    if (code == L"tr") return {
+        L"Animasyon", L"Animasyon ve Hareket Özelleştirme",
+        L"Açma ve Kapatma Animasyonlarını Etkinleştir", L"Çalıştır penceresi açılırken, geri yüklenirken veya kapanırken akıcı hareket",
+        L"Animasyon Efekti", L"Kaydırma yönü, sade solma veya yaylı sıçrama seçin",
+        L"Hız Eğrisi (Easing)", L"Hızlanma, yavaşlama ve yaylanma eğrisini kontrol eder",
+        L"Animasyon Süresi (ms)", L"Açılış animasyonu süresi (40–600 ms, varsayılan 155 ms)",
+        L"Kaydırma Mesafesi (px)", L"Kaydırma efektleri için piksel mesafesi (0–64 px)",
+        L"Kapatırken / Küçültürken Animasyon", L"Çalıştır kapatılırken veya küçültülürken çıkış animasyonu oynat",
+        L"Animasyonu Önizle", L"Açık Çalıştır penceresinde geçerli animasyonu hemen oynat",
+        L"Önizle",
+        L"Kaydır ve Sol (Oto)", L"Sade Solma", L"Yukarı Kaydır", L"Aşağı Kaydır",
+        L"Sola Kaydır", L"Sağa Kaydır", L"Yaylı Sıçrama (Spring)",
+        L"Akıcı (Cubic Out)", L"Atik (Expo Out)", L"Esnek (Back Out)", L"Doğrusal (Linear)",
+        L"Tema: ", L"Oto", L"Koyu", L"Açık"
+    };
+    if (code == L"hi") return {
+        L"एनिमेशन", L"एनिमेशन और मोशन अनुकूलन",
+        L"खोलने व बंद करने का एनिमेशन", L"रन संवाद खोलते, पुनर्स्थापित करते या बंद करते समय सहज एनिमेशन",
+        L"एनिमेशन प्रभाव", L"स्लाइड दिशा, केवल फ़ेड या स्प्रिंग बाउंस चुनें",
+        L"ईज़िंग वक्र (Easing)", L"गति, मंदी और बाउंस प्रभाव को नियंत्रित करें",
+        L"एनिमेशन अवधि (ms)", L"खुलने का समय मिलीसेकंड में (40–600 ms, डिफ़ॉल्ट 155 ms)",
+        L"स्लाइड दूरी (px)", L"स्लाइड प्रभाव की पिक्सेल दूरी (0–64 px)",
+        L"बंद / छोटा करने पर एनिमेशन", L"संवाद बंद या छोटा करते समय निकास एनिमेशन चलाएँ",
+        L"एनिमेशन पूर्वावलोकन", L"खुले रन संवाद पर वर्तमान एनिमेशन तुरंत चलाएँ",
+        L"पूर्वावलोकन",
+        L"स्लाइड और फ़ेड (ऑटो)", L"केवल फ़ेड", L"ऊपर स्लाइड", L"नीचे स्लाइड",
+        L"बाएँ स्लाइड", L"दाएँ स्लाइड", L"स्प्रिंग पॉप",
+        L"सहज (Cubic Out)", L"तेज़ (Expo Out)", L"लचीला (Back Out)", L"रेखीय (Linear)",
+        L"थीम: ", L"ऑटो", L"गहरा", L"हल्का"
+    };
+    if (code == L"ar") return {
+        L"الحركة", L"تخصيص الرسوم المتحركة",
+        L"تفعيل حركات الفتح والإغلاق", L"تحريك نافذة التشغيل بسلاسة عند الفتح أو الاستعادة أو الإغلاق",
+        L"تأثير الحركة", L"اختر اتجاه الانزلاق أو التلاشي أو الارتداد المرن",
+        L"منحنى التسارع (Easing)", L"التحكم في التسارع والتباطؤ والارتداد النهائي",
+        L"مدة الحركة (مللي ثانية)", L"سرعة حركة الفتح بالمللي ثانية (40–600، الافتراضي 155)",
+        L"مسافة الانزلاق (بكسل)", L"مسافة الحركة بالبكسل لتأثيرات الانزلاق (0–64 بكسل)",
+        L"حركة عند الإغلاق / التصغير", L"تشغيل حركة خروج سلسة عند إغلاق النافذة أو تصغيرها",
+        L"معاينة الحركة", L"إعادة تشغيل الحركة الحالية فوراً على نافذة التشغيل المفتوحة",
+        L"معاينة",
+        L"انزلاق وتلاشي (تلقائي)", L"تلاشي فقط", L"انزلاق للأعلى", L"انزلاق للأسفل",
+        L"انزلاق لليسار", L"انزلاق لليمين", L"ارتداد مرن (Spring)",
+        L"سلس (Cubic Out)", L"سريع (Expo Out)", L"مرن (Back Out)", L"خطي (Linear)",
+        L"المظهر: ", L"تلقائي", L"داكن", L"فاتح"
+    };
+    return {
+        L"Animation", L"Animation & Motion Customization",
+        L"Enable Open & Close Animations", L"Smoothly animate the Run dialog when opening, restoring, or closing",
+        L"Animation Effect", L"Choose slide direction, pure fade, or spring bounce motion",
+        L"Easing Curve", L"Control acceleration, deceleration, and spring overshoot",
+        L"Animation Duration (ms)", L"Opening animation speed in milliseconds (40–600 ms, default 155 ms)",
+        L"Slide Distance (px)", L"Travel distance in pixels for slide and spring effects (0–64 px)",
+        L"Animate on Close / Minimize", L"Play a quick exit animation when closing or minimizing Run",
+        L"Preview Animation", L"Replay the current animation immediately on an open Run dialog",
+        L"Preview",
+        L"Slide & Fade (Auto)", L"Pure Fade", L"Slide Up", L"Slide Down",
+        L"Slide Left", L"Slide Right", L"Spring Pop (Bounce)",
+        L"Smooth (Cubic Out)", L"Snappy (Expo Out)", L"Elastic Bounce (Back Out)", L"Linear",
+        L"Theme: ", L"Auto", L"Dark", L"Light"
+    };
+}
 constexpr int kMacOsCloseHit = 3510;
 constexpr int kMacOsMinHit = 3511;
 constexpr int kMacOsMaxHit = 3512;
@@ -15199,29 +18436,47 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
         return;
     }
 
-    D2D1_SIZE_U sz = D2D1::SizeU(static_cast<UINT32>(w), static_cast<UINT32>(h));
-    if (!st->pHwndRT) {
-        D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
-            D2D1_RENDER_TARGET_TYPE_DEFAULT,
-            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-            96.0f, 96.0f);
-        D2D1_HWND_RENDER_TARGET_PROPERTIES hwndProps = D2D1::HwndRenderTargetProperties(
-            hWnd, sz, D2D1_PRESENT_OPTIONS_IMMEDIATELY);
-        if (FAILED(g_pD2DFactory->CreateHwndRenderTarget(rtProps, hwndProps, &st->pHwndRT))) {
-            st->pHwndRT = nullptr;
+    if (!st->hMemDC || !st->hDib || !st->pDcRT || st->dibW != w || st->dibH != h) {
+        if (st->pDcRT) { st->pDcRT->Release(); st->pDcRT = nullptr; }
+        if (st->hMemDC) {
+            if (st->hOldBmp) { SelectObject(st->hMemDC, st->hOldBmp); st->hOldBmp = nullptr; }
+            if (st->hDib) { DeleteObject(st->hDib); st->hDib = nullptr; }
+            DeleteDC(st->hMemDC);
+            st->hMemDC = nullptr;
         }
-    } else {
-        D2D1_SIZE_U curSz = st->pHwndRT->GetPixelSize();
-        if (curSz.width != sz.width || curSz.height != sz.height) {
-            st->pHwndRT->Resize(sz);
+        st->dibW = 0; st->dibH = 0;
+        st->hMemDC = CreateCompatibleDC(hdc);
+        if (st->hMemDC) {
+            BITMAPINFO bmi = {};
+            bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bmi.bmiHeader.biWidth = w;
+            bmi.bmiHeader.biHeight = -h;
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+            void* bits = nullptr;
+            st->hDib = CreateDIBSection(st->hMemDC, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+            if (st->hDib) {
+                st->hOldBmp = SelectObject(st->hMemDC, st->hDib);
+                D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
+                    D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                    D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+                    96.0f, 96.0f);
+                if (SUCCEEDED(g_pD2DFactory->CreateDCRenderTarget(&rtProps, &st->pDcRT)) && st->pDcRT) {
+                    st->dibW = w;
+                    st->dibH = h;
+                }
+            }
         }
     }
 
-    ID2D1HwndRenderTarget* pRT = st->pHwndRT;
-    if (pRT) {
+    ID2D1DCRenderTarget* pRT = st->pDcRT;
+    if (pRT && st->hMemDC) {
+        RECT rcBind = { 0, 0, w, h };
+        pRT->BindDC(st->hMemDC, &rcBind);
         pRT->BeginDraw();
         pRT->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
 
         UINT dpi = st->dpi;
         auto S = [&](float v) { return DpiScaleF(v, dpi); };
@@ -15231,7 +18486,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
 
         const bool macOsUi = st->settings.macOsUi;
         const bool macOsGlass = false; // Settings window uses lightweight macOS frosted blur; Liquid Glass applies to Run dialog
-        const auto [colBg, colSide, colCard, colCardHover, colBorder, colDivider, colText, colSub, colAccent, colNavSel, colCtlBg, colChipSel] = GetSettingsPalette(isLight, macOsUi, macOsGlass);
+        const auto [colBg, colSide, colCard, colCardHover, colBorder, colDivider, colText, colSub, colAccent, colNavSel, colCtlBg, colChipSel] = GetSettingsPalette(isLight, macOsUi, macOsGlass, true);
 
         if (macOsGlass) {
             pRT->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
@@ -15266,15 +18521,33 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
         pRT->CreateSolidColorBrush(colCtlBg, &pBrCtlBg);
         pRT->CreateSolidColorBrush(colChipSel, &pBrChipSel);
 
-        const wchar_t* fontName = GetPreferredFluentFontFamily();
+        auto pickWinUiFont = [&](std::initializer_list<const wchar_t*> candidates) -> const wchar_t* {
+            if (g_useMacOsFont.load()) return GetPreferredFluentFontFamily();
+            IDWriteFontCollection* pSysCol = nullptr;
+            if (g_pDWriteFactory && SUCCEEDED(g_pDWriteFactory->GetSystemFontCollection(&pSysCol, FALSE)) && pSysCol) {
+                for (const wchar_t* fam : candidates) {
+                    UINT32 idx = 0; BOOL exists = FALSE;
+                    if (SUCCEEDED(pSysCol->FindFamilyName(fam, &idx, &exists)) && exists) {
+                        pSysCol->Release();
+                        return fam;
+                    }
+                }
+                pSysCol->Release();
+            }
+            return GetPreferredFluentFontFamily();
+        };
+        const wchar_t* displayFont = pickWinUiFont({L"Segoe UI Variable Display", L"Segoe UI Variable", L"Segoe UI"});
+        const wchar_t* textFont    = pickWinUiFont({L"Segoe UI Variable Text", L"Segoe UI Variable", L"Segoe UI"});
+        const wchar_t* smallFont   = pickWinUiFont({L"Segoe UI Variable Small", L"Segoe UI Variable Text", L"Segoe UI Variable", L"Segoe UI"});
+        const wchar_t* fontName    = textFont;
         IDWriteTextFormat* pFmtHeader = nullptr;
         IDWriteTextFormat *pFmtNav = nullptr, *pFmtCtl = nullptr, *pFmtRight = nullptr, *pFmtGlyph = nullptr;
-        g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(24.0f), L"", &pFmtHeader);
-        g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(SettingsStyle::labelSize), L"", &pFmtNav);
-        g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(SettingsStyle::controlTextSize), L"", &pFmtCtl);
-        g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(13.0f), L"", &pFmtRight);
+        g_pDWriteFactory->CreateTextFormat(displayFont, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(28.0f), L"", &pFmtHeader);
+        g_pDWriteFactory->CreateTextFormat(textFont,    nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(SettingsStyle::labelSize), L"", &pFmtNav);
+        g_pDWriteFactory->CreateTextFormat(textFont,    nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(SettingsStyle::controlTextSize), L"", &pFmtCtl);
+        g_pDWriteFactory->CreateTextFormat(textFont,    nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(13.5f), L"", &pFmtRight);
         const wchar_t* iconFont = GetWindowsIconFontFamily();
-        g_pDWriteFactory->CreateTextFormat(iconFont, nullptr, DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(16.0f), L"", &pFmtGlyph);
+        g_pDWriteFactory->CreateTextFormat(iconFont,    nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(16.0f), L"", &pFmtGlyph);
         if (pFmtNav)   pFmtNav->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         if (pFmtCtl)   {
             pFmtCtl->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -15290,7 +18563,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
         if (pFmtRight) { pFmtRight->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING); pFmtRight->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER); }
         if (pFmtGlyph) { pFmtGlyph->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER); pFmtGlyph->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER); }
         winrt::com_ptr<IDWriteTextFormat> descriptionFormat;
-        g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_REGULAR,
+        g_pDWriteFactory->CreateTextFormat(smallFont, nullptr, DWRITE_FONT_WEIGHT_REGULAR,
             DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(SettingsStyle::descriptionSize), L"", descriptionFormat.put());
         const bool rtl = IsRtlUiLanguage(st->settings.language);
         if (rtl) {
@@ -15422,11 +18695,16 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             pRT->DrawLine(D2D1::Point2F(sideW, 0.0f), D2D1::Point2F(sideW, (float)h), pBrDiv, 1.0f);
         }
 
-        // App Header Badge on Sidebar
+        // App Header Badge on Sidebar (Startup Process Manager circular 44x44 avatar badge)
         {
-            const float badgeTop = macOsUi ? S(44) : S(16);
-            D2D1_RECT_F rBadge = D2D1::RectF(S(18), badgeTop, S(56), badgeTop + S(38));
-            pRT->FillRoundedRectangle(D2D1::RoundedRect(rBadge, S(19), S(19)), pBrChipSel);
+            const float badgeTop = macOsUi ? S(44) : S(18);
+            const float badgeSz = macOsUi ? S(38) : S(44);
+            D2D1_RECT_F rBadge = D2D1::RectF(S(16), badgeTop, S(16) + badgeSz, badgeTop + badgeSz);
+            const float badgeR = badgeSz * 0.5f;
+            pRT->FillRoundedRectangle(D2D1::RoundedRect(rBadge, badgeR, badgeR), pBrChipSel);
+            if (!macOsUi) {
+                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rBadge, badgeR, badgeR), pBrAccent, S(1.15f));
+            }
             winrt::com_ptr<IWICImagingFactory> imaging;
             if (st->hAppIcon && SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
                     CLSCTX_INPROC_SERVER, IID_PPV_ARGS(imaging.put())))) {
@@ -15437,29 +18715,36 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             } else {
                 drawSettingsGlyph(L"\uE756", rBadge, pBrAccent);
             }
-            drawCardText(D2D1::RectF(S(64), rBadge.top, sideW - S(10), rBadge.bottom),
-                         L"Modern Run", kSettingsVersion, true);
+            drawCardText(D2D1::RectF(rBadge.right + S(12), rBadge.top, sideW - S(10), rBadge.bottom),
+                         L"Modern Run UI", kSettingsVersion, true);
         }
 
         struct NavDef { int tab; const wchar_t* glyph; const wchar_t* label; };
         const auto languageCode = ResolveEffectiveLanguageCode(st->settings.language);
         const auto aliases = GetAliasSettingsStrings(languageCode);
         const auto expStrings = GetExperimentalSettingsStrings(st->settings.language);
+        const auto animStrings = GetAnimationSettingsStrings(st->settings.language);
+        const auto whatsNewStrings = GetWhatsNewSettingsStrings(st->settings.language);
         const auto& optionDetails = GetSettingsOptionDetails(st->settings.language);
         NavDef kNavs[] = {
             { 0, L"\uE790", ls.nav0 },
             { 1, L"\uE740", ls.nav1 },
+            { 6, L"\uE945", animStrings.tabTitle },
             { 2, L"\uE81C", displaySettings.behavior },
             { 3, L"\uE8AC", aliases.title },
             { 4, L"\uF2B7", ls.nav3 },
-            { 5, L"\uE9D9", expStrings.tabTitle }
+            { 5, L"\uE9D9", expStrings.tabTitle },
+            { 7, L"\uE789", whatsNewStrings.tabTitle }
         };
-        float navY = macOsUi ? S(96.0f) : S(76.0f);
+        float navY = macOsUi ? S(96.0f) : S(82.0f);
         const float navLeft = macOsUi ? S(18.0f) : S(12.0f);
         const float navRight = macOsUi ? (sideW - S(14.0f)) : (sideW - S(12.0f));
-        const float navRad = macOsGlass ? S(19.0f) : (macOsUi ? S(9.0f) : S(6.0f));
+        const float navRad = macOsGlass ? S(19.0f) : (macOsUi ? S(9.0f) : S(4.0f));
+        const float navItemH = macOsUi ? S(38.0f) : S(36.0f);
+        const wchar_t* pageTitle = ls.nav0;
         for (const auto& nv : kNavs) {
-            D2D1_RECT_F rNav = D2D1::RectF(navLeft, navY, navRight, navY + S(38));
+            if (st->activeTab == nv.tab) pageTitle = nv.label;
+            D2D1_RECT_F rNav = D2D1::RectF(navLeft, navY, navRight, navY + navItemH);
             int navId = 1000 + nv.tab;
             bool sel = (st->activeTab == nv.tab);
             bool hov = (st->hoveredId == navId);
@@ -15481,7 +18766,41 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                 DrawCenteredText(pRT, lbl, (UINT32)wcslen(lbl), pFmtNav, D2D1::RectF(rNav.left + S(44), rNav.top, rNav.right - S(8), rNav.bottom), pBrText);
             }
             addHit(navId, rNav, L"", nv.tab);
-            navY += S(42.0f);
+            navY += navItemH + S(4.0f);
+        }
+
+        // Startup Manager Bottom Sidebar: Quick Theme Toggle Pill + Status Footer Card
+        if (!macOsUi && h > static_cast<int>(navY + S(118.0f))) {
+            const float footCardH = S(56.0f);
+            const float footY = static_cast<float>(h) - S(16.0f) - footCardH;
+            const float pillH = S(34.0f);
+            const float pillY = footY - S(10.0f) - pillH;
+            D2D1_RECT_F rThemePill = D2D1::RectF(navLeft, pillY, navRight, pillY + pillH);
+            const bool thHov = (st->hoveredId == kSidebarQuickThemeHit);
+            pRT->FillRoundedRectangle(D2D1::RoundedRect(rThemePill, S(4.0f), S(4.0f)), thHov ? pBrCardHov : pBrCard);
+            pRT->DrawRoundedRectangle(D2D1::RoundedRect(rThemePill, S(4.0f), S(4.0f)), pBrBorder, 1.0f);
+            const wchar_t* themeModeGlyph = (st->settings.colorMode == ColorMode::Light) ? L"\uE706"
+                : (st->settings.colorMode == ColorMode::Dark ? L"\uE708" : L"\uE793");
+            const wchar_t* themeModeName = (st->settings.colorMode == ColorMode::Light) ? animStrings.themeLight
+                : (st->settings.colorMode == ColorMode::Dark ? animStrings.themeDark : animStrings.themeAuto);
+            std::wstring pillText = std::wstring(animStrings.quickThemePrefix) + themeModeName;
+            drawSettingsGlyph(themeModeGlyph, D2D1::RectF(rThemePill.left + S(8), rThemePill.top, rThemePill.left + S(32), rThemePill.bottom), pBrAccent);
+            if (pFmtNav) {
+                DrawCenteredText(pRT, pillText.c_str(), static_cast<UINT32>(pillText.size()), pFmtNav,
+                    D2D1::RectF(rThemePill.left + S(36), rThemePill.top, rThemePill.right - S(8), rThemePill.bottom), pBrText);
+            }
+            addHit(kSidebarQuickThemeHit, rThemePill);
+
+            D2D1_RECT_F rFoot = D2D1::RectF(navLeft, footY, navRight, footY + footCardH);
+            pRT->FillRoundedRectangle(D2D1::RoundedRect(rFoot, S(4.5f), S(4.5f)), pBrCard);
+            pRT->DrawRoundedRectangle(D2D1::RoundedRect(rFoot, S(4.5f), S(4.5f)), pBrBorder, 1.0f);
+            std::wstring footTitle = st->settings.animationEnabled
+                ? (L"Motion: " + std::to_wstring(st->settings.animationDurationMs) + L" ms · " + std::to_wstring(st->settings.animationDistancePx) + L" px")
+                : L"Motion: Off";
+            const auto& curPreset = kThemePresets[GetThemePresetIndex(st->settings.themePreset)];
+            std::wstring footSub = curPreset.label ? std::wstring(curPreset.label) : std::wstring(ls.custom);
+            drawCardText(D2D1::RectF(rFoot.left + S(12), rFoot.top + S(4), rFoot.right - S(10), rFoot.bottom - S(4)),
+                         footTitle, footSub, true);
         }
 
         const float contentX = sideW + S(SettingsStyle::pageInset);
@@ -15490,7 +18809,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
         const bool commandsPage = st->activeTab == 3;
         const float footer = commandsPage ? S(SettingsStyle::floatingButtonSize + 2 * SettingsStyle::floatingButtonInset) : 0;
         const float contentBottom = (std::max)(contentTop, h - footer);
-        const wchar_t* pageTitle = kNavs[st->activeTab].label;
+        // pageTitle resolved during kNavs loop above
         if (pFmtHeader && pBrText) {
             DrawCenteredText(pRT, pageTitle, static_cast<UINT32>(wcslen(pageTitle)), pFmtHeader,
                 D2D1::RectF(contentX, 0, contentRight, contentTop), pBrText);
@@ -15531,7 +18850,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             if (!IsRectEmpty(&hit)) actionTooltips.push_back({static_cast<UINT_PTR>(id), hit, tooltip});
         };
 
-        const float itemCardRad = macOsUi ? S(11.0f) : S(6.5f);
+        const float itemCardRad = macOsUi ? S(11.0f) : S(4.5f);
         auto drawSettingRowHeader = [&](const D2D1_RECT_F& card, float top, float height,
                                         const wchar_t* glyph, const wchar_t* title, const wchar_t* description,
                                         ID2D1Brush* iconBrush, bool rotateGlyph = false) {
@@ -15569,8 +18888,8 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             }
             // Clean floating section heading on translucent backdrop (Windows 11 Settings style, Hình 7)
             IDWriteTextFormat* pFmtSec = nullptr;
-            if (SUCCEEDED(g_pDWriteFactory->CreateTextFormat(fontName, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(14.5f), L"", &pFmtSec)) && pFmtSec) {
+            if (SUCCEEDED(g_pDWriteFactory->CreateTextFormat(textFont, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(14.0f), L"", &pFmtSec)) && pFmtSec) {
                 pFmtSec->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 if (rtl) pFmtSec->SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
                 DrawCenteredText(pRT, title, static_cast<UINT32>(wcslen(title)), pFmtSec,
@@ -15754,9 +19073,10 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             }
         } else if (st->activeTab == 1) {
             const auto layoutStrings = GetLayoutLocalizedStrings(st->settings.language);
+            const auto extraStr = GetExtraGuiSettingsStrings(st->settings.language);
             const float rH = rowHeight;
             auto [g1, y1, layoutExpanded] = beginGroupCard(SettingsGroup::Layout,
-                ls.gPosTitle, ls.gPosSub, 5 * rH);
+                ls.gPosTitle, ls.gPosSub, 8 * rH);
             if (layoutExpanded) {
                 drawDropdownRowInGroup(g1, y1, rH, 2300, L"\uE7C2",
                     ls.posTitle,
@@ -15779,10 +19099,22 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                     ls.scaleTitle,
                     ls.scaleSub,
                     GetInterfaceScaleLabel(st->settings.uiScalePercent, optionDetails));
+                std::wstring cwStr = (st->settings.customDialogWidth <= 0)
+                    ? ls.autoLbl : (std::to_wstring(st->settings.customDialogWidth) + L" px");
+                drawStepperRowInGroup(g1, y1 + rH * 5, rH, 2420, 2421, 2422, L"\uE740",
+                    extraStr.customWidthTitle, extraStr.customWidthDesc, cwStr);
+                std::wstring chStr = (st->settings.customBarHeight <= 0)
+                    ? ls.autoLbl : (std::to_wstring(st->settings.customBarHeight) + L" px");
+                drawStepperRowInGroup(g1, y1 + rH * 6, rH, 2423, 2424, 2425, L"\uE76F",
+                    extraStr.customBarHTitle, extraStr.customBarHDesc, chStr);
+                std::wstring cfStr = (st->settings.customFontSize <= 0)
+                    ? ls.autoLbl : (std::to_wstring(st->settings.customFontSize) + L" px");
+                drawStepperRowInGroup(g1, y1 + rH * 7, rH, 2426, 2427, 2428, L"\uE8D2",
+                    extraStr.customFontTitle, extraStr.customFontDesc, cfStr);
             }
             const auto actions = GetActionButtonStrings(st->settings.language);
             auto [buttonGroup, rowY, actionbuttonsExpanded] = beginGroupCard(SettingsGroup::ActionButtons,
-                actions.groupTitle, actions.groupDescription, kRunActionCount * rH);
+                actions.groupTitle, actions.groupDescription, (kRunActionCount + 6) * rH);
             if (actionbuttonsExpanded) {
                 constexpr std::array<const wchar_t*, kRunActionCount> glyphs{
                     L"\uE8B7", L"\uE751", L"\uE8BB", L"\uE713"
@@ -15792,11 +19124,28 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                         kHideActionRowBase + static_cast<int>(i), glyphs[i], actions.hideLabels[i], actions.shortcuts[i],
                         st->settings.hiddenActions[i]);
                 }
+                const float baseBtnY = rowY + rH * kRunActionCount;
+                drawDropdownRowInGroup(buttonGroup, baseBtnY, rH, 2430, L"\uE8CB",
+                    extraStr.btnOrderTitle, extraStr.btnOrderDesc,
+                    st->settings.windowsButtonOrder ? extraStr.btnOrderWindows : extraStr.btnOrderModern);
+                const wchar_t* styleLbl = st->settings.transparentButtons ? extraStr.btnStyleTransparent
+                    : (st->settings.neutralButtons ? extraStr.btnStyleNeutral : extraStr.btnStyleDefault);
+                drawDropdownRowInGroup(buttonGroup, baseBtnY + rH, rH, 2431, L"\uE790",
+                    extraStr.btnColorStyleTitle, extraStr.btnColorStyleDesc, styleLbl);
+                drawColorRowInGroup(buttonGroup, baseBtnY + rH * 2, rH, 2432, 2433, L"\uE8B7",
+                    extraStr.browseColTitle, extraStr.browseColDesc, st->settings.browseButtonColor);
+                drawColorRowInGroup(buttonGroup, baseBtnY + rH * 3, rH, 2434, 2435, L"\uE713",
+                    extraStr.settingsColTitle, extraStr.settingsColDesc, st->settings.settingsButtonColor);
+                drawColorRowInGroup(buttonGroup, baseBtnY + rH * 4, rH, 2436, 2437, L"\uE751",
+                    extraStr.runColTitle, extraStr.runColDesc, st->settings.runButtonColor);
+                drawColorRowInGroup(buttonGroup, baseBtnY + rH * 5, rH, 2438, 2439, L"\uE8BB",
+                    extraStr.closeColTitle, extraStr.closeColDesc, st->settings.closeButtonColor);
             }
         } else if (st->activeTab == 2) {
+            const auto extraStr = GetExtraGuiSettingsStrings(st->settings.language);
             const float rH = rowHeight;
             auto [g1, y1, historyExpanded] = beginGroupCard(SettingsGroup::History,
-                ls.gHistTitle, ls.gHistSub, 6 * rH);
+                ls.gHistTitle, ls.gHistSub, 8 * rH);
             if (historyExpanded) {
                 drawToggleRowInGroup(g1, y1, rH, 2501, L"\uE81C",
                     ls.showHistTitle,
@@ -15816,8 +19165,14 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                 drawDropdownRowInGroup(g1, y1 + rH * 4, rH, 2506, L"\uE90E",
                     taskbar.title, taskbar.description,
                     taskbar.options[static_cast<size_t>(st->settings.taskbarIconMode)]);
+                drawStepperRowInGroup(g1, y1 + rH * 5, rH, 2520, 2521, 2522, L"\uE81C",
+                    extraStr.maxHistTitle, extraStr.maxHistDesc,
+                    std::to_wstring(st->settings.maxHistoryItems));
+                drawStepperRowInGroup(g1, y1 + rH * 6, rH, 2523, 2524, 2525, L"\uE8FD",
+                    extraStr.visRowsTitle, extraStr.visRowsDesc,
+                    std::to_wstring(st->settings.visibleHistoryRows));
                 // Clear history row
-                float clrY = y1 + rH * 5;
+                float clrY = y1 + rH * 7;
                 drawSettingRowHeader(g1, clrY, rH, L"\uE74D", ls.clearHistTitle, ls.clearHistSub, pBrSub);
                 const auto rcClr = settingsControl(g1, clrY, rH);
                 drawControl(rcClr, 2510);
@@ -15898,7 +19253,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
             const float rH = rowHeight;
             st->rcGlassSliderTrack = {};
             auto [gExp, yExp, expExpanded] = beginGroupCard(SettingsGroup::Experimental,
-                expStrings.groupTitle, L"", 4 * rH);
+                expStrings.groupTitle, L"", 5 * rH);
             if (expExpanded) {
                 drawToggleRowInGroup(gExp, yExp, rH, kExpMacOsToggleHit, L"\uE7F4",
                     expStrings.macOsTitle, expStrings.macOsDesc, st->settings.macOsUi);
@@ -15911,7 +19266,7 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                 std::wstring fontDescLive = expStrings.fontDesc;
                 if (st->settings.uiFontFamily == L"sf_pro") {
                     const wchar_t* activeF = GetPreferredFluentFontFamily();
-                    if (g_detectedMacFontFamily.empty()) {
+                    if (!HasDetectedMacOsFont()) {
                         fontDescLive = (ResolveEffectiveLanguageCode(st->settings.language) == L"vi")
                             ? L"Chưa tìm thấy SF Pro trên máy (đang dùng tạm Segoe UI — hãy cài tệp SF-Pro.ttf/otf vào Windows Fonts)"
                             : L"SF Pro not installed on Windows (using Segoe UI — install SF-Pro.ttf/otf to enable)";
@@ -15963,7 +19318,348 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
                 }
                 drawDropdownRowInGroup(gExp, yExp + rH * 3, rH, kExpFontComboHit, L"\uE8D2",
                     expStrings.fontTitle, fontDescLive.c_str(), fontLbl);
+                drawToggleRowInGroup(gExp, yExp + rH * 4, rH, kExpSystemStatsToggleHit, L"\uE950",
+                    expStrings.sysStatsTitle, expStrings.sysStatsDesc, st->settings.showSystemStats);
             }
+        } else if (st->activeTab == 6) {
+            const float rH = S(68.0f);
+            const auto gAnim = beginGroupCard(SettingsGroup::Animation, animStrings.groupTitle, nullptr, rH * 7);
+            if (gAnim.expanded) {
+                const float y0 = gAnim.rowsTop;
+                const auto styleLabel = [&]() -> std::wstring {
+                    const auto& s = st->settings.animationStyle;
+                    if (s == L"fade") return animStrings.styleFade;
+                    if (s == L"slide_up") return animStrings.styleSlideUp;
+                    if (s == L"slide_down") return animStrings.styleSlideDown;
+                    if (s == L"slide_left") return animStrings.styleSlideLeft;
+                    if (s == L"slide_right") return animStrings.styleSlideRight;
+                    if (s == L"spring_pop") return animStrings.styleSpringPop;
+                    return animStrings.styleSlideFade;
+                }();
+                const auto easingLabel = [&]() -> std::wstring {
+                    const auto& e = st->settings.animationEasing;
+                    if (e == L"expo_out") return animStrings.easeExpo;
+                    if (e == L"back_out") return animStrings.easeBack;
+                    if (e == L"linear") return animStrings.easeLinear;
+                    return animStrings.easeCubic;
+                }();
+
+                drawToggleRowInGroup(gAnim.rect, y0, rH, kAnimEnabledToggleHit, L"\uE945",
+                    animStrings.enableTitle, animStrings.enableDesc, st->settings.animationEnabled);
+                drawDropdownRowInGroup(gAnim.rect, y0 + rH, rH, kAnimStyleComboHit, L"\uE7AD",
+                    animStrings.styleTitle, animStrings.styleDesc, styleLabel);
+                drawDropdownRowInGroup(gAnim.rect, y0 + rH * 2, rH, kAnimEasingComboHit, L"\uE9D2",
+                    animStrings.easingTitle, animStrings.easingDesc, easingLabel);
+
+                // Duration stepper
+                {
+                    const float rowT = y0 + rH * 3;
+                    drawSettingRowHeader(gAnim.rect, rowT, rH, L"\uE916", animStrings.durationTitle, animStrings.durationDesc, pBrSub);
+                    const auto controls = settingsControl(gAnim.rect, rowT, rH);
+                    const auto rcReset = controlRect(controls.right - controlHeight, controls.right, rowT, rH);
+                    const auto rcInc = controlRect(rcReset.left - controlGap - controlHeight, rcReset.left - controlGap, rowT, rH);
+                    const auto rcDec = controlRect(controls.left, controls.left + controlHeight, rowT, rH);
+                    const auto rcVal = D2D1::RectF(rcDec.right + S(4), rowT, rcInc.left - S(4), rowT + rH);
+                    drawIconButton(rcDec, kAnimDurationDecHit, L"\uE738", L"-25 ms");
+                    drawIconButton(rcInc, kAnimDurationIncHit, L"\uE710", L"+25 ms");
+                    drawIconButton(rcReset, kAnimDurationResetHit, L"\uE894", ls.defBtn);
+                    const std::wstring vTxt = std::to_wstring(st->settings.animationDurationMs) + L" ms";
+                    if (pFmtCtl) DrawCenteredText(pRT, vTxt.c_str(), static_cast<UINT32>(vTxt.size()), pFmtCtl, rcVal, pBrText);
+                }
+
+                // Distance stepper
+                {
+                    const float rowT = y0 + rH * 4;
+                    drawSettingRowHeader(gAnim.rect, rowT, rH, L"\uE740", animStrings.distanceTitle, animStrings.distanceDesc, pBrSub);
+                    const auto controls = settingsControl(gAnim.rect, rowT, rH);
+                    const auto rcReset = controlRect(controls.right - controlHeight, controls.right, rowT, rH);
+                    const auto rcInc = controlRect(rcReset.left - controlGap - controlHeight, rcReset.left - controlGap, rowT, rH);
+                    const auto rcDec = controlRect(controls.left, controls.left + controlHeight, rowT, rH);
+                    const auto rcVal = D2D1::RectF(rcDec.right + S(4), rowT, rcInc.left - S(4), rowT + rH);
+                    drawIconButton(rcDec, kAnimDistanceDecHit, L"\uE738", L"-4 px");
+                    drawIconButton(rcInc, kAnimDistanceIncHit, L"\uE710", L"+4 px");
+                    drawIconButton(rcReset, kAnimDistanceResetHit, L"\uE894", ls.defBtn);
+                    const std::wstring vTxt = std::to_wstring(st->settings.animationDistancePx) + L" px";
+                    if (pFmtCtl) DrawCenteredText(pRT, vTxt.c_str(), static_cast<UINT32>(vTxt.size()), pFmtCtl, rcVal, pBrText);
+                }
+
+                drawToggleRowInGroup(gAnim.rect, y0 + rH * 5, rH, kAnimCloseToggleHit, L"\uE8BB",
+                    animStrings.closeAnimTitle, animStrings.closeAnimDesc, st->settings.animateClose);
+
+                // Preview Animation button row
+                {
+                    const float rowT = y0 + rH * 6;
+                    drawSettingRowHeader(gAnim.rect, rowT, rH, L"\uE768", animStrings.previewTitle, animStrings.previewDesc, pBrAccent);
+                    const auto rcBtn = settingsControl(gAnim.rect, rowT, rH);
+                    drawControl(rcBtn, kAnimPreviewHit, true);
+                    if (pFmtCtl) {
+                        DrawCenteredText(pRT, animStrings.previewBtn, static_cast<UINT32>(wcslen(animStrings.previewBtn)), pFmtCtl, rcBtn, pBrAccent);
+                    }
+                    addHit(kAnimPreviewHit, rcBtn);
+                }
+            }
+        } else if (st->activeTab == 7) {
+            ChangelogFetchStatus clStatus = ChangelogFetchStatus::NotLoaded;
+            std::vector<ChangelogVersionEntry> clEntries;
+            std::wstring clErr;
+            std::wstring clLang;
+            {
+                std::lock_guard<std::mutex> lock(g_changelogMutex);
+                clStatus = g_changelogStatus;
+                clEntries = g_changelogEntries;
+                clErr = g_changelogErrorDetail;
+                clLang = g_changelogRequestedLang;
+            }
+            if (clStatus == ChangelogFetchStatus::NotLoaded ||
+                (clStatus == ChangelogFetchStatus::Loaded && clLang != languageCode)) {
+                StartAsyncChangelogFetch(hWnd, st->settings.language, true);
+                clStatus = ChangelogFetchStatus::Loading;
+            }
+
+            const float cardRad = macOsUi ? S(10.0f) : S(6.0f);
+            const float cardPadX = S(18.0f);
+            const float cardGap = S(12.0f);
+
+            // Top Update Checker & Version Status Card (Refresh button only, no GitHub button/branding)
+            {
+                const float hdrH = S(72.0f);
+                D2D1_RECT_F rHdr = D2D1::RectF(contentX, curY, contentRight, curY + hdrH);
+
+                const std::wstring latestVer = !clEntries.empty() ? clEntries.front().version : std::wstring();
+                const bool hasUpdate = (clStatus == ChangelogFetchStatus::Loaded && !latestVer.empty() &&
+                                        CompareVersionStrings(latestVer, WH_MOD_VERSION) > 0);
+
+                pRT->FillRoundedRectangle(D2D1::RoundedRect(rHdr, cardRad, cardRad), hasUpdate ? pBrChipSel : pBrCard);
+                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rHdr, cardRad, cardRad), hasUpdate ? pBrAccent : pBrBorder, hasUpdate ? 1.5f : 1.0f);
+
+                const float btnH = S(32.0f);
+                const float btnY = rHdr.top + (hdrH - btnH) * 0.5f;
+                const float btnRefW = S(108.0f);
+                D2D1_RECT_F rRefBtn = D2D1::RectF(rHdr.right - cardPadX - btnRefW, btnY, rHdr.right - cardPadX, btnY + btnH);
+
+                const wchar_t* statusGlyph = (clStatus == ChangelogFetchStatus::Loading) ? L"\uE895"
+                    : (hasUpdate ? L"\uE777" : L"\uE73E");
+                drawSettingsGlyph(statusGlyph, D2D1::RectF(rHdr.left + S(14), rHdr.top, rHdr.left + S(44), rHdr.bottom), pBrAccent);
+
+                std::wstring hdrTitle;
+                std::wstring hdrSub;
+                if (clStatus == ChangelogFetchStatus::Loading) {
+                    hdrTitle = whatsNewStrings.checkingTitle;
+                    hdrSub = std::wstring(whatsNewStrings.installedPrefix) + L"v" + kSettingsVersion;
+                } else if (hasUpdate) {
+                    hdrTitle = std::wstring(whatsNewStrings.updateAvailPrefix) + latestVer;
+                    hdrSub = std::wstring(whatsNewStrings.installedPrefix) + L"v" + WH_MOD_VERSION +
+                             L" · " + whatsNewStrings.updateViaWindhawk;
+                } else if (clStatus == ChangelogFetchStatus::Loaded) {
+                    hdrTitle = whatsNewStrings.upToDateTitle;
+                    hdrSub = std::wstring(whatsNewStrings.installedPrefix) + L"v" + kSettingsVersion;
+                    if (!latestVer.empty()) {
+                        hdrSub += L" · ";
+                        hdrSub += whatsNewStrings.latestPrefix;
+                        hdrSub += latestVer;
+                    }
+                } else {
+                    hdrTitle = whatsNewStrings.tabTitle;
+                    hdrSub = std::wstring(whatsNewStrings.installedPrefix) + L"v" + kSettingsVersion;
+                }
+
+                drawCardText(D2D1::RectF(rHdr.left + S(50), rHdr.top + S(6), rRefBtn.left - S(12), rHdr.bottom - S(6)),
+                             hdrTitle, hdrSub, true);
+
+                // Refresh button only
+                drawControl(rRefBtn, kChangelogRefreshHit, true);
+                if (pFmtCtl) {
+                    DrawCenteredText(pRT, whatsNewStrings.refreshBtn, static_cast<UINT32>(wcslen(whatsNewStrings.refreshBtn)), pFmtCtl, rRefBtn, pBrAccent);
+                }
+                addHit(kChangelogRefreshHit, rRefBtn);
+
+                curY += hdrH + cardGap;
+            }
+
+            // Create DirectWrite text formats for changelog cards
+            IDWriteTextFormat* pFmtVer = nullptr;
+            IDWriteTextFormat* pFmtSub = nullptr;
+            IDWriteTextFormat* pFmtBody = nullptr;
+            IDWriteTextFormat* pFmtBadge = nullptr;
+            if (g_pDWriteFactory) {
+                g_pDWriteFactory->CreateTextFormat(textFont, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(15.5f), L"", &pFmtVer);
+                g_pDWriteFactory->CreateTextFormat(textFont, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(13.0f), L"", &pFmtSub);
+                g_pDWriteFactory->CreateTextFormat(textFont, nullptr, DWRITE_FONT_WEIGHT_REGULAR,   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(13.2f), L"", &pFmtBody);
+                g_pDWriteFactory->CreateTextFormat(smallFont, nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, S(11.0f), L"", &pFmtBadge);
+                if (pFmtVer)   pFmtVer->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                if (pFmtSub)   pFmtSub->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                if (pFmtBody)  pFmtBody->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                if (pFmtBadge) {
+                    pFmtBadge->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                    pFmtBadge->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                }
+            }
+
+            if (clStatus == ChangelogFetchStatus::Loading) {
+                const float msgH = S(84.0f);
+                D2D1_RECT_F rMsg = D2D1::RectF(contentX, curY, contentRight, curY + msgH);
+                pRT->FillRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrCard);
+                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrBorder, 1.0f);
+                drawSettingsGlyph(L"\uE895", D2D1::RectF(rMsg.left + S(16), rMsg.top, rMsg.left + S(46), rMsg.bottom), pBrAccent);
+                if (pFmtNav) {
+                    DrawCenteredText(pRT, whatsNewStrings.loadingText, static_cast<UINT32>(wcslen(whatsNewStrings.loadingText)),
+                                     pFmtNav, D2D1::RectF(rMsg.left + S(52), rMsg.top, rMsg.right - cardPadX, rMsg.bottom), pBrSub);
+                }
+                curY += msgH + cardGap;
+            } else if (clStatus == ChangelogFetchStatus::Error) {
+                const float msgH = S(92.0f);
+                D2D1_RECT_F rMsg = D2D1::RectF(contentX, curY, contentRight, curY + msgH);
+                pRT->FillRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrCard);
+                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrBorder, 1.0f);
+                drawSettingsGlyph(L"\uE7BA", D2D1::RectF(rMsg.left + S(16), rMsg.top, rMsg.left + S(46), rMsg.bottom), pBrAccent);
+                const float retryW = S(104.0f);
+                const float retryH = S(32.0f);
+                D2D1_RECT_F rRetry = D2D1::RectF(rMsg.right - cardPadX - retryW, rMsg.top + (msgH - retryH) * 0.5f,
+                                                 rMsg.right - cardPadX, rMsg.top + (msgH + retryH) * 0.5f);
+                std::wstring errSub = clErr;
+                drawCardText(D2D1::RectF(rMsg.left + S(52), rMsg.top + S(10), rRetry.left - S(12), rMsg.bottom - S(10)),
+                             whatsNewStrings.errorText, errSub, true);
+                drawControl(rRetry, kChangelogRefreshHit, true);
+                if (pFmtCtl) {
+                    DrawCenteredText(pRT, whatsNewStrings.retryBtn, static_cast<UINT32>(wcslen(whatsNewStrings.retryBtn)), pFmtCtl, rRetry, pBrAccent);
+                }
+                addHit(kChangelogRefreshHit, rRetry);
+                curY += msgH + cardGap;
+            } else if (clEntries.empty()) {
+                const float msgH = S(76.0f);
+                D2D1_RECT_F rMsg = D2D1::RectF(contentX, curY, contentRight, curY + msgH);
+                pRT->FillRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrCard);
+                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rMsg, cardRad, cardRad), pBrBorder, 1.0f);
+                if (pFmtNav) {
+                    DrawCenteredText(pRT, whatsNewStrings.emptyText, static_cast<UINT32>(wcslen(whatsNewStrings.emptyText)),
+                                     pFmtNav, D2D1::RectF(rMsg.left + cardPadX, rMsg.top, rMsg.right - cardPadX, rMsg.bottom), pBrSub);
+                }
+                curY += msgH + cardGap;
+            } else if (g_pDWriteFactory && pFmtVer && pFmtSub && pFmtBody) {
+                const float cardW = (std::max)(S(200.0f), contentRight - contentX);
+                const float innerW = (std::max)(S(120.0f), cardW - cardPadX * 2.0f);
+                const float bulletIndent = S(16.0f);
+                const float headerRowH = S(44.0f);
+                const float lineGap = S(6.0f);
+                const float subTopGap = S(8.0f);
+                const float padBottom = S(14.0f);
+                const std::wstring curModVer = WH_MOD_VERSION;
+
+                for (size_t idx = 0; idx < clEntries.size(); ++idx) {
+                    const auto& entry = clEntries[idx];
+
+                    struct MeasuredLine {
+                        ChangelogLineKind kind;
+                        IDWriteTextLayout* layout = nullptr;
+                        float height = 0.0f;
+                    };
+                    std::vector<MeasuredLine> measured;
+                    measured.reserve(entry.lines.size());
+
+                    float bodyH = S(10.0f);
+                    for (const auto& ln : entry.lines) {
+                        IDWriteTextFormat* fmt = (ln.kind == ChangelogLineKind::Subheading) ? pFmtSub : pFmtBody;
+                        float maxW = (ln.kind == ChangelogLineKind::Bullet) ? (innerW - bulletIndent) : innerW;
+                        if (maxW < S(60.0f)) maxW = S(60.0f);
+                        IDWriteTextLayout* pLayout = nullptr;
+                        if (SUCCEEDED(g_pDWriteFactory->CreateTextLayout(
+                                ln.text.c_str(), static_cast<UINT32>(ln.text.size()), fmt, maxW, 2000.0f, &pLayout)) && pLayout) {
+                            DWRITE_TEXT_METRICS tm{};
+                            pLayout->GetMetrics(&tm);
+                            float lh = (std::max)(S(18.0f), tm.height);
+                            if (ln.kind == ChangelogLineKind::Subheading && !measured.empty()) {
+                                bodyH += subTopGap;
+                            }
+                            measured.push_back({ ln.kind, pLayout, lh });
+                            bodyH += lh + lineGap;
+                        }
+                    }
+
+                    const float cardH = headerRowH + (measured.empty() ? S(10.0f) : (bodyH + padBottom));
+                    D2D1_RECT_F rCard = D2D1::RectF(contentX, curY, contentRight, curY + cardH);
+
+                    // Draw card only when intersecting viewport for fast scrolling
+                    if (rCard.bottom >= contentTop - S(40.0f) && rCard.top <= contentBottom + S(40.0f)) {
+                        pRT->FillRoundedRectangle(D2D1::RoundedRect(rCard, cardRad, cardRad), pBrCard);
+                        pRT->DrawRoundedRectangle(D2D1::RoundedRect(rCard, cardRad, cardRad), pBrBorder, 1.0f);
+
+                        // Header bar: version title + badge + optional date
+                        float titleLeft = rCard.left + cardPadX;
+                        float titleRight = rCard.right - cardPadX;
+                        if (!entry.date.empty() && pFmtRight) {
+                            D2D1_RECT_F rDate = D2D1::RectF(rCard.right - cardPadX - S(150.0f), rCard.top, rCard.right - cardPadX, rCard.top + headerRowH);
+                            pRT->DrawTextW(entry.date.c_str(), static_cast<UINT32>(entry.date.size()), pFmtRight, rDate, pBrSub);
+                            titleRight = rDate.left - S(10.0f);
+                        }
+
+                        // Measure version title width so we can place pill badge neatly next to it
+                        float verTextW = S(80.0f);
+                        IDWriteTextLayout* pVerLayout = nullptr;
+                        if (SUCCEEDED(g_pDWriteFactory->CreateTextLayout(
+                                entry.version.c_str(), static_cast<UINT32>(entry.version.size()), pFmtVer,
+                                (std::max)(S(60.0f), titleRight - titleLeft), headerRowH, &pVerLayout)) && pVerLayout) {
+                            DWRITE_TEXT_METRICS vtm{};
+                            pVerLayout->GetMetrics(&vtm);
+                            verTextW = vtm.widthIncludingTrailingWhitespace;
+                            pRT->DrawTextLayout(D2D1::Point2F(titleLeft, rCard.top), pVerLayout, pBrText);
+                            pVerLayout->Release();
+                        }
+
+                        const bool isInstalled = (entry.version.find(curModVer) != std::wstring::npos);
+                        const wchar_t* badgeText = isInstalled ? whatsNewStrings.currentBadge
+                            : (idx == 0 ? whatsNewStrings.latestBadge : nullptr);
+                        if (badgeText && pFmtBadge) {
+                            const float badgeW = S(74.0f);
+                            const float badgeH = S(20.0f);
+                            const float badgeX = titleLeft + verTextW + S(10.0f);
+                            if (badgeX + badgeW <= titleRight) {
+                                D2D1_RECT_F rBadge = D2D1::RectF(badgeX, rCard.top + (headerRowH - badgeH) * 0.5f,
+                                                                 badgeX + badgeW, rCard.top + (headerRowH + badgeH) * 0.5f);
+                                pRT->FillRoundedRectangle(D2D1::RoundedRect(rBadge, badgeH * 0.5f, badgeH * 0.5f), pBrChipSel);
+                                pRT->DrawRoundedRectangle(D2D1::RoundedRect(rBadge, badgeH * 0.5f, badgeH * 0.5f), pBrAccent, 1.0f);
+                                DrawCenteredText(pRT, badgeText, static_cast<UINT32>(wcslen(badgeText)), pFmtBadge, rBadge, pBrAccent);
+                            }
+                        }
+
+                        // Divider between version header and body
+                        if (!measured.empty()) {
+                            const float divY = rCard.top + headerRowH;
+                            pRT->DrawLine(D2D1::Point2F(rCard.left + cardPadX, divY),
+                                          D2D1::Point2F(rCard.right - cardPadX, divY), pBrDiv, 1.0f);
+
+                            float ly = divY + S(10.0f);
+                            for (size_t li = 0; li < measured.size(); ++li) {
+                                const auto& ml = measured[li];
+                                if (ml.kind == ChangelogLineKind::Subheading && li > 0) {
+                                    ly += subTopGap;
+                                }
+                                if (ml.kind == ChangelogLineKind::Bullet) {
+                                    const float dotR = S(2.6f);
+                                    pRT->FillEllipse(
+                                        D2D1::Ellipse(D2D1::Point2F(rCard.left + cardPadX + S(5.0f), ly + S(9.0f)), dotR, dotR),
+                                        pBrAccent);
+                                    pRT->DrawTextLayout(D2D1::Point2F(rCard.left + cardPadX + bulletIndent, ly), ml.layout, pBrText);
+                                } else if (ml.kind == ChangelogLineKind::Subheading) {
+                                    pRT->DrawTextLayout(D2D1::Point2F(rCard.left + cardPadX, ly), ml.layout, pBrAccent);
+                                } else {
+                                    pRT->DrawTextLayout(D2D1::Point2F(rCard.left + cardPadX, ly), ml.layout, pBrSub);
+                                }
+                                ly += ml.height + lineGap;
+                            }
+                        }
+                    }
+
+                    for (auto& ml : measured) {
+                        if (ml.layout) ml.layout->Release();
+                    }
+                    curY += cardH + cardGap;
+                }
+            }
+
+            if (pFmtVer)   pFmtVer->Release();
+            if (pFmtSub)   pFmtSub->Release();
+            if (pFmtBody)  pFmtBody->Release();
+            if (pFmtBadge) pFmtBadge->Release();
         }
 
         const float totalContentHeight = curY + st->scrollY + S(SettingsStyle::groupGap);
@@ -16006,9 +19702,9 @@ void PaintWin11SettingsWindow(HWND hWnd, Win11SettingsState* st) {
         if (pBrCtlBg)   pBrCtlBg->Release();
         if (pBrChipSel) pBrChipSel->Release();
 
+        BitBlt(hdc, 0, 0, w, h, st->hMemDC, 0, 0, SRCCOPY);
         if (hrEnd == D2DERR_RECREATE_TARGET) {
-            st->pHwndRT->Release();
-            st->pHwndRT = nullptr;
+            if (st->pDcRT) { st->pDcRT->Release(); st->pDcRT = nullptr; }
             InvalidateRect(hWnd, nullptr, FALSE);
         }
     } else {
@@ -16032,6 +19728,13 @@ struct WinUI3ComboFlyoutSession {
     int maxScrollY = 0;
     int chosenId = 0;
     bool done = false;
+    int targetX = 0;
+    int targetY = 0;
+    int popW = 0;
+    int popH = 0;
+    bool openedAbove = false;
+    bool animActive = false;
+    ULONGLONG animStartTick = 0;
     ID2D1HwndRenderTarget* pRT = nullptr;
 };
 
@@ -16087,7 +19790,7 @@ static void PaintWinUI3ComboFlyout(HWND hWnd, WinUI3ComboFlyoutSession* s) {
     ID2D1HwndRenderTarget* pRT = s->pRT;
     pRT->BeginDraw();
     pRT->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-    pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    pRT->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     pRT->Clear(colBg);
 
     ID2D1SolidColorBrush *pBrBorder = nullptr, *pBrHov = nullptr, *pBrSel = nullptr, *pBrText = nullptr, *pBrAccent = nullptr;
@@ -16100,7 +19803,7 @@ static void PaintWinUI3ComboFlyout(HWND hWnd, WinUI3ComboFlyoutSession* s) {
     IDWriteTextFormat* pFmt = nullptr;
     g_pDWriteFactory->CreateTextFormat(GetPreferredFluentFontFamily(), nullptr,
         DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-        S(13.5f), L"", &pFmt);
+        S(14.0f), L"", &pFmt);
     if (pFmt) {
         if (s->rtl) pFmt->SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
         pFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -16162,6 +19865,26 @@ static LRESULT CALLBACK WinUI3ComboFlyoutWndProc(HWND hWnd, UINT uMsg, WPARAM wP
                 DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
                 DWORD corner = 2; // DWMWCP_ROUND (native Win11 rounded corners + shadow)
                 DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+            }
+            return 0;
+        }
+        case WM_TIMER: {
+            if (wParam == 1 && s && s->animActive) {
+                constexpr float kFlyoutAnimMs = 135.0f;
+                float t = std::clamp(static_cast<float>(GetTickCount64() - s->animStartTick) / kFlyoutAnimMs, 0.0f, 1.0f);
+                float inv = 1.0f - t;
+                float ease = 1.0f - inv * inv * inv;
+                int slidePx = DpiScale(10, s->dpi);
+                int offY = static_cast<int>(std::round((1.0f - ease) * slidePx)) * (s->openedAbove ? 1 : -1);
+                BYTE alpha = static_cast<BYTE>(std::clamp(static_cast<int>(std::lround(24.0f + 231.0f * ease)), 24, 255));
+                SetWindowPos(hWnd, nullptr, s->targetX, s->targetY + offY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                SetLayeredWindowAttributes(hWnd, 0, alpha, LWA_ALPHA);
+                if (t >= 1.0f) {
+                    KillTimer(hWnd, 1);
+                    s->animActive = false;
+                    SetWindowPos(hWnd, nullptr, s->targetX, s->targetY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
+                }
             }
             return 0;
         }
@@ -16293,6 +20016,7 @@ int ShowWinUI3ComboFlyout(HWND hOwner, const RECT& rcCombo, const std::vector<st
             POINT ptAbove = { rcCombo.left, rcCombo.top - DpiScale(4, session.dpi) };
             ClientToScreen(hOwner, &ptAbove);
             ptTopLeft.y = (std::max)(mi.rcWork.top + 8, ptAbove.y - popH);
+            session.openedAbove = true;
         }
         if (ptTopLeft.x + popW > mi.rcWork.right - 8) {
             ptTopLeft.x = mi.rcWork.right - 8 - popW;
@@ -16302,11 +20026,22 @@ int ShowWinUI3ComboFlyout(HWND hOwner, const RECT& rcCombo, const std::vector<st
         }
     }
 
+    session.targetX = ptTopLeft.x;
+    session.targetY = ptTopLeft.y;
+    session.popW = popW;
+    session.popH = popH;
+    const int initSlideY = ptTopLeft.y + DpiScale(10, session.dpi) * (session.openedAbove ? 1 : -1);
+
     HWND hPop = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kComboClass, L"",
-        WS_POPUP, ptTopLeft.x, ptTopLeft.y, popW, popH,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, kComboClass, L"",
+        WS_POPUP, ptTopLeft.x, initSlideY, popW, popH,
         hOwner, nullptr, GetModInstanceHandle(), &session);
     if (!hPop) return 0;
+
+    SetLayeredWindowAttributes(hPop, 0, 24, LWA_ALPHA);
+    session.animActive = true;
+    session.animStartTick = GetTickCount64();
+    SetTimer(hPop, 1, 12, nullptr);
 
     ShowWindow(hPop, SW_SHOWNORMAL);
     UpdateWindow(hPop);
@@ -16637,6 +20372,10 @@ static std::optional<CommandAlias> ShowCommandEditor(HWND owner, bool light, con
 
 LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     auto* st = reinterpret_cast<Win11SettingsState*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+    if (uMsg == kMsgChangelogUpdated && st) {
+        InvalidateRect(hWnd, nullptr, FALSE);
+        return 0;
+    }
     if (uMsg == g_msgToggle && g_msgToggle != 0 && wParam == kActionReloadSettings && st) {
         LoadSettings(false);
         {
@@ -16821,11 +20560,20 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
                     InvalidateRect(hWnd, nullptr, FALSE);
                     return 0;
                 }
-                if (id >= 1000 && id <= 1005) {
+                if (id >= 1000 && id <= 1007) {
                     st->activeTab = hit.intVal;
                     st->scrollY = 0;
+                    if (st->activeTab == 7) {
+                        StartAsyncChangelogFetch(hWnd, st->settings.language, false);
+                    }
                     InvalidateRect(hWnd, nullptr, FALSE);
                     return 0;
+                }
+                if (id == kSidebarQuickThemeHit) {
+                    const wchar_t* nextMode = (st->settings.colorMode == ColorMode::Auto) ? L"dark"
+                        : (st->settings.colorMode == ColorMode::Dark ? L"light" : L"auto");
+                    Wh_SetStringValue(GetUserOverrideKey(L"colorMode").c_str(), nextMode);
+                    changed = true;
                 }
                 if (id == 2000) {
                     const auto& optionDetails = GetSettingsOptionDetails(st->settings.language);
@@ -17161,6 +20909,130 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
                         }
                         return 0;
                     }
+                } else if (id == 2420 || id == 2421 || id == 2422) {
+                    int cur = (st->settings.customDialogWidth <= 0) ? 560 : st->settings.customDialogWidth;
+                    int next = (id == 2422) ? 0 : std::clamp(cur + (id == 2421 ? 20 : -20), 360, 1200);
+                    Wh_SetIntValue(GetUserOverrideKey(L"customDialogWidth").c_str(), next);
+                    changed = true;
+                } else if (id == 2423 || id == 2424 || id == 2425) {
+                    int cur = (st->settings.customBarHeight <= 0) ? 54 : st->settings.customBarHeight;
+                    int next = (id == 2425) ? 0 : std::clamp(cur + (id == 2424 ? 2 : -2), 36, 96);
+                    Wh_SetIntValue(GetUserOverrideKey(L"customBarHeight").c_str(), next);
+                    changed = true;
+                } else if (id == 2426 || id == 2427 || id == 2428) {
+                    int cur = (st->settings.customFontSize <= 0) ? 14 : st->settings.customFontSize;
+                    int next = (id == 2428) ? 0 : std::clamp(cur + (id == 2427 ? 1 : -1), 9, 24);
+                    Wh_SetIntValue(GetUserOverrideKey(L"customFontSize").c_str(), next);
+                    changed = true;
+                } else if (id == 2430) {
+                    const auto extraStr = GetExtraGuiSettingsStrings(st->settings.language);
+                    const int current = st->settings.windowsButtonOrder ? 2 : 1;
+                    const std::vector<std::pair<int, std::wstring>> opts{
+                        {1, extraStr.btnOrderModern}, {2, extraStr.btnOrderWindows}
+                    };
+                    const int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, opts, current, st->isLight, st->dpi, rtl);
+                    if ((sel == 1 || sel == 2) && sel != current) {
+                        Wh_SetStringValue(GetUserOverrideKey(L"buttonOrder").c_str(), sel == 2 ? L"windows" : L"modern");
+                        changed = true;
+                    }
+                } else if (id == 2431) {
+                    const auto extraStr = GetExtraGuiSettingsStrings(st->settings.language);
+                    const int current = st->settings.transparentButtons ? 3 : (st->settings.neutralButtons ? 2 : 1);
+                    const std::vector<std::pair<int, std::wstring>> opts{
+                        {1, extraStr.btnStyleDefault}, {2, extraStr.btnStyleNeutral}, {3, extraStr.btnStyleTransparent}
+                    };
+                    const int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, opts, current, st->isLight, st->dpi, rtl);
+                    if (sel >= 1 && sel <= 3 && sel != current) {
+                        static constexpr const wchar_t* kStyles[] = { L"", L"default", L"neutral", L"transparent" };
+                        Wh_SetStringValue(GetUserOverrideKey(L"buttonColorStyle").c_str(), kStyles[sel]);
+                        changed = true;
+                    }
+                } else if (id == 2432 || id == 2434 || id == 2436 || id == 2438) {
+                    const wchar_t* keyName = (id == 2432) ? L"browseButtonColor"
+                        : (id == 2434) ? L"settingsButtonColor"
+                        : (id == 2436) ? L"runButtonColor" : L"closeButtonColor";
+                    const std::wstring& curHex = (id == 2432) ? st->settings.browseButtonColor
+                        : (id == 2434) ? st->settings.settingsButtonColor
+                        : (id == 2436) ? st->settings.runButtonColor : st->settings.closeButtonColor;
+                    COLORREF initRgb = RGB(58, 63, 75);
+                    TryParseHexColor(curHex, &initRgb);
+                    COLORREF picked = 0;
+                    if (PickColorViaWinUI3Dialog(hWnd, initRgb, st->isLight, ls, st->dpi, &picked)) {
+                        Wh_SetStringValue(GetUserOverrideKey(keyName).c_str(), FormatHexColor(picked).c_str());
+                        changed = true;
+                    }
+                } else if (id == 2433 || id == 2435 || id == 2437 || id == 2439) {
+                    const wchar_t* keyName = (id == 2433) ? L"browseButtonColor"
+                        : (id == 2435) ? L"settingsButtonColor"
+                        : (id == 2437) ? L"runButtonColor" : L"closeButtonColor";
+                    Wh_SetStringValue(GetUserOverrideKey(keyName).c_str(), L"__NONE__");
+                    changed = true;
+                } else if (id == 2520 || id == 2521 || id == 2522) {
+                    int next = (id == 2522) ? 20 : std::clamp(st->settings.maxHistoryItems + (id == 2521 ? 5 : -5), 0, static_cast<int>(kMaxHistoryItems));
+                    Wh_SetIntValue(GetUserOverrideKey(L"maxHistoryItems").c_str(), next);
+                    changed = true;
+                } else if (id == 2523 || id == 2524 || id == 2525) {
+                    int next = (id == 2525) ? 5 : std::clamp(st->settings.visibleHistoryRows + (id == 2524 ? 1 : -1), 3, 10);
+                    Wh_SetIntValue(GetUserOverrideKey(L"visibleHistoryRows").c_str(), next);
+                    changed = true;
+                } else if (id == kExpSystemStatsToggleHit) {
+                    Wh_SetIntValue(GetUserOverrideKey(L"showSystemStats").c_str(), st->settings.showSystemStats ? 0 : 1);
+                    changed = true;
+                } else if (id == kAnimEnabledToggleHit) {
+                    Wh_SetIntValue(GetUserOverrideKey(L"animationEnabled").c_str(), st->settings.animationEnabled ? 0 : 1);
+                    changed = true;
+                } else if (id == kAnimStyleComboHit) {
+                    const auto animStr = GetAnimationSettingsStrings(st->settings.language);
+                    static constexpr const wchar_t* kKeys[] = {
+                        L"", L"slide_fade", L"fade", L"slide_up", L"slide_down", L"slide_left", L"slide_right", L"spring_pop"
+                    };
+                    int cur = 1;
+                    for (int k = 1; k <= 7; ++k) {
+                        if (st->settings.animationStyle == kKeys[k]) { cur = k; break; }
+                    }
+                    const std::vector<std::pair<int, std::wstring>> opts{
+                        {1, animStr.styleSlideFade}, {2, animStr.styleFade}, {3, animStr.styleSlideUp},
+                        {4, animStr.styleSlideDown}, {5, animStr.styleSlideLeft}, {6, animStr.styleSlideRight},
+                        {7, animStr.styleSpringPop}
+                    };
+                    const int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, opts, cur, st->isLight, st->dpi, rtl);
+                    if (sel >= 1 && sel <= 7 && sel != cur) {
+                        Wh_SetStringValue(GetUserOverrideKey(L"animationStyle").c_str(), kKeys[sel]);
+                        changed = true;
+                    }
+                } else if (id == kAnimEasingComboHit) {
+                    const auto animStr = GetAnimationSettingsStrings(st->settings.language);
+                    static constexpr const wchar_t* kKeys[] = { L"", L"cubic_out", L"expo_out", L"back_out", L"linear" };
+                    int cur = 1;
+                    for (int k = 1; k <= 4; ++k) {
+                        if (st->settings.animationEasing == kKeys[k]) { cur = k; break; }
+                    }
+                    const std::vector<std::pair<int, std::wstring>> opts{
+                        {1, animStr.easeCubic}, {2, animStr.easeExpo}, {3, animStr.easeBack}, {4, animStr.easeLinear}
+                    };
+                    const int sel = ShowWinUI3ComboFlyout(hWnd, hit.rc, opts, cur, st->isLight, st->dpi, rtl);
+                    if (sel >= 1 && sel <= 4 && sel != cur) {
+                        Wh_SetStringValue(GetUserOverrideKey(L"animationEasing").c_str(), kKeys[sel]);
+                        changed = true;
+                    }
+                } else if (id == kAnimDurationDecHit || id == kAnimDurationIncHit || id == kAnimDurationResetHit) {
+                    int next = (id == kAnimDurationResetHit) ? 155
+                        : std::clamp(st->settings.animationDurationMs + (id == kAnimDurationIncHit ? 25 : -25), 40, 600);
+                    Wh_SetIntValue(GetUserOverrideKey(L"animationDurationMs").c_str(), next);
+                    changed = true;
+                } else if (id == kAnimDistanceDecHit || id == kAnimDistanceIncHit || id == kAnimDistanceResetHit) {
+                    int next = (id == kAnimDistanceResetHit) ? 14
+                        : std::clamp(st->settings.animationDistancePx + (id == kAnimDistanceIncHit ? 4 : -4), 0, 64);
+                    Wh_SetIntValue(GetUserOverrideKey(L"animationDistancePx").c_str(), next);
+                    changed = true;
+                } else if (id == kAnimCloseToggleHit) {
+                    Wh_SetIntValue(GetUserOverrideKey(L"animateClose").c_str(), st->settings.animateClose ? 0 : 1);
+                    changed = true;
+                } else if (id == kAnimPreviewHit) {
+                    BroadcastPreviewAnimToAllModernRunDialogs();
+                } else if (id == kChangelogRefreshHit) {
+                    StartAsyncChangelogFetch(hWnd, st->settings.language, true);
+                    InvalidateRect(hWnd, nullptr, FALSE);
                 }
 
                 if (changed) {
@@ -17193,6 +21065,16 @@ LRESULT CALLBACK Win11SettingsWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
             if (st && st->pHwndRT) {
                 st->pHwndRT->Release();
                 st->pHwndRT = nullptr;
+            }
+            if (st && st->pDcRT) {
+                st->pDcRT->Release();
+                st->pDcRT = nullptr;
+            }
+            if (st && st->hMemDC) {
+                if (st->hOldBmp) { SelectObject(st->hMemDC, st->hOldBmp); st->hOldBmp = nullptr; }
+                if (st->hDib) { DeleteObject(st->hDib); st->hDib = nullptr; }
+                DeleteDC(st->hMemDC);
+                st->hMemDC = nullptr;
             }
             if (st && st->hAppIcon) {
                 DestroyIcon(st->hAppIcon);
@@ -17238,7 +21120,7 @@ void ShowOrFocusWin11SettingsWindow(int initialTab = 0) {
     HMONITOR hMon = MonitorFromPoint(curPt, MONITOR_DEFAULTTOPRIMARY);
     const UINT dpi = GetDpiForSystem();
     st->dpi = dpi;
-    st->activeTab = std::clamp(initialTab, 0, 5);
+    st->activeTab = std::clamp(initialTab, 0, 7);
     st->isLight = (st->settings.colorMode == ColorMode::Light) ? true
                 : ((st->settings.colorMode == ColorMode::Dark) ? false : IsSystemAppLightTheme());
 
@@ -17430,10 +21312,22 @@ void ApplyReloadedSettingsToDialog(RunDialogState* state) {
             state->settings.runAsAdmin == g_settings.runAsAdmin &&
             state->settings.inlineAdminIndicator == g_settings.inlineAdminIndicator &&
             state->settings.rememberPosition == g_settings.rememberPosition &&
+            state->settings.customDialogWidth == g_settings.customDialogWidth &&
+            state->settings.customBarHeight == g_settings.customBarHeight &&
+            state->settings.customFontSize == g_settings.customFontSize &&
             state->settings.maxHistoryItems == g_settings.maxHistoryItems &&
+            state->settings.visibleHistoryRows == g_settings.visibleHistoryRows &&
             state->settings.showTimestamp == g_settings.showTimestamp &&
             state->settings.hiddenActions == g_settings.hiddenActions &&
+            state->settings.windowsButtonOrder == g_settings.windowsButtonOrder &&
+            state->settings.neutralButtons == g_settings.neutralButtons &&
+            state->settings.transparentButtons == g_settings.transparentButtons &&
+            state->settings.browseButtonColor == g_settings.browseButtonColor &&
+            state->settings.settingsButtonColor == g_settings.settingsButtonColor &&
+            state->settings.runButtonColor == g_settings.runButtonColor &&
+            state->settings.closeButtonColor == g_settings.closeButtonColor &&
             state->settings.uiFontFamily == g_settings.uiFontFamily &&
+            state->settings.showSystemStats == g_settings.showSystemStats &&
             state->settings.taskbarIconMode == g_settings.taskbarIconMode) {
             state->settings.macOsGlassTint = g_settings.macOsGlassTint;
             RefreshDialogVisual(state->hDlg, state);
@@ -17455,6 +21349,12 @@ void ApplyReloadedSettingsToDialog(RunDialogState* state) {
     LoadHistoryItems(state);
     std::wstring curText = GetEffectiveInputText(state->hModernEdit);
     UpdateAppSuggestionsForQuery(state, curText);
+    if (state->settings.showSystemStats) {
+        RefreshSystemStatsSnapshot(state);
+        SetTimer(state->hDlg, kTimerSystemStats, 2000, nullptr);
+    } else {
+        KillTimer(state->hDlg, kTimerSystemStats);
+    }
     RecomputeDialogMetrics(state);
     if (!state->settings.rememberPosition) {
         int dlgW = GetDlgWidth(state);
@@ -17574,8 +21474,11 @@ void RecomputeDialogMetrics(RunDialogState* state) {
     int adminH     = GetAdminBannerHeight(state);
     int adminExtra = (adminH > 0) ? (adminH + GetAdminBannerGap(state)) : 0;
 
+    int statsH     = GetSystemStatsHeight(state);
+    int statsExtra = (statsH > 0) ? (statsH + GetSystemStatsGap(state)) : 0;
+
     state->topAreaHeight = histExtra + adminExtra;
-    state->totalHeight   = GetMacOsTitleBarHeight(state) + state->topAreaHeight + barH;
+    state->totalHeight   = GetMacOsTitleBarHeight(state) + state->topAreaHeight + barH + statsExtra;
 }
 
 void RefreshRunDialogMetrics(RunDialogState* state) {
@@ -17590,14 +21493,19 @@ void RefreshRunDialogMetrics(RunDialogState* state) {
 
 void ScheduleDeferredInputUpdate(RunDialogState* state) {
     if (!state || !state->hDlg || !IsWindow(state->hDlg)) return;
-    if (!state->suppressSuggestionUpdate) {
-        state->selectedRow = -1;
-        state->tabCompMatches.clear();
-        state->tabCompIndex = -1;
+    const std::wstring curText = GetEffectiveInputText(state->hModernEdit);
+    const bool textChanged = (curText != state->lastInputText);
+    if (textChanged) {
+        state->lastInputText = curText;
+        if (!state->suppressSuggestionUpdate) {
+            state->selectedRow = -1;
+            state->tabCompMatches.clear();
+            state->tabCompIndex = -1;
+        }
     }
     state->caretVisible = true;
     RefreshDialogVisual(state->hDlg, state);
-    if (!state->inputUpdateQueued) {
+    if (textChanged && !state->inputUpdateQueued) {
         state->inputUpdateQueued = true;
         PostMessageW(state->hDlg, g_msgToggle, kActionDeferredInputUpdate, 0);
     }
@@ -17887,10 +21795,18 @@ LRESULT CALLBACK ModernEditSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                         state->selectedRow = (std::min)(n - 1, state->selectedRow + step);
                     }
                 }
+                state->hoveredRow = -1;
                 EnsureRowVisible(state, state->selectedRow);
                 RefreshRunDialogMetrics(state);
                 return 0;
             }
+        }
+    }
+
+    if (uMsg == WM_KEYUP && state &&
+        (wParam == VK_UP || wParam == VK_DOWN || wParam == VK_PRIOR || wParam == VK_NEXT)) {
+        if (!GetActiveRowItems(state).empty()) {
+            return 0;
         }
     }
 
@@ -17936,12 +21852,16 @@ void DetachDialogState(HWND hWnd, RunDialogState* state, bool restoreIcons) {
     KillTimer(hWnd, kTimerCaret);
     KillTimer(hWnd, kTimerLuminance);
     KillTimer(hWnd, kTimerBgMedia);
+    KillTimer(hWnd, kTimerSystemStats);
     HWND expectedActive = hWnd;
     g_hActiveRunDlg.compare_exchange_strong(expectedActive, nullptr);
     g_isBrowsingFile.store(false);
     KillTimer(hWnd, kTimerOpenAnim);
     RemovePropW(hWnd, L"WindhawkModernRunState");
     RemovePropW(hWnd, L"WindhawkModernRunApplied");
+    if (IsWindow(hWnd)) {
+        SetWindowRgn(hWnd, nullptr, FALSE);
+    }
     if (restoreIcons && IsWindow(hWnd)) {
         g_internalIconChange = true;
         ApplyWindowTaskbarIconIdentity(hWnd, true);
@@ -18161,9 +22081,13 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                         int adminH    = GetAdminBannerHeight(state);
                         int adminGapH = GetAdminBannerGap(state);
                         int barH      = GetInputBarHeight(state);
+                        int statsH    = GetSystemStatsHeight(state);
+                        int statsGapH = GetSystemStatsGap(state);
+                        int statsExtra = (statsH > 0) ? (statsH + statsGapH) : 0;
                         int cardTop   = GetDetachedCardTopY(state);
                         int adminTop  = GetAdminBannerTopY(state);
                         int barTop    = GetInputBarTopY(state);
+                        int statsTop  = GetSystemStatsTopY(state);
                         float rimInset = DpiScaleSF(0.75f, state);
                         D2D1_RECT_F rcHistCard  = D2D1::RectF(rimInset, (float)cardTop + rimInset,
                                                               (float)w - rimInset, (float)(cardTop + cardH) - rimInset);
@@ -18171,6 +22095,8 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                                               (float)w - rimInset, (float)(adminTop + adminH) - rimInset);
                         D2D1_RECT_F rcBarPill   = D2D1::RectF(rimInset, (float)barTop + rimInset,
                                                               (float)w - rimInset, (float)(barTop + barH) - rimInset);
+                        D2D1_RECT_F rcStatsPill = D2D1::RectF(rimInset, (float)statsTop + rimInset,
+                                                              (float)w - rimInset, (float)(statsTop + statsH) - rimInset);
                         ResolvedThemeVisuals themeVis = ResolveEffectiveThemeVisuals(state->settings, isLight);
                         float maxPillCorner = DpiScaleSF(themeVis.cornerRadiusDip, state);
                         const float backdropRadiusPx = state->settings.customCornerRadius >= 0 ? maxPillCorner : -1.0f;
@@ -18181,6 +22107,9 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                             : 0.0f;
                         float histCornerR  = (cardH > 0)
                             ? (std::min)(maxPillCorner, (rcHistCard.bottom - rcHistCard.top) * 0.5f)
+                            : 0.0f;
+                        float statsCornerR = (statsH > 0)
+                            ? (std::min)(maxPillCorner, (rcStatsPill.bottom - rcStatsPill.top) * 0.5f)
                             : 0.0f;
 
                         // Clear entire window surface to 100% transparent so pill corners and detached gap are see-through
@@ -18202,6 +22131,9 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                 pRT->FillRoundedRectangle(D2D1::RoundedRect(rcAdminPill, adminCornerR, adminCornerR), pBrush);
                             }
                             pRT->FillRoundedRectangle(D2D1::RoundedRect(rcBarPill, barCornerR, barCornerR), pBrush);
+                            if (statsH > 0) {
+                                pRT->FillRoundedRectangle(D2D1::RoundedRect(rcStatsPill, statsCornerR, statsCornerR), pBrush);
+                            }
                         };
 
                         // 1. Paint Surface Backdrop strictly inside the Detached Card, Admin Pill Box, and Pill Input Bar
@@ -18222,12 +22154,19 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                     : MapBackgroundAlphaToGlassPct(BackgroundOpacityToAlpha(state->settings.backgroundOpacityPercent)));
                             const float effRadiusPx = (state->settings.dialogLayout == DialogLayout::Pill && state->settings.customCornerRadius < 0)
                                 ? maxPillCorner : backdropRadiusPx;
-                            DrawOpticalLiquidGlassBackdrop(pRT, hWnd, w, h,
+                            const int backdropH = isUnifiedPanel ? h : (std::max)(1, h - statsExtra);
+                            DrawOpticalLiquidGlassBackdrop(pRT, hWnd, w, backdropH,
                                                            isUnifiedPanel ? 0 : state->topAreaHeight, gapH,
                                                            effectiveDpi, glassPct, isLight, false,
                                                            state->normalX, state->normalY, IsInputAboveLists(state),
                                                            isUnifiedPanel ? 0 : adminH, isUnifiedPanel ? 0 : adminGapH,
                                                            effRadiusPx, glassEdgeHighlight);
+                            if (!isUnifiedPanel && statsH > 0) {
+                                D2D1_COLOR_F statsGlassTint = isLight
+                                    ? D2D1::ColorF(0.96f, 0.97f, 0.99f, 0.72f)
+                                    : D2D1::ColorF(0.11f, 0.12f, 0.16f, 0.72f);
+                                DrawD2DGlassButton(pRT, rcStatsPill, statsCornerR, effectiveDpi, statsGlassTint, false, false, isLight);
+                            }
                         } else if (surface == SurfaceTheme::Blur) {
                             // The blur renderer accepts alpha bytes.
                             bool hasBgMedia = (state->bgMedia && !state->bgMedia->frames.empty());
@@ -18236,12 +22175,24 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                 : BackgroundOpacityToAlpha(state->settings.backgroundOpacityPercent);
                             const float effRadiusPx = (state->settings.dialogLayout == DialogLayout::Pill && state->settings.customCornerRadius < 0)
                                 ? maxPillCorner : backdropRadiusPx;
-                            DrawOpticalLiquidGlassBackdrop(pRT, hWnd, w, h,
+                            const int backdropH = isUnifiedPanel ? h : (std::max)(1, h - statsExtra);
+                            DrawOpticalLiquidGlassBackdrop(pRT, hWnd, w, backdropH,
                                                            isUnifiedPanel ? 0 : state->topAreaHeight, gapH,
                                                            effectiveDpi, -(1000 + blurOp), isLight, false,
                                                            state->normalX, state->normalY, IsInputAboveLists(state),
                                                            isUnifiedPanel ? 0 : adminH, isUnifiedPanel ? 0 : adminGapH,
                                                            effRadiusPx, glassEdgeHighlight);
+                            if (!isUnifiedPanel && statsH > 0) {
+                                float opScale = std::clamp(blurOp / 255.0f, 0.25f, 0.95f);
+                                D2D1_COLOR_F statsBlurCol = isLight
+                                    ? D2D1::ColorF(0.95f, 0.96f, 0.98f, opScale)
+                                    : D2D1::ColorF(0.12f, 0.13f, 0.16f, opScale);
+                                ID2D1SolidColorBrush* pStBr = nullptr;
+                                if (SUCCEEDED(pRT->CreateSolidColorBrush(statsBlurCol, &pStBr)) && pStBr) {
+                                    pRT->FillRoundedRectangle(D2D1::RoundedRect(rcStatsPill, statsCornerR, statsCornerR), pStBr);
+                                    pStBr->Release();
+                                }
+                            }
                         } else {
                             bool hasBgMedia = (state->bgMedia && !state->bgMedia->frames.empty());
                             D2D1_COLOR_F solidCol = themeVis.hasCustomBg
@@ -18470,6 +22421,39 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                             ? D2D1::ColorF(0.0f, 0.0f, 0.0f, isPressed ? 0.14f : (isSelected ? 0.09f : 0.055f))
                                             : D2D1::ColorF(1.0f, 1.0f, 1.0f, isPressed ? 0.24f : 0.13f);
                                         DrawD2DGlassButton(pRT, rcPill, rowPillRadius, effectiveDpi, rowTint, isHovered, isPressed, isLight);
+                                    } else if (state->settings.themePreset == L"startup_mica" && !state->settings.macOsUi) {
+                                        const float smRad = (innerRadius >= 0) ? rowPillRadius : DpiScaleSF(4.5f, state);
+                                        D2D1_COLOR_F hlCol = isLight
+                                            ? D2D1::ColorF(1.0f, 1.0f, 1.0f, isPressed ? 0.82f : (isSelected ? 0.72f : 0.56f))
+                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, isPressed ? 0.11f : (isSelected ? 0.082f : 0.055f));
+                                        D2D1_COLOR_F bdCol = isLight
+                                            ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.07f)
+                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
+                                        ID2D1SolidColorBrush* pHlBr = nullptr;
+                                        if (SUCCEEDED(pRT->CreateSolidColorBrush(hlCol, &pHlBr))) {
+                                            pRT->FillRoundedRectangle(D2D1::RoundedRect(rcPill, smRad, smRad), pHlBr);
+                                            pHlBr->Release();
+                                        }
+                                        ID2D1SolidColorBrush* pBdBr = nullptr;
+                                        if (SUCCEEDED(pRT->CreateSolidColorBrush(bdCol, &pBdBr))) {
+                                            pRT->DrawRoundedRectangle(D2D1::RoundedRect(rcPill, smRad, smRad), pBdBr, DpiScaleSF(1.0f, state));
+                                            pBdBr->Release();
+                                        }
+                                        if (isSelected) {
+                                            D2D1_COLOR_F accCol = isLight
+                                                ? D2D1::ColorF(107.0f/255.0f, 78.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                                : D2D1::ColorF(182.0f/255.0f, 157.0f/255.0f, 248.0f/255.0f, 1.0f);
+                                            ID2D1SolidColorBrush* pAccBr = nullptr;
+                                            if (SUCCEEDED(pRT->CreateSolidColorBrush(accCol, &pAccBr))) {
+                                                float pillH = (std::min)(DpiScaleSF(16.0f, state), (rcPill.bottom - rcPill.top) * 0.56f);
+                                                float midY = (rcPill.top + rcPill.bottom) * 0.5f;
+                                                D2D1_RECT_F rcInd = D2D1::RectF(
+                                                    rcPill.left + DpiScaleSF(2.0f, state), midY - pillH * 0.5f,
+                                                    rcPill.left + DpiScaleSF(5.0f, state), midY + pillH * 0.5f);
+                                                pRT->FillRoundedRectangle(D2D1::RoundedRect(rcInd, DpiScaleSF(1.5f, state), DpiScaleSF(1.5f, state)), pAccBr);
+                                                pAccBr->Release();
+                                            }
+                                        }
                                     } else {
                                         ID2D1SolidColorBrush* pHlBr = nullptr;
                                         D2D1_COLOR_F hlCol = isLight
@@ -18686,9 +22670,27 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                         // 6. Draw action buttons in the input bar.
                         const bool isFluent = state->settings.dialogLayout == DialogLayout::Fluent;
                         enum class ActionBtnKind { Browse, Run, Exit, Gear };
-                        auto drawActionButton = [&](RECT rWin, const wchar_t* label, ActionBtnKind kind,
+                        auto drawActionButton = [&](RECT rWin, const wchar_t* label, ActionBtnKind actualKind,
                                                     bool hovered, bool pressed) {
                             if (rWin.right <= rWin.left || rWin.bottom <= rWin.top) return;
+                            // "Neutral" button colors: Run, Close and Settings are styled like Browse.
+                            const bool transparentBtn = state->settings.transparentButtons;
+                            const bool neutralizeBtn = (state->settings.neutralButtons || transparentBtn) &&
+                                actualKind != ActionBtnKind::Browse;
+                            const ActionBtnKind kind = neutralizeBtn ? ActionBtnKind::Browse : actualKind;
+
+                            // Optional user-defined color for each button (ignored for Transparent).
+                            COLORREF customRgb = 0;
+                            const std::wstring& customHex =
+                                kind == ActionBtnKind::Browse ? state->settings.browseButtonColor
+                                : kind == ActionBtnKind::Gear ? state->settings.settingsButtonColor
+                                : kind == ActionBtnKind::Run  ? state->settings.runButtonColor
+                                                              : state->settings.closeButtonColor;
+                            const bool haveCustom = !transparentBtn && TryParseHexColor(customHex, &customRgb);
+                            const float customR = GetRValue(customRgb) / 255.0f;
+                            const float customG = GetGValue(customRgb) / 255.0f;
+                            const float customB = GetBValue(customRgb) / 255.0f;
+
                             D2D1_RECT_F rcBtn = D2D1::RectF((float)rWin.left, (float)rWin.top,
                                                             (float)rWin.right, (float)rWin.bottom);
                             float btnRadius = isFluent ? DpiScaleSF(4.0f, state)
@@ -18697,7 +22699,7 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
 
                             D2D1_COLOR_F contentCol = {};
 
-                            if (!isFluent && surface == SurfaceTheme::Glass && !highContrast) {
+                            if (!isFluent && surface == SurfaceTheme::Glass && !highContrast && !transparentBtn) {
                                 D2D1_COLOR_F glassTint = {};
                                 if (kind == ActionBtnKind::Browse || kind == ActionBtnKind::Gear) {
                                     glassTint = isLight
@@ -18712,12 +22714,20 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                         ? D2D1::ColorF(0.82f, 0.16f, 0.26f, pressed ? 0.30f : (hovered ? 0.20f : 0.12f))
                                         : D2D1::ColorF(0.92f, 0.22f, 0.32f, pressed ? 0.36f : (hovered ? 0.26f : 0.16f));
                                 }
+                                if (haveCustom) {
+                                    glassTint = D2D1::ColorF(customR, customG, customB,
+                                                             pressed ? 0.34f : (hovered ? 0.24f : 0.14f));
+                                }
                                 if (state->settings.macOsUi && state->settings.macOsTheme == L"macos_liquid_glass") {
                                     // Real optical pixel refraction + prismatic chromatic rim on every Liquid Glass button!
                                     D2D1_COLOR_F btnTint = (kind == ActionBtnKind::Run)
                                         ? (isLight ? D2D1::ColorF(0.00f, 0.48f, 1.00f, pressed ? 0.36f : (hovered ? 0.28f : 0.20f))
                                                    : D2D1::ColorF(0.04f, 0.52f, 1.00f, pressed ? 0.40f : (hovered ? 0.30f : 0.22f)))
                                         : D2D1::ColorF(1.0f, 1.0f, 1.0f, pressed ? 0.14f : (hovered ? 0.08f : 0.02f));
+                                    if (haveCustom) {
+                                        btnTint = D2D1::ColorF(customR, customG, customB,
+                                                               pressed ? 0.36f : (hovered ? 0.28f : 0.20f));
+                                    }
                                     DrawMacOs27RefractiveGlassCapsule(pRT, rcBtn, btnRadius,
                                         state->normalX, state->normalY, effectiveDpi, isLight,
                                         hovered, pressed, btnTint);
@@ -18769,6 +22779,34 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                             contentCol = D2D1::ColorF(ink, ink, ink, pressed ? 0.68f : 0.92f);
                                         }
                                     }
+                                } else if (state->settings.themePreset == L"startup_mica" && !state->settings.macOsUi) {
+                                    if (kind == ActionBtnKind::Run) {
+                                        fillCol = isLight
+                                            ? (pressed ? D2D1::ColorF(82.0f/255.0f, 54.0f/255.0f, 224.0f/255.0f, 1.0f)
+                                                       : (hovered ? D2D1::ColorF(92.0f/255.0f, 63.0f/255.0f, 238.0f/255.0f, 1.0f)
+                                                                  : D2D1::ColorF(107.0f/255.0f, 78.0f/255.0f, 255.0f/255.0f, 1.0f)))
+                                            : (pressed ? D2D1::ColorF(162.0f/255.0f, 136.0f/255.0f, 232.0f/255.0f, 1.0f)
+                                                       : (hovered ? D2D1::ColorF(196.0f/255.0f, 175.0f/255.0f, 252.0f/255.0f, 1.0f)
+                                                                  : D2D1::ColorF(182.0f/255.0f, 157.0f/255.0f, 248.0f/255.0f, 1.0f)));
+                                        borderCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, isLight ? 0.14f : 0.22f);
+                                        contentCol = isLight
+                                            ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f)
+                                            : D2D1::ColorF(18.0f/255.0f, 18.0f/255.0f, 22.0f/255.0f, 1.0f);
+                                    } else if (kind == ActionBtnKind::Exit && (hovered || pressed)) {
+                                        fillCol = D2D1::ColorF(0.77f, 0.17f, 0.22f, pressed ? 0.90f : 0.78f);
+                                        borderCol = D2D1::ColorF(1.0f, 0.45f, 0.48f, 0.35f);
+                                        contentCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f);
+                                    } else {
+                                        fillCol = isLight
+                                            ? D2D1::ColorF(1.0f, 1.0f, 1.0f, pressed ? 0.45f : (hovered ? 0.85f : 0.75f))
+                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, pressed ? 0.045f : (hovered ? 0.105f : 0.065f));
+                                        borderCol = isLight
+                                            ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.09f)
+                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.09f);
+                                        contentCol = isLight
+                                            ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.90f)
+                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.95f);
+                                    }
                                 } else if (kind == ActionBtnKind::Browse || kind == ActionBtnKind::Gear) {
                                     fillCol = D2D1::ColorF(0.17f, 0.18f, 0.22f, pressed ? 0.95f : (hovered ? 0.91f : 0.86f));
                                     borderCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, hovered ? 0.28f : 0.16f);
@@ -18787,6 +22825,28 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                                    : D2D1::ColorF(0.31f, 0.13f, 0.17f, 0.90f));
                                     borderCol = D2D1::ColorF(0.66f, 0.28f, 0.34f, hovered ? 0.62f : 0.40f);
                                     contentCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f);
+                                }
+
+                                // Custom button color (the Fluent Close button is only colored on hover/press).
+                                if (haveCustom && !highContrast &&
+                                    !(isFluent && kind == ActionBtnKind::Exit && !hovered && !pressed)) {
+                                    const float mul = pressed ? 0.84f : (hovered ? 1.08f : 1.0f);
+                                    fillCol = D2D1::ColorF((std::min)(1.0f, customR * mul),
+                                                           (std::min)(1.0f, customG * mul),
+                                                           (std::min)(1.0f, customB * mul),
+                                                           pressed ? 0.92f : (hovered ? 1.0f : 0.96f));
+                                    borderCol = D2D1::ColorF(1.0f, 1.0f, 1.0f, isLight ? 0.14f : 0.20f);
+                                    const float lum = 0.299f * customR + 0.587f * customG + 0.114f * customB;
+                                    contentCol = lum > 0.6f ? D2D1::ColorF(0.05f, 0.06f, 0.09f, 1.0f)
+                                                            : D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f);
+                                }
+
+                                // Transparent buttons: no fill (dialog background shows through), visible outline, faint highlight on hover/press.
+                                if (transparentBtn && !highContrast) {
+                                    const float tInk = isLight ? 0.0f : 1.0f;
+                                    fillCol = D2D1::ColorF(tInk, tInk, tInk, pressed ? 0.12f : (hovered ? 0.07f : 0.0f));
+                                    borderCol = D2D1::ColorF(tInk, tInk, tInk, (hovered || pressed) ? 0.50f : 0.30f);
+                                    contentCol = D2D1::ColorF(tInk, tInk, tInk, pressed ? 0.68f : 0.92f);
                                 }
 
                                 if (pressed && !isFluent) {
@@ -18823,9 +22883,9 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                     DrawCenteredText(pRT, label, (UINT32)wcslen(label), pFmtBtn, rcText, pContentBr);
                                 }
 
-                                const auto icon = kind == ActionBtnKind::Gear ? FluentMenuIcon::Settings
-                                    : kind == ActionBtnKind::Browse ? FluentMenuIcon::FolderPick
-                                    : kind == ActionBtnKind::Run ? FluentMenuIcon::RunArrow : FluentMenuIcon::Close;
+                                const auto icon = actualKind == ActionBtnKind::Gear ? FluentMenuIcon::Settings
+                                    : actualKind == ActionBtnKind::Browse ? FluentMenuIcon::FolderPick
+                                    : actualKind == ActionBtnKind::Run ? FluentMenuIcon::RunArrow : FluentMenuIcon::Close;
                                 DrawRunUiIcon(pRT, pContentBr, pRoundStroke, icon,
                                               iconCx, iconCy, effectiveDpi, iconFormat.get());
 
@@ -19004,6 +23064,9 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                         float divY = IsInputAboveLists(state) ? (float)adminTop : (float)(adminTop + adminH);
                                         pRT->DrawLine(D2D1::Point2F(sepL, divY), D2D1::Point2F(sepR, divY), pBrSep, sepW);
                                     }
+                                    if (statsH > 0) {
+                                        pRT->DrawLine(D2D1::Point2F(sepL, (float)statsTop), D2D1::Point2F(sepR, (float)statsTop), pBrSep, sepW);
+                                    }
                                     pBrSep->Release();
                                 }
                             } else if (borderMode == WindowBorderMode::Default) {
@@ -19012,12 +23075,170 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
                                 if (cardH > 0) drawSurfaceBorder(rcHistCard, histCornerR, 1.25f, custom);
                                 if (adminH > 0) drawSurfaceBorder(rcAdminPill, adminCornerR, 1.15f, &adminColor);
                                 drawSurfaceBorder(rcBarPill, barCornerR, 1.25f, custom);
+                                if (statsH > 0) drawSurfaceBorder(rcStatsPill, statsCornerR, 1.0f, custom);
                             } else {
                                 const D2D1_COLOR_F outline = GetWindowsBorderColor(highContrast, GetForegroundWindow() == hWnd,
                                                                                    isLight, /*isFlyout=*/false);
                                 if (cardH > 0) drawSurfaceBorder(rcHistCard, histCornerR, 1.0f, &outline);
                                 if (adminH > 0) drawSurfaceBorder(rcAdminPill, adminCornerR, 1.0f, &outline);
                                 drawSurfaceBorder(rcBarPill, barCornerR, 1.0f, &outline);
+                                if (statsH > 0) drawSurfaceBorder(rcStatsPill, statsCornerR, 1.0f, &outline);
+                            }
+                        }
+
+                        // Upgraded WinUI 3 System Telemetry Strip (Live RAM + System Drive + Temperature °C)
+                        if (statsH > 0 && pFmtTime) {
+                            if (!state->sysStats.valid) RefreshSystemStatsSnapshot(state);
+                            const auto& ss = state->sysStats;
+                            if (ss.valid) {
+                                const float padX = DpiScaleSF(10.0f, state);
+                                const float padY = DpiScaleSF(5.0f, state);
+                                const float chipGap = DpiScaleSF(6.0f, state);
+                                const float chipRad = DpiScaleSF(4.5f, state);
+                                const float chipTop = static_cast<float>(statsTop) + padY;
+                                const float chipBot = static_cast<float>(statsTop + statsH) - padY;
+                                const float availTotalW = (std::max)(1.0f, static_cast<float>(w) - padX * 2.0f - chipGap * 3.0f);
+                                const float singleTempW = std::clamp(availTotalW * 0.175f, DpiScaleSF(78.0f, state), DpiScaleSF(96.0f, state));
+                                const float dualW = (std::max)(1.0f, (availTotalW - singleTempW * 2.0f) * 0.5f);
+
+                                const D2D1_COLOR_F chipBgCol = isLight
+                                    ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.58f)
+                                    : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.055f);
+                                const D2D1_COLOR_F chipBdCol = isLight
+                                    ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.08f)
+                                    : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.10f);
+                                const D2D1_COLOR_F smAccent = isLight
+                                    ? D2D1::ColorF(107.0f/255.0f, 78.0f/255.0f, 255.0f/255.0f, 1.0f)
+                                    : D2D1::ColorF(182.0f/255.0f, 157.0f/255.0f, 248.0f/255.0f, 1.0f);
+
+                                auto pickMeterColor = [&](int pct) -> D2D1_COLOR_F {
+                                    if (pct >= 90) return isLight ? D2D1::ColorF(0.82f, 0.16f, 0.20f, 0.96f) : D2D1::ColorF(1.00f, 0.38f, 0.38f, 0.96f);
+                                    if (pct >= 75) return isLight ? D2D1::ColorF(0.84f, 0.48f, 0.04f, 0.96f) : D2D1::ColorF(1.00f, 0.74f, 0.24f, 0.96f);
+                                    return smAccent;
+                                };
+                                auto pickTempColor = [&](int c) -> D2D1_COLOR_F {
+                                    if (c < 0) return isLight ? D2D1::ColorF(0.35f, 0.37f, 0.42f, 0.80f) : D2D1::ColorF(0.76f, 0.78f, 0.84f, 0.78f);
+                                    if (c >= 80) return isLight ? D2D1::ColorF(0.82f, 0.16f, 0.20f, 0.98f) : D2D1::ColorF(1.00f, 0.38f, 0.38f, 0.98f);
+                                    if (c >= 60) return isLight ? D2D1::ColorF(0.84f, 0.48f, 0.04f, 0.98f) : D2D1::ColorF(1.00f, 0.74f, 0.24f, 0.98f);
+                                    return isLight ? D2D1::ColorF(0.06f, 0.56f, 0.36f, 0.98f) : D2D1::ColorF(0.36f, 0.88f, 0.62f, 0.98f);
+                                };
+
+                                IDWriteTextFormat* pStatIconFmt = nullptr;
+                                g_pDWriteFactory->CreateTextFormat(GetWindowsIconFontFamily(), nullptr,
+                                    DWRITE_FONT_WEIGHT_REGULAR, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                    DpiScaleSF(12.5f, state), L"", &pStatIconFmt);
+                                if (pStatIconFmt) {
+                                    pStatIconFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                                    pStatIconFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                                }
+
+                                ID2D1SolidColorBrush* pChipBgBr = nullptr;
+                                ID2D1SolidColorBrush* pChipBdBr = nullptr;
+                                pRT->CreateSolidColorBrush(chipBgCol, &pChipBgBr);
+                                pRT->CreateSolidColorBrush(chipBdCol, &pChipBdBr);
+
+                                auto drawMetricChip = [&](float x0, float x1, const wchar_t* glyph, const std::wstring& label, int pct) {
+                                    D2D1_RECT_F rcChip = D2D1::RectF(x0, chipTop, x1, chipBot);
+                                    if (pChipBgBr) pRT->FillRoundedRectangle(D2D1::RoundedRect(rcChip, chipRad, chipRad), pChipBgBr);
+                                    if (pChipBdBr) pRT->DrawRoundedRectangle(D2D1::RoundedRect(rcChip, chipRad, chipRad), pChipBdBr, DpiScaleSF(1.0f, state));
+
+                                    const D2D1_COLOR_F mCol = pickMeterColor(pct);
+                                    ID2D1SolidColorBrush* pMBr = nullptr;
+                                    pRT->CreateSolidColorBrush(mCol, &pMBr);
+
+                                    const float innerPad = DpiScaleSF(7.0f, state);
+                                    const float barH = DpiScaleSF(2.5f, state);
+                                    const float barY0 = rcChip.bottom - barH - DpiScaleSF(1.5f, state);
+                                    const float barX0 = rcChip.left + innerPad;
+                                    const float barX1 = rcChip.right - innerPad;
+                                    if (barX1 > barX0 + 4.0f) {
+                                        D2D1_COLOR_F trkCol = isLight ? D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.10f) : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.12f);
+                                        ID2D1SolidColorBrush* pTrk = nullptr;
+                                        if (SUCCEEDED(pRT->CreateSolidColorBrush(trkCol, &pTrk)) && pTrk) {
+                                            pRT->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(barX0, barY0, barX1, barY0 + barH), barH * 0.5f, barH * 0.5f), pTrk);
+                                            pTrk->Release();
+                                        }
+                                        float fillW = (barX1 - barX0) * (std::clamp(pct, 0, 100) / 100.0f);
+                                        if (pMBr && fillW > 1.0f) {
+                                            pRT->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(barX0, barY0, barX0 + fillW, barY0 + barH), barH * 0.5f, barH * 0.5f), pMBr);
+                                        }
+                                    }
+
+                                    float textX0 = rcChip.left + innerPad;
+                                    if (pStatIconFmt && pMBr && glyph && glyph[0]) {
+                                        const float iconW = DpiScaleSF(15.0f, state);
+                                        DrawCenteredText(pRT, glyph, 1, pStatIconFmt,
+                                            D2D1::RectF(textX0, rcChip.top, textX0 + iconW, barY0), pMBr);
+                                        textX0 += iconW + DpiScaleSF(4.0f, state);
+                                    }
+                                    pFmtTime->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                                    DrawCenteredText(pRT, label.c_str(), static_cast<UINT32>(label.size()), pFmtTime,
+                                        D2D1::RectF(textX0, rcChip.top, rcChip.right - innerPad, barY0),
+                                        pBrPrimary ? pBrPrimary : pBrSecondary);
+                                    if (pMBr) pMBr->Release();
+                                };
+
+                                const bool compactDual = dualW < DpiScaleSF(165.0f, state);
+                                wchar_t ramBuf[96] = {};
+                                if (compactDual) {
+                                    swprintf_s(ramBuf, L"RAM %d%%", ss.ramPct);
+                                } else {
+                                    swprintf_s(ramBuf, L"RAM %.1f/%.1fG · %d%%", ss.ramUsedGb, ss.ramTotalGb, ss.ramPct);
+                                }
+                                wchar_t diskBuf[96] = {};
+                                if (compactDual) {
+                                    swprintf_s(diskBuf, L"%ls %d%%", ss.diskDrive.c_str(), ss.diskPct);
+                                } else {
+                                    swprintf_s(diskBuf, L"%ls %.0f/%.0fG · %d%%", ss.diskDrive.c_str(), ss.diskUsedGb, ss.diskTotalGb, ss.diskPct);
+                                }
+
+                                const float xRam0 = padX;
+                                const float xRam1 = xRam0 + dualW;
+                                const float xDisk0 = xRam1 + chipGap;
+                                const float xDisk1 = xDisk0 + dualW;
+                                const float xCpu0 = xDisk1 + chipGap;
+                                const float xCpu1 = xCpu0 + singleTempW;
+                                const float xGpu0 = xCpu1 + chipGap;
+                                const float xGpu1 = static_cast<float>(w) - padX;
+
+                                drawMetricChip(xRam0, xRam1, L"\uE950", ramBuf, ss.ramPct);
+                                drawMetricChip(xDisk0, xDisk1, L"\uEDA2", diskBuf, ss.diskPct);
+
+                                auto drawTempChip = [&](float x0, float x1, const wchar_t* tag, bool hasVal, int degC) {
+                                    D2D1_RECT_F rcTemp = D2D1::RectF(x0, chipTop, x1, chipBot);
+                                    const D2D1_COLOR_F tCol = pickTempColor(hasVal ? degC : -1);
+                                    D2D1_COLOR_F tBg = hasVal
+                                        ? D2D1::ColorF(tCol.r, tCol.g, tCol.b, isLight ? 0.13f : 0.14f)
+                                        : chipBgCol;
+                                    ID2D1SolidColorBrush* pTBg = nullptr;
+                                    if (SUCCEEDED(pRT->CreateSolidColorBrush(tBg, &pTBg)) && pTBg) {
+                                        pRT->FillRoundedRectangle(D2D1::RoundedRect(rcTemp, chipRad, chipRad), pTBg);
+                                        pTBg->Release();
+                                    }
+                                    if (pChipBdBr) pRT->DrawRoundedRectangle(D2D1::RoundedRect(rcTemp, chipRad, chipRad), pChipBdBr, DpiScaleSF(1.0f, state));
+
+                                    ID2D1SolidColorBrush* pTBr = nullptr;
+                                    pRT->CreateSolidColorBrush(tCol, &pTBr);
+                                    wchar_t tempBuf[32] = {};
+                                    if (hasVal) {
+                                        swprintf_s(tempBuf, L"%ls %d°C", tag, degC);
+                                    } else {
+                                        swprintf_s(tempBuf, L"%ls --°", tag);
+                                    }
+                                    const float padT = DpiScaleSF(5.0f, state);
+                                    pFmtTime->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                                    DrawCenteredText(pRT, tempBuf, static_cast<UINT32>(wcslen(tempBuf)), pFmtTime,
+                                        D2D1::RectF(rcTemp.left + padT, rcTemp.top, rcTemp.right - padT, rcTemp.bottom),
+                                        pTBr ? pTBr : pBrPrimary);
+                                    if (pTBr) pTBr->Release();
+                                };
+
+                                drawTempChip(xCpu0, xCpu1, L"CPU", ss.hasCpuTemp, ss.cpuTempC);
+                                drawTempChip(xGpu0, xGpu1, L"GPU", ss.hasGpuTemp, ss.gpuTempC);
+
+                                if (pChipBgBr) pChipBgBr->Release();
+                                if (pChipBdBr) pChipBdBr->Release();
+                                if (pStatIconFmt) pStatIconFmt->Release();
                             }
                         }
 
@@ -19086,12 +23307,78 @@ bool RenderDialogToCachedBitmap(HWND hWnd, RunDialogState* state, int w, int h) 
             return false;
 }
 
+void SyncDialogRoundedWindowRegion(HWND hWnd, RunDialogState* state, int w, int h) {
+    if (!hWnd || !state || w <= 0 || h <= 0) return;
+
+    const int gapH      = GetDetachedGap(state);
+    const int cardH     = GetHistoryCardHeight(state);
+    const int adminH    = GetAdminBannerHeight(state);
+    const int barH      = GetInputBarHeight(state);
+    const int statsH    = GetSystemStatsHeight(state);
+    const int cardTop   = GetDetachedCardTopY(state);
+    const int adminTop  = GetAdminBannerTopY(state);
+    const int barTop    = GetInputBarTopY(state);
+    const int statsTop  = GetSystemStatsTopY(state);
+
+    const ResolvedThemeVisuals themeVis = ResolveEffectiveThemeVisuals(state->settings, state->isLightMode);
+    const float maxPillCorner = DpiScaleSF(themeVis.cornerRadiusDip, state);
+    const bool isUnifiedPanel = (gapH == 0);
+    const int unifiedDiam = (std::max)(0, static_cast<int>(std::floor((std::min)(maxPillCorner, h * 0.5f) * 2.0f)) - 2);
+
+    uint64_t sig = 14695981039346656037ULL;
+    auto mix = [&](int v) {
+        sig ^= static_cast<uint64_t>(static_cast<uint32_t>(v));
+        sig *= 1099511628211ULL;
+    };
+    mix(w); mix(h); mix(gapH); mix(cardH); mix(adminH); mix(barH); mix(statsH);
+    mix(cardTop); mix(adminTop); mix(barTop); mix(statsTop); mix(unifiedDiam);
+    if (sig == 0) sig = 1;
+    if (state->cachedWindowRgnSig == sig) return;
+
+    // Clip the HWND region to the rounded panel silhouette (with a ~1px outward margin so
+    // Direct2D's smooth anti-aliased edge is never clipped) to guarantee no external DWM
+    // blur/acrylic/shadow injector can ever leak 90-degree square corners outside the glass rim.
+    HRGN hFinalRgn = nullptr;
+    auto addPanelRgn = [&](int topY, int panelH) {
+        if (panelH <= 0) return;
+        float r = (std::min)(maxPillCorner, static_cast<float>(panelH) * 0.5f);
+        int diam = (std::max)(0, static_cast<int>(std::floor(r * 2.0f)) - 2);
+        HRGN hPart = CreateRoundRectRgn(0, topY, w + 1, topY + panelH + 1, diam, diam);
+        if (!hPart) return;
+        if (!hFinalRgn) {
+            hFinalRgn = hPart;
+        } else {
+            CombineRgn(hFinalRgn, hFinalRgn, hPart, RGN_OR);
+            DeleteObject(hPart);
+        }
+    };
+
+    if (isUnifiedPanel) {
+        hFinalRgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, unifiedDiam, unifiedDiam);
+    } else {
+        if (cardH > 0) addPanelRgn(cardTop, cardH);
+        if (adminH > 0) addPanelRgn(adminTop, adminH);
+        addPanelRgn(barTop, barH);
+        if (statsH > 0) addPanelRgn(statsTop, statsH);
+    }
+
+    if (hFinalRgn) {
+        if (SetWindowRgn(hWnd, hFinalRgn, FALSE) != 0) {
+            state->cachedWindowRgnSig = sig;
+        } else {
+            DeleteObject(hFinalRgn);
+        }
+    }
+}
+
 bool PresentDialogWindow(HWND hWnd, RunDialogState* state, bool redrawContents, int overrideX, int overrideY) {
     if (!state || state->detached || !hWnd || !IsWindow(hWnd) || IsIconic(hWnd) || state->isPresenting) return false;
 
     int w = GetDlgWidth(state);
     int h = state->totalHeight;
     if (w <= 0 || h <= 0) return false;
+
+    SyncDialogRoundedWindowRegion(hWnd, state, w, h);
 
     state->isPresenting = true;
     struct PresentScopeReset {
@@ -19114,9 +23401,26 @@ bool PresentDialogWindow(HWND hWnd, RunDialogState* state, bool redrawContents, 
     if (state->detached) return false;
 
     if (state->useLayeredPresentation) {
+        auto resetLayeredToUlw = [&]() {
+            LONG_PTR curEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+            state->resettingLayeredMode = true;
+            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, curEx & ~WS_EX_LAYERED);
+            state->resettingLayeredMode = false;
+            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, (curEx & ~WS_EX_LAYERED) | WS_EX_LAYERED);
+        };
+
         LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
         if ((exStyle & WS_EX_LAYERED) == 0) {
             SetWindowLongPtrW(hWnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+        } else {
+            // If an external mod (e.g. windows-animations with launch_animation: 1) called
+            // SetLayeredWindowAttributes on hWnd, Windows locks the window in LWA mode and
+            // UpdateLayeredWindow fails with ERROR_INVALID_PARAMETER, leaving it stuck invisible.
+            BYTE lwaAlpha = 255;
+            DWORD lwaFlags = 0;
+            if (GetLayeredWindowAttributes(hWnd, nullptr, &lwaAlpha, &lwaFlags)) {
+                resetLayeredToUlw();
+            }
         }
 
         BYTE alphaByte = (BYTE)std::clamp((int)std::round(state->animAlpha * 255.0f), 0, 255);
@@ -19125,6 +23429,11 @@ bool PresentDialogWindow(HWND hWnd, RunDialogState* state, bool redrawContents, 
         POINT ptSrc = { 0, 0 };
         BLENDFUNCTION bf = { AC_SRC_OVER, 0, alphaByte, AC_SRC_ALPHA };
         // Blitting premultiplied pixels directly would flash a black rectangle.
+        if (UpdateLayeredWindow(hWnd, nullptr, &ptDst, &szWnd, state->hCachedMemDC, &ptSrc, 0, &bf, ULW_ALPHA) != FALSE) {
+            return true;
+        }
+        // Retry once after toggling WS_EX_LAYERED to clear any concurrent LWA hijack
+        resetLayeredToUlw();
         return UpdateLayeredWindow(hWnd, nullptr, &ptDst, &szWnd, state->hCachedMemDC, &ptSrc, 0, &bf, ULW_ALPHA) != FALSE;
     }
 
@@ -19224,6 +23533,19 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             case kActionReloadSettings:
                 ApplyReloadedSettingsToDialog(state);
                 break;
+            case kActionPreviewAnim:
+                if (state && IsWindowVisible(hWnd) && !IsIconic(hWnd)) {
+                    ApplyReloadedSettingsToDialog(state);
+                    StartDialogOpenAnimation(state);
+                    if (state->settings.animationEnabled) {
+                        int px = state->normalX, py = state->normalY;
+                        float pa = 0.06f;
+                        EvaluateRunDialogAnimationFrame(state, 0.0f, false, &px, &py, &pa);
+                        state->animAlpha = pa;
+                        PresentDialogWindow(hWnd, state, false, px, py);
+                    }
+                }
+                break;
             case kActionDeferredInputUpdate: {
                 state->inputUpdateQueued = false;
                 if (!state->hModernEdit || !IsWindow(state->hModernEdit)) break;
@@ -19288,7 +23610,7 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 ss->styleNew |= (WS_SYSMENU | WS_MINIMIZEBOX);
             }
             if (wParam == static_cast<WPARAM>(GWL_EXSTYLE) && lParam && state && state->useLayeredPresentation &&
-                !state->pendingUninit && !g_unloading.load()) {
+                !state->resettingLayeredMode && !state->pendingUninit && !g_unloading.load()) {
                 auto* ss = reinterpret_cast<STYLESTRUCT*>(lParam);
                 ss->styleNew |= (WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_APPWINDOW);
             }
@@ -19297,6 +23619,7 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 
         case WM_SETTINGCHANGE:
         case WM_SYSCOLORCHANGE:
+        case WM_DWMCOMPOSITIONCHANGED:
         case WM_DWMCOLORIZATIONCOLORCHANGED:
         case WM_THEMECHANGED: {
             if (state) {
@@ -19397,6 +23720,9 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             break;
         }
 
+        case WM_GETDLGCODE:
+            return DLGC_WANTALLKEYS | DLGC_WANTARROWS | DLGC_WANTCHARS;
+
         case WM_KEYDOWN:
         case WM_CHAR:
         case WM_IME_STARTCOMPOSITION: {
@@ -19412,7 +23738,9 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 ApplyWindowTaskbarIconIdentity(hWnd);
                 NotifyTaskbarRedrawWindowIcon(hWnd);
                 SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                ForceFocusModernEdit(hWnd, state);
+                if (!state->isInitializing) {
+                    ForceFocusModernEdit(hWnd, state);
+                }
             } else if (wParam == FALSE) {
                 CloseActiveGearMenu();
                 if (!IsIconic(hWnd)) {
@@ -19434,6 +23762,14 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 }
                 return 0;
             }
+            if (wParam == kTimerSystemStats && state) {
+                if (!IsIconic(hWnd) && state->settings.showSystemStats) {
+                    if (RefreshSystemStatsSnapshot(state)) {
+                        RefreshDialogVisual(hWnd, state);
+                    }
+                }
+                return 0;
+            }
             if (wParam == kTimerLuminance && state) {
                 if (!IsIconic(hWnd) && state->effectiveSurface == SurfaceTheme::Glass) {
                     CheckAndUpdateBackdropInRealtime(hWnd, state, false);
@@ -19451,18 +23787,21 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                     state->animAlpha = 1.0f;
                     return 0;
                 }
-                float t = std::clamp((float)(GetTickCount64() - state->openAnimStartTick) / 155.0f, 0.0f, 1.0f);
-                float ease = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
-                state->animAlpha = 0.08f + 0.92f * ease;
-                int slideOff = (int)std::round((1.0f - ease) * DpiScaleS(10, state) * (state->anchoredTop ? -1.0f : 1.0f));
-                int targetY = state->normalY + slideOff;
+                const float durMs = static_cast<float>(std::clamp(state->settings.animationDurationMs, 40, 600));
+                float t = std::clamp((float)(GetTickCount64() - state->openAnimStartTick) / durMs, 0.0f, 1.0f);
+                int targetX = state->normalX;
+                int targetY = state->normalY;
+                float curAlpha = 1.0f;
+                EvaluateRunDialogAnimationFrame(state, t, false, &targetX, &targetY, &curAlpha);
+                state->animAlpha = curAlpha;
                 if (t >= 1.0f) {
                     KillTimer(hWnd, kTimerOpenAnim);
                     state->openAnimActive = false;
                     state->animAlpha = 1.0f;
+                    targetX = state->normalX;
                     targetY = state->normalY;
                 }
-                PresentDialogWindow(hWnd, state, false, state->normalX, targetY);
+                PresentDialogWindow(hWnd, state, false, targetX, targetY);
                 if (state->hModernEdit && GetFocus() != state->hModernEdit && !state->isBrowsingFile) {
                     SetFocus(state->hModernEdit);
                 }
@@ -19493,8 +23832,12 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 
         case WM_COMMAND: {
             if (LOWORD(wParam) == kModernEditId) {
-                if (state && (HIWORD(wParam) == EN_CHANGE || HIWORD(wParam) == EN_UPDATE)) {
+                if (state && HIWORD(wParam) == EN_CHANGE) {
                     ScheduleDeferredInputUpdate(state);
+                } else if (state && HIWORD(wParam) == EN_UPDATE) {
+                    if (GetEffectiveInputText(state->hModernEdit) != state->lastInputText) {
+                        ScheduleDeferredInputUpdate(state);
+                    }
                 } else if (state && HIWORD(wParam) == EN_KILLFOCUS) {
                     if (GetForegroundWindow() == hWnd && !state->isBrowsingFile &&
                         g_hActiveGearMenu.load() == nullptr) {
@@ -19520,6 +23863,9 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 
         case WM_ACTIVATE: {
             if (LOWORD(wParam) == WA_INACTIVE) {
+                if (state && state->isInitializing) {
+                    return 0;
+                }
                 POINT pt = {};
                 GetCursorPos(&pt);
                 if (g_dlgIsForeground.load() && IsPointOnTaskbar(pt)) {
@@ -19531,9 +23877,11 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 CloseActiveGearMenu();
                 UpdateRunLaunchPreview(state, RunEnterAction::Normal);
                 if (state && state->settings.closeOnClickOutside &&
-                    IsWindowVisible(hWnd) && !IsIconic(hWnd) && !state->launching &&
+                    IsWindowVisible(hWnd) && !IsIconic(hWnd) &&
+                    !state->launching && !state->openAnimActive &&
                     (!state->isBrowsingFile || g_hActiveGearMenu.load() != nullptr)) {
-                    if (GetTickCount64() - g_openTick.load() > 300) {
+                    ULONGLONG openTick = g_openTick.load();
+                    if (openTick != 0 && GetTickCount64() - openTick > 650) {
                         CloseRunDialog(hWnd);
                         return 0;
                     }
@@ -19542,6 +23890,7 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 g_dlgIsForeground.store(true);
                 g_deactivatedByTaskbarTick.store(0);
                 if (!IsIconic(hWnd) && IsWindowVisible(hWnd) && state) {
+                    StripExternalDwmBackdrop(hWnd);
                     UpdateRunLaunchPreview(state, GetCurrentEnterAction(state));
                     if (!state->isBrowsingFile && g_hActiveGearMenu.load() == nullptr) {
                         SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -19760,7 +24109,8 @@ LRESULT CALLBACK RunDlgSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
                 return 0;
             }
             if (PtInRect(&layout.rcEdit, pt) && state->hModernEdit) {
-                SetFocus(state->hModernEdit);
+                if (!IsWindowEnabled(state->hModernEdit)) EnableWindow(state->hModernEdit, TRUE);
+                ForceFocusModernEdit(hWnd, state);
                 int len = GetWindowTextLengthW(state->hModernEdit);
                 SendMessageW(state->hModernEdit, EM_SETSEL, len, len);
                 state->caretVisible = true;
@@ -20109,6 +24459,7 @@ static bool PrepareRunDialogAttachment(RunDialogState* state) {
 
 bool TransformRunDialog(HWND hDlg) {
     RunDialogCallback entry;
+    SanitizeTrackedRunHandles();
     if (g_unloading.load() || g_runCallbacksInFlight.load() != 1 || g_hTrackedRunDlg.load()) return false;
     if (!hDlg || !IsWindow(hDlg) || GetPropW(hDlg, L"WindhawkModernRunApplied")) return false;
     if (!EnsureGraphicsAndIconsInitialized()) return false;
@@ -20116,6 +24467,7 @@ bool TransformRunDialog(HWND hDlg) {
     auto preparedState = std::make_unique<RunDialogState>();
     auto* state = preparedState.get();
     state->hDlg = hDlg;
+    state->isInitializing = true;
     state->dpi  = GetDpiForWindow(hDlg);
     if (state->dpi == 0) state->dpi = 96;
 
@@ -20143,34 +24495,88 @@ bool TransformRunDialog(HWND hDlg) {
     SetWindowDwmCloak(hDlg, true);
 
     if (IsWindowVisible(hDlg)) {
-        g_internalActivation = true;
+        ScopedInternalActivation internalGuard;
         if (ShowWindow_Orig) {
             ShowWindow_Orig(hDlg, SW_HIDE);
         } else {
             ShowWindow(hDlg, SW_HIDE);
         }
-        g_internalActivation = false;
     }
 
-    LONG_PTR style = GetWindowLongPtrW(hDlg, GWL_STYLE);
+    struct SavedChildCtrl {
+        HWND hwnd = nullptr;
+        RECT rcClient = {};
+        LONG_PTR style = 0;
+        bool visible = false;
+        bool enabled = false;
+    };
+    const LONG_PTR origStyle = GetWindowLongPtrW(hDlg, GWL_STYLE);
+    const LONG_PTR origExStyle = GetWindowLongPtrW(hDlg, GWL_EXSTYLE);
+    RECT origWndRect = {};
+    GetWindowRect(hDlg, &origWndRect);
+    std::vector<SavedChildCtrl> savedChildren;
+
+    auto fallbackToClassicDialog = [&]() {
+        if (!state->detached) {
+            DetachDialogState(hDlg, state, true);
+        }
+        if (IsWindow(hDlg)) {
+            SetPropW(hDlg, L"WindhawkModernRunFallback", reinterpret_cast<HANDLE>(1));
+            SetWindowLongPtrW(hDlg, GWL_STYLE, origStyle);
+            SetWindowLongPtrW(hDlg, GWL_EXSTYLE, origExStyle & ~WS_EX_LAYERED);
+            for (const auto& sc : savedChildren) {
+                if (!sc.hwnd || !IsWindow(sc.hwnd)) continue;
+                SetWindowLongPtrW(sc.hwnd, GWL_STYLE, sc.style);
+                SetWindowPos(sc.hwnd, nullptr, sc.rcClient.left, sc.rcClient.top,
+                             sc.rcClient.right - sc.rcClient.left,
+                             sc.rcClient.bottom - sc.rcClient.top,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+                EnableWindow(sc.hwnd, sc.enabled ? TRUE : FALSE);
+                ShowWindow(sc.hwnd, sc.visible ? SW_SHOWNA : SW_HIDE);
+            }
+            SetWindowDwmCloak(hDlg, false);
+            const int ow = origWndRect.right - origWndRect.left;
+            const int oh = origWndRect.bottom - origWndRect.top;
+            if (ow > 0 && oh > 0) {
+                SetWindowPos(hDlg, nullptr, origWndRect.left, origWndRect.top, ow, oh,
+                             SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+            } else {
+                SetWindowPos(hDlg, nullptr, 0, 0, 0, 0,
+                             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+    };
+
+    LONG_PTR style = origStyle;
     style &= ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_CLIPCHILDREN | WS_DLGFRAME | WS_BORDER);
     style |= (WS_SYSMENU | WS_MINIMIZEBOX);
     SetWindowLongPtrW(hDlg, GWL_STYLE, style);
 
     // Clear WS_EX_LAYERED first to reset any prior LWA state, then enable true ULW WS_EX_LAYERED + WS_EX_TOPMOST
-    LONG_PTR exStyle = GetWindowLongPtrW(hDlg, GWL_EXSTYLE);
+    LONG_PTR exStyle = origExStyle;
     exStyle &= ~(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_COMPOSITED | WS_EX_LAYERED);
     exStyle |= (WS_EX_APPWINDOW | WS_EX_TOPMOST);
+    state->resettingLayeredMode = true;
     SetWindowLongPtrW(hDlg, GWL_EXSTYLE, exStyle);
+    state->resettingLayeredMode = false;
     SetWindowLongPtrW(hDlg, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
 
     for (HWND hChild = GetWindow(hDlg, GW_CHILD); hChild != nullptr; hChild = GetWindow(hChild, GW_HWNDNEXT)) {
         if (hChild == state->hModernEdit) continue;
+        SavedChildCtrl sc;
+        sc.hwnd = hChild;
+        sc.style = GetWindowLongPtrW(hChild, GWL_STYLE);
+        sc.visible = IsWindowVisible(hChild) != FALSE;
+        sc.enabled = IsWindowEnabled(hChild) != FALSE;
+        GetWindowRect(hChild, &sc.rcClient);
+        MapWindowPoints(HWND_DESKTOP, hDlg, reinterpret_cast<LPPOINT>(&sc.rcClient), 2);
+        savedChildren.push_back(sc);
+
         wchar_t cls[64] = {};
         GetClassNameW(hChild, cls, ARRAYSIZE(cls));
         int id = GetDlgCtrlID(hChild);
 
-        LONG_PTR cStyle = GetWindowLongPtrW(hChild, GWL_STYLE);
+        LONG_PTR cStyle = sc.style;
         if (cStyle & WS_TABSTOP) {
             SetWindowLongPtrW(hChild, GWL_STYLE, cStyle & ~WS_TABSTOP);
         }
@@ -20216,13 +24622,12 @@ bool TransformRunDialog(HWND hDlg) {
     }
 
     if (IsWindowVisible(hDlg)) {
-        g_internalActivation = true;
+        ScopedInternalActivation internalGuard;
         if (ShowWindow_Orig) {
             ShowWindow_Orig(hDlg, SW_HIDE);
         } else {
             ShowWindow(hDlg, SW_HIDE);
         }
-        g_internalActivation = false;
     }
 
     if (g_msgTaskbarButtonCreated && g_isTaskManagerProcess) {
@@ -20296,16 +24701,27 @@ bool TransformRunDialog(HWND hDlg) {
             SetWindowTextW(state->hModernEdit, latestCmd.c_str());
             SendMessageW(state->hModernEdit, EM_SETSEL, 0, -1);
         }
+        state->lastInputText = GetEffectiveInputText(state->hModernEdit);
         state->suppressSuggestionUpdate = false;
         ShowWindow(state->hModernEdit, SW_SHOWNA);
     }
 
+    if (state->settings.showSystemStats) {
+        RefreshSystemStatsSnapshot(state);
+        SetTimer(hDlg, kTimerSystemStats, 2000, nullptr);
+    }
     SetTimer(hDlg, kTimerCaret, 530, nullptr);
     SetTimer(hDlg, kTimerLuminance, 150, nullptr);
     StartDialogOpenAnimation(state);
-    int initSlideOff = DpiScaleS(10, state) * (state->anchoredTop ? -1 : 1);
-    state->renderX = newX;
-    state->renderY = newY + initSlideOff;
+    int initX = newX;
+    int initY = newY;
+    if (state->settings.animationEnabled) {
+        float initAlpha = 0.06f;
+        EvaluateRunDialogAnimationFrame(state, 0.0f, false, &initX, &initY, &initAlpha);
+        state->animAlpha = initAlpha;
+    }
+    state->renderX = initX;
+    state->renderY = initY;
     state->lastCommittedW = dlgW;
     state->hasCommittedPos = true;
 
@@ -20318,21 +24734,41 @@ bool TransformRunDialog(HWND hDlg) {
     // 2. Upload the per-pixel alpha surface to the finalized geometry BEFORE showing
     const bool firstFrame = PresentDialogWindow(hDlg, state, true, state->renderX, state->renderY);
     if (!firstFrame || !CanContinueRunDialog(state)) {
-        if (!state->detached) PerformDialogUninit(hDlg, state);
-        return true;
+        if (g_unloading.load() || state->pendingUninit) {
+            if (!state->detached) PerformDialogUninit(hDlg, state);
+            return true;
+        }
+        // Fallback gracefully to the native Windows Run dialog instead of killing it (Issue #21)
+        fallbackToClassicDialog();
+        return false;
     }
 
-    // 3. Show while still cloaked, re-commit layered surface so DWM has a valid frame, then uncloak cleanly
-    g_internalActivation = true;
-    if (ShowWindow_Orig) {
-        ShowWindow_Orig(hDlg, SW_SHOW);
-    } else {
-        ShowWindow(hDlg, SW_SHOW);
+    // 3. Stamp open ticks BEFORE ShowWindow_Orig so any synchronous WM_ACTIVATE(WA_INACTIVE)
+    //    or shell hook (e.g. Rustyfiles explorer, Issue #8765) cannot close or minimize the dialog on launch.
+    ULONGLONG preShowTick = GetTickCount64();
+    g_openTick.store(preShowTick);
+    g_lastToggleTick.store(preShowTick);
+    g_isBrowsingFile.store(false);
+    g_deactivatedByTaskbarTick.store(0);
+    g_hActiveRunDlg.store(hDlg);
+
+    // Show while still cloaked, re-commit layered surface so DWM has a valid frame, then uncloak cleanly
+    {
+        ScopedInternalActivation internalGuard;
+        if (ShowWindow_Orig) {
+            ShowWindow_Orig(hDlg, SW_SHOW);
+        } else {
+            ShowWindow(hDlg, SW_SHOW);
+        }
     }
-    g_internalActivation = false;
     if (!CanContinueRunDialog(state) || !PresentDialogWindow(hDlg, state, false, state->renderX, state->renderY)) {
-        if (!state->detached) PerformDialogUninit(hDlg, state);
-        return true;
+        state->isInitializing = false;
+        if (g_unloading.load() || state->pendingUninit) {
+            if (!state->detached) PerformDialogUninit(hDlg, state);
+            return true;
+        }
+        fallbackToClassicDialog();
+        return false;
     }
     SetWindowDwmCloak(hDlg, false);
     NotifyTaskbarRedrawWindowIcon(hDlg);
@@ -20340,12 +24776,14 @@ bool TransformRunDialog(HWND hDlg) {
     ULONGLONG now = GetTickCount64();
     g_openTick.store(now);
     g_lastToggleTick.store(now);
-    g_isBrowsingFile.store(false);
     g_dlgIsForeground.store(true);
     g_deactivatedByTaskbarTick.store(0);
-    g_hActiveRunDlg.store(hDlg);
 
     ForceFocusModernEdit(hDlg, state);
+    state->isInitializing = false;
+    ULONGLONG postFocusTick = GetTickCount64();
+    g_openTick.store(postFocusTick);
+    g_lastToggleTick.store(postFocusTick);
     if (state->hModernEdit) {
         PostMessageW(hDlg, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(state->hModernEdit), TRUE);
     }
@@ -20368,6 +24806,32 @@ bool IsRunDialogWindow(HWND hDlg) {
         GetDlgItem(hDlg, IDOK) != nullptr &&
         GetDlgItem(hDlg, IDCANCEL) != nullptr) {
         return true;
+    }
+
+    // Resilient detection for Windows 11 updates (e.g. KB5132057+) where the Browse button may be hidden/changed
+    if (!g_isTaskManagerProcess &&
+        GetDlgItem(hDlg, kRunDlgComboId) != nullptr &&
+        GetDlgItem(hDlg, IDOK) != nullptr &&
+        GetDlgItem(hDlg, IDCANCEL) != nullptr) {
+        bool hasCombo = false;
+        bool hasExcludedChild = false;
+        for (HWND hChild = GetWindow(hDlg, GW_CHILD); hChild != nullptr; hChild = GetWindow(hChild, GW_HWNDNEXT)) {
+            wchar_t cCls[64] = {};
+            if (!GetClassNameW(hChild, cCls, ARRAYSIZE(cCls))) continue;
+            if (_wcsicmp(cCls, L"ComboBox") == 0 || _wcsicmp(cCls, L"ComboBoxEx32") == 0) {
+                hasCombo = true;
+            } else if (_wcsicmp(cCls, L"DUIViewWndClassName") == 0 ||
+                       _wcsicmp(cCls, L"SHELLDLL_DefView") == 0 ||
+                       _wcsicmp(cCls, L"SysListView32") == 0 ||
+                       _wcsicmp(cCls, L"SysTreeView32") == 0 ||
+                       _wcsicmp(cCls, L"SysTabControl32") == 0) {
+                hasExcludedChild = true;
+                break;
+            }
+        }
+        if (hasCombo && !hasExcludedChild) {
+            return true;
+        }
     }
 
     // Fallback detection for Task Manager's "Create new task" (#32770) dialog across all Windows 10/11 builds
@@ -20397,7 +24861,17 @@ bool IsRunDialogWindow(HWND hDlg) {
     return false;
 }
 
+BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hWnd, COLORREF crKey, BYTE bAlpha, DWORD dwFlags) {
+    // Prevent conflicting animation mods (e.g. windows-animations launch_animation: 1)
+    // from switching our ULW Run dialog into LWA alpha=0 mode and making it invisible.
+    if (hWnd && (hWnd == g_hTrackedRunDlg.load() || GetPropW(hWnd, L"WindhawkModernRunApplied") != nullptr)) {
+        return TRUE;
+    }
+    return SetLayeredWindowAttributes_Orig(hWnd, crKey, bAlpha, dwFlags);
+}
+
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
+    SanitizeTrackedRunHandles();
     HWND hActive = g_hActiveRunDlg.load();
     if (!g_unloading.load() && !g_isBrowsingFile.load() &&
         !IsActiveRunDialogAlive(hActive) &&
@@ -20405,15 +24879,17 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
         GetWindowThreadProcessId(hWnd, nullptr) == GetCurrentThreadId() &&
         (GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD) == 0 &&
         !GetPropW(hWnd, L"WindhawkModernRunApplied") &&
+        !GetPropW(hWnd, L"WindhawkModernRunFallback") &&
         IsRunDialogWindow(hWnd)) {
         if (TransformRunDialog(hWnd)) return TRUE;
     }
-    if (!g_internalActivation && hActive && hWnd == hActive) {
+    if (!IsInternalActivation() && hActive && hWnd == hActive) {
         if (nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_FORCEMINIMIZE) {
             PostMessageW(hActive, g_msgToggle, kActionMinimize, 0);
             return TRUE;
         }
-        if ((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL || nCmdShow == SW_SHOW) && IsIconic(hWnd)) {
+        if ((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL || nCmdShow == SW_SHOW) &&
+            (IsIconic(hWnd) || !IsWindowVisible(hWnd))) {
             PostMessageW(hActive, g_msgToggle, kActionRestore, 0);
             return TRUE;
         }
@@ -20422,10 +24898,12 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 }
 
 void WINAPI SwitchToThisWindow_Hook(HWND hWnd, BOOL fUnknown) {
+    SanitizeTrackedRunHandles();
     HWND hActive = g_hActiveRunDlg.load();
-    if (!g_internalActivation && hActive && hWnd == hActive && !g_isBrowsingFile.load()) {
+    if (!IsInternalActivation() && hActive && hWnd == hActive && !g_isBrowsingFile.load()) {
         ULONGLONG now = GetTickCount64();
-        if (now - g_openTick.load() > 350 && now - g_lastToggleTick.load() > 250) {
+        ULONGLONG openTick = g_openTick.load();
+        if (openTick != 0 && now - openTick > 650 && now - g_lastToggleTick.load() > 250) {
             POINT pt = {};
             GetCursorPos(&pt);
             RECT rcDlg = {};
@@ -20446,10 +24924,12 @@ void WINAPI SwitchToThisWindow_Hook(HWND hWnd, BOOL fUnknown) {
 }
 
 BOOL WINAPI SetForegroundWindow_Hook(HWND hWnd) {
+    SanitizeTrackedRunHandles();
     HWND hActive = g_hActiveRunDlg.load();
-    if (!g_internalActivation && hActive && hWnd == hActive && !g_isBrowsingFile.load()) {
+    if (!IsInternalActivation() && hActive && hWnd == hActive && !g_isBrowsingFile.load()) {
         ULONGLONG now = GetTickCount64();
-        if (now - g_openTick.load() > 350 && now - g_lastToggleTick.load() > 250) {
+        ULONGLONG openTick = g_openTick.load();
+        if (openTick != 0 && now - openTick > 650 && now - g_lastToggleTick.load() > 250) {
             POINT pt = {};
             GetCursorPos(&pt);
             RECT rcDlg = {};
@@ -20589,6 +25069,7 @@ BOOL RunDialogModInit() {
     WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook, &ShowWindow_Orig);
     WindhawkUtils::SetFunctionHook(SetForegroundWindow, SetForegroundWindow_Hook, &SetForegroundWindow_Orig);
     WindhawkUtils::SetFunctionHook(SwitchToThisWindow, SwitchToThisWindow_Hook, &SwitchToThisWindow_Orig);
+    WindhawkUtils::SetFunctionHook(SetLayeredWindowAttributes, SetLayeredWindowAttributes_Hook, &SetLayeredWindowAttributes_Orig);
 
     return TRUE;
 }
@@ -20622,6 +25103,9 @@ void RunDialogModBeforeUninit() {
 
 void RunDialogModUninit() {
     WaitUntilDialogSubclassRemoved();
+    for (int i = 0; i < 150 && g_tempPollActive.load(); ++i) {
+        Sleep(10);
+    }
     StopWindowsFluentMenuThread();
     ReleaseGlobalResources();
 }
@@ -20652,6 +25136,7 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     g_unloading.store(true);
+    CancelActiveChangelogFetchAndWait();
     StopSettingsHostCleanly();
     ReleaseGlobalResources();
 }
