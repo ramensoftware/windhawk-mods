@@ -512,28 +512,27 @@ BOOL Wh_ModInit() {
     // on this build. The four size hooks only rely on typed function signatures.
     const bool knownLayout = nt->FileHeader.TimeDateStamp == 0x5f9b1374 &&
                              nt->OptionalHeader.SizeOfImage == 0x5ca000;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {{L"?GetIdealSpan@CTaskBtnGroup@@UEAAHHHHHPEAH@Z"}, &span, spanHook},
-        {{L"?GetIconSize@IconUtils@@YAX_NW4IconType@1@PEAUtagSIZE@@@Z"},
+    WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
+        {{L"public: virtual int __cdecl CTaskBtnGroup::GetIdealSpan(int,int,int,int,int *)"},
+         &span,
+         spanHook},
+        {{L"void __cdecl IconUtils::GetIconSize(bool,enum IconUtils::IconType,struct tagSIZE *)"},
          &getIcon,
          iconHook},
-        {{L"?GetButtonHeight@CTaskListWnd@@UEAAHPEAH@Z"},
+        {{L"public: virtual int __cdecl CTaskListWnd::GetButtonHeight(int *)"},
          &getHeight,
          heightHook},
-        {{L"?_ComputeSingleButtonWidth@CTaskListWnd@@IEAAHW4eTBGROUPTYPE@@PEAH@"
-          L"Z"},
+        {{L"protected: int __cdecl CTaskListWnd::_ComputeSingleButtonWidth(enum eTBGROUPTYPE,int *)"},
          &getWidth,
          widthHook},
-        {{L"?GetButtonGroupCount@CTaskListWnd@@UEAAHXZ"}, &countGroups},
-        {{L"?_RecomputeLayout@CTaskListWnd@@IEAAHXZ"},
+        {{L"public: virtual int __cdecl CTaskListWnd::GetButtonGroupCount(void)"},
+         &countGroups},
+        {{L"protected: int __cdecl CTaskListWnd::_RecomputeLayout(void)"},
          &layoutOrig,
          layoutHook}};
-    WH_HOOK_SYMBOLS_OPTIONS options{};
-    options.optionsSize = sizeof(options);
-    options.noUndecoratedSymbols = TRUE;
-    return WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), hooks,
-                                      knownLayout ? ARRAYSIZE(hooks) : 4,
-                                      &options);
+    return WindhawkUtils::HookSymbols(
+        GetModuleHandleW(nullptr), explorerExeHooks,
+        knownLayout ? ARRAYSIZE(explorerExeHooks) : 4);
 }
 static int setting(PCWSTR name, int fallback, int low, int high) {
     int v = Wh_GetIntSetting(name);
