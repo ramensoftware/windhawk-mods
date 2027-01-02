@@ -2,7 +2,7 @@
 // @id              virtual-desktop-indicators
 // @name            Virtual Desktop Indicators
 // @description     Shows the active virtual desktop as a taskbar badge or markers on Windows 11
-// @version         0.9
+// @version         0.9.1
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @include         explorer.exe
@@ -133,7 +133,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - backgroundColor: ""
     $name: Background color
     #! $hideIf: {placementTarget: "off"}
-    $description: 'Leave empty or enter "accent" to follow the theme-aware Windows accent. Use #RRGGBB or #AARRGGBB to override.'
+    $description: 'Leave empty or enter "accent" to follow the Windows accent. Use #RRGGBB or #AARRGGBB to override.'
   - borderThickness: 0
     $name: Border thickness
     #! $hideIf: {placementTarget: "off"}
@@ -2446,8 +2446,8 @@ void RenderDesktopBadge(const Controls::Border& badge,
         if (!settings.background) {
             try {
                 if (!state.systemColors) state.systemColors = ViewManagement::UISettings();
-                background = state.systemColors.GetColorValue(dark ? ViewManagement::UIColorType::AccentDark1
-                                                                    : ViewManagement::UIColorType::Accent);
+                // The base accent is often a mid-tone where black text narrowly wins the contrast pick but reads poorly.
+                background = state.systemColors.GetColorValue(ViewManagement::UIColorType::AccentDark1);
             } catch (winrt::hresult_error const&) {
                 // Keep the badge readable if Windows cannot provide an accent.
             }
@@ -2483,7 +2483,8 @@ void RenderDesktopBadge(const Controls::Border& badge,
         }
         if (settings.borderThickness > 0) {
             auto border = settings.border;
-            if (settings.borderAccent) TryGetTaskbarAccentColor(dark, &border);
+            // The default background is AccentDark1, the same shade as a light-mode accent border, so use the lighter one.
+            if (settings.borderAccent) TryGetTaskbarAccentColor(dark || !settings.background, &border);
             if (settingsChanged || border != state.border) {
                 badge.BorderBrush(Media::SolidColorBrush(border));
                 state.border = border;

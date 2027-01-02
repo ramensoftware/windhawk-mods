@@ -2,7 +2,7 @@
 // @id              file-type-properties-customization
 // @name            File Type Properties Customization
 // @description     Customize file icons and type descriptions by extension while preserving system thumbnails
-// @version         1.0.0
+// @version         1.0.1
 // @author          Momo
 // @github          https://github.com/FreshP-0325
 // @license         MIT
@@ -764,6 +764,11 @@ using TypeFormat_t = HRESULT (STDMETHODCALLTYPE*)(IPropertyDescription*, REFPROP
                                                 PROPDESC_FORMAT_FLAGS, PWSTR*);
 using StoreValue_t = HRESULT (STDMETHODCALLTYPE*)(IPropertyStore*, REFPROPERTYKEY, PROPVARIANT*);
 using CacheValue_t = HRESULT (STDMETHODCALLTYPE*)(IPropertyStoreCache*, REFPROPERTYKEY, PROPVARIANT*, PSC_STATE*);
+// These two static functions receive a complete CFSFolder object and native
+// cached item data. Keep both opaque; do not assume a COM interface offset.
+using NativeType_t = HRESULT (CALLBACK*)(void*, PCUITEMID_CHILD, const void*, PROPVARIANT*);
+NativeType_t g_nativeTypeName;
+NativeType_t g_nativeItemType;
 DetailsEx_t g_detailsEx;
 DetailsOf_t g_detailsOf;
 ItemString_t g_itemString;
@@ -948,6 +953,37 @@ HRESULT STDMETHODCALLTYPE ItemPropertyHook(IShellItem2* item, REFPROPERTYKEY key
         if (auto value = LookupShellItem(item)) return InitPropVariantFromString(value->c_str(), result);
     }
     return g_itemProperty(item, key, result);
+}
+
+HRESULT CALLBACK NativeTypeNameHook(void* folder, PCUITEMID_CHILD item,
+                                  const void* cached, PROPVARIANT* result) {
+    if (g_inHook || !result || GetTypes()->empty()) return g_nativeTypeName(folder, item, cached, result);
+    HookGuard guard;
+    HRESULT status = g_nativeTypeName(folder, item, cached, result);
+    if (FAILED(status) || (result->vt != VT_BSTR && result->vt != VT_LPWSTR)) return status;
+    // The generic Details property page calls this internal getter directly,
+    // bypassing GetDetailsEx and IPropertyStore::GetValue. Obtain the extension
+    // from its paired native getter, using the exact same item and cached data.
+    PROPVARIANT raw;
+    PropVariantInit(&raw);
+    HRESULT hr = g_nativeItemType(folder, item, cached, &raw);
+    auto value = SUCCEEDED(hr) && (raw.vt == VT_BSTR || raw.vt == VT_LPWSTR) ?
+        LookupExtension(raw.vt == VT_BSTR ? raw.bstrVal : raw.pwszVal) : std::nullopt;
+    PropVariantClear(&raw);
+    if (!value) return status;
+    PROPVARIANT replacement;
+    PropVariantInit(&replacement);
+    if (result->vt == VT_BSTR) {
+        replacement.bstrVal = SysAllocStringLen(value->data(), static_cast<UINT>(value->size()));
+        if (!replacement.bstrVal) return E_OUTOFMEMORY;
+        replacement.vt = VT_BSTR;
+    } else {
+        hr = InitPropVariantFromString(value->c_str(), &replacement);
+        if (FAILED(hr)) return hr;
+    }
+    PropVariantClear(result);
+    *result = replacement;
+    return status;
 }
 
 HRESULT STDMETHODCALLTYPE TypeFormatHook(IPropertyDescription* description, REFPROPVARIANT raw,
@@ -1183,6 +1219,9 @@ bool InstallHooks() {
     if (!windowsStorage) return false;
     using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
     std::vector<COMBINED_SH> windowsStorageHooks;
+    Descriptions::NativeType_t nativeTypeTarget = nullptr;
+    Descriptions::g_nativeItemType = nullptr;
+    Descriptions::g_nativeTypeName = nullptr;
     if (g_activeFeatures.icons) {
         // windows.storage.dll
         WindhawkUtils::SYMBOL_HOOK windowsStorageIconHooks[] = {
@@ -1262,6 +1301,26 @@ bool InstallHooks() {
                 },
                 &Descriptions::g_itemProperty, Descriptions::ItemPropertyHook
             },
+            {
+                {
+#ifdef _WIN64
+                    L"protected: static long __cdecl CFSFolder::_GetTypeName(class CFSFolder *,struct _ITEMID_CHILD const __unaligned *,struct IDFOLDER const __unaligned *,struct tagPROPVARIANT *)"
+#else
+                    L"protected: static long __stdcall CFSFolder::_GetTypeName(class CFSFolder *,struct _ITEMID_CHILD const *,struct IDFOLDER const *,struct tagPROPVARIANT *)"
+#endif
+                },
+                &nativeTypeTarget, nullptr, true
+            },
+            {
+                {
+#ifdef _WIN64
+                    L"protected: static long __cdecl CFSFolder::_GetItemType(class CFSFolder *,struct _ITEMID_CHILD const __unaligned *,struct IDFOLDER const __unaligned *,struct tagPROPVARIANT *)"
+#else
+                    L"protected: static long __stdcall CFSFolder::_GetItemType(class CFSFolder *,struct _ITEMID_CHILD const *,struct IDFOLDER const *,struct tagPROPVARIANT *)"
+#endif
+                },
+                &Descriptions::g_nativeItemType, nullptr, true
+            },
         };
         for (auto& hook : windowsStorageDescriptionHooks) windowsStorageHooks.push_back(std::move(hook));
     }
@@ -1269,6 +1328,10 @@ bool InstallHooks() {
     if (g_activeFeatures.icons && !WindhawkUtils::SetFunctionHook(
             SHCreateFileExtractIconW, Icons::CreateFileExtractIconHook, &Icons::g_createFileExtractIcon)) return false;
     if (!g_activeFeatures.descriptions) return true;
+    if (nativeTypeTarget && Descriptions::g_nativeItemType) {
+        if (!WindhawkUtils::SetFunctionHook(nativeTypeTarget, Descriptions::NativeTypeNameHook,
+                                           &Descriptions::g_nativeTypeName)) return false;
+    } else Wh_Log(L"Optional native type-name getter unavailable; generic Details pages may retain system descriptions");
     HMODULE propsys = LoadHookModule(L"propsys.dll");
     HMODULE shell32 = LoadHookModule(L"shell32.dll");
     Descriptions::g_typeFormat = nullptr;

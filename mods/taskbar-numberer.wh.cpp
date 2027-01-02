@@ -2,7 +2,7 @@
 // @id              taskbar-numberer
 // @name            Taskbar Numberer for Windows 11
 // @description     Displays keyboard shortcut numbers (1-9, 0) on taskbar items like 7+ Taskbar Numberer
-// @version         1.0.0
+// @version         1.0.1
 // @author          Rik Smeets
 // @github          https://github.com/rik-smeets
 // @include         explorer.exe
@@ -22,14 +22,14 @@ Displays keyboard shortcut numbers (1-9, 0) on Windows 11 taskbar items, replica
 - Stroke outline for better visibility on any background
 - Supports light and dark themes
 - Hidden overlays for apps beyond position 10
+- Works with horizontal (top/bottom) and vertical (left/right) taskbars
 - Efficient overlay management with minimal performance impact
 
 ## Usage
 Numbers correspond to Windows + [number] keyboard shortcuts for quick app launching. Simply press Win+1 to open the first app, Win+2 for second, etc.
 
 ## Known issues
-- After reordering task bar items, numbering might be incorrect. This self-corrects in the next render.
-- After initially enabling mod or updating settings: numbers don't appear until first taskbar interaction (like hovering). If mod is enabled, numbers will be there on Windows startup.
+- After initially enabling the mod: numbers don't appear until first taskbar interaction (like hovering). If mod is enabled, numbers will be there on Windows startup.
 
 ## Customization
 The following settings can be configured through mod settings:
@@ -41,6 +41,7 @@ The following settings can be configured through mod settings:
 
 ## Special Thanks
 - [jsfdez](https://github.com/jsfdez): Created the base for this mod in [this pull request](https://github.com/ramensoftware/windhawk-mods/pull/2260) after [this research](https://tightcorner.substack.com/p/reverse-engineering-windows-11s-taskbar).
+- [Rosaldivo](https://github.com/Rosaldivo): Added support for vertical taskbars and improved overlay management via [this issue](https://github.com/ramensoftware/windhawk-mods/issues/6763).
 */
 // ==/WindhawkModReadme==
 
@@ -82,8 +83,12 @@ The following settings can be configured through mod settings:
 #include <winrt/base.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 
+#define WH_WINRT_WINUI2
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <mutex>
@@ -162,7 +167,7 @@ struct {
 // Track only primary taskbar buttons with their overlay state
 struct ButtonInformation {
     winrt::weak_ref<FrameworkElement> button;
-    FrameworkElement overlay = nullptr;
+    winrt::weak_ref<FrameworkElement> overlay;
     int currentNumber = -1;
     bool isVisible = false;
 
@@ -188,6 +193,148 @@ std::atomic<bool> g_taskbarViewDllLoaded{false};
 std::atomic<bool> g_unloading{false};
 std::mutex g_overlayMutex;
 std::vector<RootEntry> g_trackedRoots;
+
+// Taskbar button containers seen so far. Used to rebuild the overlays after a
+// settings change, and to re-number when the buttons' layout changes.
+// Guarded by g_overlayMutex.
+struct RepeaterEntry {
+    winrt::weak_ref<FrameworkElement> repeater;
+    winrt::event_token elementPreparedToken;
+    winrt::event_token elementIndexChangedToken;
+    winrt::event_token elementClearingToken;
+    winrt::event_token layoutUpdatedToken;
+};
+std::vector<RepeaterEntry> g_repeaters;
+
+void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater);
+void LogException(const char* functionName);
+
+// The visible task list buttons in ItemsRepeater item order. This avoids
+// layout-position assumptions that do not hold for vertical or multi-row
+// taskbars.
+std::vector<FrameworkElement> GetOrderedButtons(const FrameworkElement& taskbarRepeater) {
+    std::vector<FrameworkElement> buttons;
+
+    auto repeater =
+        taskbarRepeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+    if (!repeater) return buttons;
+
+    auto source = repeater.ItemsSourceView();
+    if (!source) return buttons;
+
+    buttons.reserve(static_cast<size_t>(source.Count()));
+    for (int i = 0; i < source.Count(); i++) {
+        auto element = repeater.TryGetElement(i);
+        auto button = element.try_as<FrameworkElement>();
+        if (!button) continue;
+        if (repeater.GetElementIndex(button) != i) continue;
+        if (button.Name() != L"TaskListButton") continue;
+        if (button.Visibility() != Visibility::Visible) continue;
+        if (button.ActualWidth() <= 0 || button.ActualHeight() <= 0) continue;
+        if (button.Opacity() <= 0.1) continue;
+
+        buttons.push_back(button);
+    }
+
+    return buttons;
+}
+
+void RegisterRepeater(const FrameworkElement& repeater) {
+    std::lock_guard<std::mutex> lock(g_overlayMutex);
+
+    // Wh_ModBeforeUninit sets g_unloading before collecting handlers under
+    // this lock, so a handler is either collected there or never added.
+    if (g_unloading) return;
+
+    auto itemsRepeater =
+        repeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+    if (!itemsRepeater) return;
+
+    bool found = false;
+    g_repeaters.erase(
+        std::remove_if(g_repeaters.begin(), g_repeaters.end(),
+            [&](const RepeaterEntry& entry) {
+                auto existing = entry.repeater.get();
+                if (!existing) return true;
+                if (winrt::get_abi(existing) == winrt::get_abi(repeater)) {
+                    found = true;
+                }
+                return false;
+            }),
+        g_repeaters.end());
+
+    if (found) return;
+
+    auto weak = winrt::make_weak(repeater);
+    auto dirty = std::make_shared<bool>(false);
+    auto markDirty = [dirty](auto const&, auto const&) {
+            *dirty = true;
+        };
+
+    auto layoutUpdatedToken = itemsRepeater.LayoutUpdated(
+        [weak, dirty](auto const&, auto const&) {
+            if (g_unloading) return;
+            if (!*dirty) return;
+            *dirty = false;
+
+            try {
+                auto repeater = weak.get();
+                if (!repeater) return;
+                UpdateAllTaskbarNumbers(repeater);
+            } catch (...) {
+                LogException(__FUNCTION__);
+            }
+        });
+
+    auto elementPreparedToken = itemsRepeater.ElementPrepared(markDirty);
+    auto elementIndexChangedToken = itemsRepeater.ElementIndexChanged(markDirty);
+    auto elementClearingToken = itemsRepeater.ElementClearing(markDirty);
+
+    g_repeaters.push_back({
+        weak,
+        elementPreparedToken,
+        elementIndexChangedToken,
+        elementClearingToken,
+        layoutUpdatedToken
+    });
+}
+
+// Stop watching ItemsRepeater item changes. Waits for each taskbar's UI thread,
+// so that no handler can run once the mod is unloaded.
+void UnregisterLayoutHandlers() {
+    std::vector<RepeaterEntry> copy;
+    {
+        std::lock_guard<std::mutex> lock(g_overlayMutex);
+        copy = std::move(g_repeaters);
+        g_repeaters.clear();
+    }
+
+    for (const auto& entry : copy) {
+        try {
+            auto repeater = entry.repeater.get();
+            if (!repeater) continue;
+
+            auto itemsRepeater =
+                repeater.try_as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>();
+            if (!itemsRepeater) continue;
+
+            auto dispatcher = itemsRepeater.Dispatcher();
+            if (!dispatcher) continue;
+
+            dispatcher.RunAsync(
+                CoreDispatcherPriority::Normal,
+                DispatchedHandler([itemsRepeater, entry]() {
+                    itemsRepeater.ElementPrepared(entry.elementPreparedToken);
+                    itemsRepeater.ElementIndexChanged(entry.elementIndexChangedToken);
+                    itemsRepeater.ElementClearing(entry.elementClearingToken);
+                    itemsRepeater.LayoutUpdated(entry.layoutUpdatedToken);
+                })
+            ).get();
+        } catch (...) {
+            LogException(__FUNCTION__);
+        }
+    }
+}
 
 // Helper function to find button in vector
 auto FindButtonInVector = [](const std::vector<ButtonInformation>& buttons, const FrameworkElement& targetButton) {
@@ -270,18 +417,64 @@ FrameworkElement FindChildByClassName(FrameworkElement element, PCWSTR className
     });
 }
 
-bool IsSecondaryTaskbar(XamlRoot xamlRoot) {
-    FrameworkElement controlCenterButton = nullptr;
+FrameworkElement FindSystemTrayFrame(FrameworkElement xamlRootContent) {
+    if (!xamlRootContent) return nullptr;
 
-    FrameworkElement child = xamlRoot.Content().try_as<FrameworkElement>();
-    if (child &&
-        (child = FindChildByClassName(child, L"SystemTray.SystemTrayFrame")) &&
-        (child = FindChildByName(child, L"SystemTrayFrameGrid")) &&
-        (child = FindChildByName(child, L"ControlCenterButton"))) {
-        controlCenterButton = child;
+    // On newer Windows builds, the tray is hosted by an item in the taskbar
+    // frame's repeater rather than being a direct descendant of the XamlRoot.
+    if (winrt::get_class_name(xamlRootContent) == L"Taskbar.TaskbarFrame") {
+        auto child = FindChildByName(xamlRootContent, L"RootGrid");
+        if (!child) return nullptr;
+
+        child = FindChildByName(child, L"TaskbarFrameRepeater");
+        if (!child) return nullptr;
+
+        FrameworkElement systemTrayFrame = nullptr;
+        EnumerateChildren(child, [&systemTrayFrame](FrameworkElement item) {
+            if (winrt::get_class_name(item) != L"Taskbar.TaskbarExtensionElement") {
+                return false;
+            }
+
+            auto extensionElement = item.try_as<ContentControl>();
+            if (!extensionElement) return false;
+
+            auto content = extensionElement.Content().try_as<FrameworkElement>();
+            if (!content || winrt::get_class_name(content) != L"SystemTray.SystemTrayFrame") {
+                return false;
+            }
+
+            systemTrayFrame = content;
+            return true;
+        });
+        return systemTrayFrame;
     }
-    if (!controlCenterButton) return false;
-    return controlCenterButton.ActualWidth() < 5;
+
+    return FindChildByClassName(xamlRootContent, L"SystemTray.SystemTrayFrame");
+}
+
+bool IsSecondaryTaskbar(XamlRoot xamlRoot) {
+    if (!xamlRoot) return false;
+
+    auto content = xamlRoot.Content().try_as<FrameworkElement>();
+    auto child = FindSystemTrayFrame(content);
+    if (!child ||
+        !(child = FindChildByName(child, L"SystemTrayFrameGrid")) ||
+        !(child = FindChildByName(child, L"ControlCenterButton")) ||
+        !(child = FindChildByClassName(child, L"Windows.UI.Xaml.Controls.Grid")) ||
+        !(child = FindChildByName(child, L"ContentPresenter")) ||
+        !(child = FindChildByClassName(child, L"Windows.UI.Xaml.Controls.ItemsPresenter"))) {
+        // Unknown layouts should not cause the taskbar to be suppressed.
+        return false;
+    }
+
+    // Secondary taskbars don't populate the system-icons presenter.
+    if (VisualTreeHelper::GetChildrenCount(child) == 0) return true;
+
+    auto systemIconsPanel = EnumerateChildren(child, [](FrameworkElement item) {
+        return !!item.try_as<Panel>();
+    });
+    
+    return systemIconsPanel && VisualTreeHelper::GetChildrenCount(systemIconsPanel) == 0;
 }
 
 // Simplified text creation helper
@@ -480,6 +673,10 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
 
         std::lock_guard<std::mutex> lock(g_overlayMutex);
 
+        // g_unloading is set before overlays are removed under this lock.
+        // Skip here if unloading won the race while this function was preparing.
+        if (g_unloading) return;
+
         auto* entry = FindRootEntry(root);
         if (!entry) {
             g_trackedRoots.push_back({ root, {} });
@@ -504,7 +701,8 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
         const bool shouldShow = number <= 10;
         const bool visibilityChanged = buttonInfo.isVisible != shouldShow;
         const bool numberChanged = buttonInfo.currentNumber != number;
-        const bool needsNewOverlay = !buttonInfo.overlay || (numberChanged && buttonInfo.overlay);
+        auto overlay = buttonInfo.overlay.get();
+        const bool needsNewOverlay = !overlay || numberChanged;
 
         if (!visibilityChanged && !numberChanged && !needsNewOverlay) {
             vector.push_back(buttonInfo);
@@ -514,7 +712,8 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
         // Create new overlay if needed
         if (needsNewOverlay) {
             RemoveExistingOverlays(iconPanelElement);
-            buttonInfo.overlay = nullptr;
+            buttonInfo.overlay = {};
+            overlay = nullptr;
 
             auto newOverlay = CreateNumberOverlay(number);
             if (newOverlay) {
@@ -522,13 +721,15 @@ void UpdateButtonOverlay(FrameworkElement button, int number) {
                 
                 // Insert the new overlay just before the last child to ensure it appears above the icon, but below any other elements like badges or progress indicators
                 children.InsertAt(children.Size() - 1, newOverlay);
-                buttonInfo.overlay = newOverlay;
+                overlay = newOverlay;
+                buttonInfo.overlay = winrt::make_weak(newOverlay);
             }
         }
 
-        // Update visibility
-        if (buttonInfo.overlay && visibilityChanged) {
-            buttonInfo.overlay.Visibility(shouldShow ? Visibility::Visible : Visibility::Collapsed);
+        // Update visibility. A freshly created overlay is also set here, since
+        // the Windows key may currently be held (or not) in "hold to show" mode.
+        if (overlay && (visibilityChanged || needsNewOverlay)) {
+            overlay.Visibility(shouldShow ? Visibility::Visible : Visibility::Collapsed);
         }
 
         buttonInfo.currentNumber = number;
@@ -596,6 +797,11 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
     try {
         const auto xamlRoot = taskbarRepeater.XamlRoot();
         if (!xamlRoot) return;
+
+        // Track secondary taskbars even while their numbers are disabled, so
+        // RefreshAllTaskbars can reach them when the setting is enabled.
+        RegisterRepeater(taskbarRepeater);
+
         if (!ShouldShowOnAllTaskbars() && IsSecondaryTaskbar(xamlRoot)) return;
         
         // Clean up any tracked roots that are no longer valid
@@ -611,41 +817,16 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
             );
         }
 
-        auto panel = taskbarRepeater.as<Panel>();
-        if (!panel) return;
-
-        auto children = panel.Children();
-        std::vector<std::pair<double, FrameworkElement>> buttons;
-
-        for (uint32_t i = 0; i < children.Size(); i++) {
-            auto child = children.GetAt(i).try_as<FrameworkElement>();
-            if (!child) continue;
-
-            if (child.Name() != L"TaskListButton") continue;
-            if (child.Visibility() != Visibility::Visible) continue;
-            if (child.ActualWidth() <= 0 || child.ActualHeight() <= 0) continue;
-            if (child.Opacity() <= 0.1) continue;
-
-            double x = child.ActualOffset().x;
-            if (x < 0) continue;
-
-            buttons.push_back({x, child});
-        }
+        auto buttons = GetOrderedButtons(taskbarRepeater);
 
         if (buttons.empty()) {
             Wh_Log(L"UpdateAllTaskbarNumbers: No valid buttons found, skipping");
             return;
         }
 
-        std::sort(buttons.begin(), buttons.end(), [](const auto& a, const auto& b) {
-            return a.first < b.first;
-        });
-
-        Wh_Log(L"UpdateAllTaskbarNumbers: Found %zu taskbar buttons", buttons.size());
-
         // Clean up buttons no longer present
         std::unordered_set<FrameworkElement> currentButtons;
-        for (const auto& [pos, button] : buttons) {
+        for (const auto& button : buttons) {
             currentButtons.insert(button);
         }
 
@@ -678,7 +859,7 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
         void* lastGroupId = nullptr;
 
         for (size_t i = 0; i < buttons.size(); i++) {
-            auto button = buttons[i].second;
+            auto button = buttons[i];
             // Use the native ITaskGroup pointer as group identity.
             // Buttons in the same app group share the same ITaskGroup.
             UIElement buttonElement = button.as<UIElement>();
@@ -705,6 +886,34 @@ void UpdateAllTaskbarNumbers(FrameworkElement taskbarRepeater) {
     }
 }
 
+// Rebuild the overlays on all known taskbars (e.g. after a settings change).
+void RefreshAllTaskbars() {
+    std::vector<RepeaterEntry> repeaters;
+    {
+        std::lock_guard<std::mutex> lock(g_overlayMutex);
+        repeaters = g_repeaters;
+    }
+
+    for (const auto& entry : repeaters) {
+        try {
+            auto repeater = entry.repeater.get();
+            if (!repeater) continue;
+
+            auto dispatcher = repeater.Dispatcher();
+            if (!dispatcher) continue;
+
+            dispatcher.RunAsync(
+                CoreDispatcherPriority::Normal,
+                DispatchedHandler([repeater]() {
+                    if (!g_unloading) UpdateAllTaskbarNumbers(repeater);
+                })
+            );
+        } catch (...) {
+            LogException(__FUNCTION__);
+        }
+    }
+}
+
 void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
     // Call the original function first
     if (TaskListButton_UpdateVisualStates_Original) {
@@ -718,10 +927,6 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
 
         auto taskListButtonElement = taskListButtonIUnknown.as<FrameworkElement>();
         if (!taskListButtonElement) return;
-
-        if (auto xamlRoot = taskListButtonElement.XamlRoot()) {
-            if (!ShouldShowOnAllTaskbars() && IsSecondaryTaskbar(xamlRoot)) return;
-        }
 
         auto parent = VisualTreeHelper::GetParent(taskListButtonElement).as<FrameworkElement>();
         if (!parent || parent.Name() != L"TaskbarFrameRepeater") return;
@@ -840,6 +1045,7 @@ void Wh_ModAfterInit() {
 
 void Wh_ModBeforeUninit() {
     g_unloading = true;
+    UnregisterLayoutHandlers();
     RemoveAllNumberOverlays();
 }
 
@@ -849,4 +1055,5 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed, clearing existing overlays");
     LoadSettings();
     RemoveAllNumberOverlays();
+    RefreshAllTaskbars();
 }
