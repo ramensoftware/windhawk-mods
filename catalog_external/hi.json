@@ -4435,6 +4435,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4d5072cccb72426c53d3a02028c88053da0eeab8/mods/purple-glass-start.wh.cpp"
       }
     },
+    "quick-launch-dock-plus": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798888029097,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798888029097,
+        "users": 0
+      },
+      "metadata": {
+        "author": "tuaa-zho",
+        "compilerOptions": "-lshell32 -lcomdlg32 -lgdi32 -luser32 -lole32 -loleaut32 -ldwmapi -lcomctl32 -ladvapi32 -lshcore",
+        "description": "Keep one list of apps, files, folders and websites on any combination of screen edges. Reorder once and every dock follows.",
+        "github": "https://github.com/tuaa-zho",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Quick Launch Dock Plus",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9554",
+      "source": {
+        "sha256": "dbf9b7b95768cfc8ad6e7123d766b83c4dfff734914cc30069b214263995399f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e25dcbb2b7c94752d39146fd5642f6fe8f55837/mods/quick-launch-dock-plus.wh.cpp"
+      }
+    },
     "razer-mouse-control": {
       "details": {
         "defaultSorting": 0,

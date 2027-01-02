@@ -2,12 +2,30 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2027-01-02T10:01:14.000Z</updated>
+    <updated>2027-01-02T11:02:58.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Vision 1.2027.0101]]></title>
+        <id>https://windhawk.net/mods/vision#eaf1b5cc2b294ee57dacc2777ebb70422df7a244</id>
+        <link href="https://windhawk.net/mods/vision"/>
+        <updated>2027-01-02T11:02:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a per-window Warm Tint blue light filter (<code>Ctrl + Shift + Alt + Wheel</code> and <code>Double-Click</code>) with its own saved per-app presets and warmer default colors.</li>
+<li>Removed the title-bar <code>%</code> control.</li>
+<li>Settings were regrouped; customized dim color, &quot;Keep Dim When Unfocused&quot;, Screenshot Visibility, and &quot;Restore Opacity During Excluded Captures&quot; options reset to their defaults.</li>
+<li>Made the Acrylic HUD seekbar smoother and kept it visible when adjusting background windows.</li>
+<li>Overlays now close reliably with their window, stay in their window's layer beneath tool palettes and find bars, leave app-set transparency untouched, and match the system title-bar height.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ashix</name>
+            <uri>https://github.com/k-ashix</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Quick Launch for Windows 11 1.1.0]]></title>
         <id>https://windhawk.net/mods/quick-launch#65ca7a6d46685bc67c263029add34bf60823ea68</id>
@@ -552,68 +570,6 @@ settings.</li>
         <author>
             <name>Roberto Gogoni</name>
             <uri>https://github.com/robertogogoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Perceived Volume Calibration 1.0]]></title>
-        <id>https://windhawk.net/mods/perceived-volume-calibration#b82a848feb09ddec5cf13586d27489026d7b6f6c</id>
-        <link href="https://windhawk.net/mods/perceived-volume-calibration"/>
-        <updated>2026-12-31T23:04:11.000Z</updated>
-        <content type="html"><![CDATA[<h1>Perceived Volume Calibration</h1>
-<p>For speakers that are so loud that the whole useful range is squeezed into the
-first few volume steps.</p>
-<p><img src="https://raw.githubusercontent.com/hosein8810/windhawk-mods/screenshots/perceived-volume-calibration.png" alt="The calibration card in Settings"></p>
-<p>You choose three loudness levels by ear, and the mod rebuilds the volume scale
-around them:</p>
-<table>
-<thead>
-<tr>
-<th>Volume</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>0</td>
-<td>Silent</td>
-</tr>
-<tr>
-<td>1</td>
-<td>The quietest level you can still hear</td>
-</tr>
-<tr>
-<td>50</td>
-<td>Your comfortable listening level</td>
-</tr>
-<tr>
-<td>100</td>
-<td>The loudest you ever want</td>
-</tr>
-</tbody>
-</table>
-<p>Between these points the level changes evenly in decibels, which matches how
-loudness is heard.</p>
-<h2>Setup</h2>
-<ol>
-<li>After enabling the mod, sign out and back in once (so that the taskbar and
-volume flyout pick up the new scale).</li>
-<li>Open <strong>Settings &gt; System &gt; Sound</strong>. Under <strong>Volume</strong>, press <strong>Calibrate</strong>.</li>
-<li>Follow the three steps and press <strong>Save</strong>.</li>
-</ol>
-<p>Calibration is stored per output device, so speakers and headphones each get
-their own. Devices you haven't calibrated, and microphones, are not changed.</p>
-<h2>Notes</h2>
-<ul>
-<li>The new scale is what the Windows volume controls show and use (volume keys,
-quick settings, Settings, the volume mixer). Other programs that read the
-system volume directly still see the original numbers.</li>
-<li><strong>Reset</strong> in Settings (or disabling the mod) returns to the standard Windows
-scale. Your current loudness doesn't change, only the number shown for it.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Hosein</name>
-            <uri>https://github.com/hosein8810</uri>
         </author>
     </entry>
 </feed>
