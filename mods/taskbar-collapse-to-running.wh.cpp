@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              taskbar-collapse-to-running
 // @name            Taskbar collapse to running apps
-// @description     Hides pinned taskbar icons whose app is not running. Hover, rest on, or click the empty taskbar to reveal.
-// @version         1.1.0
+// @description     Collapse taskbar down to running apps and reveal them on demand.
+// @version         1.2.0
 // @author          Lars
 // @github          https://github.com/LarsGudm
 // @license         MIT
@@ -15,32 +15,38 @@
 /*
 # Taskbar collapse to running apps
 
-Left click on the empty taskbar to collapse icons down to only display running apps. Click again to reveal.
-There's also a hover mode to reveal apps when cursor rests on the open taskbar, or use a custom hotkey!
+Click the empty part of the taskbar to display only running apps. Click again to reveal.
+There's also a hover mode to reveal apps when cursor rests on the open taskbar - or use a custom hotkey!
 
 ![Demo](https://i.imgur.com/jgDv8Su.gif)
 
-## Collapse/Uncollapse
+## Collapse/Reveal modes
+* **Click** - left-click empty taskbar to toggle (default setting)
+* **Hover** - rest the cursor on empty taskbar to reveal
+* **Rest** - hover, but triggers only below the "Rest speed" setting.
+* **Hotkey only** - toggle collapse (default: `Ctrl+Alt+T`)
 
-* **Hotkey** (default: `Ctrl+Alt+T`) toggle collapse
-* **Click** (default) — left-click empty taskbar to toggle
-* **Hover** — rest the cursor on empty taskbar
-* **Rest** — hover, but triggers only below **Rest speed**
-* **Start** — reveal while Start menu is open.
+### Extra options
+* **Start** - reveal while Start menu is open (off by default)
+* **Deadzone padding** - creates a safe area around taskbar elements where click/hover/rest reveal won't take.
 
+&nbsp;
 
-**Padding around elements** keeps reveals clear of every other taskbar element.
+---
 
-
-*Hovering effect not included. For that, you should check out **Taskbar Dock Animation** by **Ph0en1x-dev**!
-
-*And for the icon sizing and spacing, check out **Taskbar height and icon size**, made by the OG **m417z**.
+## Credits
+\* Visual-tree helpers adapted from **Taskbar Labels** by **m417z** \
+\* Thanks to https://easings.net/ for the easing curve values. 
 
 ## Notes
-* Built with Claude and tested on Windows 11 build 26200.
-* While mod is enabled, Windows' own taskbar button animations are switched off.
-* Does not work with left or right positioned taskbars. Yet... Animations slide horizontally, always.
-* Thanks to https://easings.net/ for the easing curve values.
+\* Built with Claude and tested on Windows 11. \
+\* While the mod is enabled, Windows' own taskbar button animations are switched off.
+
+### Other recommended mods
+\* [Taskbar Dock Animation](https://windhawk.net/mods/taskbar-dock-animation) 
+by **Ph0en1x-dev** - the icon hover effect shown in the gif. \
+\* [Taskbar height and icon size](https://windhawk.net/mods/taskbar-icon-size) 
+by **m417z** - for icon sizing and spacing.
 */
 // ==/WindhawkModReadme==
 
@@ -55,7 +61,13 @@ There's also a hover mode to reveal apps when cursor rests on the open taskbar, 
   - click: Click
   - rest: Rest
   - hover: Hover
-  - never: None, hotkey only
+  - hotkey: Hotkey only
+- NarrowOverflow: true
+  $name: Narrow overflow layout
+  $description: >-
+    (Recommended) Simplifies the overflow chevron and always keeps one 
+    empty slot free for clicking. Also turns off Windows' "Show smaller 
+    taskbar buttons", which would interfere with the layout.
 - RevealOnWinStart: false
   $name: Reveal on Start Menu
   $description: >-
@@ -64,7 +76,21 @@ There's also a hover mode to reveal apps when cursor rests on the open taskbar, 
   $name: Uncollapsed at startup
   $description: >-
     Reveal full taskbar when the mod loads. Off restores the last collapse
-    state when mod reloads (*applies only to Click and None triggers)
+    state when mod reloads (*applies only to Click and Hotkey only triggers)
+- FadeNotRunning: true
+  $name: Fade not-running apps
+  $description: >-
+    Fades the not-running apps out before the mid-transition cut and in after
+    it, over a quarter of the animation. Off cuts them instantly.
+- DimNotRunning: false
+  $name: Dim not-running apps
+  $description: >-
+    Dims the icons of pinned apps that aren't running (does not impact performance)
+- DimAmountPct: 38
+  $name: Dim amount (%)
+  $description: >-
+    How much the icons dim; 100 is invisible (only applies to: Dim
+    not-running apps)
 - AnimationMode: slide
   $name: Reveal animation
   $description: >-
@@ -79,9 +105,9 @@ There's also a hover mode to reveal apps when cursor rests on the open taskbar, 
   - sine: easeInOutSine
   - cubic: easeInOutCubic
   - circ: easeInOutCirc
-- AnimationDurationMs: 240
+- AnimationDurationMs: 300
   $name: Animation length (ms)
-- SnappinessPct: 50
+- SnappinessPct: 30
   $name: Snappiness (%)
   $description: >-
     How much of the motion the mid-transition cut takes. The icons travel to
@@ -98,7 +124,7 @@ There's also a hover mode to reveal apps when cursor rests on the open taskbar, 
   $description: >-
     How slow the cursor must be moving across empty taskbar area to count as resting (only applies to: Reveal trigger > Rest)
 - ElementPaddingPx: 12
-  $name: Padding around elements (px)
+  $name: Deadzone padding (px)
   $description: >-
     Safe area around every taskbar element to prevent unwanted transitions.
 - HoverGraceMs: 150
@@ -124,7 +150,6 @@ There's also a hover mode to reveal apps when cursor rests on the open taskbar, 
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
-#include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.h>
@@ -170,6 +195,7 @@ bool PostApply(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher,
 constexpr double kSpeedSampleStaleMs = 150.0;
 
 constexpr int kTimerIntervalMs = 100;
+constexpr double kPlateStillMs = 250;
 
 struct EasingCurve {
     double x1;
@@ -198,7 +224,7 @@ EasingCurve const& CurveFor(CurveId id) {
 }
 
 enum class AnimationMode { None, Slide };
-enum class RevealTrigger { Never, Hover, Rest, Click };
+enum class RevealTrigger { Hotkey, Hover, Rest, Click };
 
 // GapClose: hide instantly, hold the gap a beat, then ease the row shut.
 enum class AnimKind { Accordion, GapClose };
@@ -220,6 +246,10 @@ struct {
     std::atomic<CurveId> animationCurve;
     std::atomic<int> animationDurationMs;
     std::atomic<int> snappinessPct;
+    std::atomic<bool> fadeNotRunning;
+    std::atomic<bool> dimNotRunning;
+    std::atomic<int> dimAmountPct;
+    std::atomic<bool> NarrowOverflow;
 } g_settings;
 
 bool IsHoverLike(RevealTrigger t) {
@@ -321,9 +351,29 @@ struct FrameContext {
     std::vector<winrt::weak_ref<FrameworkElement>> hiddenByUs;
     // Containers hidden on suspicion; shown again the moment they have an icon.
     std::vector<winrt::weak_ref<FrameworkElement>> phantomHidden;
+    // The overflow flyout's list and the idle entries hidden in it. The list
+    // sits outside every frame; the first frame on its thread keeps these.
+    winrt::weak_ref<FrameworkElement> flyoutRepeater;
+    std::vector<winrt::weak_ref<FrameworkElement>> flyoutHidden;
+    winrt::event_token flyoutLayoutToken{};
+    bool flyoutHooked = false;
+    // Icons this mod dimmed, with the opacity each is restored to.
+    std::vector<std::pair<winrt::weak_ref<FrameworkElement>, double>>
+        dimmedByUs;
     std::vector<winrt::weak_ref<FrameworkElement>> lastButtons;
     std::vector<DeanimatedButton> deanimated;
+    // Buttons Windows emptied for reuse, their background fade held off.
+    struct StilledPlate {
+        winrt::weak_ref<FrameworkElement> button;
+        winrt::weak_ref<Controls::Border> plate;
+        BrushTransition fade{nullptr};
+        double shownSinceMs = 0;
+    };
+    std::vector<StilledPlate> stilledPlates;
     std::vector<SlideEntry> slides;
+    // Overflow setting the strip was last measured with; -1 never synced.
+    int NarrowOverflowApplied = -1;
+    bool vertical = false;
 
     // Visibility state currently on screen; -1 until the first apply.
     int appliedCollapse = -1;
@@ -337,8 +387,8 @@ struct FrameContext {
     // divergence from the table kills the run.
     struct PlanEntry {
         FrameworkElement element{nullptr};
-        double startX = 0;
-        double finalX = 0;
+        double startAlong = 0;
+        double finalAlong = 0;
         // On the bar per phase, not raw Visibility: Windows parks overflowed
         // icons off-screen, still Visible.
         bool visibleBefore = false;
@@ -348,9 +398,21 @@ struct FrameContext {
         bool animate = true;
     };
     std::vector<PlanEntry> animPlan;
+    // Row length the last reveal pushed into the overflow, which the next
+    // collapse brings back. Remembered: overflowed buttons are cleared
+    // containers and cannot be asked.
+    double overflowedLength = 0;
+    // Where the chevron stood after the last animated collapse, negative
+    // when Windows retired it, and the frame length that held for.
+    double chevronLandedAlong = -1;
+    double chevronLandedFrame = 0;
     // Strip child count when the run began; a change is divergence.
     int animChildCount = -1;
     bool animSwapped = false;
+    // Fade factor last written to the fading icons.
+    double animFade = 0;
+    // False cuts at the apex instead: the setting is off, or the row overflows.
+    bool animFadeRun = false;
     // Collapse run ended; the real hides land on the next dispatcher pass.
     bool animFinalizePending = false;
     std::vector<float> animGapOffsets;
@@ -358,10 +420,17 @@ struct FrameContext {
         FrameworkElement element{nullptr};
         double opacity = 1;
         double maxWidth = 0;
+        // The tick drives its opacity through the run; the rest stay at zero.
+        bool fades = false;
     };
     // Held transparent and widthless for the run, so a re-show by Windows
     // neither draws nor takes space; StopAnimation restores whatever is left.
     std::vector<GapHidden> gapHidden;
+    // Buttons Windows pulled in from the overflow as a gap-close began, with
+    // the opacity each is given back when the run ends.
+    std::vector<std::pair<FrameworkElement, double>> gapArrivals;
+    // The gap run opens a slot instead: an app started while collapsed.
+    bool gapOpening = false;
     std::vector<FrameworkElement> animButtons;
     winrt::event_token renderingToken{};
     bool renderingHooked = false;
@@ -496,6 +565,13 @@ using TaskListButton_get_IsRunning_t = HRESULT(__cdecl*)(void* pThis,
                                                          bool* running);
 TaskListButton_get_IsRunning_t TaskListButton_get_IsRunning_Original;
 
+// The promoted flag, on the same interface and called the same way. Optional:
+// without it a promotion made before Narrow overflow came on just lingers.
+TaskListButton_get_IsRunning_t TaskListButton_get_IsMostRecentlyUsed;
+using TaskListButton_put_IsMostRecentlyUsed_t = HRESULT(__cdecl*)(void* pThis,
+                                                                  bool value);
+TaskListButton_put_IsMostRecentlyUsed_t TaskListButton_put_IsMostRecentlyUsed;
+
 // Fails open: hide only on a positive answer from the exact runtime class.
 bool TaskListButton_IsRunning(FrameworkElement taskListButtonElement) {
     if (!TaskListButton_get_IsRunning_Original ||
@@ -512,7 +588,6 @@ bool TaskListButton_IsRunning(FrameworkElement taskListButtonElement) {
     }
     return isRunning;
 }
-
 
 // Snapshot for loops that write Visibility: the UpdateVisualStates hook can
 // push into hiddenByUs from inside such a write.
@@ -554,10 +629,15 @@ bool TakeFromHiddenSet(std::vector<winrt::weak_ref<FrameworkElement>>& hidden,
     return found;
 }
 
-void DeanimateButton(FrameContext& ctx,
-                     FrameworkElement button,
-                     PCWSTR where) {
-    // Every pass, not strip-once: one stripped too early slides forever.
+bool IsInRecyclePool(FrameContext& ctx, FrameworkElement const& element);
+
+void DeanimateButton(FrameContext& ctx, FrameworkElement button) {
+    if (IsInRecyclePool(ctx, button)) {
+        return;
+    }
+    // Every pass, not strip-once: Windows re-arms ImplicitAnimations on every
+    // button at an item add and at drag start, and one stripped too early
+    // slides forever.
     DeanimatedButton* known = nullptr;
     for (size_t i = 0; i < ctx.deanimated.size();) {
         auto resolved = ctx.deanimated[i].button.get();
@@ -588,14 +668,6 @@ void DeanimateButton(FrameContext& ctx,
         if (implicit_ && !known->originalImplicit) {
             known->originalImplicit = implicit_;
         }
-        if (transitions || (visual && implicit_)) {
-            try {
-                Wh_Log(L"re-armed T=%d I=%d at %s: %s", transitions ? 1 : 0,
-                       (visual && implicit_) ? 1 : 0, where,
-                       winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(button).c_str());
-            } catch (winrt::hresult_error const&) {
-            }
-        }
     }
 
     if (transitions) {
@@ -606,19 +678,17 @@ void DeanimateButton(FrameContext& ctx,
     }
 }
 
-
 // Only the reversible pair (Transitions, ImplicitAnimations); the implicit
 // show/hide channel has no getter and must stay Windows'.
 void DeanimateRunSet(FrameContext& ctx,
-                     std::vector<FrameworkElement> const& buttons,
-                     PCWSTR where) {
+                     std::vector<FrameworkElement> const& buttons) {
     for (auto const& button : buttons) {
-        DeanimateButton(ctx, button, where);
+        DeanimateButton(ctx, button);
     }
     // Start and search recentre with the row, so they go still too.
     if (auto repeater = ctx.repeater.get()) {
         EnumChildElements(repeater, [&](FrameworkElement child) {
-            DeanimateButton(ctx, child, where);
+            DeanimateButton(ctx, child);
             return false;
         });
     }
@@ -633,8 +703,9 @@ void ReanimateButtons(FrameContext& ctx) {
 
         try {
             button.Transitions(entry.originalTransitions);
-            if (auto visual = Hosting::ElementCompositionPreview::
-                    GetElementVisual(button)) {
+            if (auto visual =
+                    Hosting::ElementCompositionPreview::GetElementVisual(
+                        button)) {
                 visual.ImplicitAnimations(entry.originalImplicit);
             }
         } catch (winrt::hresult_error const&) {
@@ -738,22 +809,41 @@ SlideEntry* EnsureSlide(FrameContext& ctx, FrameworkElement const& element) {
     return entry;
 }
 
-// Zero on a never-slid element is a no-op: sweeps must not seat transforms on
-// untouched buttons.
-void SetSlideX(FrameContext& ctx, FrameworkElement const& element, double x) {
+double Along(FrameContext const& ctx, Point pt) {
+    return ctx.vertical ? pt.Y : pt.X;
+}
+
+double LengthOf(FrameContext const& ctx, FrameworkElement const& element) {
+    return ctx.vertical ? element.ActualHeight() : element.ActualWidth();
+}
+
+// Zero on an element at rest is a no-op: sweeps must not seat a transform on
+// an untouched button, nor re-seat one on a button Windows has since pooled.
+void SetSlide(FrameContext& ctx,
+              FrameworkElement const& element,
+              double along) {
     try {
-        if (x == 0 && !FindSlide(ctx, element)) {
-            return;
+        if (along == 0) {
+            auto resting = FindSlide(ctx, element);
+            if (!resting ||
+                (resting->transform.X() == 0 && resting->transform.Y() == 0)) {
+                return;
+            }
         }
-        EnsureSlide(ctx, element)->transform.X(x);
+        auto entry = EnsureSlide(ctx, element);
+        if (ctx.vertical) {
+            entry->transform.Y(along);
+        } else {
+            entry->transform.X(along);
+        }
     } catch (winrt::hresult_error const&) {
     }
 }
 
-double GetSlideX(FrameContext& ctx, FrameworkElement const& element) {
+double GetSlide(FrameContext& ctx, FrameworkElement const& element) {
     try {
         if (auto entry = FindSlide(ctx, element)) {
-            return entry->transform.X();
+            return ctx.vertical ? entry->transform.Y() : entry->transform.X();
         }
     } catch (winrt::hresult_error const&) {
     }
@@ -768,6 +858,7 @@ void DetachSlides(FrameContext& ctx) {
         }
         try {
             entry.transform.X(0);
+            entry.transform.Y(0);
             auto current = element.RenderTransform();
             if (entry.group) {
                 if (SameObject(current, entry.group)) {
@@ -800,21 +891,252 @@ bool IsParkedOffBar(FrameContext& ctx, FrameworkElement const& button) {
         return false;
     }
     try {
-        double x =
-            button.TransformToVisual(frame).TransformPoint(Point{0, 0}).X;
-        double frameWidth = frame.ActualWidth();
-        return x < -1 || (frameWidth > 0 && x > frameWidth);
+        double along = Along(
+            ctx, button.TransformToVisual(frame).TransformPoint(Point{0, 0}));
+        double frameLength = LengthOf(ctx, frame);
+        return along < -1 || (frameLength > 0 && along > frameLength);
     } catch (winrt::hresult_error const&) {
         return false;
     }
 }
 
+// An overflowed button sits in Windows' recycle pool, far off the bar, and the
+// mod writes nothing to it there. Not IsParkedOffBar: a button that just slid
+// reads off the bar at a landing, and only the pool sits this far out.
+bool IsInRecyclePool(FrameContext& ctx, FrameworkElement const& element) {
+    auto frame = ctx.frame.get();
+    if (!frame) {
+        return false;
+    }
+    try {
+        return Along(ctx, element.TransformToVisual(frame).TransformPoint(
+                              Point{0, 0})) < -5000;
+    } catch (winrt::hresult_error const&) {
+        return false;
+    }
+}
+
+// --- PLATES ---
+
+// Windows reuses app buttons, and a button's background fades between states.
+// One that last held the active app keeps that plate while it is out of use,
+// and fades it out under the next app it is given.
+bool StillPlate(FrameContext& ctx, FrameworkElement const& button) {
+    Controls::Border plate{nullptr};
+    EnumChildElements(button, [&](FrameworkElement panel) {
+        return EnumChildElements(panel, [&](FrameworkElement child) {
+                   if (child.Name() == L"BackgroundElement") {
+                       plate = child.try_as<Controls::Border>();
+                   }
+                   return plate != nullptr;
+               }) != nullptr;
+    });
+    if (!plate) {
+        return false;
+    }
+    for (auto& entry : ctx.stilledPlates) {
+        if (entry.plate.get() == plate) {
+            entry.shownSinceMs = 0;
+            return true;
+        }
+    }
+    auto fade = plate.BackgroundTransition();
+    if (!fade) {
+        return false;
+    }
+    ctx.stilledPlates.push_back(
+        {winrt::make_weak(button), winrt::make_weak(plate), fade});
+    plate.BackgroundTransition(nullptr);
+    return true;
+}
+
+// Gives the fades back, each once its button has been on the bar long enough
+// to be drawn without one. True while any is still waiting for that.
+bool ReleasePlates(FrameContext& ctx, bool all) {
+    bool waiting = false;
+    auto& entries = ctx.stilledPlates;
+    for (size_t i = 0; i < entries.size();) {
+        auto& entry = entries[i];
+        auto button = entry.button.get();
+        auto plate = entry.plate.get();
+        try {
+            if (button && plate && !all) {
+                if (button.Visibility() != Visibility::Visible ||
+                    IsInRecyclePool(ctx, button)) {
+                    entry.shownSinceMs = 0;
+                    i++;
+                    continue;
+                }
+                if (entry.shownSinceMs == 0) {
+                    entry.shownSinceMs = NowMs();
+                }
+                if (NowMs() - entry.shownSinceMs < kPlateStillMs) {
+                    waiting = true;
+                    i++;
+                    continue;
+                }
+            }
+            if (plate) {
+                plate.BackgroundTransition(entry.fade);
+            }
+        } catch (winrt::hresult_error const&) {
+        }
+        entries.erase(entries.begin() + i);
+    }
+    return waiting;
+}
+
+// --- OVERFLOW ---
+
+// Where the chevron stands along the bar, a slide of ours taken back out.
+// Negative when Windows has it hidden or parked.
+double ChevronAlong(FrameContext& ctx) {
+    auto repeater = ctx.repeater.get();
+    auto frame = ctx.frame.get();
+    double along = -1;
+    if (!repeater || !frame) {
+        return along;
+    }
+    EnumChildElements(repeater, [&](FrameworkElement child) {
+        try {
+            if (winrt::get_class_name(child) ==
+                L"Taskbar.OverflowToggleButton") {
+                if (child.Visibility() == Visibility::Visible &&
+                    !IsParkedOffBar(ctx, child)) {
+                    along = Along(ctx,
+                                  child.TransformToVisual(frame).TransformPoint(
+                                      Point{0, 0})) -
+                            GetSlide(ctx, child);
+                }
+                return true;
+            }
+        } catch (winrt::hresult_error const&) {
+        }
+        return false;
+    });
+    return along;
+}
+
+bool ChevronOnBar(FrameContext& ctx) {
+    return ChevronAlong(ctx) >= 0;
+}
+
+// Windows decides a promotion once and keeps it, so one made before Narrow
+// overflow came on outlives the hooks that block new ones. The button carries
+// the flag itself, and the divider and the widening hang off it.
+void ClearPromotedButtons(FrameContext& ctx, FrameworkElement const& repeater) {
+    if (!TaskListButton_get_IsMostRecentlyUsed ||
+        !TaskListButton_put_IsMostRecentlyUsed) {
+        return;
+    }
+    std::vector<FrameworkElement> buttons;
+    CollectTaskListButtons(repeater, 3, buttons);
+    for (auto& button : buttons) {
+        try {
+            if (winrt::get_class_name(button) != L"Taskbar.TaskListButton" ||
+                IsInRecyclePool(ctx, button)) {
+                continue;
+            }
+            void* abi = winrt::get_abi(
+                button.as<winrt::Windows::Foundation::IUnknown>());
+            bool promoted = false;
+            if (FAILED(TaskListButton_get_IsMostRecentlyUsed(abi, &promoted)) ||
+                !promoted) {
+                continue;
+            }
+            HRESULT hr = TaskListButton_put_IsMostRecentlyUsed(abi, false);
+            Wh_Log(L"Promotion cleared (%08X) on [%s]", (unsigned)hr,
+                   Automation::AutomationProperties::GetName(button).c_str());
+        } catch (winrt::hresult_error const&) {
+        }
+    }
+}
+
+// The promotion flag is applied inside the strip's layout pass, so a toggle
+// only lands on the next measure: force one.
+void SyncOverflowSettings(FrameContext& ctx) {
+    auto repeater = ctx.repeater.get();
+    auto frame = ctx.frame.get();
+    if (!repeater || !frame) {
+        return;
+    }
+
+    int even = g_settings.NarrowOverflow && !g_unloading ? 1 : 0;
+    if (ctx.NarrowOverflowApplied != even &&
+        !(ctx.NarrowOverflowApplied == -1 && even == 0)) {
+        if (even) {
+            ClearPromotedButtons(ctx, repeater);
+        }
+        try {
+            repeater.InvalidateMeasure();
+        } catch (winrt::hresult_error const&) {
+        }
+        Wh_Log(L"Narrow overflow %s, strip re-measured", even ? L"on" : L"off");
+    }
+    ctx.NarrowOverflowApplied = even;
+}
+
+// The icon, never the button: button Opacity is the runs' hide channel, and
+// the two multiply, so a held button still lands dimmed.
+// A hidden button's icon goes fully transparent. Windows can leave the icon of
+// a button it has just pulled onto the bar on screen after the button is
+// Collapsed (hit-testing no longer finds it); the leftover follows this
+// opacity, so at zero it is never seen.
+void SetIconDimmed(FrameContext& ctx,
+                   FrameworkElement const& button,
+                   bool dim,
+                   bool hidden) {
+    try {
+        auto icon = FindVisibleIcon(button, 3);
+        if (!icon) {
+            return;
+        }
+        int known = -1;
+        for (size_t i = 0; i < ctx.dimmedByUs.size();) {
+            auto resolved = ctx.dimmedByUs[i].first.get();
+            if (!resolved) {
+                ctx.dimmedByUs.erase(ctx.dimmedByUs.begin() + i);
+                continue;
+            }
+            if (resolved == icon) {
+                known = (int)i;
+            }
+            i++;
+        }
+        if (!dim && !hidden) {
+            if (known >= 0) {
+                icon.Opacity(ctx.dimmedByUs[known].second);
+                ctx.dimmedByUs.erase(ctx.dimmedByUs.begin() + known);
+            }
+            return;
+        }
+        if (known < 0) {
+            known = (int)ctx.dimmedByUs.size();
+            ctx.dimmedByUs.emplace_back(winrt::make_weak(icon), icon.Opacity());
+        }
+        double shown = dim ? 1 - (double)g_settings.dimAmountPct / 100.0 : 1.0;
+        icon.Opacity(hidden ? 0.0 : ctx.dimmedByUs[known].second * shown);
+    } catch (winrt::hresult_error const&) {
+    }
+}
+
+// Whether the idle apps on this thread's taskbars are hidden right now. The
+// overflow fit reads it inside Windows' layout pass, where no frame context
+// is at hand. Not the reveal state: a collapse hides only when it lands.
+thread_local bool t_idleHidden = false;
+
+// Whether a collapse leaves a chevron, by the rule the overflow fit applies.
+// Empty while the fit is off or has not seen a layout pass.
+std::optional<bool> OverflowFit_ChevronAfterCollapse();
+
 // With deferHide set, hides are only faded; CollapseDeferredHides lands them.
-void SetCollapseState(
+// Returns the buttons newly hidden or deferred by this call.
+int SetCollapseState(
     FrameContext& ctx,
     std::vector<FrameworkElement> const& buttons,
     bool collapse,
-    std::vector<std::pair<FrameworkElement, double>>* deferHide = nullptr) {
+    std::vector<std::pair<FrameworkElement, double>>* deferHide = nullptr,
+    std::vector<FrameworkElement>* shownButtons = nullptr) {
     int hid = 0;
     int deferred = 0;
     int shown = 0;
@@ -824,9 +1146,15 @@ void SetCollapseState(
             bool running = TaskListButton_IsRunning(button);
             bool shouldHide = collapse && !running;
 
-            if (shouldHide && IsParkedOffBar(ctx, button)) {
+            // A pooled button gets no write at all: it reports not running
+            // whatever its app is doing, and Windows may be re-preparing it.
+            if (button.Visibility() == Visibility::Visible &&
+                IsParkedOffBar(ctx, button)) {
                 continue;
             }
+
+            SetIconDimmed(ctx, button, g_settings.dimNotRunning && !running,
+                          shouldHide);
 
             if (shouldHide) {
                 // Windows' own hides stay unrecorded; recorded ones re-assert.
@@ -849,12 +1177,16 @@ void SetCollapseState(
                 if (!running && !FindVisibleIcon(button, 3)) {
                     if (!collapse && ctx.appliedCollapse == 1) {
                         Wh_Log(L"Kept hidden (no icon): %s",
-                               winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(button).c_str());
+                               Automation::AutomationProperties::GetName(button)
+                                   .c_str());
                     }
                 } else {
                     button.Visibility(Visibility::Visible);
                     TakeFromHiddenSet(ctx.hiddenByUs, button, true);
                     shown++;
+                    if (shownButtons) {
+                        shownButtons->push_back(button);
+                    }
                 }
             }
         } catch (winrt::hresult_error const&) {
@@ -871,6 +1203,40 @@ void SetCollapseState(
     }
 
     ctx.appliedCollapse = collapse ? 1 : 0;
+    t_idleHidden = collapse;
+    return hid + deferred;
+}
+
+// Each hide frees a slot Windows refills from overflow during layout, and an
+// idle refill needs hiding in turn; loop until a layout brings nothing new.
+// Bounded by time, not by a pass count: the refill comes a few apps per
+// layout, so a long overflow needs more passes, and whatever the bound cuts
+// off trickles in after the landing, one visible gap-close each.
+void SettleCollapse(FrameContext& ctx,
+                    FrameworkElement const& frame,
+                    std::vector<FrameworkElement> const& buttons) {
+    int passes = 0;
+    double startMs = NowMs();
+    while (passes < 32 && NowMs() - startMs < 250.0) {
+        passes++;
+        // The idle apps come in together, in buttons Windows may have
+        // built for the occasion: collect afresh.
+        std::vector<FrameworkElement> current;
+        if (auto repeater = ctx.repeater.get()) {
+            CollectTaskListButtons(repeater, 3, current);
+        }
+        auto const& set = current.empty() ? buttons : current;
+        DeanimateRunSet(ctx, set);
+        int hid = SetCollapseState(ctx, set, true);
+        try {
+            frame.UpdateLayout();
+        } catch (winrt::hresult_error const&) {
+            break;
+        }
+        if (hid == 0) {
+            break;
+        }
+    }
 }
 
 void OnRenderingTick(void* key);
@@ -942,16 +1308,30 @@ void StopAnimation(FrameContext& ctx) {
         }
     }
     ctx.gapHidden.clear();
+    for (auto& [element, opacity] : ctx.gapArrivals) {
+        try {
+            // An idle arrival is hidden by the next apply, a frame after this
+            // release. Its icon goes clear first, or that frame shows it.
+            if (ctx.appliedCollapse == 1 && !g_unloading &&
+                !TaskListButton_IsRunning(element)) {
+                SetIconDimmed(ctx, element, false, true);
+            }
+            element.Opacity(opacity);
+        } catch (winrt::hresult_error const&) {
+        }
+    }
+    ctx.gapArrivals.clear();
+    ctx.gapOpening = false;
     ctx.animActive = false;
     ctx.animSwapped = false;
     ctx.animFinalizePending = false;
     UnhookRendering(ctx);
     // Per element: one dead element must not strand the rest slid.
     for (auto const& button : ctx.animButtons) {
-        SetSlideX(ctx, button, 0);
+        SetSlide(ctx, button, 0);
     }
     for (auto& entry : ctx.animPlan) {
-        SetSlideX(ctx, entry.element, 0);
+        SetSlide(ctx, entry.element, 0);
     }
     ctx.animPlan.clear();
     ctx.animChildCount = -1;
@@ -974,8 +1354,20 @@ int CountStripChildren(FrameContext& ctx) {
     return count;
 }
 
-// The dry-run flips never render: everything here lands in one dispatcher
-// pass.
+// TaskbarAl: 0 packs the row from the start, 1 or absent centres it.
+bool RowIsCentred() {
+    DWORD value = 1;
+    DWORD size = sizeof(value);
+    RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        L"TaskbarAl", RRF_RT_REG_DWORD, nullptr, &value, &size);
+    return value != 0;
+}
+
+// Everything here lands in one dispatcher pass, so a reveal's layout flip and
+// its starting slides render together. A collapse flips nothing here: it
+// animates over the old layout and FinalizeCollapseRun lands the new one.
 bool BuildAnimPlan(FrameContext& ctx,
                    FrameworkElement frame,
                    bool targetCollapse) {
@@ -985,7 +1377,13 @@ bool BuildAnimPlan(FrameContext& ctx,
     std::vector<FrameworkElement> elements;
     if (auto repeater = ctx.repeater.get()) {
         EnumChildElements(repeater, [&](FrameworkElement child) {
-            elements.push_back(child);
+            // The tray's host is a child of this repeater but not part of the
+            // row; planned, it reads as a stayer that never moves and the
+            // row's tail is spaced against it.
+            if (winrt::get_class_name(child) !=
+                L"Taskbar.TaskbarExtensionElement") {
+                elements.push_back(child);
+            }
             return false;
         });
     }
@@ -994,32 +1392,31 @@ bool BuildAnimPlan(FrameContext& ctx,
         ctx.animChildCount = (int)elements.size();
     }
 
-    double frameWidth = 0;
+    double frameLength = 0;
     try {
-        frameWidth = frame.ActualWidth();
+        frameLength = LengthOf(ctx, frame);
     } catch (winrt::hresult_error const&) {
     }
 
     // On the bar: Visible and inside the strip. An icon pushed past the edge
     // is parked off-screen, still Visible, so it counts as absent.
-    auto measure = [&](FrameworkElement const& element, double* x) {
+    auto measure = [&](FrameworkElement const& element, double* along) {
         if (element.Visibility() != Visibility::Visible) {
             return false;
         }
         try {
-            *x = element.TransformToVisual(frame)
-                     .TransformPoint(Point{0, 0})
-                     .X;
-            double width = element.ActualWidth();
-            bool onBar = frameWidth <= 0 ||
-                         (*x >= -1 && *x + width <= frameWidth + 1);
+            *along = Along(ctx, element.TransformToVisual(frame).TransformPoint(
+                                    Point{0, 0}));
+            double length = LengthOf(ctx, element);
+            bool onBar = frameLength <= 0 ||
+                         (*along >= -1 && *along + length <= frameLength + 1);
             // The promoted-slot state widens the button beside the chevron and
             // shifts its glyph, so track the glyph, not the edge.
             if (onBar) {
                 if (auto icon = FindVisibleIcon(element, 3)) {
-                    *x = icon.TransformToVisual(frame)
-                             .TransformPoint(Point{0, 0})
-                             .X;
+                    *along =
+                        Along(ctx, icon.TransformToVisual(frame).TransformPoint(
+                                       Point{0, 0}));
                 }
             }
             return onBar;
@@ -1028,55 +1425,137 @@ bool BuildAnimPlan(FrameContext& ctx,
         }
     };
 
-    Wh_Log(L"plan target=%d frameWidth=%.1f children=%d elements=%d",
-           (int)targetCollapse, frameWidth, ctx.animChildCount,
-           (int)elements.size());
-    int index = 0;
     for (auto const& element : elements) {
         FrameContext::PlanEntry entry;
         entry.element = element;
-        entry.visibleBefore = measure(element, &entry.startX);
-        try {
-            Wh_Log(L"%d before onBar=%d x=%.1f w=%.1f %s", index,
-                   (int)entry.visibleBefore, entry.startX,
-                   element.ActualWidth(),
-                   winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(element).c_str());
-        } catch (winrt::hresult_error const&) {
-        }
-        index++;
+        entry.visibleBefore = measure(element, &entry.startAlong);
         ctx.animPlan.push_back(std::move(entry));
     }
 
-    bool priorCollapse = ctx.appliedCollapse == 1;
-    SetCollapseState(ctx, ctx.animButtons, targetCollapse);
-    // Hiding icons can pull others out of the overflow, which re-runs layout;
-    // one pass measures a half-settled row.
-    for (int pass = 0; pass < 3; pass++) {
-        frame.UpdateLayout();
-    }
-    // The flip can seat a retired container back in the row, on top of a
-    // real icon; the pre-plan check ran while it was still collapsed.
-    if (auto repeater = ctx.repeater.get()) {
-        if (HidePhantomButtons(ctx, repeater, frame, L"plan") > 0) {
+    if (targetCollapse) {
+        // Worked out, never rehearsed: flipping the live row to measure it
+        // drains the overflow and spends Windows' entrance animation on a
+        // layout that lasts one pass. The buttons the collapse will hide
+        // leave, the chevron with them unless the overflow outlives the
+        // collapse, and every stayer closes up by the
+        // lengths leaving before it. A centred row then shifts as a whole to
+        // where Windows will seat its new length.
+        FrameContext::PlanEntry* chevron = nullptr;
+        for (auto& entry : ctx.animPlan) {
+            entry.visibleAfter = entry.visibleBefore;
+            entry.animate = entry.visibleBefore;
+            if (!entry.visibleBefore) {
+                continue;
+            }
+            try {
+                bool isButton =
+                    std::find(ctx.animButtons.begin(), ctx.animButtons.end(),
+                              entry.element) != ctx.animButtons.end();
+                if (isButton) {
+                    entry.visibleAfter =
+                        TaskListButton_IsRunning(entry.element);
+                } else if (winrt::get_class_name(entry.element) ==
+                           L"Taskbar.OverflowToggleButton") {
+                    entry.visibleAfter = false;
+                    chevron = &entry;
+                }
+            } catch (winrt::hresult_error const&) {
+            }
+        }
+        // With Narrow overflow the mod's own rule decides the chevron, and
+        // the same number of apps stands before it in both states: a chevron
+        // that stays does not move. Without it Windows decides, and that
+        // cannot be worked out ahead: it leaves an app behind the chevron
+        // that would fit, and a re-measure does not make it look again. Then
+        // the chevron does what it did at the last collapse, and a miss
+        // costs one jump at the landing.
+        std::optional<bool> ruled;
+        if (chevron) {
+            ruled = OverflowFit_ChevronAfterCollapse();
+        }
+        bool chevronStays = ruled ? *ruled
+                                  : chevron && ctx.chevronLandedAlong >= 0 &&
+                                        ctx.chevronLandedFrame == frameLength;
+        double chevronFinal =
+            ruled ? chevron->startAlong : ctx.chevronLandedAlong;
+        if (chevron) {
+            chevron->visibleAfter = chevronStays;
+        }
+        double recentre = 0;
+        // A full row stays where it is.
+        if (frameLength > 0 && RowIsCentred() && !chevronStays) {
+            double left = frameLength;
+            double right = 0;
+            double leaving = 0;
+            for (auto& entry : ctx.animPlan) {
+                if (!entry.visibleBefore) {
+                    continue;
+                }
+                try {
+                    double edge = Along(
+                        ctx,
+                        entry.element.TransformToVisual(frame).TransformPoint(
+                            Point{0, 0}));
+                    double length = LengthOf(ctx, entry.element);
+                    left = std::min(left, edge);
+                    right = std::max(right, edge + length);
+                    if (!entry.visibleAfter) {
+                        leaving += length;
+                    }
+                } catch (winrt::hresult_error const&) {
+                }
+            }
+            double returning = ChevronOnBar(ctx) ? ctx.overflowedLength : 0;
+            if (left < right) {
+                double length = right - left - leaving + returning;
+                // Mid-frame, unless the tray is in the way: a row the tray
+                // pushes left ends where it ends now.
+                recentre =
+                    std::min((frameLength - length) / 2, right - length) - left;
+            }
+        }
+        for (auto& entry : ctx.animPlan) {
+            if (entry.visibleBefore && entry.visibleAfter) {
+                double closed = 0;
+                for (auto& other : ctx.animPlan) {
+                    if (other.visibleBefore && !other.visibleAfter &&
+                        other.startAlong < entry.startAlong) {
+                        try {
+                            closed += LengthOf(ctx, other.element);
+                        } catch (winrt::hresult_error const&) {
+                        }
+                    }
+                }
+                entry.finalAlong = &entry == chevron
+                                       ? chevronFinal
+                                       : entry.startAlong - closed + recentre;
+            }
+        }
+    } else {
+        SetCollapseState(ctx, ctx.animButtons, targetCollapse);
+        // Showing icons can push others into the overflow, which re-runs
+        // layout; one pass measures a half-settled row.
+        for (int pass = 0; pass < 3; pass++) {
             frame.UpdateLayout();
         }
-    }
-    try {
-        Wh_Log(L"after layout: children=%d frameWidth=%.1f",
-               CountStripChildren(ctx), frame.ActualWidth());
-    } catch (winrt::hresult_error const&) {
-    }
-    index = 0;
-    for (auto& entry : ctx.animPlan) {
-        entry.visibleAfter = measure(entry.element, &entry.finalX);
-        entry.animate = entry.visibleBefore || entry.visibleAfter;
-        try {
-            Wh_Log(L"%d after  onBar=%d x=%.1f w=%.1f animate=%d", index,
-                   (int)entry.visibleAfter, entry.finalX,
-                   entry.element.ActualWidth(), (int)entry.animate);
-        } catch (winrt::hresult_error const&) {
+        // The flip can seat a retired container back in the row, on top of a
+        // real icon; the pre-plan check ran while it was still collapsed.
+        if (auto repeater = ctx.repeater.get()) {
+            if (HidePhantomButtons(ctx, repeater, frame, L"plan") > 0) {
+                frame.UpdateLayout();
+            }
         }
-        index++;
+        ctx.overflowedLength = 0;
+        for (auto& entry : ctx.animPlan) {
+            entry.visibleAfter = measure(entry.element, &entry.finalAlong);
+            entry.animate = entry.visibleBefore || entry.visibleAfter;
+            if (entry.visibleBefore && !entry.visibleAfter) {
+                try {
+                    ctx.overflowedLength += LengthOf(ctx, entry.element);
+                } catch (winrt::hresult_error const&) {
+                }
+            }
+        }
     }
     // The chevron is Windows' to retire: held invisible in its slot, never
     // folded, so nothing reflows mid-plan.
@@ -1108,7 +1587,7 @@ bool BuildAnimPlan(FrameContext& ctx,
                 continue;
             }
             try {
-                if (entry.element.ActualWidth() <= 34.0 ||
+                if (LengthOf(ctx, entry.element) <= 34.0 ||
                     winrt::get_class_name(entry.element) !=
                         L"Taskbar.TaskListButton") {
                     continue;
@@ -1125,138 +1604,72 @@ bool BuildAnimPlan(FrameContext& ctx,
             }
         }
     }
-    if (targetCollapse) {
-        // Collapse animates over the old layout; put it back. A reveal
-        // keeps the final layout live from frame one instead.
-        SetCollapseState(ctx, ctx.animButtons, priorCollapse);
-        for (int pass = 0; pass < 3; pass++) {
-            frame.UpdateLayout();
-        }
-    }
-
-    // haveStart: one-sided entries that only have startX get finalX synth'd
-    // (disappearing); the other call fills startX for appearing ones.
+    // The row as an array of slot lengths: closing (or opening) a one-sided
+    // entry's slot moves everything past it, and stayers keep their own
+    // travel. One-sided entries between two stayers share that closing
+    // evenly, so their spacing stays even mid-run; with no stayer past them
+    // each closes its own slot in full, toward the last stayer before it.
+    // haveStart fills finalAlong for disappearing entries, the other call
+    // startAlong for appearing ones.
     auto fill = [&](bool haveStart) {
-        std::vector<FrameContext::PlanEntry*> known;
-        std::vector<FrameContext::PlanEntry*> missing;
+        std::vector<FrameContext::PlanEntry*> row;
         for (auto& entry : ctx.animPlan) {
-            if (!entry.animate) {
-                continue;
-            }
-            if (entry.visibleBefore && entry.visibleAfter) {
-                known.push_back(&entry);
-            } else if (haveStart ? entry.visibleBefore : entry.visibleAfter) {
-                missing.push_back(&entry);
+            if (entry.animate &&
+                (haveStart ? entry.visibleBefore : entry.visibleAfter)) {
+                row.push_back(&entry);
             }
         }
         auto key = [&](FrameContext::PlanEntry* entry) {
-            return haveStart ? entry->startX : entry->finalX;
-        };
-        auto deltaOf = [&](FrameContext::PlanEntry* entry) {
-            return haveStart ? entry->finalX - entry->startX
-                             : entry->startX - entry->finalX;
+            return haveStart ? entry->startAlong : entry->finalAlong;
         };
         std::stable_sort(
-            known.begin(), known.end(),
+            row.begin(), row.end(),
             [&](FrameContext::PlanEntry* a, FrameContext::PlanEntry* b) {
                 return key(a) < key(b);
             });
-        for (auto* entry : missing) {
-            double k = key(entry);
-            FrameContext::PlanEntry* left = nullptr;
-            FrameContext::PlanEntry* right = nullptr;
-            for (auto* candidate : known) {
-                if (key(candidate) <= k) {
-                    left = candidate;
+        auto travelOf = [&](FrameContext::PlanEntry* entry) {
+            return haveStart ? entry->finalAlong - entry->startAlong
+                             : entry->startAlong - entry->finalAlong;
+        };
+        std::vector<FrameContext::PlanEntry*> run;
+        FrameContext::PlanEntry* lead = nullptr;
+        auto settle = [&](FrameContext::PlanEntry* trail) {
+            double span = lead && trail ? key(trail) - key(lead) : 0;
+            double closed = 0;
+            for (auto* entry : run) {
+                double travel = lead ? travelOf(lead) : 0;
+                if (span > 0.5) {
+                    travel += (travelOf(trail) - travel) *
+                              (key(entry) - key(lead)) / span;
                 } else {
-                    right = candidate;
-                    break;
+                    try {
+                        closed += LengthOf(ctx, entry->element);
+                    } catch (winrt::hresult_error const&) {
+                    }
+                    travel -= closed;
                 }
+                (haveStart ? entry->finalAlong : entry->startAlong) =
+                    key(entry) + travel;
             }
-            double delta = 0;
-            if (left && right) {
-                double span = key(right) - key(left);
-                double u = span > 0.5 ? (k - key(left)) / span : 0.5;
-                delta = deltaOf(left) + (deltaOf(right) - deltaOf(left)) * u;
-            } else if (left) {
-                delta = deltaOf(left);
-            } else if (right) {
-                delta = deltaOf(right);
-            }
-            if (haveStart) {
-                entry->finalX = entry->startX + delta;
+            run.clear();
+        };
+        for (auto* entry : row) {
+            if (entry->visibleBefore && entry->visibleAfter) {
+                settle(entry);
+                lead = entry;
             } else {
-                entry->startX = entry->finalX + delta;
+                run.push_back(entry);
             }
         }
+        settle(nullptr);
     };
     fill(true);
     fill(false);
 
-    // Synthesis derives motion from the row's own icons; when none of them
-    // moves (none on the bar, or the running ones are the first pins in
-    // order), every one-sided entry lands in place. Fan them from the right
-    // edge of what stays instead.
-    auto rowMoves = [&]() {
-        for (auto& entry : ctx.animPlan) {
-            if (!entry.animate || !entry.visibleBefore ||
-                !entry.visibleAfter) {
-                continue;
-            }
-            for (auto const& button : ctx.animButtons) {
-                if (button == entry.element) {
-                    if (std::abs(entry.finalX - entry.startX) > 0.5) {
-                        return true;
-                    }
-                    break;
-                }
-            }
-        }
-        return false;
-    };
-
-    auto anchorToVisible = [&](bool beforePhase) {
-        double anchor = 0;
-        bool have = false;
-        for (auto& entry : ctx.animPlan) {
-            if (!entry.animate ||
-                (beforePhase ? !entry.visibleBefore : !entry.visibleAfter)) {
-                continue;
-            }
-            double right = beforePhase ? entry.startX : entry.finalX;
-            try {
-                right += entry.element.ActualWidth();
-            } catch (winrt::hresult_error const&) {
-            }
-            if (!have || right > anchor) {
-                anchor = right;
-                have = true;
-            }
-        }
-        if (!have) {
-            return;
-        }
-        for (auto& entry : ctx.animPlan) {
-            bool otherSideOnly =
-                beforePhase ? (!entry.visibleBefore && entry.visibleAfter)
-                            : (entry.visibleBefore && !entry.visibleAfter);
-            if (!otherSideOnly || !entry.animate) {
-                continue;
-            }
-            if (beforePhase) {
-                entry.startX = anchor;
-            } else {
-                entry.finalX = anchor;
-            }
-        }
-    };
-    if (!rowMoves()) {
-        anchorToVisible(true);
-        anchorToVisible(false);
-    }
-
     // Appearing icons hold their slots transparent until the apex: an opacity
-    // cut cannot tear against the translations, a layout flip can.
+    // cut cannot tear against the translations, a layout flip can. An icon
+    // the reveal sends to the overflow is already in Windows' recycle pool
+    // and gets no slide.
     if (!targetCollapse) {
         for (auto& entry : ctx.animPlan) {
             if (!entry.animate) {
@@ -1268,19 +1681,26 @@ bool BuildAnimPlan(FrameContext& ctx,
                     held.element = entry.element;
                     held.opacity = entry.element.Opacity();
                     held.maxWidth = entry.element.MaxWidth();
+                    held.fades = true;
                     entry.element.Opacity(0);
                     ctx.gapHidden.push_back(std::move(held));
-                    SetSlideX(ctx, entry.element, 0);
-                } else if (entry.visibleBefore) {
-                    SetSlideX(ctx, entry.element,
-                              entry.startX - entry.finalX);
+                    SetSlide(ctx, entry.element, 0);
+                } else if (entry.visibleBefore && entry.visibleAfter) {
+                    SetSlide(ctx, entry.element,
+                             entry.startAlong - entry.finalAlong);
                 }
             } catch (winrt::hresult_error const&) {
             }
         }
     }
-    // Seat every slide here, in dispatcher context, not in the first tick.
+
+    ctx.animFadeRun = g_settings.fadeNotRunning;
+    // Seat every slide here, in dispatcher context, not in the first tick. An
+    // entry absent from the run's layout is in the recycle pool and gets none.
     for (auto& entry : ctx.animPlan) {
+        if (!(targetCollapse ? entry.visibleBefore : entry.visibleAfter)) {
+            continue;
+        }
         if (entry.animate) {
             try {
                 EnsureSlide(ctx, entry.element);
@@ -1297,9 +1717,9 @@ bool BuildAnimPlan(FrameContext& ctx,
         }
     }
 
-    // The flips above make Windows re-arm its reposition animations in this
-    // same pass; strip again last, or the commit animates.
-    DeanimateRunSet(ctx, ctx.animButtons, L"plan");
+    // A reveal's flip makes Windows re-arm its reposition animations in this
+    // same pass; strip last, or the commit animates.
+    DeanimateRunSet(ctx, ctx.animButtons);
 
     return !ctx.animPlan.empty();
 }
@@ -1316,14 +1736,15 @@ void RestoreRepairedPhantoms(FrameContext& ctx, FrameworkElement frame) {
         // Nothing hidden on suspicion may outlive the suspicion.
         bool restore = false;
         PCWSTR why = L"threw";
-        double x = 0;
+        double along = 0;
         try {
-            x = element.TransformToVisual(frame).TransformPoint(Point{0, 0}).X;
-            double frameWidth = frame.ActualWidth();
+            along = Along(ctx, element.TransformToVisual(frame).TransformPoint(
+                                   Point{0, 0}));
+            double frameLength = LengthOf(ctx, frame);
             if (FindVisibleIcon(element, 3)) {
                 why = L"has icon";
                 restore = true;
-            } else if (x < 0 || (frameWidth > 0 && x > frameWidth)) {
+            } else if (along < 0 || (frameLength > 0 && along > frameLength)) {
                 why = L"off bar";
                 restore = true;
             }
@@ -1336,11 +1757,12 @@ void RestoreRepairedPhantoms(FrameContext& ctx, FrameworkElement frame) {
         }
         std::wstring name = L"?";
         try {
-            name = std::wstring(winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(element));
+            name = std::wstring(
+                Automation::AutomationProperties::GetName(element));
         } catch (winrt::hresult_error const&) {
         }
         try {
-            Wh_Log(L"Phantom restored (%s) at x=%.1f: %s", why, x,
+            Wh_Log(L"Phantom restored (%s) at along=%.1f: %s", why, along,
                    name.c_str());
             element.Visibility(Visibility::Visible);
         } catch (winrt::hresult_error const&) {
@@ -1351,15 +1773,16 @@ void RestoreRepairedPhantoms(FrameContext& ctx, FrameworkElement frame) {
 
 // A phantom: a container the taskbar started tearing down and left in the
 // row, icon already dropped, drawing its plate over the real button at the
-// same spot (the stray highlight). Two buttons at one X, one without an icon,
-// identifies it. Windows re-shows the container itself if it reuses it.
+// same spot (the stray highlight). Two buttons at one position along the strip,
+// one without an icon, identifies it. Windows re-shows the container itself if
+// it reuses it.
 int HidePhantomButtons(FrameContext& ctx,
                        FrameworkElement repeater,
                        FrameworkElement frame,
                        PCWSTR where) {
     struct Candidate {
         FrameworkElement element{nullptr};
-        double x = 0;
+        double along = 0;
         bool hasIcon = false;
     };
     std::vector<Candidate> row;
@@ -1377,12 +1800,14 @@ int HidePhantomButtons(FrameContext& ctx,
             }
             Candidate candidate;
             candidate.element = child;
-            candidate.x =
-                child.TransformToVisual(frame).TransformPoint(Point{0, 0}).X;
+            candidate.along = Along(
+                ctx,
+                child.TransformToVisual(frame).TransformPoint(Point{0, 0}));
             // Parked containers and overflow entries sit thousands of pixels
             // off-screen; not this check's business.
-            double frameWidth = frame.ActualWidth();
-            if (candidate.x < 0 || (frameWidth > 0 && candidate.x > frameWidth)) {
+            double frameLength = LengthOf(ctx, frame);
+            if (candidate.along < 0 ||
+                (frameLength > 0 && candidate.along > frameLength)) {
                 return false;
             }
             candidate.hasIcon = FindVisibleIcon(child, 3) != nullptr;
@@ -1401,20 +1826,23 @@ int HidePhantomButtons(FrameContext& ctx,
             if (other.element == candidate.element || !other.hasIcon) {
                 continue;
             }
-            if (std::abs(candidate.x - other.x) > 1.0) {
+            if (std::abs(candidate.along - other.along) > 1.0) {
                 continue;
             }
             // Names first, on their own: the hide must not hang on a log.
             std::wstring candName = L"?";
             std::wstring otherName = L"?";
             try {
-                candName = std::wstring(winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(candidate.element));
-                otherName = std::wstring(winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(other.element));
+                candName =
+                    std::wstring(Automation::AutomationProperties::GetName(
+                        candidate.element));
+                otherName = std::wstring(
+                    Automation::AutomationProperties::GetName(other.element));
             } catch (winrt::hresult_error const&) {
             }
             try {
-                Wh_Log(L"Phantom hidden (%s) at x=%.1f: %s over %s", where,
-                       candidate.x, candName.c_str(), otherName.c_str());
+                Wh_Log(L"Phantom hidden (%s) at along=%.1f: %s over %s", where,
+                       candidate.along, candName.c_str(), otherName.c_str());
                 candidate.element.Visibility(Visibility::Collapsed);
                 ctx.phantomHidden.push_back(
                     winrt::make_weak(candidate.element));
@@ -1440,12 +1868,13 @@ int VerifyRowSettled(FrameContext& ctx, FrameworkElement root, int depth) {
     int repairs = 0;
     EnumChildElements(root, [&](FrameworkElement child) {
         try {
-            double slide = GetSlideX(ctx, child);
+            double slide = GetSlide(ctx, child);
             if (slide != 0) {
-                Wh_Log(L"Settle repair: slide %.1f on %s (%s)", slide,
-                       winrt::get_class_name(child).c_str(),
-                       winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(child).c_str());
-                SetSlideX(ctx, child, 0);
+                Wh_Log(
+                    L"Settle repair: slide %.1f on %s (%s)", slide,
+                    winrt::get_class_name(child).c_str(),
+                    Automation::AutomationProperties::GetName(child).c_str());
+                SetSlide(ctx, child, 0);
                 repairs++;
             }
         } catch (winrt::hresult_error const&) {
@@ -1457,48 +1886,66 @@ int VerifyRowSettled(FrameContext& ctx, FrameworkElement root, int depth) {
     return repairs;
 }
 
+// Order of the next running button to return around a collapse landing.
+// Windows delays each entrance by the button's index in the whole list, hidden
+// pins included; the entrance hook restaggers by this instead, until
+// t_landingEntranceUntilMs. That outlives the settle: a button Windows has to
+// build first asks for its entrance a tick after the landing.
+thread_local int t_landingEntranceOrder = 0;
+thread_local double t_landingEntranceUntilMs = 0;
+
 // Off the render clock on purpose: a layout flip inside the Rendering handler
 // can land a frame apart from that tick's composition writes.
 void FinalizeCollapseRun(FrameContext& ctx) {
     ctx.animFinalizePending = false;
-    Wh_Log(L"finalize: plan=%d gapHidden=%d hiddenByUs=%d",
-           (int)ctx.animPlan.size(), (int)ctx.gapHidden.size(),
-           (int)ctx.hiddenByUs.size());
     // Windows re-arms its reposition animations between the apex and here;
     // strip them again, or the layout flip glides or strands the survivors.
     for (auto& entry : ctx.animPlan) {
         try {
-            DeanimateButton(ctx, entry.element, L"finalize-pre");
+            DeanimateButton(ctx, entry.element);
         } catch (winrt::hresult_error const&) {
         }
     }
     std::vector<FrameworkElement> buttons = ctx.animButtons;
-    try {
-        SetCollapseState(ctx, buttons, true);
-    } catch (winrt::hresult_error const&) {
-        Wh_Log(L"Collapse finalize: SetCollapseState threw");
-    }
-    // The hides make Windows re-arm again before this pass commits: flush,
-    // strip, then clear the translations, or the commit animates.
+    // The hides make Windows re-arm again before the pass commits, and its
+    // overflow drain can surface non-running icons; settle hides them in this
+    // pass or they render for a frame.
     if (auto frame = ctx.frame.get()) {
+        t_landingEntranceOrder = 0;
+        t_landingEntranceUntilMs = std::numeric_limits<double>::infinity();
         try {
-            frame.UpdateLayout();
+            SettleCollapse(ctx, frame, buttons);
+        } catch (winrt::hresult_error const&) {
+            Wh_Log(L"Collapse finalize: SettleCollapse threw");
+        }
+        t_landingEntranceUntilMs = NowMs() + 250;
+        ctx.chevronLandedAlong = ChevronAlong(ctx);
+        try {
+            ctx.chevronLandedFrame = LengthOf(ctx, frame);
         } catch (winrt::hresult_error const&) {
         }
     }
-    // The flush runs Windows' overflow drain, which can surface non-running
-    // icons; hide them in this pass or they render for a frame.
-    try {
-        SetCollapseState(ctx, buttons, true);
-    } catch (winrt::hresult_error const&) {
-    }
-    if (auto frame = ctx.frame.get()) {
+    DeanimateRunSet(ctx, buttons);
+    // Back from the overflow: Windows clears its reposition animation off
+    // these icons, bar the last one's, where it plays over the entrance. An
+    // icon left with composition Translation on ignores Windows' park under
+    // the bar and shows at rest until its entrance starts.
+    for (auto& entry : ctx.animPlan) {
+        if (entry.visibleBefore) {
+            continue;
+        }
         try {
-            frame.UpdateLayout();
+            if (entry.element.Visibility() != Visibility::Visible) {
+                continue;
+            }
+            if (auto icon = FindVisibleIcon(entry.element, 3)) {
+                DeanimateButton(ctx, icon);
+                Hosting::ElementCompositionPreview::SetIsTranslationEnabled(
+                    icon, false);
+            }
         } catch (winrt::hresult_error const&) {
         }
     }
-    DeanimateRunSet(ctx, buttons, L"finalize");
     StopAnimation(ctx);
     // From the frame, not the cached row: the cached container can be stale.
     if (auto frame = ctx.frame.get()) {
@@ -1520,14 +1967,20 @@ void StartAnimation(FrameContext& ctx,
     ctx.animActive = true;
     ctx.animKind = AnimKind::Accordion;
     ctx.animTargetCollapse = targetCollapse;
-    ctx.animStartMs = NowMs();
     ctx.animSwapped = false;
+    // Where the fading icons stand at frame one: leaving ones opaque, arriving
+    // ones held at zero by the plan.
+    ctx.animFade = targetCollapse ? 1 : 0;
     ctx.animButtons = std::move(buttons);
     bool planned = false;
     if (auto frame = ctx.frame.get()) {
-        // No pre-sort: the plan assigns fold order from measured X itself.
+        // No pre-sort: the plan assigns fold order from the measured
+        // along-position itself.
         planned = BuildAnimPlan(ctx, frame, targetCollapse);
     }
+    // After the plan: its layout passes can take most of a run's duration
+    // when icons leave overflow, and a clock started earlier skips the slide.
+    ctx.animStartMs = NowMs();
     if (!planned) {
         SetCollapseState(ctx, ctx.animButtons, targetCollapse);
         StopAnimation(ctx);
@@ -1536,18 +1989,22 @@ void StartAnimation(FrameContext& ctx,
     HookRendering(ctx, ctx.key);
 }
 
-void MeasureGapOffsets(FrameContext& ctx, FrameworkElement frame) {
+void MeasureGapOffsets(FrameContext& ctx,
+                       FrameworkElement frame,
+                       std::vector<FrameworkElement> const& opened) {
     std::vector<FrameworkElement> survivors;
-    std::vector<double> oldX;
+    std::vector<double> oldAlong;
+    double frameLength = LengthOf(ctx, frame);
     for (auto const& button : ctx.animButtons) {
         if (button.Visibility() != Visibility::Visible) {
             continue;
         }
         try {
-            double x =
-                button.TransformToVisual(frame).TransformPoint(Point{0, 0}).X;
+            double along = Along(
+                ctx,
+                button.TransformToVisual(frame).TransformPoint(Point{0, 0}));
             survivors.push_back(button);
-            oldX.push_back(x);
+            oldAlong.push_back(along);
         } catch (winrt::hresult_error const&) {
         }
     }
@@ -1557,7 +2014,9 @@ void MeasureGapOffsets(FrameContext& ctx, FrameworkElement frame) {
         return;
     }
 
-    DeanimateRunSet(ctx, ctx.animButtons, L"gap-prelayout");
+    // Keep: without this strip a drag reorder leaves a double gap. The channel
+    // responsible was never identified.
+    DeanimateRunSet(ctx, ctx.animButtons);
     frame.UpdateLayout();
 
     // A re-show inside that layout pass reads as gaps already closed; repair
@@ -1577,14 +2036,41 @@ void MeasureGapOffsets(FrameContext& ctx, FrameworkElement frame) {
     }
 
     bool anyMoved = false;
+    std::vector<size_t> arrived;
+    auto parkedAt = [&](double along) {
+        return along < -1 || (frameLength > 0 && along > frameLength);
+    };
+    std::vector<FrameworkElement> kept;
     for (size_t i = 0; i < ctx.animButtons.size(); i++) {
+        auto const& button = ctx.animButtons[i];
         double offset = 0;
+        // One just shown was never laid out: its old spot means nothing.
+        bool wasParked =
+            parkedAt(oldAlong[i]) ||
+            std::find(opened.begin(), opened.end(), button) != opened.end();
         try {
-            double newX = ctx.animButtons[i]
-                              .TransformToVisual(frame)
-                              .TransformPoint(Point{0, 0})
-                              .X;
-            offset = oldX[i] - newX;
+            // An idle app Windows pulled in during that pass was hidden as it
+            // arrived (HideIdleArrival). A hidden survivor would stop the run.
+            if (button.Visibility() != Visibility::Visible) {
+                continue;
+            }
+            double newAlong = Along(
+                ctx,
+                button.TransformToVisual(frame).TransformPoint(Point{0, 0}));
+            // Gone behind the chevron: Windows' button now, and one it hides
+            // would stop the run.
+            if (ctx.gapOpening && parkedAt(newAlong)) {
+                continue;
+            }
+            if (!wasParked) {
+                // One that left the bar (the chevron, retired) has nowhere
+                // to slide from: its new spot is Windows' parking place.
+                if (!parkedAt(newAlong)) {
+                    offset = oldAlong[i] - newAlong;
+                }
+            } else if (!parkedAt(newAlong)) {
+                arrived.push_back(kept.size());
+            }
         } catch (winrt::hresult_error const&) {
         }
         if (offset > 0.5 || offset < -0.5) {
@@ -1592,15 +2078,29 @@ void MeasureGapOffsets(FrameContext& ctx, FrameworkElement frame) {
         } else {
             offset = 0;
         }
+        kept.push_back(button);
         ctx.animGapOffsets.push_back((float)offset);
     }
+    ctx.animButtons = std::move(kept);
     if (!anyMoved) {
         ctx.animGapOffsets.clear();
         return;
     }
 
     for (size_t i = 0; i < ctx.animButtons.size(); i++) {
-        SetSlideX(ctx, ctx.animButtons[i], ctx.animGapOffsets[i]);
+        SetSlide(ctx, ctx.animButtons[i], ctx.animGapOffsets[i]);
+    }
+
+    // The gap just made lets Windows pull a button in from the overflow, into
+    // a slot its neighbour is still sliding out of. Windows does not always
+    // play that button's entrance, so it is held unseen for the run.
+    for (size_t i : arrived) {
+        try {
+            auto const& button = ctx.animButtons[i];
+            ctx.gapArrivals.emplace_back(button, button.Opacity());
+            button.Opacity(0);
+        } catch (winrt::hresult_error const&) {
+        }
     }
 }
 
@@ -1609,8 +2109,10 @@ void MeasureGapOffsets(FrameContext& ctx, FrameworkElement frame) {
 void StartGapCloseAnimation(
     FrameContext& ctx,
     std::vector<FrameworkElement> const& buttons,
-    std::vector<std::pair<FrameworkElement, double>> deferHide) {
-    Wh_Log(L"run start gapclose hides=%d", (int)deferHide.size());
+    std::vector<std::pair<FrameworkElement, double>> deferHide,
+    std::vector<FrameworkElement> const& opened = {}) {
+    Wh_Log(L"run start gapclose hides=%d opened=%d", (int)deferHide.size(),
+           (int)opened.size());
     // Everything the repeater lays out: on a centred bar Start and search
     // shift too.
     ctx.animButtons.clear();
@@ -1631,34 +2133,123 @@ void StartGapCloseAnimation(
     ctx.animTargetCollapse = ctx.appliedCollapse == 1;
     ctx.animStartMs = NowMs();
     ctx.animSwapped = false;
+    ctx.gapOpening = !opened.empty();
     CollapseDeferredHides(ctx, deferHide);
     if (auto frame = ctx.frame.get()) {
-        MeasureGapOffsets(ctx, frame);
+        MeasureGapOffsets(ctx, frame, opened);
+    }
+    if (ctx.gapOpening) {
+        // No hold before the slide, and the chevron may have joined the strip
+        // in that layout.
+        ctx.animSwapped = true;
+        ctx.animStartMs = NowMs();
+        ctx.animChildCount = CountStripChildren(ctx);
     }
     if (ctx.animGapOffsets.empty()) {
         StopAnimation(ctx);
         return;
     }
-    float maxOffset = 0;
-    for (float offset : ctx.animGapOffsets) {
-        if (std::abs(offset) > std::abs(maxOffset)) {
-            maxOffset = offset;
-        }
-    }
-    Wh_Log(L"gapclose survivors=%d maxOffset=%.1f", (int)ctx.animButtons.size(),
-           maxOffset);
     // The hide and freeze re-armed Windows' animations mid-pass; strip last.
-    DeanimateRunSet(ctx, ctx.animButtons, L"gap-last");
+    DeanimateRunSet(ctx, ctx.animButtons);
     HookRendering(ctx, ctx.key);
 }
 
 // --- APPLY & RENDER ---
+
+// While collapsed the overflow flyout lists running apps only. Windows
+// collapses the per-window entries itself and never shows an entry again; see
+// OverflowFlyoutLayout_ShouldIncludeElement_Hook.
+void SyncFlyoutList(FrameContext& ctx, bool collapse) {
+    if (!collapse || g_unloading) {
+        std::vector<FrameworkElement> hidden;
+        for (auto& weak : ctx.flyoutHidden) {
+            if (auto button = weak.get()) {
+                hidden.push_back(button);
+            }
+        }
+        ctx.flyoutHidden.clear();
+        for (auto& button : hidden) {
+            try {
+                // Recycled since for a running app: that entry is Windows'
+                // call.
+                if (!TaskListButton_IsRunning(button)) {
+                    button.Visibility(Visibility::Visible);
+                }
+            } catch (winrt::hresult_error const&) {
+            }
+        }
+        return;
+    }
+    auto repeater = ctx.flyoutRepeater.get();
+    if (!repeater) {
+        return;
+    }
+    std::vector<FrameworkElement> buttons;
+    CollectTaskListButtons(repeater, 0, buttons);
+    for (auto& button : buttons) {
+        try {
+            if (button.Visibility() == Visibility::Visible &&
+                !TaskListButton_IsRunning(button)) {
+                button.Visibility(Visibility::Collapsed);
+                if (!TakeFromHiddenSet(ctx.flyoutHidden, button, false)) {
+                    ctx.flyoutHidden.push_back(winrt::make_weak(button));
+                }
+            }
+        } catch (winrt::hresult_error const&) {
+        }
+    }
+}
+
+void UntrackFlyoutList(FrameContext& ctx) {
+    if (!ctx.flyoutHooked) {
+        return;
+    }
+    ctx.flyoutHooked = false;
+    if (auto list = ctx.flyoutRepeater.get()) {
+        try {
+            list.LayoutUpdated(ctx.flyoutLayoutToken);
+        } catch (winrt::hresult_error const&) {
+        }
+    }
+    ctx.flyoutRepeater = nullptr;
+}
+
+// Windows writes an entry's Visibility after UpdateVisualStates has fired for
+// it, so a hide from that hook is overwritten, and one from the posted apply
+// lands a frame late: the flyout opens full and then shrinks. LayoutUpdated
+// falls between the two, after Windows' pass and before the frame is drawn.
+// The handler must be revoked before unload, wherever the context dies.
+void TrackFlyoutList(FrameContext& ctx, FrameworkElement const& list) {
+    if (ctx.flyoutHooked && ctx.flyoutRepeater.get() == list) {
+        return;
+    }
+    UntrackFlyoutList(ctx);
+    ctx.flyoutRepeater = winrt::make_weak(list);
+    void* key = ctx.key;
+    ctx.flyoutLayoutToken =
+        list.LayoutUpdated([key](IInspectable const&, IInspectable const&) {
+            if (g_unloading) {
+                return;
+            }
+            try {
+                if (FrameContext* ctx = GetFrameContext(key)) {
+                    SyncFlyoutList(*ctx, g_reveal == RevealState::Collapsed);
+                }
+            } catch (...) {
+            }
+        });
+    ctx.flyoutHooked = true;
+}
 
 // Never runs mid-animation; reports false so pending work can retry.
 bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
     auto frame = ctx.frame.get();
     if (!frame) {
         return false;
+    }
+    ctx.vertical = frame.ActualHeight() > frame.ActualWidth();
+    if (!collapse) {
+        t_landingEntranceUntilMs = 0;
     }
 
     std::vector<FrameworkElement> buttons;
@@ -1686,7 +2277,8 @@ bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
         }
     }
 
-    // Before anything counts: a phantom is a visible button to every line below.
+    // Before anything counts: a phantom is a visible button to every line
+    // below.
     RestoreRepairedPhantoms(ctx, frame);
     if (auto repeater = ctx.repeater.get()) {
         if (HidePhantomButtons(ctx, repeater, frame, L"apply") > 0) {
@@ -1694,6 +2286,9 @@ bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
             CollectTaskListButtons(repeater, 3, buttons);
         }
     }
+
+    SyncOverflowSettings(ctx);
+    SyncFlyoutList(ctx, collapse);
 
     // Only replace the known-good set on success: a rebuild that walks up
     // empty must not leave IsPointerClearOfButtons with nothing to test.
@@ -1709,7 +2304,7 @@ bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
     // Windows' animations play from a hidden icon's old spot; off while the mod
     // manages the row.
     if (!g_unloading) {
-        DeanimateRunSet(ctx, buttons, L"apply");
+        DeanimateRunSet(ctx, buttons);
     }
 
     bool instant = instantRequested || ctx.appliedCollapse < 0 ||
@@ -1724,10 +2319,29 @@ bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
                        g_settings.animationMode == AnimationMode::Slide &&
                        (collapse ? 1 : 0) == ctx.appliedCollapse;
     std::vector<std::pair<FrameworkElement, double>> deferHide;
-    SetCollapseState(ctx, buttons, collapse,
-                     animateGaps ? &deferHide : nullptr);
+    std::vector<FrameworkElement> opened;
+    bool instantReveal =
+        instant && !collapse && ctx.appliedCollapse == 1 && !g_unloading;
+    if (instant && collapse) {
+        SettleCollapse(ctx, frame, buttons);
+    } else {
+        SetCollapseState(ctx, buttons, collapse,
+                         animateGaps ? &deferHide : nullptr,
+                         animateGaps && collapse ? &opened : nullptr);
+    }
+    if (instantReveal) {
+        // Windows re-arms its slides inside this layout; stripped before the
+        // frame is drawn, or the running apps glide across the idle ones.
+        try {
+            frame.UpdateLayout();
+            DeanimateRunSet(ctx, buttons);
+        } catch (winrt::hresult_error const&) {
+        }
+    }
     if (!deferHide.empty()) {
         StartGapCloseAnimation(ctx, buttons, std::move(deferHide));
+    } else if (!opened.empty()) {
+        StartGapCloseAnimation(ctx, buttons, {}, opened);
     } else if (!ctx.animActive) {
         // A recycled container can resurface with a stale slide. Shallow here,
         // on every taskbar event; the landing does the deep sweep.
@@ -1740,7 +2354,10 @@ bool ApplyToFrame(FrameContext& ctx, bool collapse, bool instantRequested) {
 
 void OnRenderingTick(void* key) {
     FrameContext* ctx = GetFrameContext(key);
-    if (!ctx || !ctx->animActive) {
+    if (!ctx) {
+        return;
+    }
+    if (!ctx->animActive) {
         return;
     }
 
@@ -1750,9 +2367,10 @@ void OnRenderingTick(void* key) {
     }
 
     double duration = (double)g_settings.animationDurationMs;
-    double t = duration > 0
-                   ? std::clamp((NowMs() - ctx->animStartMs) / duration, 0.0, 1.0)
-                   : 1.0;
+    double t =
+        duration > 0
+            ? std::clamp((NowMs() - ctx->animStartMs) / duration, 0.0, 1.0)
+            : 1.0;
     double eased = CubicBezierEase(CurveFor(g_settings.animationCurve), t);
 
     int childCount = CountStripChildren(*ctx);
@@ -1837,8 +2455,18 @@ void OnRenderingTick(void* key) {
         double factor =
             1.0 - CubicBezierEase(CurveFor(g_settings.animationCurve), closeT);
         for (size_t i = 0; i < ctx->animButtons.size(); i++) {
-            SetSlideX(*ctx, ctx->animButtons[i],
-                      ctx->animGapOffsets[i] * factor);
+            SetSlide(*ctx, ctx->animButtons[i],
+                     ctx->animGapOffsets[i] * factor);
+        }
+        if (ctx->gapOpening) {
+            // Unseen until its neighbour is halfway out of the slot.
+            for (auto& [element, opacity] : ctx->gapArrivals) {
+                try {
+                    element.Opacity(opacity *
+                                    std::clamp(1.0 - 2.0 * factor, 0.0, 1.0));
+                } catch (winrt::hresult_error const&) {
+                }
+            }
         }
         return;
     }
@@ -1860,11 +2488,13 @@ void OnRenderingTick(void* key) {
                 if ((entry.element.Visibility() == Visibility::Visible) !=
                     entry.visiblePhase1) {
                     try {
-                        Wh_Log(L"accordion diverge: vis flip on %s expect=%d "
-                               L"swapped=%d",
-                               winrt::Windows::UI::Xaml::Automation::AutomationProperties::GetName(entry.element).c_str(),
-                               (int)entry.visiblePhase1,
-                               (int)ctx->animSwapped);
+                        Wh_Log(
+                            L"accordion diverge: vis flip on %s expect=%d "
+                            L"swapped=%d",
+                            Automation::AutomationProperties::GetName(
+                                entry.element)
+                                .c_str(),
+                            (int)entry.visiblePhase1, (int)ctx->animSwapped);
                     } catch (winrt::hresult_error const&) {
                     }
                     diverged = true;
@@ -1884,7 +2514,7 @@ void OnRenderingTick(void* key) {
         std::vector<FrameworkElement> buttons = ctx->animButtons;
         for (auto& entry : ctx->animPlan) {
             try {
-                DeanimateButton(*ctx, entry.element, L"diverge");
+                DeanimateButton(*ctx, entry.element);
             } catch (winrt::hresult_error const&) {
             }
         }
@@ -1893,44 +2523,64 @@ void OnRenderingTick(void* key) {
         return;
     }
 
-    if (t >= 0.5 && !ctx->animSwapped) {
-        ctx->animSwapped = true;
-        // Opacity only at the apex; layout never moves mid-run.
-        if (ctx->animTargetCollapse) {
+    // Opacity only, on the run's own clock and not the easing; layout never
+    // moves mid-run. Leaving icons reach zero at the apex, arriving ones
+    // start from it; without the fade both cut there.
+    bool collapse = ctx->animTargetCollapse;
+    double fade = (t >= 0.5) != collapse ? 1.0 : 0.0;
+    if (ctx->animFadeRun) {
+        fade = std::clamp((collapse ? 0.5 - t : t - 0.5) / 0.25, 0.0, 1.0);
+    }
+    if (fade != ctx->animFade) {
+        // Leaving icons are recorded as they start to go, and arriving ones
+        // released once whole: an icon is held no longer than it is changing.
+        if (collapse && ctx->animFade == 1.0) {
             for (auto& entry : ctx->animPlan) {
-                if (!entry.animate) {
+                if (!entry.animate || !entry.visibleBefore ||
+                    entry.visibleAfter) {
                     continue;
                 }
                 try {
-                    if (entry.visibleBefore && !entry.visibleAfter) {
-                        FrameContext::GapHidden held;
-                        held.element = entry.element;
-                        held.opacity = entry.element.Opacity();
-                        held.maxWidth = entry.element.MaxWidth();
-                        entry.element.Opacity(0);
-                        ctx->gapHidden.push_back(std::move(held));
-                    }
+                    FrameContext::GapHidden held;
+                    held.element = entry.element;
+                    held.opacity = entry.element.Opacity();
+                    held.maxWidth = entry.element.MaxWidth();
+                    held.fades = true;
+                    ctx->gapHidden.push_back(std::move(held));
                 } catch (winrt::hresult_error const&) {
                 }
             }
-        } else {
-            for (auto& entry : ctx->gapHidden) {
-                try {
-                    entry.element.Opacity(entry.opacity);
-                } catch (winrt::hresult_error const&) {
-                }
-            }
-            ctx->gapHidden.clear();
         }
-        // The flip can prompt fresh animations while the tick is paused.
+        ctx->animFade = fade;
+        for (auto& held : ctx->gapHidden) {
+            if (!held.fades) {
+                continue;
+            }
+            try {
+                held.element.Opacity(held.opacity * fade);
+            } catch (winrt::hresult_error const&) {
+            }
+        }
+        if (!collapse && fade == 1.0) {
+            std::erase_if(
+                ctx->gapHidden,
+                [](FrameContext::GapHidden const& held) { return held.fades; });
+        }
+    }
+
+    if (t >= 0.5 && !ctx->animSwapped) {
+        ctx->animSwapped = true;
+        // The opacity flip can prompt fresh animations while the tick is
+        // paused.
         for (auto& button : ctx->animButtons) {
-            DeanimateButton(*ctx, button, L"apex");
+            DeanimateButton(*ctx, button);
         }
     }
 
     if (t >= 1.0) {
         if (ctx->animTargetCollapse) {
-            // Land the layout off the render clock, in the next dispatcher pass.
+            // Land the layout off the render clock, in the next dispatcher
+            // pass.
             ctx->animFinalizePending = true;
             UnhookRendering(*ctx);
             PostApply(ctx->dispatcher, ctx->threadId);
@@ -1947,19 +2597,22 @@ void OnRenderingTick(void* key) {
 
     try {
         for (auto& entry : ctx->animPlan) {
-            bool visible = ctx->animSwapped ? entry.visibleAfter
-                                            : entry.visibleBefore;
-            if (!visible || !entry.animate) {
-                SetSlideX(*ctx, entry.element, 0);
+            bool visible =
+                ctx->animSwapped ? entry.visibleAfter : entry.visibleBefore;
+            // Reveal runs on the final layout throughout, collapse on the
+            // starting layout; no apex switch. An entry absent from that
+            // layout sits in Windows' recycle pool and is never slid.
+            bool laidOut = ctx->animTargetCollapse ? entry.visibleBefore
+                                                   : entry.visibleAfter;
+            if (!visible || !laidOut || !entry.animate) {
+                SetSlide(*ctx, entry.element, 0);
                 continue;
             }
-            // Reveal runs on the final layout throughout, collapse on the
-            // starting layout; no apex switch.
             double travel =
                 ctx->animTargetCollapse
-                    ? (entry.finalX - entry.startX) * progress
-                    : (entry.startX - entry.finalX) * (1 - progress);
-            SetSlideX(*ctx, entry.element, travel);
+                    ? (entry.finalAlong - entry.startAlong) * progress
+                    : (entry.startAlong - entry.finalAlong) * (1 - progress);
+            SetSlide(*ctx, entry.element, travel);
         }
     } catch (winrt::hresult_error const&) {
     }
@@ -1987,7 +2640,20 @@ void RestoreFrame(FrameContext& ctx) {
         }
     }
     ctx.phantomHidden.clear();
+    SyncFlyoutList(ctx, false);
+    UntrackFlyoutList(ctx);
+    for (auto& [weak, opacity] : ctx.dimmedByUs) {
+        if (auto icon = weak.get()) {
+            try {
+                icon.Opacity(opacity);
+            } catch (winrt::hresult_error const&) {
+            }
+        }
+    }
+    ctx.dimmedByUs.clear();
+    SyncOverflowSettings(ctx);
     ReanimateButtons(ctx);
+    ReleasePlates(ctx, true);
 }
 
 // --- TIMER & FRAMES ---
@@ -2006,6 +2672,7 @@ void OnTimerTick(void* key) {
     if (!ctx->frame.get()) {
         // The rendering hook must go too, or it dangles after unload.
         StopAnimation(*ctx);
+        UntrackFlyoutList(*ctx);
         std::lock_guard<std::mutex> guard(g_framesMutex);
         if (ctx->timer) {
             ctx->timer.Stop();
@@ -2111,13 +2778,19 @@ void OnTimerTick(void* key) {
         // Land the target, or the next apply starts the same animation
         // again. Idempotent for a reveal that already landed.
         if (ctx->animKind == AnimKind::Accordion) {
-            SetCollapseState(*ctx, ctx->animButtons, ctx->animTargetCollapse);
+            auto frame = ctx->frame.get();
+            if (ctx->animTargetCollapse && frame) {
+                SettleCollapse(*ctx, frame, ctx->animButtons);
+            } else {
+                SetCollapseState(*ctx, ctx->animButtons,
+                                 ctx->animTargetCollapse);
+            }
         }
         StopAnimation(*ctx);
     }
 
-    // A toggle faster than the animation is an instant flip, never a second
-    // animation.
+    // A toggle faster than the animation is an instant flip, and a press
+    // mid-run an instant landing; never a second animation.
     bool killed = false;
     if (ctx->animActive && (instant || desired != ctx->animTargetCollapse)) {
         StopAnimation(*ctx);
@@ -2136,14 +2809,16 @@ void OnTimerTick(void* key) {
         }
     }
 
+    bool platesWaiting = ReleasePlates(*ctx, false);
+
     // The timer runs only while something needs a clock; everything else
     // arrives as events. Reveal terms are global: cost, not correctness.
-    bool timing = ctx->animActive || g_emptyHoverSinceTick != 0 ||
-                  (g_reveal == RevealState::HoverRevealed && hoverLike &&
-                   !g_startOpen) ||
-                  (hoverLike && g_reveal == RevealState::Collapsed &&
-                   g_lastPointerQualified) ||
-                  ctx->applyRetries > 0;
+    bool timing =
+        ctx->animActive || platesWaiting || g_emptyHoverSinceTick != 0 ||
+        (g_reveal == RevealState::HoverRevealed && hoverLike && !g_startOpen) ||
+        (hoverLike && g_reveal == RevealState::Collapsed &&
+         g_lastPointerQualified) ||
+        ctx->applyRetries > 0;
     if (timing != ctx->timer.IsEnabled()) {
         if (timing) {
             ctx->timer.Start();
@@ -2207,6 +2882,7 @@ void RegisterFrame(void* key, FrameworkElement frame) {
                 return;
             }
             StopAnimation(it->second);
+            UntrackFlyoutList(it->second);
             if (it->second.timer) {
                 it->second.timer.Stop();
                 it->second.timer.Tick(it->second.tickToken);
@@ -2224,10 +2900,10 @@ void RegisterFrame(void* key, FrameworkElement frame) {
 
         ctx.timer = DispatcherTimer();
         ctx.timer.Interval(std::chrono::milliseconds(kTimerIntervalMs));
-        ctx.tickToken = ctx.timer.Tick([key](IInspectable const&,
-                                             IInspectable const&) {
-            OnTimerTick(key);
-        });
+        ctx.tickToken =
+            ctx.timer.Tick([key](IInspectable const&, IInspectable const&) {
+                OnTimerTick(key);
+            });
 
         dispatcher = ctx.dispatcher;
         Wh_Log(L"Registered taskbar frame on thread %u", ctx.threadId);
@@ -2421,7 +3097,10 @@ bool IsPointerClearOfButtons(FrameContext& ctx,
 }
 
 // From the bar's root, so tray/Start/widgets get the same clearance.
-bool ProbeStripIsClear(FrameworkElement frame, Point framePt, double padding) {
+bool ProbeStripIsClear(FrameworkElement frame,
+                       Point framePt,
+                       double padding,
+                       bool vertical) {
     Point hostPt = framePt;
     FrameworkElement root = frame;
     try {
@@ -2438,8 +3117,9 @@ bool ProbeStripIsClear(FrameworkElement frame, Point framePt, double padding) {
     }
 
     double offsets[3] = {-padding, 0, padding};
-    for (double dx : offsets) {
-        Point probe{(float)(hostPt.X + dx), hostPt.Y};
+    for (double offset : offsets) {
+        Point probe = vertical ? Point{hostPt.X, (float)(hostPt.Y + offset)}
+                               : Point{(float)(hostPt.X + offset), hostPt.Y};
         try {
             auto hits = Media::VisualTreeHelper::FindElementsInHostCoordinates(
                 probe, root);
@@ -2526,11 +3206,15 @@ bool PointerClearsSurfaces(void* key, Point framePt) {
             HWND hBar = GetAncestor(hAt, GA_ROOT);
             RECT barRect{};
             bool haveRect = hBar && GetWindowRect(hBar, &barRect);
-            POINT probes[2] = {{screenPt.x - paddingPx, screenPt.y},
-                               {screenPt.x + paddingPx, screenPt.y}};
+            int stepX = ctx->vertical ? 0 : paddingPx;
+            int stepY = ctx->vertical ? paddingPx : 0;
+            POINT probes[2] = {{screenPt.x - stepX, screenPt.y - stepY},
+                               {screenPt.x + stepX, screenPt.y + stepY}};
             for (POINT const& probe : probes) {
-                if (haveRect &&
-                    (probe.x < barRect.left || probe.x >= barRect.right)) {
+                if (haveRect && (ctx->vertical ? (probe.y < barRect.top ||
+                                                  probe.y >= barRect.bottom)
+                                               : (probe.x < barRect.left ||
+                                                  probe.x >= barRect.right))) {
                     continue;
                 }
                 if (WindowFromPoint(probe) != hAt) {
@@ -2540,7 +3224,8 @@ bool PointerClearsSurfaces(void* key, Point framePt) {
         }
     }
 
-    return ProbeStripIsClear(frame, framePt, g_settings.elementPaddingPx);
+    return ProbeStripIsClear(frame, framePt, g_settings.elementPaddingPx,
+                             ctx->vertical);
 }
 
 // --- HOOKS ---
@@ -2610,9 +3295,8 @@ void HandlePointerMoved(void* pThis, void* pArgs) {
                 double instant = sqrt(dx * dx + dy * dy) * 1000.0 / dt;
                 // Seeded, never averaged with the reset zero.
                 g_cursorSpeedPxS =
-                    g_speedMeasured
-                        ? (g_cursorSpeedPxS.load() + instant) * 0.5
-                        : instant;
+                    g_speedMeasured ? (g_cursorSpeedPxS.load() + instant) * 0.5
+                                    : instant;
                 g_speedMeasured = true;
                 g_speedSampleMs = nowMs;
                 g_speedSamplePrevPos = pt;
@@ -2718,10 +3402,9 @@ int __cdecl TaskbarFrame_OnPointerExited_Hook(void* pThis, void* pArgs) {
     return ret;
 }
 
-using TaskbarFrame_OnPointerReleased_t = int(__cdecl*)(void* pThis,
-                                                       void* pArgs);
-TaskbarFrame_OnPointerReleased_t TaskbarFrame_OnPointerReleased_Original;
-void HandlePointerReleased(void* pThis, void* pArgs) {
+using TaskbarFrame_OnPointerPressed_t = int(__cdecl*)(void* pThis, void* pArgs);
+TaskbarFrame_OnPointerPressed_t TaskbarFrame_OnPointerPressed_Original;
+void HandlePointerPressed(void* pThis, void* pArgs) {
     if (g_unloading || g_settings.revealTrigger != RevealTrigger::Click) {
         return;
     }
@@ -2742,7 +3425,7 @@ void HandlePointerReleased(void* pThis, void* pArgs) {
 
     // Left button only: right-click belongs to the taskbar's context menu.
     if (args.GetCurrentPoint(nullptr).Properties().PointerUpdateKind() !=
-        winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonReleased) {
+        winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonPressed) {
         return;
     }
 
@@ -2751,17 +3434,25 @@ void HandlePointerReleased(void* pThis, void* pArgs) {
         return;
     }
 
-    FlipReveal();
+    // A press mid-transition lands the state the run is heading to, rather
+    // than snapping back to the one it left. A gap-close is not a transition:
+    // a press during one still toggles.
+    FrameContext* ctx = GetFrameContext(key);
+    if (ctx && ctx->animActive && ctx->animKind == AnimKind::Accordion) {
+        g_instantApplyGen++;
+    } else {
+        FlipReveal();
+    }
     g_emptyHoverSinceTick = 0;
     ApplyOnThisThreadNow();
     // Other monitors' taskbars have no running timer to notice the flip.
     WakeAllFramesAsync(true);
 }
 
-int __cdecl TaskbarFrame_OnPointerReleased_Hook(void* pThis, void* pArgs) {
-    int ret = TaskbarFrame_OnPointerReleased_Original(pThis, pArgs);
+int __cdecl TaskbarFrame_OnPointerPressed_Hook(void* pThis, void* pArgs) {
+    int ret = TaskbarFrame_OnPointerPressed_Original(pThis, pArgs);
     try {
-        HandlePointerReleased(pThis, pArgs);
+        HandlePointerPressed(pThis, pArgs);
     } catch (...) {
     }
     return ret;
@@ -2802,6 +3493,470 @@ int __cdecl TaskbarFrame_MeasureOverride_Hook(
     return ret;
 }
 
+// Optional, same interface and call shape as get_IsRunning.
+TaskListButton_get_IsRunning_t TaskListButton_get_HasLabel;
+
+// Several frames can share a thread; an element is judged against its own
+// frame, found by walking up from it. anyOnThread gets a frame of this thread
+// for an element that sits outside every one.
+FrameContext* FrameContextOf(FrameworkElement const& element,
+                             FrameContext** anyOnThread = nullptr) {
+    std::vector<FrameContext*> candidates;
+    DWORD threadId = GetCurrentThreadId();
+    {
+        std::lock_guard<std::mutex> guard(g_framesMutex);
+        for (auto& [key, frameCtx] : *g_frames) {
+            if (frameCtx.threadId == threadId) {
+                candidates.push_back(&frameCtx);
+            }
+        }
+    }
+    if (anyOnThread) {
+        *anyOnThread = candidates.empty() ? nullptr : candidates[0];
+    }
+    auto node =
+        Media::VisualTreeHelper::GetParent(element).try_as<FrameworkElement>();
+    for (int depth = 0; node && depth < 12; depth++) {
+        for (auto* candidate : candidates) {
+            if (candidate->frame.get() == node) {
+                return candidate;
+            }
+        }
+        node =
+            Media::VisualTreeHelper::GetParent(node).try_as<FrameworkElement>();
+    }
+    return nullptr;
+}
+
+// While the idle apps are hidden, one that Windows brings onto the bar is
+// hidden here, as its button is handed over and before any layout pass has
+// measured it. Left for the posted apply, it is on screen for a frame, and
+// Windows measures it at full width in its next pass, finds no room, sends
+// it back behind the chevron and brings it in again the pass after.
+bool HideIdleArrival(void* buttonAbi) {
+    try {
+        winrt::Windows::Foundation::IUnknown unknown;
+        winrt::copy_from_abi(unknown, buttonAbi);
+        auto element = unknown.try_as<FrameworkElement>();
+        if (!element || TaskListButton_IsRunning(element)) {
+            return false;
+        }
+        FrameContext* ctx = FrameContextOf(element);
+        if (!ctx || ctx->appliedCollapse != 1) {
+            return false;
+        }
+        SetIconDimmed(*ctx, element, g_settings.dimNotRunning, true);
+        element.Visibility(Visibility::Collapsed);
+        if (!TakeFromHiddenSet(ctx->hiddenByUs, element, false)) {
+            ctx->hiddenByUs.push_back(winrt::make_weak(element));
+        }
+        return true;
+    } catch (...) {
+    }
+    return false;
+}
+
+bool HasLabel(void* buttonAbi) {
+    bool labelled = false;
+    return TaskListButton_get_HasLabel && buttonAbi &&
+           SUCCEEDED(TaskListButton_get_HasLabel(buttonAbi, &labelled)) &&
+           labelled;
+}
+
+// Set while Windows starts one button's entrance; zero otherwise.
+thread_local double t_entranceValue = 0;
+thread_local int64_t t_entranceDuration = 0;
+
+using TaskListButton_StartEntranceAnimation_t =
+    void(__cdecl*)(void* pThis, double value, int64_t duration);
+TaskListButton_StartEntranceAnimation_t
+    TaskListButton_StartEntranceAnimation_Original;
+
+// Blocking a promotion leaves Windows waiting for a regroup that never moves
+// a button. Until that clears, it plays the regroup animation in place of
+// every slide-in, and on an unlabelled button that shows nothing.
+using TaskListButton_PlayGlommingAnimation_t = void(__cdecl*)(void* pThis);
+TaskListButton_PlayGlommingAnimation_t
+    TaskListButton_PlayGlommingAnimation_Original;
+void __cdecl TaskListButton_PlayGlommingAnimation_Hook(void* pThis) {
+    double value = std::exchange(t_entranceValue, 0);
+    if (value > 0 && TaskListButton_StartEntranceAnimation_Original) {
+        TaskListButton_StartEntranceAnimation_Original(pThis, value,
+                                                       t_entranceDuration);
+        return;
+    }
+    TaskListButton_PlayGlommingAnimation_Original(pThis);
+}
+
+using TaskbarFrame_StartTaskListButtonEntranceAnimation_t =
+    void(__cdecl*)(void* pThis,
+                   void** button,
+                   unsigned index,
+                   int64_t duration,
+                   double value);
+TaskbarFrame_StartTaskListButtonEntranceAnimation_t
+    TaskbarFrame_StartTaskListButtonEntranceAnimation_Original;
+void __cdecl TaskbarFrame_StartTaskListButtonEntranceAnimation_Hook(
+    void* pThis,
+    void** button,
+    unsigned index,
+    int64_t duration,
+    double value) {
+    // A button we collapsed before Windows asked has no size. Forwarding that
+    // request made Explorer fail fast (E_INVALIDARG in Windows.UI.Xaml).
+    if (value <= 0) {
+        Wh_Log(L"Zero-size entrance skipped: index=%u", index);
+        return;
+    }
+    // Only with Narrow overflow: that is where idle apps come in several at a
+    // time. A hidden button gets no entrance.
+    if (t_idleHidden && g_settings.NarrowOverflow && !g_unloading &&
+        HideIdleArrival(*button)) {
+        return;
+    }
+    if (NowMs() < t_landingEntranceUntilMs) {
+        // With a second window of an app open, Windows builds a labelled
+        // button for it in every layout pass and throws it away at once. An
+        // entrance started on it leaves Windows' in-progress mark on the
+        // recycled button object, and Windows refuses the entrance of the
+        // next app handed that object.
+        if (HasLabel(*button)) {
+            return;
+        }
+        bool running = true;
+        try {
+            winrt::Windows::Foundation::IUnknown unknown;
+            winrt::copy_from_abi(unknown, *button);
+            if (auto element = unknown.try_as<FrameworkElement>()) {
+                running = TaskListButton_IsRunning(element);
+            }
+        } catch (...) {
+        }
+        // 16 ms a step, in 100 ns ticks. The hidden ones wait for nothing.
+        duration = running ? 160000LL * t_landingEntranceOrder++ : 0;
+    }
+    t_entranceDuration = duration;
+    t_entranceValue =
+        g_settings.NarrowOverflow && !g_unloading && !HasLabel(*button) ? value
+                                                                        : 0;
+    TaskbarFrame_StartTaskListButtonEntranceAnimation_Original(
+        pThis, button, index, duration, value);
+    t_entranceValue = 0;
+}
+
+using TaskListButton_OnClearing_t = void(__cdecl*)(void* pThis);
+TaskListButton_OnClearing_t TaskListButton_OnClearing_Original;
+void __cdecl TaskListButton_OnClearing_Hook(void* pThis) {
+    if (!g_unloading) {
+        try {
+            // pThis is the implementation object; its first interface sits
+            // three pointers in.
+            winrt::Windows::Foundation::IUnknown unknown;
+            winrt::copy_from_abi(unknown, (void**)pThis + 3);
+            if (auto button = unknown.try_as<FrameworkElement>()) {
+                if (FrameContext* ctx = FrameContextOf(button)) {
+                    StillPlate(*ctx, button);
+                }
+            }
+        } catch (...) {
+        }
+    }
+    TaskListButton_OnClearing_Original(pThis);
+}
+
+// --- OVERFLOW FIT ---
+// Windows fits the task strip in one pass per layout (UpdateOverflow): it adds
+// up the items that can never overflow, sets room aside for one recently used
+// app, then lets each app onto the bar while it still fits. Left alone, the
+// room set aside is as wide as whichever app it picked (nothing when this mod
+// has hidden that app), the chevron's width counts against the apps while it
+// shows and twice for the last app in line, and an idle app behind the chevron
+// is estimated at full width although this mod hides it on arrival.
+// With Narrow overflow on, three inputs of that pass are replaced. The outcome
+// is one empty slot always, and a chevron only when the apps that take room do
+// not all fit beside that slot.
+using SetIsMostRecentlyUsedForGroup_t = void(__cdecl*)(void* pThis,
+                                                       void* context,
+                                                       unsigned int index,
+                                                       bool value);
+SetIsMostRecentlyUsedForGroup_t SetIsMostRecentlyUsedForGroup_Original;
+
+enum : uint8_t { kFitOther, kFitGroup, kFitWindow, kFitChevron };
+struct OverflowFitPass {
+    int phase = 0;  // 1 adding up the fixed items, 2 fitting the apps
+    bool inSetAside = false;
+    bool setAsideArmed = false;
+    unsigned setAsideIndex = 0;
+    float room = 0;
+    float fixed = 0;  // without the chevron
+    bool chevronHeld = false;
+    int promoted = -1;  // a group Windows holds as promoted, by item index
+    std::vector<uint8_t> kinds;
+};
+// Never destroyed: a thread outliving the mod would run the destructor from a
+// freed image.
+[[clang::no_destroy]] thread_local OverflowFitPass t_fit;
+// One app's extent and the chevron's, as last measured. Both are in
+// device-independent units, so one pair serves every taskbar on the thread.
+thread_local float t_fitSlot = 0;
+thread_local float t_fitChevron = 0;
+
+bool OverflowFit_Active() {
+    return g_settings.NarrowOverflow && !g_unloading;
+}
+
+uint8_t OverflowFit_KindOf(void* item) {
+    if (!item) {
+        return kFitOther;
+    }
+    try {
+        winrt::Windows::Foundation::IInspectable inspectable;
+        winrt::copy_from_abi(inspectable, item);
+        winrt::hstring name = winrt::get_class_name(inspectable);
+        if (name == L"Taskbar.TaskListGroupViewModel") {
+            return kFitGroup;
+        }
+        if (name == L"Taskbar.TaskListWindowViewModel") {
+            return kFitWindow;
+        }
+        if (name == L"Taskbar.OverflowItemViewModel") {
+            return kFitChevron;
+        }
+    } catch (...) {
+    }
+    return kFitOther;
+}
+
+// Windows asks this of every item in turn while it adds up the fixed ones, so
+// the call order there is the item index. Only the third argument is live:
+// the optimiser dropped the other two (26300.10251).
+using OverflowFit_CanMove_t = bool(__cdecl*)(void* pThis,
+                                             void* context,
+                                             void** item);
+OverflowFit_CanMove_t OverflowFit_CanMove_Original;
+bool __cdecl OverflowFit_CanMove_Hook(void* pThis, void* context, void** item) {
+    if (t_fit.phase == 1) {
+        t_fit.kinds.push_back(OverflowFit_KindOf(item ? *item : nullptr));
+    }
+    return OverflowFit_CanMove_Original(pThis, context, item);
+}
+
+// The apps of the last layout pass: a group, running when a window follows.
+int OverflowFit_Apps(bool runningOnly) {
+    auto const& kinds = t_fit.kinds;
+    int apps = 0;
+    for (size_t i = 0; i < kinds.size(); i++) {
+        if (kinds[i] == kFitGroup &&
+            (!runningOnly ||
+             (i + 1 < kinds.size() && kinds[i + 1] == kFitWindow))) {
+            apps++;
+        }
+    }
+    return apps;
+}
+
+// Reads the last pass on this thread. With several taskbars on one thread
+// that can be another bar's pass.
+std::optional<bool> OverflowFit_ChevronAfterCollapse() {
+    if (!OverflowFit_Active() || t_fitSlot <= 0 || t_fit.kinds.empty()) {
+        return std::nullopt;
+    }
+    return t_fit.fixed + t_fitSlot * (OverflowFit_Apps(true) + 1) > t_fit.room;
+}
+
+using OverflowFit_MinExtent_t = float(__cdecl*)(void* pThis,
+                                                void* context,
+                                                unsigned index);
+OverflowFit_MinExtent_t OverflowFit_MinExtent_Original;
+float __cdecl OverflowFit_MinExtent_Hook(void* pThis,
+                                         void* context,
+                                         unsigned index) {
+    float extent = OverflowFit_MinExtent_Original(pThis, context, index);
+    OverflowFitPass& fit = t_fit;
+    if (fit.phase == 1) {
+        uint8_t kind = index < fit.kinds.size() ? fit.kinds[index] : kFitOther;
+        if (kind == kFitChevron) {
+            if (extent > 0) {
+                t_fitChevron = extent;
+            }
+            // The chevron takes no room in Windows' sums; the room set aside
+            // below carries its width whenever it will be needed.
+            if (OverflowFit_Active() && t_fitSlot > 0) {
+                fit.chevronHeld = true;
+                return 0;
+            }
+        } else if (kind == kFitOther) {
+            fit.fixed += extent;
+        } else if (kind == kFitGroup) {
+            // The only app measured this early is one already promoted.
+            fit.promoted = (int)index;
+        }
+        return extent;
+    }
+    if (!fit.inSetAside || !fit.setAsideArmed || index != fit.setAsideIndex) {
+        return extent;
+    }
+    fit.setAsideArmed = false;
+    if (extent > 0) {
+        t_fitSlot = extent;
+    }
+    if (!OverflowFit_Active() || t_fitSlot <= 0) {
+        return extent;
+    }
+    // Every app takes room while revealed, only the running ones once the
+    // idle ones are hidden.
+    int apps = OverflowFit_Apps(t_idleHidden);
+    bool fits = fit.fixed + t_fitSlot * (apps + 1) <= fit.room;
+    float setAside = t_fitSlot + (fit.chevronHeld && !fits ? t_fitChevron : 0);
+    thread_local int lastApps = -1;
+    thread_local bool lastFits = false;
+    if (apps != lastApps || fits != lastFits) {
+        lastApps = apps;
+        lastFits = fits;
+        Wh_Log(
+            L"Overflow fit: apps=%d fits=%d room=%.1f fixed=%.1f "
+            L"slot=%.1f set-aside=%.1f",
+            apps, (int)fits, fit.room, fit.fixed, t_fitSlot, setAside);
+    }
+    return setAside;
+}
+
+// The same early measure, for a promoted app that is behind the chevron.
+OverflowFit_MinExtent_t OverflowFit_EstimatedElement_Original;
+float __cdecl OverflowFit_EstimatedElement_Hook(void* pThis,
+                                                void* context,
+                                                unsigned index) {
+    OverflowFitPass& fit = t_fit;
+    if (fit.phase == 1 && index < fit.kinds.size() &&
+        fit.kinds[index] == kFitGroup) {
+        fit.promoted = (int)index;
+    }
+    return OverflowFit_EstimatedElement_Original(pThis, context, index);
+}
+
+using OverflowFit_SetAside_t = void(__cdecl*)(void* pThis,
+                                              void* context,
+                                              void* state);
+OverflowFit_SetAside_t OverflowFit_SetAside_Original;
+void __cdecl OverflowFit_SetAside_Hook(void* pThis,
+                                       void* context,
+                                       void* state) {
+    t_fit.phase = 2;
+    t_fit.inSetAside = true;
+    t_fit.setAsideArmed = false;
+    // The hooks block every new promotion, so a promoted app here was promoted
+    // before they were in (a reload leaves one). Windows keeps its seat until
+    // another app is activated; this is its own call for taking it back.
+    if (t_fit.promoted >= 0 && OverflowFit_Active() &&
+        SetIsMostRecentlyUsedForGroup_Original) {
+        Wh_Log(L"Stale promotion demoted: index=%d", t_fit.promoted);
+        SetIsMostRecentlyUsedForGroup_Original(pThis, context,
+                                               (unsigned)t_fit.promoted, false);
+    }
+    OverflowFit_SetAside_Original(pThis, context, state);
+    t_fit.inSetAside = false;
+}
+
+// Windows runs the overflow pass only while something overflows, or when the
+// summed extent of the strip exceeds the room. This is the last step of that
+// sum when nothing overflows. The empty slot is counted into it, so a row
+// that would fill the slot sends Windows into the pass, where the fit above
+// decides. The pass's own total includes the slot already.
+// The slot's width is only learned inside that pass, so until it is known the
+// pass is forced: a row that just fits after a load would never get its slot.
+using OverflowFit_Expand_t = float(__cdecl*)(void* pThis,
+                                             void* context,
+                                             float total,
+                                             float available);
+OverflowFit_Expand_t OverflowFit_Expand_Original;
+float __cdecl OverflowFit_Expand_Hook(void* pThis,
+                                      void* context,
+                                      float total,
+                                      float available) {
+    float extent =
+        OverflowFit_Expand_Original(pThis, context, total, available);
+    if (!OverflowFit_Active()) {
+        return extent;
+    }
+    return extent + (t_fitSlot > 0 ? t_fitSlot : available);
+}
+
+// Windows asks this only of a group that is behind the chevron. This mod hides
+// an idle one once it arrives, so while the idle apps are hidden it is
+// estimated at no width: it passes the room test whatever is left and adds
+// nothing. A group already on the bar is measured for real and not touched.
+using OverflowFit_EstimatedGroup_t = float(__cdecl*)(void* pThis,
+                                                     void* context,
+                                                     unsigned index);
+OverflowFit_EstimatedGroup_t OverflowFit_EstimatedGroup_Original;
+float __cdecl OverflowFit_EstimatedGroup_Hook(void* pThis,
+                                              void* context,
+                                              unsigned index) {
+    float extent = OverflowFit_EstimatedGroup_Original(pThis, context, index);
+    OverflowFitPass& fit = t_fit;
+    bool idle =
+        fit.phase == 2 && index < fit.kinds.size() &&
+        fit.kinds[index] == kFitGroup &&
+        !(index + 1 < fit.kinds.size() && fit.kinds[index + 1] == kFitWindow);
+    return idle && t_idleHidden && OverflowFit_Active() ? 0 : extent;
+}
+
+// MSVC returns the pair<float, bool> through a hidden pointer after pThis.
+using OverflowFit_UpdateOverflow_t = void*(__cdecl*)(void* pThis,
+                                                     void* result,
+                                                     void* context,
+                                                     float available);
+OverflowFit_UpdateOverflow_t OverflowFit_UpdateOverflow_Original;
+void* __cdecl OverflowFit_UpdateOverflow_Hook(void* pThis,
+                                              void* result,
+                                              void* context,
+                                              float available) {
+    OverflowFitPass& fit = t_fit;
+    fit.phase = 1;
+    fit.inSetAside = false;
+    fit.setAsideArmed = false;
+    fit.room = available;
+    fit.fixed = 0;
+    fit.chevronHeld = false;
+    fit.promoted = -1;
+    fit.kinds.clear();
+    void* ret =
+        OverflowFit_UpdateOverflow_Original(pThis, result, context, available);
+    fit.phase = 0;
+    return ret;
+}
+
+// The flyout's layout asks this about each entry just before measuring it. A no
+// collapses the entry, but a yes never shows it again, so one that was hidden
+// before and is reused for another app would leave a gap. Idle apps stay
+// hidden while collapsed: SyncFlyoutList would hide them again, in a loop.
+using OverflowFlyoutLayout_ShouldIncludeElement_t =
+    bool(__cdecl*)(void* pThis, UIElement const& element);
+OverflowFlyoutLayout_ShouldIncludeElement_t
+    OverflowFlyoutLayout_ShouldIncludeElement_Original;
+bool __cdecl OverflowFlyoutLayout_ShouldIncludeElement_Hook(
+    void* pThis,
+    UIElement const& element) {
+    bool include =
+        OverflowFlyoutLayout_ShouldIncludeElement_Original(pThis, element);
+    if (!include || g_unloading) {
+        return include;
+    }
+    try {
+        auto entry = element.try_as<FrameworkElement>();
+        if (entry && entry.Visibility() == Visibility::Collapsed &&
+            winrt::get_class_name(entry) == L"Taskbar.TaskListButton" &&
+            (g_reveal != RevealState::Collapsed ||
+             TaskListButton_IsRunning(entry))) {
+            entry.Visibility(Visibility::Visible);
+            Wh_Log(L"Chevron list: left hidden, shown again: %s",
+                   Automation::AutomationProperties::GetName(entry).c_str());
+        }
+    } catch (...) {
+    }
+    return include;
+}
+
 // Fired on button state changes (launch/close/active). The apply is posted,
 // never inline: heavy work in the update pass risks rerendering loops.
 using TaskListButton_UpdateVisualStates_t = void(__cdecl*)(void* pThis);
@@ -2823,31 +3978,33 @@ void __cdecl TaskListButton_UpdateVisualStates_Hook(void* pThis) {
             winrt::Windows::Foundation::IUnknown unknown;
             winrt::copy_from_abi(unknown, unknownAbi);
             FrameworkElement element = unknown.try_as<FrameworkElement>();
-            // Several frames can share a thread; the button is judged
-            // against its own frame, found by walking up from it.
             FrameContext* ctx = nullptr;
             if (element) {
-                std::vector<FrameContext*> candidates;
-                DWORD threadId = GetCurrentThreadId();
-                {
-                    std::lock_guard<std::mutex> guard(g_framesMutex);
-                    for (auto& [key, frameCtx] : *g_frames) {
-                        if (frameCtx.threadId == threadId) {
-                            candidates.push_back(&frameCtx);
+                FrameContext* anyOnThread = nullptr;
+                ctx = FrameContextOf(element, &anyOnThread);
+                // Outside every frame: the overflow flyout's entry.
+                if (!ctx && anyOnThread) {
+                    auto list = Media::VisualTreeHelper::GetParent(element)
+                                    .try_as<FrameworkElement>();
+                    if (list && list.Name() == L"OverflowFlyoutListRepeater") {
+                        TrackFlyoutList(*anyOnThread, list);
+                        // Windows fills an entry in before it marks it
+                        // running, and SyncFlyoutList hides one it meets in
+                        // between. Windows collapses its per-window entries
+                        // after this, so they do not come back doubled.
+                        if (TaskListButton_IsRunning(element) &&
+                            TakeFromHiddenSet(anyOnThread->flyoutHidden,
+                                              element, true) &&
+                            element.Visibility() == Visibility::Collapsed) {
+                            Wh_Log(
+                                L"Chevron list: running after all, shown "
+                                L"again: %s",
+                                Automation::AutomationProperties::GetName(
+                                    element)
+                                    .c_str());
+                            element.Visibility(Visibility::Visible);
                         }
                     }
-                }
-                auto node = Media::VisualTreeHelper::GetParent(element)
-                                .try_as<FrameworkElement>();
-                for (int depth = 0; node && !ctx && depth < 12; depth++) {
-                    for (auto* candidate : candidates) {
-                        if (candidate->frame.get() == node) {
-                            ctx = candidate;
-                            break;
-                        }
-                    }
-                    node = Media::VisualTreeHelper::GetParent(node)
-                               .try_as<FrameworkElement>();
                 }
             }
             if (ctx && ctx->appliedCollapse == 1 &&
@@ -2857,7 +4014,9 @@ void __cdecl TaskListButton_UpdateVisualStates_Hook(void* pThis) {
                     element.Visibility() == Visibility::Visible &&
                     !TaskListButton_IsRunning(element) &&
                     !IsParkedOffBar(*ctx, element)) {
-                    Wh_Log(L"ghost hidden on sight");
+                    Wh_Log(L"ghost hidden on sight: %s",
+                           Automation::AutomationProperties::GetName(element)
+                               .c_str());
                     element.Visibility(Visibility::Collapsed);
                     if (!TakeFromHiddenSet(ctx->hiddenByUs, element, false)) {
                         ctx->hiddenByUs.push_back(winrt::make_weak(element));
@@ -2894,6 +4053,68 @@ void __cdecl TaskListButton_UpdateVisualStates_Hook(void* pThis) {
         }
     } catch (...) {
     }
+}
+
+// The promoted app's divider and widening hang off this flag alone; the
+// overflow fitting around it (TryPromoteMru) must run untouched, or nothing
+// is ever capped.
+void __cdecl SetIsMostRecentlyUsedForGroup_Hook(void* pThis,
+                                                void* context,
+                                                unsigned int index,
+                                                bool value) {
+    if (value && t_fit.inSetAside) {
+        t_fit.setAsideArmed = true;
+        t_fit.setAsideIndex = index;
+    }
+    if (value && g_settings.NarrowOverflow && !g_unloading) {
+        value = false;
+    }
+    SetIsMostRecentlyUsedForGroup_Original(pThis, context, index, value);
+}
+
+// Focusing a running app from the overflow flyout promotes it without
+// passing through the layout above; the flag lands on its view model.
+bool AllowViewModelPromotion(bool value) {
+    return value && (!g_settings.NarrowOverflow || g_unloading);
+}
+
+using ViewModel_IsMostRecentlyUsed_t = void(__cdecl*)(void* pThis, bool value);
+ViewModel_IsMostRecentlyUsed_t
+    TaskListGroupViewModel_IsMostRecentlyUsed_Original;
+void __cdecl TaskListGroupViewModel_IsMostRecentlyUsed_Hook(void* pThis,
+                                                            bool value) {
+    TaskListGroupViewModel_IsMostRecentlyUsed_Original(
+        pThis, AllowViewModelPromotion(value));
+}
+
+ViewModel_IsMostRecentlyUsed_t
+    TaskListWindowViewModel_IsMostRecentlyUsed_Original;
+void __cdecl TaskListWindowViewModel_IsMostRecentlyUsed_Hook(void* pThis,
+                                                             bool value) {
+    TaskListWindowViewModel_IsMostRecentlyUsed_Original(
+        pThis, AllowViewModelPromotion(value));
+}
+
+// Icon size in px: Windows sends 16 while the bar is full and 24 otherwise
+// (build 26200). The floor is the largest size seen, so a size another mod
+// raised is kept. Its shrink also re-runs promotion outside
+// SetIsMostRecentlyUsedForGroup.
+std::atomic<double> g_iconSizeFloor = 24.0;
+using TaskbarConfiguration_SetDynamicIconSize_t = bool(__cdecl*)(void* pThis,
+                                                                 double size);
+TaskbarConfiguration_SetDynamicIconSize_t
+    TaskbarConfiguration_SetDynamicIconSize_Original;
+bool __cdecl TaskbarConfiguration_SetDynamicIconSize_Hook(void* pThis,
+                                                          double size) {
+    double floor = g_iconSizeFloor;
+    if (size > floor) {
+        floor = size;
+        g_iconSizeFloor = floor;
+    }
+    if (size < floor && g_settings.NarrowOverflow && !g_unloading) {
+        size = floor;
+    }
+    return TaskbarConfiguration_SetDynamicIconSize_Original(pThis, size);
 }
 
 // --- HOTKEY & START ---
@@ -3016,7 +4237,8 @@ class StartVisibilitySink final : public IAppVisibilityEvents {
         if (!ppvObject) {
             return E_POINTER;
         }
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(IAppVisibilityEvents)) {
+        if (riid == __uuidof(IUnknown) ||
+            riid == __uuidof(IAppVisibilityEvents)) {
             *ppvObject = static_cast<IAppVisibilityEvents*>(this);
             AddRef();
             return S_OK;
@@ -3266,13 +4488,13 @@ void RunOnAllTaskbarThreads(RunFromWindowThreadProc_t proc, PVOID param) {
 
     // Iterated: the first Shell_TrayWnd can belong to another process.
     HWND hPrimary = nullptr;
-    while ((hPrimary = FindWindowExW(nullptr, hPrimary, L"Shell_TrayWnd",
-                                    nullptr))) {
+    while ((hPrimary =
+                FindWindowExW(nullptr, hPrimary, L"Shell_TrayWnd", nullptr))) {
         consider(hPrimary);
     }
     HWND hSecondary = nullptr;
     while ((hSecondary = FindWindowExW(nullptr, hSecondary,
-                                      L"Shell_SecondaryTrayWnd", nullptr))) {
+                                       L"Shell_SecondaryTrayWnd", nullptr))) {
         consider(hSecondary);
     }
 
@@ -3282,26 +4504,67 @@ void RunOnAllTaskbarThreads(RunFromWindowThreadProc_t proc, PVOID param) {
 }
 
 // Kicks TrayUI::_HandleSettingChange down its DPI path (the taskbar-icon-size
-// pattern), whose recompute re-measures the XAML frame and fires the hooked
-// MeasureOverride — discovery for taskbars idle since before the mod loaded.
-void NudgeTaskbarsForDiscovery() {
-    auto nudge = [](HWND hWnd) {
-        DWORD processId = 0;
-        if (GetWindowThreadProcessId(hWnd, &processId) &&
-            processId == GetCurrentProcessId()) {
-            SendMessageTimeoutW(hWnd, WM_SETTINGCHANGE,
-                                SPI_SETLOGICALDPIOVERRIDE, 0,
-                                SMTO_ABORTIFHUNG, 1000, nullptr);
+// pattern). Not a reliable wake: the recompute re-measures the XAML frame
+// only when the frame size changes, and not at all on a vertical taskbar, so
+// a taskbar idle since before the mod loaded can stay undiscovered until its
+// first pointer or button event. The resize below is the wake that holds.
+//
+// A layout Windows cannot skip: the XAML island follows its host window's
+// size, so one pixel off re-measures the frame and fires the hooked
+// MeasureOverride. The restore waits for that pass: two resizes in one tick
+// cancel out and nothing is measured. Never called on a taskbar thread.
+void ResizeNudge(HWND hTaskbarWnd) {
+    const UINT flags =
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+    int hosts = 0;
+    HWND hHost = nullptr;
+    while (
+        (hHost = FindWindowExW(
+             hTaskbarWnd, hHost,
+             L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr))) {
+        RECT rect{};
+        if (!GetWindowRect(hHost, &rect)) {
+            continue;
         }
-    };
-    HWND hWnd = nullptr;
-    while ((hWnd = FindWindowExW(nullptr, hWnd, L"Shell_TrayWnd", nullptr))) {
-        nudge(hWnd);
+        int width = rect.right - rect.left;
+        int height = rect.bottom - rect.top;
+        if (width < 2 || height < 2) {
+            continue;
+        }
+        hosts++;
+        auto frameCount = [] {
+            std::lock_guard<std::mutex> guard(g_framesMutex);
+            return g_frames->size();
+        };
+        size_t before = frameCount();
+        if (!SetWindowPos(hHost, nullptr, 0, 0, width, height - 1, flags)) {
+            continue;
+        }
+        for (int i = 0; i < 20 && frameCount() == before; i++) {
+            Sleep(20);
+        }
+        SetWindowPos(hHost, nullptr, 0, 0, width, height, flags);
+        Wh_Log(L"Wake nudge: %dx%d host, frames %d -> %d", width, height,
+               (int)before, (int)frameCount());
     }
-    hWnd = nullptr;
-    while ((hWnd = FindWindowExW(nullptr, hWnd, L"Shell_SecondaryTrayWnd",
-                                 nullptr))) {
-        nudge(hWnd);
+    if (!hosts) {
+        Wh_Log(L"Wake nudge: no XAML host window under the taskbar");
+    }
+}
+
+void NudgeTaskbarsForDiscovery() {
+    for (PCWSTR className : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND hWnd = nullptr;
+        while ((hWnd = FindWindowExW(nullptr, hWnd, className, nullptr))) {
+            DWORD processId = 0;
+            if (GetWindowThreadProcessId(hWnd, &processId) &&
+                processId == GetCurrentProcessId()) {
+                SendMessageTimeoutW(hWnd, WM_SETTINGCHANGE,
+                                    SPI_SETLOGICALDPIOVERRIDE, 0,
+                                    SMTO_ABORTIFHUNG, 1000, nullptr);
+                ResizeNudge(hWnd);
+            }
+        }
     }
 }
 
@@ -3347,8 +4610,10 @@ void LoadSettings() {
         g_settings.revealTrigger = RevealTrigger::Hover;
     } else if (wcscmp(trigger.get(), L"rest") == 0) {
         g_settings.revealTrigger = RevealTrigger::Rest;
-    } else if (wcscmp(trigger.get(), L"never") == 0) {
-        g_settings.revealTrigger = RevealTrigger::Never;
+    } else if (wcscmp(trigger.get(), L"hotkey") == 0 ||
+               // Saved by 1.1.0 and older.
+               wcscmp(trigger.get(), L"never") == 0) {
+        g_settings.revealTrigger = RevealTrigger::Hotkey;
     }
 
     g_settings.restSpeedPxPerSec =
@@ -3365,6 +4630,12 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"AnimationDurationMs"), 0, 5000);
     g_settings.snappinessPct =
         std::clamp(Wh_GetIntSetting(L"SnappinessPct"), 0, 100);
+    g_settings.fadeNotRunning = Wh_GetIntSetting(L"FadeNotRunning") != 0;
+
+    g_settings.dimNotRunning = Wh_GetIntSetting(L"DimNotRunning") != 0;
+    g_settings.dimAmountPct =
+        std::clamp(Wh_GetIntSetting(L"DimAmountPct"), 0, 100);
+    g_settings.NarrowOverflow = Wh_GetIntSetting(L"NarrowOverflow") != 0;
 
     auto mode = WindhawkUtils::StringSetting::make(L"AnimationMode");
     g_settings.animationMode = wcscmp(mode.get(), L"slide") == 0
@@ -3401,9 +4672,9 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskbarFrame_OnPointerMoved_Hook,
         },
         {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerReleased(void *))"},
-            &TaskbarFrame_OnPointerReleased_Original,
-            TaskbarFrame_OnPointerReleased_Hook,
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerPressed(void *))"},
+            &TaskbarFrame_OnPointerPressed_Original,
+            TaskbarFrame_OnPointerPressed_Hook,
             true,
         },
         {
@@ -3423,9 +4694,123 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             &TaskListButton_get_IsRunning_Original,
         },
         {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsMostRecentlyUsed(bool *))"},
+            &TaskListButton_get_IsMostRecentlyUsed,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::put_IsMostRecentlyUsed(bool))"},
+            &TaskListButton_put_IsMostRecentlyUsed,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_HasLabel(bool *))"},
+            &TaskListButton_get_HasLabel,
+            nullptr,
+            true,
+        },
+        {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
             &TaskListButton_UpdateVisualStates_Original,
             TaskListButton_UpdateVisualStates_Hook,
+        },
+        {
+            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskbarFrame::StartTaskListButtonEntranceAnimation(struct winrt::Taskbar::TaskListButton const &,unsigned int,class std::chrono::duration<__int64,struct std::ratio<1,10000000> >,double))"},
+            &TaskbarFrame_StartTaskListButtonEntranceAnimation_Original,
+            TaskbarFrame_StartTaskListButtonEntranceAnimation_Hook,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::StartEntranceAnimation(double,class std::chrono::duration<__int64,struct std::ratio<1,10000000> >))"},
+            &TaskListButton_StartEntranceAnimation_Original,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::PlayGlommingAnimation(void))"},
+            &TaskListButton_PlayGlommingAnimation_Original,
+            TaskListButton_PlayGlommingAnimation_Hook,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::OnClearing(void))"},
+            &TaskListButton_OnClearing_Original,
+            TaskListButton_OnClearing_Hook,
+            true,
+        },
+        {
+            {LR"(protected: struct std::pair<float,bool> __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::UpdateOverflow(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,float))"},
+            &OverflowFit_UpdateOverflow_Original,
+            OverflowFit_UpdateOverflow_Hook,
+            true,
+        },
+        {
+            {LR"(protected: bool __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::CanItemMoveToOverflow(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,struct winrt::Taskbar::ITaskbarItemViewModel const &))"},
+            &OverflowFit_CanMove_Original,
+            OverflowFit_CanMove_Hook,
+            true,
+        },
+        {
+            {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::GetElementMinExtent(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,unsigned int))"},
+            &OverflowFit_MinExtent_Original,
+            OverflowFit_MinExtent_Hook,
+            true,
+        },
+        {
+            {LR"(protected: void __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::CalculateInitialMruState(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::UpdateOverflowState &))"},
+            &OverflowFit_SetAside_Original,
+            OverflowFit_SetAside_Hook,
+            true,
+        },
+        {
+            {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::CalculateEstimatedGroupTotalMinExtent(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,unsigned int))"},
+            &OverflowFit_EstimatedGroup_Original,
+            OverflowFit_EstimatedGroup_Hook,
+            true,
+        },
+        {
+            {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::CalculateEstimatedElementMinExtent(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,unsigned int))"},
+            &OverflowFit_EstimatedElement_Original,
+            OverflowFit_EstimatedElement_Hook,
+            true,
+        },
+        {
+            {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::ExpandTaskbarItems(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,float,float))"},
+            &OverflowFit_Expand_Original,
+            OverflowFit_Expand_Hook,
+            true,
+        },
+        {
+            {LR"(protected: void __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::SetIsMostRecentlyUsedForGroup(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,unsigned int,bool))"},
+            &SetIsMostRecentlyUsedForGroup_Original,
+            SetIsMostRecentlyUsedForGroup_Hook,
+            true,
+        },
+        {
+            {LR"(public: bool __cdecl winrt::Taskbar::implementation::TaskbarConfiguration::SetDynamicIconSize(double))"},
+            &TaskbarConfiguration_SetDynamicIconSize_Original,
+            TaskbarConfiguration_SetDynamicIconSize_Hook,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListGroupViewModel::IsMostRecentlyUsed(bool))"},
+            &TaskListGroupViewModel_IsMostRecentlyUsed_Original,
+            TaskListGroupViewModel_IsMostRecentlyUsed_Hook,
+            true,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListWindowViewModel::IsMostRecentlyUsed(bool))"},
+            &TaskListWindowViewModel_IsMostRecentlyUsed_Original,
+            TaskListWindowViewModel_IsMostRecentlyUsed_Hook,
+            true,
+        },
+        {
+            {LR"(private: bool __cdecl winrt::Taskbar::implementation::OverflowFlyoutLayout::ShouldIncludeElement(struct winrt::Windows::UI::Xaml::UIElement const &))"},
+            &OverflowFlyoutLayout_ShouldIncludeElement_Original,
+            OverflowFlyoutLayout_ShouldIncludeElement_Hook,
+            true,
         },
     };
 
@@ -3436,14 +4821,52 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
     }
 
     Wh_Log(
-        L"HookSymbols ok (OnPointerMoved=%d OnPointerReleased=%d "
+        L"HookSymbols ok (OnPointerMoved=%d OnPointerPressed=%d "
         L"OnPointerExited=%d MeasureOverride=%d)",
         (int)(TaskbarFrame_OnPointerMoved_Original != nullptr),
-        (int)(TaskbarFrame_OnPointerReleased_Original != nullptr),
+        (int)(TaskbarFrame_OnPointerPressed_Original != nullptr),
         (int)(TaskbarFrame_OnPointerExited_Original != nullptr),
         (int)(TaskbarFrame_MeasureOverride_Original != nullptr));
-    if (!TaskbarFrame_OnPointerReleased_Original) {
-        Wh_Log(L"OnPointerReleased hook missing, click reveal will not work");
+    Wh_Log(
+        L"Entrance hooks: buttonEntrance=%d clearing=%d slideIn=%d regroup=%d",
+        (int)(TaskbarFrame_StartTaskListButtonEntranceAnimation_Original !=
+              nullptr),
+        (int)(TaskListButton_OnClearing_Original != nullptr),
+        (int)(TaskListButton_StartEntranceAnimation_Original != nullptr),
+        (int)(TaskListButton_PlayGlommingAnimation_Original != nullptr));
+    Wh_Log(
+        L"Overflow fit hooks: pass=%d items=%d extent=%d setAside=%d "
+        L"estimate=%d promoted=%d sum=%d",
+        (int)(OverflowFit_UpdateOverflow_Original != nullptr),
+        (int)(OverflowFit_CanMove_Original != nullptr),
+        (int)(OverflowFit_MinExtent_Original != nullptr),
+        (int)(OverflowFit_SetAside_Original != nullptr),
+        (int)(OverflowFit_EstimatedGroup_Original != nullptr),
+        (int)(OverflowFit_EstimatedElement_Original != nullptr),
+        (int)(OverflowFit_Expand_Original != nullptr));
+    if (!TaskbarFrame_OnPointerPressed_Original) {
+        Wh_Log(L"OnPointerPressed hook missing, click reveal will not work");
+    }
+    if (!TaskbarConfiguration_SetDynamicIconSize_Original) {
+        Wh_Log(L"SetDynamicIconSize hook missing");
+    }
+    if (!OverflowFlyoutLayout_ShouldIncludeElement_Original) {
+        Wh_Log(
+            L"ShouldIncludeElement hook missing, the chevron's list can "
+            L"miss an app");
+    }
+    if (!TaskListGroupViewModel_IsMostRecentlyUsed_Original ||
+        !TaskListWindowViewModel_IsMostRecentlyUsed_Original) {
+        Wh_Log(L"View model promotion hooks missing (group=%d window=%d)",
+               (int)(TaskListGroupViewModel_IsMostRecentlyUsed_Original !=
+                     nullptr),
+               (int)(TaskListWindowViewModel_IsMostRecentlyUsed_Original !=
+                     nullptr));
+    }
+    if (!SetIsMostRecentlyUsedForGroup_Original) {
+        Wh_Log(
+            L"SetIsMostRecentlyUsedForGroup hook missing, narrow "
+            L"overflow will not work");
     }
     return true;
 }
@@ -3498,8 +4921,9 @@ BOOL Wh_ModInit() {
             Wh_Log(L"kernelbase.dll not found");
             return FALSE;
         }
-        auto pKernelBaseLoadLibraryExW = (decltype(&LoadLibraryExW))
-            GetProcAddress(kernelBaseModule, "LoadLibraryExW");
+        auto pKernelBaseLoadLibraryExW =
+            (decltype(&LoadLibraryExW))GetProcAddress(kernelBaseModule,
+                                                      "LoadLibraryExW");
         if (!pKernelBaseLoadLibraryExW) {
             Wh_Log(L"LoadLibraryExW not found in kernelbase.dll");
             return FALSE;
@@ -3626,8 +5050,8 @@ void Wh_ModBeforeUninit() {
             // dispatcher that is permanently shut down must not spin here.
             // Its thread cannot run timer ticks either, so giving up is safe.
             for (int attempt = 0; attempt < 5 && !queued; attempt++) {
-                if (attempt && WaitForSingleObject(hThread, 10) ==
-                                   WAIT_OBJECT_0) {
+                if (attempt &&
+                    WaitForSingleObject(hThread, 10) == WAIT_OBJECT_0) {
                     break;
                 }
                 try {
