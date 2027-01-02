@@ -2,7 +2,7 @@
 // @id              respect-my-desktop
 // @name            Respect My Desktop
 // @description     An activated window stays on its virtual desktop, you stay on yours, and a notification says who called
-// @version         1.2.6
+// @version         1.2.7
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         explorer.exe
@@ -35,6 +35,9 @@ It stays when Explorer ends or crashes first, until the mod runs again and is tu
 Windows keeps its own entry for the mod in Settings, System, Notifications.
 
 Your own navigation (Win+Ctrl+Left/Right, Task View, touchpad gestures) works as before.
+Opening a window on another desktop from its tray icon, its notification or the Start menu counts as a call: the notification lets you choose.
+
+Use it without other mods that act on the same desktop switch, such as Don't Pull Me to Another Desktop, which brings the window to you instead.
 */
 // ==/WindhawkModReadme==
 
@@ -165,7 +168,8 @@ public:
 	std::wstring Title() const
 	{
 		wchar_t title[256] = {};
-		GetWindowTextW(handle, title, ARRAYSIZE(title));
+		// GetWindowTextW can wait for the window, which may be busy.
+		InternalGetWindowText(handle, title, ARRAYSIZE(title));
 		return title;
 	}
 
