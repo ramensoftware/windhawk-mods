@@ -2,7 +2,7 @@
 // @id              respect-my-desktop
 // @name            Respect My Desktop
 // @description     An activated window stays on its virtual desktop, you stay on yours, and a notification says who called
-// @version         1.2.7
+// @version         1.2.8
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         explorer.exe
@@ -38,6 +38,8 @@ Your own navigation (Win+Ctrl+Left/Right, Task View, touchpad gestures) works as
 Opening a window on another desktop from its tray icon, its notification or the Start menu counts as a call: the notification lets you choose.
 
 Use it without other mods that act on the same desktop switch, such as Don't Pull Me to Another Desktop, which brings the window to you instead.
+
+The icon is from [Font Awesome Free](https://fontawesome.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), recoloured.
 */
 // ==/WindhawkModReadme==
 
@@ -105,6 +107,15 @@ public:
 		return handle;
 	}
 
+	bool IsUsable() const
+	{
+		if (!IsWindowVisible(handle) || IsIconic(handle) || handle == GetShellWindow()) return false;
+		LONG_PTR style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
+		if ((style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0) return false;
+		DWORD cloak = 0;
+		return SUCCEEDED(DwmGetWindowAttribute(handle, DWMWA_CLOAKED, &cloak, sizeof(cloak))) && cloak == 0;
+	}
+
 	bool IsElsewhere() const
 	{
 		DWORD cloak = 0;
@@ -128,7 +139,8 @@ public:
 	// Only the active program may pass the focus on. SetForegroundWindow from here is refused, which flashes the other window and leaves typing in this hidden one.
 	void Release(Window other) const
 	{
-		if (!PostMessageW(handle, WM_SYSCOMMAND, SC_HOTKEY, reinterpret_cast<LPARAM>(other.handle))) Wh_Log(L"%p cannot be asked to pass the focus on", handle);
+		// Not PostMessageW: posted from Explorer, this request arrived naming a window that no longer exists.
+		if (!SendNotifyMessageW(handle, WM_SYSCOMMAND, SC_HOTKEY, reinterpret_cast<LPARAM>(other.handle))) Wh_Log(L"%p cannot be asked to pass the focus on", handle);
 	}
 
 	std::wstring Path() const
@@ -193,18 +205,10 @@ public:
 private:
 	HWND handle;
 
-	bool IsUsable() const
-	{
-		if (!IsWindowVisible(handle) || IsIconic(handle) || handle == GetShellWindow()) return false;
-		LONG_PTR style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
-		if ((style & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST)) != 0) return false;
-		DWORD cloak = 0;
-		return SUCCEEDED(DwmGetWindowAttribute(handle, DWMWA_CLOAKED, &cloak, sizeof(cloak))) && cloak == 0;
-	}
-
 	static BOOL CALLBACK Visit(HWND handle, LPARAM state)
 	{
-		if (!Window(handle).IsUsable()) return TRUE;
+		// Windows that stay on top come first here, used or not.
+		if ((GetWindowLongPtrW(handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 || !Window(handle).IsUsable()) return TRUE;
 		*reinterpret_cast<HWND*>(state) = handle;
 		return FALSE;
 	}
@@ -465,7 +469,8 @@ public:
 	static void Stop()
 	{
 		if (desk != nullptr) PostMessageW(desk, WM_CLOSE, 0, 0);
-		worker.join();
+		worker->join();
+		worker.reset();
 	}
 
 private:
@@ -485,15 +490,16 @@ private:
 	inline static SwitchFunction* switchOriginal = nullptr;
 	inline static CurrentFunction* currentOriginal = nullptr;
 	inline static MoveFunction* moveOriginal = nullptr;
+	inline static HWND recent = nullptr;
 	// What belongs to the worker ends with it. When Explorer ends, the worker is already gone, and cleaning up from another thread could hang or crash.
-	[[clang::no_destroy]] inline static std::thread worker;
+	[[clang::no_destroy]] inline static std::optional<std::thread> worker;
 	inline static HWND desk = nullptr;
 	inline static std::atomic<HWND> chosen = nullptr;
 	inline static std::atomic<HWND> summoned = nullptr;
 	inline static thread_local void* active = nullptr;
 	[[clang::no_destroy]] inline static std::optional<Sender> sender;
 	[[clang::no_destroy]] inline static std::optional<Silence> silence;
-	[[clang::no_destroy]] inline static std::map<HWND, Call> waiting;
+	[[clang::no_destroy]] inline static std::optional<std::map<HWND, Call>> waiting;
 	inline static std::map<HWND, ULONGLONG> calls;
 	inline static std::vector<HWND> missed;
 	[[clang::no_destroy]] inline static std::optional<Notice> summary;
@@ -545,11 +551,12 @@ private:
 		type.lpszClassName = L"RespectMyDesktop";
 		RegisterClassW(&type);
 		HWND window = CreateWindowExW(0, type.lpszClassName, nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, module, nullptr);
+		waiting.emplace();
 		ready.set_value(window);
 		MSG message;
 		while (window != nullptr && GetMessageW(&message, nullptr, 0, 0) > 0) DispatchMessageW(&message);
 		summary.reset();
-		waiting.clear();
+		waiting.reset();
 		silence.reset();
 		sender.reset();
 		UnregisterClassW(type.lpszClassName, module);
@@ -567,10 +574,11 @@ private:
 		case VISIT:
 			// After a crash of Explorer the old notifications must go.
 			if (!sender && Sender::IsLeft()) Prepare();
-			if (std::erase_if(waiting, [](const auto& call) { return !Window(call.first).IsWaiting(); }) > 0) summary.reset();
+			if (Window now = Window::Foreground(); now.IsUsable()) recent = now.Handle();
+			if (std::erase_if(*waiting, [](const auto& call) { return !Window(call.first).IsWaiting(); }) > 0) summary.reset();
 			return 0;
 		case GONE:
-			if (waiting.erase(caller.Handle()) > 0) summary.reset();
+			if (waiting->erase(caller.Handle()) > 0) summary.reset();
 			return 0;
 		case MODE:
 			Remind();
@@ -612,14 +620,14 @@ private:
 	static void Hold(Window caller)
 	{
 		if (!caller.IsElsewhere()) return;
-		if (Window::Foreground().Handle() == caller.Handle()) caller.Release(Window::LastUsed());
+		if (Window::Foreground().Handle() == caller.Handle()) caller.Release(Window(recent).IsUsable() ? Window(recent) : Window::LastUsed());
 		ULONGLONG now = GetTickCount64();
 		std::erase_if(calls, [now](const auto& call) { return now - call.second >= PAUSE; });
 		if (!Prepare() || !calls.try_emplace(caller.Handle(), now).second) return;
-		waiting.erase(caller.Handle());
+		waiting->erase(caller.Handle());
 		try
 		{
-			waiting.try_emplace(caller.Handle(), caller, Watch);
+			waiting->try_emplace(caller.Handle(), caller, Watch);
 			std::erase(missed, caller.Handle());
 			if (silence->IsOn()) missed.push_back(caller.Handle());
 		}
@@ -634,7 +642,7 @@ private:
 		try
 		{
 			if (silence->IsOn()) return;
-			std::erase_if(missed, [](HWND handle) { return !waiting.contains(handle) || !Window(handle).IsWaiting(); });
+			std::erase_if(missed, [](HWND handle) { return !waiting->contains(handle) || !Window(handle).IsWaiting(); });
 			if (missed.empty()) return;
 			std::wstring names;
 			for (HWND handle : missed) names = Window(handle).Name() + (names.empty() ? L"" : L", ") + names;
@@ -658,7 +666,7 @@ private:
 	static void Accept(Window caller, bool summon)
 	{
 		summary.reset();
-		if (waiting.erase(caller.Handle()) == 0 || !IsWindow(caller.Handle()))
+		if (waiting->erase(caller.Handle()) == 0 || !IsWindow(caller.Handle()))
 		{
 			try
 			{
