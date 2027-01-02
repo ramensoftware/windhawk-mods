@@ -249,7 +249,7 @@ struct {
     std::atomic<bool> fadeNotRunning;
     std::atomic<bool> dimNotRunning;
     std::atomic<int> dimAmountPct;
-    std::atomic<bool> NarrowOverflow;
+    std::atomic<bool> narrowOverflow;
 } g_settings;
 
 bool IsHoverLike(RevealTrigger t) {
@@ -257,6 +257,22 @@ bool IsHoverLike(RevealTrigger t) {
 }
 
 std::atomic<bool> g_unloading = false;
+
+// What the strip is measured with. KeepSlot is Windows' own overflow in a bar
+// one click slot shorter.
+enum class OverflowMode { Unsynced, Windows, KeepSlot, Narrow };
+
+OverflowMode WantedOverflowMode() {
+    if (g_unloading) {
+        return OverflowMode::Windows;
+    }
+    if (g_settings.narrowOverflow) {
+        return OverflowMode::Narrow;
+    }
+    return g_settings.revealTrigger == RevealTrigger::Hotkey
+               ? OverflowMode::Windows
+               : OverflowMode::KeepSlot;
+}
 std::atomic<bool> g_taskbarViewDllLoaded = false;
 
 // Revealed (click, hotkey, startup) holds until the next flip. HoverRevealed
@@ -371,8 +387,7 @@ struct FrameContext {
     };
     std::vector<StilledPlate> stilledPlates;
     std::vector<SlideEntry> slides;
-    // Overflow setting the strip was last measured with; -1 never synced.
-    int NarrowOverflowApplied = -1;
+    OverflowMode overflowModeApplied = OverflowMode::Unsynced;
     bool vertical = false;
 
     // Visibility state currently on screen; -1 until the first apply.
@@ -537,15 +552,21 @@ FrameworkElement FindVisibleIcon(FrameworkElement root, int depth) {
 }
 
 // The promoted-slot divider: a hairline rectangle spanning the button.
-FrameworkElement FindDividerRect(FrameworkElement root, int depth) {
+FrameworkElement FindDividerRect(FrameworkElement root,
+                                 int depth,
+                                 bool vertical) {
     if (!root || depth < 0) {
         return nullptr;
     }
     FrameworkElement found = nullptr;
     EnumChildElements(root, [&](FrameworkElement child) {
         try {
-            if (child.Visibility() == Visibility::Visible &&
-                child.ActualWidth() < 2.0 && child.ActualHeight() >= 24.0 &&
+            double along =
+                vertical ? child.ActualHeight() : child.ActualWidth();
+            double across =
+                vertical ? child.ActualWidth() : child.ActualHeight();
+            if (child.Visibility() == Visibility::Visible && along < 2.0 &&
+                across >= 24.0 &&
                 winrt::get_class_name(child) ==
                     L"Windows.UI.Xaml.Shapes.Rectangle") {
                 found = child;
@@ -553,7 +574,7 @@ FrameworkElement FindDividerRect(FrameworkElement root, int depth) {
             }
         } catch (winrt::hresult_error const&) {
         }
-        found = FindDividerRect(child, depth - 1);
+        found = FindDividerRect(child, depth - 1, vertical);
         return found != nullptr;
     });
     return found;
@@ -1061,19 +1082,20 @@ void SyncOverflowSettings(FrameContext& ctx) {
         return;
     }
 
-    int even = g_settings.NarrowOverflow && !g_unloading ? 1 : 0;
-    if (ctx.NarrowOverflowApplied != even &&
-        !(ctx.NarrowOverflowApplied == -1 && even == 0)) {
-        if (even) {
+    OverflowMode mode = WantedOverflowMode();
+    if (ctx.overflowModeApplied != mode &&
+        !(ctx.overflowModeApplied == OverflowMode::Unsynced &&
+          mode == OverflowMode::Windows)) {
+        if (mode == OverflowMode::Narrow) {
             ClearPromotedButtons(ctx, repeater);
         }
         try {
             repeater.InvalidateMeasure();
         } catch (winrt::hresult_error const&) {
         }
-        Wh_Log(L"Narrow overflow %s, strip re-measured", even ? L"on" : L"off");
+        Wh_Log(L"Overflow mode %d, strip re-measured", (int)mode);
     }
-    ctx.NarrowOverflowApplied = even;
+    ctx.overflowModeApplied = mode;
 }
 
 // The icon, never the button: button Opacity is the runs' hide channel, and
@@ -1592,7 +1614,8 @@ bool BuildAnimPlan(FrameContext& ctx,
                         L"Taskbar.TaskListButton") {
                     continue;
                 }
-                if (auto divider = FindDividerRect(entry.element, 3)) {
+                if (auto divider =
+                        FindDividerRect(entry.element, 3, ctx.vertical)) {
                     FrameContext::GapHidden held;
                     held.element = divider;
                     held.opacity = divider.Opacity();
@@ -3610,7 +3633,7 @@ void __cdecl TaskbarFrame_StartTaskListButtonEntranceAnimation_Hook(
     }
     // Only with Narrow overflow: that is where idle apps come in several at a
     // time. A hidden button gets no entrance.
-    if (t_idleHidden && g_settings.NarrowOverflow && !g_unloading &&
+    if (t_idleHidden && g_settings.narrowOverflow && !g_unloading &&
         HideIdleArrival(*button)) {
         return;
     }
@@ -3637,7 +3660,7 @@ void __cdecl TaskbarFrame_StartTaskListButtonEntranceAnimation_Hook(
     }
     t_entranceDuration = duration;
     t_entranceValue =
-        g_settings.NarrowOverflow && !g_unloading && !HasLabel(*button) ? value
+        g_settings.narrowOverflow && !g_unloading && !HasLabel(*button) ? value
                                                                         : 0;
     TaskbarFrame_StartTaskListButtonEntranceAnimation_Original(
         pThis, button, index, duration, value);
@@ -3693,16 +3716,38 @@ struct OverflowFitPass {
     int promoted = -1;  // a group Windows holds as promoted, by item index
     std::vector<uint8_t> kinds;
 };
-// Never destroyed: a thread outliving the mod would run the destructor from a
-// freed image.
-[[clang::no_destroy]] thread_local OverflowFitPass t_fit;
+thread_local OverflowFitPass t_fit;
 // One app's extent and the chevron's, as last measured. Both are in
 // device-independent units, so one pair serves every taskbar on the thread.
 thread_local float t_fitSlot = 0;
 thread_local float t_fitChevron = 0;
 
 bool OverflowFit_Active() {
-    return g_settings.NarrowOverflow && !g_unloading;
+    return g_settings.narrowOverflow && !g_unloading;
+}
+
+// Without Narrow overflow the click slot is taken off the room of all three
+// steps of Windows' measure: collapse (labels and icons shrink), expand, and
+// the overflow pass. With different rooms, one step undoes what another did
+// and the icons flip size on every layout.
+constexpr float kClickSlot = 44;
+float OverflowFit_RoomLeft(float available) {
+    return WantedOverflowMode() == OverflowMode::KeepSlot
+               ? std::max(0.0f, available - kClickSlot)
+               : available;
+}
+
+using OverflowFit_Collapse_t = float(__cdecl*)(void* pThis,
+                                               void* context,
+                                               float total,
+                                               float available);
+OverflowFit_Collapse_t OverflowFit_Collapse_Original;
+float __cdecl OverflowFit_Collapse_Hook(void* pThis,
+                                        void* context,
+                                        float total,
+                                        float available) {
+    return OverflowFit_Collapse_Original(pThis, context, total,
+                                         OverflowFit_RoomLeft(available));
 }
 
 uint8_t OverflowFit_KindOf(void* item) {
@@ -3873,10 +3918,11 @@ float __cdecl OverflowFit_Expand_Hook(void* pThis,
                                       void* context,
                                       float total,
                                       float available) {
-    float extent =
-        OverflowFit_Expand_Original(pThis, context, total, available);
+    float room = OverflowFit_RoomLeft(available);
+    float extent = OverflowFit_Expand_Original(pThis, context, total, room);
     if (!OverflowFit_Active()) {
-        return extent;
+        // Windows compares this with the full room.
+        return extent + (available - room);
     }
     return extent + (t_fitSlot > 0 ? t_fitSlot : available);
 }
@@ -3911,6 +3957,7 @@ void* __cdecl OverflowFit_UpdateOverflow_Hook(void* pThis,
                                               void* result,
                                               void* context,
                                               float available) {
+    available = OverflowFit_RoomLeft(available);
     OverflowFitPass& fit = t_fit;
     fit.phase = 1;
     fit.inSetAside = false;
@@ -4066,7 +4113,7 @@ void __cdecl SetIsMostRecentlyUsedForGroup_Hook(void* pThis,
         t_fit.setAsideArmed = true;
         t_fit.setAsideIndex = index;
     }
-    if (value && g_settings.NarrowOverflow && !g_unloading) {
+    if (value && g_settings.narrowOverflow && !g_unloading) {
         value = false;
     }
     SetIsMostRecentlyUsedForGroup_Original(pThis, context, index, value);
@@ -4075,7 +4122,7 @@ void __cdecl SetIsMostRecentlyUsedForGroup_Hook(void* pThis,
 // Focusing a running app from the overflow flyout promotes it without
 // passing through the layout above; the flag lands on its view model.
 bool AllowViewModelPromotion(bool value) {
-    return value && (!g_settings.NarrowOverflow || g_unloading);
+    return value && (!g_settings.narrowOverflow || g_unloading);
 }
 
 using ViewModel_IsMostRecentlyUsed_t = void(__cdecl*)(void* pThis, bool value);
@@ -4111,7 +4158,7 @@ bool __cdecl TaskbarConfiguration_SetDynamicIconSize_Hook(void* pThis,
         floor = size;
         g_iconSizeFloor = floor;
     }
-    if (size < floor && g_settings.NarrowOverflow && !g_unloading) {
+    if (size < floor && g_settings.narrowOverflow && !g_unloading) {
         size = floor;
     }
     return TaskbarConfiguration_SetDynamicIconSize_Original(pThis, size);
@@ -4543,7 +4590,14 @@ void ResizeNudge(HWND hTaskbarWnd) {
         for (int i = 0; i < 20 && frameCount() == before; i++) {
             Sleep(20);
         }
-        SetWindowPos(hHost, nullptr, 0, 0, width, height, flags);
+        // Explorer can resize the host during the wait, and that size must
+        // stay. An unchanged height is the async shrink still on its way.
+        RECT now{};
+        if (GetWindowRect(hHost, &now) && now.right - now.left == width &&
+            (now.bottom - now.top == height ||
+             now.bottom - now.top == height - 1)) {
+            SetWindowPos(hHost, nullptr, 0, 0, width, height, flags);
+        }
         Wh_Log(L"Wake nudge: %dx%d host, frames %d -> %d", width, height,
                (int)before, (int)frameCount());
     }
@@ -4635,7 +4689,7 @@ void LoadSettings() {
     g_settings.dimNotRunning = Wh_GetIntSetting(L"DimNotRunning") != 0;
     g_settings.dimAmountPct =
         std::clamp(Wh_GetIntSetting(L"DimAmountPct"), 0, 100);
-    g_settings.NarrowOverflow = Wh_GetIntSetting(L"NarrowOverflow") != 0;
+    g_settings.narrowOverflow = Wh_GetIntSetting(L"NarrowOverflow") != 0;
 
     auto mode = WindhawkUtils::StringSetting::make(L"AnimationMode");
     g_settings.animationMode = wcscmp(mode.get(), L"slide") == 0
@@ -4777,6 +4831,12 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             true,
         },
         {
+            {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::CollapseTaskbarItems(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,float,float))"},
+            &OverflowFit_Collapse_Original,
+            OverflowFit_Collapse_Hook,
+            true,
+        },
+        {
             {LR"(protected: float __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::ExpandTaskbarItems(struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::LayoutContext &,float,float))"},
             &OverflowFit_Expand_Original,
             OverflowFit_Expand_Hook,
@@ -4836,13 +4896,14 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
         (int)(TaskListButton_PlayGlommingAnimation_Original != nullptr));
     Wh_Log(
         L"Overflow fit hooks: pass=%d items=%d extent=%d setAside=%d "
-        L"estimate=%d promoted=%d sum=%d",
+        L"estimate=%d promoted=%d collapse=%d sum=%d",
         (int)(OverflowFit_UpdateOverflow_Original != nullptr),
         (int)(OverflowFit_CanMove_Original != nullptr),
         (int)(OverflowFit_MinExtent_Original != nullptr),
         (int)(OverflowFit_SetAside_Original != nullptr),
         (int)(OverflowFit_EstimatedGroup_Original != nullptr),
         (int)(OverflowFit_EstimatedElement_Original != nullptr),
+        (int)(OverflowFit_Collapse_Original != nullptr),
         (int)(OverflowFit_Expand_Original != nullptr));
     if (!TaskbarFrame_OnPointerPressed_Original) {
         Wh_Log(L"OnPointerPressed hook missing, click reveal will not work");
