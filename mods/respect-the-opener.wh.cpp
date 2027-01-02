@@ -2,12 +2,12 @@
 // @id              respect-the-opener
 // @name            Respect the Opener
 // @description     A new window opens on the virtual desktop and screen of whoever opened it, not over your work
-// @version         1.0.8
+// @version         1.0.9
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         *
 // @license         Apache-2.0
-// @compilerOptions -ldwmapi -lole32 -lshell32 -luuid -ladvapi32 -lshlwapi
+// @compilerOptions -ldwmapi -lole32 -lshell32 -luuid -ladvapi32 -lshlwapi -loleaut32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,8 +40,6 @@ Firefox skips its windows on other desktops by itself, so it is not in the list.
 Apps from the Microsoft Store are started by Windows itself, so the program that asks for one leaves a note for it.
 A few programs ask in a way the mod does not see. Then the app opens as before.
 
-A link you click in a program that runs as administrator can still become a tab on another desktop.
-
 One program can have windows on both desktops.
 When its window on the other desktop opens something by itself while you use the one in front of you, the new window opens in front of you.
 */
@@ -72,16 +70,21 @@ When its window on the other desktop opens something by itself while you use the
 #include <windows.h>
 #include <appmodel.h>
 #include <dwmapi.h>
+#include <exdisp.h>
 #include <shellapi.h>
 #include <propkey.h>
+#include <shldisp.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
 #include <windhawk_utils.h>
+#include <winrt/base.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cwchar>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -191,6 +194,19 @@ public:
 		std::vector<DWORD> copies;
 		for (const auto& [process, program] : list) if (process != GetCurrentProcessId() && _wcsicmp(program.name.c_str(), name.c_str()) == 0) copies.push_back(process);
 		return copies;
+	}
+
+	// Edge and its test versions have the same name, so the files are compared. A name without a folder fits every copy.
+	static bool IsFrom(DWORD process, const std::wstring& path)
+	{
+		std::wstring own(32768, L'\0');
+		DWORD size = static_cast<DWORD>(own.size());
+		HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process);
+		bool known = handle != nullptr && QueryFullProcessImageNameW(handle, 0, own.data(), &size);
+		if (handle != nullptr) CloseHandle(handle);
+		own.resize(known ? size : 0);
+		std::error_code error;
+		return path.find(L'\\') == std::wstring::npos || !known || std::filesystem::equivalent(own, path, error) || error;
 	}
 
 	static std::wstring Name()
@@ -455,7 +471,7 @@ private:
 class Curtain
 {
 public:
-	explicit Curtain(HWND window) : window(window)
+	explicit Curtain(HWND window) : window(window), active(GetForegroundWindow())
 	{
 		Cloak(TRUE);
 		SetPropW(window, NAME, reinterpret_cast<HANDLE>(1));
@@ -472,6 +488,12 @@ public:
 		Cloak(FALSE);
 	}
 
+	// A refused window leaves no window active, and your typing would go nowhere.
+	void Return() const
+	{
+		if (GetForegroundWindow() == nullptr && active != nullptr) SetForegroundWindow(active);
+	}
+
 	// Windows takes the window off your desktop a moment after it is shown.
 	void Wait() const
 	{
@@ -482,6 +504,7 @@ private:
 	static constexpr const wchar_t* NAME = L"RespectTheOpener.Curtain";
 
 	HWND window;
+	HWND active;
 	HHOOK hook;
 
 	void Cloak(BOOL on) const
@@ -496,6 +519,79 @@ private:
 	}
 };
 
+// Explorer has your normal rights, and what it starts gets them too, also when this program runs as administrator or for another account.
+class Explorer
+{
+public:
+	// Below zero for a restricted program, above zero for an administrator.
+	static int Rights()
+	{
+		alignas(TOKEN_MANDATORY_LABEL) BYTE data[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE] = {};
+		DWORD size = 0;
+		if (!GetTokenInformation(GetCurrentProcessToken(), TokenIntegrityLevel, data, sizeof(data), &size)) return -1;
+		PSID label = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(data)->Label.Sid;
+		DWORD level = *GetSidSubAuthority(label, *GetSidSubAuthorityCount(label) - 1);
+		return level >= SECURITY_MANDATORY_HIGH_RID ? 1 : level < SECURITY_MANDATORY_MEDIUM_RID ? -1 : 0;
+	}
+
+	// The program finds its opener in a note, because Explorer starts it.
+	static bool Start(const std::wstring& program, const std::wstring& options, HWND opener)
+	{
+		const std::wstring name = Name(program);
+		Note::Leave(GetShellWindow(), opener, name);
+		AllowSetForegroundWindow(Window::Process(GetShellWindow()));
+		bool entered = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)), good = SUCCEEDED(Ask(program, options));
+		if (entered) CoUninitialize();
+		if (!good) Note::Remove(GetShellWindow(), name);
+		return good;
+	}
+
+	// Who asked Explorer to start this program, or nothing.
+	static std::optional<HWND> Take()
+	{
+		const std::wstring name = Name(Programs::Name());
+		if (!Note::Has(GetShellWindow(), name)) return std::nullopt;
+		HWND opener = Note::Read(GetShellWindow(), name);
+		Note::Remove(GetShellWindow(), name);
+		return opener;
+	}
+
+private:
+	static std::wstring Name(const std::wstring& path)
+	{
+		return L"." + path.substr(path.rfind(L'\\') + 1);
+	}
+
+	static HRESULT Ask(const std::wstring& program, const std::wstring& options)
+	{
+		winrt::com_ptr<IShellWindows> windows;
+		winrt::com_ptr<IDispatch> desktop, background, application;
+		winrt::com_ptr<IShellBrowser> browser;
+		winrt::com_ptr<IShellView> view;
+		VARIANT place = {}, empty = {};
+		place.vt = VT_I4;
+		place.lVal = CSIDL_DESKTOP;
+		long window = 0;
+		HRESULT result = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(windows.put()));
+		if (SUCCEEDED(result)) result = windows->FindWindowSW(&place, &empty, SWC_DESKTOP, &window, SWFO_NEEDDISPATCH, desktop.put());
+		if (SUCCEEDED(result)) result = IUnknown_QueryService(desktop.get(), SID_STopLevelBrowser, IID_PPV_ARGS(browser.put()));
+		if (SUCCEEDED(result)) result = browser->QueryActiveShellView(view.put());
+		if (SUCCEEDED(result)) result = view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(background.put()));
+		winrt::com_ptr<IShellFolderViewDual> folder = SUCCEEDED(result) ? background.try_as<IShellFolderViewDual>() : nullptr;
+		if (folder == nullptr || FAILED(folder->get_Application(application.put()))) return E_FAIL;
+		winrt::com_ptr<IShellDispatch2> shell = application.try_as<IShellDispatch2>();
+		if (shell == nullptr) return E_FAIL;
+		VARIANT text = {};
+		text.vt = VT_BSTR;
+		text.bstrVal = SysAllocString(options.c_str());
+		BSTR file = SysAllocString(program.c_str());
+		result = shell->ShellExecute(file, text, empty, empty, empty);
+		SysFreeString(file);
+		SysFreeString(text.bstrVal);
+		return result;
+	}
+};
+
 // This program: where it was opened from, and where its windows belong.
 class Launch
 {
@@ -506,7 +602,7 @@ public:
 		Programs programs;
 		std::vector<DWORD> line = programs.Line();
 		line.erase(line.begin(), line.begin() + std::min<size_t>(line.size(), 1));
-		std::optional<HWND> found = Opener::Find(line, Console::IsInherited() ? GetConsoleWindow() : nullptr);
+		std::optional<HWND> found = Explorer::Take().or_else([&line] { return Opener::Find(line, Console::IsInherited() ? GetConsoleWindow() : nullptr); });
 		std::vector<DWORD> copies = programs.Copies(Programs::Name());
 		opener = found.or_else([] { return Store::Read(nullptr); }).or_else([&copies] { return std::optional<HWND>(Take(copies)); }).value();
 		Opener::Pass(opener);
@@ -515,7 +611,7 @@ public:
 			if (!Note::Has(console)) Note::Leave(console, opener);
 			return;
 		}
-		if (found.has_value()) Tell(copies);
+		if (found.has_value() && !opened) Tell(copies);
 	}
 
 	// Where a new window of this program belongs. Null means in front of you.
@@ -529,7 +625,7 @@ public:
 		if (!starting && GetPropW(window, PLACED) != nullptr) return nullptr;
 		DWORD own = GetCurrentProcessId(), active = Window::Process(GetForegroundWindow());
 		// You opened it: from this program, the taskbar, the tray or a key such as Win+E.
-		if (DWORD shell = Window::Process(GetShellWindow()); active == own || active == shell || own == shell) return nullptr;
+		if (DWORD shell = Window::Process(GetShellWindow()); active == own || active == shell || own == shell || IsAsked()) return nullptr;
 		std::vector<HWND> others = Windows();
 		std::erase(others, window);
 		if (others.empty()) return IsWindow(opener) ? opener : nullptr;
@@ -540,11 +636,9 @@ public:
 	static void Finish(HWND window)
 	{
 		if (HWND note = Noted(); note != nullptr) Note::Remove(note);
-		for (HWND other : told) Note::Remove(other);
-		told.clear();
+		if (!opened.exchange(true)) for (HWND other : told) Note::Remove(other);
 		Store::Finish(window);
 		SetPropW(window, PLACED, reinterpret_cast<HANDLE>(1));
-		opened = true;
 		Opener::Pass(window);
 	}
 
@@ -552,9 +646,18 @@ private:
 	static constexpr const wchar_t* PLACED = L"RespectTheOpener.Placed";
 
 	inline static HWND opener = nullptr;
-	inline static bool opened = false;
+	// Windows of one program can open on several threads at once.
+	inline static std::atomic<bool> opened = false;
 	inline static ULONGLONG begin = GetTickCount64();
 	inline static std::vector<HWND> told;
+
+	// Windows lets a program come to the front when your last key or click was for it, such as its hotkey. It also lets a program that just started, and every program after a long pause, so only a key or click since the start counts.
+	static bool IsAsked()
+	{
+		DWORD pause = 0;
+		LASTINPUTINFO input = { sizeof(input), 0 };
+		return GetForegroundWindow() != nullptr && SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, &pause, 0) && GetLastInputInfo(&input) && GetTickCount() - input.dwTime < std::min<ULONGLONG>(pause, GetTickCount64() - begin) && AllowSetForegroundWindow(GetCurrentProcessId());
+	}
 
 	static std::vector<HWND> Windows()
 	{
@@ -601,7 +704,6 @@ public:
 		bool opening = std::any_of(parts + std::min(count, 1), parts + count, [](LPCWSTR part) { return part[0] != L'-' && part[0] != L'\0'; });
 		bool script = count > 1 && std::wstring_view(parts[1]).ends_with(L".js") && IsScript(flags, environment);
 		LocalFree(parts);
-		name = name.substr(name.rfind(L'\\') + 1);
 		std::wstring option = opening ? Option(name) : L"", line = command;
 		if (option.empty() || line.find(option) != std::wstring::npos || line.find(L" --type=") != std::wstring::npos || script || !IsNeeded(name)) return {};
 		size_t end = line[0] == L'"' ? line.find(L'"', 1) : line.find(L' ');
@@ -609,11 +711,11 @@ public:
 		return line.insert(line[0] == L'"' ? end + 1 : end, L" " + option);
 	}
 
-	// Whether this program would put what it opens into a window elsewhere.
-	static bool IsReusing(const std::wstring& path)
+	// The option for a new window when this program would put what it opens into a window elsewhere, or empty.
+	static std::wstring Needed(const std::wstring& path)
 	{
-		std::wstring name = path.substr(path.rfind(L'\\') + 1);
-		return !Option(name).empty() && IsNeeded(name);
+		std::wstring option = Option(path);
+		return !option.empty() && IsNeeded(path) ? option : L"";
 	}
 
 private:
@@ -632,18 +734,25 @@ private:
 		return false;
 	}
 
-	static bool IsNeeded(const std::wstring& name)
+	static std::wstring Name(const std::wstring& path)
+	{
+		return path.substr(path.rfind(L'\\') + 1);
+	}
+
+	static bool IsNeeded(const std::wstring& path)
 	{
 		Programs programs;
-		std::vector<DWORD> copies = programs.Copies(name);
+		std::vector<DWORD> copies = programs.Copies(Name(path));
 		HWND opener = Opener::Find(programs.Line(), GetConsoleWindow()).value_or(nullptr);
 		std::vector<HWND> windows = Window::Main([&copies](DWORD process) { return std::find(copies.begin(), copies.end(), process) != copies.end(); });
+		std::erase_if(windows, [&path](HWND window) { return !Programs::IsFrom(Window::Process(window), path); });
 		// The program itself looks only for a window on the desktop you are viewing.
 		return !windows.empty() && ((opener != nullptr && Window::IsAway(opener)) || std::all_of(windows.begin(), windows.end(), Window::IsAway));
 	}
 
-	static std::wstring Option(const std::wstring& program)
+	static std::wstring Option(const std::wstring& path)
 	{
+		std::wstring program = Name(path);
 		for (int index = 0;; index++)
 		{
 			auto name = WindhawkUtils::StringSetting::make(L"programs[%d].name", index);
@@ -780,12 +889,22 @@ private:
 	static bool Browse(SHELLEXECUTEINFOW& request)
 	{
 		std::optional<Link> link = Link::Read(request);
-		// A browser started from here would get the administrator rights of this program.
-		if (!link.has_value() || !Request::IsReusing(link->program) || IsUserAnAdmin()) return false;
+		std::wstring option = link.has_value() ? Request::Needed(link->program) : L"";
+		if (option.empty()) return false;
+		std::wstring options = option + L" " + link->options;
+		// A browser started from here gets the rights of this program: too few from a restricted one, too many from an administrator.
+		int rights = Explorer::Rights();
+		if (rights < 0) return false;
+		if (rights > 0)
+		{
+			if (!Explorer::Start(link->program, options, Opener::Find(Programs().Line(), GetConsoleWindow()).value_or(nullptr))) return false;
+			request.hInstApp = reinterpret_cast<HINSTANCE>(42);
+			return true;
+		}
 		SHELLEXECUTEINFOW direct = request;
 		direct.fMask |= SEE_MASK_FLAG_NO_UI;
 		direct.lpFile = link->program.c_str();
-		direct.lpParameters = link->options.c_str();
+		direct.lpParameters = options.c_str();
 		if (!executeOriginal(&direct)) return false;
 		request.hInstApp = direct.hInstApp;
 		request.hProcess = direct.hProcess;
@@ -827,6 +946,7 @@ private:
 		if (!Window::IsAway(home) || (owner == nullptr && !Desktops().Join(window, home))) return show();
 		Curtain curtain(window);
 		BOOL result = show();
+		curtain.Return();
 		curtain.Wait();
 		return result;
 	}
@@ -837,6 +957,7 @@ private:
 		if (!Window::IsAway(home)) return show();
 		std::unique_ptr<Curtain> curtain = std::make_unique<Curtain>(window);
 		BOOL result = show();
+		curtain->Return();
 		Follow(Hold, window, home, std::move(curtain));
 		return result;
 	}
@@ -870,6 +991,7 @@ private:
 	{
 		std::unique_ptr<Curtain> curtain = Console::IsAnyAway() ? std::make_unique<Curtain>(window) : nullptr;
 		BOOL result = show();
+		if (curtain != nullptr) curtain->Return();
 		Follow(Decide, window, std::move(curtain));
 		return result;
 	}
