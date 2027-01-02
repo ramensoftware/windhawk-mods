@@ -4970,6 +4970,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ee7f64919326533df6fe9e46feb41238987fd2b2/mods/start11-startallback-fixes.wh.cpp"
       }
     },
+    "startallback-liquid-glass": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798864833422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798864833422,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "d00xy4b14n",
+        "compilerOptions": "-ld3d11 -ldcomp -ldwmapi -lgdi32 -lole32 -loleacc -loleaut32 -luser32 -ld3dcompiler_47 -lwindowscodecs -lcomctl32 -lmfplat -lmfreadwrite -lmfuuid -lruntimeobject -ladvapi32",
+        "description": "Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar, with matching optical glass for jump lists, Start menu, and classic context menus.",
+        "github": "https://github.com/upvalc",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "StartAllBack Liquid Glass Dock",
+        "version": "1.3.12"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9570",
+      "source": {
+        "sha256": "cc1fc1058a6083f226682e62879bb0c408da6cfbf242f383bb7789dd4ae4d32b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/413d8f6f399d8a83636b8a979581a27be5aee913/mods/startallback-liquid-glass.wh.cpp"
+      }
+    },
     "startup-process-manager-taskbar-badge": {
       "details": {
         "defaultSorting": 27,
