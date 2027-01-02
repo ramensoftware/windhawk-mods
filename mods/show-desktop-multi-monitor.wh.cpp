@@ -4,7 +4,7 @@
 // @name:pl-PL      "Pokaż pulpit" na wielu monitorach
 // @description     Adds a "Show desktop" button to the end of the native Windows 11 taskbar on secondary monitors
 // @description:pl-PL Dodaje przycisk „Pokaż pulpit” na końcu natywnego paska zadań Windows 11 na dodatkowych monitorach
-// @version         1.4.3
+// @version         1.4.8
 // @author          vipkoza (Piotr Kozica)
 // @github          https://github.com/vipkoza
 // @include         explorer.exe
@@ -65,6 +65,8 @@ The Win+D keyboard shortcut isn't changed, it always affects all monitors.
 * With independent buttons, opening another window after showing the desktop
   makes the next click hide that window, and the windows which were hidden
   before are no longer restored by the button.
+* With "Independent on all monitors", the hover and right-click features of the
+  original button on the primary monitor aren't available.
 
 ## Credits
 
@@ -113,6 +115,8 @@ The Win+D keyboard shortcut isn't changed, it always affects all monitors.
 #include <atomic>
 #include <map>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #undef GetCurrentTime
@@ -173,7 +177,10 @@ struct InjectedButton {
     winrt::event_token unloadedToken;
 };
 
-[[clang::no_destroy]] std::vector<InjectedButton> g_buttons;
+// Holds XAML objects, which must not be released on process exit. Reset on the
+// taskbar thread when the mod is unloaded.
+[[clang::no_destroy]] std::optional<std::vector<InjectedButton>> g_buttons{
+    std::in_place};
 UINT_PTR g_retryTimer;
 int g_retryCount;
 
@@ -196,6 +203,7 @@ std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
 // TaskbarHost::FrameHeight. Without a recognized pattern the mod does nothing,
 // since reading from a wrong offset would crash explorer.
 std::optional<size_t> GetTaskbarElementOffset() {
+#if defined(_M_X64)
     // 48:83EC 28 | sub rsp,28
     // 48:83C1 48 | add rcx,48
     const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
@@ -203,6 +211,19 @@ std::optional<size_t> GetTaskbarElementOffset() {
         b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
         return b[7];
     }
+#elif defined(_M_ARM64)
+    // 7f2303d5 pacibsp
+    // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+    // fd030091 mov     fp, sp
+    // 080c41f8 ldr     x8, [x0, #0x10]!
+    const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight_Original;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+        return (p[3] >> 12) & 0xFF;
+    }
+#else
+#error "Unsupported architecture"
+#endif
 
     return std::nullopt;
 }
@@ -352,7 +373,9 @@ struct MonitorState {
     ULONGLONG lastClickTime;
 };
 
-[[clang::no_destroy]] std::map<HMONITOR, MonitorState> g_monitorStates;
+// By device name, since a monitor handle can change when the display
+// configuration changes.
+std::map<std::wstring, MonitorState> g_monitorStates;
 
 bool IsSameWindow(HiddenWindow const& window) {
     return IsWindow(window.hWnd) &&
@@ -441,6 +464,8 @@ bool IsOnCurrentVirtualDesktop(IVirtualDesktopManager* manager, HWND hWnd) {
            onCurrentDesktop;
 }
 
+constexpr UINT kRestoreTimeoutMs = 300;
+
 // The windows are only asked to change their state, without waiting for them, so
 // that a slow app can't block the taskbar.
 bool RequestShowState(HWND hWnd, int showCommand, WPARAM sysCommand) {
@@ -448,14 +473,55 @@ bool RequestShowState(HWND hWnd, int showCommand, WPARAM sysCommand) {
            PostMessage(hWnd, WM_SYSCOMMAND, sysCommand, 0);
 }
 
+// The restored windows of apps which run as administrator. The mod can't change
+// their order.
+std::vector<HWND> g_elevatedWindows;
+
+bool RequestRestore(HWND hWnd, bool activate) {
+    if (ShowWindowAsync(hWnd, activate ? SW_RESTORE : SW_SHOWNOACTIVATE)) {
+        return true;
+    }
+
+    // A window of an app which runs as administrator only accepts the command,
+    // and it always becomes active. Wait for it, since if another window is
+    // activated in the meantime, the taskbar button is highlighted. Incoming
+    // messages are blocked, so that the mod can't be unloaded while waiting.
+    g_elevatedWindows.push_back(hWnd);
+    DWORD_PTR result;
+    return SendMessageTimeout(hWnd, WM_SYSCOMMAND, SC_RESTORE, 0,
+                              SMTO_BLOCK | SMTO_ABORTIFHUNG, kRestoreTimeoutMs,
+                              &result) ||
+           GetLastError() == ERROR_TIMEOUT ||
+           PostMessage(hWnd, WM_SYSCOMMAND, SC_RESTORE, 0);
+}
+
 // Each app restores its windows in its own time, so they may end up in a
 // different order. The order is checked shortly after, and corrected if needed.
 constexpr UINT kOrderCheckIntervalMs = 70;
 constexpr int kMaxOrderChecks = 10;
+constexpr int kMaxPlacesToTry = 50;
 
-[[clang::no_destroy]] std::vector<HWND> g_restoredWindows;  // Topmost first.
+std::vector<HWND> g_restoredWindows;  // Topmost first.
 UINT_PTR g_orderTimer;
 int g_orderChecks;
+
+// Some apps activate or raise their window while it's being restored. That's why
+// the topmost window is restored last, once the others are ready, or else they
+// would cover it for a moment, or their taskbar buttons would be highlighted.
+constexpr UINT kMaxReadyTimeMs = 150;
+
+std::vector<HWND> g_pendingWindows;  // Not restored yet, topmost first.
+std::vector<HWND> g_notReadyWindows;
+HWINEVENTHOOK g_readyHook;
+
+void StopWaitingForWindows() {
+    if (g_readyHook) {
+        UnhookWinEvent(g_readyHook);
+        g_readyHook = nullptr;
+    }
+
+    g_notReadyWindows.clear();
+}
 
 void StopOrderTimer() {
     if (g_orderTimer) {
@@ -463,6 +529,15 @@ void StopOrderTimer() {
         g_orderTimer = 0;
     }
 
+    StopWaitingForWindows();
+
+    while (!g_pendingWindows.empty()) {
+        HWND hWnd = g_pendingWindows.back();
+        g_pendingWindows.pop_back();
+        RequestRestore(hWnd, g_pendingWindows.empty());
+    }
+
+    g_elevatedWindows.clear();
     g_restoredWindows.clear();
 }
 
@@ -499,26 +574,84 @@ bool AreRestoredWindowsInOrder() {
     return param.current == expected;
 }
 
+bool IsDesktopWindow(HWND hWnd) {
+    WCHAR className[32];
+    return IsWindowVisible(hWnd) &&
+           GetClassName(hWnd, className, ARRAYSIZE(className)) &&
+           (_wcsicmp(className, L"Progman") == 0 ||
+            _wcsicmp(className, L"WorkerW") == 0);
+}
+
+bool PlaceBehind(HWND hWnd, HWND hWndInFront) {
+    return SetWindowPos(hWnd, hWndInFront, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                            SWP_ASYNCWINDOWPOS);
+}
+
 // Places each window below the previous one. Windows silently ignores requests
 // to bring a window of a background app to the top, but not to move it lower.
 void OrderRestoredWindows() {
     auto windows = GetOrderedRestoredWindows();
     for (size_t i = 1; i < windows.size(); i++) {
-        SetWindowPos(windows[i], windows[i - 1], 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
-                         SWP_ASYNCWINDOWPOS);
+        if (PlaceBehind(windows[i], windows[i - 1])) {
+            continue;
+        }
+
+        if (std::find(g_elevatedWindows.begin(), g_elevatedWindows.end(),
+                      windows[i]) != g_elevatedWindows.end()) {
+            continue;
+        }
+
+        // Nothing can be placed directly behind a window of an app which runs as
+        // administrator. Use the nearest possible place below it, but above the
+        // desktop.
+        HWND next = windows[i - 1];
+        for (int j = 0; j < kMaxPlacesToTry; j++) {
+            next = GetWindow(next, GW_HWNDNEXT);
+            if (!next || IsDesktopWindow(next)) {
+                PlaceBehind(windows[i], HWND_BOTTOM);
+                break;
+            }
+
+            if (next == windows[i] || PlaceBehind(windows[i], next)) {
+                break;
+            }
+        }
+    }
+}
+
+// Sometimes the topmost restored window is active, but another window covers it
+// and can't be moved. Only a change of the active window helps in this case.
+void ReactivateCoveredWindow() {
+    HWND expected = g_restoredWindows[0];
+    if (GetForegroundWindow() != expected) {
+        return;
+    }
+
+    for (HWND hWnd = GetWindow(expected, GW_HWNDPREV); hWnd;
+         hWnd = GetWindow(hWnd, GW_HWNDPREV)) {
+        if (std::find(g_restoredWindows.begin(), g_restoredWindows.end(),
+                      hWnd) != g_restoredWindows.end() &&
+            !(GetWindowLongPtr(hWnd, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            Wh_Log(L"Reactivating the topmost restored window");
+            SetForegroundWindow(FindCurrentProcessTaskbarWnd());
+            SetForegroundWindow(expected);
+            return;
+        }
     }
 }
 
 // Whether the user might be selecting another window.
 bool IsUserSelectingWindow() {
+    bool selecting = false;
     for (int key : {VK_LBUTTON, VK_RBUTTON, VK_MENU, VK_LWIN, VK_RWIN}) {
-        if (GetAsyncKeyState(key) < 0) {
-            return true;
+        // Nonzero also if the key was pressed since the last check.
+        if (GetAsyncKeyState(key)) {
+            selecting = true;
         }
     }
 
-    return false;
+    return selecting;
 }
 
 void CALLBACK OrderTimerProc(HWND, UINT, UINT_PTR, DWORD) {
@@ -549,6 +682,11 @@ void CALLBACK OrderTimerProc(HWND, UINT, UINT_PTR, DWORD) {
     if (!AreRestoredWindowsInOrder()) {
         Wh_Log(L"Correcting the order of the restored windows");
         OrderRestoredWindows();
+
+        // Not each time, to give the apps time to react.
+        if (g_orderChecks % 3 == 1) {
+            ReactivateCoveredWindow();
+        }
     }
 }
 
@@ -582,6 +720,69 @@ void MinimizeWindows(MonitorState& state,
     state.hidden.insert(state.hidden.begin(), hidden.begin(), hidden.end());
 }
 
+void CALLBACK ReadyTimerProc(HWND, UINT, UINT_PTR, DWORD);
+
+// Restores the pending windows, from the bottommost one to the topmost one, to
+// keep their order. Returns early if it has to wait for the restored ones.
+void RestorePendingWindows() {
+    if (g_orderTimer) {
+        KillTimer(nullptr, g_orderTimer);
+        g_orderTimer = 0;
+    }
+
+    while (!g_pendingWindows.empty()) {
+        // A window can only get above a window of an app which runs as
+        // administrator by being activated.
+        bool activate =
+            g_pendingWindows.size() == 1 || !g_elevatedWindows.empty();
+        if (activate && !g_notReadyWindows.empty()) {
+            g_orderTimer =
+                SetTimer(nullptr, 0, kMaxReadyTimeMs, ReadyTimerProc);
+            return;
+        }
+
+        HWND hWnd = g_pendingWindows.back();
+        g_pendingWindows.pop_back();
+        size_t elevatedCount = g_elevatedWindows.size();
+        if (!RequestRestore(hWnd, activate)) {
+            continue;
+        }
+
+        g_restoredWindows.insert(g_restoredWindows.begin(), hWnd);
+        if (activate) {
+            SetForegroundWindow(hWnd);
+        }
+
+        if (g_elevatedWindows.size() == elevatedCount) {
+            g_notReadyWindows.push_back(hWnd);
+        }
+    }
+
+    StopWaitingForWindows();
+    OrderRestoredWindows();
+
+    g_orderChecks = 0;
+    g_orderTimer = SetTimer(nullptr, 0, kOrderCheckIntervalMs, OrderTimerProc);
+}
+
+// Used if some of the windows aren't ready in time.
+void CALLBACK ReadyTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    g_notReadyWindows.clear();
+    RestorePendingWindows();
+}
+
+void CALLBACK WindowReadyProc(HWINEVENTHOOK,
+                              DWORD,
+                              HWND hWnd,
+                              LONG,
+                              LONG,
+                              DWORD,
+                              DWORD) {
+    if (std::erase(g_notReadyWindows, hWnd) && g_notReadyWindows.empty()) {
+        RestorePendingWindows();
+    }
+}
+
 void RestoreWindows(MonitorState& state, IVirtualDesktopManager* manager) {
     StopOrderTimer();
 
@@ -601,29 +802,36 @@ void RestoreWindows(MonitorState& state, IVirtualDesktopManager* manager) {
 
     state.hidden = std::move(remaining);
 
-    // From the bottommost window to the topmost one, to keep their order. Only
-    // the topmost one is activated, since the taskbar buttons of other windows
-    // which try to become active would be highlighted.
-    for (auto it = windows.rbegin(); it != windows.rend(); ++it) {
-        bool topmost = *it == windows.front();
-        if (RequestShowState(*it, topmost ? SW_RESTORE : SW_SHOWNOACTIVATE,
-                             SC_RESTORE)) {
-            g_restoredWindows.insert(g_restoredWindows.begin(), *it);
-        }
+    if (windows.empty()) {
+        return;
     }
 
-    if (!g_restoredWindows.empty()) {
-        SetForegroundWindow(g_restoredWindows[0]);
-        OrderRestoredWindows();
+    // Let the apps activate their windows, or else Windows would highlight their
+    // taskbar buttons instead.
+    AllowSetForegroundWindow(ASFW_ANY);
 
-        g_orderChecks = 0;
-        g_orderTimer =
-            SetTimer(nullptr, 0, kOrderCheckIntervalMs, OrderTimerProc);
+    if (windows.size() > 1) {
+        // The event is sent after an app has finished restoring its window.
+        g_readyHook = SetWinEventHook(
+            EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZEEND, nullptr,
+            WindowReadyProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     }
+
+    // Forget the keys pressed before.
+    IsUserSelectingWindow();
+
+    g_pendingWindows = std::move(windows);
+    RestorePendingWindows();
 }
 
 void ToggleDesktopOnMonitor(HMONITOR monitor) {
-    auto& state = g_monitorStates[monitor];
+    MONITORINFOEX monitorInfo{};
+    monitorInfo.cbSize = sizeof(monitorInfo);
+    if (!GetMonitorInfo(monitor, &monitorInfo)) {
+        return;
+    }
+
+    auto& state = g_monitorStates[monitorInfo.szDevice];
 
     // The windows may still be changing their state after the previous click.
     constexpr ULONGLONG kMinClickIntervalMs = 400;
@@ -648,8 +856,8 @@ void ToggleDesktopOnMonitor(HMONITOR monitor) {
     auto manager = winrt::try_create_instance<IVirtualDesktopManager>(
         CLSID_VirtualDesktopManager);
 
-    Wh_Log(L"Monitor %p: %zu visible, %zu hidden", monitor, windows.size(),
-           state.hidden.size());
+    Wh_Log(L"Monitor %s: %zu visible, %zu hidden", monitorInfo.szDevice,
+           windows.size(), state.hidden.size());
 
     if (!windows.empty()) {
         MinimizeWindows(state, windows, manager.get());
@@ -835,28 +1043,31 @@ void AddButton(Controls::Panel const& panel,
 
     state.button = winrt::make_weak(button);
 
-    if (original) {
-        // Follow the Windows setting which hides the original button.
-        button.Visibility(original.Visibility());
-        auto buttonWeak = state.button;
-        state.original = original;
-        state.originalVisibilityToken = original.RegisterPropertyChangedCallback(
-            UIElement::VisibilityProperty(),
-            [buttonWeak](DependencyObject const& sender, auto const&) {
-                auto button = buttonWeak.get();
-                auto original = sender.try_as<UIElement>();
-                if (button && original) {
-                    button.Visibility(original.Visibility());
-                }
-            });
-    }
+    state.original = original;
 
     children.InsertAt(position, button);
-    g_buttons.push_back(state);
+    g_buttons->push_back(state);
 
-    // Last, so that the original button stays if adding the new one failed.
+    // Last, so that the original button stays if adding the new one failed, and
+    // so that the callback is always removed when the mod is unloaded.
     if (original) {
-        HideOriginalButton(g_buttons.back());
+        auto& addedState = g_buttons->back();
+
+        // Follow the Windows setting which hides the original button.
+        button.Visibility(original.Visibility());
+        addedState.originalVisibilityToken =
+            original.RegisterPropertyChangedCallback(
+                UIElement::VisibilityProperty(),
+                [buttonWeak = state.button](DependencyObject const& sender,
+                                            auto const&) {
+                    auto button = buttonWeak.get();
+                    auto original = sender.try_as<UIElement>();
+                    if (button && original) {
+                        button.Visibility(original.Visibility());
+                    }
+                });
+
+        HideOriginalButton(addedState);
     }
 
     brushes.Update(button.ActualTheme());
@@ -904,7 +1115,7 @@ bool EnsureButton(HWND hTaskbarWnd, bool primary) {
 }
 
 void RemoveButtons() {
-    for (auto const& state : g_buttons) {
+    for (auto const& state : *g_buttons) {
         try {
             RestoreOriginalButton(state);
 
@@ -948,12 +1159,12 @@ void RemoveButtons() {
         }
     }
 
-    g_buttons.clear();
+    g_buttons->clear();
 }
 
 // Returns true if all taskbars that need a button have one.
 bool EnsureAllButtons() {
-    std::erase_if(g_buttons, [](InjectedButton const& state) {
+    std::erase_if(*g_buttons, [](InjectedButton const& state) {
         if (state.button.get()) {
             return false;
         }
@@ -1086,11 +1297,27 @@ void RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc) {
     UnhookWindowsHookEx(hook);
 }
 
-// Removes the buttons, and adds them again unless the mod is being unloaded.
+void LoadSettings() {
+    auto behavior = WindhawkUtils::StringSetting::make(L"behavior");
+    g_settings.behavior = Behavior::global;
+    if (wcscmp(behavior, L"independentSecondary") == 0) {
+        g_settings.behavior = Behavior::independentSecondary;
+    } else if (wcscmp(behavior, L"independentAll") == 0) {
+        g_settings.behavior = Behavior::independentAll;
+    }
+
+    g_settings.alwaysShowLine = Wh_GetIntSetting(L"alwaysShowLine");
+    g_settings.buttonWidth =
+        std::clamp(Wh_GetIntSetting(L"buttonWidth"), 4, 100);
+}
+
+// Removes the buttons, and adds them again with the current settings unless the
+// mod is being unloaded.
 void ApplySettings() {
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
     if (!hTaskbarWnd) {
         // Not the taskbar process, or the taskbar isn't created yet.
+        LoadSettings();
         return;
     }
 
@@ -1098,25 +1325,18 @@ void ApplySettings() {
         StopRetryTimer();
         StopOrderTimer();
         RemoveButtons();
-        if (!g_unloading && !EnsureAllButtons()) {
+
+        if (g_unloading) {
+            g_buttons.reset();
+            return;
+        }
+
+        // Loaded here, since the settings are used on the taskbar thread.
+        LoadSettings();
+        if (!EnsureAllButtons()) {
             StartRetryTimer();
         }
     });
-}
-
-void LoadSettings() {
-    PCWSTR behavior = Wh_GetStringSetting(L"behavior");
-    g_settings.behavior = Behavior::global;
-    if (wcscmp(behavior, L"independentSecondary") == 0) {
-        g_settings.behavior = Behavior::independentSecondary;
-    } else if (wcscmp(behavior, L"independentAll") == 0) {
-        g_settings.behavior = Behavior::independentAll;
-    }
-    Wh_FreeStringSetting(behavior);
-
-    g_settings.alwaysShowLine = Wh_GetIntSetting(L"alwaysShowLine");
-    g_settings.buttonWidth =
-        std::clamp(Wh_GetIntSetting(L"buttonWidth"), 4, 100);
 }
 
 bool HookTaskbarDllSymbols() {
@@ -1186,6 +1406,5 @@ void Wh_ModBeforeUninit() {
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
 
-    LoadSettings();
     ApplySettings();
 }
