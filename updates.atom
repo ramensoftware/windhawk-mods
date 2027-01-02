@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2027-01-01T23:05:07.000Z</updated>
+    <updated>2027-01-02T00:02:18.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[OmniButton Customizer 2.2]]></title>
+        <id>https://windhawk.net/mods/omnibutton-customizer#b9adae20256c80473f53c6d7ca87b74d35399a6a</id>
+        <link href="https://windhawk.net/mods/omnibutton-customizer"/>
+        <updated>2027-01-02T00:02:18.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Icons are now arranged again a few times in the first minute after Explorer starts, to correct a group that ends up too low</li>
+<li>Fixed the battery and percentage being placed over the network icon when they already had an offset</li>
+<li>Fixed taskbar edge detection on recent Windows 11 builds</li>
+</ul>
+]]></content>
+        <author>
+            <name>sb4ssman</name>
+            <uri>https://github.com/sb4ssman</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Folder Menus 2.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-folder-menus#e0f1b4869b20abe8703d53a1ab48096093d4424f</id>
+        <link href="https://windhawk.net/mods/taskbar-folder-menus"/>
+        <updated>2027-01-02T00:02:12.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a width setting for each folder button</li>
+<li>Added automatic button width: set the shared width to 0 to fit each label</li>
+<li>Fixed placement after the app icons on recent Windows 11 builds</li>
+<li>Fixed taskbar edge detection on the same builds</li>
+</ul>
+]]></content>
+        <author>
+            <name>sb4ssman</name>
+            <uri>https://github.com/sb4ssman</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Virtual Desktop Switcher 2.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-vd-switcher#45a4a9e5396cfff9ed9a355bd1db922a5620177d</id>
+        <link href="https://windhawk.net/mods/taskbar-vd-switcher"/>
+        <updated>2027-01-02T00:02:07.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the experimental Start positions not appearing on recent Windows 11 builds</li>
+<li>Fixed taskbar edge detection on the same builds</li>
+<li>Fixed the Right of Start position drifting after changing settings</li>
+<li>Added the Start positions to secondary taskbars when &quot;Show on all taskbars&quot; is enabled</li>
+</ul>
+]]></content>
+        <author>
+            <name>sb4ssman</name>
+            <uri>https://github.com/sb4ssman</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Cursor Scheme Extension 2.0.2]]></title>
         <id>https://windhawk.net/mods/cursor-scheme-extension#4ae4d0ca80f68a8eeb3c7c6ba322fc07ebc69d5b</id>
@@ -625,110 +675,6 @@ panels are plain and slightly see-through.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-monitor taskbar icon alignment 1.1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-per-monitor-alignment#38f8483b95116bcc4a664c1274bb2de2ce255e66</id>
-        <link href="https://windhawk.net/mods/taskbar-per-monitor-alignment"/>
-        <updated>2026-12-31T22:02:33.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added Windows 10 support: icons Left, Center or Right per monitor. The Start button placement stays Windows 11 only.</li>
-<li>Fixed a rare race that could crash Explorer when the mod was disabled while a new taskbar was being created.</li>
-</ul>
-]]></content>
-        <author>
-            <name>vmTools</name>
-            <uri>https://github.com/VitalyTz</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Lock Screen All Monitors 0.9.7]]></title>
-        <id>https://windhawk.net/mods/lock-screen-all-monitors#df39ae1807eb2b4b3b5badede5f8909653e09d26</id>
-        <link href="https://windhawk.net/mods/lock-screen-all-monitors"/>
-        <updated>2026-12-31T22:02:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Lock Screen All Monitors</h1>
-<p>Windows shows the lock screen on the main monitor only. The others go black.
-This mod fills them.</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/windhawk-mods/lock-screen-all-monitors-assets/lock-screen.gif" alt="The lock screen on two monitors: one video across both, moving with the mouse, with the water effect"></p>
-<ul>
-<li><strong>Windows wallpaper</strong>: your desktop wallpaper, cut like Span when it's set to Span.</li>
-<li><strong>One media across all monitors</strong>, or <strong>one media per monitor</strong>.</li>
-<li><strong>Mouse motion</strong>: every monitor moves together with the mouse (a preset).</li>
-<li>The other monitors copy what Windows does to the main one when you click to
-sign in: its zoom and darkening, with the same timing.</li>
-<li><strong>Blur</strong> and <strong>darken</strong> on every monitor, and a <strong>mouse effect</strong> (water, smoke or fire),
-from low to very high detail; smoke and fire can take your own colors.</li>
-</ul>
-<p>Media is an image or a video (mp4, m4v, mov, wmv, mkv, webm, avi). A video
-fills like an image, loops without sound, and moves and takes the mouse effect,
-blur and darken the same way. It plays while the lock or password screen is up,
-from its first frame at each lock, and pauses while the display is off. A video
-across all monitors plays once, so every monitor shows the same frame.</p>
-<p><strong>One media per monitor</strong> comes with Display 1, Display 2 and Display 3
-filled in: Display 1 is the main monitor, then the others from left to
-right. Add entries for more. Text in brackets after the number is a note
-for you, such as &quot;Display 2 (HP M27h, HDMI 1)&quot;. &quot;main&quot; or a device name
-such as <code>\\.\DISPLAY2</code> work too; an empty name or one of your own takes the
-next monitor without an entry. Monitors without media use the Windows
-wallpaper.</p>
-<p>On the main monitor the mod shows its own copy of the media over Windows' and
-moves it with the others. Your Windows lock screen picture isn't changed. While
-the lock comes on, the mod briefly covers the main monitor too (Windows shows its
-own picture, or black, for a moment there), so every monitor changes at once.
-The cover takes clicks for that moment (well under a second).</p>
-<p>When you lock, what was on your screen fades into the lock media on every
-monitor instead of cutting through black. The picture of the screen stays in
-memory for the fade only, never on disk. A secure screen saver (one that shows
-the sign-in screen when it ends) fades into the lock the same way, from its last
-frame. When you sign in, the lock media stays over the desktop until it's drawn,
-then fades out. With a wallpaper mod that supports it, it waits for that
-wallpaper to be drawn on every monitor. With <strong>Fade in from the screen</strong> off
-(it's on by default), there's no fade at the lock and no picture of the screen
-is taken.</p>
-<h2>Password screen</h2>
-<p>Windows draws it in <code>LogonUI.exe</code>, which Windhawk leaves alone by default. To include it:</p>
-<ol>
-<li>Windhawk → <strong>Settings</strong> → <strong>Advanced settings</strong> → <strong>More advanced settings</strong>.</li>
-<li>Add <code>LogonUI.exe</code> to the <strong>Process inclusion list</strong> and save. If the password
-screen doesn't change, restart the PC.</li>
-</ol>
-<p>The mod then runs as SYSTEM inside the sign-in screen, where a crash or a hang could
-keep you from signing in. After two failed starts in a row it turns its password
-screen part off until you change a setting.</p>
-<h2>Notes</h2>
-<ul>
-<li>The other monitors on the lock screen are drawn by a helper process. Task Manager
-shows it as a second <code>ctfmon.exe</code> (CTF Loader).</li>
-<li>The mouse effect runs a small simulation on the CPU while the pointer moves on the
-lock or password screen. On a laptop, you may want it off. If another program
-keeps the GPU busy (a game, a renderer), the effect skips frames rather than
-slow the lock screen down.</li>
-<li>A video is decoded once, on the GPU, by the helper; the lock and password screens
-only show its frames. Those pass through memory, never the disk.</li>
-<li>The cut media (and the debug log, if on) are kept in your own private subfolder
-of the mod's storage folder.</li>
-<li>After a sign-out or a restart, until somebody signs in, the sign-in screen is
-Windows' own.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Type Properties Customization 1.0.1]]></title>
-        <id>https://windhawk.net/mods/file-type-properties-customization#1746da6d75b54d91254770a8b40f964463e2f7b7</id>
-        <link href="https://windhawk.net/mods/file-type-properties-customization"/>
-        <updated>2026-12-31T21:00:50.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix custom type descriptions not appearing in Properties &gt; Details for some file types, including <code>.ahk</code>, <code>.msixbundle</code>, and <code>.psd</code>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Momo</name>
-            <uri>https://github.com/FreshP-0325</uri>
         </author>
     </entry>
 </feed>

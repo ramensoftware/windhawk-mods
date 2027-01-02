@@ -389,14 +389,14 @@
     },
     "animated-gradient-borders": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 50,
         "published": 1798586232285,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1798711530524,
-        "users": 6
+        "users": 5
       },
       "metadata": {
         "author": "amix4all",
@@ -605,14 +605,14 @@
     },
     "better-cursor": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798805467440,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798805467440,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "RoccoZero",
@@ -635,14 +635,14 @@
     },
     "better-volume-control": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1798135559708,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1798135559708,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -779,14 +779,14 @@
     },
     "center-all-windows": {
       "details": {
-        "defaultSorting": 88,
+        "defaultSorting": 80,
         "published": 1796449602806,
         "rating": 8,
         "ratingBreakdown": [0, 0, 1, 0, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1797916681241,
-        "users": 11
+        "users": 10
       },
       "metadata": {
         "author": "akilluminati47",
@@ -836,14 +836,14 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 63,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797033841786,
-        "users": 8
+        "users": 7
       },
       "metadata": {
         "author": "mamt104",
@@ -1204,14 +1204,14 @@
     },
     "desktop-app-groups-liquid": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 40,
         "published": 1798432048025,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -1600,14 +1600,14 @@
     },
     "drag-afterimage-trail": {
       "details": {
-        "defaultSorting": 170,
+        "defaultSorting": 180,
         "published": 1798394866923,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1798394866923,
-        "users": 17
+        "users": 18
       },
       "metadata": {
         "author": "NovaTweaking",
@@ -1727,14 +1727,14 @@
     },
     "dynamic-island": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 0,
         "published": 1797651667990,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797651667990,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "Smit Pandya",
@@ -2086,14 +2086,14 @@
     },
     "explorer-ctrl-t-duplicate-folder": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 40,
         "published": 1798639691047,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798639691047,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -2151,14 +2151,14 @@
     },
     "explorer-dim-chrome": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1796184515090,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796184515090,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2342,14 +2342,14 @@
     },
     "explorer-tab-utility-companion": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798740803445,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798740803445,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2436,14 +2436,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 120,
+        "defaultSorting": 130,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 12
+        "users": 13
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -2657,14 +2657,14 @@
     },
     "ghost-glass": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 36,
         "published": 1798560426099,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798560426099,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -2811,14 +2811,14 @@
     },
     "hide-lockscreen-add-widget-button": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1798692673258,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798692673258,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2843,14 +2843,14 @@
     },
     "hide-win32-focus-borders": {
       "details": {
-        "defaultSorting": 45,
+        "defaultSorting": 54,
         "published": 1798308405371,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798308405371,
-        "users": 5
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -3038,14 +3038,14 @@
     },
     "komorebi-taskbar-status": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1798664884538,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798664884538,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -3098,14 +3098,14 @@
     },
     "light-dark-mode-toggle": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1798605898480,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1798605898480,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3188,14 +3188,14 @@
     },
     "liquid-glass-icons": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1798546018111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798546018111,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -3312,14 +3312,14 @@
     },
     "mac-volume-brightness-pill": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1797318581167,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797318581167,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -3582,14 +3582,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 130,
+        "defaultSorting": 120,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796749749362,
-        "users": 13
+        "users": 12
       },
       "metadata": {
         "architecture": [
@@ -3614,14 +3614,14 @@
     },
     "mono-tray-icons": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 30,
         "published": 1798664884538,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798664884538,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3734,14 +3734,14 @@
     },
     "native-minimize-animation-fix": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 50,
         "published": 1798625115177,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798711530524,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -3982,14 +3982,14 @@
     },
     "notification-stacks": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 36,
         "published": 1798258795153,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798344029829,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "gabekao",
@@ -4993,14 +4993,14 @@
     },
     "store-app-file-location": {
       "details": {
-        "defaultSorting": 81,
+        "defaultSorting": 72,
         "published": 1798432048025,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798432048025,
-        "users": 9
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -5157,14 +5157,14 @@
     },
     "taskbar-attention-color": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798711530524,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798711530524,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -5408,14 +5408,14 @@
     },
     "taskbar-live-skins": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1798193245210,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798193245210,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -5593,14 +5593,14 @@
     },
     "taskbar-reveal-pill": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1798319517972,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798319517972,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -5656,14 +5656,14 @@
     },
     "taskbar-suspend": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 54,
         "published": 1798664884538,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798664884538,
-        "users": 4
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -6267,14 +6267,14 @@
     },
     "window-afterimage-trail": {
       "details": {
-        "defaultSorting": 160,
+        "defaultSorting": 200,
         "published": 1798258795153,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 4],
         "ratingUsers": 4,
         "trendingSorting": 0,
         "updated": 1798495668465,
-        "users": 16
+        "users": 20
       },
       "metadata": {
         "architecture": [

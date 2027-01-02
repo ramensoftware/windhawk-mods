@@ -2,7 +2,7 @@
 // @id              omnibutton-customizer
 // @name            OmniButton Customizer
 // @description     Arrange the Windows 11 OmniButton's network, volume, battery and percentage into any layout you write, hide any of them, and recolor them independently
-// @version         2.1
+// @version         2.2
 // @author          sb4ssman
 // @github          https://github.com/sb4ssman
 // @include         explorer.exe
@@ -2132,9 +2132,8 @@ struct Metrics {
     double constrainedDip = 0.0;
 };
 
-// The direct child of `parent` with this name, searching at most `levels`
-// generations. The taskbar's top is shallow and fixed:
-//   XamlRoot.Content() Grid > TaskbarFrame#TaskbarFrame > Grid#RootGrid
+// The nearest descendant of `parent` with this name, searching at most
+// `levels` generations.
 inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
                                          wchar_t const* name, int levels) {
     if (!parent || levels <= 0) return nullptr;
@@ -2152,6 +2151,16 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
     return nullptr;
 }
 
+// Taskbar.TaskbarFrame, given the taskbar XamlRoot's Content(). Older builds
+// wrap it in a Grid; since about 26300.10075 it IS the content, so a search
+// of descendants alone never finds it.
+inline FrameworkElement FindTaskbarFrame(FrameworkElement const& taskbarRoot) {
+    if (taskbarRoot &&
+        winrt::get_class_name(taskbarRoot) == L"Taskbar.TaskbarFrame")
+        return taskbarRoot;
+    return FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+}
+
 // Windows' own statement of the edge. UI thread only. `taskbarRoot` is the
 // taskbar XamlRoot's Content(). Unknown on builds without the native position
 // setting, or if the tree has changed shape.
@@ -2160,7 +2169,7 @@ inline FrameworkElement FindTaskbarChild(FrameworkElement const& parent,
 // down (task-button IconPanels) were observed stale after a move back to the
 // bottom; RootGrid's state was right on every edge.
 inline Edge ReadDockedEdge(FrameworkElement const& taskbarRoot) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     auto rootGrid = FindTaskbarChild(frame, L"RootGrid", 2);
     if (!rootGrid) return Edge::Unknown;
     for (auto const& group : VisualStateManager::GetVisualStateGroups(rootGrid)) {
@@ -2281,7 +2290,7 @@ inline void StopEdgeWatch(EdgeWatch& watch) {
 // taskbar's new frame replaces the old subscriptions. UI thread only.
 inline bool StartEdgeWatch(EdgeWatch& watch, FrameworkElement const& taskbarRoot,
                            void (*onChange)()) {
-    auto frame = FindTaskbarChild(taskbarRoot, L"TaskbarFrame", 2);
+    auto frame = FindTaskbarFrame(taskbarRoot);
     if (!frame) return false;
     if (watch.token && watch.frame.get() == frame) return true;
     StopEdgeWatch(watch);
@@ -2777,6 +2786,9 @@ static std::atomic<bool> g_reapplyPending{false};
 // holds nothing, and even at process exit its implicit destructor only closes
 // handles and frees memory, so it needs no no_destroy.
 static retry_loop::RetryLoop g_retryLoop;  // exit-time-safe: heap-only
+// Arranges again after Explorer starts; see SettleAttempt. Stopped by
+// Wh_ModUninit like the loop above.
+static retry_loop::RetryLoop g_settleLoop;  // exit-time-safe: heap-only
 
 [[clang::no_destroy]] static std::optional<std::list<FrameworkElement::Loaded_revoker>>
     g_autoRevokerList{std::in_place};
@@ -2893,6 +2905,15 @@ static bool g_cellsNeedRemeasure = false;
 // layout on every layout pass forever.
 static constexpr int kMaxRemeasures = 3;
 static int g_remeasures = 0;
+
+// Every remembered measurement, dropped so the next apply measures afresh: the
+// settings that shaped them changed, or the elements they came from did.
+static void ForgetMeasurements() {
+    g_percentWidestDesired = 0.0;
+    SetPercentMeasuredText(nullptr);
+    for (double& width : g_itemContentWidth) width = 0.0;
+    g_remeasures = 0;
+}
 
 // Every cell size in one place, so the arranger, the missing-token pass, and
 // the per-item centering cannot disagree about how wide an item is.
@@ -4047,6 +4068,14 @@ static void ApplyLayout(Panel const& sp, HWND hTaskbarWnd) {
                 }
             }
 
+            // A "natural" origin is one with no translation on it. The lease
+            // restores whatever was there before this mod, and that is not
+            // always nothing: a second copy of this mod leaves its own offset.
+            // Reading the origin through it and then REPLACING it drops the
+            // item back onto the first row, over the network icon.
+            ApplyOffset(g_batteryGlyphFE, 0, 0);
+            ApplyOffset(g_batteryPercentFE, 0, 0);
+
             if (g_batteryInnerPanel) {
                 try {
                     g_batteryInnerPanel.UpdateLayout();
@@ -4616,6 +4645,32 @@ static void StartRetryThread() {
                       g_unloading);
 }
 
+// AFTER EXPLORER STARTS THE GROUP CAN END UP TOO LOW. The arrangement is made
+// while the taskbar is still being built, and what Windows does afterwards can
+// leave the whole group low, with its bottom row cut off (issue #6814).
+// Nothing else this mod watches changes when that happens, and reloading the
+// mod corrects it. So arrange again a few times over the first minute.
+//
+// Deliberately unconditional. Checking first whether the group is off-center
+// was tried and is not reliable: with a taskbar made taller by another mod,
+// XAML coordinates put a correctly drawn group 24 dip too low. Arranging again
+// is cheap and lands on the same positions when nothing was wrong.
+static constexpr int kSettleAttempts = 4;
+static constexpr DWORD kSettleIntervalMs = 20000;
+
+static void SettleAttempt() {
+    HWND window = taskbar_window::ResolveTaskbarWnd(g_taskbarWnd);
+    if (!window) return;
+    RunFromWindowThread(window, [](void*) {
+        // Nothing arranged yet: that is the retry loop's work, not this one's.
+        if (g_unloading || g_applying || !g_omniItemsHost) return;
+        Wh_Log(L"[Settle] Arranging again after startup");
+        ForgetMeasurements();
+        g_reapplyPending = true;
+        g_applied = ApplyPendingSettings();
+    }, nullptr);
+}
+
 // Explorer rebuilt the taskbar: the whole XAML tree we were holding is gone.
 static void OnTaskbarRebuilt() {
     if (g_unloading) return;
@@ -4623,12 +4678,13 @@ static void OnTaskbarRebuilt() {
     g_reapplyPending = true;
     // The elements those widths were measured from no longer exist, and the
     // new tree gets its own bounded budget of re-measure passes.
-    for (double& width : g_itemContentWidth) width = 0.0;
-    g_remeasures = 0;
+    ForgetMeasurements();
     // On the taskbar's UI thread, inside Explorer's own taskbar construction:
     // wake a live retry rather than stopping and waiting for it.
     g_retryLoop.StartOrWake(ApplyOnTaskbarWindowThread,
                             [] { return g_applied.load(); }, g_unloading);
+    g_settleLoop.StartOrWake(SettleAttempt, nullptr, g_unloading,
+                             kSettleAttempts, kSettleIntervalMs);
 }
 
 // The taskbar moved between a horizontal and a side edge, or its thickness
@@ -4696,12 +4752,15 @@ void Wh_ModAfterInit() {
         }
     }
     StartRetryThread();
+    g_settleLoop.Start(SettleAttempt, nullptr, g_unloading, kSettleAttempts,
+                       kSettleIntervalMs);
     Wh_Log(L"[AfterInit] systemTrayModuleHooked=%d", (int)g_systemTrayModuleHooked.load());
 }
 
 void Wh_ModUninit() {
     g_unloading = true;
     StopRetryThread();
+    g_settleLoop.Stop();
     Wh_Log(L"[Uninit]");
     // VALIDATE THE CACHED HANDLE. Shell_TrayWnd can be recreated in-process, and
     // preferring a stale g_taskbarWnd made RunFromWindowThread fail outright
@@ -4798,10 +4857,7 @@ struct SettingsDispatch {
 // marshalled.
 static void LoadSettingsHereAndScheduleRetry(PCWSTR reason) {
     LoadSettings();
-    g_percentWidestDesired = 0.0;
-    SetPercentMeasuredText(nullptr);
-    for (double& width : g_itemContentWidth) width = 0.0;
-    g_remeasures = 0;
+    ForgetMeasurements();
     g_reapplyPending = true;
     g_applied = false;
     Wh_Log(L"[Settings] %s; scheduling retry", reason);
@@ -4826,10 +4882,7 @@ void Wh_ModSettingsChanged() {
         state->loaded = true;
         // A glyph-size or font-family change invalidates every width measured
         // so far — the percentage's text width and every fit-to-content cell.
-        g_percentWidestDesired = 0.0;
-        SetPercentMeasuredText(nullptr);
-        for (double& width : g_itemContentWidth) width = 0.0;
-        g_remeasures = 0;
+        ForgetMeasurements();
         g_reapplyPending = true;
         g_applied = false;
         Wh_Log(L"[Settings] Updated");

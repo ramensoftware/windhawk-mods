@@ -1,3 +1,10 @@
+## 2.2 ([Jan 2, 2027](https://github.com/ramensoftware/windhawk-mods/blob/45a4a9e5396cfff9ed9a355bd1db922a5620177d/mods/taskbar-vd-switcher.wh.cpp))
+
+* Fixed the experimental Start positions not appearing on recent Windows 11 builds
+* Fixed taskbar edge detection on the same builds
+* Fixed the Right of Start position drifting after changing settings
+* Added the Start positions to secondary taskbars when "Show on all taskbars" is enabled
+
 ## 2.1 ([Oct 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f9b3bde0d49096c5c76a161f2e3ca08ec5d7f976/mods/taskbar-vd-switcher.wh.cpp))
 
 * Added grouped settings and one nestable Arrangement expression; old renamed keys reset once
