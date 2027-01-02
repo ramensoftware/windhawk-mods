@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              explorerex-taskbar-drag
-// @name            ExplorerEx Taskbar Button Drag
+// @name            ExplorerEx-Vista Taskbar Button Drag
 // @description     Enables dragging your apps on the taskbar.
-// @version         1.4
+// @version         1.5.6
 // @author          14sev6
 // @github          https://github.com/14sev6
 // @license         MIT
@@ -12,7 +12,7 @@
 
 // ==WindhawkModReadme==
 /*
-# This mod is mainly targeted for Revistalized, but may work for other exex things.
+# This mod is targeted for Revistalized, which uses ExEx-Vista.
 
 Adds the ability to drag your open apps on taskbar.
 
@@ -30,6 +30,7 @@ Adds the ability to drag your open apps on taskbar.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
@@ -46,10 +47,11 @@ struct SlideAnim {
     DWORD startTick = 0;
 };
 
-struct ButtonSpan {
-    int start = 0;
-    int end = 0;  // inclusive
+struct DragUnit {
     std::vector<int> cmdIds;
+    int left = 0;
+    int right = 0;
+    bool hasRect = false;
 };
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
@@ -63,9 +65,8 @@ SIZE g_ghostSize = {};
 bool g_ghostClassRegistered = false;
 
 int g_pressIndex = -1;
-int g_dragIndex = -1;
 int g_dragCmdId = -1;
-std::vector<int> g_dragBlockCmdIds;
+std::vector<int> g_dragCmds;
 int g_grabOffsetX = 0;
 POINT g_pressPt = {};
 LPARAM g_pressLParam = 0;
@@ -127,79 +128,185 @@ bool IsSeparator(const TBBUTTON& btn) {
     return (btn.fsStyle & BTNS_SEP) != 0;
 }
 
+bool TryReadTaskItemHwnd(DWORD_PTR dwData, void** outFirstField) {
+    if (dwData < 0x10000) {
+        return false;
+    }
+    MEMORY_BASIC_INFORMATION mbi = {};
+    if (VirtualQuery(reinterpret_cast<const void*>(dwData), &mbi, sizeof(mbi)) == 0 ||
+        mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
+        return false;
+    }
+    auto base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+    if (static_cast<uintptr_t>(dwData) + sizeof(void*) > base + mbi.RegionSize) {
+        return false;
+    }
+    void* val = *reinterpret_cast<void* const*>(dwData);
+    if (val != nullptr && !IsWindow(reinterpret_cast<HWND>(val))) {
+        return false;
+    }
+    if (outFirstField) {
+        *outFirstField = val;
+    }
+    return true;
+}
+
+bool IsGroupHeaderButton(const TBBUTTON& btn) {
+    if (IsSeparator(btn)) {
+        return false;
+    }
+    void* firstField = nullptr;
+    return TryReadTaskItemHwnd(btn.dwData, &firstField) && firstField == nullptr;
+}
+
 int GetButtonCmdId(HWND hwnd, int idx) {
     TBBUTTON btn = {};
-    if (!GetButtonAt(hwnd, idx, &btn) || IsSeparator(btn)) {
+    if (!GetButtonAt(hwnd, idx, &btn)) {
         return -1;
     }
     return btn.idCommand;
 }
 
-int RefreshDragIndex(HWND hwnd) {
-    if (g_dragCmdId < 0) {
+int CmdToIndex(HWND hwnd, int cmdId) {
+    if (cmdId < 0) {
         return -1;
     }
-    int idx = static_cast<int>(
-        SendMessageW(hwnd, TB_COMMANDTOINDEX, static_cast<WPARAM>(g_dragCmdId), 0));
-    if (idx >= 0) {
-        g_dragIndex = idx;
-    }
-    return idx;
+    return static_cast<int>(
+        SendMessageW(hwnd, TB_COMMANDTOINDEX, static_cast<WPARAM>(cmdId), 0));
 }
 
-ButtonSpan CollectDragSpan(HWND hwnd, int clickedIdx) {
-    ButtonSpan span;
+// Each visible button is its own independent draggable unit. When a visible
+// button is a collapsed group header (hwnd == NULL), it carries its immediately
+// following hidden member buttons along with it; a hidden group header before a
+// single window stays paired with that window only when no other visible window
+// shares that header.
+std::vector<DragUnit> BuildDragUnits(HWND hwnd) {
+    std::vector<DragUnit> units;
     int count = static_cast<int>(SendMessageW(hwnd, TB_BUTTONCOUNT, 0, 0));
-    if (clickedIdx < 0 || clickedIdx >= count) {
-        return span;
-    }
 
-    int start = clickedIdx;
-    int end = clickedIdx;
-
-    int next = clickedIdx + 1;
-    bool hasTrailingHidden = false;
-    while (next < count) {
-        TBBUTTON nextBtn = {};
-        if (!GetButtonAt(hwnd, next, &nextBtn) || IsSeparator(nextBtn)) {
-            break;
+    int i = 0;
+    while (i < count) {
+        TBBUTTON btn = {};
+        if (!GetButtonAt(hwnd, i, &btn)) {
+            ++i;
+            continue;
         }
-        if (IsHiddenButton(nextBtn)) {
-            hasTrailingHidden = true;
-            end = next;
-            ++next;
-        } else {
-            break;
+        if (IsSeparator(btn)) {
+            DragUnit sep;
+            sep.cmdIds.push_back(btn.idCommand);
+            units.push_back(std::move(sep));
+            ++i;
+            continue;
         }
-    }
+        if (IsGroupHeaderButton(btn)) {
+            int headerCmd = btn.idCommand;
+            bool headerHidden = IsHiddenButton(btn);
+            std::vector<int> members;
+            int visibleMembers = 0;
+            int j = i + 1;
+            while (j < count) {
+                TBBUTTON m = {};
+                if (!GetButtonAt(hwnd, j, &m) || IsSeparator(m) || IsGroupHeaderButton(m)) {
+                    break;
+                }
+                members.push_back(m.idCommand);
+                if (!IsHiddenButton(m)) {
+                    ++visibleMembers;
+                }
+                ++j;
+            }
 
-    if (!hasTrailingHidden && clickedIdx > 0) {
-        TBBUTTON prevBtn = {};
-        if (GetButtonAt(hwnd, clickedIdx - 1, &prevBtn) &&
-            !IsSeparator(prevBtn) && IsHiddenButton(prevBtn)) {
-            bool siblingAfter = false;
-            if (clickedIdx + 1 < count) {
-                TBBUTTON afterBtn = {};
-                if (GetButtonAt(hwnd, clickedIdx + 1, &afterBtn) &&
-                    !IsSeparator(afterBtn) && !IsHiddenButton(afterBtn)) {
-                    siblingAfter = true;
+            if (!headerHidden) {
+                // Collapsed/combined group button: move header + its hidden members as one unit.
+                DragUnit u;
+                u.cmdIds.push_back(headerCmd);
+                u.cmdIds.insert(u.cmdIds.end(), members.begin(), members.end());
+                RECT rc = {};
+                if (SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
+                                 reinterpret_cast<LPARAM>(&rc)) &&
+                    rc.right > rc.left) {
+                    u.left = rc.left;
+                    u.right = rc.right;
+                    u.hasRect = true;
+                }
+                units.push_back(std::move(u));
+            } else if (visibleMembers == 1) {
+                // Single-window app with a hidden header: keep header + its buttons together.
+                DragUnit u;
+                u.cmdIds.push_back(headerCmd);
+                u.cmdIds.insert(u.cmdIds.end(), members.begin(), members.end());
+                for (int k = i + 1; k < j; ++k) {
+                    TBBUTTON m = {};
+                    if (GetButtonAt(hwnd, k, &m) && !IsHiddenButton(m)) {
+                        RECT rc = {};
+                        if (SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(k),
+                                         reinterpret_cast<LPARAM>(&rc)) &&
+                            rc.right > rc.left) {
+                            u.left = rc.left;
+                            u.right = rc.right;
+                            u.hasRect = true;
+                        }
+                        break;
+                    }
+                }
+                units.push_back(std::move(u));
+            } else {
+                // Expanded multi-window group: keep the hidden header in place and
+                // make every visible window button its own independent unit.
+                DragUnit hdr;
+                hdr.cmdIds.push_back(headerCmd);
+                units.push_back(std::move(hdr));
+                for (int k = i + 1; k < j; ++k) {
+                    TBBUTTON m = {};
+                    if (!GetButtonAt(hwnd, k, &m)) {
+                        continue;
+                    }
+                    DragUnit u;
+                    u.cmdIds.push_back(m.idCommand);
+                    if (!IsHiddenButton(m)) {
+                        RECT rc = {};
+                        if (SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(k),
+                                         reinterpret_cast<LPARAM>(&rc)) &&
+                            rc.right > rc.left) {
+                            u.left = rc.left;
+                            u.right = rc.right;
+                            u.hasRect = true;
+                        }
+                    }
+                    units.push_back(std::move(u));
                 }
             }
-            if (!siblingAfter) {
-                start = clickedIdx - 1;
+            i = j;
+            continue;
+        }
+
+        DragUnit u;
+        u.cmdIds.push_back(btn.idCommand);
+        if (!IsHiddenButton(btn)) {
+            RECT rc = {};
+            if (SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
+                             reinterpret_cast<LPARAM>(&rc)) &&
+                rc.right > rc.left) {
+                u.left = rc.left;
+                u.right = rc.right;
+                u.hasRect = true;
             }
         }
+        units.push_back(std::move(u));
+        ++i;
     }
+    return units;
+}
 
-    span.start = start;
-    span.end = end;
-    for (int i = start; i <= end; ++i) {
-        int cmd = GetButtonCmdId(hwnd, i);
-        if (cmd >= 0) {
-            span.cmdIds.push_back(cmd);
+int FindUnitByCmd(const std::vector<DragUnit>& units, int cmdId) {
+    for (size_t i = 0; i < units.size(); ++i) {
+        const auto& ids = units[i].cmdIds;
+        if (std::find(ids.begin(), ids.end(), cmdId) != ids.end()) {
+            return static_cast<int>(i);
         }
     }
-    return span;
+    return -1;
 }
 
 int HitTestButton(HWND hwnd, POINT pt) {
@@ -209,13 +316,16 @@ int HitTestButton(HWND hwnd, POINT pt) {
         return -1;
     }
     TBBUTTON btn = {};
-    if (!GetButtonAt(hwnd, static_cast<int>(idx), &btn)) {
-        return -1;
-    }
-    if (IsSeparator(btn) || IsHiddenButton(btn)) {
+    if (!GetButtonAt(hwnd, static_cast<int>(idx), &btn) ||
+        IsSeparator(btn) || IsHiddenButton(btn)) {
         return -1;
     }
     return static_cast<int>(idx);
+}
+
+bool IsDraggedCmdId(int cmdId) {
+    return cmdId == g_dragCmdId ||
+           std::find(g_dragCmds.begin(), g_dragCmds.end(), cmdId) != g_dragCmds.end();
 }
 
 float GetAnimOffsetX(int cmdId, DWORD now) {
@@ -230,16 +340,7 @@ float GetAnimOffsetX(int cmdId, DWORD now) {
     }
     float t = static_cast<float>(elapsed) / static_cast<float>(kAnimDurationMs);
     float inv = 1.0f - t;
-    float easeOut = 1.0f - (inv * inv * inv);
-    return it->second.startOffsetX * (1.0f - easeOut);
-}
-
-bool IsDraggedCmdId(int cmdId) {
-    if (cmdId == g_dragCmdId) {
-        return true;
-    }
-    return std::find(g_dragBlockCmdIds.begin(), g_dragBlockCmdIds.end(), cmdId) !=
-           g_dragBlockCmdIds.end();
+    return it->second.startOffsetX * (inv * inv * inv);
 }
 
 LRESULT CALLBACK GhostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -312,13 +413,15 @@ void CreateGhost(HWND toolbar, int idx) {
         return;
     }
     HDC mem = CreateCompatibleDC(tbDc);
-    if (!mem) {
-        ReleaseDC(toolbar, tbDc);
-        return;
-    }
-    g_ghostBmp = CreateCompatibleBitmap(tbDc, w, h);
-    if (!g_ghostBmp) {
-        DeleteDC(mem);
+    g_ghostBmp = mem ? CreateCompatibleBitmap(tbDc, w, h) : nullptr;
+    if (!mem || !g_ghostBmp) {
+        if (g_ghostBmp) {
+            DeleteObject(g_ghostBmp);
+            g_ghostBmp = nullptr;
+        }
+        if (mem) {
+            DeleteDC(mem);
+        }
         ReleaseDC(toolbar, tbDc);
         return;
     }
@@ -353,9 +456,8 @@ void CreateGhost(HWND toolbar, int idx) {
 
 void FinishDrag(HWND hwnd, bool replayClick, WPARAM upWParam, LPARAM upLParam) {
     g_pressIndex = -1;
-    g_dragIndex = -1;
     g_dragCmdId = -1;
-    g_dragBlockCmdIds.clear();
+    g_dragCmds.clear();
     g_dragging = false;
     DestroyGhost();
     if (GetCapture() == hwnd) {
@@ -370,16 +472,10 @@ void FinishDrag(HWND hwnd, bool replayClick, WPARAM upWParam, LPARAM upLParam) {
     }
 }
 
-void MoveGhost(HWND toolbar, int cursorClientX) {
+void MoveGhost(HWND toolbar, int cursorClientX, int dragIndex) {
     if (!g_ghost || !IsWindow(g_ghost)) {
         return;
     }
-    int dragIndex = RefreshDragIndex(toolbar);
-    if (dragIndex < 0) {
-        FinishDrag(toolbar, false, 0, 0);
-        return;
-    }
-
     RECT tbClient = {};
     GetClientRect(toolbar, &tbClient);
     int clampedX = std::clamp(
@@ -411,12 +507,11 @@ BOOL CALLBACK HideHoverWindowProc(HWND hwnd, LPARAM lParam) {
         return TRUE;
     }
     wchar_t cls[64] = {};
-    if (GetClassNameW(hwnd, cls, 64) > 0) {
-        if (lstrcmpiW(cls, L"ThumbnailClass") == 0 ||
-            lstrcmpiW(cls, L"ThumbnailStackClass") == 0 ||
-            lstrcmpiW(cls, L"tooltips_class32") == 0) {
-            ShowWindowAsync(hwnd, SW_HIDE);
-        }
+    if (GetClassNameW(hwnd, cls, 64) > 0 &&
+        (lstrcmpiW(cls, L"ThumbnailClass") == 0 ||
+         lstrcmpiW(cls, L"ThumbnailStackClass") == 0 ||
+         lstrcmpiW(cls, L"tooltips_class32") == 0)) {
+        ShowWindowAsync(hwnd, SW_HIDE);
     }
     return TRUE;
 }
@@ -457,28 +552,20 @@ void PaintParentBackground(HWND hwnd, HDC bgDc, int cw, int ch) {
 
     void* pBits = nullptr;
     HDC pDc = CreateCompatibleDC(bgDc);
-    if (!pDc) {
-        return;
-    }
-    HBITMAP pBmp = CreateTopDownDib32(bgDc, pw, ph, &pBits);
-    if (!pBmp || !pBits) {
-        if (pBmp) {
-            DeleteObject(pBmp);
-        }
-        DeleteDC(pDc);
+    HBITMAP pBmp = pDc ? CreateTopDownDib32(bgDc, pw, ph, &pBits) : nullptr;
+    if (!pDc || !pBmp || !pBits) {
+        if (pBmp) DeleteObject(pBmp);
+        if (pDc) DeleteDC(pDc);
         return;
     }
     std::memset(pBits, 0, static_cast<size_t>(pw) * static_cast<size_t>(ph) * 4);
     HGDIOBJ oldP = SelectObject(pDc, pBmp);
-
     SendMessageW(parent, WM_ERASEBKGND, reinterpret_cast<WPARAM>(pDc), 0);
     SendMessageW(parent, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(pDc),
                  PRF_CLIENT | PRF_ERASEBKGND);
-
     POINT origin = {0, 0};
     MapWindowPoints(hwnd, parent, &origin, 1);
     BitBlt(bgDc, 0, 0, cw, ch, pDc, origin.x, origin.y, SRCCOPY);
-
     SelectObject(pDc, oldP);
     DeleteObject(pBmp);
     DeleteDC(pDc);
@@ -498,11 +585,9 @@ void PaintComposited(HWND hwnd) {
     }
 
     size_t byteCount = static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4;
-
     void* bgBits = nullptr;
     void* srcBits = nullptr;
     void* outBits = nullptr;
-
     HDC bgDc = CreateCompatibleDC(hdc);
     HDC srcDc = CreateCompatibleDC(hdc);
     HDC outDc = CreateCompatibleDC(hdc);
@@ -557,14 +642,9 @@ void PaintComposited(HWND hwnd) {
 
     for (int i = 0; i < count; ++i) {
         TBBUTTON btn = {};
-        if (!GetButtonAt(hwnd, i, &btn) || IsSeparator(btn) || IsHiddenButton(btn)) {
-            continue;
-        }
-        if (g_dragging && IsDraggedCmdId(btn.idCommand)) {
-            continue;
-        }
-        auto it = g_anims.find(btn.idCommand);
-        if (it == g_anims.end()) {
+        if (!GetButtonAt(hwnd, i, &btn) || IsSeparator(btn) || IsHiddenButton(btn) ||
+            (g_dragging && IsDraggedCmdId(btn.idCommand)) ||
+            g_anims.find(btn.idCommand) == g_anims.end()) {
             continue;
         }
         float offset = GetAnimOffsetX(btn.idCommand, now);
@@ -580,7 +660,6 @@ void PaintComposited(HWND hwnd) {
     }
 
     BitBlt(hdc, 0, 0, cw, ch, outDc, 0, 0, SRCCOPY);
-
     SelectObject(outDc, oldOut);
     DeleteObject(outBmp);
     DeleteDC(outDc);
@@ -593,64 +672,67 @@ void PaintComposited(HWND hwnd) {
     EndPaint(hwnd, &ps);
 }
 
-bool MoveBlockToTarget(HWND hwnd, int targetIdx) {
-    if (g_dragBlockCmdIds.empty()) {
-        return false;
-    }
-
-    std::vector<int> currentIndexes;
-    currentIndexes.reserve(g_dragBlockCmdIds.size());
-    for (int cmd : g_dragBlockCmdIds) {
-        int idx = static_cast<int>(
-            SendMessageW(hwnd, TB_COMMANDTOINDEX, static_cast<WPARAM>(cmd), 0));
-        if (idx < 0) {
-            return false;
-        }
-        currentIndexes.push_back(idx);
-    }
-    std::sort(currentIndexes.begin(), currentIndexes.end());
-
-    int blockFirst = currentIndexes.front();
-    int blockLast = currentIndexes.back();
-    if (targetIdx >= blockFirst && targetIdx <= blockLast) {
-        return false;
-    }
-
-    ButtonSpan targetSpan = CollectDragSpan(hwnd, targetIdx);
-    int dest = (targetIdx < blockFirst) ? targetSpan.start : targetSpan.end;
-
+bool ApplyCommandOrder(HWND hwnd, const std::vector<int>& desired) {
     bool movedAny = false;
-    if (dest < blockFirst) {
-        int insertAt = dest;
-        for (int cmd : g_dragBlockCmdIds) {
-            int cur = static_cast<int>(
-                SendMessageW(hwnd, TB_COMMANDTOINDEX, static_cast<WPARAM>(cmd), 0));
-            if (cur >= 0 && cur != insertAt) {
-                if (SendMessageW(hwnd, TB_MOVEBUTTON,
-                                 static_cast<WPARAM>(cur),
-                                 static_cast<LPARAM>(insertAt))) {
-                    movedAny = true;
-                }
-            }
-            ++insertAt;
+    for (size_t pos = 0; pos < desired.size(); ++pos) {
+        int cur = CmdToIndex(hwnd, desired[pos]);
+        if (cur > static_cast<int>(pos) &&
+            SendMessageW(hwnd, TB_MOVEBUTTON,
+                         static_cast<WPARAM>(cur),
+                         static_cast<LPARAM>(pos))) {
+            movedAny = true;
         }
-    } else if (dest > blockLast) {
-        int insertAt = dest;
-        for (auto it = g_dragBlockCmdIds.rbegin(); it != g_dragBlockCmdIds.rend(); ++it) {
-            int cur = static_cast<int>(
-                SendMessageW(hwnd, TB_COMMANDTOINDEX, static_cast<WPARAM>(*it), 0));
-            if (cur >= 0 && cur != insertAt) {
-                if (SendMessageW(hwnd, TB_MOVEBUTTON,
-                                 static_cast<WPARAM>(cur),
-                                 static_cast<LPARAM>(insertAt))) {
-                    movedAny = true;
-                }
+    }
+    return movedAny;
+}
+
+bool TryStepReorder(HWND hwnd, int cursorX) {
+    auto units = BuildDragUnits(hwnd);
+    int src = FindUnitByCmd(units, g_dragCmdId);
+    if (src < 0 || !units[src].hasRect) {
+        return false;
+    }
+
+    int wSrc = units[src].right - units[src].left;
+    int dst = -1;
+
+    for (int i = src + 1; i < static_cast<int>(units.size()); ++i) {
+        if (!units[i].hasRect) {
+            continue;
+        }
+        int wNext = units[i].right - units[i].left;
+        if (cursorX > units[src].left + wNext) {
+            dst = i;
+        }
+        break;
+    }
+
+    if (dst < 0) {
+        for (int i = src - 1; i >= 0; --i) {
+            if (!units[i].hasRect) {
+                continue;
             }
-            --insertAt;
+            if (cursorX < units[i].left + wSrc) {
+                dst = i;
+            }
+            break;
         }
     }
 
-    return movedAny;
+    if (dst < 0 || dst == src) {
+        return false;
+    }
+
+    DragUnit moving = std::move(units[src]);
+    g_dragCmds = moving.cmdIds;
+    units.erase(units.begin() + src);
+    units.insert(units.begin() + dst, std::move(moving));
+
+    std::vector<int> desired;
+    for (const auto& u : units) {
+        desired.insert(desired.end(), u.cmdIds.begin(), u.cmdIds.end());
+    }
+    return ApplyCommandOrder(hwnd, desired);
 }
 
 void CleanupOnUiThread(HWND hwnd) {
@@ -659,9 +741,8 @@ void CleanupOnUiThread(HWND hwnd) {
     UnregisterGhostClass();
     g_anims.clear();
     g_pressIndex = -1;
-    g_dragIndex = -1;
     g_dragCmdId = -1;
-    g_dragBlockCmdIds.clear();
+    g_dragCmds.clear();
     g_dragging = false;
     WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, ToolbarSubclassProc);
 }
@@ -699,14 +780,13 @@ LRESULT CALLBACK ToolbarSubclassProc(
     }
 
     switch (msg) {
-        case WM_MOUSEHOVER: {
+        case WM_MOUSEHOVER:
             if (g_pressIndex >= 0 || g_dragging) {
                 return 0;
             }
             break;
-        }
 
-        case WM_NOTIFY: {
+        case WM_NOTIFY:
             if (g_pressIndex >= 0 || g_dragging) {
                 auto* hdr = reinterpret_cast<NMHDR*>(lParam);
                 if (hdr && (hdr->code == TTN_GETDISPINFO ||
@@ -716,25 +796,21 @@ LRESULT CALLBACK ToolbarSubclassProc(
                 }
             }
             break;
-        }
 
-        case WM_PAINT: {
+        case WM_PAINT:
             if (g_dragging || !g_anims.empty()) {
                 PaintComposited(hwnd);
                 return 0;
             }
             break;
-        }
 
-        case WM_TIMER: {
+        case WM_TIMER:
             if (wParam == kAnimTimerId) {
                 DWORD now = GetTickCount();
                 for (auto it = g_anims.begin(); it != g_anims.end();) {
-                    if (now - it->second.startTick >= kAnimDurationMs) {
-                        it = g_anims.erase(it);
-                    } else {
-                        ++it;
-                    }
+                    it = (now - it->second.startTick >= kAnimDurationMs)
+                        ? g_anims.erase(it)
+                        : std::next(it);
                 }
                 InvalidateRect(hwnd, nullptr, FALSE);
                 if (g_anims.empty()) {
@@ -743,7 +819,6 @@ LRESULT CALLBACK ToolbarSubclassProc(
                 return 0;
             }
             break;
-        }
 
         case WM_LBUTTONDOWN: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -751,11 +826,12 @@ LRESULT CALLBACK ToolbarSubclassProc(
             if (idx >= 0) {
                 RECT rc = {};
                 SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(idx), reinterpret_cast<LPARAM>(&rc));
-                ButtonSpan span = CollectDragSpan(hwnd, idx);
+                int cmd = GetButtonCmdId(hwnd, idx);
+                auto units = BuildDragUnits(hwnd);
+                int uIdx = FindUnitByCmd(units, cmd);
                 g_pressIndex = idx;
-                g_dragIndex = idx;
-                g_dragCmdId = GetButtonCmdId(hwnd, idx);
-                g_dragBlockCmdIds = std::move(span.cmdIds);
+                g_dragCmdId = cmd;
+                g_dragCmds = (uIdx >= 0) ? units[uIdx].cmdIds : std::vector<int>{cmd};
                 g_grabOffsetX = pt.x - rc.left;
                 g_pressPt = pt;
                 g_pressLParam = lParam;
@@ -768,99 +844,89 @@ LRESULT CALLBACK ToolbarSubclassProc(
             break;
         }
 
-        case WM_MOUSEMOVE: {
+        case WM_MOUSEMOVE:
             if (g_pressIndex >= 0 && (wParam & MK_LBUTTON)) {
                 POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                int dragIndex = CmdToIndex(hwnd, g_dragCmdId);
+                if (dragIndex < 0) {
+                    FinishDrag(hwnd, false, 0, 0);
+                    return 0;
+                }
                 if (!g_dragging) {
-                    int dx = std::abs(pt.x - g_pressPt.x);
-                    int dy = std::abs(pt.y - g_pressPt.y);
-                    if (dx >= GetSystemMetrics(SM_CXDRAG) || dy >= GetSystemMetrics(SM_CYDRAG)) {
+                    if (std::abs(pt.x - g_pressPt.x) >= GetSystemMetrics(SM_CXDRAG) ||
+                        std::abs(pt.y - g_pressPt.y) >= GetSystemMetrics(SM_CYDRAG)) {
                         g_dragging = true;
                         SuppressHoverPopups(hwnd);
-                        int dragIndex = RefreshDragIndex(hwnd);
-                        if (dragIndex < 0) {
-                            FinishDrag(hwnd, false, 0, 0);
-                            return 0;
-                        }
                         CreateGhost(hwnd, dragIndex);
                         InvalidateRect(hwnd, nullptr, FALSE);
                     }
                 }
                 if (g_dragging) {
                     SuppressHoverPopups(hwnd);
-                    int dragIndex = RefreshDragIndex(hwnd);
-                    if (dragIndex < 0) {
-                        FinishDrag(hwnd, false, 0, 0);
-                        return 0;
+                    MoveGhost(hwnd, pt.x, dragIndex);
+                    int count = static_cast<int>(SendMessageW(hwnd, TB_BUTTONCOUNT, 0, 0));
+                    std::unordered_map<int, int> oldLefts;
+                    for (int i = 0; i < count; ++i) {
+                        int cmd = GetButtonCmdId(hwnd, i);
+                        RECT rc = {};
+                        if (cmd >= 0 &&
+                            SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
+                                         reinterpret_cast<LPARAM>(&rc))) {
+                            oldLefts[cmd] = rc.left;
+                        }
                     }
-                    MoveGhost(hwnd, pt.x);
-                    int target = HitTestButton(hwnd, pt);
-                    if (target >= 0 && target != dragIndex) {
-                        int count = static_cast<int>(SendMessageW(hwnd, TB_BUTTONCOUNT, 0, 0));
-                        std::unordered_map<int, int> oldLefts;
-                        for (int i = 0; i < count; ++i) {
-                            int cmd = GetButtonCmdId(hwnd, i);
-                            RECT rc = {};
-                            if (cmd >= 0 &&
-                                SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
-                                             reinterpret_cast<LPARAM>(&rc))) {
-                                oldLefts[cmd] = rc.left;
-                            }
-                        }
 
-                        if (MoveBlockToTarget(hwnd, target)) {
-                            DWORD now = GetTickCount();
-                            int newCount = static_cast<int>(SendMessageW(hwnd, TB_BUTTONCOUNT, 0, 0));
-                            for (int i = 0; i < newCount; ++i) {
-                                int cmd = GetButtonCmdId(hwnd, i);
-                                if (cmd < 0 || IsDraggedCmdId(cmd)) {
-                                    continue;
-                                }
-                                auto it = oldLefts.find(cmd);
-                                RECT newRc = {};
-                                if (it != oldLefts.end() &&
-                                    SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
-                                                 reinterpret_cast<LPARAM>(&newRc))) {
-                                    float current = GetAnimOffsetX(cmd, now);
-                                    float delta = static_cast<float>(it->second - newRc.left) + current;
-                                    if (std::fabs(delta) > 1.0f) {
-                                        g_anims[cmd] = {delta, now};
-                                    }
+                    bool anyMoved = false;
+                    for (int step = 0; step < 32 && TryStepReorder(hwnd, pt.x); ++step) {
+                        anyMoved = true;
+                    }
+                    if (anyMoved) {
+                        DWORD now = GetTickCount();
+                        int newCount = static_cast<int>(SendMessageW(hwnd, TB_BUTTONCOUNT, 0, 0));
+                        for (int i = 0; i < newCount; ++i) {
+                            int cmd = GetButtonCmdId(hwnd, i);
+                            if (cmd < 0 || IsDraggedCmdId(cmd)) {
+                                continue;
+                            }
+                            auto it = oldLefts.find(cmd);
+                            RECT newRc = {};
+                            if (it != oldLefts.end() &&
+                                SendMessageW(hwnd, TB_GETITEMRECT, static_cast<WPARAM>(i),
+                                             reinterpret_cast<LPARAM>(&newRc))) {
+                                float delta = static_cast<float>(it->second - newRc.left) +
+                                              GetAnimOffsetX(cmd, now);
+                                if (std::fabs(delta) > 1.0f) {
+                                    g_anims[cmd] = {delta, now};
                                 }
                             }
-                            RefreshDragIndex(hwnd);
-                            SetTimer(hwnd, kAnimTimerId, 16, nullptr);
-                            InvalidateRect(hwnd, nullptr, FALSE);
                         }
+                        SetTimer(hwnd, kAnimTimerId, 16, nullptr);
+                        InvalidateRect(hwnd, nullptr, FALSE);
                     }
                     return 0;
                 }
             }
             break;
-        }
 
-        case WM_LBUTTONUP: {
+        case WM_LBUTTONUP:
             if (g_pressIndex >= 0) {
                 FinishDrag(hwnd, !g_dragging, wParam, lParam);
                 return 0;
             }
             break;
-        }
 
-        case WM_CAPTURECHANGED: {
+        case WM_CAPTURECHANGED:
             if (reinterpret_cast<HWND>(lParam) != hwnd && g_pressIndex >= 0) {
                 FinishDrag(hwnd, false, 0, 0);
             }
             break;
-        }
 
-        case WM_NCDESTROY: {
+        case WM_NCDESTROY:
             CleanupOnUiThread(hwnd);
             if (g_toolbar.load() == hwnd) {
                 g_toolbar.store(nullptr);
             }
             break;
-        }
     }
 
     return DefSubclassProc(hwnd, msg, wParam, lParam);
