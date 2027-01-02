@@ -2,7 +2,7 @@
 // @id              shellwm-reloaded
 // @name            ShellWM Reloaded
 // @description     Skins the title bar, frame and caption buttons with images, using ShellWM (.cey) skins
-// @version         0.23
+// @version         0.24
 // @author          allelimo
 // @github          https://github.com/allelimo
 // @include         regedit.exe
@@ -46,8 +46,9 @@ The mod doesn't include any skin, so get one first.
 
 1. Download the
    [ShellWM skin pack](https://github.com/allelimo/ShellWm-Skins/releases/latest/download/ShellWM_Skins.zip)
-   and extract it to `C:\Skins`, so that you get for example
-   `C:\Skins\alphaLS\alphaLS.cey`.
+   and extract it to the `ShellWM Skins` folder of your user profile
+   (`%USERPROFILE%\ShellWM Skins`), so that you get for example
+   `%USERPROFILE%\ShellWM Skins\alphaLS\alphaLS.cey`.
 2. Choose a skin in the mod's **Skin** setting (the default is `alphaLS`).
 3. Open `regedit` or `charmap`.
 
@@ -72,7 +73,8 @@ Apps such as Calculator and Settings work together with another mod:
 ## Not supported yet
 * Microsoft Office (tested with 2007: its own title bar overlaps the skin)
 * WinUI apps
-* Chromium and Electron apps
+* Chromium and Electron apps. With **Titlebar For Everyone** they get the skin,
+  but show a second set of window buttons
 * Programs that draw their own title bar, such as File Explorer, the new
   Notepad and Windows Terminal
 
@@ -106,7 +108,7 @@ Based on ShellWM, which was based on CustomEyes by Didier Abderrahmane.
   $description: >-
     For a skin that isn't in the list: its folder name inside the skins folder,
     or a full path. Leave empty to use the list above.
-- skinsFolder: 'C:\Skins'
+- skinsFolder: '%USERPROFILE%\ShellWM Skins'
   $name: Skins folder
   $description: Folder that contains one folder for each skin
 - scale: 0
@@ -186,6 +188,8 @@ struct WindowState {
     int unrolledHeight = 0;
     bool madeTopmost = false;
     bool painting = false;   // the mod itself is getting the window DC
+    bool shaped = false;        // has the region set by the mod
+    bool restoreHeight = false; // was maximized while rolled up
     bool ownRegion = false;  // the mod itself is setting the window region
 };
 
@@ -194,7 +198,7 @@ static int g_scale;  // percent, 0 = follow DPI
 static std::mutex g_mutex;
 static std::vector<HWND> g_windows;
 static UINT g_msgAttach, g_msgDetach, g_msgLater;
-static bool g_unloading;
+static std::atomic<bool> g_unloading;
 
 // Timer that repaints the frame after the program has finished reacting to an
 // activation change.
@@ -223,6 +227,9 @@ static bool MakeImage(int w, int h, F pixel, Image& out) {
         for (int x = 0; x < w; x++, p++) {
             DWORD c = pixel(x, y);
             DWORD a = c >> 24;
+            // Partly transparent pixels would mix with the magenta of the
+            // window shape and leave a pink fringe.
+            a = a >= 128 ? 255 : 0;
             if ((c & 0xFFFFFF) == (KEY_COLOR & 0xFFFFFF)) a = 0;
             // AlphaBlend needs premultiplied alpha.
             *p = (a << 24) | ((((c >> 16) & 0xFF) * a / 255) << 16) |
@@ -554,8 +561,7 @@ static void OpenMenu(HWND hwnd, WindowState* st, int i) {
     TrackPopupMenuEx(sub, TPM_LEFTALIGN | TPM_TOPALIGN, wr.left + rects[i].left,
                      wr.top + rects[i].bottom, hwnd, nullptr);
     // The window may be gone or restored by now.
-    DWORD_PTR dummy;
-    if (IsWindow(hwnd)) SendMessageTimeoutW(hwnd, WM_NCPAINT, 1, 0, SMTO_NORMAL, 100, &dummy);
+    if (IsWindow(hwnd)) RedrawWindow(hwnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
 }
 
 static int MenuMnemonic(HWND hwnd, WCHAR ch) {
@@ -810,7 +816,9 @@ static void UpdateRegion(HWND hwnd, WindowState* st) {
                     if (!fullRow && x == m.l) x = std::max(m.l + 1, m.width - m.r);
                     if (x >= m.width) break;
                     int start = x;
-                    while (x < m.width && (row[x] & 0xFFFFFF) == 0xFF00FF) x++;
+                    // The client area is magenta too: don't run into it.
+                    int stop = !fullRow && x < m.l ? m.l : m.width;
+                    while (x < stop && (row[x] & 0xFFFFFF) == 0xFF00FF) x++;
                     if (x > start) {
                         HRGN hole = CreateRectRgn(start, y, x, y + 1);
                         CombineRgn(rgn, rgn, hole, RGN_DIFF);
@@ -824,6 +832,7 @@ static void UpdateRegion(HWND hwnd, WindowState* st) {
     }
     ReleaseDC(hwnd, wdc);
 
+    st->shaped = true;
     HRGN current = CreateRectRgn(0, 0, 0, 0);
     bool same = GetWindowRgn(hwnd, current) != ERROR && EqualRgn(current, rgn);
     DeleteObject(current);
@@ -874,6 +883,9 @@ static void SetOnTop(HWND hwnd, WindowState* st, bool onTop) {
 // Grows or shrinks the window so that a frame change keeps the client size,
 // otherwise a thicker skin would clip dialog controls.
 static void KeepClientSize(HWND hwnd, const RECT& before) {
+    // Programs save the size of resizable windows and restore it on the next
+    // start, so resizing them here would add up on every launch.
+    if (GetWindowLongW(hwnd, GWL_STYLE) & WS_THICKFRAME) return;
     if (IsZoomed(hwnd) || IsIconic(hwnd) || IsRectEmpty(&before)) return;
     RECT wr, now;
     GetWindowRect(hwnd, &wr);
@@ -1018,7 +1030,20 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
     }
     if (msg == g_msgDetach) {
         // Nothing could undo these without the buttons.
-        if (!IsIconic(hwnd) && !IsZoomed(hwnd)) SetRolled(hwnd, st, false);
+        if (!IsIconic(hwnd) && !IsZoomed(hwnd)) {
+            SetRolled(hwnd, st, false);
+        } else if (st->rolled || st->restoreHeight) {
+            // Give back the height it will be restored to.
+            st->rolled = false;
+            WINDOWPLACEMENT place = {sizeof(place)};
+            if (GetWindowPlacement(hwnd, &place)) {
+                place.rcNormalPosition.bottom = place.rcNormalPosition.top + st->unrolledHeight;
+                place.showCmd = !IsWindowVisible(hwnd) ? SW_HIDE
+                                : IsIconic(hwnd)       ? SW_SHOWMINNOACTIVE
+                                                       : SW_SHOWMAXIMIZED;
+                SetWindowPlacement(hwnd, &place);
+            }
+        }
         if (st->madeTopmost) SetOnTop(hwnd, st, false);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, SubclassProc);
         RemovePropW(hwnd, STATE_PROP);
@@ -1032,13 +1057,21 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
         return 0;
     }
     if (msg == WM_NCDESTROY) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, SubclassProc);
         Forget(hwnd);
         RemovePropW(hwnd, STATE_PROP);
         delete st;
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
-    if (!IsSkinned(hwnd)) return DefSubclassProc(hwnd, msg, wp, lp);
+    if (!IsSkinned(hwnd)) {
+        // For example a full-screen mode without caption.
+        if (st->shaped && (msg == WM_STYLECHANGED || msg == WM_WINDOWPOSCHANGED)) {
+            st->shaped = false;
+            st->ownRegion = true;
+            SetWindowRgn(hwnd, nullptr, TRUE);
+            st->ownRegion = false;
+        }
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
 
     LRESULT handled = 0;
     if (HandleNc(hwnd, msg, wp, lp, st, handled)) return handled;
@@ -1061,6 +1094,7 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
             LRESULT res = wcsncmp(cls, L"Chrome_WidgetWin_", 17) == 0
                               ? DefWindowProcW(hwnd, msg, wp, -1)
                               : DefSubclassProc(hwnd, msg, wp, -1);
+            if (StateOf(hwnd) != st) return res;
             Paint(hwnd, st);
             SetTimer(hwnd, REPAINT_TIMER, 50, nullptr);
             return res;
@@ -1082,12 +1116,14 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
         case WM_SETICON:
         case WM_STYLECHANGED: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            if (StateOf(hwnd) != st) return res;
             Paint(hwnd, st);
             return res;
         }
 
         case WM_WINDOWPOSCHANGED: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            if (StateOf(hwnd) != st) return res;
             const WINDOWPOS* pos = (const WINDOWPOS*)lp;
             if (!(pos->flags & SWP_NOSIZE) || (pos->flags & (SWP_FRAMECHANGED | SWP_SHOWWINDOW))) {
                 UpdateRegion(hwnd, st);
@@ -1187,6 +1223,7 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
 
         case WM_WINDOWPOSCHANGING: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            if (StateOf(hwnd) != st) return res;
             WINDOWPOS* pos = (WINDOWPOS*)lp;
             if (st->rolled && !(pos->flags & SWP_NOSIZE) && !IsIconic(hwnd) && !IsZoomed(hwnd)) {
                 Layout m = GetLayout(hwnd);
@@ -1199,12 +1236,20 @@ static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, 
             // Maximized by dragging or snapping while rolled up.
             if (st->rolled && wp == SIZE_MAXIMIZED) {
                 st->rolled = false;
+                st->restoreHeight = true;
                 RefreshFrame(hwnd);
+            } else if (st->restoreHeight && wp == SIZE_RESTORED) {
+                st->restoreHeight = false;
+                RECT wr;
+                GetWindowRect(hwnd, &wr);
+                SetWindowPos(hwnd, nullptr, 0, 0, wr.right - wr.left, st->unrolledHeight,
+                             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
             break;
 
         case WM_GETMINMAXINFO: {
             LRESULT res = DefSubclassProc(hwnd, msg, wp, lp);
+            if (StateOf(hwnd) != st) return res;
             MINMAXINFO* info = (MINMAXINFO*)lp;
             Layout m = GetLayout(hwnd);
             LONG minWidth = m.l + m.r + m.S(g_skin->titleClip + g_skin->titleX);
@@ -1224,6 +1269,7 @@ static void Attach(HWND hwnd) {
     if (g_unloading || pid != GetCurrentProcessId() || StateOf(hwnd) || !IsSkinned(hwnd)) return;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_unloading) return;
         if (std::find(g_windows.begin(), g_windows.end(), hwnd) != g_windows.end()) return;
         g_windows.push_back(hwnd);
     }
@@ -1434,10 +1480,7 @@ static HRESULT WINAPI DwmExtendFrame_Hook(HWND hwnd, const MARGINS* margins) {
 
 static void LoadSettings() {
     auto setting = [](PCWSTR name) {
-        PCWSTR value = Wh_GetStringSetting(name);
-        std::wstring result = value;
-        Wh_FreeStringSetting(value);
-        return result;
+        return std::wstring(WindhawkUtils::StringSetting::make(name).get());
     };
     std::wstring folder = setting(L"otherSkin");
     if (folder.empty()) folder = setting(L"skin");
@@ -1447,6 +1490,7 @@ static void LoadSettings() {
     WCHAR expanded[MAX_PATH] = {};
     ExpandEnvironmentStringsW(folder.c_str(), expanded, MAX_PATH);
     g_scale = Wh_GetIntSetting(L"scale");
+    std::lock_guard<std::recursive_mutex> lock(g_skinMutex);
     g_folder = expanded;
     g_skin.reset();
     g_skinTried = false;
@@ -1481,8 +1525,11 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
+    // No window may be skinned while the old skin is being replaced.
+    g_unloading = true;
     DetachAll();
     LoadSettings();
+    g_unloading = false;
     AttachAll();
 }
 
