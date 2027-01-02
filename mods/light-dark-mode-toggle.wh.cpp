@@ -21,7 +21,7 @@ Switch Windows 11 between light and dark mode with one click, right from the sys
 * **Right-click menu:** change the style or open Windows color settings.
 
 ## Usage
-Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click to change the style.
+Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click the toggle (or open the mod's **Settings** tab) to change the style.
 
 ## How it differs from similar mods
 Theme Toggler Tray uses a notification area icon, and Auto Theme Switcher uses a
@@ -35,8 +35,8 @@ with four styles.
 ![The four toggle styles](https://i.imgur.com/1u9dqhx.png)
 
 ## Note
-Changes the Windows light/dark theme settings in the registry. The chosen theme
-stays after the mod is disabled.
+* Designed for **Windows 11**. Is not compatible with any other devices at the moment.
+* Changes the Windows light/dark theme settings in the registry. The chosen theme stays after the mod is disabled.
 */
 // ==/WindhawkModReadme==
 
