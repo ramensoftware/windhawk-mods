@@ -1,10 +1,11 @@
 // ==WindhawkMod==
 // @id              quick-launch
 // @name            Quick Launch for Windows 11
-// @description     Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with optional extras and customizations.
-// @version         1.0.0
+// @description     Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with many optional extras and customizations.
+// @version         1.1.0
 // @author          Jonathan Poulin
 // @github          https://github.com/jonathanp12
+// @donateUrl       https://ko-fi.com/jonathanp12
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32
@@ -18,23 +19,24 @@ Shows your Quick Launch directory as icons on the Windows 11 taskbar, as in
 Windows 98 and XP. A click opens an item, a right click shows its File Explorer
 menu.
 
-![Quick Launch next to Start, on a default Windows 11 taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/01-default.png)
+![Quick Launch next to Start, on a default Windows 11 taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/01-default.png)
 
-![The look of Windows 98: grippers and the Quick Launch title](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/05-windows98.png)
+![The look of Windows 98: grippers and the Quick Launch title](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/05-windows98.png)
 
-## Why Quick Launch
+## Why Quick Launch?
 
 Pins and Quick Launch work side by side; Quick Launch differs in that:
 
-- A click always starts its item. A pin turns into the button of the running
+- A click *always starts* its item. A pin turns into the button of the running
   app and switches to it.
-- It holds any item, not only apps: documents, directories, scripts and other
+- It holds *any item*, not only apps: documents, directories, scripts and other
   files.
-- Each shortcut keeps its own icon, even several for one program, such as with
-  other arguments or profiles. Pins of one app merge into one button.
-- Its items are plain files in one directory, easy to back up, copy to another
+- Each shortcut keeps *its own icon*, even several for one program, such as
+  with other arguments or profiles. Pins of one app merge into one button.
+- Each item has *the name you give it*. A pin keeps the name of its app.
+- Its items are *plain files* in one directory, easy to back up, copy to another
   PC or edit by script.
-- Its small icons take little room next to the app buttons.
+- Its small icons take *little room* next to the app buttons.
 
 If you used Quick Launch in Windows 98 or XP, it works as you remember. After
 an upgrade from Windows 10, your old shortcuts are usually still in its
@@ -52,7 +54,7 @@ The bar follows the changes made there. Hidden and system items, such as
 localized if `desktop.ini` gives one. Items open as in File Explorer; programs
 and batch files start in the Quick Launch directory.
 
-![The tooltip of an item](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/02-tooltip.png)
+![The tooltip of an item](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/02-tooltip.png)
 
 ## Order
 
@@ -68,9 +70,9 @@ Rename, in an item's menu, opens a dialog like the one of Open-Shell. The
 extensions File Explorer hides, such as `.lnk`, are kept, and the rename can be
 undone in File Explorer.
 
-![The menu of an item, with Rename](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/03-menu.png)
+![The menu of an item, with Rename](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/03-menu.png)
 
-![The Rename dialog](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/04-rename.png)
+![The Rename dialog](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/04-rename.png)
 
 ## Edit bar
 
@@ -80,7 +82,7 @@ the chevron's menu, adds Edit Quick Launch bar before Properties, named after
 or runs **Edit bar › Command**, such as Total Commander; variables such as
 `%AppData%` are expanded. A right click elsewhere on the bar does nothing.
 
-![Edit Apps bar in the menu of an item, for a bar titled Apps](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/16-edit-bar.png)
+![Edit Apps bar in the menu of an item, for a bar titled Apps](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/16-edit-bar.png)
 
 ## Position
 
@@ -88,16 +90,16 @@ or runs **Edit bar › Command**, such as Total Commander; variables such as
 by default, or next to the notification area, where you could drag it in them
 too. Either way, the taskbar buttons make room for it.
 
-![Quick Launch next to Start, on a taskbar aligned left](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/18-left-aligned.png)
+![Quick Launch next to Start, on a taskbar aligned left](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/18-left-aligned.png)
 
-![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/12-next-to-tray.png)
+![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/12-next-to-tray.png)
 
 On a vertical taskbar, the bar is vertical too, as in Windows 98 and XP: the
 title on top, grippers across, and icons in rows, or one per line with item
 names. Next to Start is then below it, next to the notification area above it.
 
-![Quick Launch on a vertical taskbar, its icons in rows](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/19-vertical.png)
-![The look of Windows 98 on a vertical taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/20-vertical-windows98.png)
+![Quick Launch on a vertical taskbar, its icons in rows](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/19-vertical.png)
+![The look of Windows 98 on a vertical taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/20-vertical-windows98.png)
 
 ## Display
 
@@ -105,31 +107,33 @@ The defaults match Windows 98 and XP. Changing a color, the weight, italic or
 the button widths no longer looks like them.
 
 - **Icon size**: 16 pixels by default, the small icons of Windows 98 and XP;
-  their large icons were 32.
+  their large icons were 32. It sets the icons on the bar; the chevron menu
+  keeps the small icons of Windows.
 
-  ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/14-large-icons.png)
+  ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/14-large-icons.png)
 - **Item names › Show** shows each item's name next to its icon. As in Windows
   98 and XP, the buttons are as wide as the widest, up to **Max width**, 96
-  pixels; **Width › Autosize** fits each to its name. Longer names end with
+  pixels; unlike them, only the names on the bar count, not those in the
+  chevron. **Width › Autosize** fits each to its name. Longer names end with
   "...", and the tooltip shows them whole.
 
-  ![Item names, with the grippers of Windows XP](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/06-windowsxp-names.png)
+  ![Item names, with the grippers of Windows XP](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/06-windowsxp-names.png)
 
-  ![Item names with Width set to Autosize and Max width to 200](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/07-autosize.png)
+  ![Item names with Width set to Autosize and Max width to 200](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/07-autosize.png)
 
-  ![Item names with Max width set to 60](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/08-max-width-60.png)
+  ![Item names with Max width set to 60](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/08-max-width-60.png)
 - **Title › Show** shows, before the icons, the name File Explorer gives the
   directory; **Title › Text** replaces it, up to 20 characters.
-- **Font** sets the font of these texts; empty, that of the taskbar labels. To
-  match a mod such as Taskbar Labels, give the same font and size.
 - **Background color** fills the bar, as #RRGGBB or #AARRGGBB, such as
   #40FFFFFF. Empty by default: the taskbar shows through.
 
-  ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/13-modern.png)
-- **Color**, **Weight** and **Italic**, in **Title** and **Item names**, style
-  each text. By default, the taskbar's text color, normal, not italic.
+  ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/13-modern.png)
+- **Font family**, **Font size**, **Font color**, **Weight** and **Italic**, in
+  **Title** and **Item names**, style each text. By default, the taskbar's
+  font, size and text color, normal, not italic. To match a mod such as
+  Taskbar Labels, give the names the same font and size.
 
-  ![A title set to Apps, bold and blue](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/15-custom-title.png)
+  ![A title set to Apps, bold and blue](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/15-custom-title.png)
 
 ## Grippers and spacing
 
@@ -141,9 +145,9 @@ taskbar. Here, they are for looks only.
   like an unlocked one, with a gripper on each side of the bar, or only before
   it next to the notification area. Modern, neither Windows 98 nor XP, draws
   the dots of Windows 11. Custom draws **Custom character**, in **Custom
-  font** if set; icon fonts such as Segoe Fluent Icons must be named.
+  font family** if set; icon fonts such as Segoe Fluent Icons must be named.
 
-  ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/17-custom-gripper.png)
+  ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/17-custom-gripper.png)
 - **End spacing** is the gap after the icons, below them on a vertical taskbar:
   the one you made by dragging the next gripper. Negative, it narrows the bar:
   the icons that no longer fit whole are hidden, and a chevron lists them in a
@@ -151,21 +155,38 @@ taskbar. Here, they are for looks only.
   cut with "..." in that menu. The bar keeps at least its title, else its first
   item, else its first 4 icons; the mod's log tells when a value is raised to
   that. Once narrowed, the bar keeps its length, as the band did, until you
-  change **End spacing**: new items are hidden.
+  change **End spacing**: new items are hidden. A bar too long for the taskbar
+  is hidden, so that the taskbar buttons keep their room; the mod's log tells
+  by how much.
 
-  ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
+  ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/09-chevron.png)
 
-  ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/10-chevron-menu.png)
+  ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/10-chevron-menu.png)
 
-  ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/21-vertical-chevron-menu.png)
-- **Chevron** can draw a **Custom character**, in its **Custom font**, instead
-  of its arrows, and fill its button with **Background color** and **Hover
-  color**. Empty by default, as in Windows 98 and XP. **Menu min width** and
-  **Menu max width** bound the width of its menu, 210 and 250 pixels by
-  default; **Submenu min width** and **Submenu max width**, that of the
-  submenus of its folders, none and 250. All as in Windows 98 and XP.
+  ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/21-vertical-chevron-menu.png)
+- **Chevron** can draw a **Custom character**, in its **Custom font family**,
+  instead of its arrows, and fill its button with **Background color** and
+  **Hover color**. Empty by default, as in Windows 98 and XP. **Menu min
+  width** and **Menu max width** bound the width of its menu, 210 and 250
+  pixels by default; **Submenu min width** and **Submenu max width**, that of
+  the submenus of its folders, none and 250. All as in Windows 98 and XP.
 
-  ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/11-custom-chevron.png)
+  ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/11-custom-chevron.png)
+
+## Make it yours
+
+The defaults stay those of Windows 98 and XP, but the settings mix freely:
+an emoji in the title, fonts and colors, a gripper or a chevron of your own.
+Two playful examples, over the top on purpose:
+
+- **Space**: 🚀 Launch, in Bahnschrift bold; item names shown; a dark blue
+  background; ✨ grippers; a 🪐 chevron on green.
+
+  ![A space theme: a rocket in the title, item names, star grippers and a planet chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/22-fun-launch.gif)
+- **Retro**: 💾 Programs 💾, in Courier New bold; icons only; a dark purple
+  background; ⚡ grippers; a ► chevron in Courier New, on cyan.
+
+  ![A retro theme: floppy disks in the title, lightning grippers and an arrow chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/c92eb1c3bec72dc61bedd502114c2c042c9d887b/screenshots/quick-launch/23-fun-retro.gif)
 
 ## Notes
 
@@ -186,6 +207,12 @@ taskbar. Here, they are for looks only.
 - Next to Start, the bar moves Start with a transform to make room for itself.
   A mod that moves Start the same way, such as Windows 11 Taskbar Styler,
   replaces it: the bar may then cover the taskbar buttons.
+
+## Feedback
+
+Report a bug or suggest an idea in the
+[issues](https://github.com/jonathanp12/my-windhawk-mods/issues) of the
+author's mods repository.
 */
 // ==/WindhawkModReadme==
 
@@ -202,24 +229,13 @@ taskbar. Here, they are for looks only.
 - IconSize: 16
   $name: Icon size
   $description: >-
-    In pixels. Windows 98/XP: 16 (small) or 32 (large).
+    The icons on the bar, not those of the chevron menu. In pixels. Windows
+    98/XP: 16 (small) or 32 (large).
 - BackgroundColor: ""
   $name: Background color
   $description: >-
     #RRGGBB or #AARRGGBB. Empty for none, as in Windows 98/XP: a color breaks
     that look.
-- Font:
-  - Family: ""
-    $name: Family
-    $description: >-
-      Such as Arial Narrow. Empty for the taskbar's font.
-  - Size: 0
-    $name: Size
-    $description: >-
-      In pixels. 0 for the taskbar's size (12).
-  $name: Font
-  $description: >-
-    Of the title and the item names.
 - Title:
   - Show: false
     $name: Show
@@ -230,8 +246,16 @@ taskbar. Here, they are for looks only.
     $description: >-
       Up to 20 characters. Empty for Quick Launch, as in Windows 98/XP. Also
       names Edit bar, even with the title hidden.
-  - Color: ""
-    $name: Color
+  - FontFamily: ""
+    $name: Font family
+    $description: >-
+      Such as Arial Narrow. Empty for the taskbar's font.
+  - FontSize: 0
+    $name: Font size
+    $description: >-
+      In pixels. 0 for the taskbar's size (12).
+  - FontColor: ""
+    $name: Font color
     $description: >-
       #RRGGBB or #AARRGGBB. Empty for the taskbar's text color, as in Windows
       98/XP: another color breaks that look.
@@ -263,18 +287,27 @@ taskbar. Here, they are for looks only.
   - Width: same
     $name: Width
     $description: >-
-      Same for all: as wide as the widest, as in Windows 98/XP. Autosize: each
-      fits its name, which breaks that look.
+      Same for all: as wide as the widest on the bar, as in Windows 98/XP
+      (which also counted the items in the chevron). Autosize: each fits its
+      name, which breaks that look.
     $options:
     - same: Same for all
     - autosize: Autosize
   - MaxWidth: 96
     $name: Max width
     $description: >-
-      Of a button with its icon, in pixels. Windows 98/XP: 96. Longer names end
-      with "...".
-  - Color: ""
-    $name: Color
+      A button's width with its icon, in pixels. Windows 98/XP: 96. Longer
+      names end with "...".
+  - FontFamily: ""
+    $name: Font family
+    $description: >-
+      Such as Arial Narrow. Empty for the taskbar's font.
+  - FontSize: 0
+    $name: Font size
+    $description: >-
+      In pixels. 0 for the taskbar's size (12).
+  - FontColor: ""
+    $name: Font color
     $description: >-
       #RRGGBB or #AARRGGBB. Empty for the taskbar's text color, as in Windows
       98/XP: another color breaks that look.
@@ -302,9 +335,8 @@ taskbar. Here, they are for looks only.
   - Style: none
     $name: Style
     $description: >-
-      For looks only. None: a locked taskbar. Windows 98 or XP: an unlocked
-      one. Modern: Windows 11 dots, not Windows 98/XP. Custom: your own
-      character.
+      For looks only. None: a locked taskbar. Windows 98/XP: an unlocked one.
+      Modern: Windows 11 dots, not Windows 98/XP. Custom: your own character.
     $options:
     - none: None
     - windows98: Windows 98
@@ -315,10 +347,10 @@ taskbar. Here, they are for looks only.
     $name: Custom character
     $description: >-
       For the Custom style, such as | or a Segoe Fluent Icons glyph.
-  - CustomFont: ""
-    $name: Custom font
+  - CustomFontFamily: ""
+    $name: Custom font family
     $description: >-
-      Such as Segoe Fluent Icons. Empty for the default font.
+      Such as Segoe Fluent Icons. Empty for the taskbar's font.
   $name: Grippers
 - EditMenu:
   - Enabled: false
@@ -344,10 +376,10 @@ taskbar. Here, they are for looks only.
     $description: >-
       Instead of the arrows, such as > or a Segoe Fluent Icons glyph. Empty
       for the arrows of Windows 98/XP: a character breaks that look.
-  - CustomFont: ""
-    $name: Custom font
+  - CustomFontFamily: ""
+    $name: Custom font family
     $description: >-
-      Such as Segoe Fluent Icons. Empty for the default font.
+      Such as Segoe Fluent Icons. Empty for the taskbar's font.
   - BackgroundColor: ""
     $name: Background color
     $description: >-
@@ -437,10 +469,13 @@ constexpr size_t kMaxTitleLength = 20;  // characters of the Title setting
 constexpr int kDefaultTextSize = 12;  // of the taskbar button labels
 constexpr double kBarMargin = 4;
 constexpr double kGripperWidth = 12;
-constexpr double kGripperEndGap = 4;  // right gripper to taskbar buttons
+constexpr double kGripperEndGap = 4;  // end gripper to taskbar buttons
 constexpr double kChevronLength = 14;  // along the bar
 constexpr double kChevronInset = 5;    // above the arrows of the chevron
 constexpr double kChevronTextMargin = 2;  // around a custom chevron
+// Before the end gripper's custom character, from the chevron: as much as a
+// narrow character such as | leaves in the width of a gripper.
+constexpr double kGripperChevronGap = 8;
 
 constexpr int kRetryCount = 40;
 constexpr DWORD kRetryDelayMs = 1500;
@@ -631,12 +666,14 @@ struct MenuWidths {
 // The settings of the content of the bar.
 struct BarOptions {
     int iconSize = kDefaultIconSize;  // in DIP
-    bool right = false;  // next to the notification area
+    bool nextToTray = false;  // next to the notification area
     bool showText = false;
     bool sameWidth = true;  // the buttons with text, as wide as the widest
     int maxButtonWidth = kDefaultMaxButtonWidth;  // with text
     std::wstring title;  // empty if not shown
-    std::wstring textFont;  // empty for the default font
+    std::wstring titleFont;  // empty for the default font
+    int titleSize = kDefaultTextSize;
+    std::wstring textFont;  // of the item names, empty for the default font
     int textSize = kDefaultTextSize;
     // None if empty.
     std::optional<winrt::Windows::UI::Color> background;
@@ -713,7 +750,7 @@ static BarOptions LoadBarOptions() {
     BarOptions options;
     if (int size = Wh_GetIntSetting(L"IconSize"); size > 0)
         options.iconSize = std::min(size, kMaxIconSize);
-    options.right = LoadStringSetting(L"Position") == L"notificationArea";
+    options.nextToTray = LoadStringSetting(L"Position") == L"notificationArea";
     options.showText = Wh_GetIntSetting(L"ItemNames.Show");
     options.sameWidth = LoadStringSetting(L"ItemNames.Width") != L"autosize";
     if (int width = Wh_GetIntSetting(L"ItemNames.MaxWidth"); width > 0)
@@ -725,16 +762,19 @@ static BarOptions LoadBarOptions() {
                options.maxButtonWidth, minWidth);
         options.maxButtonWidth = minWidth;
     }
-    options.textFont = LoadStringSetting(L"Font.Family");
-    if (int size = Wh_GetIntSetting(L"Font.Size"); size > 0)
+    options.titleFont = LoadStringSetting(L"Title.FontFamily");
+    if (int size = Wh_GetIntSetting(L"Title.FontSize"); size > 0)
+        options.titleSize = size;
+    options.textFont = LoadStringSetting(L"ItemNames.FontFamily");
+    if (int size = Wh_GetIntSetting(L"ItemNames.FontSize"); size > 0)
         options.textSize = size;
     options.background = LoadColorSetting(L"BackgroundColor");
-    options.titleColor = LoadColorSetting(L"Title.Color");
-    options.textColor = LoadColorSetting(L"ItemNames.Color");
+    options.titleColor = LoadColorSetting(L"Title.FontColor");
+    options.textColor = LoadColorSetting(L"ItemNames.FontColor");
     options.chevronBackground = LoadColorSetting(L"Chevron.BackgroundColor");
     options.chevronHover = LoadColorSetting(L"Chevron.HoverColor");
     options.chevronText = LoadStringSetting(L"Chevron.Custom");
-    options.chevronFont = LoadStringSetting(L"Chevron.CustomFont");
+    options.chevronFont = LoadStringSetting(L"Chevron.CustomFontFamily");
     auto& widths = options.menuWidths;
     widths.min = std::max(Wh_GetIntSetting(L"Chevron.MenuMinWidth"), 0);
     widths.max = std::max(Wh_GetIntSetting(L"Chevron.MenuMaxWidth"), 0);
@@ -771,7 +811,7 @@ static BarOptions LoadBarOptions() {
             options.gripperStyle = value;
     }
     options.gripperText = LoadStringSetting(L"Grippers.Custom");
-    options.gripperFont = LoadStringSetting(L"Grippers.CustomFont");
+    options.gripperFont = LoadStringSetting(L"Grippers.CustomFontFamily");
     if (options.gripperStyle == GripperStyle::Custom &&
         options.gripperText.empty())
         options.gripperStyle = GripperStyle::None;
@@ -838,8 +878,9 @@ static void LoadIconPixels(Item& item, int size) {
 }
 
 // Opening an item or its menu can block, so it gets its own thread. It holds
-// no reference to this module: Wh_ModUninit waits for it instead.
-static void RunOnNewThread(std::function<void()> proc) {
+// no reference to this module: Wh_ModUninit waits for it instead. False if the
+// thread could not start.
+static bool RunOnNewThread(std::function<void()> proc) {
     auto thread = [](void* parameter) -> DWORD {
         std::unique_ptr<std::function<void()>> proc(
             static_cast<std::function<void()>*>(parameter));
@@ -851,7 +892,7 @@ static void RunOnNewThread(std::function<void()> proc) {
     };
     std::lock_guard lock(g_threadsMutex);
     if (g_unloading)
-        return;
+        return false;
     // Forget the threads that have ended.
     std::erase_if(g_threads, [](HANDLE handle) {
         if (WaitForSingleObject(handle, 0) != WAIT_OBJECT_0)
@@ -863,9 +904,10 @@ static void RunOnNewThread(std::function<void()> proc) {
     HANDLE handle = CreateThread(nullptr, 0, thread, parameter, 0, nullptr);
     if (!handle) {
         delete parameter;  // otherwise deleted by the thread
-        return;
+        return false;
     }
     g_threads.push_back(handle);
+    return true;
 }
 
 // Closes the menus and dialogs of the threads of RunOnNewThread, such as Rename
@@ -1598,10 +1640,11 @@ static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
 // the chevron, from its top left corner, or below it if there is no room; on a
 // vertical taskbar, below it first. The chevron is in screen pixels. A right
 // click on an entry shows its menu over this one; the command chosen there
-// runs once both are closed.
+// runs once both are closed, after closed is called.
 static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
                                  UINT dpi, RECT chevron, bool vertical,
-                                 EditCommand const& edit, MenuWidths widths) {
+                                 EditCommand const& edit, MenuWidths widths,
+                                 std::function<void()> const& closed) {
     HMENU menu = CreatePopupMenu();
     if (!menu)
         return;
@@ -1673,6 +1716,7 @@ static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
     UINT id = TrackPopupMenuEx(menu, flags, point.x, point.y, owner, &params);
     g_chevronMenuOwner = nullptr;
     g_chevronMenuClosed = GetTickCount();
+    closed();
     RemovePropW(owner, kMenuHandlerProperty);
     DestroyMenu(menu);  // and its submenus
 
@@ -1684,11 +1728,12 @@ static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
 
 static void ShowHiddenItemsMenu(std::vector<Item> items, UINT dpi,
                                 RECT chevron, bool vertical,
-                                EditCommand const& edit, MenuWidths widths) {
+                                EditCommand const& edit, MenuWidths widths,
+                                std::function<void()> const& closed) {
     POINT point = {chevron.left, vertical ? chevron.bottom : chevron.top};
     RunMenuThread(point, [&](HWND owner) {
         TrackHiddenItemsMenu(owner, items, dpi, chevron, vertical, edit,
-                             widths);
+                             widths, closed);
     });
 }
 
@@ -1711,6 +1756,14 @@ static HWND FindTaskbarWindow() {
 static const UINT g_dispatchMessage =
     RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
+// One call of RunFromWindowThread. Calls from two threads can overlap: each
+// installs its hook, and each hook sees both messages, so a call is marked done
+// by the first hook that runs it. The hooks all run on the window's thread.
+struct DispatchCall {
+    std::function<void()> const* proc;
+    bool done = false;
+};
+
 // Runs proc on the window's thread and waits for it.
 static void RunFromWindowThread(HWND window,
                                 std::function<void()> const& proc) {
@@ -1726,11 +1779,14 @@ static void RunFromWindowThread(HWND window,
             if (code == HC_ACTION) {
                 auto call = reinterpret_cast<CWPSTRUCT const*>(lParam);
                 if (call->message == g_dispatchMessage) {
-                    try {
-                        (*reinterpret_cast<std::function<void()> const*>(
-                            call->lParam))();
-                    } catch (...) {
-                        LogCurrentException();
+                    auto dispatch =
+                        reinterpret_cast<DispatchCall*>(call->lParam);
+                    if (!std::exchange(dispatch->done, true)) {
+                        try {
+                            (*dispatch->proc)();
+                        } catch (...) {
+                            LogCurrentException();
+                        }
                     }
                 }
             }
@@ -1740,7 +1796,9 @@ static void RunFromWindowThread(HWND window,
     if (!hook)
         return;
 
-    SendMessageW(window, g_dispatchMessage, 0, reinterpret_cast<LPARAM>(&proc));
+    DispatchCall dispatch{&proc};
+    SendMessageW(window, g_dispatchMessage, 0,
+                 reinterpret_cast<LPARAM>(&dispatch));
     UnhookWindowsHookEx(hook);
 }
 
@@ -1845,11 +1903,14 @@ struct Bar {
     StackPanel panel{nullptr};    // grippers, title, buttons and chevron
     Button backdrop{nullptr};     // behind the panel and its margin
     Panel buttons{nullptr};       // one button per item, nothing else
-    bool right = false;     // next to the notification area
-    bool vertical = false;  // on the left or right edge of the screen
+    bool nextToTray = false;  // next to the notification area
+    bool vertical = false;    // on the left or right edge of the screen
     double rowWidth = 0;    // of a vertical taskbar, for the buttons
     int perRow = 0;         // icons per row, if they wrap
     double gap = 0;  // currently added to the repeater's margin
+    // Where the notification area began when the bar was found too long for
+    // the taskbar: hidden, without its gap, until that room changes.
+    std::optional<double> tooLongAt;
     std::vector<Item> hidden;  // by the end spacing, without their icons
     bool chevronPressCloses = false;  // its menu, rather than opening it
     EditCommand edit;  // for the menus of the items
@@ -1880,15 +1941,15 @@ static std::atomic<bool> g_jumpViewVertical;
 static std::atomic<HMONITOR> g_jumpViewMonitor;
 
 // Without a font in the settings, the default one of the taskbar is the one of
-// the labels of its buttons. The weight and italic are those of the title or
-// of the names of the items.
+// the labels of its buttons. The family, size, weight and italic are those of
+// the title or of the names of the items.
 static void ApplyFont(
-    TextBlock const& text, BarOptions const& options,
+    TextBlock const& text, std::wstring const& family, int size,
     std::optional<winrt::Windows::UI::Text::FontWeight> weight,
     bool italic) {
-    if (!options.textFont.empty())
-        text.FontFamily(FontFamily(options.textFont));
-    text.FontSize(options.textSize);
+    if (!family.empty())
+        text.FontFamily(FontFamily(family));
+    text.FontSize(size);
     if (weight)
         text.FontWeight(*weight);
     if (italic)
@@ -1976,7 +2037,8 @@ static Button CreateButton(Item const& item, BarOptions const& options,
                                                    buttonSize - kTextGap));
         text.TextTrimming(TextTrimming::CharacterEllipsis);
         text.VerticalAlignment(VerticalAlignment::Center);
-        ApplyFont(text, options, options.textWeight, options.textItalic);
+        ApplyFont(text, options.textFont, options.textSize, options.textWeight,
+                  options.textItalic);
         if (options.textColor)
             text.Foreground(SolidColorBrush(*options.textColor));
         StackPanel content;
@@ -2109,9 +2171,11 @@ static Button CreateChevron(UINT dpi, bool lightTheme, bool vertical,
     if (options.chevronBackground)
         SetRestBackground(chevron, SolidColorBrush(*options.chevronBackground));
     if (options.chevronHover) {
-        chevron.Resources().Insert(
-            winrt::box_value(L"ButtonBackgroundPointerOver"),
-            SolidColorBrush(*options.chevronHover));
+        // Also while pressed: the theme's color would flash at each click.
+        SolidColorBrush hover(*options.chevronHover);
+        for (auto key : {L"ButtonBackgroundPointerOver",
+                         L"ButtonBackgroundPressed"})
+            chevron.Resources().Insert(winrt::box_value(key), hover);
     }
     return chevron;
 }
@@ -2256,8 +2320,9 @@ static FrameworkElement CreateModernGrip(UINT dpi, bool lightTheme,
 }
 
 // The grip is centered in the gripper, or at its end, against the taskbar
-// buttons that follow the bar. The gripper is kGripperWidth thick, or more for
-// a larger custom text. Across a vertical taskbar, it takes its width.
+// buttons that follow the bar. The gripper is kGripperWidth thick, or as thick
+// as its custom character and kGripperChevronGap. Across a vertical taskbar,
+// it takes its width.
 static FrameworkElement CreateGripper(UINT dpi,
                                       GripperOptions const& options,
                                       bool atEnd) {
@@ -2270,8 +2335,13 @@ static FrameworkElement CreateGripper(UINT dpi,
         auto text = CreateSymbol(options.text, options.font);
         text.HorizontalAlignment(HorizontalAlignment::Center);
         text.VerticalAlignment(VerticalAlignment::Center);
-        thickness =
-            std::max(thickness, std::ceil(MeasuredLength(text, vertical)));
+        // Both grippers get the character and the gap. At the end, the gap is
+        // all on the side of the chevron, the same whatever its width, as on
+        // the other side the first button leaves; at the beginning, it is
+        // split around the character, and the margin of the bar completes it
+        // on the side of Start.
+        double length = std::ceil(MeasuredLength(text, vertical));
+        thickness = length + kGripperChevronGap;
         content = text;
     } else if (options.style == GripperStyle::WindowsXP) {
         content = CreateWindowsXPGrip(dpi, colors, vertical);
@@ -2361,15 +2431,16 @@ static void OnCaptureLost(IInspectable const& sender,
     SetEvent(g_reloadEvent);
 }
 
-static void SetGap(Bar& bar, double gap) {
+// Returns whether the gap changed, so the next layout pass measures it.
+static bool SetGap(Bar& bar, double gap) {
     if (bar.gap == gap)
-        return;
+        return false;
     // Adjust by the difference, to preserve what others add to the margin.
     // Next to the notification area, the margin keeps the taskbar buttons away
     // from the bar. On a vertical taskbar, the same above or below them.
     double delta = gap - bar.gap;
     auto margin = bar.repeater.Margin();
-    if (bar.right) {
+    if (bar.nextToTray) {
         (bar.vertical ? margin.Bottom : margin.Right) += delta;
     } else {
         (bar.vertical ? margin.Top : margin.Left) += delta;
@@ -2382,12 +2453,14 @@ static void SetGap(Bar& bar, double gap) {
     bar.gap = gap;
     // Next to the notification area, the margin follows the buttons, which
     // keep their place.
-    g_jumpViewMonitor = MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
+    g_jumpViewMonitor =
+        MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
     g_jumpViewVertical = bar.vertical;
     g_jumpViewOffset =
-        bar.right ? 0
-                  : static_cast<int>(std::lround(
-                        gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
+        bar.nextToTray ? 0
+                       : static_cast<int>(std::lround(
+                             gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
+    return true;
 }
 
 // Runs on every layout pass of the taskbar, so it only writes what changed:
@@ -2411,23 +2484,43 @@ static void UpdateBarLayout() {
 
         // Along the taskbar: down a vertical one.
         double length = LengthOf(bar.panel, vertical);
-        SetGap(bar, kBarMargin + length);
-
-        // Where Start is drawn, so this includes its transform. That is off
-        // screen until the new margin has gone through a layout pass.
-        auto startPoint =
-            bar.start.TransformToVisual(bar.root).TransformPoint({});
+        // The notification area does not move with the margin.
         auto trayPoint =
             bar.tray.TransformToVisual(bar.root).TransformPoint({});
-        double startBegin = vertical ? startPoint.Y : startPoint.X;
+        double trayBegin = vertical ? trayPoint.Y : trayPoint.X;
+        // Too long, the bar stays hidden until the notification area moves.
+        if (bar.tooLongAt == trayBegin)
+            return;
+        bar.tooLongAt.reset();
+        bool moved = SetGap(bar, kBarMargin + length);
+
+        // Where Start will be drawn: its place in the layout, which follows
+        // the margin at once, less the transform that moves it back, which
+        // the drawing applies only later. Before the new margin has gone
+        // through a layout pass, that is off screen.
+        auto offset = bar.start.ActualOffset();
+        auto startPoint =
+            bar.startParent.as<UIElement>().TransformToVisual(bar.root)
+                .TransformPoint({offset.x, offset.y});
+        double startBegin = (vertical ? startPoint.Y : startPoint.X) -
+                            (bar.nextToTray ? 0 : bar.gap);
         double startEnd =
             startBegin + (vertical ? bar.start.ActualHeight()
                                    : bar.start.ActualWidth());
-        double trayBegin = vertical ? trayPoint.Y : trayPoint.X;
-        double begin = bar.right ? trayBegin - kBarMargin - length
-                                 : startEnd + kBarMargin;
+        double begin = bar.nextToTray ? trayBegin - kBarMargin - length
+                                      : startEnd + kBarMargin;
         bool show = startBegin >= -1 && begin >= startEnd &&
                     begin + length <= trayBegin;
+        // Measured with its margin, a bar too long for the room between Start
+        // and the notification area gives that room back to the taskbar
+        // buttons: its gap would push them over the notification area.
+        double over = std::max(startEnd - begin, begin + length - trayBegin);
+        if (!moved && over > 0) {
+            bar.tooLongAt = trayBegin;
+            SetGap(bar, 0);
+            Wh_Log(L"The bar is %d pixels too long for the taskbar: hidden",
+                   static_cast<int>(std::ceil(over)));
+        }
 
         auto visibility = show ? Visibility::Visible : Visibility::Collapsed;
         auto place = [&](FrameworkElement const& element, double at) {
@@ -2442,7 +2535,7 @@ static void UpdateBarLayout() {
         place(bar.panel, begin);
         // Also over the margin between the bar and Start or the notification
         // area, so that no click there goes to the taskbar either.
-        place(bar.backdrop, bar.right ? begin : begin - kBarMargin);
+        place(bar.backdrop, bar.nextToTray ? begin : begin - kBarMargin);
     } catch (...) {
         LogCurrentException();
     }
@@ -2475,6 +2568,26 @@ static void RemoveBar() {
 // while the menu is open, or as it closes, it does not open it again.
 constexpr DWORD kChevronCloseMs = 200;
 
+// While its menu is open, the chevron keeps its hover color, as the chevron of
+// the notification area does, though the menu takes the pointer from it; then
+// it gets back its color at rest. Its background shows in every state.
+static void HoldChevronHover(bool hold) {
+    if (!g_bar || !g_bar->chevron)
+        return;
+    auto chevron = g_bar->chevron.as<Button>();
+    auto key = winrt::box_value(hold ? L"ButtonBackgroundPointerOver"
+                                     : L"ButtonBackground");
+    IInspectable value = chevron.Resources().TryLookup(key);
+    if (!value && hold) {
+        try {  // the theme's, if Explorer gives it
+            value = Application::Current().Resources().TryLookup(key);
+        } catch (...) {
+        }
+    }
+    if (auto brush = value.try_as<Brush>())
+        chevron.Background(brush);
+}
+
 static void OnChevronPressed(IInspectable const&,
                              Input::PointerRoutedEventArgs const&) {
     if (!g_bar)
@@ -2503,36 +2616,39 @@ static void OpenChevronMenu(FrameworkElement const& chevron) {
     rect.top = window.top + std::lround(origin.Y * scale);
     rect.right = rect.left + std::lround(chevron.ActualWidth() * scale);
     rect.bottom = rect.top + std::lround(chevron.ActualHeight() * scale);
-    RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi, rect,
-                    vertical = g_bar->vertical, edit = g_bar->edit,
-                    widths = g_bar->menuWidths] {
-        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths);
+    // The hover is released as soon as the menu closes, not once the command
+    // chosen in it, such as Rename or Properties, is done; or at the end, if
+    // the menu could not open. It is set here, on the taskbar's thread, before
+    // the new thread can release it.
+    bool started = RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi,
+                                   rect, vertical = g_bar->vertical,
+                                   edit = g_bar->edit,
+                                   widths = g_bar->menuWidths,
+                                   taskbar = g_bar->taskbar] {
+        bool released = false;
+        auto release = [&] {
+            if (!std::exchange(released, true))
+                RunFromWindowThread(taskbar, [] { HoldChevronHover(false); });
+        };
+        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths, release);
+        release();
     });
+    if (started)
+        HoldChevronHover(true);
 }
 
 // As in Windows 98 and XP, a band narrowed to its minimum still shows its title
 // if it has one, else its first button with text, else its first 4 icons, and
 // the chevron if others are hidden. Icons in rows keep the rows of those 4.
-static double MinimumEndSpacing(Bar const& bar, BarOptions const& options,
-                                double buttonsLength, double buttonSize,
-                                double chevronLength) {
-    auto buttons = bar.buttons.Children();
-    size_t count = buttons.Size();
+// shownLength(n) is the length of the first n buttons, shown alone.
+template <typename ShownLength>
+static double MinimumEndSpacing(size_t count, BarOptions const& options,
+                                ShownLength const& shownLength,
+                                double buttonsLength, double chevronLength) {
     size_t shown = !options.title.empty() ? 0 : options.showText ? 1 : 4;
     if (shown >= count)
         return 0;  // nothing to hide
-    double room = 0;
-    if (bar.perRow) {
-        room = static_cast<double>((shown + bar.perRow - 1) / bar.perRow) *
-               buttonSize;
-    } else {
-        for (size_t i = 0; i < shown; ++i) {
-            auto button = buttons.GetAt(static_cast<uint32_t>(i))
-                              .as<FrameworkElement>();
-            room += LengthOf(button, bar.vertical);
-        }
-    }
-    return std::ceil(room + chevronLength - buttonsLength);
+    return std::ceil(shownLength(shown) + chevronLength - buttonsLength);
 }
 
 // The settings that make the buttons longer or shorter, as a key: the stored
@@ -2578,11 +2694,11 @@ static Button CreateBackdrop(BarOptions const& options, bool vertical) {
     backdrop.Background(SolidColorBrush(color));
     // The margin, on the side of Start or of the notification area.
     if (vertical) {
-        backdrop.Padding(options.right ? Thickness{0, 0, 0, kBarMargin}
-                                       : Thickness{0, kBarMargin, 0, 0});
+        backdrop.Padding(options.nextToTray ? Thickness{0, 0, 0, kBarMargin}
+                                            : Thickness{0, kBarMargin, 0, 0});
     } else {
-        backdrop.Padding(options.right ? Thickness{0, 0, kBarMargin, 0}
-                                       : Thickness{kBarMargin, 0, 0, 0});
+        backdrop.Padding(options.nextToTray ? Thickness{0, 0, kBarMargin, 0}
+                                            : Thickness{kBarMargin, 0, 0, 0});
     }
     backdrop.IsTabStop(false);
     backdrop.AllowFocusOnInteraction(false);
@@ -2613,7 +2729,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     auto& bar = g_bar.emplace();
     bar.taskbar = taskbar;
     bar.dpi = dpi;
-    bar.right = options.right;
+    bar.nextToTray = options.nextToTray;
     bar.root = root;
     bar.repeater = repeater;
     bar.tray = tray;
@@ -2662,16 +2778,16 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
             std::min(gripperOptions.height, root.ActualHeight());
 
     bool grippers = gripperOptions.style != GripperStyle::None;
-    FrameworkElement leftGripper{nullptr};
-    FrameworkElement rightGripper{nullptr};
+    FrameworkElement beginGripper{nullptr};
+    FrameworkElement endGripper{nullptr};
     if (grippers) {
-        leftGripper = CreateGripper(dpi, gripperOptions, false);
+        beginGripper = CreateGripper(dpi, gripperOptions, false);
         // The one of the taskbar buttons, which follow the bar next to Start.
-        if (!options.right) {
-            rightGripper = CreateGripper(dpi, gripperOptions, true);
-            rightGripper.Margin(vertical
-                                    ? Thickness{0, 0, 0, kGripperEndGap}
-                                    : Thickness{0, 0, kGripperEndGap, 0});
+        if (!options.nextToTray) {
+            endGripper = CreateGripper(dpi, gripperOptions, true);
+            endGripper.Margin(vertical
+                                  ? Thickness{0, 0, 0, kGripperEndGap}
+                                  : Thickness{0, 0, kGripperEndGap, 0});
         }
     }
 
@@ -2691,7 +2807,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         }
         title.VerticalAlignment(VerticalAlignment::Center);
         title.IsHitTestVisible(false);
-        ApplyFont(title, options, options.titleWeight, options.titleItalic);
+        ApplyFont(title, options.titleFont, options.titleSize,
+                  options.titleWeight, options.titleItalic);
         if (options.titleColor)
             title.Foreground(SolidColorBrush(*options.titleColor));
     }
@@ -2753,39 +2870,48 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     }
 
     if (grippers)
-        bar.panel.Children().Append(leftGripper);
+        bar.panel.Children().Append(beginGripper);
     if (title)
         bar.panel.Children().Append(title);
     bar.panel.Children().Append(bar.buttons);
-    if (rightGripper)
-        bar.panel.Children().Append(rightGripper);
+    if (endGripper)
+        bar.panel.Children().Append(endGripper);
     root.Children().Append(bar.backdrop);
     root.Children().Append(bar.panel);
 
     // Texts are measured once in the taskbar, with the font they get from it
     // and the template of the buttons, so that the widths match the drawing.
-    // As in Windows 98 and XP, the buttons then all take the widest width.
-    if (options.showText && !vertical) {
-        double widest = 0;
-        for (auto const& child : bar.buttons.Children()) {
-            auto button = child.as<FrameworkElement>();
+    // As in Windows 98 and XP, the buttons then all take the widest width:
+    // unlike them, that of the buttons shown only, so that the items hidden
+    // in the chevron change nothing on the bar.
+    std::vector<double> lengths;  // of each button, alone
+    for (auto const& child : bar.buttons.Children()) {
+        auto button = child.as<FrameworkElement>();
+        if (options.showText && !vertical)
             button.Width(std::ceil(MeasuredLength(button, false)));
-            widest = std::max(widest, button.Width());
-        }
-        if (options.sameWidth) {
-            for (auto const& child : bar.buttons.Children())
-                child.as<FrameworkElement>().Width(widest);
-        }
+        lengths.push_back(LengthOf(button, vertical));
     }
-    double buttonsLength = 0;
-    for (auto const& child : bar.buttons.Children())
-        buttonsLength += LengthOf(child.as<FrameworkElement>(), vertical);
-    if (bar.perRow) {
-        auto count = static_cast<int>(items.size());
-        buttonsLength = (count + bar.perRow - 1) / bar.perRow * buttonSize;
-    }
+    bool sameWidth = options.showText && !vertical && options.sameWidth;
+    auto perRow = static_cast<size_t>(bar.perRow);
+    // The length of the first n buttons, shown alone: icons in rows go by
+    // whole rows, and buttons of the same width take the widest of those n.
+    auto shownLength = [&](size_t n) {
+        if (perRow) {
+            size_t rows = (n + perRow - 1) / perRow;  // rounded up
+            return static_cast<double>(rows) * buttonSize;
+        }
+        double length = 0;
+        double widest = 0;
+        for (size_t i = 0; i < n; ++i) {
+            length += lengths[i];
+            widest = std::max(widest, lengths[i]);
+        }
+        return sameWidth ? static_cast<double>(n) * widest : length;
+    };
+    size_t count = lengths.size();
+    double buttonsLength = shownLength(count);
 
-    // The spacing follows the buttons, so that the right gripper, if any,
+    // The spacing follows the buttons, so that the end gripper, if any,
     // stays against the taskbar buttons. Negative, it takes the room of the
     // last buttons, and the chevron the end of that room: the buttons that no
     // longer fit whole before it are hidden, and the rest of the room stays
@@ -2805,8 +2931,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (storedLength)
         endSpacing = Wh_GetIntValue(L"BandLength", 0) - buttonsLength;
     double chevronLength = ChevronLength(options, vertical);
-    double minimum = MinimumEndSpacing(bar, options, buttonsLength, buttonSize,
-                                       chevronLength);
+    double minimum = MinimumEndSpacing(count, options, shownLength,
+                                       buttonsLength, chevronLength);
     if (endSpacing < minimum) {
         // The setting cannot be changed from here: only reported.
         Wh_Log(L"End spacing %d is below its minimum, %d is used instead",
@@ -2824,22 +2950,22 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         Wh_SetIntValue(L"BandLength", static_cast<int>(length));
     }
     double buttonsRoom = buttonsLength;
+    size_t shown = count;
     Button chevron{nullptr};
     if (endSpacing < 0) {
         buttonsRoom = buttonsLength + endSpacing - chevronLength;
-        double end = 0;
-        size_t index = 0;
-        for (auto const& child : bar.buttons.Children()) {
-            auto button = child.as<FrameworkElement>();
-            end = bar.perRow
-                      ? static_cast<double>(index / bar.perRow + 1) * buttonSize
-                      : end + LengthOf(button, vertical);
-            if (end > buttonsRoom) {
-                button.Visibility(Visibility::Collapsed);
-                auto& item = bar.hidden.emplace_back(items[index]);
-                item.pixels = {};
-            }
-            ++index;
+        // As many first buttons as fit whole. Their length only grows with
+        // their number: the first that no longer fits ends them.
+        shown = 0;
+        while (shown < count && shownLength(shown + 1) <= buttonsRoom)
+            ++shown;
+        for (size_t index = shown; index < count; ++index) {
+            bar.buttons.Children()
+                .GetAt(static_cast<uint32_t>(index))
+                .as<UIElement>()
+                .Visibility(Visibility::Collapsed);
+            auto& item = bar.hidden.emplace_back(items[index]);
+            item.pixels = {};
         }
 
         chevron = CreateChevron(dpi, lightTheme, vertical, buttonSize, options,
@@ -2866,6 +2992,11 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         if (bar.panel.Children().IndexOf(bar.buttons, buttonsIndex))
             bar.panel.Children().InsertAt(buttonsIndex + 1, chevron);
     }
+    if (sameWidth && shown) {
+        double widest = shownLength(shown) / static_cast<double>(shown);
+        for (auto const& child : bar.buttons.Children())
+            child.as<FrameworkElement>().Width(widest);
+    }
     double emptySpace = std::max(0.0, endSpacing);
     if (vertical) {
         bar.buttons.Height(buttonsRoom);
@@ -2878,17 +3009,17 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (title) {
         panelLength += std::ceil(MeasuredLength(title, vertical));
     }
-    if (leftGripper)
-        panelLength += LengthOf(leftGripper, vertical);
-    if (rightGripper) {
-        double length = LengthOf(rightGripper, vertical) + kGripperEndGap;
+    if (beginGripper)
+        panelLength += LengthOf(beginGripper, vertical);
+    if (endGripper) {
+        double length = LengthOf(endGripper, vertical) + kGripperEndGap;
         panelLength += length;
         // As in Windows 98 and XP, that gripper starts the band of the
         // taskbar buttons: the background color stops before it, as far from
         // its grip as the color starts from the grip of the first gripper,
         // which is centered in its room.
-        auto grip = rightGripper.as<Grid>().Children().GetAt(0);
-        double room = std::max(0.0, LengthOf(rightGripper, vertical) -
+        auto grip = endGripper.as<Grid>().Children().GetAt(0);
+        double room = std::max(0.0, LengthOf(endGripper, vertical) -
                                         MeasuredLength(grip, vertical));
         auto padding = bar.backdrop.Padding();
         (vertical ? padding.Bottom : padding.Right) += length - room / 2;
