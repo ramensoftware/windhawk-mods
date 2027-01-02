@@ -2,7 +2,7 @@
 // @id              respect-the-opener
 // @name            Respect the Opener
 // @description     A new window opens on the virtual desktop and screen of whoever opened it, not over your work
-// @version         1.0.9
+// @version         1.0.10
 // @author          eccs0103
 // @github          https://github.com/eccs0103
 // @include         *
@@ -377,6 +377,19 @@ public:
 		return framing;
 	}
 
+	// A web app has its own window, but the browser never puts a link into it. Its id has a "_", which the id of a browser never has, unless the browser itself comes from the Store.
+	static bool IsWebApp(HWND window)
+	{
+		std::wstring id = Id(window);
+		if (id.find(L'_') == std::wstring::npos) return false;
+		wchar_t own[MAX_PATH] = {};
+		UINT32 length = ARRAYSIZE(own);
+		HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, Window::Process(window));
+		bool packaged = process != nullptr && GetApplicationUserModelId(process, &length, own) == ERROR_SUCCESS;
+		if (process != nullptr) CloseHandle(process);
+		return !packaged || id != own;
+	}
+
 private:
 	// The shared frame can show a window before it knows whose it is.
 	inline static const std::wstring& ANY = *new std::wstring(L".Any");
@@ -745,7 +758,7 @@ private:
 		std::vector<DWORD> copies = programs.Copies(Name(path));
 		HWND opener = Opener::Find(programs.Line(), GetConsoleWindow()).value_or(nullptr);
 		std::vector<HWND> windows = Window::Main([&copies](DWORD process) { return std::find(copies.begin(), copies.end(), process) != copies.end(); });
-		std::erase_if(windows, [&path](HWND window) { return !Programs::IsFrom(Window::Process(window), path); });
+		std::erase_if(windows, [&path](HWND window) { return !Programs::IsFrom(Window::Process(window), path) || Store::IsWebApp(window); });
 		// The program itself looks only for a window on the desktop you are viewing.
 		return !windows.empty() && ((opener != nullptr && Window::IsAway(opener)) || std::all_of(windows.begin(), windows.end(), Window::IsAway));
 	}
