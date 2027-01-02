@@ -194,30 +194,35 @@ softer shadow/edge tuning.
   #! $min: 0
   #! $max: 300
   #! $format: slider
+  #! $showIf: {preset: custom}
 - magnification: 112
   $name: Inner Magnification (%)
   $description: Zoom level through the center of the glass (100% = none, up to 300%).
   #! $min: 100
   #! $max: 300
   #! $format: slider
+  #! $showIf: {preset: custom}
 - blur: 8
   $name: Frosting Blur (%)
   $description: 0% is crystal clear glass; higher values create a frosted finish (0–100%).
   #! $min: 0
   #! $max: 100
   #! $format: slider
+  #! $showIf: {preset: custom}
 - dispersion: 25
   $name: Chromatic Dispersion (%)
   $description: Subtle RGB prism separation along the glass bevel (0–200%).
   #! $min: 0
   #! $max: 200
   #! $format: slider
+  #! $showIf: {preset: custom}
 - highlight: 100
   $name: Rim Highlights (%)
   $description: Brightness of the Fresnel edge reflections and specular sheen (0–200%).
   #! $min: 0
   #! $max: 200
   #! $format: slider
+  #! $showIf: {preset: custom}
 - contrast: 60
   $name: Adaptive Contrast (%)
   $description: Gently darkens the glass over bright backgrounds and brightens it over dark ones so it always stays readable (0–100%).
@@ -237,12 +242,14 @@ softer shadow/edge tuning.
   #! $min: 0
   #! $max: 100
   #! $format: slider
+  #! $showIf: {preset: custom}
 - shadow: 22
   $name: Drop Shadow (%)
   $description: Soft floating shadow underneath the glass cursor (0–100%). Set to 0 to skip the shadow pass completely.
   #! $min: 0
   #! $max: 100
   #! $format: slider
+  #! $showIf: {preset: custom}
 - wobble: 100
   $name: Fluid Motion (%)
   $description: Springy stretch and wobble when moving quickly (0–200%; 0 disables).
@@ -305,6 +312,8 @@ softer shadow/edge tuning.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+
+#include <windhawk_utils.h>
 
 #include <d3d11_1.h>
 #include <d3dcompiler.h>
@@ -379,7 +388,6 @@ static std::atomic<int>  g_ovHybrid{-1};       // -1 = use setting, 0/1
 static std::atomic<int>  g_ovMotionBlur{-1};   // -1 = use setting, 0/1
 static std::atomic<int>  g_ovLowRes{-1};       // -1 = use setting, 0/1
 static std::atomic<int>  g_ovAccentTint{-1};   // -1 = use setting, 0/1
-static std::atomic<bool> g_trayActiveSnapshot{true};
 static std::atomic<HWND> g_trayHwnd{nullptr};
 static HANDLE g_trayThread = nullptr;
 static std::atomic<bool> g_trayStop{false};
@@ -391,6 +399,15 @@ static void ResetTrayOverrides() {
     g_ovMotionBlur.store(-1);
     g_ovLowRes.store(-1);
     g_ovAccentTint.store(-1);
+}
+
+static int PresetIdFromString(PCWSTR preset) {
+    if (!preset) return 0;
+    if (wcscmp(preset, L"crystal") == 0) return 1;
+    if (wcscmp(preset, L"frosted") == 0) return 2;
+    if (wcscmp(preset, L"prism") == 0)   return 3;
+    if (wcscmp(preset, L"minimal") == 0) return 4;
+    return 0;
 }
 
 static void ApplyPresetValues(Settings& s, int presetId) {
@@ -414,14 +431,13 @@ static Settings LoadSettings() {
     s.size = (float)std::clamp(Wh_GetIntSetting(L"size"), 16, 400);
     s.scaleWithDpi = Wh_GetIntSetting(L"scaleWithDpi") != 0;
 
-    PCWSTR style = Wh_GetStringSetting(L"style");
+    auto style = WindhawkUtils::StringSetting::make(L"style");
     s.style = wcscmp(style, L"classic") == 0  ? Style::Classic
               : wcscmp(style, L"drop") == 0   ? Style::Drop
               : wcscmp(style, L"lens") == 0   ? Style::Lens
               : wcscmp(style, L"arrow") == 0  ? Style::Arrow
               : wcscmp(style, L"pack") == 0   ? Style::Pack
                                               : Style::Concept3;
-    Wh_FreeStringSetting(style);
     s.hybridPack = Wh_GetIntSetting(L"hybridPack") != 0;
 
     s.refraction = GetPercent(L"refraction", 0, 300);
@@ -436,11 +452,10 @@ static Settings LoadSettings() {
     s.clickEffect = Wh_GetIntSetting(L"clickEffect") != 0;
     s.motionBlur = Wh_GetIntSetting(L"motionBlur") != 0;
     {
-        PCWSTR mbs = Wh_GetStringSetting(L"motionBlurStyle");
+        auto mbs = WindhawkUtils::StringSetting::make(L"motionBlurStyle");
         s.motionBlurStyle = wcscmp(mbs, L"glass") == 0 ? 1
                           : wcscmp(mbs, L"smear") == 0 ? 2
                                                        : 0;
-        Wh_FreeStringSetting(mbs);
     }
     s.trailOpacity = GetPercent(L"trailOpacity", 1, 100);
     s.trailSeconds =
@@ -449,55 +464,24 @@ static Settings LoadSettings() {
     s.hideWhenFast = Wh_GetIntSetting(L"hideWhenFast") != 0;
     s.hideSpeed = (float)std::clamp(Wh_GetIntSetting(L"hideSpeed"), 20, 300);
     s.glassCustomCursors = Wh_GetIntSetting(L"glassCustomCursors") != 0;
-    {
-        PCWSTR preset = Wh_GetStringSetting(L"preset");
-        if (wcscmp(preset, L"crystal") == 0) {
-            s.refraction = 1.30f;
-            s.magnification = 1.15f;
-            s.blur = 0.0f;
-            s.dispersion = 0.20f;
-            s.highlight = 1.30f;
-            s.tintOpacity = 0.03f;
-            s.shadow = 0.18f;
-        } else if (wcscmp(preset, L"frosted") == 0) {
-            s.refraction = 0.85f;
-            s.magnification = 1.08f;
-            s.blur = 0.32f;
-            s.dispersion = 0.15f;
-            s.highlight = 1.10f;
-            s.tintOpacity = 0.14f;
-            s.shadow = 0.24f;
-        } else if (wcscmp(preset, L"prism") == 0) {
-            s.refraction = 1.45f;
-            s.magnification = 1.16f;
-            s.blur = 0.04f;
-            s.dispersion = 1.10f;
-            s.highlight = 1.45f;
-            s.tintOpacity = 0.04f;
-            s.shadow = 0.22f;
-        } else if (wcscmp(preset, L"minimal") == 0) {
-            s.refraction = 0.65f;
-            s.magnification = 1.04f;
-            s.blur = 0.06f;
-            s.dispersion = 0.10f;
-            s.highlight = 0.75f;
-            s.tintOpacity = 0.04f;
-            s.shadow = 0.12f;
-        }
-        Wh_FreeStringSetting(preset);
+    auto preset = WindhawkUtils::StringSetting::make(L"preset");
+    int effectivePreset = g_ovPreset.load();
+    if (effectivePreset < 0) {
+        effectivePreset = PresetIdFromString(preset);
     }
+    ApplyPresetValues(s, effectivePreset);
+
     s.lowResourceMode = Wh_GetIntSetting(L"lowResourceMode") != 0;
     s.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
     s.pauseInFullscreen = Wh_GetIntSetting(L"pauseInFullscreen") != 0;
 
-    PCWSTR color = Wh_GetStringSetting(L"tintColor");
-    PCWSTR hex = color[0] == L'#' ? color + 1 : color;
+    auto color = WindhawkUtils::StringSetting::make(L"tintColor");
+    PCWSTR hex = color[0] == L'#' ? color.get() + 1 : color.get();
     PWSTR end;
     unsigned long rgb = wcstoul(hex, &end, 16);
     if (wcslen(hex) != 6 || *end) {
         rgb = 0xFFFFFF;
     }
-    Wh_FreeStringSetting(color);
     s.useAccentTint = Wh_GetIntSetting(L"useAccentTint") != 0;
     s.tint[0] = ((rgb >> 16) & 0xFF) / 255.0f;
     s.tint[1] = ((rgb >> 8) & 0xFF) / 255.0f;
@@ -517,9 +501,6 @@ static Settings LoadSettings() {
             s.tint[1] = ((colorization >> 8) & 0xFF) / 255.0f;
             s.tint[2] = (colorization & 0xFF) / 255.0f;
         }
-    }
-    if (int v = g_ovPreset.load(); v >= 1 && v <= 4) {
-        ApplyPresetValues(s, v);
     }
     return s;
 }
@@ -704,7 +685,7 @@ static float SdPerson(V2 p) {
 }
 
 static float SdC3Arrow(V2 p) {
-    // 96.8% IoU exact mathematical fit to Cursor Concept 3 Light Free arrow.cur
+    // Rounded compact-triangle arrow silhouette (Pebble Glass)
     static const std::vector<V2> v = {
         {0.027f, 0.050f},
         {0.639f, 0.331f},
@@ -715,7 +696,7 @@ static float SdC3Arrow(V2 p) {
 }
 
 static float SdC3Hand(V2 p) {
-    // Smooth mathematical recreation of Cursor Concept 3 Light Free hand.cur
+    // Smooth rounded pointing hand silhouette (Pebble Glass)
     V2 q = Rotate(p, 0.24f);
     float index = SdSegment(q, {0.01f, 0.10f}, {0.01f, 0.62f}, 0.088f);
     static const std::vector<V2> palmPoly = {
@@ -870,7 +851,7 @@ static float ShapeDistance(Shape shape, V2 p) {
         case Shape::C3AppStarting:
             return SdC3Arrow(p); // Hourglass drawn dynamically in HLSL beside the arrow!
         case Shape::C3IBeam: {
-            // Plump rounded pebble I-beam matching Concept 3's friendly proportions
+            // Plump rounded pebble I-beam
             V2 a{std::fabs(p.x), std::fabs(p.y)};
             float stem = SdSegment(p, {0.0f, -0.38f}, {0.0f, 0.38f}, 0.068f);
             float cap  = SdSegment(a, {0.0f, 0.42f}, {0.16f, 0.44f}, 0.060f);
@@ -967,10 +948,11 @@ struct ShapeTexel {
 //  - All 16 cursor slots including Pin (32671) & Person (32672)
 //  - Animated .ani multi-frame baking with exact jifRate
 //  - Dark inner glyph/detail luminance stored in ShapeTexel::unused (.w)
-//  - Live reload via g_packReloadRequested on settings or registry change
+//  - Live reload via monotonic generation counter on registry change
 
 static HANDLE g_packRegEvent = nullptr;
 static HKEY g_packWatchKey = nullptr;
+static std::atomic<uint64_t> g_packChangeGen{0};
 
 static void PackInitRegistryWatch() {
     if (g_packWatchKey) return;
@@ -982,17 +964,19 @@ static void PackInitRegistryWatch() {
     }
 }
 
-static bool PackPollRegistryChanged() {
-    if (!g_packRegEvent || !g_packWatchKey) return false;
-    static ULONGLONG lastCheck = 0;
-    ULONGLONG now = GetTickCount64();
-    if (now - lastCheck < 500) return false;
-    lastCheck = now;
-    if (WaitForSingleObject(g_packRegEvent, 0) == WAIT_OBJECT_0) {
-        RegNotifyChangeKeyValue(g_packWatchKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET, g_packRegEvent, TRUE);
-        return true;
+static uint64_t PackGetChangeGen() {
+    if (g_packRegEvent && g_packWatchKey) {
+        static ULONGLONG lastCheck = 0;
+        ULONGLONG now = GetTickCount64();
+        if (now - lastCheck >= 500) {
+            lastCheck = now;
+            if (WaitForSingleObject(g_packRegEvent, 0) == WAIT_OBJECT_0) {
+                RegNotifyChangeKeyValue(g_packWatchKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET, g_packRegEvent, TRUE);
+                g_packChangeGen.fetch_add(1, std::memory_order_release);
+            }
+        }
     }
-    return false;
+    return g_packChangeGen.load(std::memory_order_acquire);
 }
 
 static void PackUninitRegistryWatch() {
@@ -1081,7 +1065,7 @@ static bool PackParseCur(const uint8_t* data, size_t len, PackFrame& f) {
         int dim = std::max(ew, eh);
         uint32_t isz = PackReadU32(data + eoff + 8);
         uint32_t ioff = PackReadU32(data + eoff + 12);
-        if (ioff + 40 > len || ioff + isz > len) continue;
+        if (ioff > len || len - ioff < 40 || isz > len - ioff) continue;
         uint16_t bpp = PackReadU16(data + ioff + 14);
         if (bpp != 32) continue;
         // Prefer largest <= 128, then fallback to largest available
@@ -1100,7 +1084,7 @@ static bool PackParseCur(const uint8_t* data, size_t len, PackFrame& f) {
     int hy = PackReadU16(data + eoff + 6);
     uint32_t imgSize = PackReadU32(data + eoff + 8);
     uint32_t imgOff = PackReadU32(data + eoff + 12);
-    if (imgOff + 40 > len || imgOff + imgSize > len) return false;
+    if (imgOff > len || len - imgOff < 40 || imgSize > len - imgOff) return false;
     const uint8_t* hdr = data + imgOff;
     uint32_t biSize = PackReadU32(hdr);
     if (biSize < 40 || biSize > imgSize) return false;
@@ -1113,7 +1097,7 @@ static bool PackParseCur(const uint8_t* data, size_t len, PackFrame& f) {
     int height = biH != 0 ? std::abs(biH) / 2 : h;
     if (width <= 0 || height <= 0 || width > 256 || height > 256) return false;
     size_t need = (size_t)width * height * 4;
-    if ((size_t)biSize + need > imgSize || (size_t)imgOff + biSize + need > len) return false;
+    if (need > imgSize - biSize || (size_t)biSize + need > len - imgOff) return false;
     const uint8_t* pix = hdr + biSize;
     f.width = width;
     f.height = height;
@@ -1173,7 +1157,7 @@ static bool PackLoadShapeFrames(Shape shape, std::vector<PackFrame>& out, int& i
             const uint8_t* cid = bytes.data() + pos;
             uint32_t csz = PackReadU32(bytes.data() + pos + 4);
             size_t pl = pos + 8;
-            if (pl + csz > bytes.size()) break;
+            if (csz > bytes.size() - pl) break;
             if (memcmp(cid, "anih", 4) == 0 && csz >= 36) {
                 jifRate = PackReadU32(bytes.data() + pl + 28);
                 if (jifRate == 0) jifRate = 4;
@@ -1183,17 +1167,17 @@ static bool PackLoadShapeFrames(Shape shape, std::vector<PackFrame>& out, int& i
                     const uint8_t* scid = bytes.data() + p2;
                     uint32_t scsz = PackReadU32(bytes.data() + p2 + 4);
                     size_t sp = p2 + 8;
-                    if (sp + scsz > end2) break;
+                    if (scsz > end2 - sp) break;
                     if (memcmp(scid, "icon", 4) == 0) {
                         PackFrame pf;
                         if (PackParseCur(bytes.data() + sp, scsz, pf)) {
                             out.push_back(std::move(pf));
                         }
                     }
-                    p2 = sp + scsz + (scsz & 1);
+                    p2 = sp + scsz + ((scsz & 1) && scsz < end2 - sp ? 1 : 0);
                 }
             }
-            pos = pl + csz + (csz & 1);
+            pos = pl + csz + ((csz & 1) && csz < bytes.size() - pl ? 1 : 0);
         }
         intervalMs = std::clamp((int)(jifRate * 1000 / 60), 25, 250);
         if (!out.empty()) return true;
@@ -1259,7 +1243,7 @@ static void BakeSinglePackFrame(Shape shape, const PackFrame& pf, std::vector<Sh
     const float baseDim = std::max(16.0f, (float)std::max(pf.width, pf.height));
     const float pxScale = 1.0f / (baseDim * 0.8125f); // 32px -> ~1/26, 64px -> ~1/52, 128px -> ~1/104
 
-    // Reusable scratch buffers to avoid repeated multi-MB heap allocations (#6)
+    // Reusable scratch buffers to avoid repeated multi-MB heap allocations
     static thread_local std::vector<uint8_t> inside, outside;
     static thread_local std::vector<float> detailMap, dOut, dIn, d, kernel;
     static thread_local std::vector<V2> field, tmp;
@@ -1391,19 +1375,12 @@ static void BakeSinglePackFrame(Shape shape, const PackFrame& pf, std::vector<Sh
 }
 
 
-// Extract an app-custom live HCURSOR into a PackFrame for on-the-fly glass baking (#7).
+// Extract an app-custom live HCURSOR into a PackFrame for on-the-fly glass baking.
+// Only accessed on the overlay thread; also caches failed handles to avoid per-frame retries.
 static HCURSOR g_customCursorHandle = nullptr;
-static std::atomic<uint64_t> g_customCursorGen{0};
+static bool g_customCursorValid = false;
+static uint64_t g_customCursorGen = 0;
 static PackFrame g_customCursorFrame;
-static CRITICAL_SECTION g_customCursorCs;
-static bool g_customCursorCsInit = false;
-
-static void CustomCursorInitCs() {
-    if (!g_customCursorCsInit) {
-        InitializeCriticalSection(&g_customCursorCs);
-        g_customCursorCsInit = true;
-    }
-}
 
 static bool ExtractLiveCursorFrame(HCURSOR hCur, PackFrame& f) {
     if (!hCur) return false;
@@ -1490,36 +1467,24 @@ static bool ExtractLiveCursorFrame(HCURSOR hCur, PackFrame& f) {
 }
 
 static bool UpdateCustomCursorIfChanged(HCURSOR hCur) {
-    CustomCursorInitCs();
     if (!hCur) return false;
     if (hCur == g_customCursorHandle) {
-        return !g_customCursorFrame.alpha.empty();
+        return g_customCursorValid;
     }
     PackFrame next;
+    g_customCursorHandle = hCur;
     if (!ExtractLiveCursorFrame(hCur, next)) {
+        g_customCursorValid = false;
+        g_customCursorFrame = {};
         return false;
     }
-    EnterCriticalSection(&g_customCursorCs);
-    g_customCursorHandle = hCur;
+    g_customCursorValid = true;
     g_customCursorFrame = std::move(next);
-    g_customCursorGen.fetch_add(1, std::memory_order_release);
-    LeaveCriticalSection(&g_customCursorCs);
+    ++g_customCursorGen;
     return true;
 }
 
-static bool BakeShapeFromPack(Shape shape, std::vector<ShapeTexel>& out) {
-    std::vector<PackFrame> frames;
-    int intervalMs = 66;
-    if (!PackLoadShapeFrames(shape, frames, intervalMs) || frames.empty()) return false;
-    BakeSinglePackFrame(shape, frames[0], out);
-    return true;
-}
-
-static std::vector<ShapeTexel> BakeShape(Shape shape, bool usePack = false) {
-    if (usePack) {
-        std::vector<ShapeTexel> packed;
-        if (BakeShapeFromPack(shape, packed)) return packed;
-    }
+static std::vector<ShapeTexel> BakeShape(Shape shape) {
     constexpr int n = kShapeTex;
     const float texel = 2 * kExtent / n;
     const float bevel = GetShapeInfo(shape).bevel;
@@ -1825,14 +1790,13 @@ float4 Streak(float2 p, float2 pixel, float bright) {
     return float4(col * alpha, alpha);
 }
 
-// Procedural liquid-glass hourglass matching Cursor Concept 3 Light Free wait.ani
-// (frameless 13x19 rounded pinched silhouette + exact 1.067s drain/flip cycle).
-// Zero extra textures, zero extra RAM/VRAM.
+// Procedural liquid-glass hourglass (frameless rounded pinched silhouette,
+// 1.067 s drain/flip cycle). Zero extra textures, zero extra RAM/VRAM.
 float4 RenderHourglass(float2 p, float bright) {
     float R = abs(g_busyRadius);
     float2 q = (float2(dot(g_inverse.xy, p), dot(g_inverse.zw, p)) - g_busyCenter) / max(R, 1e-4);
 
-    // Exact Concept 3 wait.ani timing: 64 jiffies @ 60Hz = 1.067s total cycle
+    // Timing: 64 jiffies @ 60Hz = 1.067s total cycle
     // 0.00..0.42: drain sand  |  0.42..0.82: smooth 180° flip  |  0.82..1.00: settle & refill
     float phase = frac(g_time / 1.066667);
     float drain = saturate(phase / 0.42);
@@ -1841,8 +1805,8 @@ float4 RenderHourglass(float2 p, float bright) {
     float ca = cos(angle), sa = sin(angle);
     float2 hq = float2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
 
-    // Exact frameless Concept 3 silhouette (aspect 13x19 -> half-w 0.62, half-h 0.90)
-    // Flat straight top/bottom ends, smooth pinch inward to rounded waist (half-w 0.25)
+    // Frameless rounded silhouette (half-w ~0.60, half-h ~0.88)
+    // Flat straight top/bottom ends, smooth pinch inward to rounded waist (half-w 0.24)
     float ay = abs(hq.y);
     float ax = abs(hq.x);
     float pinch = 1.0 - smoothstep(0.05, 0.56, ay);
@@ -1881,7 +1845,7 @@ float4 RenderHourglass(float2 p, float bright) {
     float shine = saturate(rim * glow + innerRim * 0.24 * pow(saturate(-facing), 1.8));
     col = 1.0 - (1.0 - col) * (1.0 - saturate(shine * g_highlight));
 
-    // Inner sand (matches Concept 3 dark/frosted rounded fill inside both bulbs)
+    // Inner frosted/dark rounded sand fill inside both bulbs
     float wallInset = 0.14;
     float insideWall = 1.0 - smoothstep(-wallInset - 0.04, -wallInset + 0.02, ax - halfW);
     float insideEnds = 1.0 - smoothstep(0.66, 0.74, ay);
@@ -1901,7 +1865,7 @@ float4 RenderHourglass(float2 p, float bright) {
                    smoothstep(-0.14, -0.02, hq.y) * smoothstep(botLevel + 0.05, botLevel - 0.02, hq.y);
 
     float sandMask = saturate(max(max(inTop, inBot), stream * 0.92));
-    // Match Concept 3 contrast: crisp etched dark sand on light glass, glowing pearl on dark glass
+    // High-contrast sand: crisp etched dark sand on light glass, glowing pearl on dark glass
     float3 sandCol = lerp(float3(0.95, 0.98, 1.0), float3(0.08, 0.11, 0.17), bright);
     col = lerp(col, sandCol, sandMask * 0.86);
 
@@ -2167,34 +2131,33 @@ class GlassPainter {
             for (int i = 0; i < (int)Shape::Count; ++i) {
                 m_packShapes[i].Reset();
                 m_packAnimSrvs[i].clear();
+                m_packRawFrames[i].clear();
                 m_packLoaded[i] = false;
             }
             m_shapes[(int)Shape::Custom].Reset();
         }
 
-        // On-the-fly baked app-custom cursor (#7) — 128x128 in Low-Resource Mode
+        // On-the-fly baked app-custom cursor — 128x128 in Low-Resource Mode
         if (shape == Shape::Custom) {
-            uint64_t gen = g_customCursorGen.load(std::memory_order_acquire);
-            if (gen != m_customGen || !m_shapes[(int)Shape::Custom]) {
-                CustomCursorInitCs();
-                EnterCriticalSection(&g_customCursorCs);
-                PackFrame copy = g_customCursorFrame;
-                LeaveCriticalSection(&g_customCursorCs);
-                if (!copy.alpha.empty()) {
+            if (g_customCursorGen != m_customGen || !m_shapes[(int)Shape::Custom]) {
+                if (g_customCursorValid && !g_customCursorFrame.alpha.empty()) {
                     int dim = lowRes ? 128 : kShapeTex;
                     std::vector<ShapeTexel> tmp;
-                    BakeSinglePackFrame(Shape::Custom, copy, tmp, dim);
+                    BakeSinglePackFrame(Shape::Custom, g_customCursorFrame, tmp, dim);
                     m_shapes[(int)Shape::Custom].Attach(CreateSrvFromTexels(tmp, dim));
-                    m_customGen = gen;
+                    m_customGen = g_customCursorGen;
                 }
             }
             return m_shapes[(int)Shape::Custom].Get();
         }
-        // Live reload when cursor pack registry changes (#4)
-        if (PackPollRegistryChanged()) {
+        // Live reload when cursor pack registry changes (per-painter generation check)
+        uint64_t packGen = PackGetChangeGen();
+        if (packGen != m_lastPackGen) {
+            m_lastPackGen = packGen;
             for (int i = 0; i < (int)Shape::Count; ++i) {
                 m_packShapes[i].Reset();
                 m_packAnimSrvs[i].clear();
+                m_packRawFrames[i].clear();
                 m_packLoaded[i] = false;
                 m_packIntervalMs[i] = 66;
             }
@@ -2209,13 +2172,7 @@ class GlassPainter {
                 if (PackLoadShapeFrames(shape, rawFrames, intervalMs) && !rawFrames.empty()) {
                     m_packIntervalMs[idx] = intervalMs;
                     m_packAnimSrvs[idx].resize(rawFrames.size());
-                    // Upload each frame directly to immutable GPU memory and discard CPU copy immediately.
-                    std::vector<ShapeTexel> tmp;
-                    int dim = lowRes ? 192 : kShapeTex;
-                    for (size_t f = 0; f < rawFrames.size(); ++f) {
-                        BakeSinglePackFrame(shape, rawFrames[f], tmp, dim);
-                        m_packAnimSrvs[idx][f].Attach(CreateSrvFromTexels(tmp, dim));
-                    }
+                    m_packRawFrames[idx] = std::move(rawFrames);
                 }
             }
             if (!m_packAnimSrvs[idx].empty()) {
@@ -2224,6 +2181,15 @@ class GlassPainter {
                     fi = (GetTickCount64() / (ULONGLONG)std::max(m_packIntervalMs[idx], 25)) %
                          m_packAnimSrvs[idx].size();
                 }
+                // Lazily bake one animated frame at a time and release its CPU buffer after upload.
+                if (!m_packAnimSrvs[idx][fi] && fi < m_packRawFrames[idx].size() &&
+                    !m_packRawFrames[idx][fi].alpha.empty()) {
+                    std::vector<ShapeTexel> tmp;
+                    int dim = lowRes ? 192 : kShapeTex;
+                    BakeSinglePackFrame(shape, m_packRawFrames[idx][fi], tmp, dim);
+                    m_packAnimSrvs[idx][fi].Attach(CreateSrvFromTexels(tmp, dim));
+                    m_packRawFrames[idx][fi] = {};
+                }
                 if (m_packAnimSrvs[idx][fi]) {
                     return m_packAnimSrvs[idx][fi].Get();
                 }
@@ -2231,7 +2197,7 @@ class GlassPainter {
             // Fallback to procedural shape if pack missing for this slot
             auto& view = m_packShapes[idx];
             if (!view) {
-                std::vector<ShapeTexel> tmp = BakeShape(shape, false);
+                std::vector<ShapeTexel> tmp = BakeShape(shape);
                 view.Attach(CreateSrvFromTexels(tmp));
             }
             return view.Get();
@@ -2239,7 +2205,7 @@ class GlassPainter {
 
         auto& view = m_shapes[idx];
         if (!view) {
-            std::vector<ShapeTexel> tmp = BakeShape(shape, false);
+            std::vector<ShapeTexel> tmp = BakeShape(shape);
             view.Attach(CreateSrvFromTexels(tmp));
         }
         return view.Get();
@@ -2254,9 +2220,11 @@ class GlassPainter {
     ComPtr<ID3D11ShaderResourceView> m_shapes[(int)Shape::Count];
     ComPtr<ID3D11ShaderResourceView> m_packShapes[(int)Shape::Count];
     std::vector<ComPtr<ID3D11ShaderResourceView>> m_packAnimSrvs[(int)Shape::Count];
+    std::vector<PackFrame> m_packRawFrames[(int)Shape::Count];
     bool m_packLoaded[(int)Shape::Count] = {};
     int m_packIntervalMs[(int)Shape::Count] = {};
     uint64_t m_customGen = 0;
+    uint64_t m_lastPackGen = 0;
     bool m_lastLowRes = false;
 };
 
@@ -2974,6 +2942,7 @@ static float PixelsPerCm(HMONITOR monitor) {
 class WindowThread {
    public:
     std::atomic<bool> displayChanged = false;
+    std::atomic<bool> accentChanged = false;
 
     bool Start() {
         HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -3016,7 +2985,6 @@ class WindowThread {
     static constexpr int kChecksUntilStalled = 5;
 
     static DWORD WINAPI ThreadProc(LPVOID param) {
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         ((WindowThread*)param)->Run();
         return 0;
     }
@@ -3059,6 +3027,9 @@ class WindowThread {
             case WM_DISPLAYCHANGE:
                 self->displayChanged = true;
                 break;
+            case WM_DWMCOLORIZATIONCOLORCHANGED:
+                self->accentChanged = true;
+                break;
             case WM_DPICHANGED:
                 return 0;
             case WM_TIMER:
@@ -3083,7 +3054,7 @@ class WindowThread {
         HWND window = CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT |
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            kClassName, L"Refractive Glass Cursor", WS_POPUP, origin->x,
+            kClassName, L"Real Glass Mouse Cursor", WS_POPUP, origin->x,
             origin->y, GetSystemMetrics(SM_CXVIRTUALSCREEN),
             GetSystemMetrics(SM_CYVIRTUALSCREEN), nullptr, nullptr,
             GetModuleHandleW(nullptr), this);
@@ -3419,6 +3390,7 @@ class Overlay {
         if (!m_windows.Start()) {
             return false;
         }
+        PackInitRegistryWatch();
         Watch::step = L"starting the Magnification API";
         m_canHide = m_systemCursor.Init();
         return true;
@@ -3429,6 +3401,7 @@ class Overlay {
         m_systemCursor.Uninit();
         m_renderers.clear();
         m_windows.Stop();
+        PackUninitRegistryWatch();
     }
 
     void WaitForNextFrame() {
@@ -3628,6 +3601,9 @@ class Overlay {
         }
 
         bool redraw = m_settingsChanged.exchange(false);
+        if (m_windows.accentChanged.exchange(false)) {
+            redraw = true;
+        }
         if (redraw) {
             m_settings = LoadSettings();
         }
@@ -3867,7 +3843,6 @@ HANDLE g_thread;
 std::atomic<bool> g_settingsChanged;
 
 DWORD WINAPI OverlayThread(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     Overlay overlay(g_exitEvent, g_settingsChanged);
     overlay.Run();
@@ -4021,7 +3996,6 @@ static void UpdateTrayIcon(HWND hwnd) {
     } else {
         Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
-    g_trayActiveSnapshot.store(active);
 }
 
 static std::atomic<HWND> g_trayConfirmDlg{nullptr};
@@ -4080,13 +4054,8 @@ static void ShowTrayContextMenu(HWND hwnd) {
     HMENU presetMenu = CreatePopupMenu();
     int curPreset = g_ovPreset.load();
     if (curPreset < 0) {
-        PCWSTR pStr = Wh_GetStringSetting(L"preset");
-        curPreset = wcscmp(pStr, L"crystal") == 0 ? 1
-                  : wcscmp(pStr, L"frosted") == 0 ? 2
-                  : wcscmp(pStr, L"prism") == 0   ? 3
-                  : wcscmp(pStr, L"minimal") == 0 ? 4
-                                                  : 0;
-        Wh_FreeStringSetting(pStr);
+        auto pStr = WindhawkUtils::StringSetting::make(L"preset");
+        curPreset = PresetIdFromString(pStr);
     }
     AppendMenuW(presetMenu, MF_STRING | (curPreset == 0 ? MF_CHECKED : 0), IDM_PRESET_CUST, L"Custom (Sliders)");
     AppendMenuW(presetMenu, MF_STRING | (curPreset == 1 ? MF_CHECKED : 0), IDM_PRESET_CRYS, L"Crystal Clear");
@@ -4149,9 +4118,9 @@ static void ShowTrayContextMenu(HWND hwnd) {
 
             int res = MessageBoxW(
                 hwnd,
-                L"Hide the Real Glass Mouse Cursor tray icon?\n\n"
-                L"You can re-enable it anytime in Windhawk settings "
-                L"(turn on \"Show System Tray Icon\" and save).",
+                L"Hide the Real Glass Mouse Cursor tray icon for this session?\n\n"
+                L"It will reappear after a restart or settings reload. To hide it "
+                L"permanently, turn off \"Show System Tray Icon\" in Windhawk settings.",
                 L"Real Glass Mouse Cursor",
                 MB_OKCANCEL | MB_ICONINFORMATION | MB_TOPMOST);
             if (g_trayCbtHook) {
@@ -4205,6 +4174,8 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     }
 }
 
+static HANDLE g_trayReadyEvent = nullptr;
+
 static DWORD WINAPI TrayThread(LPVOID) {
     g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     g_trayIconOn = CreateGlassTrayIcon(true);
@@ -4221,6 +4192,9 @@ static DWORD WINAPI TrayThread(LPVOID) {
     HWND hwnd = CreateWindowExW(0, cls, L"", 0, 0, 0, 0, 0,
                                 nullptr, nullptr, hInst, nullptr);
     g_trayHwnd.store(hwnd, std::memory_order_release);
+    if (g_trayReadyEvent) {
+        SetEvent(g_trayReadyEvent);
+    }
     if (hwnd) {
         UpdateTrayIcon(hwnd);
         MSG msg;
@@ -4242,7 +4216,6 @@ static DWORD WINAPI TrayThread(LPVOID) {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L">");
-    PackInitRegistryWatch();
     g_exitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_exitEvent) {
         return FALSE;
@@ -4251,7 +4224,15 @@ BOOL WhTool_ModInit() {
     g_trayHiddenByUser.store(false);
     g_userPaused.store(false);
     ResetTrayOverrides();
+    g_trayReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_trayThread = CreateThread(nullptr, 0, TrayThread, nullptr, 0, nullptr);
+    if (g_trayThread && g_trayReadyEvent) {
+        WaitForSingleObject(g_trayReadyEvent, INFINITE);
+    }
+    if (g_trayReadyEvent) {
+        CloseHandle(g_trayReadyEvent);
+        g_trayReadyEvent = nullptr;
+    }
     g_thread = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
     return g_thread != nullptr;
 }
@@ -4280,11 +4261,18 @@ void WhTool_ModUninit() {
         CloseHandle(g_trayThread);
         g_trayThread = nullptr;
     }
-    PackUninitRegistryWatch();
     SetEvent(g_exitEvent);
-    if (WaitForSingleObject(g_thread, 5000) != WAIT_OBJECT_0) {
-        Wh_Log(L"The overlay thread doesn't respond");
-        SystemCursor::ForceShow();
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread, 5000) != WAIT_OBJECT_0) {
+            Wh_Log(L"The overlay thread doesn't respond");
+            SystemCursor::ForceShow();
+        }
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    if (g_exitEvent) {
+        CloseHandle(g_exitEvent);
+        g_exitEvent = nullptr;
     }
 }
 
