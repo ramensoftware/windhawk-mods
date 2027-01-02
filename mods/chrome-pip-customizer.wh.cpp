@@ -59,12 +59,21 @@ Only the video PiP window is changed (the one opened by Chrome's own
 picture-in-picture button). Document PiP windows that websites build
 themselves are regular web pages and are not affected.
 
-Windhawk checks its local cache first, then the shared
-[Chrome symbol cache](https://github.com/DanRotaru/windhawk-mods-symbols/tree/master/cache/chrome)
-on GitHub for the exact build of `chrome.dll`. If the caches cannot resolve
-the symbols, Windhawk automatically falls back to Chromium's official symbol
-server. The full PDB download can take several gigabytes. Windhawk saves the
-resolved addresses locally for later launches.
+The mod finds Chrome's functions by their debug symbols. The first time a new
+Chrome build starts, Windhawk looks for them in this order, and then saves the
+addresses locally, so later starts of that build download nothing:
+
+1. The mod author's
+   [Chrome symbol cache](https://github.com/DanRotaru/windhawk-mods-symbols/tree/master/cache/chrome)
+   on GitHub (`raw.githubusercontent.com`): a small text file with the addresses
+   for that exact build of `chrome.dll`. GitHub sees your IP address and the ID
+   of your Chrome build. To skip this step, turn off **Use the shared symbol
+   cache** in the mod settings.
+2. Chromium's official symbol server
+   (`chromium-browser-symsrv.commondatastorage.googleapis.com`), if the cache
+   doesn't have the build or is turned off. The full PDB download is several
+   gigabytes. The server also sees your IP address and the ID of your Chrome
+   build.
 */
 // ==/WindhawkModReadme==
 
@@ -73,7 +82,7 @@ resolved addresses locally for later launches.
 /*
 - hideAllControls: false
   $name: Hide all controls
-  $description: Shows only the video. Nothing appears when the pointer is over the window, no buttons, progress bar, site name or shading, whatever is set below. The mouse actions below (click, double-click, middle click) still work. The window stays pinned, as there is no pin button.
+  $description: Shows only the video. Nothing appears when the pointer is over the window, no buttons, progress bar, site name or shading, whatever is set below. The mouse actions below (click, double-click, middle click) still work. The window stays pinned, as there is no pin button. To close it, use middle click or Ctrl+click if that is turned on, or Alt+F4.
 - shading:
   - hideDimOverlay: true
     $name: Hide the dark overlay on hover
@@ -177,6 +186,9 @@ resolved addresses locally for later launches.
     $name: Hide the time
     $description: The current time and duration, or the LIVE badge.
   $name: Hide controls
+- useSymbolCache: true
+  $name: Use the shared symbol cache
+  $description: The first time a new Chrome build starts, download a small file with the addresses this mod needs from the mod author's symbol cache on GitHub, instead of Chrome's full debug symbols (several GB). GitHub sees your IP address and which Chrome build you use. Turn off to only use Chromium's symbol server. Restart Chrome to apply.
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -245,6 +257,7 @@ struct Settings {
   bool hidePreviousNextTrack = false;
   bool hideProgressBar = false;
   bool hideTime = false;
+  bool useSymbolCache = true;
 };
 
 static Settings g_settings;
@@ -332,6 +345,7 @@ static void LoadSettings() {
   s.hidePreviousNextTrack = Wh_GetIntSetting(L"hide.previousNextTrack");
   s.hideProgressBar = Wh_GetIntSetting(L"hide.progressBar");
   s.hideTime = Wh_GetIntSetting(L"hide.time");
+  s.useSymbolCache = Wh_GetIntSetting(L"useSymbolCache");
 
   // UpdateControlsVisibilityHook keeps the controls from being shown. Each one
   // is also hidden here: Chrome's hit test and the mod's own buttons go by the
@@ -2667,6 +2681,9 @@ static GfxSize* GetMaximumSizeHook(const void* widgetPart, GfxSize* result) {
 
 static constexpr PCWSTR kChromeSymbolServer =
     L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
+// Windhawk appends pdb_<GUID><age>.txt.
+static constexpr PCWSTR kChromeSymbolCacheUrl =
+    L"https://raw.githubusercontent.com/DanRotaru/windhawk-mods-symbols/master/cache/chrome/";
 
 static std::atomic<bool> g_hooksInstalled{false};
 
@@ -2826,11 +2843,14 @@ static bool HookChrome(HMODULE chromeDll) {
 
   WH_HOOK_SYMBOLS_OPTIONS options = {};
   options.optionsSize = sizeof(options);
-  // Windhawk checks its local cache first and appends pdb_<GUID><age>.txt
-  // to this base URL on a miss. Use Chromium as the final fallback.
+  // Windhawk checks its local cache first, then this online cache, then the
+  // symbol server. An empty URL skips the online cache, while null would select
+  // Windhawk's default one.
   options.onlineCacheUrl =
-      L"https://raw.githubusercontent.com/DanRotaru/windhawk-mods-symbols/master/cache/chrome/";
+      GetSettings().useSymbolCache ? kChromeSymbolCacheUrl : L"";
   options.symbolServer = kChromeSymbolServer;
+  // chrome.dll.pdb is several GB. Skipping undecoration keeps the one-time
+  // pass per Chrome build fast.
   options.noUndecoratedSymbols = TRUE;
 
   if (!WindhawkUtils::HookSymbols(chromeDll, chromeDllHooks,
@@ -2851,6 +2871,10 @@ static bool HookChrome(HMODULE chromeDll) {
              g_WebContentsGetTitle && g_LabelGetText && g_LabelSetText,
          g_CloseAndPauseIfAvailableOriginal && g_PipManagerExitViaWindowUi,
          g_ViewGetPreferredSize && g_UpdateTimestampLabelOriginal);
+  if (!g_UpdateControlsVisibilityOriginal && GetSettings().hideAllControls) {
+    Wh_Log(L"Hide all controls is incomplete: UpdateControlsVisibility wasn't "
+           L"found, so Chrome can still show parts of the controls on hover");
+  }
   return true;
 }
 
