@@ -2,7 +2,7 @@
 // @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass Dock
 // @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
-// @version         1.3.5
+// @version         1.3.10
 // @author          d00xy4b14n
 // @github          https://github.com/upvalc
 // @include         explorer.exe
@@ -38,12 +38,14 @@ two paint handlers do not fight over `MSTaskListWClass`.
 - **Smart** (default): Captures the screen behind the taskbar while it is hidden
   by Auto-hide or StartAllBack Dynamic shyness, then switches back to Wallpaper
   Engine or the Windows wallpaper whenever no app window overlaps the dock.
-  Keeps the taskbar visible in OBS and screenshots.
+  Live desktop wallpapers animate smoothly through both the dock and menus
+  while keeping everything visible in OBS and screenshots.
 - **Realtime**: Uses DXGI Desktop Duplication while the bar is open for live
   refraction over moving windows and video. The taskbar is excluded from screen
   capture in this mode to prevent self-refraction.
-- **Wallpaper**: Samples only the desktop wallpaper. Supports Wallpaper Engine
-  scenes (`.pkg`), videos, web wallpapers, and standard Windows wallpapers.
+- **Wallpaper**: Samples only the desktop wallpaper. Supports live Wallpaper
+  Engine scenes (`.pkg`), videos, web wallpapers, compatible desktop engines,
+  and standard Windows wallpapers.
 
 ## Notes
 
@@ -273,7 +275,8 @@ std::atomic<uint32_t> g_wakeSeq{0};
 
 inline void wakeWorker() {
     g_wakeSeq.fetch_add(1, std::memory_order_release);
-    if (workerSleeping.exchange(false, std::memory_order_acq_rel) && layoutChanged) {
+    workerSleeping.store(false, std::memory_order_release);
+    if (layoutChanged) {
         SetEvent(layoutChanged);
     }
 }
@@ -327,7 +330,7 @@ struct Canvas {
 
 struct Hover {
     bool active = false;
-    int x = 0;  // pixels from the unexpanded segment's left edge
+    int x = 0;
 };
 
 struct DockMotion {
@@ -348,8 +351,6 @@ struct Spring {
     float x = 0.f, v = 0.f;
     void reset(float val = 0.f) { x = val; v = 0.f; }
 
-    // Exact critically damped horizontal response. Increase the rate on
-    // fast sweeps without teleporting to a hard distance behind the cursor.
     bool followX(float target, float dt, float pitch, float speed) {
         const float error = x - target;
         const float lag = std::abs(error) / std::max(16.f, pitch);
@@ -383,8 +384,6 @@ struct Spring {
     }
 };
 
-// Reference taskbar height is 56 DIP (StartAllBack XL). Scaling bulge, stretch,
-// refraction bevel, and wave radius by barHeightScale keeps S/M/L/XL/XXL proportional.
 float barHeightScale(int barH, float dpi) {
     return std::clamp(float(barH) / std::max(1.f, 56.f * dpi), 0.50f, 1.45f);
 }
@@ -438,8 +437,6 @@ bool isStartAllBackHidden(HWND tray, HWND layer) {
     if (layer && SUCCEEDED(DwmGetWindowAttribute(layer, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
         return true;
     }
-    // Auto-hide can leave a thin activation strip on the monitor. The
-    // separate shadow window must disappear along with the taskbar body.
     const int edgeStrip = std::clamp(int(std::ceil(2.f * (GetDpiForWindow(tray) / 96.f))), 2, 6);
     const int bottom = monitorBottom(tray);
     RECT bar{};
@@ -453,8 +450,6 @@ bool isStartAllBackHidden(HWND tray, HWND layer) {
     return false;
 }
 
-// Matches StartAllBack's separate top-level Start button without depending on
-// localized window text (e.g. "Start" vs non-English Windows).
 HWND startButton(HWND tray) {
     if (!owned(tray)) return nullptr;
     const DWORD tid = GetWindowThreadProcessId(tray, nullptr);
@@ -473,9 +468,6 @@ HWND startButton(HWND tray) {
     return nullptr;
 }
 
-// Require Shell_TrayWnd, SIBTranslucentLayer, StartAllBack's Start button,
-// and our own popups to be off-screen or hidden before capturing the screen,
-// avoiding taskbar icons bleeding into the backdrop during hide transitions.
 bool isFullyHiddenForCapture(HWND tray, HWND layer, HWND crestWnd, bool crestVisible) {
     if (crestVisible) return false;
     HWND pop = g_stripPopup.load(std::memory_order_relaxed);
@@ -511,7 +503,6 @@ bool isFullyHiddenForCapture(HWND tray, HWND layer, HWND crestWnd, bool crestVis
     return true;
 }
 
-// Returns true if any normal visible application window overlaps the dock rect.
 bool hasWindowBehindDock(const Segment& s, HWND crestWnd) {
     struct Query {
         RECT dock;
@@ -561,8 +552,6 @@ bool hasWindowBehindDock(const Segment& s, HWND crestWnd) {
     return q.occluded;
 }
 
-// A region replacement can briefly return ERROR_INVALID_HANDLE while the
-// HWND is still live. Retry once without waiting. Never reuse old bounds.
 int readDockRegion(HWND window, HRGN out) {
     const int result = GetWindowRgn(window, out);
     if (result == ERROR && GetLastError() == ERROR_INVALID_HANDLE && owned(window))
@@ -570,8 +559,6 @@ int readDockRegion(HWND window, HRGN out) {
     return result;
 }
 
-// Observed on StartAllBack 3.8.13. Shell_TrayWnd's region tracks the actual
-// centered segment independently of SIBTranslucentLayer's stretched region.
 Segment locate(HRGN region) {
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     RECT bounds{}, r{};
@@ -634,20 +621,18 @@ Segment locate(HRGN region) {
 
 #define CHECK_HR(call) do { HRESULT result_ = (call); if (FAILED(result_)) return result_; } while (0)
 
-// SDF glass shader: convex edge refraction, RGB channel offset, rim speculars,
-// internal shadow band, and cubic smooth-min hover swell with merged end caps.
 constexpr char optics[] = R"HLSL(
 cbuffer GlassSettings : register(b0) {
     float2 canvasSize; float dpi; float radius;
-    float4 baseRect;     // x0, y0, x1, y1 of rest segment in canvas pixels
-    float4 morph;        // expandL, expandR, pad0, bulgeH
-    float4 dome;         // bulgeX, ovalAspect, smoothK, clickWave
-    float4 optics1;      // refractScale, dispScale, rimScale, blurLod
-    float4 optics2;      // tint, cool, darkTint, sourceReady
-    float4 pointerLight; // cursorX, glowAmt, pillH, barScale
-    float4 sdfBox;       // boxCenterX, boxCenterY, boxHalfX, boxHalfY
-    float4 sdfOval1;     // bx, cy, rxL, rxR
-    float4 sdfOval2;     // ry, sideSpan, kSmooth (<=0 disables), boxR
+    float4 baseRect;
+    float4 morph;
+    float4 dome;
+    float4 optics1;
+    float4 optics2;
+    float4 pointerLight;
+    float4 sdfBox;
+    float4 sdfOval1;
+    float4 sdfOval2;
 };
 Texture2D<float4> scene : register(t0);
 SamplerState linearClamp : register(s0);
@@ -723,9 +708,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float pillH = pointerLight.z;
     float barScale = pointerLight.w;
 
-    // Shadow the same signed distance field as the rim. A short contact
-    // falloff follows the contour, with a softer penumbra near the moving dome.
-    // No hard cutoff at the horizontal join between the surface hosts.
     float shadow = 0.0;
     if (sd > -0.5) {
         float unit = dpi * barScale;
@@ -774,9 +756,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
 
     float mag = 0.036 * refractScale;
     float2 samplePos = p + rel * (-mag) - n * (bend * maxRefract) - deltaCur * (focus * 4.5 * dpi * barScale * refractScale + ripple);
-    // Keep the original convex rim. Just inside it, pull the colors at
-    // the boundary toward the center. The displacement and its derivative
-    // vanish at the medial axis, where the distance normal reverses.
     float u = saturate(2.0 * depth / pillH);
     float shoulder = 4.0 * u * (1.0 - u);
     shoulder *= shoulder;
@@ -823,7 +802,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float shade = darkRim * (110.0 / 255.0) * rimScale;
     float3 baseGlass = saturate(rgb + gloss.xxx - float3(shade, shade, shade * 0.92));
 
-    // Premultiplied glass over a black shadow only on the uncovered fraction.
     float alpha = (sourceReady > 0.5) ? cov : (cov * 0.88);
     return float4(baseGlass * alpha, alpha + (1.0 - cov) * shadow);
 }
@@ -838,6 +816,11 @@ struct MorphParams {
     float smoothK = 18.f;
     float clickWave = 0.f;
 };
+
+inline int wantMipLevels(int blur) {
+    if (blur <= 0) return 1;
+    return std::clamp(int(std::ceil(blur * 0.085f)) + 1, 2, 6);
+}
 
 class Lens {
     struct Params {
@@ -861,28 +844,33 @@ class Lens {
     ComPtr<ID3D11Texture2D> input, output;
     ComPtr<ID3D11ShaderResourceView> view;
     ComPtr<ID3D11RenderTargetView> target;
-    int sw = 0, sh = 0;
+    int sw = 0, sh = 0, smips = 0, wantMips = 2;
 
     HRESULT ensureInput(ID3D11Device* dev, int width, int height) {
-        if (sw == width && sh == height && input && view) return S_OK;
+        const int mips = std::clamp(wantMips, 1, 6);
+        if (sw == width && sh == height && smips == mips && input && view) return S_OK;
         view.Reset(); input.Reset();
         D3D11_TEXTURE2D_DESC tex{};
         tex.Width = width; tex.Height = height;
+        tex.MipLevels = UINT(mips);
         tex.ArraySize = tex.SampleDesc.Count = 1;
         tex.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        tex.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        tex.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+        tex.BindFlags = (mips > 1)
+            ? (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE)
+            : D3D11_BIND_SHADER_RESOURCE;
+        tex.MiscFlags = (mips > 1) ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
         CHECK_HR(dev->CreateTexture2D(&tex, nullptr, &input));
         CHECK_HR(dev->CreateShaderResourceView(input.Get(), nullptr, &view));
-        sw = width; sh = height;
+        sw = width; sh = height; smips = mips;
         return S_OK;
     }
 
 public:
+    void setMaxMips(int mips) { wantMips = std::clamp(mips, 1, 6); }
     void releaseDevice() {
         vertex.Reset(); shader.Reset(); sampler.Reset(); constants.Reset();
         input.Reset(); output.Reset(); view.Reset(); target.Reset();
-        sw = sh = 0;
+        sw = sh = smips = 0;
     }
     HRESULT init(ID3D11Device* dev) {
         if (!vsBlob || !psBlob) {
@@ -929,7 +917,7 @@ public:
         if (!image || width < 1 || height < 1 || width > maxWidth || height > maxHeight) return E_INVALIDARG;
         CHECK_HR(ensureInput(dev, width, height));
         dc->UpdateSubresource(input.Get(), 0, nullptr, image, width * 4, 0);
-        dc->GenerateMips(view.Get());
+        if (smips > 1) dc->GenerateMips(view.Get());
         return S_OK;
     }
     HRESULT feedFromGpu(ID3D11Device* dev, ID3D11DeviceContext* dc,
@@ -941,7 +929,7 @@ public:
         CHECK_HR(ensureInput(dev, width, height));
         D3D11_BOX box{UINT(srcX), UINT(srcY), 0, UINT(srcX + width), UINT(srcY + height), 1};
         dc->CopySubresourceRegion(input.Get(), 0, 0, 0, 0, srcTex, 0, &box);
-        dc->GenerateMips(view.Get());
+        if (smips > 1) dc->GenerateMips(view.Get());
         return S_OK;
     }
     void render(ID3D11DeviceContext* dc, const Canvas& cv, const Segment& s, const Options& o,
@@ -966,7 +954,6 @@ public:
         const float boxR = std::min(radiusPx, std::min(boxHx, boxHy));
         const float barScale = std::clamp(pillH / std::max(1.f, 56.f * dpi), 0.50f, 1.45f);
 
-        // Precompute frame-invariant hover dome geometry once on CPU instead of per pixel.
         float ovalBx = 0.f, ovalCy = 0.f, ovalRxL = 1.f, ovalRxR = 1.f;
         float ovalRy = 1.f, ovalSideSpan = 10.f * dpi * barScale, ovalKSmooth = -1.f;
         if (mp.bulgeH > 0.05f) {
@@ -1024,8 +1011,6 @@ public:
     ID3D11Texture2D* result() const { return output.Get(); }
 };
 
-// Caches a monitor-wide bottom strip while the taskbar is hidden so segment
-// width changes can re-crop directly without re-capturing.
 class SmartScreenCapture {
     HDC memDc{};
     HBITMAP dib{};
@@ -1037,6 +1022,7 @@ class SmartScreenCapture {
     Canvas uploadedCv{};
     bool uploadedValid = false;
     uint64_t lastHash = 0;
+    uint64_t capGen = 0;
     ULONGLONG lastCapture = 0;
 
     bool ensure(int w, int h) {
@@ -1078,15 +1064,19 @@ public:
         capX = capY = capW = capH = 0;
         uploadedCv = {}; uploadedValid = false;
         lastHash = 0; hasLiveFrame = false; lastCapture = 0;
+        capGen = 0;
     }
 
     void invalidate() {
         uploadedCv = {};
         uploadedValid = false;
         lastHash = 0;
+        capGen = 0;
         hasLiveFrame = false;
         lastCapture = 0;
     }
+
+    uint64_t generation() const { return capGen; }
 
     bool canServe(const Canvas& cv) const {
         return hasLiveFrame && pixels && cv.w >= 16 && cv.h >= 16 &&
@@ -1128,7 +1118,17 @@ public:
         return false;
     }
 
-    // Returns true if a changed live frame was uploaded into lens.
+    bool copyCropInto(const Canvas& cv, uint32_t* dst) const {
+        if (!dst || !canServe(cv)) return false;
+        const int offX = cv.screenX - capX;
+        for (int y = 0; y < cv.h; ++y) {
+            const uint32_t* srcRow = pixels + size_t(y) * capW + offX;
+            uint32_t* dstRow = dst + size_t(y) * cv.w;
+            for (int x = 0; x < cv.w; ++x) dstRow[x] = srcRow[x] | 0xFF000000u;
+        }
+        return true;
+    }
+
     bool captureIfDue(Lens& lens, ID3D11Device* dev, ID3D11DeviceContext* dc,
                       const Canvas& cv, HWND tray, bool force, DWORD intervalMs) {
         const ULONGLONG now = GetTickCount64();
@@ -1171,11 +1171,11 @@ public:
         hasLiveFrame = true;
         if (!force && uploadedValid && uploadedCv == cv && hash == lastHash) return false;
         lastHash = hash;
+        ++capGen;
         return uploadCanvas(lens, dev, dc, cv, true);
     }
 };
 
-// Optional DXGI Desktop Duplication path for Realtime backdrop mode.
 class LiveDuplicator {
     ComPtr<IDXGIOutputDuplication> dupl;
     HMONITOR boundMon{};
@@ -1219,7 +1219,6 @@ public:
         return false;
     }
 
-    // Non-blocking GPU-to-GPU frame grab; returns true when a new frame was copied.
     bool grab(Lens& lens, ID3D11Device* dev, ID3D11DeviceContext* dc, const Canvas& cv, HMONITOR mon) {
         if (!initForMonitor(dev, mon)) return false;
         DXGI_OUTDUPL_FRAME_INFO info{};
@@ -1246,12 +1245,12 @@ public:
     }
 };
 
-// Locates Wallpaper Engine's renderer window under Progman/WorkerW.
 struct EngineWindow {
     DWORD pid{};
     HWND wpeHwnd{};
     HWND captureHwnd{};
     RECT targetMon{};
+    bool isWpe = false;
 
     static bool isWallpaperEngineProcess(DWORD targetPid) {
         if (!targetPid) return false;
@@ -1278,12 +1277,14 @@ struct EngineWindow {
         wchar_t cls[96]{};
         if (!GetClassNameW(w, cls, 96)) return TRUE;
         if (!wcscmp(cls, L"SHELLDLL_DefView") || !wcscmp(cls, L"SysListView32") ||
-            !wcscmp(cls, L"SysHeader32") || !wcscmp(cls, L"ScrollBar")) return TRUE;
+            !wcscmp(cls, L"SysHeader32") || !wcscmp(cls, L"ScrollBar") ||
+            !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Progman") ||
+            !wcscmp(cls, L"Button")) return TRUE;
         DWORD wpid = 0;
         GetWindowThreadProcessId(w, &wpid);
-        if (wpid == GetCurrentProcessId()) return TRUE;
+        if (!wpid || wpid == GetCurrentProcessId()) return TRUE;
         const bool wpeClass = (wcsncmp(cls, L"WPE", 3) == 0);
-        if (!wpeClass && !isWallpaperEngineProcess(wpid)) return TRUE;
+        const bool wpeProc = wpeClass || isWallpaperEngineProcess(wpid);
 
         RECT r{};
         if (!GetWindowRect(w, &r)) return TRUE;
@@ -1298,6 +1299,7 @@ struct EngineWindow {
 
         self->pid = wpid;
         self->wpeHwnd = w;
+        self->isWpe = wpeProc;
         HWND par = GetParent(w);
         self->captureHwnd = (par && IsWindowVisible(par)) ? par : w;
         return FALSE;
@@ -1310,7 +1312,7 @@ struct EngineWindow {
         return !reinterpret_cast<EngineWindow*>(arg)->pid;
     }
     bool find(const RECT& monRc) {
-        pid = 0; wpeHwnd = nullptr; captureHwnd = nullptr;
+        pid = 0; wpeHwnd = nullptr; captureHwnd = nullptr; isWpe = false;
         targetMon = monRc;
         EnumWindows(top, reinterpret_cast<LPARAM>(this));
         return pid != 0;
@@ -1454,22 +1456,1459 @@ HRESULT videoStill(const wchar_t* path, IWICImagingFactory* factory, IWICBitmapS
     return E_FAIL;
 }
 
+class LiveEngineSource {
+    struct Buf {
+        HDC dc{};
+        HBITMAP dib{};
+        HGDIOBJ old{};
+        uint32_t* pixels{};
+        int w = 0, h = 0;
+
+        void free() {
+            if (dc && old) SelectObject(dc, old);
+            if (dib) DeleteObject(dib);
+            if (dc) DeleteDC(dc);
+            old = nullptr; dib = nullptr; dc = nullptr; pixels = nullptr;
+            w = h = 0;
+        }
+        bool ensure(int wantW, int wantH) {
+            if (pixels && w == wantW && h == wantH) return true;
+            free();
+            HDC screen = GetDC(nullptr);
+            if (!screen) return false;
+            dc = CreateCompatibleDC(screen);
+            ReleaseDC(nullptr, screen);
+            if (!dc) return false;
+            BITMAPINFO bmi{};
+            bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), wantW, -wantH, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+            void* bits = nullptr;
+            dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+            if (!dib || !bits || !(old = SelectObject(dc, dib))) { free(); return false; }
+            pixels = static_cast<uint32_t*>(bits);
+            w = wantW; h = wantH;
+            return true;
+        }
+    };
+
+    static constexpr int kMaxRois = 8;
+    struct Demand {
+        bool active = false;
+        bool allowStaticDesktop = false;
+        RECT monRc{};
+        RECT rois[kMaxRois]{};
+        int roiCount = 0;
+        DWORD minIntervalMs = 40;
+        uint64_t roiSig = 0;
+    };
+
+    SRWLOCK frameLock = SRWLOCK_INIT;
+    Buf bufs[2]{};
+    int frontIdx = 0;
+    int backIdx = 1;
+    RECT frameRect{};
+    int frameW = 0, frameH = 0;
+    std::atomic<uint64_t> frameGen{0};
+    std::atomic<bool> frameReady{false};
+    std::atomic<bool> engineActive{false};
+
+    SRWLOCK demandLock = SRWLOCK_INIT;
+    Demand demand{};
+    bool threadDemandActive = false;
+    bool lastSetStaticDesktop = false;
+    uint64_t lastSetSig = 0;
+    RECT lastSetMon{};
+    DWORD lastSetInterval = 40;
+    ULONGLONG lastLazyScan = 0;
+
+    HANDLE stopEvent{};
+    HANDLE wakeEvent{};
+    HANDLE thread{};
+
+    void freeBuffersLocked() {
+        bufs[0].free();
+        bufs[1].free();
+        frameW = frameH = 0;
+        frameRect = {};
+        frameReady.store(false, std::memory_order_release);
+    }
+
+    static bool captureHwndInto(HWND hwnd, Buf& b, RECT& outWr) {
+        if (!hwnd || !IsWindow(hwnd)) return false;
+        RECT wr{};
+        if (!GetWindowRect(hwnd, &wr)) return false;
+        const int ww = wr.right - wr.left;
+        const int wh = wr.bottom - wr.top;
+        if (ww < 64 || wh < 64 || ww > maxWidth || wh > 8192) return false;
+        if (!b.ensure(ww, wh)) return false;
+
+        const int stepY = std::max(1, wh / 32);
+        const int stepX = std::max(1, ww / 32);
+        for (int y = 0; y < wh; y += stepY) {
+            uint32_t* row = b.pixels + size_t(y) * ww;
+            for (int x = 0; x < ww; x += stepX) row[x] = 0;
+        }
+        if (!PrintWindow(hwnd, b.dc, PW_RENDERFULLCONTENT)) return false;
+        GdiFlush();
+
+        bool anyInk = false;
+        for (int y = 0; y < wh && !anyInk; y += stepY) {
+            const uint32_t* row = b.pixels + size_t(y) * ww;
+            for (int x = 0; x < ww; x += stepX) {
+                if ((row[x] & 0x00FFFFFFu) != 0) { anyInk = true; break; }
+            }
+        }
+        if (!anyInk) return false;
+        outWr = wr;
+        return true;
+    }
+
+    static uint64_t hashRois(const uint32_t* px, int ww, int wh, const RECT& wr,
+                             const RECT (&rois)[kMaxRois], int roiCount) {
+        uint64_t h = 14695981039346656037ULL ^ (uint64_t(ww) << 32) ^ uint64_t(wh);
+        if (!px || ww <= 0 || wh <= 0) return h;
+        for (int i = 0; i < roiCount; ++i) {
+            const int x0 = std::clamp(int(rois[i].left - wr.left), 0, ww - 1);
+            const int y0 = std::clamp(int(rois[i].top - wr.top), 0, wh - 1);
+            const int x1 = std::clamp(int(rois[i].right - wr.left), x0, ww);
+            const int y1 = std::clamp(int(rois[i].bottom - wr.top), y0, wh);
+            if (x1 <= x0 || y1 <= y0) continue;
+            const int sy = std::max(2, (y1 - y0) / 64);
+            const int sx = std::max(4, (x1 - x0) / 128);
+            for (int y = y0; y < y1; y += sy) {
+                const uint32_t* row = px + size_t(y) * ww;
+                for (int x = x0; x < x1; x += sx) {
+                    h = (h ^ (row[x] & 0x00FFFFFFu)) * 1099511628211ULL;
+                }
+            }
+        }
+        return h;
+    }
+
+    static DWORD WINAPI threadProc(void* arg) {
+        auto* self = static_cast<LiveEngineSource*>(arg);
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        const HANDLE events[2]{self->stopEvent, self->wakeEvent};
+
+        EngineWindow eng{};
+        RECT engMon{};
+        HWND preferHwnd{};
+        ULONGLONG lastScan = 0;
+        ULONGLONG lastChangeAt = GetTickCount64();
+        ULONGLONG prevPixelChangeAt = 0;
+        float cadenceMs = 0.f;
+        int sameStreak = 0;
+        uint64_t lastHash = 0;
+        uint64_t lastSig = 0;
+        int failStreak = 0;
+
+        for (;;) {
+            if (WaitForSingleObject(self->stopEvent, 0) == WAIT_OBJECT_0) break;
+
+            Demand d{};
+            AcquireSRWLockShared(&self->demandLock);
+            d = self->demand;
+            ReleaseSRWLockShared(&self->demandLock);
+
+            if (!d.active || d.roiCount <= 0) {
+                const DWORD w = WaitForMultipleObjects(2, events, FALSE, INFINITE);
+                if (w != WAIT_OBJECT_0 + 1) break;
+                lastChangeAt = GetTickCount64();
+                continue;
+            }
+
+            const ULONGLONG now = GetTickCount64();
+            bool validEng = eng.pid && EqualRect(&engMon, &d.monRc) &&
+                            eng.wpeHwnd && IsWindow(eng.wpeHwnd) && IsWindowVisible(eng.wpeHwnd) &&
+                            eng.captureHwnd && IsWindow(eng.captureHwnd) && IsWindowVisible(eng.captureHwnd);
+            if (!validEng) {
+                eng = {};
+                preferHwnd = nullptr;
+                const bool wpeRun = EngineWindow::isRunning();
+                const ULONGLONG scanGap = wpeRun ? 1500 : 5000;
+                if (!lastScan || (now - lastScan) >= scanGap) {
+                    lastScan = now;
+                    if (eng.find(d.monRc)) {
+                        engMon = d.monRc;
+                        validEng = true;
+                        lastChangeAt = now;
+                        failStreak = 0;
+                    }
+                }
+            }
+
+            if (!validEng && !d.allowStaticDesktop) {
+                const bool wasReady = self->frameReady.load(std::memory_order_acquire);
+                self->engineActive.store(false, std::memory_order_release);
+                if (wasReady || self->bufs[0].pixels || self->bufs[1].pixels) {
+                    AcquireSRWLockExclusive(&self->frameLock);
+                    self->freeBuffersLocked();
+                    ReleaseSRWLockExclusive(&self->frameLock);
+                    if (wasReady) wakeWorker();
+                }
+                lastHash = 0;
+                const DWORD sleepMs = EngineWindow::isRunning() ? 1000 : 4000;
+                const DWORD w = WaitForMultipleObjects(2, events, FALSE, sleepMs);
+                if (w == WAIT_OBJECT_0) break;
+                continue;
+            }
+
+            const bool staticFallback = !validEng;
+            self->engineActive.store(!staticFallback, std::memory_order_release);
+            const ULONGLONG t0 = GetTickCount64();
+            Buf& dstBuf = self->bufs[self->backIdx];
+            RECT wr{};
+            bool ok = false;
+            if (staticFallback) {
+                HWND prog = FindWindowW(L"Progman", nullptr);
+                if (prog && IsWindow(prog)) ok = captureHwndInto(prog, dstBuf, wr);
+            } else {
+                if (preferHwnd && IsWindow(preferHwnd)) {
+                    ok = captureHwndInto(preferHwnd, dstBuf, wr);
+                }
+                if (!ok) {
+                    ok = captureHwndInto(eng.captureHwnd, dstBuf, wr);
+                    if (ok) {
+                        preferHwnd = eng.captureHwnd;
+                    } else if (eng.wpeHwnd && eng.wpeHwnd != eng.captureHwnd) {
+                        ok = captureHwndInto(eng.wpeHwnd, dstBuf, wr);
+                        if (ok) preferHwnd = eng.wpeHwnd;
+                    }
+                }
+            }
+            const ULONGLONG t1 = GetTickCount64();
+            const ULONGLONG elapsed = t1 - t0;
+
+            if (!ok) {
+                ++failStreak;
+                preferHwnd = nullptr;
+                if (failStreak >= 4) eng = {};
+                const DWORD waitMs = std::min<DWORD>(2000, 250u << std::min(failStreak, 3));
+                const DWORD w = WaitForMultipleObjects(2, events, FALSE, waitMs);
+                if (w == WAIT_OBJECT_0) break;
+                continue;
+            }
+            failStreak = 0;
+
+            const uint64_t roiHash = hashRois(dstBuf.pixels, dstBuf.w, dstBuf.h, wr, d.rois, d.roiCount);
+            const bool sigChanged = (d.roiSig != lastSig);
+            const bool pixelsChanged = !self->frameReady.load(std::memory_order_acquire) ||
+                                       roiHash != lastHash || !EqualRect(&wr, &self->frameRect);
+
+            if (pixelsChanged || sigChanged) {
+                AcquireSRWLockExclusive(&self->frameLock);
+                std::swap(self->frontIdx, self->backIdx);
+                self->frameRect = wr;
+                self->frameW = dstBuf.w;
+                self->frameH = dstBuf.h;
+                self->frameReady.store(true, std::memory_order_release);
+                self->frameGen.fetch_add(1, std::memory_order_release);
+                ReleaseSRWLockExclusive(&self->frameLock);
+                lastHash = roiHash;
+                lastSig = d.roiSig;
+                if (pixelsChanged && !staticFallback) {
+                    if (prevPixelChangeAt != 0 && t1 > prevPixelChangeAt) {
+                        const ULONGLONG delta = t1 - prevPixelChangeAt;
+                        if (delta >= 28 && delta <= 600) {
+                            const float df = float(delta);
+                            if (cadenceMs <= 0.f) cadenceMs = df;
+                            else if (df < cadenceMs) cadenceMs = cadenceMs * 0.35f + df * 0.65f;
+                            else cadenceMs = cadenceMs * 0.65f + df * 0.35f;
+                            cadenceMs = std::clamp(cadenceMs, 33.f, 250.f);
+                        }
+                    }
+                    prevPixelChangeAt = t1;
+                    sameStreak = 0;
+                }
+                if (pixelsChanged) lastChangeAt = t1;
+                wakeWorker();
+            } else if (!staticFallback) {
+                if (sameStreak < 1000) ++sameStreak;
+            }
+
+            const ULONGLONG idleMs = (t1 >= lastChangeAt) ? (t1 - lastChangeAt) : 0;
+            const DWORD baseLive = std::max<DWORD>(d.minIntervalMs, 33u);
+            DWORD periodMs = staticFallback ? 1200u : baseLive;
+            if (!staticFallback) {
+                if (pixelsChanged && cadenceMs >= 45.f) {
+                    periodMs = DWORD(std::clamp(cadenceMs - 12.f, float(baseLive), 240.f));
+                } else if (idleMs >= 8000) {
+                    periodMs = 1500;
+                    cadenceMs = 0.f;
+                } else if (idleMs >= 4000) {
+                    periodMs = 800;
+                    cadenceMs = 0.f;
+                } else if (idleMs >= 1500 || sameStreak >= 4) {
+                    periodMs = 350;
+                } else if (sameStreak >= 3) {
+                    periodMs = 200;
+                } else if (sameStreak >= 2) {
+                    periodMs = (cadenceMs >= 45.f)
+                        ? DWORD(std::clamp(cadenceMs * 0.55f, 65.f, 120.f))
+                        : 110u;
+                } else if (sameStreak == 1) {
+                    periodMs = (cadenceMs >= 45.f)
+                        ? DWORD(std::clamp(cadenceMs * 0.45f, float(baseLive), 90.f))
+                        : 65u;
+                }
+            }
+
+            const DWORD minYield = (!staticFallback && sameStreak == 0) ? 8u : 16u;
+            const DWORD sleepMs = (elapsed + minYield < periodMs) ? DWORD(periodMs - elapsed) : minYield;
+            const DWORD w = WaitForMultipleObjects(2, events, FALSE, sleepMs);
+            if (w == WAIT_OBJECT_0) break;
+            if (w == WAIT_OBJECT_0 + 1) {
+                if (!self->frameReady.load(std::memory_order_acquire)) {
+                    sameStreak = 0;
+                    lastChangeAt = GetTickCount64();
+                } else if (sameStreak > 1) {
+                    sameStreak = 1;
+                }
+            }
+        }
+
+        AcquireSRWLockExclusive(&self->frameLock);
+        self->freeBuffersLocked();
+        ReleaseSRWLockExclusive(&self->frameLock);
+        self->engineActive.store(false, std::memory_order_release);
+        return 0;
+    }
+
+    void ensureStarted() {
+        if (thread) return;
+        stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (stopEvent && wakeEvent) {
+            thread = CreateThread(nullptr, 0, threadProc, this, 0, nullptr);
+        }
+        if (!thread) {
+            if (wakeEvent) { CloseHandle(wakeEvent); wakeEvent = nullptr; }
+            if (stopEvent) { CloseHandle(stopEvent); stopEvent = nullptr; }
+        }
+    }
+
+public:
+    ~LiveEngineSource() { stop(); }
+
+    void stop() {
+        if (stopEvent) SetEvent(stopEvent);
+        if (thread) {
+            WaitForSingleObject(thread, INFINITE);
+            CloseHandle(thread);
+            thread = nullptr;
+        }
+        if (wakeEvent) { CloseHandle(wakeEvent); wakeEvent = nullptr; }
+        if (stopEvent) { CloseHandle(stopEvent); stopEvent = nullptr; }
+        AcquireSRWLockExclusive(&frameLock);
+        freeBuffersLocked();
+        ReleaseSRWLockExclusive(&frameLock);
+        engineActive.store(false, std::memory_order_release);
+        frameGen.store(0, std::memory_order_release);
+        threadDemandActive = false;
+        lastSetStaticDesktop = false;
+        lastSetSig = 0;
+        lastSetMon = {};
+        lastLazyScan = 0;
+    }
+
+    uint64_t generation() const { return frameGen.load(std::memory_order_acquire); }
+    bool hasFrame() const { return frameReady.load(std::memory_order_acquire) && generation() > 0; }
+    bool isEngineActive() const { return engineActive.load(std::memory_order_acquire); }
+
+    void setDemand(const RECT& monRc, const RECT* rois, int roiCount, DWORD minIntervalMs,
+                   bool allowStaticDesktop = false) {
+        const int n = std::clamp(roiCount, 0, kMaxRois);
+        const bool active = n > 0 && (monRc.right > monRc.left) && (monRc.bottom > monRc.top);
+        uint64_t sig = 14695981039346656037ULL;
+        for (int i = 0; i < n; ++i) {
+            const uint64_t v = (uint64_t(uint16_t(rois[i].left)) << 48) |
+                               (uint64_t(uint16_t(rois[i].top)) << 32) |
+                               (uint64_t(uint16_t(rois[i].right)) << 16) |
+                               uint64_t(uint16_t(rois[i].bottom));
+            sig = (sig ^ v) * 1099511628211ULL;
+        }
+        const DWORD clampedMs = std::clamp<DWORD>(minIntervalMs, 18, 66);
+
+        if (!thread && active) {
+            const ULONGLONG now = GetTickCount64();
+            bool shouldStart = allowStaticDesktop || EngineWindow::isRunning();
+            if (!shouldStart && (!lastLazyScan || (now - lastLazyScan) >= 5000)) {
+                lastLazyScan = now;
+                EngineWindow probe{};
+                shouldStart = probe.find(monRc);
+            }
+            if (!shouldStart) return;
+            ensureStarted();
+        }
+        if (!thread) return;
+
+        const bool becameActive = active && !threadDemandActive;
+        const bool changed = (active != threadDemandActive) ||
+                             (active && (sig != lastSetSig || !EqualRect(&monRc, &lastSetMon) ||
+                                         clampedMs != lastSetInterval ||
+                                         allowStaticDesktop != lastSetStaticDesktop));
+        if (!changed) return;
+
+        AcquireSRWLockExclusive(&demandLock);
+        demand.active = active;
+        demand.allowStaticDesktop = allowStaticDesktop;
+        demand.monRc = monRc;
+        demand.roiCount = n;
+        for (int i = 0; i < n; ++i) demand.rois[i] = rois[i];
+        demand.minIntervalMs = clampedMs;
+        demand.roiSig = sig;
+        ReleaseSRWLockExclusive(&demandLock);
+
+        threadDemandActive = active;
+        lastSetStaticDesktop = allowStaticDesktop;
+        lastSetSig = sig;
+        lastSetMon = monRc;
+        lastSetInterval = clampedMs;
+
+        if ((becameActive || (active && sig != 0)) && wakeEvent) {
+            SetEvent(wakeEvent);
+        }
+    }
+
+    bool cropInto(int sx, int sy, int cw, int ch, std::unique_ptr<uint32_t[]>& dst, int& dstCap,
+                  float& avgLum, bool smoothLum) {
+        if (cw < 1 || ch < 1 || !hasFrame()) return false;
+        const int need = cw * ch;
+        if (!dst || dstCap < need) {
+            dst.reset(new(std::nothrow) uint32_t[size_t(need)]);
+            dstCap = dst ? need : 0;
+            if (!dst) return false;
+        }
+        AcquireSRWLockShared(&frameLock);
+        const Buf& src = bufs[frontIdx];
+        if (!frameReady.load(std::memory_order_acquire) || !src.pixels || src.w <= 0 || src.h <= 0) {
+            ReleaseSRWLockShared(&frameLock);
+            return false;
+        }
+        const int ox = sx - int(frameRect.left);
+        const int oy = sy - int(frameRect.top);
+        const int sw = src.w;
+        const int sh = src.h;
+        double lumSum = 0.0;
+        int lumN = 0;
+        for (int y = 0; y < ch; ++y) {
+            const int fy = std::clamp(oy + y, 0, sh - 1);
+            const uint32_t* sRow = src.pixels + size_t(fy) * sw;
+            uint32_t* dRow = dst.get() + size_t(y) * cw;
+            for (int x = 0; x < cw; ++x) {
+                const int fx = std::clamp(ox + x, 0, sw - 1);
+                const uint32_t px = sRow[fx] | 0xFF000000u;
+                dRow[x] = px;
+                if (((x + y) & 7) == 0) {
+                    lumSum += 0.114 * (px & 0xFFu) + 0.587 * ((px >> 8) & 0xFFu) + 0.299 * ((px >> 16) & 0xFFu);
+                    ++lumN;
+                }
+            }
+        }
+        ReleaseSRWLockShared(&frameLock);
+        if (lumN > 0) {
+            const float measured = float(lumSum / double(lumN));
+            avgLum = smoothLum ? (avgLum * 0.80f + measured * 0.20f) : measured;
+        }
+        return true;
+    }
+
+    bool compositeOwnerInto(int sx, int sy, int cw, int ch, const BYTE* ownerMap, uint32_t* dst) {
+        if (!dst || !ownerMap || cw < 1 || ch < 1 || !hasFrame()) return false;
+        AcquireSRWLockShared(&frameLock);
+        const Buf& src = bufs[frontIdx];
+        if (!frameReady.load(std::memory_order_acquire) || !src.pixels || src.w <= 0 || src.h <= 0) {
+            ReleaseSRWLockShared(&frameLock);
+            return false;
+        }
+        const int ox = sx - int(frameRect.left);
+        const int oy = sy - int(frameRect.top);
+        const int sw = src.w;
+        const int sh = src.h;
+        for (int y = 0; y < ch; ++y) {
+            const int fy = std::clamp(oy + y, 0, sh - 1);
+            const uint32_t* sRow = src.pixels + size_t(fy) * sw;
+            const BYTE* mRow = ownerMap + size_t(y) * cw;
+            uint32_t* dRow = dst + size_t(y) * cw;
+            for (int x = 0; x < cw; ++x) {
+                if (mRow[x] == 0) {
+                    const int fx = std::clamp(ox + x, 0, sw - 1);
+                    dRow[x] = sRow[fx] | 0xFF000000u;
+                }
+            }
+        }
+        ReleaseSRWLockShared(&frameLock);
+        return true;
+    }
+};
+
+constexpr int kMaxSceneOccluders = 48;
+
+struct SceneOcc {
+    HWND hwnd{};
+    RECT extRect{};
+    int cornerR = 0;
+    bool liveApp = false;
+    bool visibleInRoi = false;
+    bool translucent = false;
+};
+
+bool isOpaquePrintableWindow(HWND w) {
+    if (!w || !IsWindow(w) || !IsWindowVisible(w) || IsIconic(w)) return false;
+    const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+    if (ex & WS_EX_TRANSPARENT) return false;
+    if (ex & WS_EX_LAYERED) {
+        BYTE a = 255;
+        DWORD fl = 0;
+        if (!GetLayeredWindowAttributes(w, nullptr, &a, &fl)) return false;
+        if (fl & LWA_COLORKEY) return false;
+    }
+    return true;
+}
+
+BYTE readWindowLwaAlpha(HWND w) {
+    if (!w) return 255;
+    const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+    if (ex & WS_EX_LAYERED) {
+        BYTE a = 255;
+        DWORD fl = 0;
+        if (GetLayeredWindowAttributes(w, nullptr, &a, &fl) && (fl & LWA_ALPHA)) return a;
+    }
+    return 255;
+}
+
+int windowBackdropBlurRadius(HWND w) {
+    if (!w) return 4;
+    const float dpi = std::clamp(GetDpiForWindow(w) / 96.f, 1.f, 4.f);
+    DWORD bd = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_SYSTEMBACKDROP_TYPE, &bd, sizeof(bd)))) {
+        if (bd == 2 || bd == 4) return std::clamp(int(std::round(14.f * dpi)), 6, 24);
+        if (bd == 3) return std::clamp(int(std::round(8.f * dpi)), 4, 16);
+    }
+    using GetWCA_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
+    static const auto getWca = []() -> GetWCA_t {
+        if (HMODULE u = GetModuleHandleW(L"user32.dll")) {
+            return reinterpret_cast<GetWCA_t>(GetProcAddress(u, "GetWindowCompositionAttribute"));
+        }
+        return nullptr;
+    }();
+    if (getWca) {
+        AccentPolicy ap{};
+        WinCompAttrData d{19, &ap, sizeof(ap)};
+        if (getWca(w, &d) && (ap.accentState == 3 || ap.accentState == 4)) {
+            return std::clamp(int(std::round(8.f * dpi)), 4, 16);
+        }
+    }
+    return std::clamp(int(std::round(4.f * dpi)), 2, 8);
+}
+
+bool hasExplicitDwmBackdrop(HWND w) {
+    if (!w) return false;
+    DWORD bd = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_SYSTEMBACKDROP_TYPE, &bd, sizeof(bd))) &&
+        (bd == 2 || bd == 3 || bd == 4)) {
+        return true;
+    }
+    using GetWCA_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
+    static const auto getWca = []() -> GetWCA_t {
+        if (HMODULE u = GetModuleHandleW(L"user32.dll")) {
+            return reinterpret_cast<GetWCA_t>(GetProcAddress(u, "GetWindowCompositionAttribute"));
+        }
+        return nullptr;
+    }();
+    if (getWca) {
+        AccentPolicy ap{};
+        WinCompAttrData d{19, &ap, sizeof(ap)};
+        if (getWca(w, &d) && (ap.accentState == 3 || ap.accentState == 4)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int windowCornerRadius(HWND w) {
+    if (!w || IsZoomed(w)) return 0;
+    DWORD cp = 0;
+    DwmGetWindowAttribute(w, DWMWA_WINDOW_CORNER_PREFERENCE, &cp, sizeof(cp));
+    if (cp == 1) return 0;
+    const float dpi = std::clamp(GetDpiForWindow(w) / 96.f, 1.f, 4.f);
+    return int(std::round((cp == 3 ? 4.f : 8.f) * dpi));
+}
+
+inline bool insideRoundedBox(int x, int y, int wx0, int wy0, int wx1, int wy1, int cr) {
+    if (cr <= 1) return true;
+    const bool topC = (y < wy0 + cr);
+    const bool botC = (y >= wy1 - cr);
+    if (!topC && !botC) return true;
+    if (x < wx0 + cr) {
+        const int dx = wx0 + cr - 1 - x;
+        const int dy = topC ? (wy0 + cr - 1 - y) : (y - (wy1 - cr));
+        return dx * dx + dy * dy <= cr * cr;
+    }
+    if (x >= wx1 - cr) {
+        const int dx = x - (wx1 - cr);
+        const int dy = topC ? (wy0 + cr - 1 - y) : (y - (wy1 - cr));
+        return dx * dx + dy * dy <= cr * cr;
+    }
+    return true;
+}
+
+void blurRgbRegion(const uint32_t* src, int stride, int srcW, int srcH,
+                   int x0, int y0, int x1, int y1, int rad,
+                   std::unique_ptr<uint32_t[]>& bufA, int& capA,
+                   std::unique_ptr<uint32_t[]>& bufB, int& capB,
+                   int& outPadX0, int& outPadY0, int& outW) {
+    const int pad = std::clamp(rad * 2, 1, 32);
+    const int px0 = std::clamp(x0 - pad, 0, srcW);
+    const int py0 = std::clamp(y0 - pad, 0, srcH);
+    const int px1 = std::clamp(x1 + pad, px0, srcW);
+    const int py1 = std::clamp(y1 + pad, py0, srcH);
+    const int bw = px1 - px0;
+    const int bh = py1 - py0;
+    outPadX0 = px0;
+    outPadY0 = py0;
+    outW = bw;
+    if (bw < 2 || bh < 2 || rad <= 0) return;
+
+    const int need = bw * bh;
+    if (!bufA || capA < need) {
+        bufA.reset(new(std::nothrow) uint32_t[size_t(need)]);
+        capA = bufA ? need : 0;
+    }
+    if (!bufB || capB < need) {
+        bufB.reset(new(std::nothrow) uint32_t[size_t(need)]);
+        capB = bufB ? need : 0;
+    }
+    if (!bufA || !bufB) { outW = 0; return; }
+
+    for (int y = 0; y < bh; ++y) {
+        memcpy(bufA.get() + size_t(y) * bw, src + size_t(py0 + y) * stride + px0, size_t(bw) * sizeof(uint32_t));
+    }
+
+    const int diam = rad * 2 + 1;
+    const int passes = (rad <= 5) ? 1 : 2;
+    for (int pass = 0; pass < passes; ++pass) {
+        for (int y = 0; y < bh; ++y) {
+            const uint32_t* sRow = bufA.get() + size_t(y) * bw;
+            uint32_t* dRow = bufB.get() + size_t(y) * bw;
+            int sb = 0, sg = 0, sr = 0;
+            for (int k = -rad; k <= rad; ++k) {
+                const uint32_t p = sRow[std::clamp(k, 0, bw - 1)];
+                sb += int(p & 255u);
+                sg += int((p >> 8) & 255u);
+                sr += int((p >> 16) & 255u);
+            }
+            for (int x = 0; x < bw; ++x) {
+                dRow[x] = uint32_t(sb / diam) | (uint32_t(sg / diam) << 8) | (uint32_t(sr / diam) << 16) | 0xFF000000u;
+                const uint32_t pOut = sRow[std::clamp(x - rad, 0, bw - 1)];
+                const uint32_t pIn  = sRow[std::clamp(x + rad + 1, 0, bw - 1)];
+                sb += int(pIn & 255u) - int(pOut & 255u);
+                sg += int((pIn >> 8) & 255u) - int((pOut >> 8) & 255u);
+                sr += int((pIn >> 16) & 255u) - int((pOut >> 16) & 255u);
+            }
+        }
+        for (int x = 0; x < bw; ++x) {
+            int sb = 0, sg = 0, sr = 0;
+            for (int k = -rad; k <= rad; ++k) {
+                const uint32_t p = bufB[size_t(std::clamp(k, 0, bh - 1)) * bw + x];
+                sb += int(p & 255u);
+                sg += int((p >> 8) & 255u);
+                sr += int((p >> 16) & 255u);
+            }
+            for (int y = 0; y < bh; ++y) {
+                bufA[size_t(y) * bw + x] = uint32_t(sb / diam) | (uint32_t(sg / diam) << 8) | (uint32_t(sr / diam) << 16) | 0xFF000000u;
+                const uint32_t pOut = bufB[size_t(std::clamp(y - rad, 0, bh - 1)) * bw + x];
+                const uint32_t pIn  = bufB[size_t(std::clamp(y + rad + 1, 0, bh - 1)) * bw + x];
+                sb += int(pIn & 255u) - int(pOut & 255u);
+                sg += int((pIn >> 8) & 255u) - int((pOut >> 8) & 255u);
+                sr += int((pIn >> 16) & 255u) - int((pOut >> 16) & 255u);
+            }
+        }
+    }
+}
+
+bool buildOwnerMap(std::unique_ptr<BYTE[]>& ownerBuf, int& ownerW, int& ownerH,
+                   RECT& ownerRect, uint64_t& ownerOccHash,
+                   const RECT& inRect, int w, int h, uint64_t occHash,
+                   SceneOcc (&occs)[kMaxSceneOccluders], int occCount,
+                   bool& hasDesktopGap, bool& hasLiveApp, bool& hasStaticOcc,
+                   bool& hasTranslucentApp) {
+    if (ownerBuf && ownerW == w && ownerH == h &&
+        EqualRect(&ownerRect, &inRect) && ownerOccHash == occHash) {
+        return false;
+    }
+    const size_t n = size_t(w) * h;
+    if (!ownerBuf || ownerW * ownerH < int(n)) {
+        ownerBuf.reset(new(std::nothrow) BYTE[n]);
+    }
+    if (!ownerBuf) {
+        ownerW = ownerH = 0;
+        hasDesktopGap = true;
+        hasLiveApp = false;
+        hasStaticOcc = false;
+        hasTranslucentApp = false;
+        return false;
+    }
+    BYTE* map = ownerBuf.get();
+    memset(map, 0, n);
+    const int capped = std::min(occCount, kMaxSceneOccluders);
+
+    bool transAbove[kMaxSceneOccluders]{};
+    bool seenTrans = false;
+    for (int i = 0; i < capped; ++i) {
+        transAbove[i] = seenTrans;
+        if (occs[i].liveApp && occs[i].translucent) seenTrans = true;
+    }
+
+    for (int i = capped - 1; i >= 0; --i) {
+        if (occs[i].liveApp && occs[i].translucent) continue;
+        if (!occs[i].liveApp && transAbove[i]) continue;
+        const RECT& o = occs[i].extRect;
+        const int x0 = std::clamp(int(o.left - inRect.left), 0, w);
+        const int y0 = std::clamp(int(o.top - inRect.top), 0, h);
+        const int x1 = std::clamp(int(o.right - inRect.left), x0, w);
+        const int y1 = std::clamp(int(o.bottom - inRect.top), y0, h);
+        if (x1 <= x0 || y1 <= y0) continue;
+        const BYTE id = BYTE(i + 1);
+        const int cr = occs[i].cornerR;
+        if (cr <= 1) {
+            const size_t span = size_t(x1 - x0);
+            for (int y = y0; y < y1; ++y) memset(map + size_t(y) * w + x0, id, span);
+        } else {
+            const int wx0 = int(o.left - inRect.left);
+            const int wy0 = int(o.top - inRect.top);
+            const int wx1 = int(o.right - inRect.left);
+            const int wy1 = int(o.bottom - inRect.top);
+            for (int y = y0; y < y1; ++y) {
+                BYTE* row = map + size_t(y) * w;
+                if (y >= wy0 + cr && y < wy1 - cr) {
+                    memset(row + x0, id, size_t(x1 - x0));
+                    continue;
+                }
+                for (int x = x0; x < x1; ++x) {
+                    if (insideRoundedBox(x, y, wx0, wy0, wx1, wy1, cr)) row[x] = id;
+                }
+            }
+        }
+    }
+
+    int counts[kMaxSceneOccluders + 1]{};
+    for (int y = 0; y < h; y += 2) {
+        const BYTE* row = map + size_t(y) * w;
+        for (int x = 0; x < w; x += 2) {
+            const BYTE v = row[x];
+            if (v <= capped) ++counts[v];
+        }
+    }
+    hasDesktopGap = (counts[0] >= 4);
+    hasLiveApp = false;
+    hasStaticOcc = false;
+    hasTranslucentApp = false;
+    for (int i = 0; i < capped; ++i) {
+        bool vis = false;
+        if (occs[i].liveApp && occs[i].translucent) {
+            const RECT& o = occs[i].extRect;
+            const int x0 = std::clamp(int(o.left - inRect.left), 0, w);
+            const int y0 = std::clamp(int(o.top - inRect.top), 0, h);
+            const int x1 = std::clamp(int(o.right - inRect.left), x0, w);
+            const int y1 = std::clamp(int(o.bottom - inRect.top), y0, h);
+            int unoccluded = 0;
+            const BYTE myId = BYTE(i + 1);
+            for (int y = y0; y < y1 && unoccluded < 4; y += 2) {
+                const BYTE* row = map + size_t(y) * w;
+                for (int x = x0; x < x1; x += 2) {
+                    if (row[x] == 0 || row[x] > myId) {
+                        if (++unoccluded >= 4) break;
+                    }
+                }
+            }
+            vis = (unoccluded >= 4);
+        } else {
+            vis = (counts[i + 1] >= 4);
+        }
+        occs[i].visibleInRoi = vis;
+        if (vis) {
+            if (occs[i].liveApp) {
+                hasLiveApp = true;
+                if (occs[i].translucent) hasTranslucentApp = true;
+            } else {
+                hasStaticOcc = true;
+            }
+        }
+    }
+    ownerW = w;
+    ownerH = h;
+    ownerRect = inRect;
+    ownerOccHash = occHash;
+    return true;
+}
+
+class LiveWindowSource {
+public:
+    static constexpr int kMaxApps = 4;
+    struct AppReq {
+        HWND hwnd{};
+        RECT roi{};
+    };
+    struct DeltaBase {
+        std::unique_ptr<uint32_t[]> basePw;
+        int w = 0, h = 0;
+        uint64_t occHash = 0;
+        uint64_t capGen = 0;
+        uint64_t transMask = 0;
+        bool valid = false;
+        void reset() {
+            basePw.reset();
+            w = h = 0;
+            occHash = 0;
+            capGen = 0;
+            transMask = 0;
+            valid = false;
+        }
+    };
+
+private:
+    struct Buf {
+        HDC dc{};
+        HBITMAP dib{};
+        HGDIOBJ old{};
+        uint32_t* pixels{};
+        int w = 0, h = 0;
+
+        void free() {
+            if (dc && old) SelectObject(dc, old);
+            if (dib) DeleteObject(dib);
+            if (dc) DeleteDC(dc);
+            old = nullptr; dib = nullptr; dc = nullptr; pixels = nullptr;
+            w = h = 0;
+        }
+        bool ensure(int wantW, int wantH) {
+            if (pixels && w == wantW && h == wantH) return true;
+            free();
+            HDC screen = GetDC(nullptr);
+            if (!screen) return false;
+            dc = CreateCompatibleDC(screen);
+            ReleaseDC(nullptr, screen);
+            if (!dc) return false;
+            BITMAPINFO bmi{};
+            bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), wantW, -wantH, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+            void* bits = nullptr;
+            dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+            if (!dib || !bits || !(old = SelectObject(dc, dib))) { free(); return false; }
+            pixels = static_cast<uint32_t*>(bits);
+            w = wantW; h = wantH;
+            return true;
+        }
+    };
+
+    struct Slot {
+        HWND hwnd{};
+        Buf bufs[2]{};
+        int frontIdx = 0;
+        int backIdx = 1;
+        RECT winRect{};
+        RECT extRect{};
+        uint64_t lastHash = 0;
+        uint64_t gen = 0;
+        bool ready = false;
+        int blurRad = 0;
+        BYTE lwaAlpha = 255;
+        void clear() {
+            bufs[0].free();
+            bufs[1].free();
+            hwnd = nullptr;
+            winRect = {};
+            extRect = {};
+            lastHash = 0;
+            gen = 0;
+            ready = false;
+            blurRad = 0;
+            lwaAlpha = 255;
+        }
+    };
+
+    struct Demand {
+        AppReq apps[kMaxApps]{};
+        int appCount = 0;
+        DWORD minIntervalMs = 33;
+        bool hasMenu = false;
+        bool dockEngaged = false;
+        uint64_t sig = 0;
+    };
+
+    mutable SRWLOCK frameLock = SRWLOCK_INIT;
+    Slot slots[kMaxApps]{};
+    mutable std::unique_ptr<uint32_t[]> blurTmpA;
+    mutable std::unique_ptr<uint32_t[]> blurTmpB;
+    mutable int blurCapA = 0;
+    mutable int blurCapB = 0;
+
+    SRWLOCK demandLock = SRWLOCK_INIT;
+    Demand demand{};
+    bool threadDemandActive = false;
+    uint64_t lastSetSig = 0;
+    DWORD lastSetInterval = 33;
+    bool lastSetHasMenu = false;
+    bool lastSetDockEngaged = false;
+
+    HANDLE stopEvent{};
+    HANDLE wakeEvent{};
+    HANDLE thread{};
+
+    void freeAllLocked() {
+        for (auto& s : slots) s.clear();
+    }
+
+    static bool captureAppPrintWindow(HWND hwnd, Buf& b, RECT& outWr, RECT& outExt) {
+        if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
+        RECT wr{}, ext{};
+        if (!GetWindowRect(hwnd, &wr)) return false;
+        if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &ext, sizeof(ext)))) ext = wr;
+        const int ww = wr.right - wr.left;
+        const int wh = wr.bottom - wr.top;
+        if (ww < 32 || wh < 32 || ww > maxWidth || wh > 8192) return false;
+        if (!b.ensure(ww, wh)) return false;
+
+        const int ix0 = std::clamp(int(ext.left - wr.left) + 2, 0, ww - 1);
+        const int iy0 = std::clamp(int(ext.top - wr.top) + 2, 0, wh - 1);
+        const int ix1 = std::clamp(int(ext.right - wr.left) - 2, ix0 + 1, ww);
+        const int iy1 = std::clamp(int(ext.bottom - wr.top) - 2, iy0 + 1, wh);
+        const int stepY = std::max(1, (iy1 - iy0) / 24);
+        const int stepX = std::max(1, (ix1 - ix0) / 24);
+        for (int y = iy0; y < iy1; y += stepY) {
+            uint32_t* row = b.pixels + size_t(y) * ww;
+            for (int x = ix0; x < ix1; x += stepX) row[x] = 0;
+        }
+        if (!PrintWindow(hwnd, b.dc, PW_RENDERFULLCONTENT)) return false;
+        GdiFlush();
+
+        bool anyInk = false;
+        for (int y = iy0; y < iy1 && !anyInk; y += stepY) {
+            const uint32_t* row = b.pixels + size_t(y) * ww;
+            for (int x = ix0; x < ix1; x += stepX) {
+                if ((row[x] & 0x00FFFFFFu) != 0) { anyInk = true; break; }
+            }
+        }
+        if (!anyInk) return false;
+        outWr = wr;
+        outExt = ext;
+        return true;
+    }
+
+    static uint64_t hashAppRoi(const uint32_t* px, int ww, int wh, int originX, int originY, const RECT& roi) {
+        uint64_t h = 14695981039346656037ULL ^ (uint64_t(ww) << 32) ^ uint64_t(wh);
+        if (!px || ww <= 0 || wh <= 0) return h;
+        const int x0 = std::clamp(int(roi.left) - originX, 0, ww - 1);
+        const int y0 = std::clamp(int(roi.top) - originY, 0, wh - 1);
+        const int x1 = std::clamp(int(roi.right) - originX, x0, ww);
+        const int y1 = std::clamp(int(roi.bottom) - originY, y0, wh);
+        if (x1 <= x0 || y1 <= y0) return h;
+        const int sy = std::max(2, (y1 - y0) / 64);
+        const int sx = std::max(4, (x1 - x0) / 128);
+        for (int y = y0; y < y1; y += sy) {
+            const uint32_t* row = px + size_t(y) * ww;
+            for (int x = x0; x < x1; x += sx) {
+                h = (h ^ row[x]) * 1099511628211ULL;
+            }
+        }
+        return h;
+    }
+
+    static DWORD WINAPI threadProc(void* arg) {
+        auto* self = static_cast<LiveWindowSource*>(arg);
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        const HANDLE events[2]{self->stopEvent, self->wakeEvent};
+
+        ULONGLONG lastChangeAt = GetTickCount64();
+        uint64_t lastSig = 0;
+        int sameStreak = 0;
+
+        for (;;) {
+            if (WaitForSingleObject(self->stopEvent, 0) == WAIT_OBJECT_0) break;
+
+            Demand d{};
+            AcquireSRWLockShared(&self->demandLock);
+            d = self->demand;
+            ReleaseSRWLockShared(&self->demandLock);
+
+            if (d.appCount <= 0) {
+                AcquireSRWLockExclusive(&self->frameLock);
+                self->freeAllLocked();
+                ReleaseSRWLockExclusive(&self->frameLock);
+                lastSig = 0;
+                sameStreak = 0;
+                const DWORD w = WaitForMultipleObjects(2, events, FALSE, INFINITE);
+                if (w != WAIT_OBJECT_0 + 1) break;
+                lastChangeAt = GetTickCount64();
+                continue;
+            }
+
+            AcquireSRWLockExclusive(&self->frameLock);
+            for (int s = 0; s < kMaxApps; ++s) {
+                if (!self->slots[s].hwnd) continue;
+                bool wanted = false;
+                for (int a = 0; a < d.appCount; ++a) {
+                    if (d.apps[a].hwnd == self->slots[s].hwnd) { wanted = true; break; }
+                }
+                if (!wanted) self->slots[s].clear();
+            }
+            int slotMap[kMaxApps]{-1, -1, -1, -1};
+            for (int a = 0; a < d.appCount; ++a) {
+                int idx = -1;
+                for (int s = 0; s < kMaxApps; ++s) {
+                    if (self->slots[s].hwnd == d.apps[a].hwnd) { idx = s; break; }
+                }
+                if (idx < 0) {
+                    for (int s = 0; s < kMaxApps; ++s) {
+                        if (!self->slots[s].hwnd) {
+                            self->slots[s].clear();
+                            self->slots[s].hwnd = d.apps[a].hwnd;
+                            idx = s;
+                            break;
+                        }
+                    }
+                }
+                slotMap[a] = idx;
+            }
+            ReleaseSRWLockExclusive(&self->frameLock);
+
+            const ULONGLONG t0 = GetTickCount64();
+            bool anyUpdated = false;
+            const bool sigChanged = (d.sig != lastSig);
+
+            for (int a = 0; a < d.appCount; ++a) {
+                if (WaitForSingleObject(self->stopEvent, 0) == WAIT_OBJECT_0) break;
+                const int sIdx = slotMap[a];
+                if (sIdx < 0) continue;
+                Slot& sl = self->slots[sIdx];
+                HWND hwnd = d.apps[a].hwnd;
+
+                Buf& dstBuf = sl.bufs[sl.backIdx];
+                RECT wr{}, ext{};
+                if (!captureAppPrintWindow(hwnd, dstBuf, wr, ext)) {
+                    if (sl.ready) {
+                        AcquireSRWLockExclusive(&self->frameLock);
+                        sl.ready = false;
+                        ReleaseSRWLockExclusive(&self->frameLock);
+                    }
+                    continue;
+                }
+                const BYTE lwa = readWindowLwaAlpha(hwnd);
+                const int blurR = (lwa < 250) ? windowBackdropBlurRadius(hwnd) : 0;
+                const uint64_t h = hashAppRoi(dstBuf.pixels, dstBuf.w, dstBuf.h,
+                                              int(wr.left), int(wr.top), d.apps[a].roi);
+                const bool changed = !sl.ready || h != sl.lastHash || lwa != sl.lwaAlpha ||
+                                     !EqualRect(&wr, &sl.winRect) || !EqualRect(&ext, &sl.extRect);
+                if (changed || sigChanged) {
+                    AcquireSRWLockExclusive(&self->frameLock);
+                    std::swap(sl.frontIdx, sl.backIdx);
+                    sl.winRect = wr;
+                    sl.extRect = ext;
+                    sl.lastHash = h;
+                    sl.blurRad = blurR;
+                    sl.lwaAlpha = lwa;
+                    sl.ready = true;
+                    ++sl.gen;
+                    ReleaseSRWLockExclusive(&self->frameLock);
+                    anyUpdated = true;
+                }
+            }
+            lastSig = d.sig;
+
+            const ULONGLONG t1 = GetTickCount64();
+            const ULONGLONG elapsed = t1 - t0;
+            if (anyUpdated) {
+                lastChangeAt = t1;
+                sameStreak = 0;
+                wakeWorker();
+            } else if (sameStreak < 1000) {
+                ++sameStreak;
+            }
+
+            const ULONGLONG idleMs = (t1 >= lastChangeAt) ? (t1 - lastChangeAt) : 0;
+            DWORD periodMs = d.hasMenu ? std::max<DWORD>(d.minIntervalMs, 33u)
+                                       : (d.dockEngaged ? std::max<DWORD>(d.minIntervalMs, 50u)
+                                                        : std::max<DWORD>(d.minIntervalMs, 80u));
+            if (d.hasMenu) {
+                if (idleMs >= 4000) periodMs = 300;
+                else if (idleMs >= 1500 || sameStreak >= 6) periodMs = 140;
+                else if (sameStreak >= 2) periodMs = 75;
+            } else if (d.dockEngaged) {
+                if (idleMs >= 4000) periodMs = 450;
+                else if (idleMs >= 1500 || sameStreak >= 5) periodMs = 180;
+                else if (sameStreak >= 2) periodMs = 95;
+            } else {
+                if (idleMs >= 8000) periodMs = 750;
+                else if (idleMs >= 3000) periodMs = 400;
+                else if (idleMs >= 1200 || sameStreak >= 3) periodMs = 180;
+            }
+
+            const DWORD minYield = 10u;
+            const DWORD sleepMs = (elapsed + minYield < periodMs) ? DWORD(periodMs - elapsed) : minYield;
+            const DWORD w = WaitForMultipleObjects(2, events, FALSE, sleepMs);
+            if (w == WAIT_OBJECT_0) break;
+            if (w == WAIT_OBJECT_0 + 1) {
+                lastChangeAt = GetTickCount64();
+                sameStreak = 0;
+            }
+        }
+
+        AcquireSRWLockExclusive(&self->frameLock);
+        self->freeAllLocked();
+        ReleaseSRWLockExclusive(&self->frameLock);
+        return 0;
+    }
+
+    void ensureStarted() {
+        if (thread) return;
+        stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (stopEvent && wakeEvent) {
+            thread = CreateThread(nullptr, 0, threadProc, this, 0, nullptr);
+        }
+        if (!thread) {
+            if (wakeEvent) { CloseHandle(wakeEvent); wakeEvent = nullptr; }
+            if (stopEvent) { CloseHandle(stopEvent); stopEvent = nullptr; }
+        }
+    }
+
+public:
+    ~LiveWindowSource() { stop(); }
+
+    void stop() {
+        if (stopEvent) SetEvent(stopEvent);
+        if (thread) {
+            WaitForSingleObject(thread, INFINITE);
+            CloseHandle(thread);
+            thread = nullptr;
+        }
+        if (wakeEvent) { CloseHandle(wakeEvent); wakeEvent = nullptr; }
+        if (stopEvent) { CloseHandle(stopEvent); stopEvent = nullptr; }
+        AcquireSRWLockExclusive(&frameLock);
+        freeAllLocked();
+        ReleaseSRWLockExclusive(&frameLock);
+        blurTmpA.reset(); blurCapA = 0;
+        blurTmpB.reset(); blurCapB = 0;
+        threadDemandActive = false;
+        lastSetSig = 0;
+        lastSetHasMenu = false;
+        lastSetDockEngaged = false;
+    }
+
+    bool isTranslucent(HWND hwnd) const {
+        if (!hwnd) return false;
+        return readWindowLwaAlpha(hwnd) < 250;
+    }
+
+    void setDemand(const AppReq* apps, int appCount, DWORD minIntervalMs, bool hasMenu,
+                   bool dockEngaged = false) {
+        const int n = std::clamp(appCount, 0, kMaxApps);
+        const bool active = (n > 0);
+        uint64_t sig = 14695981039346656037ULL;
+        for (int i = 0; i < n; ++i) {
+            sig ^= uint64_t(reinterpret_cast<uintptr_t>(apps[i].hwnd));
+            sig *= 1099511628211ULL;
+            const uint64_t rv = (uint64_t(uint16_t(apps[i].roi.left)) << 48) |
+                                (uint64_t(uint16_t(apps[i].roi.top)) << 32) |
+                                (uint64_t(uint16_t(apps[i].roi.right)) << 16) |
+                                uint64_t(uint16_t(apps[i].roi.bottom));
+            sig = (sig ^ rv) * 1099511628211ULL;
+        }
+        const DWORD clampedMs = std::clamp<DWORD>(minIntervalMs, 16, 66);
+
+        if (!thread && active) ensureStarted();
+        if (!thread) return;
+
+        const bool becameActive = active && !threadDemandActive;
+        const bool changed = (active != threadDemandActive) ||
+                             (active && (sig != lastSetSig || clampedMs != lastSetInterval ||
+                                         hasMenu != lastSetHasMenu ||
+                                         dockEngaged != lastSetDockEngaged));
+        if (!changed) return;
+
+        AcquireSRWLockExclusive(&demandLock);
+        demand.appCount = n;
+        for (int i = 0; i < n; ++i) demand.apps[i] = apps[i];
+        demand.minIntervalMs = clampedMs;
+        demand.hasMenu = hasMenu;
+        demand.dockEngaged = dockEngaged;
+        demand.sig = sig;
+        ReleaseSRWLockExclusive(&demandLock);
+
+        threadDemandActive = active;
+        lastSetSig = sig;
+        lastSetInterval = clampedMs;
+        lastSetHasMenu = hasMenu;
+        lastSetDockEngaged = dockEngaged;
+
+        if ((becameActive || active) && wakeEvent) {
+            SetEvent(wakeEvent);
+        }
+    }
+
+    uint64_t generationFor(const SceneOcc* occs, int occCount, bool* allReadyOut = nullptr) const {
+        uint64_t combined = 0;
+        bool allReady = true;
+        const int capped = std::min(occCount, kMaxSceneOccluders);
+        AcquireSRWLockShared(&frameLock);
+        for (int i = 0; i < capped; ++i) {
+            if (!occs[i].visibleInRoi || !occs[i].liveApp || !occs[i].hwnd) continue;
+            bool found = false;
+            for (int s = 0; s < kMaxApps; ++s) {
+                if (slots[s].hwnd == occs[i].hwnd && slots[s].ready && slots[s].gen > 0) {
+                    combined = (combined ^ (slots[s].gen * 11400714819323198485ULL ^
+                                uint64_t(reinterpret_cast<uintptr_t>(slots[s].hwnd)))) * 1099511628211ULL;
+                    if (combined == 0) combined = 1;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) allReady = false;
+        }
+        ReleaseSRWLockShared(&frameLock);
+        if (allReadyOut) *allReadyOut = allReady;
+        return combined;
+    }
+
+    bool compositeOwnerInto(int sx, int sy, int cw, int ch, const BYTE* ownerMap,
+                            const SceneOcc* occs, int occCount, bool hasTranslucent,
+                            uint32_t* dst, DeltaBase* delta = nullptr,
+                            uint64_t baseCapGen = 0, uint64_t baseOccHash = 0) const {
+        if (!dst || !ownerMap || !occs || cw < 1 || ch < 1) return false;
+        const int capped = std::min(occCount, kMaxSceneOccluders);
+        struct Bound {
+            const uint32_t* px{};
+            int sw{}, sh{};
+            int offX{}, offY{};
+            int blurRad = 0;
+            BYTE lwaAlpha = 255;
+        };
+        Bound bound[kMaxSceneOccluders + 1]{};
+        bool anyBound = false;
+        bool allVisibleBound = true;
+
+        AcquireSRWLockShared(&frameLock);
+        for (int i = 0; i < capped; ++i) {
+            if (!occs[i].visibleInRoi || !occs[i].liveApp || !occs[i].hwnd) continue;
+            bool found = false;
+            for (int s = 0; s < kMaxApps; ++s) {
+                const Slot& sl = slots[s];
+                if (sl.hwnd == occs[i].hwnd && sl.ready) {
+                    const Buf& b = sl.bufs[sl.frontIdx];
+                    if (b.pixels && b.w > 0 && b.h > 0) {
+                        bound[i + 1] = {
+                            b.pixels, b.w, b.h,
+                            (sx - int(occs[i].extRect.left)) + (int(sl.extRect.left) - int(sl.winRect.left)),
+                            (sy - int(occs[i].extRect.top)) + (int(sl.extRect.top) - int(sl.winRect.top)),
+                            sl.blurRad, sl.lwaAlpha
+                        };
+                        anyBound = true;
+                        found = true;
+                    }
+                    break;
+                }
+            }
+            if (!found) allVisibleBound = false;
+        }
+        if (anyBound && !hasTranslucent) {
+            const bool useDelta = (delta != nullptr && baseCapGen != 0);
+            if (useDelta && (!delta->valid || delta->w != cw || delta->h != ch ||
+                             delta->occHash != baseOccHash || delta->capGen != baseCapGen)) {
+                if (allVisibleBound) {
+                    const int total = cw * ch;
+                    delta->basePw.reset(new(std::nothrow) uint32_t[size_t(total)]);
+                    if (delta->basePw) {
+                        int64_t sumPos[kMaxSceneOccluders + 1]{};
+                        int64_t sumNeg[kMaxSceneOccluders + 1]{};
+                        int negGt12[kMaxSceneOccluders + 1]{};
+                        int sampleN[kMaxSceneOccluders + 1]{};
+                        for (int y = 0; y < ch; ++y) {
+                            const BYTE* mRow = ownerMap + size_t(y) * cw;
+                            const uint32_t* sRow = dst + size_t(y) * cw;
+                            uint32_t* bRow = delta->basePw.get() + size_t(y) * cw;
+                            const bool sampleY = ((y & 1) == 0);
+                            for (int x = 0; x < cw; ++x) {
+                                const BYTE id = mRow[x];
+                                if (id == 0 || id > capped || !bound[id].px) {
+                                    bRow[x] = sRow[x];
+                                    continue;
+                                }
+                                const Bound& b = bound[id];
+                                const int fx = b.offX + x;
+                                const int fy = b.offY + y;
+                                if (fx >= 0 && fx < b.sw && fy >= 0 && fy < b.sh) {
+                                    const uint32_t pw = b.px[size_t(fy) * b.sw + fx] | 0xFF000000u;
+                                    bRow[x] = pw;
+                                    if (sampleY && ((x & 1) == 0)) {
+                                        const uint32_t sc = sRow[x];
+                                        const int lP = int((pw >> 16) & 255u) * 3 + int((pw >> 8) & 255u) * 6 + int(pw & 255u);
+                                        const int lS = int((sc >> 16) & 255u) * 3 + int((sc >> 8) & 255u) * 6 + int(sc & 255u);
+                                        const int dl = (lS - lP) / 10;
+                                        if (dl > 0) sumPos[id] += dl;
+                                        else sumNeg[id] += -dl;
+                                        if (dl < -12) ++negGt12[id];
+                                        ++sampleN[id];
+                                    }
+                                } else {
+                                    bRow[x] = sRow[x];
+                                }
+                            }
+                        }
+                        uint64_t tMask = 0;
+                        for (int i = 0; i < capped; ++i) {
+                            if (!bound[i + 1].px) continue;
+                            bool isTrans = hasExplicitDwmBackdrop(occs[i].hwnd);
+                            if (!isTrans && sampleN[i + 1] >= 24) {
+                                const double n = double(sampleN[i + 1]);
+                                const double avgPos = double(sumPos[i + 1]) / n;
+                                const double avgNeg = double(sumNeg[i + 1]) / n;
+                                const double negPct = double(negGt12[i + 1]) / n;
+                                if (avgPos >= 1.8 && avgPos > avgNeg * 2.5 + 1.0 && negPct < 0.02) {
+                                    isTrans = true;
+                                }
+                            }
+                            if (isTrans) tMask |= (1ull << (i & 63));
+                        }
+                        delta->w = cw;
+                        delta->h = ch;
+                        delta->occHash = baseOccHash;
+                        delta->capGen = baseCapGen;
+                        delta->transMask = tMask;
+                        delta->valid = true;
+                    }
+                } else {
+                    ReleaseSRWLockShared(&frameLock);
+                    return false;
+                }
+            }
+
+            const bool haveDelta = useDelta && delta->valid && delta->basePw && delta->w == cw && delta->h == ch;
+            const uint64_t tMask = haveDelta ? delta->transMask : 0ull;
+            for (int y = 0; y < ch; ++y) {
+                const BYTE* mRow = ownerMap + size_t(y) * cw;
+                uint32_t* dRow = dst + size_t(y) * cw;
+                const uint32_t* bpRow = haveDelta ? (delta->basePw.get() + size_t(y) * cw) : nullptr;
+                for (int x = 0; x < cw; ++x) {
+                    const BYTE id = mRow[x];
+                    if (id == 0 || id > capped) continue;
+                    const Bound& b = bound[id];
+                    if (!b.px) continue;
+                    const int fx = b.offX + x;
+                    const int fy = b.offY + y;
+                    if (fx < 0 || fx >= b.sw || fy < 0 || fy >= b.sh) continue;
+                    const uint32_t pw1 = b.px[size_t(fy) * b.sw + fx] | 0xFF000000u;
+                    if (bpRow && ((tMask >> ((id - 1) & 63)) & 1ull)) {
+                        const uint32_t pw0 = bpRow[x];
+                        if (pw1 == pw0) continue;
+                        const uint32_t sc0 = dRow[x];
+                        const int r0 = int((pw0 >> 16) & 255u), g0 = int((pw0 >> 8) & 255u), b0 = int(pw0 & 255u);
+                        const int r1 = int((pw1 >> 16) & 255u), g1 = int((pw1 >> 8) & 255u), b1 = int(pw1 & 255u);
+                        const int sr = int((sc0 >> 16) & 255u), sg = int((sc0 >> 8) & 255u), sb = int(sc0 & 255u);
+                        const int dr = std::max(0, sr - r0);
+                        const int dg = std::max(0, sg - g0);
+                        const int db = std::max(0, sb - b0);
+                        const int lum0 = (r0 * 3 + g0 * 6 + b0) / 10;
+                        const int lum1 = (r1 * 3 + g1 * 6 + b1) / 10;
+                        const int keep = (lum1 > lum0 + 20)
+                            ? std::max(0, 256 - ((lum1 - lum0 - 20) * 256) / 180)
+                            : 256;
+                        const unsigned orC = unsigned(std::min(255, r1 + ((dr * keep) >> 8)));
+                        const unsigned og = unsigned(std::min(255, g1 + ((dg * keep) >> 8)));
+                        const unsigned ob = unsigned(std::min(255, b1 + ((db * keep) >> 8)));
+                        dRow[x] = ob | (og << 8) | (orC << 16) | 0xFF000000u;
+                    } else {
+                        dRow[x] = pw1;
+                    }
+                }
+            }
+        } else if (anyBound) {
+            for (int i = capped - 1; i >= 0; --i) {
+                const Bound& b = bound[i + 1];
+                if (!b.px) continue;
+                const RECT& o = occs[i].extRect;
+                const int x0 = std::clamp(int(o.left) - sx, 0, cw);
+                const int y0 = std::clamp(int(o.top) - sy, 0, ch);
+                const int x1 = std::clamp(int(o.right) - sx, x0, cw);
+                const int y1 = std::clamp(int(o.bottom) - sy, y0, ch);
+                if (x1 <= x0 || y1 <= y0) continue;
+
+                const BYTE myId = BYTE(i + 1);
+                const int cr = occs[i].cornerR;
+                const int wx0 = int(o.left) - sx;
+                const int wy0 = int(o.top) - sy;
+                const int wx1 = int(o.right) - sx;
+                const int wy1 = int(o.bottom) - sy;
+                const unsigned lwa = b.lwaAlpha;
+
+                if (lwa >= 250) {
+                    for (int y = y0; y < y1; ++y) {
+                        const int fy = b.offY + y;
+                        if (fy < 0 || fy >= b.sh) continue;
+                        const BYTE* mRow = ownerMap + size_t(y) * cw;
+                        uint32_t* dRow = dst + size_t(y) * cw;
+                        const uint32_t* sRow = b.px + size_t(fy) * b.sw;
+                        for (int x = x0; x < x1; ++x) {
+                            const BYTE om = mRow[x];
+                            if (om != 0 && om < myId) continue;
+                            if (cr > 1 && !insideRoundedBox(x, y, wx0, wy0, wx1, wy1, cr)) continue;
+                            const int fx = b.offX + x;
+                            if (fx >= 0 && fx < b.sw) dRow[x] = sRow[fx] | 0xFF000000u;
+                        }
+                    }
+                } else {
+                    int bPadX0 = 0, bPadY0 = 0, bW = 0;
+                    if (b.blurRad > 0) {
+                        blurRgbRegion(dst, cw, cw, ch, x0, y0, x1, y1, b.blurRad,
+                                      blurTmpA, blurCapA, blurTmpB, blurCapB,
+                                      bPadX0, bPadY0, bW);
+                    }
+                    const uint32_t* blurSrc = (bW > 0 && blurTmpA) ? blurTmpA.get() : nullptr;
+                    const unsigned inv = 255u - lwa;
+                    for (int y = y0; y < y1; ++y) {
+                        const int fy = b.offY + y;
+                        if (fy < 0 || fy >= b.sh) continue;
+                        const BYTE* mRow = ownerMap + size_t(y) * cw;
+                        uint32_t* dRow = dst + size_t(y) * cw;
+                        const uint32_t* sRow = b.px + size_t(fy) * b.sw;
+                        const uint32_t* bRow = blurSrc ? (blurSrc + size_t(y - bPadY0) * bW - bPadX0) : dRow;
+                        for (int x = x0; x < x1; ++x) {
+                            const BYTE om = mRow[x];
+                            if (om != 0 && om < myId) continue;
+                            if (cr > 1 && !insideRoundedBox(x, y, wx0, wy0, wx1, wy1, cr)) continue;
+                            const int fx = b.offX + x;
+                            if (fx < 0 || fx >= b.sw) continue;
+                            const uint32_t fg = sRow[fx];
+                            const uint32_t bg = bRow[x];
+                            const unsigned ob = std::min(255u, (((fg & 255u) * lwa + (bg & 255u) * inv + 127u) / 255u));
+                            const unsigned og = std::min(255u, ((((fg >> 8) & 255u) * lwa + ((bg >> 8) & 255u) * inv + 127u) / 255u));
+                            const unsigned orC = std::min(255u, ((((fg >> 16) & 255u) * lwa + ((bg >> 16) & 255u) * inv + 127u) / 255u));
+                            dRow[x] = ob | (og << 8) | (orC << 16) | 0xFF000000u;
+                        }
+                    }
+                }
+            }
+        }
+        ReleaseSRWLockShared(&frameLock);
+        return anyBound;
+    }
+};
+
 class Wallpaper {
     ComPtr<IWICBitmapSource> still;
     bool fromEngine = false;
     std::unique_ptr<uint32_t[]> data;
+    int dataCap = 0;
     wchar_t path[MAX_PATH]{};
     FILETIME stamp{};
     ULONGLONG poll = 0;
     int screenW = 0, screenH = 0;
 
-    // Cached DIB for capturing Wallpaper Engine via WorkerW PrintWindow.
     HDC capDc{};
     HBITMAP capDib{};
     HGDIOBJ capOld{};
     uint32_t* capPixels{};
     int capW = 0, capH = 0;
     uint64_t lastLiveHash = 0;
+    uint64_t lastEngineGen = 0;
     Canvas lastLiveCv{};
     Canvas dataCv{};
     EngineWindow cachedEngine{};
@@ -1513,7 +2952,6 @@ class Wallpaper {
         if (ww < cv.w || wh < cv.h || ww > maxWidth || wh > 8192) return false;
         if (!ensureCap(ww, wh)) return false;
 
-        // Zero only the sparse probe grid instead of clearing the full monitor DIB.
         const int stepY = std::max(1, wh / 32);
         const int stepX = std::max(1, ww / 32);
         for (int y = 0; y < wh; y += stepY) {
@@ -1523,7 +2961,6 @@ class Wallpaper {
         if (!PrintWindow(hwnd, capDc, PW_RENDERFULLCONTENT)) return false;
         GdiFlush();
 
-        // Reject all-zero output if PrintWindow did not capture rendered content.
         bool anyInk = false;
         for (int y = 0; y < wh && !anyInk; y += stepY) {
             const uint32_t* row = capPixels + size_t(y) * ww;
@@ -1548,6 +2985,7 @@ class Wallpaper {
         }
 
         data.reset(new(std::nothrow) uint32_t[size_t(cv.w) * cv.h]);
+        dataCap = data ? (cv.w * cv.h) : 0;
         if (!data) return false;
         double lumSum = 0.0;
         int lumN = 0;
@@ -1619,6 +3057,7 @@ class Wallpaper {
         CHECK_HR(convert->Initialize(scale.Get(), GUID_WICPixelFormat32bppBGRA,
                  WICBitmapDitherTypeNone, nullptr, 0., WICBitmapPaletteTypeCustom));
         data.reset(new(std::nothrow) uint32_t[size_t(cv.w) * cv.h]);
+        dataCap = data ? (cv.w * cv.h) : 0;
         if (!data) return E_OUTOFMEMORY;
         CHECK_HR(convert->CopyPixels(nullptr, cv.w * 4, cv.w * cv.h * 4, reinterpret_cast<BYTE*>(data.get())));
 
@@ -1641,12 +3080,14 @@ public:
         freeCap();
         still.Reset();
         data.reset();
+        dataCap = 0;
         dataCv = {};
         fromEngine = false;
         ready = false;
         poll = 0;
         screenW = screenH = 0;
         lastLiveHash = 0;
+        lastEngineGen = 0;
         lastLiveCv = {};
         cachedEngine = {};
         cachedMonRc = {};
@@ -1654,8 +3095,33 @@ public:
         path[0] = 0;
         stamp = {};
     }
+    bool hasNewLiveEngine(const LiveEngineSource& live, const Canvas& cv) const {
+        const uint64_t gen = live.generation();
+        return gen != 0 && live.hasFrame() && (!ready || !fromEngine || gen != lastEngineGen || dataCv != cv);
+    }
+    bool syncFromLiveEngine(LiveEngineSource& live, Lens& lens, ID3D11Device* dev,
+                            ID3D11DeviceContext* dc, const Canvas& cv, bool force) {
+        const uint64_t gen = live.generation();
+        if (!gen || !live.hasFrame()) return false;
+        if (!force && ready && fromEngine && gen == lastEngineGen && dataCv == cv) return false;
+        const bool smoothLum = (!force && ready && fromEngine);
+        if (!live.cropInto(cv.screenX, cv.screenY, cv.w, cv.h, data, dataCap, avgLum, smoothLum)) {
+            return false;
+        }
+        if (FAILED(lens.feed(dev, dc, data.get(), cv.w, cv.h))) {
+            data.reset();
+            dataCap = 0;
+            dataCv = {};
+            return false;
+        }
+        dataCv = cv;
+        lastEngineGen = gen;
+        fromEngine = true;
+        ready = true;
+        return true;
+    }
     bool refresh(Lens& lens, ID3D11Device* dev, ID3D11DeviceContext* dc,
-                 const Canvas& cv, HWND tray, bool resize) {
+                 const Canvas& cv, HWND tray, bool resize, bool skipEnginePrint = false) {
         const ULONGLONG now = GetTickCount64();
         if (!resize && now < poll) return false;
         poll = now + (ready ? 5000 : 2500);
@@ -1683,9 +3149,9 @@ public:
                 }
             }
         }
-        const bool wpeActive = active || engineRunning;
+        const bool wpeActive = (active && cachedEngine.isWpe) || engineRunning;
 
-        if (active) {
+        if (active && !skipEnginePrint) {
             bool uploaded = false;
             bool capOk = captureEngineWindow(cachedEngine.captureHwnd, lens, dev, dc, cv, resize, uploaded);
             if (!capOk && cachedEngine.wpeHwnd && cachedEngine.wpeHwnd != cachedEngine.captureHwnd) {
@@ -1698,9 +3164,11 @@ public:
                 return uploaded;
             }
         }
+        if (active && skipEnginePrint && !wpeActive) {
+            poll = now + 500;
+            return false;
+        }
 
-        // While Wallpaper Engine is running, fall back to its config file or
-        // preview image rather than the underlying Windows wallpaper.
         wchar_t file[MAX_PATH]{};
         WIN32_FILE_ATTRIBUTE_DATA meta{};
         bool valid = false;
@@ -1757,16 +3225,26 @@ public:
     bool hasCached(const Canvas& cv) const {
         return ready && data && dataCv == cv;
     }
+    bool isFromEngine() const { return fromEngine; }
     bool uploadCached(Lens& lens, ID3D11Device* dev, ID3D11DeviceContext* dc, const Canvas& cv) {
         if (!hasCached(cv)) return false;
         return SUCCEEDED(lens.feed(dev, dc, data.get(), cv.w, cv.h));
     }
+    bool copyCachedInto(const Canvas& cv, uint32_t* dst) const {
+        if (!dst || !hasCached(cv)) return false;
+        memcpy(dst, data.get(), size_t(cv.w) * cv.h * sizeof(uint32_t));
+        return true;
+    }
+    bool copyCachedDesktopInto(const Canvas& cv, const BYTE* ownerMap, uint32_t* dst) const {
+        if (!dst || !ownerMap || !hasCached(cv)) return false;
+        const size_t n = size_t(cv.w) * cv.h;
+        for (size_t i = 0; i < n; ++i) {
+            if (ownerMap[i] == 0) dst[i] = data[i];
+        }
+        return true;
+    }
 };
 
-// Both hosts sample the same composition surface. Only a fixed, inset part
-// of the resting pill uses the native blurred window. Its exact complement
-// belongs to the transparent popup, including all moving edges and shadow.
-// A region is local to its HWND. Keep all comparisons in screen coordinates.
 bool traySegment(HWND tray, RECT& box) {
     RECT bounds{};
     if (!owned(tray) || !GetWindowRect(tray, &bounds)) return false;
@@ -1782,8 +3260,6 @@ bool traySegment(HWND tray, RECT& box) {
            box.top >= bounds.top && box.bottom <= bounds.bottom;
 }
 
-// Only correct an observed inversion. Unrelated topmost windows (tooltips,
-// previews, menus) can be interleaved with the five dock windows.
 bool below(HWND upper, HWND lower) {
     if (!upper || !lower || upper == lower) return false;
     HWND up = lower, down = upper;
@@ -1806,8 +3282,6 @@ void keepAbove(HWND upper, HWND lower) {
     if (after != upper) SetWindowPos(upper, after, 0, 0, 0, 0, orderFlags);
 }
 
-// Places upper immediately above anchor so it sits over Start/tray without
-// jumping above TaskListThumbnailWnd, tooltips, or shell menus.
 void placeJustAbove(HWND upper, HWND anchor, bool show) {
     if (!upper || !anchor) return;
     const bool visible = IsWindowVisible(upper) != FALSE;
@@ -1842,14 +3316,11 @@ struct LayerFrame {
 
 UINT layerOpen{}, layerUpdate{}, layerClose{};
 
-// A single pending frame replaces older ones during re-centering. Messages
-// carry no pointers. The worker owns the mailbox, the shell thread owns
-// region handles, Start tracking, and the crest HWND.
 class DockLayer {
     SRWLOCK lock = SRWLOCK_INIT;
     LayerFrame latest{};
     std::atomic<bool> queued{false};
-    HWND attached{};  // worker only
+    HWND attached{};
 
     HWND host{}, tray{}, start{}, crest{};
     bool busy = false;
@@ -1882,7 +3353,6 @@ class DockLayer {
             DeleteObject(region);
             return false;
         }
-        // Ownership transferred to the window. Never recursively force WM_PAINT.
         RedrawWindow(host, nullptr, nullptr, RDW_INVALIDATE | RDW_NOERASE | RDW_NOCHILDREN);
         return true;
     }
@@ -1906,23 +3376,17 @@ class DockLayer {
             if (GetRgnBox(live, &box) < SIMPLEREGION || box.left != s.x ||
                 box.right != s.x + s.w || box.top != s.y || box.bottom != s.y + s.h) {
                 drop(live);
-                return;  // StartAllBack hasn't finished updating the layer yet.
+                return;
             }
             drop(original);
             original = live;
             live = nullptr;
             originalBox = liveBox;
         } else if (!EqualRect(&originalBox, &liveBox)) {
-            // The tray moved before the native layer caught up. Never restore
-            // a saved region belonging to the previous segment.
             drop(live);
             return;
         }
         drop(live);
-        // The shader only ever expands the resting pill. Inset the native
-        // blur enough to stay inside even at half-pixel anti-aliased corners.
-        // Use one region for both windows so no approximated cap can project
-        // through transparent pixels when the cursor approaches an end.
         if (!crest || cv.w < s.w || cv.h < s.h) return;
         constexpr int inset = 2;
         const int diameter = std::max(2, f.diameter - 2 * inset);
@@ -1938,7 +3402,6 @@ class DockLayer {
             drop(outside); drop(copy); drop(clipped);
             return;
         }
-        // After a successful SetWindowRgn the HWND owns the region.
         if (!SetWindowRgn(crest, outside, FALSE)) {
             drop(outside); drop(copy); drop(clipped);
             return;
@@ -2034,8 +3497,6 @@ class DockLayer {
         if (!pos || (pos->flags & SWP_NOZORDER)) return;
         const HWND after = pos->hwndInsertAfter;
         if (after == floor || after == HWND_BOTTOM) return;
-        // Preserve valid native moves and prevent crossings before a new
-        // stacking order can briefly cover the raised icons or the tray.
         bool crosses = after == HWND_TOP || after == HWND_TOPMOST;
         if (after == HWND_NOTOPMOST) {
             crosses = !(GetWindowLongPtrW(floor, GWL_EXSTYLE) & WS_EX_TOPMOST);
@@ -2064,9 +3525,6 @@ class DockLayer {
         }
     }
 
-    // Dynamic shyness cloaks Shell_TrayWnd and fades SIBTranslucentLayer's
-    // LWA_ALPHA from 255 -> 0 over ~90 ms. Keep crest visible while the fade
-    // runs so the 2 px rim fades out with the body, then hide immediately at 0.
     bool shouldHideCrest(BYTE hostA) const {
         if (!tray || !host || !IsWindowVisible(tray) || !IsWindowVisible(host) || hostA == 0)
             return true;
@@ -2090,7 +3548,6 @@ class DockLayer {
         return false;
     }
 
-    // Synchronous slide and alpha tracking on Explorer's UI thread.
     void syncCrestOnMove() {
         if (!crest || !host || !tray) return;
         const BYTE hostA = readHostAlpha();
@@ -2140,7 +3597,7 @@ class DockLayer {
         syncCrestOnMove();
         order();
         busy = false;
-        post(host);  // re-check geometry only after the native position messages finish
+        post(host);
     }
 
     void refresh() {
@@ -2162,8 +3619,6 @@ class DockLayer {
             (box.right - box.left) == s.w && (box.bottom - box.top) == s.h;
         const BYTE hostA = readHostAlpha();
         const bool visible = crest && f.show && cv.padT > 0 && aligned && !shouldHideCrest(hostA);
-        // One unavailable region needn't blink an already aligned crest.
-        // Never move or reveal a window using unverified geometry.
         const auto now = GetTickCount64();
         if (match) syncLayerRgn(f);
         const bool hold = visible && !haveBox && lastAligned && now - lastAligned <= 45 &&
@@ -2225,8 +3680,6 @@ class DockLayer {
             self.host = w;
             self.tray = bar;
             const BYTE initA = self.readHostAlpha();
-            // WS_EX_LAYERED + TRANSPARENT keeps even the idle shadow out of
-            // input hit testing across application threads.
             self.crest = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT | WS_EX_LAYERED |
                 WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC", L"",
                 WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -2351,19 +3804,14 @@ BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF crKey, BYTE bAlp
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute);
 BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, WinCompAttrData* data);
 
-// Full-surface DSLR convex optical liquid glass shader for StartAllBack Jump
-// Lists (SIBJumpView), Start Menu (DV2ControlHost), and context menus (#32768).
-// Bends rays continuously across the entire glass interior like a thick convex
-// camera lens, pairing dock-style innerPull shoulder folds and lateral RGB
-// dispersion with a crisp specular rim and zero muddy drop shadow.
 constexpr char menuOptics[] = R"HLSL(
 cbuffer MenuSettings : register(b0) {
     float2 canvasSize; float dpi; float radius;
-    float4 boxRect;     // left, top, right, bottom of menu inside padded canvas
-    float4 optics1;     // refractScale, dispScale, rimScale, blurLod
-    float4 optics2;     // tint, labelsReady, darkTint, sourceReady
-    float4 pointer;     // cursorX, cursorY, glowAmt, pad0
-    float4 inputInfo;   // inputW, inputH, offsetX, offsetY
+    float4 boxRect;
+    float4 optics1;
+    float4 optics2;
+    float4 pointer;
+    float4 inputInfo;
 };
 Texture2D<float4> scene : register(t0);
 Texture2D<float> labelMask : register(t1);
@@ -2416,10 +3864,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
 
     float cov = saturate(0.5 - sd);
 
-    // Two-sided analytic C-infinity outward field: subtracts opposite wall
-    // potentials so it passes smoothly through zero at both centerlines (zero
-    // center pinch, zero 45-degree seam, zero corner flat-spot) while matching
-    // the exact rounded-corner arc at the boundary.
     float minHalf = min(halfSize.x, halfSize.y);
     float depth = max(0.0, -sd);
     float2 dPos = max(halfSize - rel, 0.25);
@@ -2437,9 +3881,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float cornerW = smoothstep(0.0, max(1.0, r * 0.65), cLen);
     float2 n = (fieldLen > 1e-6 || cLen > 0.001) ? normalize(lerp(nSmooth, nCorner, cornerW)) : float2(0.0, -1.0);
 
-    // Exact dock glass optics paired with stronger inside-out liquid bending:
-    // centerBow + innerPull bend smoothly outward across the whole interior
-    // without opposing cancellation, folding crisply into the outer convex bevel.
     float rimThick = min(22.0 * dpi, minHalf * 0.44);
     float edge = saturate(1.0 - depth / max(1.0, rimThick));
     float bend = edge * edge * sqrt(edge);
@@ -2474,7 +3915,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         rgb = darkTint ? float3(0.09, 0.09, 0.09) : float3(0.88, 0.88, 0.88);
     }
 
-    // Preserve the lens and its prism, independently of the dock's Cool tint.
     float keep = darkTint ? lerp(0.92, 0.56, tintAmt) : lerp(0.96, 0.72, tintAmt);
     rgb = rgb * keep + (darkTint ? 10.0 : 15.0) / 255.0;
 
@@ -2487,7 +3927,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float specTL = (dotTL2 * dotTL2) * rimBand * 0.58;
     float specBR = (dotBR * dotBR * dotBR) * rimBand * 0.26;
 
-    // Minimal glass-edge thickness shade matching the clean no-shadow silhouette.
     float tirBand = saturate(1.0 - abs(depth - 2.2 * dpi) / max(1.0 * dpi, 1.8 * dpi));
     float darkRim = saturate(1.0 - depth / max(1.0 * dpi, 1.3 * dpi)) * max(0.0, n.y * 0.85) * 0.035
                   + tirBand * (darkTint ? 0.024 : 0.016);
@@ -2497,8 +3936,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float shade = darkRim * (90.0 / 255.0) * rimScale;
     float3 baseGlass = saturate(rgb + gloss.xxx - shade.xxx);
 
-    // Sample in menu coordinates, never through the refracted UVs. Luminance
-    // alone would dim bright wallpaper over the entire menu.
     if (labelsReady && sourceReady > 0.5) {
         float coverage = labelMask.Load(int3(int2(p - boxRect.xy), 0));
         float bgLuma = dot(baseGlass, float3(0.2126, 0.7152, 0.0722));
@@ -2511,9 +3948,6 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
 }
 )HLSL";
 
-// Build an R8 mask from a read-only copy of the native client surface.
-// Bright backdrop pixels are never candidates. A flattened or empty client
-// produces no mask, so the lens always fails open to clear glass.
 bool makeMenuLabelMask(const RGBQUAD* src, int sw, int sh, int x0, int y0,
                        BYTE* mask, int w, int h, UINT dpi, bool jumpList) {
     if (!src || !mask || w < 32 || h < 32 || w > 4096 || h > 2160 || w * h > 2097152 ||
@@ -2540,8 +3974,6 @@ bool makeMenuLabelMask(const RGBQUAD* src, int sw, int sh, int x0, int y0,
             if (lo >= 48 && lo * 4 >= a * 3 && hi - lo <= 38) dst[x] = BYTE(lo);
         }
 
-        // Suppress separators, solid fills, isolated symbols and the jump
-        // list's icon gutter. Headings start to the left of that gutter.
         int first = -1, last = 0, runs = 0;
         auto finishWord = [&] {
             if (first < 0) return;
@@ -2571,8 +4003,6 @@ bool makeMenuLabelMask(const RGBQUAD* src, int sw, int sh, int x0, int y0,
     }
     if (strokes < 4 || clear < sw * sh / 32 || clear == 0) return false;
 
-    // Pre-filter once per client change. The pixel shader only needs a
-    // single unwarped lookup, even while the pointer moves the lens.
     std::unique_ptr<BYTE[]> temp(new (std::nothrow) BYTE[count]());
     if (!temp) return false;
     const int norm = (radius + 1) * (radius + 1);
@@ -2611,8 +4041,6 @@ std::unique_ptr<BYTE[]> readMenuLabels(HWND menu, const RECT& mr, UINT dpi, bool
     const int x0 = origin.x - mr.left, y0 = origin.y - mr.top;
     if (sw < 1 || sh < 1 || x0 < 0 || y0 < 0 || sw > w - x0 || sh > h - y0) return {};
 
-    // This is only a source DC. No paint requests, drawing or window state
-    // changes. Discard the temporary color data on the capture thread.
     HDC dc = GetDC(menu);
     if (!dc) return {};
     HDC mem = CreateCompatibleDC(dc);
@@ -2640,7 +4068,6 @@ struct MenuSlot {
     static constexpr int kStartMenu = 1;
     static constexpr int kContextBase = 2;
 
-    // Shared (protected by menuLock)
     HWND menuHwnd{};
     HWND glassHwnd{};
     bool subclassed = false;
@@ -2658,10 +4085,8 @@ struct MenuSlot {
     ULONGLONG capTime = 0;
     ULONGLONG armedTime = 0;
 
-    // This counter is only a repaint notification. Native drawing is untouched.
     std::atomic<uint64_t> labelPaint{0};
 
-    // Worker-only GPU/DComp resources
     ComPtr<ID3D11Texture2D> labelTex;
     ComPtr<ID3D11ShaderResourceView> labelView;
     HWND labelMenu{};
@@ -2684,8 +4109,9 @@ struct MenuSlot {
     ComPtr<ID3D11Texture2D> inputTex, outputTex;
     ComPtr<ID3D11ShaderResourceView> inputView;
     ComPtr<ID3D11RenderTargetView> outputTarget;
-    int surfW{}, surfH{}, inW{}, inH{};
+    int surfW{}, surfH{}, inW{}, inH{}, inMips{};
     uint64_t uploadedCapGen = 0;
+    ULONGLONG lastLiveUploadAt = 0;
     RECT uploadedMenuRect{};
     float avgLum = 64.f;
     float curX = 0.f, curY = 0.f, curGlow = 0.f;
@@ -2695,7 +4121,6 @@ struct MenuSlot {
     bool rendered = false;
     HWND boundGlassHwnd{};
 
-    // Worker-only live backdrop change detection state
     RECT lastLiveRect{};
     uint64_t lastLayoutHash = 0;
     uint64_t lastCapPixelHash = 0;
@@ -2705,6 +4130,20 @@ struct MenuSlot {
     ULONGLONG pendingSettleAt = 0;
     bool openSettleDone = false;
     bool liveTrackInit = false;
+
+    SceneOcc occs[kMaxSceneOccluders]{};
+    int occCount = 0;
+    std::unique_ptr<BYTE[]> pixelOwner;
+    int ownerW = 0, ownerH = 0;
+    RECT ownerRect{};
+    uint64_t ownerOccHash = 0;
+    uint64_t uploadedEngineGen = 0;
+    uint64_t uploadedWinGen = 0;
+    bool hasDesktopGap = false;
+    bool hasLiveApp = false;
+    bool hasStaticOcc = false;
+    bool hasTranslucentApp = false;
+    LiveWindowSource::DeltaBase deltaBase{};
 
     void releaseGpu() {
         resetLabels();
@@ -2716,8 +4155,9 @@ struct MenuSlot {
         outputTex.Reset();
         inputView.Reset();
         inputTex.Reset();
-        surfW = surfH = inW = inH = 0;
+        surfW = surfH = inW = inH = inMips = 0;
         uploadedCapGen = 0;
+        lastLiveUploadAt = 0;
         uploadedMenuRect = {};
         rendered = false;
         boundGlassHwnd = nullptr;
@@ -2729,6 +4169,18 @@ struct MenuSlot {
         openedAt = lastProbeAt = lastLiveRefreshAt = pendingSettleAt = 0;
         openSettleDone = false;
         liveTrackInit = false;
+        occCount = 0;
+        pixelOwner.reset();
+        ownerW = ownerH = 0;
+        ownerRect = {};
+        ownerOccHash = 0;
+        uploadedEngineGen = 0;
+        uploadedWinGen = 0;
+        hasDesktopGap = false;
+        hasLiveApp = false;
+        hasStaticOcc = false;
+        hasTranslucentApp = false;
+        deltaBase.reset();
     }
 };
 
@@ -2836,9 +4288,6 @@ void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& tar
             DwmSetWindowAttribute(w, DWMWA_CLOAK, &on, sizeof(on));
     };
 
-    // Hide our own glass and cloak overlapping/replacing menus before capture.
-    // Side-by-side parent context menus are left untouched so cascading submenus
-    // never cause the parent menu to flicker.
     HWND cloakedList[kMaxMenuSlots]{};
     int cloakedCount = 0;
     bool flushed = false;
@@ -2981,7 +4430,6 @@ void syncMenuGlassAlpha(HWND menuW, HWND glassW) {
     BYTE a = 255;
     DWORD fl = 0;
     if (menuW && GetLayeredWindowAttributes(menuW, nullptr, &a, &fl) && (fl & LWA_ALPHA)) {
-        // Mirror current fade alpha from StartAllBack's menu window.
     } else {
         a = 255;
     }
@@ -3312,8 +4760,6 @@ class MenuGlassRenderer {
     std::unique_ptr<uint32_t[]> cropBuf;
     int cropCap = 0;
 
-    // Dedicated sleeping async capture thread so DwmFlush / BitBlt refreshes
-    // never block the main dock + menu render thread (0% CPU while sleeping).
     struct AsyncCapReq {
         bool pending = false;
         int slotIdx = -1;
@@ -3329,9 +4775,6 @@ class MenuGlassRenderer {
     HANDLE capWakeEvent{};
     HANDLE capThread{};
 
-    // One replaceable request and one completed result per menu. The capture
-    // thread never touches GPU state. An epoch invalidates late results from
-    // an earlier opening, position, DPI or device.
     struct LabelJob {
         HWND menu{};
         RECT rect{};
@@ -3414,8 +4857,6 @@ class MenuGlassRenderer {
             }
         }
 
-        // Wait for a real repaint after the initial open and settle probes.
-        // Coalesce bursts of hover paints without polling the client at idle.
         const bool settle = slot.labelSettleAt && now >= slot.labelSettleAt;
         if (!slot.labelLastRead || revision != slot.labelRequested || settle) {
             constexpr DWORD minInterval = 48;
@@ -3430,8 +4871,6 @@ class MenuGlassRenderer {
                     SetEvent(capWakeEvent);
                     slot.labelLastRead = now;
                     slot.labelRequested = revision;
-                    // The idle loop normally waits up to 80 ms. Check for
-                    // this result once on the next frame instead.
                     delay = std::min<DWORD>(delay, 8);
                     if (settle) slot.labelSettleAt = 0;
                 }
@@ -3456,8 +4895,6 @@ class MenuGlassRenderer {
     void stopCapThread() {
         if (capStopEvent) SetEvent(capStopEvent);
         if (capThread) {
-            // The capture thread owns outstanding label reads and uses this
-            // renderer's locks. Join it before releasing them on unload.
             WaitForSingleObject(capThread, INFINITE);
             CloseHandle(capThread);
             capThread = nullptr;
@@ -3516,48 +4953,92 @@ class MenuGlassRenderer {
         return hash;
     }
 
-    static uint64_t computeOverlapLayoutHash(const RECT& mr) {
+    static void queryMenuOccluders(const RECT& target, int selfSlot, const RECT* dockSeg,
+                                   HWND tray, SceneOcc (&outOccs)[kMaxSceneOccluders],
+                                   int& outCount, uint64_t& outHash) {
         struct Query {
             RECT target;
+            int selfSlot;
+            HWND tray;
+            DWORD trayTid;
+            SceneOcc* occs;
+            int count = 0;
             uint64_t hash = 14695981039346656037ull;
             int order = 0;
             static BOOL CALLBACK visit(HWND w, LPARAM lp) {
                 auto* q = reinterpret_cast<Query*>(lp);
+                bool isSiblingContext = false;
                 for (int k = 0; k < kMaxMenuSlots; ++k) {
-                    if (w == g_menuHwndFast[k].load(std::memory_order_relaxed) ||
-                        w == g_menuGlassFast[k].load(std::memory_order_relaxed)) return TRUE;
+                    const HWND mh = g_menuHwndFast[k].load(std::memory_order_relaxed);
+                    const HWND gh = g_menuGlassFast[k].load(std::memory_order_relaxed);
+                    if (w == mh || w == gh) {
+                        if (k == q->selfSlot) return TRUE;
+                        const bool sameGroup = (q->selfSlot >= MenuSlot::kContextBase && k >= MenuSlot::kContextBase);
+                        if (!sameGroup) return TRUE;
+                        if (w == gh) return TRUE;
+                        isSiblingContext = true;
+                    }
                 }
                 if (!IsWindowVisible(w) || IsIconic(w)) return TRUE;
                 DWORD clk = 0;
                 if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &clk, sizeof(clk))) && clk != 0) return TRUE;
-                wchar_t cls[48]{};
-                if (GetClassNameW(w, cls, 48)) {
+                const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+                if (ex & WS_EX_TRANSPARENT) return TRUE;
+                if (ex & WS_EX_LAYERED) {
+                    BYTE a = 255;
+                    DWORD fl = 0;
+                    if (GetLayeredWindowAttributes(w, nullptr, &a, &fl) && (fl & LWA_ALPHA) && a < 16) return TRUE;
+                }
+                wchar_t cls[64]{};
+                if (GetClassNameW(w, cls, 64)) {
                     if (!wcscmp(cls, L"SIBResizeLayer") || !wcscmp(cls, L"tooltips_class32") ||
                         !wcscmp(cls, L"TaskListThumbnailWnd") || !wcscmp(cls, L"Progman") ||
-                        !wcscmp(cls, L"WorkerW") || !wcsncmp(cls, L"WPE", 3)) return TRUE;
+                        !wcscmp(cls, L"WorkerW") || !wcsncmp(cls, L"WPE", 3) ||
+                        !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd") ||
+                        !wcscmp(cls, L"SIBTranslucentLayer") || !wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
+                        !wcscmp(cls, L"EdgeUiInputTopWndClass") || !wcscmp(cls, L"EdgeUiInputWndClass") ||
+                        !wcscmp(cls, L"DummyDwmListenerWindow") || !wcscmp(cls, L"MultitaskingViewFrame")) return TRUE;
+                    if (q->tray && !wcscmp(cls, L"Button") && GetWindow(w, GW_OWNER) == q->tray &&
+                        GetWindowThreadProcessId(w, nullptr) == q->trayTid) return TRUE;
                 }
                 RECT wr{};
                 if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &wr, sizeof(wr)))) {
                     if (!GetWindowRect(w, &wr)) return TRUE;
                 }
+                if ((wr.right - wr.left) < 16 || (wr.bottom - wr.top) < 16) return TRUE;
                 RECT inter{};
                 if (!IntersectRect(&inter, &wr, &q->target)) return TRUE;
-                const uint64_t v1 = uint64_t(reinterpret_cast<uintptr_t>(w)) ^ (uint64_t(++q->order) << 48);
+                const bool live = !isSiblingContext && isOpaquePrintableWindow(w);
+                if (q->count < kMaxSceneOccluders) {
+                    q->occs[q->count++] = {w, wr, live ? windowCornerRadius(w) : 0, live, false};
+                }
+                const uint64_t v1 = uint64_t(reinterpret_cast<uintptr_t>(w)) ^ (uint64_t(++q->order) << 48) ^ (live ? 0x100000000ull : 0ull);
                 const uint64_t v2 = (uint64_t(uint16_t(wr.left)) << 48) | (uint64_t(uint16_t(wr.top)) << 32) |
                                     (uint64_t(uint16_t(wr.right)) << 16) | uint64_t(uint16_t(wr.bottom));
                 q->hash ^= v1; q->hash *= 1099511628211ull;
                 q->hash ^= v2; q->hash *= 1099511628211ull;
                 return TRUE;
             }
-        } q{mr};
+        } q{target, selfSlot, tray, tray ? GetWindowThreadProcessId(tray, nullptr) : 0u, outOccs};
         EnumWindows(Query::visit, reinterpret_cast<LPARAM>(&q));
-        return q.hash;
+        if (dockSeg && (dockSeg->right > dockSeg->left) && (dockSeg->bottom > dockSeg->top)) {
+            RECT inter{};
+            if (IntersectRect(&inter, dockSeg, &target)) {
+                if (q.count < kMaxSceneOccluders) {
+                    q.occs[q.count++] = {nullptr, *dockSeg, 0, false, false};
+                }
+                const uint64_t dv = (uint64_t(uint16_t(dockSeg->left)) << 48) |
+                                    (uint64_t(uint16_t(dockSeg->top)) << 32) |
+                                    (uint64_t(uint16_t(dockSeg->right)) << 16) |
+                                    uint64_t(uint16_t(dockSeg->bottom));
+                q.hash ^= dv ^ 0xD0C4D0C4ULL;
+                q.hash *= 1099511628211ull;
+            }
+        }
+        outCount = q.count;
+        outHash = q.hash;
     }
 
-    // Zero-flicker async live backdrop refresh: temporarily excludes the open
-    // menu and glass windows from screen capture for a single VSync (invisible
-    // on the live monitor), BitBlts the updated area behind the menu, and
-    // immediately restores WDA_NONE so OBS and screenshots see the menu.
     bool refreshBackdropLive(MenuSlot& slot, int slotIdx, HWND mh, HWND gh,
                              const RECT& mr, uint64_t prevHash, const RECT& uploadedRect) {
         if (!mh || !IsWindow(mh) || !IsWindowVisible(mh) || !gh || !IsWindow(gh)) return false;
@@ -3759,11 +5240,18 @@ public:
     }
 
     void tick(ID3D11Device* dev, ID3D11DeviceContext* dc, IDCompositionDevice* comp,
-              const Options& opt, float dtSec, DWORD& delay) {
+              LiveEngineSource& liveEngine, LiveWindowSource& liveWindows,
+              const RECT* dockSegRect, HWND tray,
+              const Options& opt, float dtSec, DWORD& delay,
+              RECT (&menuDemandOut)[kMaxMenuSlots], int& menuDemandCount,
+              LiveWindowSource::AppReq (&winDemandOut)[LiveWindowSource::kMaxApps],
+              int& winDemandCount, bool& needStaticDesktopOut) {
+        menuDemandCount = 0;
+        winDemandCount = 0;
+        needStaticDesktopOut = false;
         if (g_menuScanPending.load(std::memory_order_acquire)) scanExisting();
         const int visMask = g_menuVisibleMask.load(std::memory_order_acquire);
         if (!visMask) {
-            // Release any lingering closed menu surfaces promptly so idle VRAM is 0.
             bool freed = false;
             for (int k = 0; k < kMaxMenuSlots; ++k) {
                 if (g_menuSlots[k].surface) {
@@ -3776,6 +5264,19 @@ public:
         }
         if (!dev || !dc || !comp) return;
         if (FAILED(ensurePipeline(dev))) return;
+
+        auto pushWinDemand = [&](HWND hwnd, const RECT& roi) {
+            if (!hwnd) return;
+            for (int i = 0; i < winDemandCount; ++i) {
+                if (winDemandOut[i].hwnd == hwnd) {
+                    UnionRect(&winDemandOut[i].roi, &winDemandOut[i].roi, &roi);
+                    return;
+                }
+            }
+            if (winDemandCount < LiveWindowSource::kMaxApps) {
+                winDemandOut[winDemandCount++] = {hwnd, roi};
+            }
+        };
 
         bool anyCommitted = false;
         const DWORD frameMs = DWORD(std::clamp(opt.frameMs, 8, 33));
@@ -3831,50 +5332,98 @@ public:
             const int ch = mhPx + pad * 2;
             if (mw < 32 || mhPx < 32 || cw > 4096 || ch > 2160) continue;
 
-            // Non-blocking area-change detector: refreshes asynchronously on a
-            // separate capture thread ONLY when the menu itself moves/resizes,
-            // a real desktop window behind the menu changes, or a fast open
-            // transition finishes settling. Never polls screen pixels or stalls
-            // the main render thread (full native FPS while hovering).
+            const int inMargin = 56;
+            const int inWantW = std::min(4096, mw + inMargin * 2);
+            const int inWantH = std::min(2160, mhPx + inMargin * 2);
+            const RECT inRect{mr.left - inMargin, mr.top - inMargin,
+                              mr.left - inMargin + inWantW, mr.top - inMargin + inWantH};
+
             const ULONGLONG now = GetTickCount64();
+            bool rectChanged = false;
+            bool layoutChangedNow = false;
             if (menuVis) {
                 if (!slot.liveTrackInit) {
                     slot.openedAt = now;
                     slot.openSettleDone = false;
                     slot.lastLiveRect = mr;
-                    slot.lastLayoutHash = computeOverlapLayoutHash(mr);
+                    queryMenuOccluders(inRect, k, dockSegRect, tray, slot.occs, slot.occCount, slot.lastLayoutHash);
                     slot.lastProbeAt = now;
                     slot.lastLiveRefreshAt = now;
                     slot.pendingSettleAt = 0;
                     slot.liveTrackInit = true;
                 } else {
-                    const bool rectChanged = !EqualRect(&mr, &slot.lastLiveRect);
-                    bool layoutChangedNow = false;
-                    if (now - slot.lastProbeAt >= 120) {
-                        const uint64_t lHash = computeOverlapLayoutHash(mr);
-                        layoutChangedNow = (lHash != slot.lastLayoutHash);
-                        slot.lastLayoutHash = lHash;
+                    rectChanged = !EqualRect(&mr, &slot.lastLiveRect);
+                    if (rectChanged || now - slot.lastProbeAt >= 110) {
+                        SceneOcc probeOccs[kMaxSceneOccluders]{};
+                        int probeCount = 0;
+                        uint64_t lHash = 0;
+                        queryMenuOccluders(inRect, k, dockSegRect, tray, probeOccs, probeCount, lHash);
+                        if (lHash != slot.lastLayoutHash) {
+                            layoutChangedNow = true;
+                            slot.occCount = probeCount;
+                            for (int i = 0; i < probeCount; ++i) slot.occs[i] = probeOccs[i];
+                            slot.lastLayoutHash = lHash;
+                        }
                         slot.lastProbeAt = now;
                     }
-                    const bool openSettleDue = !slot.openSettleDone && (now - slot.openedAt >= 160);
-                    const bool extraSettleDue = (slot.pendingSettleAt != 0 && now >= slot.pendingSettleAt);
-                    bool wantRefresh = false;
-                    if (rectChanged) {
-                        slot.lastLiveRect = mr;
-                        slot.pendingSettleAt = now + 150;
-                        if (now - slot.lastLiveRefreshAt >= 60) wantRefresh = true;
-                    } else if (layoutChangedNow) {
-                        slot.pendingSettleAt = now + 180;
-                        wantRefresh = true;
-                    } else if (openSettleDue || extraSettleDue) {
-                        if (openSettleDue) slot.openSettleDone = true;
-                        if (extraSettleDue) slot.pendingSettleAt = 0;
-                        wantRefresh = true;
+                }
+            }
+
+            uint64_t transMask = 0;
+            if (menuVis) {
+                for (int i = 0; i < slot.occCount; ++i) {
+                    const bool tr = slot.occs[i].liveApp && liveWindows.isTranslucent(slot.occs[i].hwnd);
+                    slot.occs[i].translucent = tr;
+                    if (tr) transMask |= (1ull << (i & 63));
+                }
+            }
+            const uint64_t effOccHash = slot.lastLayoutHash ^ (transMask * 0x9E3779B97F4A7C15ULL);
+            const bool ownerRebuilt = menuVis && buildOwnerMap(
+                slot.pixelOwner, slot.ownerW, slot.ownerH, slot.ownerRect, slot.ownerOccHash,
+                inRect, inWantW, inWantH, effOccHash, slot.occs, slot.occCount,
+                slot.hasDesktopGap, slot.hasLiveApp, slot.hasStaticOcc, slot.hasTranslucentApp);
+
+            if (menuVis && slot.hasDesktopGap && menuDemandCount < kMaxMenuSlots) {
+                menuDemandOut[menuDemandCount++] = inRect;
+                if (slot.hasTranslucentApp) needStaticDesktopOut = true;
+            }
+            if (menuVis && slot.hasLiveApp) {
+                for (int i = 0; i < slot.occCount; ++i) {
+                    if (slot.occs[i].visibleInRoi && slot.occs[i].liveApp && slot.occs[i].hwnd) {
+                        RECT inter{};
+                        if (IntersectRect(&inter, &slot.occs[i].extRect, &inRect)) {
+                            pushWinDemand(slot.occs[i].hwnd, inter);
+                        }
                     }
-                    if (wantRefresh) {
-                        slot.lastLiveRefreshAt = now;
-                        queueAsyncRefresh(k, mh, gh, mr, slot.lastCapPixelHash, slot.uploadedMenuRect);
-                    }
+                }
+            }
+
+            bool allLiveAppsReady = true;
+            const uint64_t liveWinGen = (menuVis && slot.hasLiveApp)
+                                      ? liveWindows.generationFor(slot.occs, slot.occCount, &allLiveAppsReady) : 0;
+            const uint64_t liveEngGen = (menuVis && slot.hasDesktopGap && liveEngine.hasFrame())
+                                      ? liveEngine.generation() : 0;
+
+            if (menuVis && slot.liveTrackInit) {
+                const bool fullyLiveCovered = !slot.hasStaticOcc &&
+                                              (!slot.hasDesktopGap || liveEngine.hasFrame()) &&
+                                              (!slot.hasLiveApp || allLiveAppsReady);
+                const bool extraSettleDue = (slot.pendingSettleAt != 0 && now >= slot.pendingSettleAt);
+                bool wantRefresh = false;
+                if (rectChanged) {
+                    slot.lastLiveRect = mr;
+                    slot.pendingSettleAt = now + 150;
+                    if (!fullyLiveCovered && now - slot.lastLiveRefreshAt >= 60) wantRefresh = true;
+                } else if (layoutChangedNow) {
+                    slot.pendingSettleAt = now + 180;
+                    if (!fullyLiveCovered) wantRefresh = true;
+                } else if (extraSettleDue) {
+                    slot.pendingSettleAt = 0;
+                    if (!fullyLiveCovered) wantRefresh = true;
+                }
+                if (wantRefresh) {
+                    slot.lastLiveRefreshAt = now;
+                    queueAsyncRefresh(k, mh, gh, mr, slot.lastCapPixelHash, slot.uploadedMenuRect);
                 }
             }
 
@@ -3909,12 +5458,23 @@ public:
                 slot.rendered = false;
             }
 
-            const int inMargin = 56;
-            const int inWantW = std::min(4096, mw + inMargin * 2);
-            const int inWantH = std::min(2160, mhPx + inMargin * 2);
             bool freshTex = false;
-            const bool needUpload = !slot.inputView || slot.inW != inWantW || slot.inH != inWantH ||
-                                    slot.uploadedCapGen != capGen || !EqualRect(&slot.uploadedMenuRect, &mr);
+            const int wantMips = wantMipLevels(opt.blur);
+            const bool engineChanged = (liveEngGen != slot.uploadedEngineGen);
+            const bool winChanged = (liveWinGen != slot.uploadedWinGen);
+            const bool baseChanged = !slot.inputView || slot.inW != inWantW || slot.inH != inWantH ||
+                                     slot.inMips != wantMips || slot.uploadedCapGen != capGen ||
+                                     !EqualRect(&slot.uploadedMenuRect, &mr);
+            bool needUpload = baseChanged || engineChanged || winChanged ||
+                              (ownerRebuilt && (liveEngGen != 0 || liveWinGen != 0));
+            constexpr ULONGLONG kMenuLiveMinMs = 33;
+            if (needUpload && !baseChanged && !ownerRebuilt && slot.lastLiveUploadAt != 0) {
+                const ULONGLONG elapsed = now - slot.lastLiveUploadAt;
+                if (elapsed < kMenuLiveMinMs) {
+                    needUpload = false;
+                    delay = std::min<DWORD>(delay, DWORD(kMenuLiveMinMs - elapsed));
+                }
+            }
             if (needUpload && capGen > 0) {
                 const int needCount = inWantW * inWantH;
                 if (cropCap < needCount) {
@@ -3922,8 +5482,6 @@ public:
                     cropCap = cropBuf ? needCount : 0;
                 }
                 bool copied = false;
-                double lumSum = 0.0;
-                int lumN = 0;
                 AcquireSRWLockShared(&g_menuLock);
                 if (slot.capPixels && slot.capW > 0 && slot.capH > 0 && cropBuf) {
                     const int ox0 = mr.left - inMargin - slot.capX;
@@ -3934,39 +5492,76 @@ public:
                         uint32_t* dRow = cropBuf.get() + size_t(y) * inWantW;
                         for (int x = 0; x < inWantW; ++x) {
                             const int sx = std::clamp(ox0 + x, 0, slot.capW - 1);
-                            const uint32_t px = sRow[sx];
-                            dRow[x] = px;
-                            if (x >= inMargin && x < inMargin + mw && y >= inMargin && y < inMargin + mhPx &&
-                                ((x + y) & 15) == 0) {
-                                lumSum += 0.114 * (px & 255u) + 0.587 * ((px >> 8) & 255u) + 0.299 * ((px >> 16) & 255u);
-                                ++lumN;
-                            }
+                            dRow[x] = sRow[sx];
                         }
                     }
                     copied = true;
                 }
                 ReleaseSRWLockShared(&g_menuLock);
                 if (copied) {
-                    if (slot.inW != inWantW || slot.inH != inWantH || !slot.inputView) {
+                    uint64_t appliedEngGen = 0;
+                    uint64_t appliedWinGen = 0;
+                    if (slot.pixelOwner) {
+                        if (liveEngGen != 0 &&
+                            liveEngine.compositeOwnerInto(inRect.left, inRect.top, inWantW, inWantH,
+                                                          slot.pixelOwner.get(), cropBuf.get())) {
+                            appliedEngGen = liveEngGen;
+                        }
+                        const bool desktopReadyForAlpha = !slot.hasTranslucentApp || !slot.hasDesktopGap || appliedEngGen != 0;
+                        if (liveWinGen != 0 && desktopReadyForAlpha &&
+                            liveWindows.compositeOwnerInto(inRect.left, inRect.top, inWantW, inWantH,
+                                                           slot.pixelOwner.get(), slot.occs, slot.occCount,
+                                                           slot.hasTranslucentApp, cropBuf.get(),
+                                                           &slot.deltaBase, capGen, effOccHash)) {
+                            appliedWinGen = liveWinGen;
+                        }
+                    }
+                    double lumSum = 0.0;
+                    int lumN = 0;
+                    const int xEnd = std::min(inWantW, inMargin + mw);
+                    const int yEnd = std::min(inWantH, inMargin + mhPx);
+                    for (int y = inMargin; y < yEnd; ++y) {
+                        const uint32_t* row = cropBuf.get() + size_t(y) * inWantW;
+                        for (int x = inMargin; x < xEnd; ++x) {
+                            if (((x + y) & 15) == 0) {
+                                const uint32_t px = row[x];
+                                lumSum += 0.114 * (px & 255u) + 0.587 * ((px >> 8) & 255u) + 0.299 * ((px >> 16) & 255u);
+                                ++lumN;
+                            }
+                        }
+                    }
+                    if (lumN > 0) {
+                        const float measured = float(lumSum / double(lumN));
+                        const bool smoothLum = !baseChanged && (slot.uploadedEngineGen != 0 || slot.uploadedWinGen != 0);
+                        slot.avgLum = smoothLum ? (slot.avgLum * 0.80f + measured * 0.20f) : measured;
+                    }
+                    if (slot.inW != inWantW || slot.inH != inWantH || slot.inMips != wantMips || !slot.inputView) {
                         slot.inputView.Reset(); slot.inputTex.Reset();
                         D3D11_TEXTURE2D_DESC it{};
                         it.Width = inWantW; it.Height = inWantH;
+                        it.MipLevels = UINT(wantMips);
                         it.ArraySize = it.SampleDesc.Count = 1;
                         it.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-                        it.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-                        it.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+                        it.BindFlags = (wantMips > 1)
+                            ? (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE)
+                            : D3D11_BIND_SHADER_RESOURCE;
+                        it.MiscFlags = (wantMips > 1) ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
                         if (SUCCEEDED(dev->CreateTexture2D(&it, nullptr, &slot.inputTex)) &&
                             SUCCEEDED(dev->CreateShaderResourceView(slot.inputTex.Get(), nullptr, &slot.inputView))) {
-                            slot.inW = inWantW; slot.inH = inWantH;
+                            slot.inW = inWantW; slot.inH = inWantH; slot.inMips = wantMips;
                         }
                     }
                     if (slot.inputTex && slot.inputView) {
                         dc->UpdateSubresource(slot.inputTex.Get(), 0, nullptr, cropBuf.get(), inWantW * 4, 0);
-                        dc->GenerateMips(slot.inputView.Get());
-                        if (lumN > 0) slot.avgLum = float(lumSum / double(lumN));
+                        if (slot.inMips > 1) dc->GenerateMips(slot.inputView.Get());
                         slot.uploadedCapGen = capGen;
                         slot.uploadedMenuRect = mr;
-                        slot.lastCapPixelHash = hashRegionPixels(cropBuf.get(), inWantW, inMargin, inMargin, mw, mhPx);
+                        slot.uploadedEngineGen = appliedEngGen;
+                        slot.uploadedWinGen = appliedWinGen;
+                        slot.lastLiveUploadAt = now;
+                        if (baseChanged) {
+                            slot.lastCapPixelHash = hashRegionPixels(cropBuf.get(), inWantW, inMargin, inMargin, mw, mhPx);
+                        }
                         freshTex = true;
                     }
                 }
@@ -3974,7 +5569,6 @@ public:
 
             const bool labelsChanged = menuVis && updateLabels(dev, dc, k, mh, mr, dpi, armedTime, now, delay);
 
-            // Smooth pointer-following sheen across the open menu.
             POINT pt{};
             bool inMenu = false;
             float aimX = float(cw) * 0.5f, aimY = float(ch) * 0.5f;
@@ -4082,9 +5676,6 @@ public:
     }
 };
 
-
-// One worker-side sample drives both magnification and the glass. The
-// click-through raised area can retain hover, but cannot initiate it.
 class HoverTracker {
     Hover last{};
     ULONGLONG lastHit = 0;
@@ -4113,20 +5704,15 @@ public:
             direct = root == s.tray || root == s.host;
             if (!direct && root && GetWindow(root, GW_OWNER) == s.tray &&
                 GetWindowThreadProcessId(root, nullptr) == GetWindowThreadProcessId(s.tray, nullptr)) {
-                // Avoid synchronous window-text requests from the render worker.
                 wchar_t name[32]{};
                 direct = GetClassNameW(root, name, 32) && !_wcsicmp(name, L"Button");
             }
         }
-        // The popup passes input to the app behind it. Track only the raised
-        // part near the last active icon, never the whole transparent window.
         const float bs = barHeightScale(s.h, dpi);
         const int reach = std::max(int(std::ceil(rise)),
             opt.maxScale > 100 ? int(std::round(opt.overflow * dpi * bs)) : 0);
         const bool raised = last.active && reach > 0 && y < 0 && y >= -reach - edge &&
                             x >= lo && x < hi && std::abs(x - last.x) <= s.h * 2;
-        // The extended ends are now click-through, just like the raised top.
-        // Retain hover there only after entering through the actual tray.
         const bool onEnd = last.active && inBody && (x < 0 || x >= s.w) &&
             std::abs(x - last.x) <= s.h && y >= edge && y < s.h - edge;
         const bool briefMiss = last.active && now - lastHit <= hitGraceMs &&
@@ -4150,6 +5736,8 @@ class Glass {
     MenuGlassRenderer menus;
     SmartScreenCapture smartCap;
     LiveDuplicator liveDupl;
+    LiveEngineSource liveEngine;
+    LiveWindowSource liveWindows;
     Wallpaper wallpaper;
 
     Segment current{};
@@ -4161,8 +5749,36 @@ class Glass {
     bool excludeCaptureApplied = false;
     bool realtimeFrameReady = false;
     int locateMisses = 0;
+    bool dockWantsLiveEngine = false;
+    bool dockSegVisible = false;
+    bool dockEngagedNow = false;
+    RECT dockDemandRect{};
+    RECT dockSegScreenRect{};
+    RECT lastMonRc{};
 
-    enum class ActiveSource { None, SmartCap, Wallpaper, Realtime };
+    SceneOcc dockOccs[kMaxSceneOccluders]{};
+    int dockOccCount = 0;
+    uint64_t dockOccHash = 0;
+    std::unique_ptr<BYTE[]> dockOwner;
+    int dockOwnerW = 0, dockOwnerH = 0;
+    RECT dockOwnerRect{};
+    uint64_t dockOwnerOccHash = 0;
+    bool dockHasDesktopGap = true;
+    bool dockHasLiveApp = false;
+    bool dockHasStaticOcc = false;
+    bool dockHasTranslucentApp = false;
+    std::unique_ptr<uint32_t[]> dockComposeBuf;
+    int dockComposeCap = 0;
+    uint64_t dockUploadedEngGen = 0;
+    uint64_t dockUploadedWinGen = 0;
+    ULONGLONG lastDockLiveUploadAt = 0;
+    Canvas dockComposedCv{};
+    float dockCompositeLum = 64.f;
+    LiveWindowSource::DeltaBase dockDeltaBase{};
+    LiveWindowSource::AppReq dockWinDemand[LiveWindowSource::kMaxApps]{};
+    int dockWinDemandCount = 0;
+
+    enum class ActiveSource { None, SmartCap, Wallpaper, Realtime, Composite };
     ActiveSource activeSource = ActiveSource::None;
     ULONGLONG fullyHiddenSince = 0;
     bool secondHideCapDone = false;
@@ -4172,6 +5788,73 @@ class Glass {
     ULONGLONG fgChangedAt = 0;
     ULONGLONG lastOcclCheck = 0;
     bool cachedWindowBehind = false;
+
+    static void queryDockOccluders(const RECT& target, const Segment& s, HWND crest,
+                                   SceneOcc (&outOccs)[kMaxSceneOccluders],
+                                   int& outCount, uint64_t& outHash) {
+        struct Query {
+            RECT target;
+            HWND tray, host, crest, pop;
+            DWORD trayTid;
+            SceneOcc* occs;
+            int count = 0;
+            uint64_t hash = 14695981039346656037ull;
+            int order = 0;
+            static BOOL CALLBACK visit(HWND w, LPARAM lp) {
+                auto* q = reinterpret_cast<Query*>(lp);
+                if (w == q->tray || w == q->host || w == q->crest || w == q->pop) return TRUE;
+                for (int k = 0; k < kMaxMenuSlots; ++k) {
+                    if (w == g_menuHwndFast[k].load(std::memory_order_relaxed) ||
+                        w == g_menuGlassFast[k].load(std::memory_order_relaxed)) return TRUE;
+                }
+                if (!IsWindowVisible(w) || IsIconic(w)) return TRUE;
+                DWORD clk = 0;
+                if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &clk, sizeof(clk))) && clk != 0) return TRUE;
+                const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+                if (ex & WS_EX_TRANSPARENT) return TRUE;
+                if (ex & WS_EX_LAYERED) {
+                    BYTE a = 255;
+                    DWORD fl = 0;
+                    if (GetLayeredWindowAttributes(w, nullptr, &a, &fl) && (fl & LWA_ALPHA) && a < 16) return TRUE;
+                }
+                wchar_t cls[64]{};
+                if (GetClassNameW(w, cls, 64)) {
+                    if (!wcscmp(cls, L"SIBResizeLayer") || !wcscmp(cls, L"tooltips_class32") ||
+                        !wcscmp(cls, L"TaskListThumbnailWnd") || !wcscmp(cls, L"Progman") ||
+                        !wcscmp(cls, L"WorkerW") || !wcsncmp(cls, L"WPE", 3) ||
+                        !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd") ||
+                        !wcscmp(cls, L"SIBTranslucentLayer") || !wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
+                        !wcscmp(cls, L"EdgeUiInputTopWndClass") || !wcscmp(cls, L"EdgeUiInputWndClass") ||
+                        !wcscmp(cls, L"DummyDwmListenerWindow") || !wcscmp(cls, L"MultitaskingViewFrame")) return TRUE;
+                    if (q->tray && !wcscmp(cls, L"Button") && GetWindow(w, GW_OWNER) == q->tray &&
+                        GetWindowThreadProcessId(w, nullptr) == q->trayTid) return TRUE;
+                }
+                RECT wr{};
+                if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &wr, sizeof(wr)))) {
+                    if (!GetWindowRect(w, &wr)) return TRUE;
+                }
+                if ((wr.right - wr.left) < 48 || (wr.bottom - wr.top) < 48) return TRUE;
+                RECT inter{};
+                if (!IntersectRect(&inter, &wr, &q->target) ||
+                    (inter.right - inter.left) < 4 || (inter.bottom - inter.top) < 4) return TRUE;
+                const bool live = isOpaquePrintableWindow(w);
+                if (!live && (ex & WS_EX_TOOLWINDOW)) return TRUE;
+                if (q->count < kMaxSceneOccluders) {
+                    q->occs[q->count++] = {w, wr, live ? windowCornerRadius(w) : 0, live, false};
+                }
+                const uint64_t v1 = uint64_t(reinterpret_cast<uintptr_t>(w)) ^ (uint64_t(++q->order) << 48) ^ (live ? 0x100000000ull : 0ull);
+                const uint64_t v2 = (uint64_t(uint16_t(wr.left)) << 48) | (uint64_t(uint16_t(wr.top)) << 32) |
+                                    (uint64_t(uint16_t(wr.right)) << 16) | uint64_t(uint16_t(wr.bottom));
+                q->hash ^= v1; q->hash *= 1099511628211ull;
+                q->hash ^= v2; q->hash *= 1099511628211ull;
+                return TRUE;
+            }
+        } q{target, s.tray, s.host, crest, g_stripPopup.load(std::memory_order_relaxed),
+            s.tray ? GetWindowThreadProcessId(s.tray, nullptr) : 0u, outOccs};
+        EnumWindows(Query::visit, reinterpret_cast<LPARAM>(&q));
+        outCount = q.count;
+        outHash = q.hash;
+    }
 
     Spring spL{}, spR{}, spBulge{}, spBulgeX{};
     float lightX = 0.f, strength = 0.f, ovalAspectCur = 1.55f;
@@ -4265,10 +5948,50 @@ public:
         layer.submit(next);
     }
     void tickMenus(const Options& opt, float dtSec, DWORD& delay) {
-        menus.tick(gpu.Get(), context.Get(), compositor.Get(), opt, dtSec, delay);
+        RECT menuDemand[kMaxMenuSlots]{};
+        int menuDemandCount = 0;
+        LiveWindowSource::AppReq menuWinDemand[LiveWindowSource::kMaxApps]{};
+        int menuWinDemandCount = 0;
+        bool menuWantsStaticDesktop = false;
+        menus.tick(gpu.Get(), context.Get(), compositor.Get(), liveEngine, liveWindows,
+                   dockSegVisible ? &dockSegScreenRect : nullptr, current.tray,
+                   opt, dtSec, delay, menuDemand, menuDemandCount,
+                   menuWinDemand, menuWinDemandCount, menuWantsStaticDesktop);
+
+        RECT allDemand[1 + kMaxMenuSlots]{};
+        int totalDemand = 0;
+        if (dockWantsLiveEngine) allDemand[totalDemand++] = dockDemandRect;
+        for (int i = 0; i < menuDemandCount && totalDemand < 1 + kMaxMenuSlots; ++i) {
+            allDemand[totalDemand++] = menuDemand[i];
+        }
+        RECT monRc = lastMonRc;
+        if (monRc.right <= monRc.left || monRc.bottom <= monRc.top) {
+            monRc = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        }
+        const DWORD minLiveMs = (opt.frameMs <= 22) ? 33u : 45u;
+        const bool allowStaticDesktop = menuWantsStaticDesktop || (dockWantsLiveEngine && dockHasTranslucentApp);
+        liveEngine.setDemand(monRc, allDemand, totalDemand, minLiveMs, allowStaticDesktop);
+
+        LiveWindowSource::AppReq allApps[LiveWindowSource::kMaxApps]{};
+        int allAppCount = 0;
+        auto addApp = [&](const LiveWindowSource::AppReq& req) {
+            if (!req.hwnd) return;
+            for (int i = 0; i < allAppCount; ++i) {
+                if (allApps[i].hwnd == req.hwnd) {
+                    UnionRect(&allApps[i].roi, &allApps[i].roi, &req.roi);
+                    return;
+                }
+            }
+            if (allAppCount < LiveWindowSource::kMaxApps) allApps[allAppCount++] = req;
+        };
+        for (int i = 0; i < menuWinDemandCount; ++i) addApp(menuWinDemand[i]);
+        for (int i = 0; i < dockWinDemandCount; ++i) addApp(dockWinDemand[i]);
+        liveWindows.setDemand(allApps, allAppCount, minLiveMs, menuWinDemandCount > 0, dockEngagedNow);
     }
     ~Glass() { clear(); }
     void clear() {
+        liveWindows.stop();
+        liveEngine.stop();
         menus.clear();
         hideCrest();
         setCaptureExclusion(false);
@@ -4292,6 +6015,31 @@ public:
         spL.reset(); spR.reset(); spBulge.reset(); spBulgeX.reset();
         realtimeFrameReady = false;
         locateMisses = 0;
+        dockWantsLiveEngine = false;
+        dockSegVisible = false;
+        dockEngagedNow = false;
+        dockDemandRect = {};
+        dockSegScreenRect = {};
+        lastMonRc = {};
+        dockOccCount = 0;
+        dockOccHash = 0;
+        dockOwner.reset();
+        dockOwnerW = dockOwnerH = 0;
+        dockOwnerRect = {};
+        dockOwnerOccHash = 0;
+        dockHasDesktopGap = true;
+        dockHasLiveApp = false;
+        dockHasStaticOcc = false;
+        dockHasTranslucentApp = false;
+        dockComposeBuf.reset();
+        dockComposeCap = 0;
+        dockUploadedEngGen = 0;
+        dockUploadedWinGen = 0;
+        lastDockLiveUploadAt = 0;
+        dockComposedCv = {};
+        dockCompositeLum = 64.f;
+        dockDeltaBase.reset();
+        dockWinDemandCount = 0;
         activeSource = ActiveSource::None;
         fullyHiddenSince = 0;
         secondHideCapDone = false;
@@ -4307,7 +6055,11 @@ public:
 
     HRESULT frame(const Segment& s, const Options& opt, const DockMotion& dm,
                   Hover hover, bool revealSettling, float dtSec, DWORD& delay) {
-        // Debounce transient StartAllBack region updates before tearing down DComp.
+        dockWantsLiveEngine = false;
+        dockSegVisible = false;
+        dockEngagedNow = false;
+        dockWinDemandCount = 0;
+        dockHasTranslucentApp = false;
         if (!s.host) {
             if (current.host && owned(current.host) && IsWindow(current.host) && ++locateMisses < 25) {
                 if (!IsWindowVisible(current.host)) hideCrest();
@@ -4324,12 +6076,21 @@ public:
         const Canvas cv = computeCanvas(s, opt);
         if (cv.w < 16 || cv.h < 16) { hideCrest(); delay = 1500; return S_FALSE; }
         if (!bodyTarget) CHECK_HR(bind(s.host));
+        lens.setMaxMips(wantMipLevels(opt.blur));
+
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        lastMonRc = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        if (HMONITOR hm = MonitorFromWindow(s.tray, MONITOR_DEFAULTTOPRIMARY)) {
+            if (GetMonitorInfoW(hm, &mi)) lastMonRc = mi.rcMonitor;
+        }
 
         const bool segGeomChanged = (s.x != current.x || s.y != current.y || s.w != current.w ||
                                      s.h != current.h || s.dpi != current.dpi ||
                                      s.screenX != current.screenX || s.screenY != current.screenY);
         const bool optChanged = opt != last;
         const bool modeChanged = opt.backdrop != last.backdrop;
+        const bool mipsChanged = wantMipLevels(opt.blur) != wantMipLevels(last.blur);
         const bool resize = cv.w != canvas.w || cv.h != canvas.h || cv.padT != canvas.padT ||
                             s.h != current.h || !glassSurface;
 
@@ -4355,8 +6116,6 @@ public:
             if (liveDupl.active) { liveDupl.reset(); realtimeFrameReady = false; }
         }
 
-        // Hidden state (Auto-hide or Dynamic shyness): wait 400 ms after all bar
-        // windows are gone so DWM fade-out finishes before capturing the backdrop.
         if (s.hidden) {
             hideCrest();
             prepareLayer(s, opt);
@@ -4369,10 +6128,6 @@ public:
                          ? smartCap.avgLum : wallpaper.avgLum;
             if (opt.backdrop == BackdropMode::Smart) {
                 if (isTrayVisibleForReveal(s.tray)) {
-                    // Shell_TrayWnd just uncloaked before SIBTranslucentLayer starts
-                    // fading from 0 -> 255. Switch back to the cached wallpaper now
-                    // if no window overlaps the dock so the reveal never flashes a
-                    // stale SmartCap frame from the minimized/restored window.
                     fullyHiddenSince = 0;
                     secondHideCapDone = false;
                     fgChangedAt = 0;
@@ -4381,12 +6136,18 @@ public:
                     lastOcclCheck = nowH;
                     if (!cachedWindowBehind) {
                         smartCap.invalidate();
-                        if (activeSource != ActiveSource::Wallpaper) {
+                        if (wallpaper.syncFromLiveEngine(liveEngine, lens, gpu.Get(), context.Get(), cv,
+                                                         activeSource != ActiveSource::Wallpaper)) {
+                            activeSource = ActiveSource::Wallpaper;
+                            freshBackdrop = true;
+                            avgLum = wallpaper.avgLum;
+                        } else if (activeSource != ActiveSource::Wallpaper) {
                             if (wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
                                 activeSource = ActiveSource::Wallpaper;
                                 freshBackdrop = true;
                                 avgLum = wallpaper.avgLum;
-                            } else if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, true)) {
+                            } else if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, true,
+                                                         liveEngine.isEngineActive())) {
                                 activeSource = ActiveSource::Wallpaper;
                                 freshBackdrop = true;
                                 avgLum = wallpaper.avgLum;
@@ -4474,16 +6235,11 @@ public:
             return S_OK;
         }
 
-        // Visible taskbar state
         fullyHiddenSince = 0;
         secondHideCapDone = false;
         fgChangedAt = 0;
         const ULONGLONG now = GetTickCount64();
 
-        // While Auto-hide or Dynamic shyness slides the taskbar vertically,
-        // DockLayer tracks the crest window synchronously on the UI thread.
-        // Hold the resting glass surface until the bar lands so we do not
-        // sample a mid-slide backdrop or overwrite resting coordinates.
         const bool offBottom = (s.screenY + s.h > monitorBottom(s.tray) + 2);
         if (offBottom && renderedValid && !resize && !optChanged &&
             s.w == current.w && s.h == current.h && s.dpi == current.dpi &&
@@ -4494,12 +6250,18 @@ public:
             return S_FALSE;
         }
 
+        dockSegVisible = true;
+        dockSegScreenRect = {s.screenX, s.screenY, s.screenX + s.w, s.screenY + s.h};
+
         const bool overBar = hover.active;
         const bool engaged = !revealSettling && (overBar || dm.weight > 0.01f);
+        dockEngagedNow = engaged;
 
         bool freshBackdrop = false;
         bool sourceReady = false;
         float avgLum = 64.f;
+        DWORD dockLiveDeferMs = 0;
+        const ULONGLONG dockLiveMinMs = engaged ? 33u : 80u;
 
         if (opt.backdrop == BackdropMode::Realtime) {
             HMONITOR hm = MonitorFromWindow(s.tray, MONITOR_DEFAULTTOPRIMARY);
@@ -4524,48 +6286,200 @@ public:
                 avgLum = wallpaper.avgLum;
             }
         } else if (opt.backdrop == BackdropMode::Smart) {
-            const bool canCap = smartCap.canServe(cv);
-            if (canCap) {
-                const DWORD occlInterval = revealSettling ? 35 : (engaged ? 180 : 600);
-                if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck ||
-                    (now - lastOcclCheck) >= occlInterval) {
-                    cachedWindowBehind = hasWindowBehindDock(s, crestWnd);
-                    lastOcclCheck = now;
+            const RECT dockCvRect{cv.screenX, cv.screenY, cv.screenX + cv.w, cv.screenY + cv.h};
+            const DWORD occlInterval = revealSettling ? 35 : (engaged ? 140 : 250);
+            if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck ||
+                (now - lastOcclCheck) >= occlInterval) {
+                SceneOcc probeOccs[kMaxSceneOccluders]{};
+                int probeCount = 0;
+                uint64_t lHash = 0;
+                queryDockOccluders(dockCvRect, s, crestWnd, probeOccs, probeCount, lHash);
+                if (!lastOcclCheck || lHash != dockOccHash) {
+                    dockOccCount = probeCount;
+                    for (int i = 0; i < probeCount; ++i) dockOccs[i] = probeOccs[i];
+                    dockOccHash = lHash;
                 }
-            } else {
-                cachedWindowBehind = false;
+                cachedWindowBehind = (dockOccCount > 0);
+                lastOcclCheck = now;
             }
-            if (canCap && cachedWindowBehind) {
-                const bool needCap = resize || modeChanged ||
-                                     activeSource != ActiveSource::SmartCap || !smartCap.hasUploadedCanvas(cv);
-                freshBackdrop = smartCap.uploadCanvas(lens, gpu.Get(), context.Get(), cv, needCap);
-                activeSource = ActiveSource::SmartCap;
-                sourceReady = true;
-                avgLum = smartCap.avgLum;
+
+            if (dockOccCount > 0) {
+                uint64_t dockTransMask = 0;
+                for (int i = 0; i < dockOccCount; ++i) {
+                    const bool tr = dockOccs[i].liveApp && liveWindows.isTranslucent(dockOccs[i].hwnd);
+                    dockOccs[i].translucent = tr;
+                    if (tr) dockTransMask |= (1ull << (i & 63));
+                }
+                const uint64_t effDockHash = dockOccHash ^ (dockTransMask * 0x9E3779B97F4A7C15ULL);
+                const bool ownerRebuilt = buildOwnerMap(
+                    dockOwner, dockOwnerW, dockOwnerH, dockOwnerRect, dockOwnerOccHash,
+                    dockCvRect, cv.w, cv.h, effDockHash, dockOccs, dockOccCount,
+                    dockHasDesktopGap, dockHasLiveApp, dockHasStaticOcc, dockHasTranslucentApp);
+                if (dockHasDesktopGap) {
+                    dockWantsLiveEngine = true;
+                    dockDemandRect = dockCvRect;
+                }
+                if (dockHasLiveApp) {
+                    for (int i = 0; i < dockOccCount && dockWinDemandCount < LiveWindowSource::kMaxApps; ++i) {
+                        if (dockOccs[i].visibleInRoi && dockOccs[i].liveApp && dockOccs[i].hwnd) {
+                            RECT inter{};
+                            if (IntersectRect(&inter, &dockOccs[i].extRect, &dockCvRect)) {
+                                dockWinDemand[dockWinDemandCount++] = {dockOccs[i].hwnd, inter};
+                            }
+                        }
+                    }
+                }
+                if (dockHasDesktopGap && !liveEngine.hasFrame() && !wallpaper.hasCached(cv)) {
+                    wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, true,
+                                      liveEngine.isEngineActive());
+                }
+                const uint64_t liveEngGen = (dockHasDesktopGap && liveEngine.hasFrame())
+                                          ? liveEngine.generation() : 0;
+                const uint64_t liveWinGen = dockHasLiveApp
+                                          ? liveWindows.generationFor(dockOccs, dockOccCount) : 0;
+                const bool hardCompose = resize || segGeomChanged || modeChanged || mipsChanged || ownerRebuilt ||
+                                         activeSource != ActiveSource::Composite || dockComposedCv != cv;
+                bool needCompose = hardCompose || liveEngGen != dockUploadedEngGen || liveWinGen != dockUploadedWinGen;
+                if (needCompose && !hardCompose && lastDockLiveUploadAt != 0) {
+                    const ULONGLONG elapsed = now - lastDockLiveUploadAt;
+                    if (elapsed < dockLiveMinMs) {
+                        needCompose = false;
+                        dockLiveDeferMs = DWORD(dockLiveMinMs - elapsed);
+                    }
+                }
+                if (needCompose) {
+                    const int count = cv.w * cv.h;
+                    if (!dockComposeBuf || dockComposeCap < count) {
+                        dockComposeBuf.reset(new(std::nothrow) uint32_t[size_t(count)]);
+                        dockComposeCap = dockComposeBuf ? count : 0;
+                    }
+                    if (dockComposeBuf && dockOwner) {
+                        const bool haveSmartCap = smartCap.copyCropInto(cv, dockComposeBuf.get());
+                        bool haveBase = haveSmartCap;
+                        if (!haveBase) haveBase = wallpaper.copyCachedInto(cv, dockComposeBuf.get());
+                        if (!haveBase) {
+                            for (int i = 0; i < count; ++i) dockComposeBuf[i] = 0xFF14161Cu;
+                        }
+                        uint64_t appliedEngGen = 0;
+                        uint64_t appliedWinGen = 0;
+                        bool cleanDesktopReady = !dockHasDesktopGap;
+                        if (dockHasDesktopGap) {
+                            if (liveEngGen != 0 &&
+                                liveEngine.compositeOwnerInto(cv.screenX, cv.screenY, cv.w, cv.h,
+                                                              dockOwner.get(), dockComposeBuf.get())) {
+                                appliedEngGen = liveEngGen;
+                                haveBase = true;
+                                cleanDesktopReady = true;
+                            } else if (wallpaper.copyCachedDesktopInto(cv, dockOwner.get(), dockComposeBuf.get())) {
+                                haveBase = true;
+                                cleanDesktopReady = true;
+                            }
+                        }
+                        if (liveWinGen != 0 && (!dockHasTranslucentApp || cleanDesktopReady) &&
+                            liveWindows.compositeOwnerInto(cv.screenX, cv.screenY, cv.w, cv.h,
+                                                           dockOwner.get(), dockOccs, dockOccCount,
+                                                           dockHasTranslucentApp, dockComposeBuf.get(),
+                                                           haveSmartCap ? &dockDeltaBase : nullptr,
+                                                           haveSmartCap ? smartCap.generation() : 0, effDockHash)) {
+                            appliedWinGen = liveWinGen;
+                            haveBase = true;
+                        }
+                        double lumSum = 0.0;
+                        int lumN = 0;
+                        for (int y = cv.padT; y < cv.h; ++y) {
+                            const uint32_t* row = dockComposeBuf.get() + size_t(y) * cv.w;
+                            for (int x = cv.padL; x < cv.padL + s.w; ++x) {
+                                if (((x + y) & 7) == 0) {
+                                    const uint32_t px = row[x];
+                                    lumSum += 0.114 * (px & 255u) + 0.587 * ((px >> 8) & 255u) + 0.299 * ((px >> 16) & 255u);
+                                    ++lumN;
+                                }
+                            }
+                        }
+                        if (lumN > 0) {
+                            const float measured = float(lumSum / double(lumN));
+                            const bool smoothLum = (activeSource == ActiveSource::Composite && dockComposedCv == cv);
+                            dockCompositeLum = smoothLum ? (dockCompositeLum * 0.80f + measured * 0.20f) : measured;
+                        }
+                        if (haveBase && SUCCEEDED(lens.feed(gpu.Get(), context.Get(), dockComposeBuf.get(), cv.w, cv.h))) {
+                            freshBackdrop = true;
+                            activeSource = ActiveSource::Composite;
+                            dockComposedCv = cv;
+                            dockUploadedEngGen = appliedEngGen;
+                            dockUploadedWinGen = appliedWinGen;
+                            lastDockLiveUploadAt = now;
+                        }
+                    }
+                }
+                sourceReady = (activeSource == ActiveSource::Composite) || smartCap.hasLiveFrame || wallpaper.ready;
+                avgLum = (activeSource == ActiveSource::Composite) ? dockCompositeLum
+                       : (smartCap.hasLiveFrame ? smartCap.avgLum : wallpaper.avgLum);
             } else {
-                if (!cachedWindowBehind && smartCap.hasLiveFrame) smartCap.invalidate();
-                if (activeSource != ActiveSource::Wallpaper && !resize && !segGeomChanged && !modeChanged &&
-                    wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
+                if (smartCap.hasLiveFrame) smartCap.invalidate();
+                dockWantsLiveEngine = true;
+                dockDemandRect = dockCvRect;
+                const bool needWp = resize || segGeomChanged || modeChanged || mipsChanged ||
+                                    activeSource != ActiveSource::Wallpaper || !wallpaper.ready;
+                if (liveEngine.hasFrame()) {
+                    const bool hasNewLive = needWp || wallpaper.hasNewLiveEngine(liveEngine, cv);
+                    bool allowLive = hasNewLive;
+                    if (allowLive && !needWp && lastDockLiveUploadAt != 0) {
+                        const ULONGLONG elapsed = now - lastDockLiveUploadAt;
+                        if (elapsed < dockLiveMinMs) {
+                            allowLive = false;
+                            dockLiveDeferMs = DWORD(dockLiveMinMs - elapsed);
+                        }
+                    }
+                    if (allowLive && wallpaper.syncFromLiveEngine(liveEngine, lens, gpu.Get(), context.Get(), cv, needWp)) {
+                        freshBackdrop = true;
+                        activeSource = ActiveSource::Wallpaper;
+                        lastDockLiveUploadAt = now;
+                    } else if (activeSource != ActiveSource::Wallpaper &&
+                               wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
+                        freshBackdrop = true;
+                        activeSource = ActiveSource::Wallpaper;
+                    }
+                } else if (activeSource != ActiveSource::Wallpaper && !resize && !segGeomChanged && !modeChanged &&
+                           wallpaper.uploadCached(lens, gpu.Get(), context.Get(), cv)) {
                     freshBackdrop = true;
                     activeSource = ActiveSource::Wallpaper;
-                } else {
-                    const bool needWp = resize || segGeomChanged || modeChanged ||
-                                        activeSource != ActiveSource::Wallpaper || !wallpaper.ready;
-                    if (needWp || (!engaged && spBulge.x <= 0.05f)) {
-                        if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, needWp)) {
-                            freshBackdrop = true;
-                        }
-                        if (wallpaper.ready) activeSource = ActiveSource::Wallpaper;
+                } else if (needWp || (wallpaper.isFromEngine() && !liveEngine.isEngineActive() && !EngineWindow::isRunning()) ||
+                           (!engaged && spBulge.x <= 0.05f)) {
+                    const bool forceRefresh = needWp || (wallpaper.isFromEngine() && !liveEngine.isEngineActive() && !EngineWindow::isRunning());
+                    if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, forceRefresh,
+                                          liveEngine.isEngineActive())) {
+                        freshBackdrop = true;
                     }
+                    if (wallpaper.ready) activeSource = ActiveSource::Wallpaper;
                 }
                 sourceReady = wallpaper.ready;
                 avgLum = wallpaper.avgLum;
             }
         } else {
-            const bool needWp = resize || segGeomChanged || modeChanged ||
+            dockWantsLiveEngine = true;
+            dockDemandRect = {cv.screenX, cv.screenY, cv.screenX + cv.w, cv.screenY + cv.h};
+            const bool needWp = resize || segGeomChanged || modeChanged || mipsChanged ||
                                 activeSource != ActiveSource::Wallpaper || !wallpaper.ready;
-            if (needWp || (!engaged && spBulge.x <= 0.05f)) {
-                if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, needWp)) {
+            if (liveEngine.hasFrame()) {
+                const bool hasNewLive = needWp || wallpaper.hasNewLiveEngine(liveEngine, cv);
+                bool allowLive = hasNewLive;
+                if (allowLive && !needWp && lastDockLiveUploadAt != 0) {
+                    const ULONGLONG elapsed = now - lastDockLiveUploadAt;
+                    if (elapsed < dockLiveMinMs) {
+                        allowLive = false;
+                        dockLiveDeferMs = DWORD(dockLiveMinMs - elapsed);
+                    }
+                }
+                if (allowLive && wallpaper.syncFromLiveEngine(liveEngine, lens, gpu.Get(), context.Get(), cv, needWp)) {
+                    freshBackdrop = true;
+                    activeSource = ActiveSource::Wallpaper;
+                    lastDockLiveUploadAt = now;
+                }
+            } else if (needWp || (wallpaper.isFromEngine() && !liveEngine.isEngineActive() && !EngineWindow::isRunning()) ||
+                       (!engaged && spBulge.x <= 0.05f)) {
+                const bool forceRefresh = needWp || (wallpaper.isFromEngine() && !liveEngine.isEngineActive() && !EngineWindow::isRunning());
+                if (wallpaper.refresh(lens, gpu.Get(), context.Get(), cv, s.tray, forceRefresh,
+                                      liveEngine.isEngineActive())) {
                     freshBackdrop = true;
                 }
                 if (wallpaper.ready) activeSource = ActiveSource::Wallpaper;
@@ -4593,7 +6507,6 @@ public:
         strength += (wantGlow - strength) * std::clamp(follow * 0.85f, 0.10f, 0.75f);
         if (std::abs(wantGlow - strength) < 0.004f) strength = wantGlow;
 
-        // Horizontal stretch and top bulge targets (scaled proportionally to bar height)
         const float bs = barHeightScale(s.h, dpi);
         const float stretchScale = opt.stretch * 0.01f;
         const float bulgeScale = opt.bulge * 0.01f;
@@ -4609,7 +6522,6 @@ public:
             const float half = totalExtra * 0.5f;
             const float biasL = 0.72f + 0.56f * (1.f - normPos);
             const float biasR = 0.72f + 0.56f * normPos;
-            // Add extra end padding near the outer icons so the merged cap clears them.
             auto smooth01 = [](float t) { t = std::clamp(t, 0.f, 1.f); return t * t * (3.f - 2.f * t); };
             const float endPushL = 11.f * dpi * bs * smooth01((0.26f - normPos) / 0.26f) * iconFactor * stretchScale;
             const float endPushR = 11.f * dpi * bs * smooth01((normPos - 0.74f) / 0.26f) * iconFactor * stretchScale;
@@ -4625,8 +6537,6 @@ public:
                                   0.f, maxBulge);
         }
 
-        // Release in place. The highlight trails the pointer and must not
-        // pull the shrinking oval back toward the previous icon.
         float tgtOvalX = overBar ? aimCanvasX : spBulgeX.x;
         if (dm.hasSlotCenter) {
             tgtOvalX = float(cv.padL) + dm.slotCenterSegX;
@@ -4635,7 +6545,6 @@ public:
             if (aimSegX < startW) tgtOvalX = float(cv.padL) + startW * 0.5f;
         }
 
-        // Slightly underdamped on hover, faster return on leave.
         const float speedMul = std::clamp(opt.speed / 22.f, 0.4f, 2.4f);
         const float baseK = 260.f * speedMul * speedMul;
         const float kStiff = engaged ? baseK : (baseK * 2.35f);
@@ -4658,8 +6567,6 @@ public:
         const float exL = std::clamp(spL.x, 0.f, float(cv.padL));
         const float exR = std::clamp(spR.x, 0.f, float(cv.padR));
         const float bgH = std::clamp(spBulge.x, 0.f, std::max(0.f, float(cv.padT) - 2.f));
-        // Expansion and the soft shadow stay entirely in the GPU surface.
-        // No per-frame region writes or CPU-side ellipse approximation.
         prepareLayer(s, opt);
 
         const bool stateChanged = !renderedValid ||
@@ -4680,8 +6587,9 @@ public:
         } else if (engaged || revealSettling) {
             delay = std::max<DWORD>(20, frameMs);
         } else {
-            delay = 750;
+            delay = (opt.backdrop == BackdropMode::Smart) ? 350 : 750;
         }
+        if (dockLiveDeferMs > 0) delay = std::min(delay, dockLiveDeferMs);
 
         if (!segGeomChanged && !optChanged && !resize && !anyMotion && !freshBackdrop && !current.hidden) {
             BOOL valid = FALSE;
@@ -4993,8 +6901,6 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
 
     for (int k = 0; k < n; ++k) {
         int l = k * m.pitch, r = l + bw;
-        // Sample the 4 inner corners of the button slot to measure StartAllBack's
-        // highlight plate without colliding with wide icons (scaled for S/M/L/XL/XXL).
         const int padX = std::clamp(bw / 16, 2, 4);
         const int padY = std::clamp(rows / 14, 2, 4);
         int sxL = std::min(l + padX, r - 1);
@@ -5063,14 +6969,12 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
         ic.moved = moved;
         ic.p = p;
 
-        // Clear the slot body before drawing custom highlight and icon.
         for (int y = 0; y < rows; ++y) {
             uint32_t* row = base + size_t(y) * w;
             for (int x = l; x < r; ++x) row[x] = 0;
         }
     }
 
-    // Pass 1: draw custom active/hover highlight behind the icon, clipped to the dock capsule.
     if (customActive && m.activeStyle != ActiveStyle::None && m.activeStrength > 0.01f) {
         for (int k = 0; k < n; ++k) {
             const auto& ic = icons[k];
@@ -5083,7 +6987,6 @@ bool composeIcons(const uint32_t* in, int stride, uint32_t* out, const Motion& m
         }
     }
 
-    // Pass 2: composite cleanly de-plated icons (1:1 when idle, bilinear when scaled/shifted).
     for (int k = 0; k < n; ++k) {
         const auto& ic = icons[k];
         if (ic.b <= ic.a) continue;
@@ -5179,9 +7082,6 @@ inline bool isIconDragging(ULONGLONG now) {
            dragSettleUntil.load(std::memory_order_acquire) > now;
 }
 
-// UI-thread-only pre-drag snapshot of all icons so custom drag rendering
-// floats the grabbed icon cleanly with spring-parting neighbors instead of
-// slicing a native mid-drag icon across slot columns.
 struct DragIconSlice {
     int l{}, r{}, a{}, b{}, t{}, bt{};
     bool hasPlate = false;
@@ -5217,7 +7117,6 @@ bool parseDragSnapshot(const Motion& m) {
     dragSnap.deplated.reset(new(std::nothrow) uint32_t[size_t(w) * h]);
     if (!dragSnap.deplated) return false;
     memset(dragSnap.deplated.get(), 0, size_t(w) * h * sizeof(uint32_t));
-    // Preserve bottom running-indicator rows verbatim so each slot carries its pill.
     for (int y = rows; y < h; ++y) {
         memcpy(dragSnap.deplated.get() + size_t(y) * w,
                dragSnap.raw.get() + size_t(y) * w, size_t(w) * sizeof(uint32_t));
@@ -5343,7 +7242,6 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
         return src[size_t(y) * w + x];
     };
 
-    // Pass 1: spring-gliding neighbor icons + their indicator pills and active glow.
     const float neighborScale = std::lerp(1.0f, 0.94f, ds.lift * 0.65f);
     for (int k = 0; k < n; ++k) {
         if (k == ds.grabSlot) continue;
@@ -5364,7 +7262,6 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
                                 neighborScale, ic.gR, ic.gG, ic.gB, m);
         }
 
-        // Slide running indicator pill below neighbor icon.
         const int shiftI = int(std::round(dstCx - srcCx));
         for (int y = rows; y < h; ++y) {
             const uint32_t* sRow = src + size_t(y) * w;
@@ -5400,7 +7297,6 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
         }
     }
 
-    // Pass 2 & 3: floating grabbed icon with soft drop shadow, lift, scale, and velocity tilt.
     const auto& gic = dragSnap.icons[ds.grabSlot];
     if (gic.b > gic.a) {
         const float srcCx = 0.5f * float(gic.a + gic.b);
@@ -5414,13 +7310,11 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
         const float dstCx = std::clamp(ds.x, 0.5f * float(bw) * 0.6f, float(w) - 0.5f * float(bw) * 0.6f);
         const float dstCy = srcCy - liftPx;
 
-        // Soft active glow beneath the floating grabbed icon if it is the active app.
         if (customActive && gic.hasPlate) {
             drawActiveHighlight(base, w, h, rows, bw, dstCx, srcCy - liftPx * 0.35f,
                                 dragScale, gic.gR, gic.gG, gic.gB, m);
         }
 
-        // Running indicator pill glides along under the dragged icon (slightly dimmed while lifted).
         const int grabOrigCx = int(std::round(float(ds.grabSlot) * float(m.pitch) + 0.5f * float(bw)));
         const int shiftI = int(std::round(dstCx)) - grabOrigCx;
         const unsigned indKeep = unsigned(std::clamp((1.f - 0.45f * ds.lift) * 256.f, 64.f, 256.f));
@@ -5438,7 +7332,6 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
             }
         }
 
-        // Soft elliptical drop shadow cast onto the bar beneath the lifted icon.
         if (ds.lift > 0.02f) {
             const float shCx = dstCx;
             const float shCy = std::min(float(rows - 3), srcCy + 5.f * m.dpi * ds.lift);
@@ -5465,7 +7358,6 @@ bool composeDrag(uint32_t* out, const Motion& m, const DragRenderState& ds) {
             }
         }
 
-        // Rotated + scaled bilinear blit of the grabbed icon (can rise into upper overflow).
         const float tiltRad = std::clamp(ds.velX / 2200.f, -0.17f, 0.17f) * ds.lift;
         const float cosA = std::cos(tiltRad);
         const float sinA = std::sin(tiltRad);
@@ -5511,9 +7403,6 @@ struct ListMetrics {
 
 constexpr IID kIID_IAccessible = {0x618736e0, 0x3c3d, 0x11cf, {0x81, 0x0c, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
 
-// Queries actual button pitch and bounds on MSTaskListWClass's UI thread so
-// every StartAllBack icon size (XS-XXL) and margin setting maps cleanly even
-// when the Start button width differs from the taskbar button width.
 bool queryListMetrics(HWND hwnd, ListMetrics& out) {
     out = {};
     RECT box{}, rc{};
@@ -5564,7 +7453,6 @@ bool queryListMetrics(HWND hwnd, ListMetrics& out) {
                     std::sort(btns, btns + nBtns, [](const Btn& a, const Btn& b) {
                         return a.left < b.left;
                     });
-                    // Collapse any duplicate accessible entries at the same horizontal slot.
                     int uniq = 1;
                     for (int i = 1; i < nBtns; ++i) {
                         if (btns[i].left - btns[uniq - 1].left > 2) btns[uniq++] = btns[i];
@@ -5605,7 +7493,6 @@ bool queryListMetrics(HWND hwnd, ListMetrics& out) {
         }
     }
 
-    // Fallback when accessibility returns no children (matches Start == button pitch).
     const int startOffset = int(first.x) - int(box.left);
     const int remWidth = int(box.right) - int(first.x);
     if (startOffset >= 16 && startOffset <= 2 * segH && remWidth >= startOffset &&
@@ -5721,9 +7608,7 @@ struct Strip {
     }
 } strip;
 
-// Position changes can arrive inside WM_PRINTCLIENT or BeginPaint. A sample
-// taken before that transition must never be published for the new layout.
-uint64_t layoutGeneration = 0;  // protected by motionLock
+uint64_t layoutGeneration = 0;
 
 void retireMotion() {
     AcquireSRWLockExclusive(&motionLock);
@@ -5769,7 +7654,6 @@ bool currentLayout(HWND hwnd, const Motion& m, uint64_t generation, RECT* bounds
 }
 
 bool hasIconPixels(const uint32_t* src, int stride, const Motion& m) {
-    // Also reject a uniform opaque clear or RGB garbage with zero alpha.
     const uint32_t first = src[0];
     const int rows = m.height - std::max(3, m.height / 16);
     bool varied = false;
@@ -5818,8 +7702,6 @@ bool paintList(HWND hwnd, const Motion& m, uint64_t generation) {
 
     if (dragSnap.parsed) dragSnap.clear();
     bool done = false;
-    // WM_PRINTCLIENT's return value is not an indication of painted pixels.
-    // Clear the reusable DIB, then require real icon bounds in the alpha data.
     memset(strip.srcPixels, 0, size_t(capW) * m.height * sizeof(uint32_t));
     DefSubclassProc(hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(strip.srcDc), PRF_CLIENT);
     GdiFlush();
@@ -5829,7 +7711,6 @@ bool paintList(HWND hwnd, const Motion& m, uint64_t generation) {
         currentLayout(hwnd, m, generation)) {
         PAINTSTRUCT ps{};
         if (HDC screen = BeginPaint(hwnd, &ps)) {
-            // BeginPaint can dispatch WM_ERASEBKGND and re-enter layout.
             RECT bounds{};
             if (currentLayout(hwnd, m, generation, &bounds)) {
                 if (m.offsetX > 0) BitBlt(screen, 0, 0, m.offsetX, m.height, strip.srcDc, 0, 0, SRCCOPY);
@@ -5871,8 +7752,6 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
         return queryListMetrics(hwnd, *reinterpret_cast<ListMetrics*>(lp)) ? 1 : 0;
     }
     if (msg == WM_SIZE || msg == WM_WINDOWPOSCHANGED) {
-        // A stack-only move can send a nested WM_SIZE. Only keep a frame
-        // if the list AND live tray still match its last completed paint.
         if (!strip.painting && strip.pixels && IsWindowVisible(hwnd) &&
             !(msg == WM_SIZE && wp == SIZE_MINIMIZED) &&
             !(msg == WM_WINDOWPOSCHANGED && lp &&
@@ -5898,7 +7777,6 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
         dragArmed = true;
         clickX.store(dragDownX);
 
-        // Snapshot pristine pre-drag icon bitmaps before StartAllBack starts moving them.
         AcquireSRWLockShared(&motionLock);
         const auto m = published;
         const auto generation = layoutGeneration;
@@ -5991,8 +7869,6 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
     }
     if ((msg == WM_SHOWWINDOW && !wp) || msg == WM_CANCELMODE) strip.hide();
     if (msg == WM_SHOWWINDOW) wakeWorker();
-    // Leaving the native rectangle can mean entering the raised icon. Let
-    // the worker ease out and the last nonempty overflow frame retire itself.
     if (msg == WM_MOUSELEAVE && layoutChanged) SetEvent(layoutChanged);
     if (msg == WM_PAINT && !wp && !strip.painting) {
         if (!GetUpdateRect(hwnd, nullptr, FALSE)) return DefSubclassProc(hwnd, msg, wp, lp);
@@ -6017,8 +7893,6 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
             if (retired) strip.reset();
             if (ok) { strip.retriedPaint = false; return 0; }
             if (!retired && m.weight > 0.f && !strip.retriedPaint) {
-                // Preserve native painting on a failed read, then request one
-                // fresh validated paint even if the pointer has stopped.
                 strip.retriedPaint = true;
                 strip.hide();
                 const auto result = DefSubclassProc(hwnd, msg, wp, lp);
@@ -6030,7 +7904,6 @@ LRESULT CALLBACK listProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) 
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
-
 
 class TaskList {
     HWND list{};
@@ -6132,9 +8005,6 @@ public:
         if (!ClientToScreen(list, &first)) {
             publish({}); return {};
         }
-        // locate() has just read this frame's tray region. Reading it twice on
-        // the worker can publish an empty frame during a region replacement.
-        // The UI still validates the live region and generation before painting.
         const RECT box{s.screenX, s.screenY, s.screenX + s.w, s.screenY + s.h};
         if (GetPropW(list, L"SabMacDockAnim")) {
             publish({}); amount = 0; return {};
@@ -6150,8 +8020,6 @@ public:
                 metricsOrigin = first;
             } else {
                 cachedMetrics = {};
-                // Reject old geometry immediately, but keep the interpolation
-                // state over a brief metrics outage during a native relayout.
                 publish({});
                 if (metricMisses < 2) {
                     ++metricMisses;
@@ -6181,7 +8049,6 @@ public:
         }
         const float dockR = std::min(o.radius * dpi, 0.5f * float(s.h));
 
-        // Custom floating Liquid Glass drag animation when dragging a taskbar icon.
         AcquireSRWLockExclusive(&motionLock);
         DragPhase curPhase = dragState.phase;
         const int nBtnsDrag = width / pitch;
@@ -6283,8 +8150,6 @@ public:
             return {};
         }
 
-        // Wait for StartAllBack's slide-in animation to finish before raising
-        // the overflow popup so magnified icons never detach above a rising bar.
         const int pointerX = hover.x - startOffset;
         const bool on = wantAnim && !revealSettling && hover.active &&
                         pointerX >= 0 && pointerX < width;
@@ -6319,7 +8184,6 @@ public:
         if (amount != dest || x != aim || clicked >= 0) delay = std::min<DWORD>(delay, frameMs);
         else delay = std::min<DWORD>(delay, (on || revealSettling) ? std::max<DWORD>(20, frameMs) : 750);
 
-        // Preserve the overflow allowance through the last eased frame.
         int over = amount > 0.f ? std::min(256, int(std::round(o.overflow * dpi * bs))) : 0;
         const float scale = wantAnim ? (o.maxScale * 0.01f) : 1.f;
         const float waveR = o.wave * dpi * bs;
@@ -6367,12 +8231,8 @@ public:
                 Pose hp = pose(curM, idx, approxHalf, approxTop, approxBot);
                 return float(startOffset) + float(idx) * float(pitch) + 0.5f * float(btnWidth) + hp.shift;
             };
-            // Follow the icon wave's own x while over the task buttons so fast
-            // swipes keep the glass dome locked to the rising icons.
             const float waveSegX = on ? (float(startOffset) + x)
                                       : std::lerp(float(hover.x) + 0.5f, float(startOffset) + x, amount * 0.45f);
-            // A fixed mix is continuous across slot boundaries. Modulating it
-            // with the instantaneous cursor error can reverse a one-way sweep.
             constexpr float moveBlend = 0.38f;
             const float scaleBlend = std::clamp((scale - 1.f) / 0.35f, 0.f, 1.f);
             if (hasStart) {
@@ -6498,7 +8358,6 @@ void load() {
 }
 
 DWORD WINAPI run(void*) {
-    // Separate-process folder Explorer instances never own Shell_TrayWnd.
     if (HWND existingTray = FindWindowW(L"Shell_TrayWnd", nullptr);
         existingTray && !owned(existingTray)) {
         WaitForSingleObject(stopEvent, INFINITE);
@@ -6524,7 +8383,7 @@ DWORD WINAPI run(void*) {
         using Clock = std::chrono::steady_clock;
         auto lastFrame = Clock::now();
         for (;;) {
-            const bool longWait = delay >= 100;
+            const bool longWait = delay >= 40;
             if (longWait) {
                 workerSleeping.store(true, std::memory_order_release);
                 if (g_wakeSeq.load(std::memory_order_acquire) != seenWake) {
@@ -6561,10 +8420,6 @@ DWORD WINAPI run(void*) {
             Options options = config;
             ReleaseSRWLockShared(&lock);
             auto s = locate(region);
-            // Dynamic shyness and Auto-hide can hide Shell_TrayWnd or
-            // SIBTranslucentLayer while the bar is concealed. Preserve the last
-            // resting segment as hidden so DComp, DockLayer, and TaskList stay
-            // attached instead of tearing down and flashing the native bar on reveal.
             if (!s.host && lastValidSeg.host && owned(lastValidSeg.host) && IsWindow(lastValidSeg.host) &&
                 lastValidSeg.tray && owned(lastValidSeg.tray) && IsWindow(lastValidSeg.tray)) {
                 if (!IsWindowVisible(lastValidSeg.tray) || !IsWindowVisible(lastValidSeg.host) ||
@@ -6583,9 +8438,6 @@ DWORD WINAPI run(void*) {
                 lastValidSeg = s;
             }
             const ULONGLONG loopNow = GetTickCount64();
-            // A region can be unavailable briefly between two native layout
-            // writes. Retry without starting the full reveal lock or sending
-            // an empty animation frame. Real hides still clear immediately.
             if (!s.host && !wasHidden && lastScreenY && missingFrames < 3) {
                 ++missingFrames;
                 delay = 7;
@@ -6601,8 +8453,6 @@ DWORD WINAPI run(void*) {
                 wasHidden = true;
                 revealUntil = 0;
             } else {
-                // Ignore single-pixel rounding noise on a stationary bar.
-                // Keep the full reveal lock for actual motion or a real hide.
                 const bool moved = lastScreenY && s.screenY != lastScreenY &&
                     (loopNow < revealUntil || std::abs(s.screenY - lastScreenY) > 1);
                 if (wasHidden || moved) {
@@ -6630,8 +8480,6 @@ DWORD WINAPI run(void*) {
             if (customDragging && s.host && !s.hidden && !revealSettling) {
                 hover = {true, std::clamp(int(std::round(dragSegX)), 0, std::max(0, s.w - 1))};
             }
-            // Measure once per frame. Millisecond tick counts can repeat on
-            // adjacent frames and produce alternating short and long steps.
             const auto stamp = Clock::now();
             const float elapsed = std::chrono::duration<float>(stamp - lastFrame).count();
             lastFrame = stamp;
@@ -6662,7 +8510,7 @@ DWORD WINAPI run(void*) {
     RoUninitialize();
     return 0;
 }
-} // namespace
+}
 
 BOOL Wh_ModInit() {
     cleanupMessage = RegisterWindowMessageW(L"SABLiquidGlass.ClearMotion");
