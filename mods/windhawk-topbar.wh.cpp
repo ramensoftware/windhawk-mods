@@ -2,7 +2,7 @@
 // @id              windhawk-topbar
 // @name            Top Bar for Windows
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
-// @description     A Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
+// @description     A Top Bar with Flyouts, Menus, Tiling manager, etc. Made for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
 // @author          WasiXGamer
 // @github          https://github.com/wasixgamer
@@ -502,12 +502,13 @@ that is **disabled by default**. You can show/hide its bar button with
 #include <tlhelp32.h>
 #include <powerbase.h>
 
+#include <winrt/Windows.Graphics.Effects.h>
+#define WINRT_LEAN_AND_MEAN
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Composition.h>
-#include <winrt/Windows.Graphics.Effects.h>
 #include <windows.graphics.effects.h>
 #include <initguid.h>
 #include <d2d1_1.h>
@@ -559,6 +560,7 @@ that is **disabled by default**. You can show/hide its bar button with
 #include <winrt/Windows.Management.Deployment.h>
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
+#undef WINRT_LEAN_AND_MEAN
 
 #include <algorithm>
 #include <chrono>
@@ -4344,6 +4346,7 @@ void SetAnchorScreenPosition(FrameworkElement const& anchor, double xDip, double
 void SetTopBarAnchorScreenPosition(FrameworkElement const& anchor, double xDip, double yDip);
 void RegisterChildPopupTarget(HWND hwnd, RECT target, bool moveNow = true);
 void RefreshXamlPopupInputSites();
+void RequestPopupInputOriginSync(HWND hwnd);
 void RegisterAppBar(HWND hwnd);
 void UnregisterAppBar(HWND hwnd);
 void ClearChildPopupTargets();
@@ -46007,9 +46010,11 @@ void BuildSearchFlyoutContent() {
     ApplyWinUI3ScrollViewerStyle(scroller);
     wuxc::Grid::SetRow(scroller, 1);
 
+    scroller.IsHitTestVisible(true);
     g_searchResultsScroller = scroller;
     g_searchResultsPanel = wuxc::StackPanel();
     g_searchResultsPanel.Spacing(2);
+    g_searchResultsPanel.IsHitTestVisible(true);
     scroller.Content(g_searchResultsPanel);
     layout.Children().Append(scroller);
 
@@ -46201,7 +46206,6 @@ void BuildSearchFlyoutContent() {
 
     wuxc::Grid searchBackdropRoot;
     searchBackdropRoot.Children().Append(blurHost);
-    ApplyRoundedClip(searchBackdropRoot.as<FrameworkElement>(), searchHostCorner);
     ApplyRoundedClip(blurHost.as<FrameworkElement>(), searchHostCorner);
 
     blurHost.Loaded([](wf::IInspectable const& sender, RoutedEventArgs const&) {
@@ -46280,6 +46284,11 @@ static void AnimateSearchPopupHeight(double targetHeight) {
     if (!g_searchFlyout || !g_searchFlyout.IsOpen() || !host.XamlRoot() ||
         std::abs(from - targetHeight) < 1.0) {
         host.Height(targetHeight);
+        try {
+            RecenterSearchPopup();
+            RequestPopupInputOriginSync(FindWideFlyoutPopupHwnd());
+            RefreshXamlPopupInputSites();
+        } catch (...) {}
         return;
     }
     host.Height(from);
@@ -46308,7 +46317,11 @@ static void AnimateSearchPopupHeight(double targetHeight) {
                 if (auto current = weakHost.get()) {
                     try { current.Height(targetHeight); } catch (...) {}
                 }
-                try { RecenterSearchPopup(); } catch (...) {}
+                try {
+                    RecenterSearchPopup();
+                    RequestPopupInputOriginSync(FindWideFlyoutPopupHwnd());
+                    RefreshXamlPopupInputSites();
+                } catch (...) {}
             });
         g_searchHeightStoryboard.Begin();
     } catch (...) {
@@ -46361,6 +46374,9 @@ static bool FitSearchPopupToContent() {
         }
         auto border=host.BorderThickness();
         double target=contentH+chrome+border.Top+border.Bottom;
+        if (!g_searchResults.empty()) {
+            target = std::max(target, 236.0);
+        }
         AnimateSearchPopupHeight(target);
         return true;
     } catch (...) { return false; }
@@ -46799,6 +46815,7 @@ __attribute__((noinline)) void RebuildSearchResultsPanel() {
         FrameworkElement iconElem = buildResultIcon(r);
 
         auto row = MakeGhostButton(L"SearchResultRow", winuiResults ? 6.0 : 8.0);
+        row.IsHitTestVisible(true);
         if (s_hoverTemplate) {
             try {
                 row.Template(s_hoverTemplate);
@@ -84432,6 +84449,17 @@ static std::set<HWND> g_childPopupSubclassed;
 
 static const UINT kWmSyncPopupInputOrigin = RegisterWindowMessageW(L"WindhawkTopBar_SyncPopupInputOrigin");
 static std::set<HWND> g_childPopupSyncPending;
+void RequestPopupInputOriginSync(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd)) return;
+    bool shouldPost = false;
+    {
+        std::lock_guard<std::mutex> lock(g_childPopupMutex);
+        shouldPost = g_childPopupSyncPending.insert(hwnd).second;
+    }
+    if (shouldPost) {
+        PostMessageW(hwnd, kWmSyncPopupInputOrigin, 0, 0);
+    }
+}
 
 LRESULT CALLBACK ChildFlyoutPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass) {
     if (msg == WM_ERASEBKGND) {
@@ -84491,7 +84519,7 @@ LRESULT CALLBACK ChildFlyoutPopupProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                             it->second.bottom = target.top + wp->cy;
                         }
                     }
-                    if (xamlTriedMove && g_childPopupSyncPending.insert(hwnd).second) {
+                    if ((xamlTriedMove || xamlResized) && g_childPopupSyncPending.insert(hwnd).second) {
                         shouldPost = true;
                     }
                 }
