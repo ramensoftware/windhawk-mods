@@ -21,7 +21,7 @@ Switch Windows 11 between light and dark mode with one click, right from the sys
 * **Four tray styles:** toggle switch, toggle switch with sun and moon, two buttons, or a single button.
 
 ## Usage
-Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click the toggle (or open the mod's **Settings** tab) to change the style.
+Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click the toggle to change the style.
 
 ## How it differs from similar mods
 Theme Toggler Tray uses a notification area icon, and Auto Theme Switcher uses a
