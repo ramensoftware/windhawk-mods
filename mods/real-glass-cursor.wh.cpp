@@ -5,6 +5,8 @@
 // @version         5.0.0
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
+// @homepage        https://github.com/rockinggreninja-bot/real-glass-cursor
+// @license         MIT
 // @include         windhawk.exe
 // @compilerOptions -ld3d11 -ldxgi -ldcomp -ldwmapi -lshcore -lshell32 -lgdi32 -luuid -luser32 -ladvapi32
 // ==/WindhawkMod==
@@ -56,6 +58,9 @@ live refractive glass while keeping their exact original shapes.
 
 ## What It Does
 
+- **Pebble Glass *(default style)*** — Smooth, hand-crafted rounded glass
+  shapes for all 16 standard Windows cursor states, including a fluid animated
+  hourglass for `Wait` and `AppStarting` with zero extra memory usage.
 - **Uses your current cursor pack** — Automatically picks up whatever cursor
   theme you already use in Windows (including animated cursors and different
   sizes). Switch your Windows cursor theme and it updates right away.
@@ -1102,12 +1107,13 @@ static bool PackParseCur(const uint8_t* data, size_t len, PackFrame& f) {
     int32_t biW = PackReadI32(hdr + 4);
     int32_t biH = PackReadI32(hdr + 8);
     uint16_t bpp = PackReadU16(hdr + 14);
-    if (bpp != 32) return false;
+    uint32_t biCompression = PackReadU32(hdr + 16);
+    if (bpp != 32 || biCompression != 0) return false;
     int width = biW > 0 ? biW : w;
     int height = biH != 0 ? std::abs(biH) / 2 : h;
     if (width <= 0 || height <= 0 || width > 256 || height > 256) return false;
     size_t need = (size_t)width * height * 4;
-    if (imgOff + biSize + need > len) return false;
+    if ((size_t)biSize + need > imgSize || (size_t)imgOff + biSize + need > len) return false;
     const uint8_t* pix = hdr + biSize;
     f.width = width;
     f.height = height;
@@ -3003,7 +3009,7 @@ class WindowThread {
     }
 
    private:
-    static constexpr WCHAR kClassName[] = L"RefractiveGlassCursor_" WH_MOD_ID;
+    static constexpr WCHAR kClassName[] = L"RealGlassCursor_" WH_MOD_ID;
     static constexpr UINT kCreate = WM_APP;
     static constexpr UINT kQuit = WM_APP + 1;
     static constexpr UINT kCheckInterval = 500;
@@ -4009,14 +4015,16 @@ static void UpdateTrayIcon(HWND hwnd) {
                             ? L"Real Glass Mouse Cursor (Active) — Click to Pause"
                             : L"Real Glass Mouse Cursor (Paused) — Click to Resume");
     if (!g_trayAdded) {
-        Shell_NotifyIconW(NIM_ADD, &nid);
-        g_trayAdded = true;
+        if (Shell_NotifyIconW(NIM_ADD, &nid)) {
+            g_trayAdded = true;
+        }
     } else {
         Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
     g_trayActiveSnapshot.store(active);
 }
 
+static std::atomic<HWND> g_trayConfirmDlg{nullptr};
 static thread_local RECT g_trayAnchorRect{};
 static thread_local HHOOK g_trayCbtHook = nullptr;
 
@@ -4024,6 +4032,7 @@ static LRESULT CALLBACK TrayMsgBoxCbtProc(int code, WPARAM wParam, LPARAM lParam
     HHOOK hook = g_trayCbtHook;
     if (code == HCBT_ACTIVATE) {
         HWND dlg = reinterpret_cast<HWND>(wParam);
+        g_trayConfirmDlg.store(dlg, std::memory_order_release);
         if (hook) {
             UnhookWindowsHookEx(hook);
             g_trayCbtHook = nullptr;
@@ -4149,6 +4158,7 @@ static void ShowTrayContextMenu(HWND hwnd) {
                 UnhookWindowsHookEx(g_trayCbtHook);
                 g_trayCbtHook = nullptr;
             }
+            g_trayConfirmDlg.store(nullptr, std::memory_order_release);
             if (res == IDOK) {
                 g_trayHiddenByUser.store(true);
                 UpdateTrayIcon(hwnd);
@@ -4259,6 +4269,9 @@ void WhTool_ModSettingsChanged() {
 void WhTool_ModUninit() {
     Wh_Log(L">");
     g_trayStop.store(true);
+    if (HWND dlg = g_trayConfirmDlg.load(std::memory_order_acquire)) {
+        PostMessageW(dlg, WM_CLOSE, 0, 0);
+    }
     if (HWND h = g_trayHwnd.load(std::memory_order_acquire)) {
         PostMessageW(h, WM_CLOSE, 0, 0);
     }
