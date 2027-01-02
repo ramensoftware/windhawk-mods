@@ -6725,20 +6725,20 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 4.264850824698112,
-        "updated": 1798203809000,
+        "updated": 1798884069000,
         "users": 146
       },
       "metadata": {
         "author": "Ved Patel",
-        "compilerOptions": "-luser32 -lshell32",
-        "description": "Stops accidental Caps Lock. Double-tap to toggle it. If you use Shift to turn it off, Shift still works.",
+        "compilerOptions": "-luser32 -lshell32 -lgdi32 -lgdiplus -ladvapi32",
+        "description": "Double-tap Caps Lock to prevent accidental toggles. Optionally show a brief on-screen status when the lock changes.",
         "github": "https://github.com/knightrider-GH",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Double-Tap Caps Lock",
-        "version": "1.1.0"
+        "version": "2.0.0"
       }
     },
     "drag-n-drop-enhanced": {
@@ -10748,7 +10748,7 @@
         "rating": 9,
         "ratingBreakdown": [0, 1, 0, 1, 7],
         "ratingUsers": 9,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 0,
         "updated": 1798761652000,
         "users": 62
@@ -17621,7 +17621,7 @@
         "ratingUsers": 2,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798318963000,
+        "updated": 1798884074000,
         "users": 11
       },
       "metadata": {
@@ -17630,13 +17630,14 @@
         ],
         "author": "Jonathan Poulin",
         "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32",
-        "description": "Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with optional extras and customizations.",
+        "description": "Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with many optional extras and customizations.",
+        "donateUrl": "https://ko-fi.com/jonathanp12",
         "github": "https://github.com/jonathanp12",
         "include": [
           "explorer.exe"
         ],
         "name": "Quick Launch for Windows 11",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "quick-launch-dock": {

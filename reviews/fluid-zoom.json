@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1798833879,
       "votes": 0
+    },
+    {
+      "authorName": "Max",
+      "content": "Esc to = Reset is nice\n\nCan be added as :  Hold Modifier Key + 0 ( Zero to Reset )",
+      "id": 351,
+      "modVersion": "1.2.0",
+      "parentId": null,
+      "timestamp": 1798878024,
+      "votes": 0
     }
   ]
 }

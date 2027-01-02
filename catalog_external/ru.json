@@ -2320,6 +2320,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dc7e2ae3b4361374ee3c6838b892ecc22c818892/mods/explorer-photo-status.wh.cpp"
       }
     },
+    "explorer-single-window-tabs-but-better": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798884375347,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798884375347,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Loerei",
+        "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lshell32 -luuid -lcomctl32",
+        "description": "Opens File Explorer folders as tabs in one window, handles Win+E directly, reuses matching tabs, and keeps file selection",
+        "github": "https://github.com/loerei",
+        "homepage": "https://github.com/loerei/windhawk-mods",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Single Window Tabs But Better",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9432",
+      "source": {
+        "sha256": "4b0753797fc9662be469f3b0db9acf8bbfd8237c38769e0db347e7c03cd5bfea",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/12022c8c56a81f1677847066fda5eec4894f5b61/mods/explorer-single-window-tabs-but-better.wh.cpp"
+      }
+    },
     "explorer-status-bar-file-info": {
       "details": {
         "defaultSorting": 32,
@@ -3114,7 +3147,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
-        "updated": 1798605898480,
+        "updated": 1798884375347,
         "users": 3
       },
       "metadata": {
@@ -3133,8 +3166,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9493",
       "source": {
-        "sha256": "59774d496c04be1c2e8937a6112fb94195dc1dd40bc692afc2318df56b888e77",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b2df4b14cf6be33ea391cce2dc1cee32916b239b/mods/light-dark-mode-toggle.wh.cpp"
+        "sha256": "21a233cf3a0bdd97f03c4c48abc8fe7893f0738f8650732a2ae721eb57b1ade7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e782442d6aaa8e9f0fe6f9d656e5db1c0f0e4637/mods/light-dark-mode-toggle.wh.cpp"
       }
     },
     "liquid-deck": {
@@ -4698,6 +4731,41 @@
       "source": {
         "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
+      }
+    },
+    "shellwm-reloaded": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798884375347,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798884375347,
+        "users": 0
+      },
+      "metadata": {
+        "author": "allelimo",
+        "compilerOptions": "-ldwmapi -luxtheme -lgdiplus -lgdi32 -lmsimg32 -lcomctl32",
+        "description": "Skins the title bar, frame and caption buttons with images, using ShellWM (.cey) skins",
+        "github": "https://github.com/allelimo",
+        "include": [
+          "regedit.exe",
+          "charmap.exe",
+          "mp3tag.exe",
+          "notepad3.exe",
+          "totalcmd64.exe",
+          "scite.exe",
+          "soffice.bin"
+        ],
+        "license": "GPL-2.0",
+        "name": "ShellWM Reloaded",
+        "version": "0.24"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9608",
+      "source": {
+        "sha256": "57630e966fadff9f76e2320475fbdab569d916b539259a3e9fccdbd051cd1cad",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c107c829431b05120bdd37f106b2fd9211e2ba87/mods/shellwm-reloaded.wh.cpp"
       }
     },
     "sonar-manager": {

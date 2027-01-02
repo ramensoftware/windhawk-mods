@@ -2,12 +2,52 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2027-01-02T00:02:18.000Z</updated>
+    <updated>2027-01-02T10:01:14.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Quick Launch for Windows 11 1.1.0]]></title>
+        <id>https://windhawk.net/mods/quick-launch#65ca7a6d46685bc67c263029add34bf60823ea68</id>
+        <link href="https://windhawk.net/mods/quick-launch"/>
+        <updated>2027-01-02T10:01:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Moved the <strong>Font</strong> settings into <strong>Title</strong> and <strong>Item names</strong>, as <strong>Font family</strong> and <strong>Font size</strong>; set them again if you had changed them.</li>
+<li>Renamed the <strong>Custom font</strong> setting to <strong>Custom font family</strong>, in <strong>Grippers</strong> and <strong>Chevron</strong>; set it again if you had changed it.</li>
+<li>Renamed the <strong>Color</strong> setting to <strong>Font color</strong>, in <strong>Title</strong> and <strong>Item names</strong>; set it again if you had changed it.</li>
+<li>Changed <strong>Same for all</strong> so the items hidden in the chevron no longer widen the buttons on the bar, unlike Windows 98/XP.</li>
+<li>Made the chevron keep its hover color while its menu is open, as the chevron of Windows does.</li>
+<li>Fixed a bar too long for the taskbar that pushed the taskbar buttons over the notification area.</li>
+<li>Fixed a wide <strong>Grippers › Custom</strong> character that touched the chevron; both grippers now leave the same space.</li>
+<li>Fixed the chevron flashing when clicked.</li>
+<li>Added a <strong>Donate</strong> button (Ko-fi).</li>
+<li>Added a Make it yours section to the README, with two playful examples.</li>
+<li>Added a Feedback section to the README.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jonathan Poulin</name>
+            <uri>https://github.com/jonathanp12</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Double-Tap Caps Lock 2.0.0]]></title>
+        <id>https://windhawk.net/mods/double-tap-caps-lock#53e84fae53682c66cfc7ccd3efd1a71959475ec5</id>
+        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
+        <updated>2027-01-02T10:01:09.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add optional Caps Lock on/off notifications in Settings.</li>
+<li>Require both taps to start in the same window.</li>
+<li>Cancel pending taps on auto-repeat and improve recovery after missed key releases.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ved Patel</name>
+            <uri>https://github.com/knightrider-GH</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[OmniButton Customizer 2.2]]></title>
         <id>https://windhawk.net/mods/omnibutton-customizer#b9adae20256c80473f53c6d7ca87b74d35399a6a</id>
@@ -574,107 +614,6 @@ scale. Your current loudness doesn't change, only the number shown for it.</li>
         <author>
             <name>Hosein</name>
             <uri>https://github.com/hosein8810</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[KeyLens: A Keyboard Stroke Visualizer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/keylens#99796e743ce279b942c02d0a515dba08514bc158</id>
-        <link href="https://windhawk.net/mods/keylens"/>
-        <updated>2026-12-31T23:04:06.000Z</updated>
-        <content type="html"><![CDATA[<h1>KeyLens: A Keyboard Stroke Visualizer</h1>
-<p>Shows the keys you press, what each shortcut does, and your mouse clicks, in a
-glass overlay that stays out of the way. Made for video tutorials, screen
-sharing and teaching.</p>
-<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/corner-keys.webp" alt="Corner keys"></p>
-<p><img src="https://raw.githubusercontent.com/jaderans/jworks-keylens/main/images/whole-keyboard.png" alt="Whole keyboard"></p>
-<h2>Two views</h2>
-<ul>
-<li><strong>Corner keys</strong> show only what you press, in the bottom right of the screen.</li>
-<li><strong>Whole keyboard</strong> docks a keyboard and mouse at the bottom. It reserves its
-own strip, the way the taskbar does, so windows shrink to fit and nothing is
-covered. Full-screen apps don't leave room for it, so corner keys show there
-instead.</li>
-</ul>
-<p>Press <strong>Ctrl+Alt+F10</strong> to switch between them and <strong>Ctrl+Alt+F11</strong> to pause. You can
-change both in the settings.</p>
-<h2>What it shows</h2>
-<ul>
-<li>Shortcuts with their meaning, such as &quot;Copy&quot; under Ctrl + C.</li>
-<li>Tools on a single key, such as &quot;Brush&quot; under B in Photoshop. They have no name
-while you're typing text.</li>
-<li>Repeats, such as Ctrl + Z ×3.</li>
-<li>Typing, or shortcuts only if you prefer.</li>
-<li>Clicks, double-clicks, drags and scrolling, with a ring at the pointer.</li>
-</ul>
-<h2>Apps it knows</h2>
-<ul>
-<li><strong>Adobe</strong>: Photoshop, Illustrator, InDesign, Premiere Pro, After Effects,
-Lightroom Classic, Audition, Acrobat</li>
-<li><strong>Art and design</strong>: Clip Studio Paint, Krita, GIMP, Inkscape, Figma, Blender,
-AutoCAD, Paint</li>
-<li><strong>Video and audio</strong>: DaVinci Resolve, CapCut, OBS Studio, Audacity, VLC, Spotify</li>
-<li><strong>Office and chat</strong>: Word, Excel, PowerPoint, Outlook, Teams, Slack, Discord,
-Telegram, Zoom, Notion</li>
-<li><strong>Code</strong>: Visual Studio Code and editors based on it, Visual Studio, IntelliJ
-IDEA and other JetBrains editors, Notepad++, Windows Terminal</li>
-<li><strong>Browsers and Windows</strong>: Chrome, Edge, Brave, Firefox, Opera, Vivaldi, File
-Explorer, and the shortcuts of Windows itself</li>
-</ul>
-<p>Other apps get the names that nearly all apps share, such as &quot;Save&quot;. All names
-are for the default shortcuts. If you changed yours, or miss a name, add your own
-in the settings.</p>
-<h2>Privacy</h2>
-<ul>
-<li>Keys are never saved, logged or sent anywhere. KeyLens has no internet code and
-writes no files.</li>
-<li>It only reads keys while it's on screen. A small dot shows that it's
-listening. Pausing stops the reading completely.</li>
-<li>Typing in password boxes is hidden. Not every password box can be recognized,
-a password prompt in a terminal for example, so pause KeyLens before typing
-one of those.</li>
-<li>It never shows in the apps you list in the settings. Common password managers
-are on the list already.</li>
-<li>Keys sent by other programs, such as a password manager filling in a form, are
-ignored unless you turn them on.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li><strong>Share or record the whole screen.</strong> If you share a single window, viewers
-see only that window and not KeyLens.</li>
-<li>A hotkey you choose stops working in other apps while KeyLens runs. If it types
-a character on your keyboard, as many do with Ctrl+Alt (AltGr), KeyLens doesn't
-take it and asks you to choose another.</li>
-<li>To recognize password boxes, KeyLens uses the accessibility features of the app
-in front. Browsers and apps built on one, such as Slack, may use a little more
-memory and processor time for it. Turning off &quot;Hide typing in password boxes&quot;
-avoids that.</li>
-<li>Windows notifications appear in the same corner. Turn on Do not disturb while
-recording, or choose another corner.</li>
-<li>Windows doesn't let KeyLens see keys pressed in apps that run as
-administrator.</li>
-<li>The blur needs Windows 11 with transparency effects turned on. Without it,
-panels are plain and slightly see-through.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jaderans</name>
-            <uri>https://github.com/jaderans</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[TimeTrack 1.4]]></title>
-        <id>https://windhawk.net/mods/timetrack#744ecbe14e760e3a100417fd6879628e7ef5d56f</id>
-        <link href="https://windhawk.net/mods/timetrack"/>
-        <updated>2026-12-31T22:02:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a startup UI freeze when clicking a previous day right after boot by moving app icon and friendly-name lookups to an incremental timer instead of blocking inside <code>WM_PAINT</code> and history parsing</li>
-<li>Added a 5-week (35 rolling days) active history window with <code>&lt;</code> / <code>&gt;</code> navigation buttons, horizontal drag, trackpad swipe, and mouse-wheel sliding across all days with recorded usage</li>
-<li>Added a <strong>History chart range</strong> setting (<code>5 weeks / 35 days</code> by default, or <code>1 week / 7 days</code>) to control the scrollable trend range</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>
