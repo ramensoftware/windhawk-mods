@@ -2,7 +2,7 @@
 // @id              chrome-context-menu-items
 // @name            Chrome Context Menu Items
 // @description     Hide, add, group, and reorder Chrome context menu items, restyle Chrome's menus, and tweak tabs and extension buttons
-// @version         1.1.0
+// @version         1.2.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @homepage        https://dan13.me/
@@ -438,6 +438,9 @@
     - "33": "33"
     - "34": "34"
   $name: Extensions
+- useSymbolCache: true
+  $name: Use the shared symbol cache
+  $description: The first time a new Chrome build starts, download a small file with the addresses this mod needs from the mod author's symbol cache on GitHub, instead of Chrome's full debug symbols (several GB). GitHub sees your IP address and which Chrome build you use. Turn off to only use Chromium's symbol server. Restart Chrome to apply.
 */
 // ==/WindhawkModSettings==
 
@@ -564,13 +567,25 @@ The mod hooks Chrome's own menu code in `chrome.dll`: the page context menu
 shared Views menu classes to change fonts, spacing, colors and borders. Tab and
 toolbar tweaks hook Chrome's tab and toolbar views.
 
-These functions aren't exported, so their addresses come from Chrome's debug
-symbols, which Windhawk downloads from Chromium's symbol server. The download is
-several gigabytes and happens once for each new Chrome build; Windhawk caches
-the result, so later launches of the same build start right away. Every hook is
-matched by its full decorated name, so if Chrome changes a function's signature,
-that feature is simply unavailable instead of being hooked with the wrong
-arguments.
+The mod finds Chrome's functions by their debug symbols. The first time a new
+Chrome build starts, Windhawk looks for them in this order, and then saves the
+addresses locally, so later starts of that build download nothing:
+
+1. The mod author's
+   [Chrome symbol cache](https://github.com/DanRotaru/windhawk-mods-symbols/tree/master/cache/chrome)
+   on GitHub (`raw.githubusercontent.com`): a small text file with the addresses
+   for that exact build of `chrome.dll`. GitHub sees your IP address and the ID
+   of your Chrome build. To skip this step, turn off **Use the shared symbol
+   cache** in the mod settings.
+2. Chromium's official symbol server
+   (`chromium-browser-symsrv.commondatastorage.googleapis.com`), if the cache
+   doesn't have the build or is turned off. The full PDB download is several
+   gigabytes. The server also sees your IP address and the ID of your Chrome
+   build.
+
+Functions with parameters are matched by their full decorated names, so if
+Chrome changes a function's signature, that feature is unavailable instead of
+being hooked with the wrong arguments.
 
 If preparing a new build takes longer than 5 seconds, Chrome starts without the
 mod's changes and a tray icon reports the progress. Restart Chrome once it says
@@ -623,7 +638,11 @@ fields after the page address could still pass `{frame}` the wrong address.
 #include <utility>
 #include <vector>
 
-static constexpr PCWSTR kChromeSymbolServer = L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
+static constexpr PCWSTR kChromeSymbolServer =
+    L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
+// Windhawk appends pdb_<GUID><age>.txt.
+static constexpr PCWSTR kChromeSymbolCacheUrl =
+    L"https://raw.githubusercontent.com/DanRotaru/windhawk-mods-symbols/master/cache/chrome/";
 static constexpr DWORD kChromeStartupWaitMs = 5000;
 // How long the setup tray icon stays after reporting the result.
 static constexpr DWORD kSetupNotificationLingerMs = 60000;
@@ -2396,7 +2415,10 @@ static void LoadCustomMenuItems() {
   g_customItemsGroupSettings = std::move(grouping);
 }
 
+static std::atomic<bool> g_useSymbolCache{true};
+
 static void LoadSettings() {
+  g_useSymbolCache.store(Wh_GetIntSetting(L"useSymbolCache") != 0);
   g_groupExtensions.store(Wh_GetIntSetting(L"menus.groupExtensions") != 0);
   g_extensionsGroupOrder.store(Wh_GetIntSetting(L"menus.extensionsGroupOrder"));
   g_holdKeysShowOriginalMenu.store(Wh_GetIntSetting(L"menus.holdKeysShowOriginalMenu") != 0);
@@ -4632,10 +4654,13 @@ static bool InstallChromeHooks(HMODULE chromeDll) {
 
   WH_HOOK_SYMBOLS_OPTIONS options = {};
   options.optionsSize = sizeof(options);
+  // Windhawk checks its local cache first, then this online cache, then the
+  // symbol server. An empty URL skips the online cache, while null would select
+  // Windhawk's default one.
+  options.onlineCacheUrl = g_useSymbolCache.load() ? kChromeSymbolCacheUrl : L"";
   options.symbolServer = kChromeSymbolServer;
-  // chrome.dll.pdb is several GB and served by Chromium's symbol server, not
-  // Windhawk's online cache. Skipping undecoration keeps the one-time pass per
-  // Chrome build fast; HookSymbols caches the result locally for later runs.
+  // chrome.dll.pdb is several GB. Skipping undecoration keeps the one-time
+  // pass per Chrome build fast.
   options.noUndecoratedSymbols = TRUE;
 
   if (!WindhawkUtils::HookSymbols(chromeDll, chromeDllHooks, ARRAYSIZE(chromeDllHooks), &options)) {
