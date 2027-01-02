@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              startallback-liquid-glass
 // @name            StartAllBack Liquid Glass Dock
-// @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar.
-// @version         1.3.10
+// @description     Refractive liquid glass, spring hover swell, and icon magnification for StartAllBack's centered taskbar, with matching optical glass for jump lists, Start menu, and classic context menus.
+// @version         1.3.12
 // @author          d00xy4b14n
 // @github          https://github.com/upvalc
 // @include         explorer.exe
@@ -15,11 +15,13 @@
 
 ![StartAllBack Liquid Glass Preview](https://raw.githubusercontent.com/upvalc/startallback-liquid-glass-assets/main/a.gif)
 
-# StartAllBack Liquid Glass
+# StartAllBack Liquid Glass Dock
 
 Replaces the background of StartAllBack's centered taskbar segment with a
 Direct3D 11 / DirectComposition refractive glass surface that reacts to the
-cursor and pairs with dock-style icon magnification.
+cursor and pairs with dock-style icon magnification, and optionally applies
+matching optical liquid glass to StartAllBack jump lists, Start menu, and
+classic context menus.
 
 ## Requirements
 
@@ -33,13 +35,25 @@ cursor and pairs with dock-style icon magnification.
 Disable separate taskbar dock animation mods (such as Mac Dock Animation) so
 two paint handlers do not fight over `MSTaskListWClass`.
 
+## Compatibility with other menu mods
+
+**Context menu liquid glass** styles classic `#32768` menus in `explorer.exe`
+(including the Start button Win+X menu, taskbar/dock right-click menu with
+StartAllBack's Properties entry, Desktop, and File Explorer classic menus) so
+every menu opened from or alongside the dock matches the same optical glass.
+If you use **`liquid-glass-context-menu`** or **`explorer-translucent-menus`**,
+turn off **Context menu liquid glass** in this mod's settings so both mods do
+not compete over `#32768` menus.
+
 ## Backdrop modes
 
 - **Smart** (default): Captures the screen behind the taskbar while it is hidden
   by Auto-hide or StartAllBack Dynamic shyness, then switches back to Wallpaper
   Engine or the Windows wallpaper whenever no app window overlaps the dock.
-  Live desktop wallpapers animate smoothly through both the dock and menus
-  while keeping everything visible in OBS and screenshots.
+  Live desktop wallpapers and app windows animate smoothly through both the
+  dock and menus while keeping the taskbar visible in OBS and screenshots
+  (a non-printable window changing behind an open menu may briefly exclude only
+  that menu for a single refresh frame).
 - **Realtime**: Uses DXGI Desktop Duplication while the bar is open for live
   refraction over moving windows and video. The taskbar is excluded from screen
   capture in this mode to prevent self-refraction.
@@ -145,24 +159,15 @@ two paint handlers do not fight over `MSTaskListWClass`.
   - accent: Windows accent
 - ActiveStrength: 75
   $name: Active highlight intensity (0-100)
-- JumpListGlass: on
+- JumpListGlass: true
   $name: Jump list liquid glass
   $description: Applies matching optical liquid glass to StartAllBack taskbar jump lists.
-  $options:
-  - on: Enabled
-  - off: Disabled
-- StartMenuGlass: on
+- StartMenuGlass: true
   $name: Start menu liquid glass
   $description: Applies matching optical liquid glass to StartAllBack's Start menu.
-  $options:
-  - on: Enabled
-  - off: Disabled
-- ContextMenuGlass: on
+- ContextMenuGlass: true
   $name: Context menu liquid glass
-  $description: Applies matching optical liquid glass to StartAllBack right-click menus (Start button, taskbar, Desktop, and File Explorer).
-  $options:
-  - on: Enabled
-  - off: Disabled
+  $description: Applies matching optical liquid glass to StartAllBack right-click menus (Start button, taskbar, Desktop, and File Explorer). Disable if using liquid-glass-context-menu or explorer-translucent-menus.
 */
 // ==/WindhawkModSettings==
 
@@ -200,6 +205,9 @@ two paint handlers do not fight over `MSTaskListWClass`.
 #endif
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+#ifndef DWMWA_TRANSITIONS_FORCEDISABLED
+#define DWMWA_TRANSITIONS_FORCEDISABLED 3
 #endif
 #ifndef DWMWA_CLOAK
 #define DWMWA_CLOAK 13
@@ -260,6 +268,7 @@ DwmSetWindowAttribute_t DwmSetWindowAttribute_Orig = nullptr;
 SetWindowCompositionAttribute_t SetWindowCompositionAttribute_Orig = nullptr;
 
 constexpr int kMaxMenuSlots = 6;
+std::atomic<bool> g_menuRendererReady{false};
 std::atomic<bool> g_jumpListGlass{true};
 std::atomic<bool> g_startMenuGlass{true};
 std::atomic<bool> g_contextMenuGlass{true};
@@ -267,7 +276,20 @@ std::atomic<bool> g_menuScanPending{true};
 std::atomic<int> g_menuVisibleMask{0};
 std::atomic<HWND> g_menuHwndFast[kMaxMenuSlots]{};
 std::atomic<HWND> g_menuGlassFast[kMaxMenuSlots]{};
+std::atomic<bool> g_menuFadingOut[kMaxMenuSlots]{};
+std::atomic<BYTE> g_menuLastAlpha[kMaxMenuSlots]{};
 UINT menuSyncMsg{}, menuCloseMsg{};
+
+inline bool isWindowCloaked(HWND w) {
+    if (!w) return false;
+    DWORD clk = 0;
+    return SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &clk, sizeof(clk))) && clk != 0;
+}
+
+inline bool isWindowResponsive(HWND hwnd) {
+    return hwnd && SendMessageTimeoutW(hwnd, WM_NULL, 0, 0,
+               SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, nullptr) != 0;
+}
 
 HANDLE layoutChanged{};
 std::atomic<bool> workerSleeping{false};
@@ -1547,6 +1569,7 @@ class LiveEngineSource {
             uint32_t* row = b.pixels + size_t(y) * ww;
             for (int x = 0; x < ww; x += stepX) row[x] = 0;
         }
+        if (!isWindowResponsive(hwnd)) return false;
         if (!PrintWindow(hwnd, b.dc, PW_RENDERFULLCONTENT)) return false;
         GdiFlush();
 
@@ -1732,23 +1755,23 @@ class LiveEngineSource {
                 if (pixelsChanged && cadenceMs >= 45.f) {
                     periodMs = DWORD(std::clamp(cadenceMs - 12.f, float(baseLive), 240.f));
                 } else if (idleMs >= 8000) {
-                    periodMs = 1500;
+                    periodMs = 650;
                     cadenceMs = 0.f;
                 } else if (idleMs >= 4000) {
-                    periodMs = 800;
+                    periodMs = 380;
                     cadenceMs = 0.f;
                 } else if (idleMs >= 1500 || sameStreak >= 4) {
-                    periodMs = 350;
-                } else if (sameStreak >= 3) {
                     periodMs = 200;
+                } else if (sameStreak >= 3) {
+                    periodMs = 130;
                 } else if (sameStreak >= 2) {
                     periodMs = (cadenceMs >= 45.f)
-                        ? DWORD(std::clamp(cadenceMs * 0.55f, 65.f, 120.f))
-                        : 110u;
+                        ? DWORD(std::clamp(cadenceMs * 0.55f, 60.f, 110.f))
+                        : 95u;
                 } else if (sameStreak == 1) {
                     periodMs = (cadenceMs >= 45.f)
-                        ? DWORD(std::clamp(cadenceMs * 0.45f, float(baseLive), 90.f))
-                        : 65u;
+                        ? DWORD(std::clamp(cadenceMs * 0.45f, float(baseLive), 85.f))
+                        : 55u;
                 }
             }
 
@@ -1762,6 +1785,7 @@ class LiveEngineSource {
                     lastChangeAt = GetTickCount64();
                 } else if (sameStreak > 1) {
                     sameStreak = 1;
+                    lastChangeAt = GetTickCount64();
                 }
             }
         }
@@ -1976,6 +2000,40 @@ BYTE readWindowLwaAlpha(HWND w) {
     return 255;
 }
 
+using GetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
+
+GetWindowCompositionAttribute_t getWindowCompositionAttributeFn() {
+    static const auto fn = []() -> GetWindowCompositionAttribute_t {
+        if (HMODULE u = GetModuleHandleW(L"user32.dll")) {
+            return reinterpret_cast<GetWindowCompositionAttribute_t>(GetProcAddress(u, "GetWindowCompositionAttribute"));
+        }
+        return nullptr;
+    }();
+    return fn;
+}
+
+bool tryReadWindowAccent(HWND w, AccentPolicy& out) {
+    if (!w) return false;
+    auto fn = getWindowCompositionAttributeFn();
+    if (!fn) return false;
+    AccentPolicy ap{};
+    WinCompAttrData d{19, &ap, sizeof(ap)};
+    if (!fn(w, &d)) return false;
+    out = ap;
+    return true;
+}
+
+bool isSystemLightTheme() {
+    DWORD val = 0;
+    DWORD cb = sizeof(val);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &val, &cb) == ERROR_SUCCESS) {
+        return val != 0;
+    }
+    return false;
+}
+
 int windowBackdropBlurRadius(HWND w) {
     if (!w) return 4;
     const float dpi = std::clamp(GetDpiForWindow(w) / 96.f, 1.f, 4.f);
@@ -1984,19 +2042,9 @@ int windowBackdropBlurRadius(HWND w) {
         if (bd == 2 || bd == 4) return std::clamp(int(std::round(14.f * dpi)), 6, 24);
         if (bd == 3) return std::clamp(int(std::round(8.f * dpi)), 4, 16);
     }
-    using GetWCA_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
-    static const auto getWca = []() -> GetWCA_t {
-        if (HMODULE u = GetModuleHandleW(L"user32.dll")) {
-            return reinterpret_cast<GetWCA_t>(GetProcAddress(u, "GetWindowCompositionAttribute"));
-        }
-        return nullptr;
-    }();
-    if (getWca) {
-        AccentPolicy ap{};
-        WinCompAttrData d{19, &ap, sizeof(ap)};
-        if (getWca(w, &d) && (ap.accentState == 3 || ap.accentState == 4)) {
-            return std::clamp(int(std::round(8.f * dpi)), 4, 16);
-        }
+    AccentPolicy ap{};
+    if (tryReadWindowAccent(w, ap) && (ap.accentState == 3 || ap.accentState == 4)) {
+        return std::clamp(int(std::round(8.f * dpi)), 4, 16);
     }
     return std::clamp(int(std::round(4.f * dpi)), 2, 8);
 }
@@ -2008,19 +2056,9 @@ bool hasExplicitDwmBackdrop(HWND w) {
         (bd == 2 || bd == 3 || bd == 4)) {
         return true;
     }
-    using GetWCA_t = BOOL(WINAPI*)(HWND, WinCompAttrData*);
-    static const auto getWca = []() -> GetWCA_t {
-        if (HMODULE u = GetModuleHandleW(L"user32.dll")) {
-            return reinterpret_cast<GetWCA_t>(GetProcAddress(u, "GetWindowCompositionAttribute"));
-        }
-        return nullptr;
-    }();
-    if (getWca) {
-        AccentPolicy ap{};
-        WinCompAttrData d{19, &ap, sizeof(ap)};
-        if (getWca(w, &d) && (ap.accentState == 3 || ap.accentState == 4)) {
-            return true;
-        }
+    AccentPolicy ap{};
+    if (tryReadWindowAccent(w, ap) && (ap.accentState == 3 || ap.accentState == 4)) {
+        return true;
     }
     return false;
 }
@@ -2378,6 +2416,7 @@ private:
             uint32_t* row = b.pixels + size_t(y) * ww;
             for (int x = ix0; x < ix1; x += stepX) row[x] = 0;
         }
+        if (!isWindowResponsive(hwnd)) return false;
         if (!PrintWindow(hwnd, b.dc, PW_RENDERFULLCONTENT)) return false;
         GdiFlush();
 
@@ -2526,20 +2565,21 @@ private:
 
             const ULONGLONG idleMs = (t1 >= lastChangeAt) ? (t1 - lastChangeAt) : 0;
             DWORD periodMs = d.hasMenu ? std::max<DWORD>(d.minIntervalMs, 33u)
-                                       : (d.dockEngaged ? std::max<DWORD>(d.minIntervalMs, 50u)
-                                                        : std::max<DWORD>(d.minIntervalMs, 80u));
+                                       : (d.dockEngaged ? std::max<DWORD>(d.minIntervalMs, 33u)
+                                                        : std::max<DWORD>(d.minIntervalMs, 36u));
             if (d.hasMenu) {
-                if (idleMs >= 4000) periodMs = 300;
-                else if (idleMs >= 1500 || sameStreak >= 6) periodMs = 140;
-                else if (sameStreak >= 2) periodMs = 75;
+                if (idleMs >= 4000) periodMs = 240;
+                else if (idleMs >= 1500 || sameStreak >= 6) periodMs = 120;
+                else if (sameStreak >= 3) periodMs = 65;
             } else if (d.dockEngaged) {
-                if (idleMs >= 4000) periodMs = 450;
-                else if (idleMs >= 1500 || sameStreak >= 5) periodMs = 180;
-                else if (sameStreak >= 2) periodMs = 95;
+                if (idleMs >= 5000) periodMs = 220;
+                else if (idleMs >= 2000 || sameStreak >= 6) periodMs = 110;
+                else if (sameStreak >= 3) periodMs = 60;
             } else {
-                if (idleMs >= 8000) periodMs = 750;
-                else if (idleMs >= 3000) periodMs = 400;
-                else if (idleMs >= 1200 || sameStreak >= 3) periodMs = 180;
+                if (idleMs >= 8000) periodMs = 300;
+                else if (idleMs >= 3000) periodMs = 180;
+                else if (idleMs >= 1200 || sameStreak >= 4) periodMs = 95;
+                else if (sameStreak >= 2) periodMs = 60;
             }
 
             const DWORD minYield = 10u;
@@ -2958,6 +2998,7 @@ class Wallpaper {
             uint32_t* row = capPixels + size_t(y) * ww;
             for (int x = 0; x < ww; x += stepX) row[x] = 0;
         }
+        if (!isWindowResponsive(hwnd)) return false;
         if (!PrintWindow(hwnd, capDc, PW_RENDERFULLCONTENT)) return false;
         GdiFlush();
 
@@ -3789,9 +3830,28 @@ BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF crKey, BYTE bAlp
         } else {
             for (int k = 0; k < kMaxMenuSlots; ++k) {
                 if (hwnd == g_menuHwndFast[k].load(std::memory_order_relaxed)) {
+                    const BYTE prevA = g_menuLastAlpha[k].exchange(bAlpha, std::memory_order_acq_rel);
                     HWND gh = g_menuGlassFast[k].load(std::memory_order_acquire);
-                    if (gh && IsWindow(gh)) {
-                        SetLayeredWindowAttributes_Orig(gh, 0, bAlpha, LWA_ALPHA);
+                    if (bAlpha == 0) {
+                        g_menuFadingOut[k].store(true, std::memory_order_release);
+                        if (gh && IsWindow(gh)) {
+                            SetLayeredWindowAttributes_Orig(gh, 0, 0, LWA_ALPHA);
+                            if (IsWindowVisible(gh)) {
+                                if (GetWindowThreadProcessId(gh, nullptr) == GetCurrentThreadId())
+                                    ShowWindow(gh, SW_HIDE);
+                                else
+                                    ShowWindowAsync(gh, SW_HIDE);
+                            }
+                        }
+                    } else {
+                        if (bAlpha >= 250 || bAlpha > prevA) {
+                            g_menuFadingOut[k].store(false, std::memory_order_release);
+                        } else if (bAlpha < prevA) {
+                            g_menuFadingOut[k].store(true, std::memory_order_release);
+                        }
+                        if (gh && IsWindow(gh)) {
+                            SetLayeredWindowAttributes_Orig(gh, 0, bAlpha, LWA_ALPHA);
+                        }
                     }
                     break;
                 }
@@ -4071,7 +4131,9 @@ struct MenuSlot {
     HWND menuHwnd{};
     HWND glassHwnd{};
     bool subclassed = false;
+    HWND savedHwnd{};
     bool accentSaved = false;
+    bool nativeGlassModified = false;
     AccentPolicy savedAccent{};
     bool visible = false;
     bool readyToShow = false;
@@ -4086,108 +4148,13 @@ struct MenuSlot {
     ULONGLONG armedTime = 0;
 
     std::atomic<uint64_t> labelPaint{0};
-
-    ComPtr<ID3D11Texture2D> labelTex;
-    ComPtr<ID3D11ShaderResourceView> labelView;
-    HWND labelMenu{};
-    RECT labelRect{};
-    UINT labelDpi{};
-    uint64_t labelEpoch{}, labelRequested{};
-    ULONGLONG labelOpened{}, labelSettleAt{}, labelLastRead{};
-
-    void resetLabels() {
-        ++labelEpoch;
-        labelView.Reset();
-        labelTex.Reset();
-        labelMenu = nullptr;
-        labelSettleAt = labelLastRead = 0;
-    }
-
-    ComPtr<IDCompositionTarget> target;
-    ComPtr<IDCompositionVisual> visual;
-    ComPtr<IDCompositionSurface> surface;
-    ComPtr<ID3D11Texture2D> inputTex, outputTex;
-    ComPtr<ID3D11ShaderResourceView> inputView;
-    ComPtr<ID3D11RenderTargetView> outputTarget;
-    int surfW{}, surfH{}, inW{}, inH{}, inMips{};
-    uint64_t uploadedCapGen = 0;
-    ULONGLONG lastLiveUploadAt = 0;
-    RECT uploadedMenuRect{};
-    float avgLum = 64.f;
-    float curX = 0.f, curY = 0.f, curGlow = 0.f;
-    float lastCurX = -1.f, lastCurY = -1.f, lastGlow = -1.f;
-    bool lastDark = true;
-    Options lastOpt{};
-    bool rendered = false;
-    HWND boundGlassHwnd{};
-
-    RECT lastLiveRect{};
-    uint64_t lastLayoutHash = 0;
-    uint64_t lastCapPixelHash = 0;
-    ULONGLONG openedAt = 0;
-    ULONGLONG lastProbeAt = 0;
-    ULONGLONG lastLiveRefreshAt = 0;
-    ULONGLONG pendingSettleAt = 0;
-    bool openSettleDone = false;
-    bool liveTrackInit = false;
-
-    SceneOcc occs[kMaxSceneOccluders]{};
-    int occCount = 0;
-    std::unique_ptr<BYTE[]> pixelOwner;
-    int ownerW = 0, ownerH = 0;
-    RECT ownerRect{};
-    uint64_t ownerOccHash = 0;
-    uint64_t uploadedEngineGen = 0;
-    uint64_t uploadedWinGen = 0;
-    bool hasDesktopGap = false;
-    bool hasLiveApp = false;
-    bool hasStaticOcc = false;
-    bool hasTranslucentApp = false;
-    LiveWindowSource::DeltaBase deltaBase{};
-
-    void releaseGpu() {
-        resetLabels();
-        if (target) target->SetRoot(nullptr);
-        surface.Reset();
-        visual.Reset();
-        target.Reset();
-        outputTarget.Reset();
-        outputTex.Reset();
-        inputView.Reset();
-        inputTex.Reset();
-        surfW = surfH = inW = inH = inMips = 0;
-        uploadedCapGen = 0;
-        lastLiveUploadAt = 0;
-        uploadedMenuRect = {};
-        rendered = false;
-        boundGlassHwnd = nullptr;
-        curGlow = 0.f;
-        lastCurX = lastCurY = lastGlow = -1.f;
-        lastLiveRect = {};
-        lastLayoutHash = 0;
-        lastCapPixelHash = 0;
-        openedAt = lastProbeAt = lastLiveRefreshAt = pendingSettleAt = 0;
-        openSettleDone = false;
-        liveTrackInit = false;
-        occCount = 0;
-        pixelOwner.reset();
-        ownerW = ownerH = 0;
-        ownerRect = {};
-        ownerOccHash = 0;
-        uploadedEngineGen = 0;
-        uploadedWinGen = 0;
-        hasDesktopGap = false;
-        hasLiveApp = false;
-        hasStaticOcc = false;
-        hasTranslucentApp = false;
-        deltaBase.reset();
-    }
 };
 
 SRWLOCK g_menuLock = SRWLOCK_INIT;
 MenuSlot g_menuSlots[kMaxMenuSlots];
 
 bool isMenuKindEnabled(int slotIdx) {
+    if (!g_menuRendererReady.load(std::memory_order_acquire)) return false;
     if (slotIdx == MenuSlot::kJumpList) return g_jumpListGlass.load(std::memory_order_acquire);
     if (slotIdx == MenuSlot::kStartMenu) return g_startMenuGlass.load(std::memory_order_acquire);
     if (slotIdx >= MenuSlot::kContextBase && slotIdx < kMaxMenuSlots)
@@ -4223,8 +4190,29 @@ int menuSlotForWindow(HWND hwnd, bool allowContextClaim) {
     return -1;
 }
 
-void setMenuNativeGlassDisabled(HWND hwnd) {
+void setMenuNativeGlassDisabled(MenuSlot& slot, HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
+    bool needRead = false;
+    AcquireSRWLockExclusive(&g_menuLock);
+    if (slot.savedHwnd != hwnd) {
+        slot.savedHwnd = hwnd;
+        slot.accentSaved = false;
+        slot.savedAccent = {};
+    }
+    needRead = !slot.accentSaved;
+    slot.nativeGlassModified = true;
+    ReleaseSRWLockExclusive(&g_menuLock);
+    if (needRead) {
+        AccentPolicy cur{};
+        if (tryReadWindowAccent(hwnd, cur)) {
+            AcquireSRWLockExclusive(&g_menuLock);
+            if (slot.savedHwnd == hwnd && !slot.accentSaved) {
+                slot.savedAccent = cur;
+                slot.accentSaved = true;
+            }
+            ReleaseSRWLockExclusive(&g_menuLock);
+        }
+    }
     if (SetWindowCompositionAttribute_Orig) {
         AccentPolicy cleared{};
         cleared.accentState = 0;
@@ -4234,24 +4222,40 @@ void setMenuNativeGlassDisabled(HWND hwnd) {
     MARGINS m{-1, -1, -1, -1};
     DwmExtendFrameIntoClientArea(hwnd, &m);
     const COLORREF noneBorder = DWMWA_COLOR_NONE;
-    if (DwmSetWindowAttribute_Orig)
+    const BOOL noTrans = TRUE;
+    if (DwmSetWindowAttribute_Orig) {
         DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
-    else
+        DwmSetWindowAttribute_Orig(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+    } else {
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
+        DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+    }
 }
 
-void restoreMenuNativeGlass(HWND hwnd, bool hadSaved, const AccentPolicy& saved) {
+void clearMenuGlassFrameOnHide(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
+    MARGINS m{0, 0, 0, 0};
+    DwmExtendFrameIntoClientArea(hwnd, &m);
+}
+
+void restoreMenuNativeGlass(HWND hwnd, bool modified, bool hadSaved, const AccentPolicy& saved) {
+    if (!modified || !hwnd || !IsWindow(hwnd)) return;
+    MARGINS m{0, 0, 0, 0};
+    DwmExtendFrameIntoClientArea(hwnd, &m);
     if (SetWindowCompositionAttribute_Orig) {
-        AccentPolicy ap = hadSaved ? saved : AccentPolicy{4, 2, 0xCC1E1E1Eu, 0};
+        AccentPolicy ap = hadSaved ? saved : AccentPolicy{4, 2, isSystemLightTheme() ? 0xCCF3F3F3u : 0xCC1E1E1Eu, 0};
         WinCompAttrData d{19, &ap, sizeof(ap)};
         SetWindowCompositionAttribute_Orig(hwnd, &d);
     }
     const COLORREF defBorder = DWMWA_COLOR_DEFAULT;
-    if (DwmSetWindowAttribute_Orig)
+    const BOOL noTrans = FALSE;
+    if (DwmSetWindowAttribute_Orig) {
         DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &defBorder, sizeof(defBorder));
-    else
+        DwmSetWindowAttribute_Orig(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+    } else {
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &defBorder, sizeof(defBorder));
+        DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+    }
 }
 
 bool rectsOverlapSubstantially(const RECT& a, const RECT& b) {
@@ -4297,7 +4301,7 @@ void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& tar
         ShowWindow(selfGlass, SW_HIDE);
         flushed = true;
     }
-    if (hwnd && IsWindow(hwnd) && IsWindowVisible(hwnd)) {
+    if (hwnd && IsWindow(hwnd) && IsWindowVisible(hwnd) && !isWindowCloaked(hwnd)) {
         setCloak(hwnd, TRUE);
         cloakedList[cloakedCount++] = hwnd;
         flushed = true;
@@ -4308,7 +4312,7 @@ void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& tar
         HWND og = g_menuGlassFast[k].load(std::memory_order_acquire);
         const bool sameContextGroup = (slotIdx >= MenuSlot::kContextBase && k >= MenuSlot::kContextBase);
         bool exclude = !sameContextGroup;
-        if (sameContextGroup && om && IsWindow(om) && IsWindowVisible(om)) {
+        if (sameContextGroup && om && IsWindow(om) && IsWindowVisible(om) && !isWindowCloaked(om)) {
             RECT orRc{};
             if (GetWindowRect(om, &orRc) && rectsOverlapSubstantially(orRc, targetRc)) {
                 exclude = true;
@@ -4319,7 +4323,7 @@ void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& tar
             ShowWindow(og, SW_HIDE);
             flushed = true;
         }
-        if (om && IsWindow(om) && IsWindowVisible(om) && cloakedCount < kMaxMenuSlots) {
+        if (om && IsWindow(om) && IsWindowVisible(om) && !isWindowCloaked(om) && cloakedCount < kMaxMenuSlots) {
             setCloak(om, TRUE);
             cloakedList[cloakedCount++] = om;
             flushed = true;
@@ -4372,7 +4376,16 @@ void captureMenuBackdrop(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& tar
     }
 }
 
-void syncMenuGlassAlpha(HWND menuW, HWND glassW);
+bool syncMenuGlassAlpha(HWND menuW, HWND glassW, int slotIdx);
+
+void hideMenuGlassHwnd(HWND glassW) {
+    if (!glassW || !IsWindow(glassW)) return;
+    if (SetLayeredWindowAttributes_Orig)
+        SetLayeredWindowAttributes_Orig(glassW, 0, 0, LWA_ALPHA);
+    else
+        SetLayeredWindowAttributes(glassW, 0, 0, LWA_ALPHA);
+    if (IsWindowVisible(glassW)) ShowWindow(glassW, SW_HIDE);
+}
 
 LRESULT CALLBACK menuGlassWndProc(HWND glassW, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR uid, DWORD_PTR data) {
     if (msg == menuSyncMsg) {
@@ -4385,18 +4398,24 @@ LRESULT CALLBACK menuGlassWndProc(HWND glassW, UINT msg, WPARAM wp, LPARAM lp, U
             const int pad = slot.pad;
             ReleaseSRWLockShared(&g_menuLock);
             RECT r{};
-            if (show && mh && IsWindow(mh) && IsWindowVisible(mh) && GetWindowRect(mh, &r)) {
+            if (show && mh && IsWindow(mh) && IsWindowVisible(mh) && !isWindowCloaked(mh) &&
+                !g_menuFadingOut[slotIdx].load(std::memory_order_acquire) && GetWindowRect(mh, &r)) {
                 const int cw = (r.right - r.left) + pad * 2;
                 const int ch = (r.bottom - r.top) + pad * 2;
-                if (cw > 32 && ch > 32) {
-                    syncMenuGlassAlpha(mh, glassW);
+                if (cw > 32 && ch > 32 && syncMenuGlassAlpha(mh, glassW, slotIdx)) {
                     SetWindowPos(glassW, mh, r.left - pad, r.top - pad, cw, ch,
                                  SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                } else {
+                    hideMenuGlassHwnd(glassW);
                 }
-            } else if (IsWindowVisible(glassW)) {
-                ShowWindow(glassW, SW_HIDE);
+            } else {
+                hideMenuGlassHwnd(glassW);
             }
         }
+        return 0;
+    }
+    if (msg == WM_CLOSE) {
+        DestroyWindow(glassW);
         return 0;
     }
     if (msg == WM_NCDESTROY) {
@@ -4418,29 +4437,38 @@ void ensureMenuGlassHwndOnUi(MenuSlot& slot, int slotIdx) {
     g_menuGlassFast[slotIdx].store(slot.glassHwnd, std::memory_order_release);
     if (slot.glassHwnd) {
         SetWindowSubclass(slot.glassHwnd, menuGlassWndProc, UINT_PTR(slotIdx + 1), DWORD_PTR(slotIdx));
-        if (SetLayeredWindowAttributes_Orig)
-            SetLayeredWindowAttributes_Orig(slot.glassHwnd, 0, 255, LWA_ALPHA);
+        const BOOL noTrans = TRUE;
+        if (DwmSetWindowAttribute_Orig)
+            DwmSetWindowAttribute_Orig(slot.glassHwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
         else
-            SetLayeredWindowAttributes(slot.glassHwnd, 0, 255, LWA_ALPHA);
+            DwmSetWindowAttribute(slot.glassHwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+        if (SetLayeredWindowAttributes_Orig)
+            SetLayeredWindowAttributes_Orig(slot.glassHwnd, 0, 0, LWA_ALPHA);
+        else
+            SetLayeredWindowAttributes(slot.glassHwnd, 0, 0, LWA_ALPHA);
     }
 }
 
-void syncMenuGlassAlpha(HWND menuW, HWND glassW) {
-    if (!glassW || !IsWindow(glassW)) return;
+bool syncMenuGlassAlpha(HWND menuW, HWND glassW, int slotIdx) {
+    if (!glassW || !IsWindow(glassW)) return false;
     BYTE a = 255;
     DWORD fl = 0;
     if (menuW && GetLayeredWindowAttributes(menuW, nullptr, &a, &fl) && (fl & LWA_ALPHA)) {
     } else {
-        a = 255;
+        a = (slotIdx >= 0 && slotIdx < kMaxMenuSlots &&
+             g_menuFadingOut[slotIdx].load(std::memory_order_acquire)) ? 0 : 255;
     }
     if (SetLayeredWindowAttributes_Orig)
         SetLayeredWindowAttributes_Orig(glassW, 0, a, LWA_ALPHA);
     else
         SetLayeredWindowAttributes(glassW, 0, a, LWA_ALPHA);
+    return a > 0;
 }
 
 void armMenuOnUi(MenuSlot& slot, int slotIdx, HWND hwnd, const RECT& r, bool doCapture) {
-    setMenuNativeGlassDisabled(hwnd);
+    g_menuFadingOut[slotIdx].store(false, std::memory_order_release);
+    g_menuLastAlpha[slotIdx].store(0, std::memory_order_release);
+    setMenuNativeGlassDisabled(slot, hwnd);
     if (doCapture) captureMenuBackdrop(slot, slotIdx, hwnd, r);
     ensureMenuGlassHwndOnUi(slot, slotIdx);
     const UINT dpi = GetDpiForWindow(hwnd);
@@ -4470,8 +4498,10 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
     if (msg == menuCloseMsg || msg == WM_NCDESTROY) {
         AcquireSRWLockExclusive(&g_menuLock);
         HWND glassW = slot.glassHwnd;
-        const bool hadAcc = slot.accentSaved;
+        const bool wasMod = (slot.savedHwnd == hwnd) && slot.nativeGlassModified;
+        const bool hadAcc = (slot.savedHwnd == hwnd) && slot.accentSaved;
         const AccentPolicy savedAcc = slot.savedAccent;
+        if (slot.savedHwnd == hwnd) slot.nativeGlassModified = false;
         if (slot.menuHwnd == hwnd) {
             slot.glassHwnd = nullptr;
             slot.visible = false;
@@ -4484,10 +4514,12 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
             g_menuGlassFast[slotIdx].store(nullptr, std::memory_order_release);
         }
         ReleaseSRWLockExclusive(&g_menuLock);
+        g_menuFadingOut[slotIdx].store(false, std::memory_order_release);
+        g_menuLastAlpha[slotIdx].store(0, std::memory_order_release);
         g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
         if (glassW && IsWindow(glassW)) DestroyWindow(glassW);
         if (msg == menuCloseMsg) {
-            restoreMenuNativeGlass(hwnd, hadAcc, savedAcc);
+            restoreMenuNativeGlass(hwnd, wasMod, hadAcc, savedAcc);
             return 0;
         }
         wakeWorker();
@@ -4495,7 +4527,7 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
     }
 
     if (msg == menuSyncMsg) {
-        if (wp == 1 && isMenuKindEnabled(slotIdx) && IsWindowVisible(hwnd)) {
+        if (wp == 1 && isMenuKindEnabled(slotIdx) && IsWindowVisible(hwnd) && !isWindowCloaked(hwnd)) {
             AcquireSRWLockShared(&g_menuLock);
             const bool alreadyArmed = (slot.menuHwnd == hwnd && slot.visible && slot.capPixels);
             ReleaseSRWLockShared(&g_menuLock);
@@ -4512,16 +4544,18 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
         ReleaseSRWLockShared(&g_menuLock);
         if (glassW && IsWindow(glassW)) {
             RECT r{};
-            if (show && IsWindowVisible(hwnd) && GetWindowRect(hwnd, &r)) {
+            if (show && IsWindowVisible(hwnd) && !isWindowCloaked(hwnd) &&
+                !g_menuFadingOut[slotIdx].load(std::memory_order_acquire) && GetWindowRect(hwnd, &r)) {
                 const int cw = (r.right - r.left) + pad * 2;
                 const int ch = (r.bottom - r.top) + pad * 2;
-                if (cw > 32 && ch > 32) {
-                    syncMenuGlassAlpha(hwnd, glassW);
+                if (cw > 32 && ch > 32 && syncMenuGlassAlpha(hwnd, glassW, slotIdx)) {
                     SetWindowPos(glassW, hwnd, r.left - pad, r.top - pad, cw, ch,
                                  SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                } else {
+                    hideMenuGlassHwnd(glassW);
                 }
-            } else if (IsWindowVisible(glassW)) {
-                ShowWindow(glassW, SW_HIDE);
+            } else {
+                hideMenuGlassHwnd(glassW);
             }
         }
         return 0;
@@ -4556,8 +4590,11 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
                 slot.capW = slot.capH = 0;
             }
             ReleaseSRWLockExclusive(&g_menuLock);
+            g_menuFadingOut[slotIdx].store(false, std::memory_order_release);
+            g_menuLastAlpha[slotIdx].store(0, std::memory_order_release);
             g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
-            if (glassW && IsWindowVisible(glassW)) ShowWindow(glassW, SW_HIDE);
+            hideMenuGlassHwnd(glassW);
+            clearMenuGlassFrameOnHide(hwnd);
             wakeWorker();
         } else if (isMenuKindEnabled(slotIdx)) {
             AcquireSRWLockShared(&g_menuLock);
@@ -4575,7 +4612,7 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
     if (msg == WM_PAINT) slot.labelPaint.fetch_add(1, std::memory_order_release);
 
     if (msg == WM_WINDOWPOSCHANGED) {
-        const bool vis = IsWindowVisible(hwnd) != FALSE && isMenuKindEnabled(slotIdx);
+        const bool vis = IsWindowVisible(hwnd) != FALSE && !isWindowCloaked(hwnd) && isMenuKindEnabled(slotIdx);
         RECT r{};
         const bool gotR = vis && GetWindowRect(hwnd, &r);
         HWND glassW = nullptr;
@@ -4607,24 +4644,29 @@ LRESULT CALLBACK menuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR d
         }
         ReleaseSRWLockExclusive(&g_menuLock);
         if (!vis) {
+            g_menuFadingOut[slotIdx].store(false, std::memory_order_release);
+            g_menuLastAlpha[slotIdx].store(0, std::memory_order_release);
             g_menuVisibleMask.fetch_and(~(1 << slotIdx), std::memory_order_acq_rel);
-            if (glassW && IsWindowVisible(glassW)) ShowWindow(glassW, SW_HIDE);
+            hideMenuGlassHwnd(glassW);
+            clearMenuGlassFrameOnHide(hwnd);
             wakeWorker();
         } else if (gotR) {
-            if (needArmCap) {
+            const bool fadingOut = g_menuFadingOut[slotIdx].load(std::memory_order_acquire);
+            if (needArmCap && !fadingOut) {
                 armMenuOnUi(slot, slotIdx, hwnd, r, true);
             } else {
                 g_menuVisibleMask.fetch_or(1 << slotIdx, std::memory_order_acq_rel);
                 if (glassW && IsWindow(glassW) && ready) {
                     const int cw = (r.right - r.left) + pad * 2;
                     const int ch = (r.bottom - r.top) + pad * 2;
-                    if (cw > 32 && ch > 32) {
-                        syncMenuGlassAlpha(hwnd, glassW);
+                    if (cw > 32 && ch > 32 && syncMenuGlassAlpha(hwnd, glassW, slotIdx)) {
                         SetWindowPos(glassW, hwnd, r.left - pad, r.top - pad, cw, ch,
                                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+                    } else {
+                        hideMenuGlassHwnd(glassW);
                     }
                 }
-                if (sizeChanged || !ready || (glassW && !IsWindowVisible(glassW))) wakeWorker();
+                if (!fadingOut && (sizeChanged || !ready || (glassW && !IsWindowVisible(glassW)))) wakeWorker();
             }
         }
     }
@@ -4644,6 +4686,12 @@ void trackMenuWindow(HWND hwnd, int slotIdx) {
         slot.subclassed = false;
         slot.visible = false;
         slot.readyToShow = false;
+        if (slot.savedHwnd != hwnd) {
+            slot.savedHwnd = hwnd;
+            slot.accentSaved = false;
+            slot.nativeGlassModified = false;
+            slot.savedAccent = {};
+        }
         slot.capPixels.reset();
         slot.capW = slot.capH = 0;
         g_menuHwndFast[slotIdx].store(hwnd, std::memory_order_release);
@@ -4671,11 +4719,23 @@ BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, WinCompAttrData* data)
         const auto* ap = reinterpret_cast<const AccentPolicy*>(data->pvData);
         if (ap->accentState == 3 || ap->accentState == 4) {
             const int slotIdx = menuSlotForWindow(hwnd, true);
-            if (slotIdx >= 0 && isMenuKindEnabled(slotIdx)) {
+            if (slotIdx >= 0) {
                 MenuSlot& slot = g_menuSlots[slotIdx];
+                if (!isMenuKindEnabled(slotIdx)) {
+                    if (slotIdx < MenuSlot::kContextBase) {
+                        AcquireSRWLockExclusive(&g_menuLock);
+                        slot.savedHwnd = hwnd;
+                        slot.savedAccent = *ap;
+                        slot.accentSaved = true;
+                        ReleaseSRWLockExclusive(&g_menuLock);
+                    }
+                    return SetWindowCompositionAttribute_Orig(hwnd, data);
+                }
                 AcquireSRWLockExclusive(&g_menuLock);
+                slot.savedHwnd = hwnd;
                 slot.savedAccent = *ap;
                 slot.accentSaved = true;
+                slot.nativeGlassModified = true;
                 ReleaseSRWLockExclusive(&g_menuLock);
 
                 AccentPolicy cleared = *ap;
@@ -4687,8 +4747,11 @@ BOOL WINAPI SetWindowCompositionAttribute_Hook(HWND hwnd, WinCompAttrData* data)
                 MARGINS m{-1, -1, -1, -1};
                 DwmExtendFrameIntoClientArea(hwnd, &m);
                 const COLORREF noneBorder = DWMWA_COLOR_NONE;
-                if (DwmSetWindowAttribute_Orig)
+                const BOOL noTrans = TRUE;
+                if (DwmSetWindowAttribute_Orig) {
                     DwmSetWindowAttribute_Orig(hwnd, DWMWA_BORDER_COLOR, &noneBorder, sizeof(noneBorder));
+                    DwmSetWindowAttribute_Orig(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &noTrans, sizeof(noTrans));
+                }
                 trackMenuWindow(hwnd, slotIdx);
                 if (IsWindowVisible(hwnd)) {
                     if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
@@ -4731,6 +4794,29 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD dwAttribute, LPCVOID 
             }
         }
         wakeWorker();
+    } else if (SUCCEEDED(hr) && dwAttribute == DWMWA_CLOAK && pvAttribute && cbAttribute >= sizeof(BOOL) && hwnd) {
+        const BOOL cloaked = *reinterpret_cast<const BOOL*>(pvAttribute);
+        for (int k = 0; k < kMaxMenuSlots; ++k) {
+            if (hwnd == g_menuHwndFast[k].load(std::memory_order_relaxed)) {
+                if (cloaked) {
+                    g_menuFadingOut[k].store(false, std::memory_order_release);
+                    g_menuLastAlpha[k].store(0, std::memory_order_release);
+                    g_menuVisibleMask.fetch_and(~(1 << k), std::memory_order_acq_rel);
+                    HWND gh = g_menuGlassFast[k].load(std::memory_order_acquire);
+                    if (gh && IsWindow(gh)) {
+                        if (SetLayeredWindowAttributes_Orig) SetLayeredWindowAttributes_Orig(gh, 0, 0, LWA_ALPHA);
+                        if (IsWindowVisible(gh)) {
+                            if (GetWindowThreadProcessId(gh, nullptr) == GetCurrentThreadId())
+                                ShowWindow(gh, SW_HIDE);
+                            else
+                                ShowWindowAsync(gh, SW_HIDE);
+                        }
+                    }
+                }
+                wakeWorker();
+                break;
+            }
+        }
     } else if (SUCCEEDED(hr) && (dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE || dwAttribute == DWMWA_SYSTEMBACKDROP_TYPE)) {
         const int slotIdx = menuSlotForWindow(hwnd, false);
         if (slotIdx >= 0 && isMenuKindEnabled(slotIdx)) {
@@ -4752,6 +4838,105 @@ class MenuGlassRenderer {
     };
     static_assert(sizeof(Params) == 96);
 
+    struct RenderSlot {
+        ComPtr<ID3D11Texture2D> labelTex;
+        ComPtr<ID3D11ShaderResourceView> labelView;
+        HWND labelMenu{};
+        RECT labelRect{};
+        UINT labelDpi{};
+        uint64_t labelEpoch{}, labelRequested{};
+        ULONGLONG labelOpened{}, labelSettleAt{}, labelLastRead{};
+
+        void resetLabels() {
+            ++labelEpoch;
+            labelView.Reset();
+            labelTex.Reset();
+            labelMenu = nullptr;
+            labelSettleAt = labelLastRead = 0;
+        }
+
+        ComPtr<IDCompositionTarget> target;
+        ComPtr<IDCompositionVisual> visual;
+        ComPtr<IDCompositionSurface> surface;
+        ComPtr<ID3D11Texture2D> inputTex, outputTex;
+        ComPtr<ID3D11ShaderResourceView> inputView;
+        ComPtr<ID3D11RenderTargetView> outputTarget;
+        int surfW{}, surfH{}, inW{}, inH{}, inMips{};
+        uint64_t uploadedCapGen = 0;
+        ULONGLONG lastLiveUploadAt = 0;
+        RECT uploadedMenuRect{};
+        float avgLum = 64.f;
+        float curX = 0.f, curY = 0.f, curGlow = 0.f;
+        float lastCurX = -1.f, lastCurY = -1.f, lastGlow = -1.f;
+        bool lastDark = true;
+        Options lastOpt{};
+        bool rendered = false;
+        HWND boundGlassHwnd{};
+
+        RECT lastLiveRect{};
+        uint64_t lastLayoutHash = 0;
+        uint64_t lastCapPixelHash = 0;
+        ULONGLONG openedAt = 0;
+        ULONGLONG lastProbeAt = 0;
+        ULONGLONG lastLiveRefreshAt = 0;
+        ULONGLONG pendingSettleAt = 0;
+        bool openSettleDone = false;
+        bool liveTrackInit = false;
+
+        SceneOcc occs[kMaxSceneOccluders]{};
+        int occCount = 0;
+        std::unique_ptr<BYTE[]> pixelOwner;
+        int ownerW = 0, ownerH = 0;
+        RECT ownerRect{};
+        uint64_t ownerOccHash = 0;
+        uint64_t uploadedEngineGen = 0;
+        uint64_t uploadedWinGen = 0;
+        bool hasDesktopGap = false;
+        bool hasLiveApp = false;
+        bool hasStaticOcc = false;
+        bool hasTranslucentApp = false;
+        LiveWindowSource::DeltaBase deltaBase{};
+
+        void releaseGpu() {
+            resetLabels();
+            if (target) target->SetRoot(nullptr);
+            surface.Reset();
+            visual.Reset();
+            target.Reset();
+            outputTarget.Reset();
+            outputTex.Reset();
+            inputView.Reset();
+            inputTex.Reset();
+            surfW = surfH = inW = inH = inMips = 0;
+            uploadedCapGen = 0;
+            lastLiveUploadAt = 0;
+            uploadedMenuRect = {};
+            rendered = false;
+            boundGlassHwnd = nullptr;
+            curGlow = 0.f;
+            lastCurX = lastCurY = lastGlow = -1.f;
+            lastLiveRect = {};
+            lastLayoutHash = 0;
+            lastCapPixelHash = 0;
+            openedAt = lastProbeAt = lastLiveRefreshAt = pendingSettleAt = 0;
+            openSettleDone = false;
+            liveTrackInit = false;
+            occCount = 0;
+            pixelOwner.reset();
+            ownerW = ownerH = 0;
+            ownerRect = {};
+            ownerOccHash = 0;
+            uploadedEngineGen = 0;
+            uploadedWinGen = 0;
+            hasDesktopGap = false;
+            hasLiveApp = false;
+            hasStaticOcc = false;
+            hasTranslucentApp = false;
+            deltaBase.reset();
+        }
+    };
+
+    RenderSlot renderSlots[kMaxMenuSlots];
     ComPtr<ID3DBlob> vsBlob, psBlob;
     ComPtr<ID3D11VertexShader> vertex;
     ComPtr<ID3D11PixelShader> shader;
@@ -4811,16 +4996,17 @@ class MenuGlassRenderer {
     bool updateLabels(ID3D11Device* dev, ID3D11DeviceContext* dc, int k, HWND menu,
                       const RECT& rect, UINT dpi, ULONGLONG opened, ULONGLONG now, DWORD& delay) {
         auto& slot = g_menuSlots[k];
+        auto& rslot = renderSlots[k];
         bool changed = false;
-        if (menu != slot.labelMenu || opened != slot.labelOpened || dpi != slot.labelDpi ||
-            !EqualRect(&rect, &slot.labelRect)) {
-            changed = slot.labelView != nullptr;
-            slot.resetLabels();
-            slot.labelMenu = menu;
-            slot.labelOpened = opened;
-            slot.labelDpi = dpi;
-            slot.labelRect = rect;
-            slot.labelSettleAt = now + 160;
+        if (menu != rslot.labelMenu || opened != rslot.labelOpened || dpi != rslot.labelDpi ||
+            !EqualRect(&rect, &rslot.labelRect)) {
+            changed = rslot.labelView != nullptr;
+            rslot.resetLabels();
+            rslot.labelMenu = menu;
+            rslot.labelOpened = opened;
+            rslot.labelDpi = dpi;
+            rslot.labelRect = rect;
+            rslot.labelSettleAt = now + 160;
         }
 
         LabelResult result;
@@ -4829,50 +5015,50 @@ class MenuGlassRenderer {
         labelResults[k] = {};
         ReleaseSRWLockExclusive(&capReqLock);
         const auto revision = slot.labelPaint.load(std::memory_order_acquire);
-        if (result.job.menu == menu && result.job.epoch == slot.labelEpoch &&
+        if (result.job.menu == menu && result.job.epoch == rslot.labelEpoch &&
             result.job.revision == revision) {
             const int w = rect.right - rect.left, h = rect.bottom - rect.top;
             if (!result.mask) {
-                if (slot.labelView) {
-                    slot.labelView.Reset();
-                    slot.labelTex.Reset();
+                if (rslot.labelView) {
+                    rslot.labelView.Reset();
+                    rslot.labelTex.Reset();
                     changed = true;
                 }
             } else {
-                if (!slot.labelView) {
+                if (!rslot.labelView) {
                     D3D11_TEXTURE2D_DESC desc{};
                     desc.Width = w; desc.Height = h;
                     desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
                     desc.Format = DXGI_FORMAT_R8_UNORM;
                     desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-                    if (SUCCEEDED(dev->CreateTexture2D(&desc, nullptr, slot.labelTex.ReleaseAndGetAddressOf())) &&
-                        FAILED(dev->CreateShaderResourceView(slot.labelTex.Get(), nullptr, &slot.labelView))) {
-                        slot.labelTex.Reset();
+                    if (SUCCEEDED(dev->CreateTexture2D(&desc, nullptr, rslot.labelTex.ReleaseAndGetAddressOf())) &&
+                        FAILED(dev->CreateShaderResourceView(rslot.labelTex.Get(), nullptr, &rslot.labelView))) {
+                        rslot.labelTex.Reset();
                     }
                 }
-                if (slot.labelView) {
-                    dc->UpdateSubresource(slot.labelTex.Get(), 0, nullptr, result.mask.get(), w, 0);
+                if (rslot.labelView) {
+                    dc->UpdateSubresource(rslot.labelTex.Get(), 0, nullptr, result.mask.get(), w, 0);
                     changed = true;
                 }
             }
         }
 
-        const bool settle = slot.labelSettleAt && now >= slot.labelSettleAt;
-        if (!slot.labelLastRead || revision != slot.labelRequested || settle) {
+        const bool settle = rslot.labelSettleAt && now >= rslot.labelSettleAt;
+        if (!rslot.labelLastRead || revision != rslot.labelRequested || settle) {
             constexpr DWORD minInterval = 48;
-            if (slot.labelLastRead && now - slot.labelLastRead < minInterval) {
-                delay = std::min(delay, DWORD(minInterval - (now - slot.labelLastRead)));
+            if (rslot.labelLastRead && now - rslot.labelLastRead < minInterval) {
+                delay = std::min(delay, DWORD(minInterval - (now - rslot.labelLastRead)));
             } else {
                 ensureCapThread();
                 if (capThread && capWakeEvent) {
                     AcquireSRWLockExclusive(&capReqLock);
-                    labelRequests[k] = {menu, rect, dpi, slot.labelEpoch, revision};
+                    labelRequests[k] = {menu, rect, dpi, rslot.labelEpoch, revision};
                     ReleaseSRWLockExclusive(&capReqLock);
                     SetEvent(capWakeEvent);
-                    slot.labelLastRead = now;
-                    slot.labelRequested = revision;
+                    rslot.labelLastRead = now;
+                    rslot.labelRequested = revision;
                     delay = std::min<DWORD>(delay, 8);
-                    if (settle) slot.labelSettleAt = 0;
+                    if (settle) rslot.labelSettleAt = 0;
                 }
             }
         }
@@ -5179,23 +5365,38 @@ class MenuGlassRenderer {
 
     void detachSlot(int kind) {
         MenuSlot& slot = g_menuSlots[kind];
+        RenderSlot& rslot = renderSlots[kind];
         HWND mh = nullptr;
+        HWND gh = nullptr;
         bool wasSub = false;
+        bool wasMod = false;
+        bool hadAcc = false;
+        AccentPolicy savedAcc{};
         AcquireSRWLockShared(&g_menuLock);
         mh = slot.menuHwnd;
+        gh = slot.glassHwnd;
         wasSub = slot.subclassed;
+        wasMod = (mh && slot.savedHwnd == mh && slot.nativeGlassModified);
+        hadAcc = (mh && slot.savedHwnd == mh && slot.accentSaved);
+        savedAcc = slot.savedAccent;
         ReleaseSRWLockShared(&g_menuLock);
         if (mh && owned(mh) && IsWindow(mh)) {
             if (wasSub) {
                 SendMessageW(mh, menuCloseMsg, 0, 0);
                 WindhawkUtils::RemoveWindowSubclassFromAnyThread(mh, menuProc);
+            } else if (wasMod) {
+                restoreMenuNativeGlass(mh, true, hadAcc, savedAcc);
             }
         }
-        slot.releaseGpu();
+        if (gh && IsWindow(gh)) {
+            SendMessageW(gh, WM_CLOSE, 0, 0);
+        }
+        rslot.releaseGpu();
         AcquireSRWLockExclusive(&g_menuLock);
         slot.menuHwnd = nullptr;
         slot.glassHwnd = nullptr;
         slot.subclassed = false;
+        slot.nativeGlassModified = false;
         slot.visible = false;
         slot.readyToShow = false;
         slot.capPixels.reset();
@@ -5203,6 +5404,8 @@ class MenuGlassRenderer {
         g_menuHwndFast[kind].store(nullptr, std::memory_order_release);
         g_menuGlassFast[kind].store(nullptr, std::memory_order_release);
         ReleaseSRWLockExclusive(&g_menuLock);
+        g_menuFadingOut[kind].store(false, std::memory_order_release);
+        g_menuLastAlpha[kind].store(0, std::memory_order_release);
         g_menuVisibleMask.fetch_and(~(1 << kind), std::memory_order_acq_rel);
     }
 
@@ -5228,7 +5431,7 @@ public:
     }
 
     void releaseDevice() {
-        for (int k = 0; k < kMaxMenuSlots; ++k) g_menuSlots[k].releaseGpu();
+        for (int k = 0; k < kMaxMenuSlots; ++k) renderSlots[k].releaseGpu();
         vertex.Reset(); shader.Reset(); sampler.Reset(); constants.Reset();
         cropBuf.reset(); cropCap = 0;
     }
@@ -5254,8 +5457,13 @@ public:
         if (!visMask) {
             bool freed = false;
             for (int k = 0; k < kMaxMenuSlots; ++k) {
-                if (g_menuSlots[k].surface) {
-                    g_menuSlots[k].releaseGpu();
+                HWND gh = g_menuGlassFast[k].load(std::memory_order_acquire);
+                if (gh && IsWindow(gh) && IsWindowVisible(gh)) {
+                    if (SetLayeredWindowAttributes_Orig) SetLayeredWindowAttributes_Orig(gh, 0, 0, LWA_ALPHA);
+                    ShowWindowAsync(gh, SW_HIDE);
+                }
+                if (renderSlots[k].surface) {
+                    renderSlots[k].releaseGpu();
                     freed = true;
                 }
             }
@@ -5283,8 +5491,9 @@ public:
 
         for (int k = 0; k < kMaxMenuSlots; ++k) {
             MenuSlot& slot = g_menuSlots[k];
+            RenderSlot& rslot = renderSlots[k];
             if (!isMenuKindEnabled(k)) {
-                if (slot.menuHwnd) detachSlot(k);
+                if (slot.menuHwnd || slot.glassHwnd) detachSlot(k);
                 continue;
             }
             HWND mh{}, gh{};
@@ -5308,11 +5517,16 @@ public:
             ReleaseSRWLockShared(&g_menuLock);
 
             const bool menuAlive = mh && IsWindow(mh);
-            const bool menuVis = menuAlive && IsWindowVisible(mh);
-            const bool armingGrace = vis && menuAlive && !menuVis && (GetTickCount64() - armedTime) < 250;
+            const bool menuVis = menuAlive && IsWindowVisible(mh) && !isWindowCloaked(mh);
+            const bool armingGrace = vis && menuAlive && !menuVis && !isWindowCloaked(mh) &&
+                                     (GetTickCount64() - armedTime) < 250;
             if (!vis || !menuAlive || (!menuVis && !armingGrace) || !gh || !IsWindow(gh)) {
-                if (slot.surface) {
-                    slot.releaseGpu();
+                if (gh && IsWindow(gh) && IsWindowVisible(gh)) {
+                    if (SetLayeredWindowAttributes_Orig) SetLayeredWindowAttributes_Orig(gh, 0, 0, LWA_ALPHA);
+                    ShowWindowAsync(gh, SW_HIDE);
+                }
+                if (rslot.surface) {
+                    rslot.releaseGpu();
                     anyCommitted = true;
                 }
                 if (vis && (!menuAlive || !menuVis)) {
@@ -5320,9 +5534,14 @@ public:
                     slot.visible = false;
                     slot.readyToShow = false;
                     ReleaseSRWLockExclusive(&g_menuLock);
+                    g_menuFadingOut[k].store(false, std::memory_order_release);
+                    g_menuLastAlpha[k].store(0, std::memory_order_release);
                     g_menuVisibleMask.fetch_and(~(1 << k), std::memory_order_acq_rel);
-                    if (gh && IsWindowVisible(gh)) ShowWindowAsync(gh, SW_HIDE);
                 }
+                continue;
+            }
+            if (menuVis && g_menuFadingOut[k].load(std::memory_order_acquire)) {
+                delay = std::min<DWORD>(delay, 25);
                 continue;
             }
 
@@ -5342,134 +5561,134 @@ public:
             bool rectChanged = false;
             bool layoutChangedNow = false;
             if (menuVis) {
-                if (!slot.liveTrackInit) {
-                    slot.openedAt = now;
-                    slot.openSettleDone = false;
-                    slot.lastLiveRect = mr;
-                    queryMenuOccluders(inRect, k, dockSegRect, tray, slot.occs, slot.occCount, slot.lastLayoutHash);
-                    slot.lastProbeAt = now;
-                    slot.lastLiveRefreshAt = now;
-                    slot.pendingSettleAt = 0;
-                    slot.liveTrackInit = true;
+                if (!rslot.liveTrackInit) {
+                    rslot.openedAt = now;
+                    rslot.openSettleDone = false;
+                    rslot.lastLiveRect = mr;
+                    queryMenuOccluders(inRect, k, dockSegRect, tray, rslot.occs, rslot.occCount, rslot.lastLayoutHash);
+                    rslot.lastProbeAt = now;
+                    rslot.lastLiveRefreshAt = now;
+                    rslot.pendingSettleAt = 0;
+                    rslot.liveTrackInit = true;
                 } else {
-                    rectChanged = !EqualRect(&mr, &slot.lastLiveRect);
-                    if (rectChanged || now - slot.lastProbeAt >= 110) {
+                    rectChanged = !EqualRect(&mr, &rslot.lastLiveRect);
+                    if (rectChanged || now - rslot.lastProbeAt >= 110) {
                         SceneOcc probeOccs[kMaxSceneOccluders]{};
                         int probeCount = 0;
                         uint64_t lHash = 0;
                         queryMenuOccluders(inRect, k, dockSegRect, tray, probeOccs, probeCount, lHash);
-                        if (lHash != slot.lastLayoutHash) {
+                        if (lHash != rslot.lastLayoutHash) {
                             layoutChangedNow = true;
-                            slot.occCount = probeCount;
-                            for (int i = 0; i < probeCount; ++i) slot.occs[i] = probeOccs[i];
-                            slot.lastLayoutHash = lHash;
+                            rslot.occCount = probeCount;
+                            for (int i = 0; i < probeCount; ++i) rslot.occs[i] = probeOccs[i];
+                            rslot.lastLayoutHash = lHash;
                         }
-                        slot.lastProbeAt = now;
+                        rslot.lastProbeAt = now;
                     }
                 }
             }
 
             uint64_t transMask = 0;
             if (menuVis) {
-                for (int i = 0; i < slot.occCount; ++i) {
-                    const bool tr = slot.occs[i].liveApp && liveWindows.isTranslucent(slot.occs[i].hwnd);
-                    slot.occs[i].translucent = tr;
+                for (int i = 0; i < rslot.occCount; ++i) {
+                    const bool tr = rslot.occs[i].liveApp && liveWindows.isTranslucent(rslot.occs[i].hwnd);
+                    rslot.occs[i].translucent = tr;
                     if (tr) transMask |= (1ull << (i & 63));
                 }
             }
-            const uint64_t effOccHash = slot.lastLayoutHash ^ (transMask * 0x9E3779B97F4A7C15ULL);
+            const uint64_t effOccHash = rslot.lastLayoutHash ^ (transMask * 0x9E3779B97F4A7C15ULL);
             const bool ownerRebuilt = menuVis && buildOwnerMap(
-                slot.pixelOwner, slot.ownerW, slot.ownerH, slot.ownerRect, slot.ownerOccHash,
-                inRect, inWantW, inWantH, effOccHash, slot.occs, slot.occCount,
-                slot.hasDesktopGap, slot.hasLiveApp, slot.hasStaticOcc, slot.hasTranslucentApp);
+                rslot.pixelOwner, rslot.ownerW, rslot.ownerH, rslot.ownerRect, rslot.ownerOccHash,
+                inRect, inWantW, inWantH, effOccHash, rslot.occs, rslot.occCount,
+                rslot.hasDesktopGap, rslot.hasLiveApp, rslot.hasStaticOcc, rslot.hasTranslucentApp);
 
-            if (menuVis && slot.hasDesktopGap && menuDemandCount < kMaxMenuSlots) {
+            if (menuVis && rslot.hasDesktopGap && menuDemandCount < kMaxMenuSlots) {
                 menuDemandOut[menuDemandCount++] = inRect;
-                if (slot.hasTranslucentApp) needStaticDesktopOut = true;
+                if (rslot.hasTranslucentApp) needStaticDesktopOut = true;
             }
-            if (menuVis && slot.hasLiveApp) {
-                for (int i = 0; i < slot.occCount; ++i) {
-                    if (slot.occs[i].visibleInRoi && slot.occs[i].liveApp && slot.occs[i].hwnd) {
+            if (menuVis && rslot.hasLiveApp) {
+                for (int i = 0; i < rslot.occCount; ++i) {
+                    if (rslot.occs[i].visibleInRoi && rslot.occs[i].liveApp && rslot.occs[i].hwnd) {
                         RECT inter{};
-                        if (IntersectRect(&inter, &slot.occs[i].extRect, &inRect)) {
-                            pushWinDemand(slot.occs[i].hwnd, inter);
+                        if (IntersectRect(&inter, &rslot.occs[i].extRect, &inRect)) {
+                            pushWinDemand(rslot.occs[i].hwnd, inter);
                         }
                     }
                 }
             }
 
             bool allLiveAppsReady = true;
-            const uint64_t liveWinGen = (menuVis && slot.hasLiveApp)
-                                      ? liveWindows.generationFor(slot.occs, slot.occCount, &allLiveAppsReady) : 0;
-            const uint64_t liveEngGen = (menuVis && slot.hasDesktopGap && liveEngine.hasFrame())
+            const uint64_t liveWinGen = (menuVis && rslot.hasLiveApp)
+                                      ? liveWindows.generationFor(rslot.occs, rslot.occCount, &allLiveAppsReady) : 0;
+            const uint64_t liveEngGen = (menuVis && rslot.hasDesktopGap && liveEngine.hasFrame())
                                       ? liveEngine.generation() : 0;
 
-            if (menuVis && slot.liveTrackInit) {
-                const bool fullyLiveCovered = !slot.hasStaticOcc &&
-                                              (!slot.hasDesktopGap || liveEngine.hasFrame()) &&
-                                              (!slot.hasLiveApp || allLiveAppsReady);
-                const bool extraSettleDue = (slot.pendingSettleAt != 0 && now >= slot.pendingSettleAt);
+            if (menuVis && rslot.liveTrackInit) {
+                const bool fullyLiveCovered = !rslot.hasStaticOcc &&
+                                              (!rslot.hasDesktopGap || liveEngine.hasFrame()) &&
+                                              (!rslot.hasLiveApp || allLiveAppsReady);
+                const bool extraSettleDue = (rslot.pendingSettleAt != 0 && now >= rslot.pendingSettleAt);
                 bool wantRefresh = false;
                 if (rectChanged) {
-                    slot.lastLiveRect = mr;
-                    slot.pendingSettleAt = now + 150;
-                    if (!fullyLiveCovered && now - slot.lastLiveRefreshAt >= 60) wantRefresh = true;
+                    rslot.lastLiveRect = mr;
+                    rslot.pendingSettleAt = now + 150;
+                    if (!fullyLiveCovered && now - rslot.lastLiveRefreshAt >= 60) wantRefresh = true;
                 } else if (layoutChangedNow) {
-                    slot.pendingSettleAt = now + 180;
+                    rslot.pendingSettleAt = now + 180;
                     if (!fullyLiveCovered) wantRefresh = true;
                 } else if (extraSettleDue) {
-                    slot.pendingSettleAt = 0;
+                    rslot.pendingSettleAt = 0;
                     if (!fullyLiveCovered) wantRefresh = true;
                 }
                 if (wantRefresh) {
-                    slot.lastLiveRefreshAt = now;
-                    queueAsyncRefresh(k, mh, gh, mr, slot.lastCapPixelHash, slot.uploadedMenuRect);
+                    rslot.lastLiveRefreshAt = now;
+                    queueAsyncRefresh(k, mh, gh, mr, rslot.lastCapPixelHash, rslot.uploadedMenuRect);
                 }
             }
 
-            if (slot.boundGlassHwnd != gh || !slot.target) {
-                slot.releaseGpu();
-                if (FAILED(comp->CreateTargetForHwnd(gh, TRUE, &slot.target)) ||
-                    FAILED(comp->CreateVisual(&slot.visual)) ||
-                    FAILED(slot.target->SetRoot(slot.visual.Get()))) {
-                    slot.releaseGpu();
+            if (rslot.boundGlassHwnd != gh || !rslot.target) {
+                rslot.releaseGpu();
+                if (FAILED(comp->CreateTargetForHwnd(gh, TRUE, &rslot.target)) ||
+                    FAILED(comp->CreateVisual(&rslot.visual)) ||
+                    FAILED(rslot.target->SetRoot(rslot.visual.Get()))) {
+                    rslot.releaseGpu();
                     continue;
                 }
-                slot.boundGlassHwnd = gh;
+                rslot.boundGlassHwnd = gh;
             }
 
-            const bool resize = (slot.surfW != cw || slot.surfH != ch || !slot.surface || !slot.outputTarget);
+            const bool resize = (rslot.surfW != cw || rslot.surfH != ch || !rslot.surface || !rslot.outputTarget);
             if (resize) {
-                slot.outputTarget.Reset(); slot.outputTex.Reset();
+                rslot.outputTarget.Reset(); rslot.outputTex.Reset();
                 D3D11_TEXTURE2D_DESC td{};
                 td.Width = cw; td.Height = ch;
                 td.ArraySize = td.MipLevels = td.SampleDesc.Count = 1;
                 td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
                 td.BindFlags = D3D11_BIND_RENDER_TARGET;
-                if (FAILED(dev->CreateTexture2D(&td, nullptr, &slot.outputTex)) ||
-                    FAILED(dev->CreateRenderTargetView(slot.outputTex.Get(), nullptr, &slot.outputTarget)) ||
+                if (FAILED(dev->CreateTexture2D(&td, nullptr, &rslot.outputTex)) ||
+                    FAILED(dev->CreateRenderTargetView(rslot.outputTex.Get(), nullptr, &rslot.outputTarget)) ||
                     FAILED(comp->CreateSurface(cw, ch, DXGI_FORMAT_B8G8R8A8_UNORM,
-                                               DXGI_ALPHA_MODE_PREMULTIPLIED, slot.surface.ReleaseAndGetAddressOf())) ||
-                    FAILED(slot.visual->SetContent(slot.surface.Get()))) {
-                    slot.releaseGpu();
+                                               DXGI_ALPHA_MODE_PREMULTIPLIED, rslot.surface.ReleaseAndGetAddressOf())) ||
+                    FAILED(rslot.visual->SetContent(rslot.surface.Get()))) {
+                    rslot.releaseGpu();
                     continue;
                 }
-                slot.surfW = cw; slot.surfH = ch;
-                slot.rendered = false;
+                rslot.surfW = cw; rslot.surfH = ch;
+                rslot.rendered = false;
             }
 
             bool freshTex = false;
             const int wantMips = wantMipLevels(opt.blur);
-            const bool engineChanged = (liveEngGen != slot.uploadedEngineGen);
-            const bool winChanged = (liveWinGen != slot.uploadedWinGen);
-            const bool baseChanged = !slot.inputView || slot.inW != inWantW || slot.inH != inWantH ||
-                                     slot.inMips != wantMips || slot.uploadedCapGen != capGen ||
-                                     !EqualRect(&slot.uploadedMenuRect, &mr);
+            const bool engineChanged = (liveEngGen != rslot.uploadedEngineGen);
+            const bool winChanged = (liveWinGen != rslot.uploadedWinGen);
+            const bool baseChanged = !rslot.inputView || rslot.inW != inWantW || rslot.inH != inWantH ||
+                                     rslot.inMips != wantMips || rslot.uploadedCapGen != capGen ||
+                                     !EqualRect(&rslot.uploadedMenuRect, &mr);
             bool needUpload = baseChanged || engineChanged || winChanged ||
                               (ownerRebuilt && (liveEngGen != 0 || liveWinGen != 0));
             constexpr ULONGLONG kMenuLiveMinMs = 33;
-            if (needUpload && !baseChanged && !ownerRebuilt && slot.lastLiveUploadAt != 0) {
-                const ULONGLONG elapsed = now - slot.lastLiveUploadAt;
+            if (needUpload && !baseChanged && !ownerRebuilt && rslot.lastLiveUploadAt != 0) {
+                const ULONGLONG elapsed = now - rslot.lastLiveUploadAt;
                 if (elapsed < kMenuLiveMinMs) {
                     needUpload = false;
                     delay = std::min<DWORD>(delay, DWORD(kMenuLiveMinMs - elapsed));
@@ -5501,18 +5720,18 @@ public:
                 if (copied) {
                     uint64_t appliedEngGen = 0;
                     uint64_t appliedWinGen = 0;
-                    if (slot.pixelOwner) {
+                    if (rslot.pixelOwner) {
                         if (liveEngGen != 0 &&
                             liveEngine.compositeOwnerInto(inRect.left, inRect.top, inWantW, inWantH,
-                                                          slot.pixelOwner.get(), cropBuf.get())) {
+                                                          rslot.pixelOwner.get(), cropBuf.get())) {
                             appliedEngGen = liveEngGen;
                         }
-                        const bool desktopReadyForAlpha = !slot.hasTranslucentApp || !slot.hasDesktopGap || appliedEngGen != 0;
+                        const bool desktopReadyForAlpha = !rslot.hasTranslucentApp || !rslot.hasDesktopGap || appliedEngGen != 0;
                         if (liveWinGen != 0 && desktopReadyForAlpha &&
                             liveWindows.compositeOwnerInto(inRect.left, inRect.top, inWantW, inWantH,
-                                                           slot.pixelOwner.get(), slot.occs, slot.occCount,
-                                                           slot.hasTranslucentApp, cropBuf.get(),
-                                                           &slot.deltaBase, capGen, effOccHash)) {
+                                                           rslot.pixelOwner.get(), rslot.occs, rslot.occCount,
+                                                           rslot.hasTranslucentApp, cropBuf.get(),
+                                                           &rslot.deltaBase, capGen, effOccHash)) {
                             appliedWinGen = liveWinGen;
                         }
                     }
@@ -5532,11 +5751,11 @@ public:
                     }
                     if (lumN > 0) {
                         const float measured = float(lumSum / double(lumN));
-                        const bool smoothLum = !baseChanged && (slot.uploadedEngineGen != 0 || slot.uploadedWinGen != 0);
-                        slot.avgLum = smoothLum ? (slot.avgLum * 0.80f + measured * 0.20f) : measured;
+                        const bool smoothLum = !baseChanged && (rslot.uploadedEngineGen != 0 || rslot.uploadedWinGen != 0);
+                        rslot.avgLum = smoothLum ? (rslot.avgLum * 0.80f + measured * 0.20f) : measured;
                     }
-                    if (slot.inW != inWantW || slot.inH != inWantH || slot.inMips != wantMips || !slot.inputView) {
-                        slot.inputView.Reset(); slot.inputTex.Reset();
+                    if (rslot.inW != inWantW || rslot.inH != inWantH || rslot.inMips != wantMips || !rslot.inputView) {
+                        rslot.inputView.Reset(); rslot.inputTex.Reset();
                         D3D11_TEXTURE2D_DESC it{};
                         it.Width = inWantW; it.Height = inWantH;
                         it.MipLevels = UINT(wantMips);
@@ -5546,21 +5765,21 @@ public:
                             ? (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE)
                             : D3D11_BIND_SHADER_RESOURCE;
                         it.MiscFlags = (wantMips > 1) ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
-                        if (SUCCEEDED(dev->CreateTexture2D(&it, nullptr, &slot.inputTex)) &&
-                            SUCCEEDED(dev->CreateShaderResourceView(slot.inputTex.Get(), nullptr, &slot.inputView))) {
-                            slot.inW = inWantW; slot.inH = inWantH; slot.inMips = wantMips;
+                        if (SUCCEEDED(dev->CreateTexture2D(&it, nullptr, &rslot.inputTex)) &&
+                            SUCCEEDED(dev->CreateShaderResourceView(rslot.inputTex.Get(), nullptr, &rslot.inputView))) {
+                            rslot.inW = inWantW; rslot.inH = inWantH; rslot.inMips = wantMips;
                         }
                     }
-                    if (slot.inputTex && slot.inputView) {
-                        dc->UpdateSubresource(slot.inputTex.Get(), 0, nullptr, cropBuf.get(), inWantW * 4, 0);
-                        if (slot.inMips > 1) dc->GenerateMips(slot.inputView.Get());
-                        slot.uploadedCapGen = capGen;
-                        slot.uploadedMenuRect = mr;
-                        slot.uploadedEngineGen = appliedEngGen;
-                        slot.uploadedWinGen = appliedWinGen;
-                        slot.lastLiveUploadAt = now;
+                    if (rslot.inputTex && rslot.inputView) {
+                        dc->UpdateSubresource(rslot.inputTex.Get(), 0, nullptr, cropBuf.get(), inWantW * 4, 0);
+                        if (rslot.inMips > 1) dc->GenerateMips(rslot.inputView.Get());
+                        rslot.uploadedCapGen = capGen;
+                        rslot.uploadedMenuRect = mr;
+                        rslot.uploadedEngineGen = appliedEngGen;
+                        rslot.uploadedWinGen = appliedWinGen;
+                        rslot.lastLiveUploadAt = now;
                         if (baseChanged) {
-                            slot.lastCapPixelHash = hashRegionPixels(cropBuf.get(), inWantW, inMargin, inMargin, mw, mhPx);
+                            rslot.lastCapPixelHash = hashRegionPixels(cropBuf.get(), inWantW, inMargin, inMargin, mw, mhPx);
                         }
                         freshTex = true;
                     }
@@ -5580,27 +5799,27 @@ public:
             }
             const float wantGlow = (opt.glow && inMenu) ? (opt.glow * 0.01f) : 0.f;
             const float follow = 1.f - std::exp(-24.f * dtSec);
-            if (slot.curGlow <= 0.005f && wantGlow > 0.005f) {
-                slot.curX = aimX; slot.curY = aimY;
+            if (rslot.curGlow <= 0.005f && wantGlow > 0.005f) {
+                rslot.curX = aimX; rslot.curY = aimY;
             } else {
-                slot.curX += (aimX - slot.curX) * follow;
-                slot.curY += (aimY - slot.curY) * follow;
+                rslot.curX += (aimX - rslot.curX) * follow;
+                rslot.curY += (aimY - rslot.curY) * follow;
             }
-            slot.curGlow += (wantGlow - slot.curGlow) * follow;
-            if (std::abs(wantGlow - slot.curGlow) < 0.005f) slot.curGlow = wantGlow;
-            if (std::abs(aimX - slot.curX) < 0.35f) slot.curX = aimX;
-            if (std::abs(aimY - slot.curY) < 0.35f) slot.curY = aimY;
+            rslot.curGlow += (wantGlow - rslot.curGlow) * follow;
+            if (std::abs(wantGlow - rslot.curGlow) < 0.005f) rslot.curGlow = wantGlow;
+            if (std::abs(aimX - rslot.curX) < 0.35f) rslot.curX = aimX;
+            if (std::abs(aimY - rslot.curY) < 0.35f) rslot.curY = aimY;
 
             const bool darkTint = (opt.toneMode == GlassToneMode::Dark) ? true
                                 : (opt.toneMode == GlassToneMode::Light) ? false
-                                : (slot.avgLum <= 148.f);
-            const bool moving = (slot.curGlow != wantGlow) ||
-                                (inMenu && (std::abs(aimX - slot.curX) > 0.35f || std::abs(aimY - slot.curY) > 0.35f));
-            const bool needDraw = !slot.rendered || resize || freshTex || labelsChanged || opt != slot.lastOpt ||
-                                  darkTint != slot.lastDark ||
-                                  std::abs(slot.curX - slot.lastCurX) > 0.25f ||
-                                  std::abs(slot.curY - slot.lastCurY) > 0.25f ||
-                                  std::abs(slot.curGlow - slot.lastGlow) > 0.005f;
+                                : (rslot.avgLum <= 148.f);
+            const bool moving = (rslot.curGlow != wantGlow) ||
+                                (inMenu && (std::abs(aimX - rslot.curX) > 0.35f || std::abs(aimY - rslot.curY) > 0.35f));
+            const bool needDraw = !rslot.rendered || resize || freshTex || labelsChanged || opt != rslot.lastOpt ||
+                                  darkTint != rslot.lastDark ||
+                                  std::abs(rslot.curX - rslot.lastCurX) > 0.25f ||
+                                  std::abs(rslot.curY - rslot.lastCurY) > 0.25f ||
+                                  std::abs(rslot.curGlow - rslot.lastGlow) > 0.005f;
 
             if (needDraw) {
                 const float dpiF = std::clamp(dpi / 96.f, 1.f, 5.f);
@@ -5612,21 +5831,21 @@ public:
                     float(cw), float(ch), dpiF, menuRad,
                     float(pad), float(pad), float(pad + mw), float(pad + mhPx),
                     opt.refract * 0.01f, opt.dispersion * 0.01f, opt.rim * 0.01f, opt.blur * 0.085f,
-                    opt.tint * 0.01f, (menuVis && slot.labelView) ? 1.f : 0.f,
-                    darkTint ? 1.f : 0.f, slot.inputView ? 1.f : 0.f,
-                    slot.curX, slot.curY, slot.curGlow, 0.f,
-                    float(std::max(1, slot.inW)), float(std::max(1, slot.inH)), inOff, inOff
+                    opt.tint * 0.01f, (menuVis && rslot.labelView) ? 1.f : 0.f,
+                    darkTint ? 1.f : 0.f, rslot.inputView ? 1.f : 0.f,
+                    rslot.curX, rslot.curY, rslot.curGlow, 0.f,
+                    float(std::max(1, rslot.inW)), float(std::max(1, rslot.inH)), inOff, inOff
                 };
                 dc->UpdateSubresource(constants.Get(), 0, nullptr, &p, 0, 0);
                 D3D11_VIEWPORT vp{0, 0, float(cw), float(ch), 0, 1};
                 dc->RSSetViewports(1, &vp);
-                dc->OMSetRenderTargets(1, slot.outputTarget.GetAddressOf(), nullptr);
+                dc->OMSetRenderTargets(1, rslot.outputTarget.GetAddressOf(), nullptr);
                 dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
                 dc->VSSetShader(vertex.Get(), nullptr, 0);
                 dc->PSSetShader(shader.Get(), nullptr, 0);
                 dc->PSSetConstantBuffers(0, 1, constants.GetAddressOf());
                 dc->PSSetSamplers(0, 1, sampler.GetAddressOf());
-                ID3D11ShaderResourceView* inputs[] = {slot.inputView.Get(), slot.labelView.Get()};
+                ID3D11ShaderResourceView* inputs[] = {rslot.inputView.Get(), rslot.labelView.Get()};
                 dc->PSSetShaderResources(0, 2, inputs);
                 dc->Draw(3, 0);
                 dc->OMSetRenderTargets(0, nullptr, nullptr);
@@ -5635,7 +5854,7 @@ public:
 
                 POINT origin{};
                 ComPtr<IDXGISurface> area;
-                if (SUCCEEDED(slot.surface->BeginDraw(nullptr, IID_PPV_ARGS(&area), &origin))) {
+                if (SUCCEEDED(rslot.surface->BeginDraw(nullptr, IID_PPV_ARGS(&area), &origin))) {
                     ComPtr<ID3D11Texture2D> dstTex;
                     if (SUCCEEDED(area.As(&dstTex))) {
                         D3D11_TEXTURE2D_DESC dd{};
@@ -5643,23 +5862,25 @@ public:
                         if (origin.x >= 0 && origin.y >= 0 &&
                             UINT(origin.x + cw) <= dd.Width && UINT(origin.y + ch) <= dd.Height) {
                             dc->CopySubresourceRegion(dstTex.Get(), 0, origin.x, origin.y, 0,
-                                                      slot.outputTex.Get(), 0, nullptr);
+                                                      rslot.outputTex.Get(), 0, nullptr);
                         }
                     }
                     dstTex.Reset();
                     area.Reset();
-                    slot.surface->EndDraw();
+                    rslot.surface->EndDraw();
                     anyCommitted = true;
-                    slot.rendered = true;
-                    slot.lastCurX = slot.curX; slot.lastCurY = slot.curY; slot.lastGlow = slot.curGlow;
-                    slot.lastDark = darkTint; slot.lastOpt = opt;
+                    rslot.rendered = true;
+                    rslot.lastCurX = rslot.curX; rslot.lastCurY = rslot.curY; rslot.lastGlow = rslot.curGlow;
+                    rslot.lastDark = darkTint; rslot.lastOpt = opt;
                 }
             }
 
-            if (slot.rendered && menuVis) {
+            if (rslot.rendered && menuVis && !g_menuFadingOut[k].load(std::memory_order_acquire)) {
                 bool needNotify = false;
                 AcquireSRWLockExclusive(&g_menuLock);
-                if (slot.menuHwnd == mh && (!slot.readyToShow || !IsWindowVisible(gh))) {
+                if (slot.menuHwnd == mh && slot.visible && IsWindowVisible(mh) && !isWindowCloaked(mh) &&
+                    !g_menuFadingOut[k].load(std::memory_order_acquire) &&
+                    (!slot.readyToShow || !IsWindowVisible(gh))) {
                     slot.readyToShow = true;
                     needNotify = true;
                 }
@@ -5902,6 +6123,7 @@ class Glass {
         CHECK_HR(compositor->CreateTargetForHwnd(crestWnd, TRUE, &crestTarget));
         CHECK_HR(compositor->CreateVisual(&crestVisual));
         CHECK_HR(crestTarget->SetRoot(crestVisual.Get()));
+        g_menuRendererReady.store(true, std::memory_order_release);
         menus.scanExisting();
         return S_OK;
     }
@@ -5990,6 +6212,7 @@ public:
     }
     ~Glass() { clear(); }
     void clear() {
+        g_menuRendererReady.store(false, std::memory_order_release);
         liveWindows.stop();
         liveEngine.stop();
         menus.clear();
@@ -6074,7 +6297,7 @@ public:
         locateMisses = 0;
         if (current.host && (current.host != s.host || current.tray != s.tray)) clear();
         const Canvas cv = computeCanvas(s, opt);
-        if (cv.w < 16 || cv.h < 16) { hideCrest(); delay = 1500; return S_FALSE; }
+        if (cv.w < 16 || cv.h < 16) { if (current.host) clear(); hideCrest(); delay = 1500; return S_FALSE; }
         if (!bodyTarget) CHECK_HR(bind(s.host));
         lens.setMaxMips(wantMipLevels(opt.blur));
 
@@ -6261,7 +6484,7 @@ public:
         bool sourceReady = false;
         float avgLum = 64.f;
         DWORD dockLiveDeferMs = 0;
-        const ULONGLONG dockLiveMinMs = engaged ? 33u : 80u;
+        const ULONGLONG dockLiveMinMs = engaged ? 22u : 33u;
 
         if (opt.backdrop == BackdropMode::Realtime) {
             HMONITOR hm = MonitorFromWindow(s.tray, MONITOR_DEFAULTTOPRIMARY);
@@ -6287,7 +6510,7 @@ public:
             }
         } else if (opt.backdrop == BackdropMode::Smart) {
             const RECT dockCvRect{cv.screenX, cv.screenY, cv.screenX + cv.w, cv.screenY + cv.h};
-            const DWORD occlInterval = revealSettling ? 35 : (engaged ? 140 : 250);
+            const DWORD occlInterval = revealSettling ? 35 : (engaged ? 75 : 120);
             if (current.hidden || segGeomChanged || modeChanged || !lastOcclCheck ||
                 (now - lastOcclCheck) >= occlInterval) {
                 SceneOcc probeOccs[kMaxSceneOccluders]{};
@@ -6587,7 +6810,7 @@ public:
         } else if (engaged || revealSettling) {
             delay = std::max<DWORD>(20, frameMs);
         } else {
-            delay = (opt.backdrop == BackdropMode::Smart) ? 350 : 750;
+            delay = (opt.backdrop == BackdropMode::Smart) ? 120 : 350;
         }
         if (dockLiveDeferMs > 0) delay = std::min(delay, dockLiveDeferMs);
 
@@ -8341,12 +8564,9 @@ void load() {
     o.wave       = std::clamp(Wh_GetIntSetting(L"WaveRadius"), 40, 240);
     o.speed      = std::clamp(Wh_GetIntSetting(L"Speed"), 5, 60);
     o.bounce     = std::clamp(Wh_GetIntSetting(L"Bounce"), 0, 24);
-    auto jl = WindhawkUtils::StringSetting::make(L"JumpListGlass");
-    o.jumpListGlass = wcscmp(jl, L"off") != 0;
-    auto sm = WindhawkUtils::StringSetting::make(L"StartMenuGlass");
-    o.startMenuGlass = wcscmp(sm, L"off") != 0;
-    auto cm = WindhawkUtils::StringSetting::make(L"ContextMenuGlass");
-    o.contextMenuGlass = wcscmp(cm, L"off") != 0;
+    o.jumpListGlass = Wh_GetIntSetting(L"JumpListGlass") != 0;
+    o.startMenuGlass = Wh_GetIntSetting(L"StartMenuGlass") != 0;
+    o.contextMenuGlass = Wh_GetIntSetting(L"ContextMenuGlass") != 0;
     g_jumpListGlass.store(o.jumpListGlass, std::memory_order_release);
     g_startMenuGlass.store(o.startMenuGlass, std::memory_order_release);
     g_contextMenuGlass.store(o.contextMenuGlass, std::memory_order_release);
@@ -8525,17 +8745,18 @@ BOOL Wh_ModInit() {
     load();
     if (HWND existingTray = FindWindowW(L"Shell_TrayWnd", nullptr);
         !existingTray || owned(existingTray)) {
-        Wh_SetFunctionHook(reinterpret_cast<void*>(SetLayeredWindowAttributes),
-                           reinterpret_cast<void*>(SetLayeredWindowAttributes_Hook),
-                           reinterpret_cast<void**>(&SetLayeredWindowAttributes_Orig));
-        Wh_SetFunctionHook(reinterpret_cast<void*>(DwmSetWindowAttribute),
-                           reinterpret_cast<void*>(DwmSetWindowAttribute_Hook),
-                           reinterpret_cast<void**>(&DwmSetWindowAttribute_Orig));
+        WindhawkUtils::SetFunctionHook(SetLayeredWindowAttributes,
+                                       SetLayeredWindowAttributes_Hook,
+                                       &SetLayeredWindowAttributes_Orig);
+        WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
+                                       DwmSetWindowAttribute_Hook,
+                                       &DwmSetWindowAttribute_Orig);
         if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
-            if (auto fn = reinterpret_cast<void*>(GetProcAddress(user32, "SetWindowCompositionAttribute"))) {
-                Wh_SetFunctionHook(fn,
-                                   reinterpret_cast<void*>(SetWindowCompositionAttribute_Hook),
-                                   reinterpret_cast<void**>(&SetWindowCompositionAttribute_Orig));
+            if (auto fn = reinterpret_cast<SetWindowCompositionAttribute_t>(
+                    GetProcAddress(user32, "SetWindowCompositionAttribute"))) {
+                WindhawkUtils::SetFunctionHook(fn,
+                                               SetWindowCompositionAttribute_Hook,
+                                               &SetWindowCompositionAttribute_Orig);
             }
         }
     }
