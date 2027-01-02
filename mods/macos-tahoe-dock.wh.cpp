@@ -3,8 +3,8 @@
 // @name            macOS Tahoe Desktop (Liquid Glass Dock + Widgets)
 // @description     Turns Windows 11 into a macOS 26 Tahoe style desktop: Liquid Glass dock with magnification and bounce, big desktop clock, menu bar, Control Center and desktop widgets
 // @version         1.0.0
-// @author          __AUTHOR__
-// @github          https://github.com/__GITHUB__
+// @author          imammuttaqin5213-debug
+// @github          https://github.com/imammuttaqin5213-debug
 // @include         explorer.exe
 // @license         GPL-3.0
 // @architecture    x86-64
