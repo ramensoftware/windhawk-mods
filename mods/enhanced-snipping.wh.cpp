@@ -2,7 +2,7 @@
 // @id              enhanced-snipping
 // @name            Enhanced Snipping
 // @description     Modern freeze-frame snipping, Excalidraw-style vector sketch (shapes, smart arrows, rotation, labels, blur, step badges), Pin to Screen, native WinRT OCR, Eyedropper, and optional MP4 Screen Recorder
-// @version         1.2026.2412
+// @version         1.2027.0201
 // @author          Ashix
 // @github          https://github.com/k-ashix
 // @twitter         https://x.com/k_ashix
@@ -300,11 +300,6 @@ Modern OLED-black capture, Excalidraw-style vector annotation, native WinRT OCR,
   $name: Safety & Native Shortcuts
 */
 // ==/WindhawkModSettings==
-
-// Performance: 99% (scope: D2D1.2 realizations, local-space caches, BitmapBrush blur, quantized staticShapesRT, 64x36 frame-diff privacy OCR)
-// UI/UX: 99% (scope: WIC HighQualityCubic hybrid dark | light OCR, smart junk filter, Clean | Code | Table | Raw modes)
-// a11y: 96% (scope: keyboard nav, Dark defaults, DPI-scaled Fluent icons, | separators, OS-default OCR language)
-// Motion: 99% (scope: Motion Clock easing, zero-allocation drag cache hits, prcDirty layered fallback, adaptive Low-Tier caps)
 
 #include <windhawk_utils.h>
 
@@ -6703,7 +6698,20 @@ public:
             SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
         if (!CreateDeviceResources()) { Close(); return false; }
 
-        shapes.clear(); undoStack.clear(); redoStack.clear(); undoTotalBytes = 0; redoTotalBytes = 0; laserTrail.clear(); freeformPoly.clear(); selectedIds.clear(); ocrWords.clear(); showOcrOverlay = false; ocrOverlayFromAutoBlur = false; ocrAutoScanTriggered = false; nextStepNumber = 1; textStepCalloutMode = g_settings.defaultStepCalloutWithText;
+        shapes.clear();
+        undoStack.clear();
+        redoStack.clear();
+        undoTotalBytes = 0;
+        redoTotalBytes = 0;
+        laserTrail.clear();
+        freeformPoly.clear();
+        selectedIds.clear();
+        ocrWords.clear();
+        showOcrOverlay = false;
+        ocrOverlayFromAutoBlur = false;
+        ocrAutoScanTriggered = false;
+        nextStepNumber = 1;
+        textStepCalloutMode = g_settings.defaultStepCalloutWithText;
         nextShapeId = 1; selectedShapeId = 0;
         hasSelection = selectingRegion = hasFreeformCrop = hasCircleCrop = isFullScreenToggled = hasPrevCrop = hasHoveredWindow = false;
         showWindowPicker = toolbarManualHide = toolbarExpanded = showColorFlyout = showFillColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = hideToolFlyoutOnMore = false;
@@ -6940,7 +6948,20 @@ public:
         editingTextId = 0; textCaretPos = 0; textSelectAll = false; textLastActionWasTyping = false;
         textUndoStack.clear(); textRedoStack.clear(); dragOrigGroup.clear();
         toastText.clear(); toastStartSec = toastEndSec = toastFadeOutStartSec = 0.0;
-        shapes.clear(); undoStack.clear(); redoStack.clear(); undoTotalBytes = 0; redoTotalBytes = 0; laserTrail.clear(); freeformPoly.clear(); windowSnaps.clear(); selectedIds.clear(); ocrWords.clear(); showOcrOverlay = false; ocrOverlayFromAutoBlur = false; ocrAutoScanTriggered = false; nextStepNumber = 1;
+        shapes.clear();
+        undoStack.clear();
+        redoStack.clear();
+        undoTotalBytes = 0;
+        redoTotalBytes = 0;
+        laserTrail.clear();
+        freeformPoly.clear();
+        windowSnaps.clear();
+        selectedIds.clear();
+        ocrWords.clear();
+        showOcrOverlay = false;
+        ocrOverlayFromAutoBlur = false;
+        ocrAutoScanTriggered = false;
+        nextStepNumber = 1;
     }
 
     static LRESULT CALLBACK RecBarWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp);
@@ -8078,7 +8099,11 @@ public:
         HDC screenDC = GetDC(nullptr); if (!screenDC) return false;
         HDC memDC = CreateCompatibleDC(screenDC); if (!memDC) { ReleaseDC(nullptr, screenDC); return false; }
         BITMAPINFO bmi{}; bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bmi.bmiHeader.biWidth = vw; bmi.bmiHeader.biHeight = -vh; bmi.bmiHeader.biPlanes = 1; bmi.bmiHeader.biBitCount = 32; bmi.bmiHeader.biCompression = BI_RGB;
+        bmi.bmiHeader.biWidth = vw;
+        bmi.bmiHeader.biHeight = -vh;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
         frozenDib = CreateDIBSection(screenDC, &bmi, DIB_RGB_COLORS, &frozenBits, nullptr, 0);
         if (!frozenDib || !frozenBits) { DeleteDC(memDC); ReleaseDC(nullptr, screenDC); return false; }
         HGDIOBJ oldObj = SelectObject(memDC, frozenDib);
@@ -8197,7 +8222,11 @@ public:
             HDC screenDC = GetDC(nullptr);
             layeredDC = CreateCompatibleDC(screenDC);
             BITMAPINFO bmi{}; bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-            bmi.bmiHeader.biWidth = vw; bmi.bmiHeader.biHeight = -vh; bmi.bmiHeader.biPlanes = 1; bmi.bmiHeader.biBitCount = 32; bmi.bmiHeader.biCompression = BI_RGB;
+            bmi.bmiHeader.biWidth = vw;
+            bmi.bmiHeader.biHeight = -vh;
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
             layeredDib = CreateDIBSection(screenDC, &bmi, DIB_RGB_COLORS, &layeredBits, nullptr, 0);
             ReleaseDC(nullptr, screenDC);
             if (!layeredDC || !layeredDib || !layeredBits) { ReleaseDeviceResources(); return false; }
@@ -8918,11 +8947,23 @@ public:
                 for (const auto& pt : s.points) {
                     float dx = pt.x - x, dy = pt.y - y;
                     if (dx * dx + dy * dy <= eraseRSq) {
-                        if (curSeg.size() >= 2) { Shape piece = s; piece.id = nextShapeId++; piece.points = std::move(curSeg); piece.TouchGeometry(true); nextShapes.push_back(std::move(piece)); }
+                        if (curSeg.size() >= 2) {
+                            Shape piece = s;
+                            piece.id = nextShapeId++;
+                            piece.points = std::move(curSeg);
+                            piece.TouchGeometry(true);
+                            nextShapes.push_back(std::move(piece));
+                        }
                         curSeg.clear();
                     } else curSeg.push_back(pt);
                 }
-                if (curSeg.size() >= 2) { Shape piece = s; piece.id = nextShapeId++; piece.points = std::move(curSeg); piece.TouchGeometry(true); nextShapes.push_back(std::move(piece)); }
+                if (curSeg.size() >= 2) {
+                    Shape piece = s;
+                    piece.id = nextShapeId++;
+                    piece.points = std::move(curSeg);
+                    piece.TouchGeometry(true);
+                    nextShapes.push_back(std::move(piece));
+                }
             } else if (HitTestShape(s, x, y)) {
                 if (s.type == ToolType::Blur && s.isAutoSensitiveBlur) ShowToast(L"Sensitive info unblurred (Ctrl+Z to restore)", 2.0);
                 if (selectedShapeId == s.id) selectedShapeId = 0;
@@ -9845,16 +9886,40 @@ public:
                     PostToHostWnd( WM_APP_TRIGGER_NATIVE, static_cast<WPARAM>(NativeAction::ScreenRecord), 0);
                     return;
                 }
-                prePrimary = PreCapturePrimary::ScreenRecording; captureShape = CaptureShapeMode::Rectangle; showWindowPicker = false; ResetPreCaptureHintCycle(); break;
+                prePrimary = PreCapturePrimary::ScreenRecording;
+                captureShape = CaptureShapeMode::Rectangle;
+                showWindowPicker = false;
+                ResetPreCaptureHintCycle();
+                break;
             case ButtonAction::PrePrimaryOcr:
                 // Stay in our modern reimagined overlay for OCR extraction (never open old Windows UI!)
                 prePrimary = PreCapturePrimary::Ocr; captureShape = CaptureShapeMode::Rectangle; showWindowPicker = false; ResetPreCaptureHintCycle();
                 ShowToast(L"Drag a region to extract text", 1.2); break;
-            case ButtonAction::PreShapeRect:     captureShape = CaptureShapeMode::Rectangle; showWindowPicker = false; RefreshPreCaptureIdleTimer(); ResetPreCaptureHintCycle(); break;
-            case ButtonAction::PreShapeCircle:   captureShape = CaptureShapeMode::Circle; showWindowPicker = false; CancelPreCaptureIdleTimer(); ResetPreCaptureHintCycle(); break;
-            case ButtonAction::PreShapeWindow:   captureShape = CaptureShapeMode::Window; showSettingsFlyout = false; showWindowPicker = !showWindowPicker; CancelPreCaptureIdleTimer(); StartAnimTimer(); break;
+            case ButtonAction::PreShapeRect:
+                captureShape = CaptureShapeMode::Rectangle;
+                showWindowPicker = false;
+                RefreshPreCaptureIdleTimer();
+                ResetPreCaptureHintCycle();
+                break;
+            case ButtonAction::PreShapeCircle:
+                captureShape = CaptureShapeMode::Circle;
+                showWindowPicker = false;
+                CancelPreCaptureIdleTimer();
+                ResetPreCaptureHintCycle();
+                break;
+            case ButtonAction::PreShapeWindow:
+                captureShape = CaptureShapeMode::Window;
+                showSettingsFlyout = false;
+                showWindowPicker = !showWindowPicker;
+                CancelPreCaptureIdleTimer();
+                StartAnimTimer();
+                break;
             case ButtonAction::PreShapeFull:
-                captureShape = CaptureShapeMode::FullScreen; showWindowPicker = false; DismissPreCaptureHint(); ToggleFullScreenCrop(); RecordPreCaptureHintCapture();
+                captureShape = CaptureShapeMode::FullScreen;
+                showWindowPicker = false;
+                DismissPreCaptureHint();
+                ToggleFullScreenCrop();
+                RecordPreCaptureHintCapture();
                 if (prePrimary == PreCapturePrimary::Ocr) ScheduleLazyOcr();
                 return;
             case ButtonAction::PreShapeFreeform: captureShape = CaptureShapeMode::Freeform; showWindowPicker = false; ResetPreCaptureHintCycle(); break;
@@ -9958,16 +10023,27 @@ public:
             case ButtonAction::ToolStepBadge:   SelectTool(ToolType::StepBadge); break;
             case ButtonAction::ToolEraser:      SelectTool(ToolType::Eraser); break;
             case ButtonAction::ToggleColorFlyout:
-                showColorFlyout = !showColorFlyout; showFillColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = false; StartAnimTimer(); break;
+                showColorFlyout = !showColorFlyout;
+                showFillColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = false;
+                StartAnimTimer();
+                break;
             case ButtonAction::ToggleFillColorFlyout:
-                showFillColorFlyout = !showFillColorFlyout; showColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = false; StartAnimTimer(); break;
+                showFillColorFlyout = !showFillColorFlyout;
+                showColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = false;
+                StartAnimTimer();
+                break;
             case ButtonAction::ToggleAutoFade:
                 liveAutoFade = !liveAutoFade; ShowToast(liveAutoFade ? L"Auto-Fade: On" : L"Auto-Fade: Off", 0.9); break;
             case ButtonAction::TogglePointerMode: SetPointerMode(true); return;
             case ButtonAction::Undo: Undo(); break;
             case ButtonAction::Redo: Redo(); break;
             case ButtonAction::RequestClearAll:
-                if (!shapes.empty()) { showClearConfirm = !showClearConfirm; showColorFlyout = showFillColorFlyout = showSettingsFlyout = false; StartAnimTimer(); } break;
+                if (!shapes.empty()) {
+                    showClearConfirm = !showClearConfirm;
+                    showColorFlyout = showFillColorFlyout = showSettingsFlyout = false;
+                    StartAnimTimer();
+                }
+                break;
             case ButtonAction::ToggleFullScreenCrop: SelectTool(ToolType::Select); ToggleFullScreenCrop(); return;
             case ButtonAction::RunInCropOcr: SelectTool(ToolType::Select); TriggerInCropOcr(); return;
             case ButtonAction::NativeSnip:
@@ -10058,9 +10134,24 @@ public:
                 currentStrokePattern = StrokePattern::Dashed;
                 SaveCurrentToolStyle(); ApplyStyleToSelected(); break;
             case FlyoutAction::SetFillNone:      currentFillPattern = FillPattern::None;       SaveCurrentToolStyle(); ApplyStyleToSelected(); StartAnimTimer(); break;
-            case FlyoutAction::SetFillDimmed:    currentFillPattern = FillPattern::DimmedTint; SaveCurrentToolStyle(); ApplyStyleToSelected(); StartAnimTimer(); break;
-            case FlyoutAction::SetFillHachure:   currentFillPattern = FillPattern::Hachure;    SaveCurrentToolStyle(); ApplyStyleToSelected(); StartAnimTimer(); break;
-            case FlyoutAction::ToggleHideOutlineOnTint: currentHideOutlineOnTint = !currentHideOutlineOnTint; SaveCurrentToolStyle(); ApplyStyleToSelected(); StartAnimTimer(); break;
+            case FlyoutAction::SetFillDimmed:
+                currentFillPattern = FillPattern::DimmedTint;
+                SaveCurrentToolStyle();
+                ApplyStyleToSelected();
+                StartAnimTimer();
+                break;
+            case FlyoutAction::SetFillHachure:
+                currentFillPattern = FillPattern::Hachure;
+                SaveCurrentToolStyle();
+                ApplyStyleToSelected();
+                StartAnimTimer();
+                break;
+            case FlyoutAction::ToggleHideOutlineOnTint:
+                currentHideOutlineOnTint = !currentHideOutlineOnTint;
+                SaveCurrentToolStyle();
+                ApplyStyleToSelected();
+                StartAnimTimer();
+                break;
             case FlyoutAction::SetSketchyOn:     currentSketchy = true;  SaveCurrentToolStyle(); ApplyStyleToSelected(); break;
             case FlyoutAction::SetSketchyOff:    currentSketchy = false; SaveCurrentToolStyle(); ApplyStyleToSelected(); break;
             case FlyoutAction::SetTextPlain:     currentTextBackdrop = false; SaveCurrentToolStyle(); ApplyStyleToSelected(); StartAnimTimer(); break;
@@ -12923,7 +13014,12 @@ public:
             draftShape = Shape{};
             draftShape.id = nextShapeId++; draftShape.seed = draftShape.id * 2654435761u;
             draftShape.type = ToolType::Arrow; draftShape.x1 = draftShape.x2 = c.x; draftShape.y1 = draftShape.y2 = c.y;
-            draftShape.color = currentColor; draftShape.fillColor = currentFillColor; draftShape.hasCustomFillColor = currentHasCustomFillColor; draftShape.strokeWidth = currentStrokeWidth; draftShape.strokeOpacity = currentStrokeOpacity; draftShape.fillOpacity = currentFillOpacity;
+            draftShape.color = currentColor;
+            draftShape.fillColor = currentFillColor;
+            draftShape.hasCustomFillColor = currentHasCustomFillColor;
+            draftShape.strokeWidth = currentStrokeWidth;
+            draftShape.strokeOpacity = currentStrokeOpacity;
+            draftShape.fillOpacity = currentFillOpacity;
             draftShape.strokePattern = currentStrokePattern; draftShape.sketchy = currentSketchy;
             draftShape.arrowRouting = currentArrowRouting;
             uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
@@ -13252,7 +13348,10 @@ public:
         draftShape = Shape{};
         draftShape.id = nextShapeId++; draftShape.seed = draftShape.id * 2654435761u;
         draftShape.type = currentTool; draftShape.x1 = draftShape.x2 = c.x; draftShape.y1 = draftShape.y2 = c.y;
-        draftShape.color = currentColor; draftShape.fillColor = currentFillColor; draftShape.hasCustomFillColor = currentHasCustomFillColor; draftShape.strokeWidth = currentStrokeWidth;
+        draftShape.color = currentColor;
+        draftShape.fillColor = currentFillColor;
+        draftShape.hasCustomFillColor = currentHasCustomFillColor;
+        draftShape.strokeWidth = currentStrokeWidth;
         draftShape.strokeOpacity = currentStrokeOpacity;
         draftShape.fillOpacity = currentFillOpacity; draftShape.strokePattern = currentStrokePattern;
         draftShape.fillPattern = currentFillPattern; draftShape.hideOutlineOnTint = currentHideOutlineOnTint; draftShape.sketchy = currentSketchy;
@@ -13266,7 +13365,12 @@ public:
         if (currentTool == ToolType::Pen || currentTool == ToolType::Highlighter) { draftShape.points.push_back(c); ++draftShape.geomRevision; }
         else if (currentTool == ToolType::Arrow) {
             uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
-            if (FindSnapAnchor(c.x, c.y, draftShape.id, bId, side, sn, &draftShape.startRelX, &draftShape.startRelY)) { draftShape.startBindId = bId; draftShape.startAnchor = side; draftShape.x1 = sn.x; draftShape.y1 = sn.y; }
+            if (FindSnapAnchor(c.x, c.y, draftShape.id, bId, side, sn, &draftShape.startRelX, &draftShape.startRelY)) {
+                draftShape.startBindId = bId;
+                draftShape.startAnchor = side;
+                draftShape.x1 = sn.x;
+                draftShape.y1 = sn.y;
+            }
         }
         UpdateToolbarVisibilityTarget(); RequestRepaint();
     }
@@ -13331,7 +13435,12 @@ public:
             Vec2 c = ClampToScreenshotArea(x, y);
             draftShape.x2 = c.x; draftShape.y2 = c.y;
             uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
-            if (FindSnapAnchor(c.x, c.y, draftShape.id, bId, side, sn, &draftShape.endRelX, &draftShape.endRelY)) { draftShape.endBindId = bId; draftShape.endAnchor = side; draftShape.x2 = sn.x; draftShape.y2 = sn.y; }
+            if (FindSnapAnchor(c.x, c.y, draftShape.id, bId, side, sn, &draftShape.endRelX, &draftShape.endRelY)) {
+                draftShape.endBindId = bId;
+                draftShape.endAnchor = side;
+                draftShape.x2 = sn.x;
+                draftShape.y2 = sn.y;
+            }
             else { draftShape.endBindId = 0; draftShape.endAnchor = AnchorSide::None; }
             RequestRepaint(); return;
         }
@@ -13501,14 +13610,24 @@ public:
                     sel->x1 = dragOrigShape.x1 + dx; sel->y1 = dragOrigShape.y1 + dy;
                     if (sel->type == ToolType::Arrow) {
                         uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
-                        if (FindSnapAnchor(sel->x1, sel->y1, sel->id, bId, side, sn, &sel->startRelX, &sel->startRelY)) { sel->startBindId = bId; sel->startAnchor = side; sel->x1 = sn.x; sel->y1 = sn.y; }
+                        if (FindSnapAnchor(sel->x1, sel->y1, sel->id, bId, side, sn, &sel->startRelX, &sel->startRelY)) {
+                            sel->startBindId = bId;
+                            sel->startAnchor = side;
+                            sel->x1 = sn.x;
+                            sel->y1 = sn.y;
+                        }
                         else { sel->startBindId = 0; sel->startAnchor = AnchorSide::None; }
                     }
                 } else if (activeShapeHandle == 1) {
                     sel->x2 = dragOrigShape.x2 + dx; sel->y2 = dragOrigShape.y2 + dy;
                     if (sel->type == ToolType::Arrow) {
                         uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
-                        if (FindSnapAnchor(sel->x2, sel->y2, sel->id, bId, side, sn, &sel->endRelX, &sel->endRelY)) { sel->endBindId = bId; sel->endAnchor = side; sel->x2 = sn.x; sel->y2 = sn.y; }
+                        if (FindSnapAnchor(sel->x2, sel->y2, sel->id, bId, side, sn, &sel->endRelX, &sel->endRelY)) {
+                            sel->endBindId = bId;
+                            sel->endAnchor = side;
+                            sel->x2 = sn.x;
+                            sel->y2 = sn.y;
+                        }
                         else { sel->endBindId = 0; sel->endAnchor = AnchorSide::None; }
                     }
                 } else if (activeShapeHandle == 2) {
@@ -13571,7 +13690,11 @@ public:
                     }
                     sel->x1 = dragOrigShape.x1 + dx; sel->y1 = dragOrigShape.y1 + dy;
                     sel->x2 = dragOrigShape.x2 + dx; sel->y2 = dragOrigShape.y2 + dy;
-                    for (size_t i = 0; i < sel->points.size(); ++i) { sel->points[i].x = dragOrigShape.points[i].x + dx; sel->points[i].y = dragOrigShape.points[i].y + dy; } if (!sel->points.empty()) sel->TouchGeometry(true);
+                    for (size_t i = 0; i < sel->points.size(); ++i) {
+                        sel->points[i].x = dragOrigShape.points[i].x + dx;
+                        sel->points[i].y = dragOrigShape.points[i].y + dy;
+                    }
+                    if (!sel->points.empty()) sel->TouchGeometry(true);
                 }
                 UpdateBoundArrows(); RequestRepaint();
             }
@@ -13612,7 +13735,12 @@ public:
                 }
                 if (draftShape.type == ToolType::Arrow) {
                     uint32_t bId = 0; AnchorSide side = AnchorSide::None; Vec2 sn{};
-                    if (FindSnapAnchor(ex, ey, draftShape.id, bId, side, sn, &draftShape.endRelX, &draftShape.endRelY)) { draftShape.endBindId = bId; draftShape.endAnchor = side; ex = sn.x; ey = sn.y; }
+                    if (FindSnapAnchor(ex, ey, draftShape.id, bId, side, sn, &draftShape.endRelX, &draftShape.endRelY)) {
+                        draftShape.endBindId = bId;
+                        draftShape.endAnchor = side;
+                        ex = sn.x;
+                        ey = sn.y;
+                    }
                     else { draftShape.endBindId = 0; draftShape.endAnchor = AnchorSide::None; }
                 }
                 draftShape.x2 = ex; draftShape.y2 = ey;
@@ -13727,7 +13855,12 @@ public:
             }
             if (captureShape == CaptureShapeMode::Freeform && freeformPoly.size() >= 3) {
                 float minX = freeformPoly[0].x, maxX = minX, minY = freeformPoly[0].y, maxY = minY;
-                for (const auto& p : freeformPoly) { minX = std::min(minX, p.x); maxX = std::max(maxX, p.x); minY = std::min(minY, p.y); maxY = std::max(maxY, p.y); }
+                for (const auto& p : freeformPoly) {
+                    minX = std::min(minX, p.x);
+                    maxX = std::max(maxX, p.x);
+                    minY = std::min(minY, p.y);
+                    maxY = std::max(maxY, p.y);
+                }
                 cropRect = D2D1::RectF(minX, minY, maxX, maxY);
                 hasFreeformCrop = true; hasSelection = true;
             } else {
@@ -13803,7 +13936,16 @@ public:
             if (selectedIds.size() == 1) selectedShapeId = selectedIds[0];
             UpdateToolbarVisibilityTarget(); SafeReleaseCapture(); RequestRepaint(); return;
         }
-        if (isLaserDown) { isLaserDown = false; { LPCWSTR cid = ComputeCursorId(); SetCursor(cid ? LoadCursorW(nullptr, cid) : nullptr); } UpdateToolbarVisibilityTarget(); SafeReleaseCapture(); return; }
+        if (isLaserDown) {
+            isLaserDown = false;
+            {
+                LPCWSTR cid = ComputeCursorId();
+                SetCursor(cid ? LoadCursorW(nullptr, cid) : nullptr);
+            }
+            UpdateToolbarVisibilityTarget();
+            SafeReleaseCapture();
+            return;
+        }
         if (isErasing)   { isErasing = false; eraserUndoPushed = false; SafeReleaseCapture(); RequestRepaint(); return; }
         if (isDraggingGroup) {
             isDraggingGroup = false; activeGroupHandle = -1; interactionIntentActive = false; dragOrigGroup.clear();
@@ -14088,7 +14230,18 @@ public:
                 showColorFlyout = showFillColorFlyout = showCustomSpectrum = showSettingsFlyout = showClearConfirm = showWindowPicker = false;
                 RefreshPreCaptureIdleTimer();
                 RequestRepaint();
-            } else if (focusedToolbarBtn >= 0) { focusedToolbarBtn = -1; StartAnimTimer(); RequestRepaint(); } else if (showOcrOverlay) { showOcrOverlay = false; RequestRepaint(); } else if (selectedShapeId != 0 || !selectedIds.empty()) { selectedShapeId = 0; selectedIds.clear(); RequestRepaint(); }
+            } else if (focusedToolbarBtn >= 0) {
+                focusedToolbarBtn = -1;
+                StartAnimTimer();
+                RequestRepaint();
+            } else if (showOcrOverlay) {
+                showOcrOverlay = false;
+                RequestRepaint();
+            } else if (selectedShapeId != 0 || !selectedIds.empty()) {
+                selectedShapeId = 0;
+                selectedIds.clear();
+                RequestRepaint();
+            }
             else Close();
             return;
         }
@@ -14245,8 +14398,18 @@ public:
                     liveAutoFade = !liveAutoFade; ShowToast(liveAutoFade ? L"Auto-Fade: On" : L"Auto-Fade: Off", 0.9); RequestRepaint();
                 }
                 break;
-            case VK_OEM_4: currentStrokeWidth = std::max(1.0f, currentStrokeWidth - 1.0f); SaveCurrentToolStyle(); ApplyStyleToSelected(); RequestRepaint(); break;
-            case VK_OEM_6: currentStrokeWidth = std::min(12.0f, currentStrokeWidth + 1.0f); SaveCurrentToolStyle(); ApplyStyleToSelected(); RequestRepaint(); break;
+            case VK_OEM_4:
+                currentStrokeWidth = std::max(1.0f, currentStrokeWidth - 1.0f);
+                SaveCurrentToolStyle();
+                ApplyStyleToSelected();
+                RequestRepaint();
+                break;
+            case VK_OEM_6:
+                currentStrokeWidth = std::min(12.0f, currentStrokeWidth + 1.0f);
+                SaveCurrentToolStyle();
+                ApplyStyleToSelected();
+                RequestRepaint();
+                break;
         }
     }
 
@@ -14782,10 +14945,22 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             break;
         case WM_ERASEBKGND: return 1;
         case WM_PAINT: { PAINTSTRUCT ps{}; BeginPaint(hwnd, &ps); g_overlay.Render(); EndPaint(hwnd, &ps); return 0; }
-        case WM_LBUTTONDBLCLK: g_overlay.OnLButtonDblClk(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam))); g_overlay.SyncCursor(); return 0;
-        case WM_LBUTTONDOWN:   g_overlay.OnLButtonDown(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam))); g_overlay.SyncCursor(); return 0;
-        case WM_MOUSEMOVE:     g_overlay.OnMouseMove(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam))); g_overlay.SyncCursor(); return 0;
-        case WM_LBUTTONUP:     g_overlay.OnLButtonUp(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam))); g_overlay.SyncCursor(); return 0;
+        case WM_LBUTTONDBLCLK:
+            g_overlay.OnLButtonDblClk(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam)));
+            g_overlay.SyncCursor();
+            return 0;
+        case WM_LBUTTONDOWN:
+            g_overlay.OnLButtonDown(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam)));
+            g_overlay.SyncCursor();
+            return 0;
+        case WM_MOUSEMOVE:
+            g_overlay.OnMouseMove(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam)));
+            g_overlay.SyncCursor();
+            return 0;
+        case WM_LBUTTONUP:
+            g_overlay.OnLButtonUp(static_cast<float>(GET_X_LPARAM(lParam)), static_cast<float>(GET_Y_LPARAM(lParam)));
+            g_overlay.SyncCursor();
+            return 0;
         case WM_RBUTTONUP:
             if (g_overlay.selectedShapeId != 0 || !g_overlay.selectedIds.empty()) {
                 g_overlay.selectedShapeId = 0; g_overlay.selectedIds.clear(); g_overlay.RequestRepaint();
@@ -15068,7 +15243,12 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
     // If our overlay is already open (except standalone Color Picker), swallow repeat PrintScreen cleanly so it never misfires!
     if (ovActive && ovMode != static_cast<int>(OverlayMode::ColorPicker)) {
-        if (isUp) { g_gesture.prtScDown.store(false); g_gesture.longPressFired.store(false); ResetDoubleTapGuard(); PostToHostWnd( WM_APP_GESTURE_TIMER, kTimerLongPress, 0); }
+        if (isUp) {
+            g_gesture.prtScDown.store(false);
+            g_gesture.longPressFired.store(false);
+            ResetDoubleTapGuard();
+            PostToHostWnd( WM_APP_GESTURE_TIMER, kTimerLongPress, 0);
+        }
         return 1;
     }
 
