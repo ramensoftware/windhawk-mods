@@ -15,8 +15,6 @@
 /*
 # Folder / Unfolder
 
-![Folder / Unfolder banner](https://raw.githubusercontent.com/0rAX0/folder-unfolder/main/screenshots/banner.png)
-
 Two commands for the Windows 11 right-click menu in File Explorer and on the
 desktop. You don't need to click "Show more options".
 
