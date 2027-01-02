@@ -6,7 +6,7 @@
 // @author          rockinggreninja-bot
 // @github          https://github.com/rockinggreninja-bot
 // @include         explorer.exe
-// @compilerOptions -Wl,--export-all-symbols -lcomctl32 -luser32 -lgdi32 -ldwmapi -lole32 -ldxva2
+// @compilerOptions -lcomctl32 -luser32 -lgdi32 -ldwmapi -lole32 -ldxva2
 // @license         BSD-3-Clause
 // ==/WindhawkMod==
 
@@ -3824,10 +3824,6 @@ DWORD WINAPI OverlayThreadProc(void*) {
 }  // namespace
 
 BOOL Wh_ModInit() {
-#if !defined(WH_EDITING) && (defined(__clang__) || defined(__GNUC__))
-    __asm__ __volatile__("" : : "r"(&InternalWhModPtr) : "memory");
-#endif
-
     DWORD sessionId = 0;
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) || sessionId == 0) {
         return FALSE;
