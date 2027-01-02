@@ -2,10 +2,11 @@
 // @id              pointer-afterimage-motion-blur
 // @name            Pointer Afterimage Motion Blur
 // @description     A real motion blur for the mouse pointer, made of fading afterimages of your own cursor
-// @version         1.2
+// @version         1.3
 // @author          sidlikesgrapess
 // @github          https://github.com/sidlikesgrapess
 // @homepage        https://github.com/sidlikesgrapess/CursorMotionBlur
+// @donateUrl       https://buymeacoffee.com/sidlikesgrapes
 // @include         windhawk.exe
 // @include         explorer.exe
 // @compilerOptions -lgdi32 -lshell32 -lshcore -lwinmm
@@ -22,45 +23,34 @@ path, so it looks like a camera motion blur rather than a trail.
 ![Demo](https://raw.githubusercontent.com/sidlikesgrapess/CursorMotionBlur/main/assets/demo.gif)
 
 ## Features
-- Uses your real cursor: your scheme, size and colour, and whatever shape it
-  has right now. Works with any pointer size and monitor scaling.
-- Optionally hides the real pointer during very fast movement so only the blur
-  shows.
-- Pauses itself while a fullscreen app or game is in front.
+- Works with any cursor shape and size. Theoretically works with any screen
+  scaling and any number of monitors too (drop an issue if it doesn't).
+- Hides the real pointer during very fast movement so the blur looks real.
 - Runs in its own small Windhawk process, plus a small window in explorer.exe so
   the blur shows above the Start menu.
 
 ## Resource use
 - About 2-3 MB of memory, and 7-8 MB (more on larger screens) for short bursts
-  while the blur is drawn. It draws with plain GDI and its own blending; a GPU
-  (Direct3D) version needed about 24 MB just to load.
-- No CPU while the mouse is still, and almost none while it moves slower than
-  "Minimum blur speed"; about 1-1.5% while it moves faster, more on high-DPI
-  screens. With an administrator window or a fullscreen app in front, it
-  checks on a light timer instead.
+  while the blur is drawn. It draws with GDI and its own blending.
+- No CPU while the mouse is still, and almost none below "Minimum blur speed".
+  About 1-1.5% while it moves faster, more on high-DPI screens.
 - Full measurements:
   [benchmarks](https://github.com/sidlikesgrapess/CursorMotionBlur/blob/main/windhawk/BENCHMARKS.md).
 
-![1.2 vs 1.1 benchmarks](https://raw.githubusercontent.com/sidlikesgrapess/CursorMotionBlur/main/assets/benchmark-1.2.png)
-
 ## Troubleshooting
-- **The cursor stays invisible.** Disable and re-enable the mod, or open
-  Settings > Bluetooth & devices > Mouse > Additional mouse settings > Pointers
-  and click OK.
-- **The blur is the wrong size or shape** after changing the pointer size or
-  scheme. A new size is picked up the next time the mouse moves after a short
-  pause; if it still looks wrong, disable and re-enable the mod.
-- **Another tool's custom cursors get reset.** Restoring after hiding reloads
-  the Windows cursor scheme, so turn hiding off if you use a tool that swaps
-  the system cursors, such as the Shake to Find Cursor or macOS magnifying
-  cursor mods.
-- **The cursor hides too quickly or not at all.** Raise or lower "Hide above
-  speed", or turn hiding off.
-- **The blur seems slightly behind the pointer at high speed.** Windows draws
-  the real pointer more directly than any window can be drawn, so every
-  overlay is 1-2 frames behind. A faster refresh rate reduces this latency obviously.
-- A standalone app version (no Windhawk needed) is on the
-  [homepage](https://github.com/sidlikesgrapess/CursorMotionBlur).
+- **Hiding doesn't work well with Shake to Find Cursor, macOS magnifying cursor
+  or similar mods that change the cursor's size.** Turn hiding off if you use
+  one. Drop a PR if you find a way to make them work together without breaking
+  anything else.
+- **The blur will be 1 or 2 frames slower than your actual cursor.** On low
+  refresh rate screens or with a low mouse polling rate it might feel laggy.
+- **Cursor stays invisible?** Disable and re-enable the mod.
+
+A standalone app version (Windows & Linux [wip]) is on the
+[homepage](https://github.com/sidlikesgrapess/CursorMotionBlur).
+
+If you liked this mod and wish to support a college student:
+[buy me a coffee](https://buymeacoffee.com/sidlikesgrapes).
 */
 // ==/WindhawkModReadme==
 
@@ -72,19 +62,19 @@ path, so it looks like a camera motion blur rather than a trail.
 - drawSpeed: 29
   $name: Minimum blur speed (cm/s)
   $description: >-
-    0-50. Slower movements draw no blur (it would sit under the pointer anyway)
-    and use almost no CPU. 0 draws at any speed.
+    0-50. Slower movements draw no blur (it would sit under the pointer anyway).
+    0 draws at any speed.
 - trailMs: 25
   $name: Trail length (ms)
   $description: 10-150. How far back in time the blur reaches.
 - hideWhenFast: true
   $name: Hide the real cursor when moving very fast
   $description: >-
-    Swaps the system cursors for an invisible one while you move fast, and
-    restores your cursor scheme afterwards.
+    Swaps the system cursors for an invisible one while you move fast, and puts
+    the same ones back afterwards, also those set by another tool.
 - hideSpeed: 30
   $name: Hide above speed (cm/s)
-  $description: 20-300. Measured on the main monitor; the same hand speed on every monitor.
+  $description: 20-300. Measured on the main monitor.
 - pauseInFullscreen: true
   $name: Pause in fullscreen apps and games
 */
@@ -92,10 +82,10 @@ path, so it looks like a camera motion blur rather than a trail.
 
 // How it works. Three threads:
 //   sampler  reads the cursor position on every raw mouse report and decides when the real cursor should be hidden
-//   hider    swaps the system cursors for an invisible one and back (restoring takes ~20 ms, so it runs on its own)
 //   render   works out the fading copies along the recent path, blends them by hand into one bitmap and shows it in a
 //            click-through layered window; it owns a window that receives the raw mouse input, and draws in it unless
 //            explorer.exe provides one above the Start menu (see the end of the file)
+//   hider    swaps the system cursors for an invisible one and back, on its own as that can take some ms
 
 #include <windows.h>
 #include <atomic>
@@ -121,7 +111,8 @@ path, so it looks like a camera motion blur rather than a trail.
 #define WM_APP_WATCH   (WM_APP + 2)   // to explorer's window: wParam is the mod's process, to watch
 
 struct Sample { int x, y; LONGLONG t; };
-struct Sprite { int w, h, hx, hy, id; UINT32* px; };   // cursor picture at its own size: premultiplied BGRA, hotspot
+// a cursor picture: premultiplied BGRA, hotspot; own: the cursor's width if it has a size of its own, 0 for a standard one
+struct Sprite { int w, h, hx, hy, id, own; UINT32* px; };
 struct Copy { int x, y; float a; };                   // one copy: top-left relative to the frame, opacity 0-1
 
 // settings (written by WhTool_ModSettingsChanged, read by the threads)
@@ -132,21 +123,24 @@ static CRITICAL_SECTION g_gate;
 static Sample g_hist[MAX_SAMPLES];
 static int g_histN;
 static HCURSOR g_curHandle;
-static bool g_curVisible, g_hideWanted;
-static int g_monCursor = 32;          // cursor width on the monitor the cursor is on
-static std::atomic<int> g_monGap{7};     // ms between frames: half a refresh of the monitor the cursor is on
+static bool g_curVisible;
+static std::atomic<bool> g_hideWanted;   // the real cursor should be hidden (written by the sampler)
 static std::atomic<bool> g_blankActive;  // the system cursors are currently swapped for an invisible one
+static std::atomic<HCURSOR> g_pictureOf; // the cursor whose blur is on screen: hiding waits until it is the current one
+static int g_pointerSize = 32;        // the pointer size set in Windows, at 100% scaling
+static int g_monCursor = 32;          // a standard cursor's width on the monitor the cursor is on
+static int g_monPicture = 32;         // the size its picture is taken at: the same, or size 1 for a smaller pointer
+static std::atomic<int> g_monGap{7};     // ms between frames: half a refresh of the monitor the cursor is on
 static std::atomic<bool> g_drawFailed;   // the overlay could not draw: then never hide the real cursor
 static std::atomic<bool> g_monStale, g_spritesStale;   // display or cursor settings changed
 static std::atomic<bool> g_recheck;      // settings or the active window changed: look at the window in front now
 static std::atomic<bool> g_paused;       // a fullscreen app is in front
 static std::atomic<bool> g_drawing;      // the blur is drawn: above the minimum blur speed, or while the cursor is hidden
-static std::atomic<HCURSOR> g_pictureOf; // the cursor whose picture the blur has: hiding waits until it is the current one
 static std::atomic<bool> g_stop;
 static std::atomic<HWND> g_wnd;          // the overlay window (owned by the render thread)
 
 static HANDLE g_moved, g_mouseWake, g_hideChanged;   // auto-reset events
-static HANDLE g_ready;                               // set when the render thread has set up (or failed to)
+static HANDLE g_ready;                // set when the render thread has set up (or failed to)
 static HANDLE g_threads[3];
 static LARGE_INTEGER g_freq, g_start;
 
@@ -204,20 +198,27 @@ static bool FullscreenAppRunning() {
 }
 
 // The pointer size from Settings > Accessibility > Mouse pointer and touch, at 100% scaling: 32 px at size 1 and 16 px
-// more per step. (The cursor pictures Windows hands out can stay at size 1 when this is larger.)
+// more per step. It can be set smaller than 32 in the registry, and Windows draws the pointer smaller then. (The cursor
+// pictures Windows hands out can stay at size 1 whatever this is.)
 static int PointerSize() {
     DWORD size = 0, len = sizeof(size);
     if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", L"CursorBaseSize", RRF_RT_REG_DWORD, nullptr, &size,
-                     &len) == ERROR_SUCCESS && size >= 32 && size <= 256)
+                     &len) == ERROR_SUCCESS && size >= 1 && size <= 256)
         return (int)size;
     return 32;
 }
 
-static void ReloadCursors() { SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0); }
+// Goes back to the cursors in the registry. Only for when the ones in use can't be put back: it drops those another tool set
+// (SetSystemCursor changes them for the session only), so it also announces the change, without waiting for anyone, and
+// a tool like Mouse Cursor Themes then sets its own again.
+static void ReloadCursors() {
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+    SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, SPI_SETCURSORS, 0);
+}
 
 // Whether our invisible cursor is in place, also kept in the mod's storage: if the process is ever killed while hiding,
-// the next start knows to put the user's cursors back (and otherwise leaves the cursor scheme alone). That is a storage
-// write per hide and per restore, only while hiding is switched on: a deliberate trade for being able to recover.
+// explorer's part or the next start knows to put the user's cursors back (and otherwise leaves them alone). That is a
+// storage write per hide and per restore, only while hiding is switched on: a deliberate trade for being able to recover.
 // The flag is per user, as the storage is shared by everyone signed in on the machine.
 static WCHAR g_hiddenKey[256] = L"cursorsHidden";
 
@@ -316,7 +317,7 @@ static DWORD WINAPI SampleThread(void*) {
             EnterCriticalSection(&g_gate);
             g_curVisible = false;
             g_histN = 0;
-            if (g_hideWanted) { g_hideWanted = false; SetEvent(g_hideChanged); }
+            if (g_hideWanted.exchange(false)) SetEvent(g_hideChanged);
             LeaveCriticalSection(&g_gate);
             if (timerHigh) { timeEndPeriod(1); timerHigh = false; }
             WaitForSingleObject(g_mouseWake, 500);
@@ -329,18 +330,20 @@ static DWORD WINAPI SampleThread(void*) {
         // Crossing to another monitor (or display or cursor settings changed): measure it here, outside the lock, as
         // some of these calls are slow.
         bool stale = showing && g_monStale.exchange(false);
-        // Windows tells no one when the pointer size changes: look at it again when the mouse moves after a pause.
+        // Windows tells no one when the pointer size changes, or when a tool replaces the system cursors (their handles
+        // stay the same): look at both again when the mouse moves after a pause.
         bool resized = false;
         if (showing && (ci.ptScreenPos.x != lastPt.x || ci.ptScreenPos.y != lastPt.y)) {
             if (pointerSize && Now() - lastMove >= 1000) {
                 int size = PointerSize();
                 resized = size != pointerSize;
+                g_spritesStale = true;
                 pointerSize = size;
             }
             lastPt = ci.ptScreenPos;
         }
         bool newMon = showing && (stale || resized || !PtInRect(&monRect, ci.ptScreenPos));
-        int monCursor = 32;
+        int monCursor = 32, monPicture = 32;
         if (newMon) {
             HMONITOR mon = MonitorFromPoint(ci.ptScreenPos, MONITOR_DEFAULTTONEAREST);
             MONITORINFO mi;
@@ -351,7 +354,11 @@ static DWORD WINAPI SampleThread(void*) {
             if (stale || !pointerSize) pointerSize = PointerSize();
             // Windows scales the pointer in steps, not with the monitor's scaling: x1 up to 125%, x1.5 up to 175%, x2 up
             // to 250%... SM_CXCURSOR is the size-1 pointer at this scaling (32, 48, 64, 96 px).
-            monCursor = MulDiv(pointerSize, GetSystemMetricsForDpi(SM_CXCURSOR, dpi), 32);
+            int normal = GetSystemMetricsForDpi(SM_CXCURSOR, dpi);
+            monCursor = MulDiv(pointerSize, normal, 32);
+            // A pointer smaller than size 1 is the size-1 picture shrunk, by Windows too: loading a cursor at a small
+            // size gives another size than asked, a hotspot that is off, or (below 8 px) a picture of 1024 px or more.
+            monPicture = monCursor > normal ? monCursor : normal;
             int hz = RefreshRate(mon);
             // The hide speed is set in cm/s as measured on the main monitor. Windows moves the pointer further on a
             // monitor with more scaling (twice the pixels at 200%), so scale it by the DPI to hide at the same hand
@@ -372,10 +379,10 @@ static DWORD WINAPI SampleThread(void*) {
         if (!showing) {
             g_curVisible = false;
             g_histN = 0;
-            if (g_hideWanted) { g_hideWanted = false; SetEvent(g_hideChanged); }
+            if (g_hideWanted.exchange(false)) SetEvent(g_hideChanged);
         } else {
             g_curVisible = true;
-            if (!g_blankActive) g_curHandle = ci.hCursor;   // keep the real cursor's picture while it is hidden
+            if (!g_blankActive) g_curHandle = ci.hCursor;   // keep the real cursor while it is hidden
             bool changed = g_histN == 0 || g_hist[g_histN - 1].x != ci.ptScreenPos.x ||
                            g_hist[g_histN - 1].y != ci.ptScreenPos.y;
 
@@ -391,7 +398,9 @@ static DWORD WINAPI SampleThread(void*) {
 
             if (newMon) {   // drop the trail so it doesn't smear across the gap between monitors
                 g_histN = 0;
+                g_pointerSize = pointerSize;
                 g_monCursor = monCursor;
+                g_monPicture = monPicture;
             } else if (jumped) {   // likewise across a jump
                 g_histN = 0;
             }
@@ -443,22 +452,23 @@ static DWORD WINAPI SampleThread(void*) {
                 crossedAt = 0;
                 fastEnough = want;
             }
-            bool wasHidden = g_hideWanted;
+            bool wasHidden = g_hideWanted, hideIt = wasHidden;   // stored once below: the hider acts on it at any time
             if (!g_hideWhenFast || g_drawFailed) {
-                g_hideWanted = false;
+                hideIt = false;
             } else if (dt >= 8) {
                 double hide = g_hideSpeedCm * hidePxPerCm;   // px/s on this monitor, the same hand speed everywhere
                 LONGLONG recentDt = now - g_hist[j].t;
                 double recent = recentDt >= 4 ? recentPath * 1000.0 / recentDt : speed;
                 if (speed > hide) {
-                    g_hideWanted = true;
+                    hideIt = true;
                     lastFast = now;
-                } else if (g_hideWanted && recent < hide * 0.5 && now - lastFast > HOLD_MS) {
-                    g_hideWanted = false;
+                } else if (hideIt && recent < hide * 0.5 && now - lastFast > HOLD_MS) {
+                    hideIt = false;
                 }
             }
-            if (g_hideWanted && now - lastMove > HOLD_MS + SHOW_WINDOW_MS) g_hideWanted = false;   // stopped
-            if (g_hideWanted != wasHidden) SetEvent(g_hideChanged);
+            if (now - lastMove > HOLD_MS + SHOW_WINDOW_MS) hideIt = false;   // stopped
+            g_hideWanted = hideIt;
+            if (hideIt != wasHidden) SetEvent(g_hideChanged);
             // The minimum blur speed only decides drawing; hiding goes by its own speed. A hidden cursor always gets its
             // blur, so the pointer never disappears.
             g_drawing = fastEnough || g_hideWanted;
@@ -495,50 +505,15 @@ static DWORD WINAPI SampleThread(void*) {
     return 0;
 }
 
-// ---- hider ----
-
-static DWORD WINAPI HideThread(void*) {
-    // static system cursors blanked while the mouse is fast (the animated wait/app-starting ones are left alone)
-    static const UINT ids[] = {32512, 32513, 32515, 32516, 32642, 32643, 32644,
-                               32645, 32646, 32648, 32649, 32651, 32671, 32672};
-    BYTE andMask[128], xorMask[128];
-    memset(andMask, 0xFF, sizeof(andMask));
-    memset(xorMask, 0, sizeof(xorMask));
-    while (!g_stop) {
-        EnterCriticalSection(&g_gate);
-        bool want = g_hideWanted;
-        HCURSOR cur = g_curHandle;
-        LeaveCriticalSection(&g_gate);
-        // Swap only once the blur has this cursor's picture: from the invisible one it can't be taken. The render thread
-        // takes it on its next frame (a few ms) and wakes this thread.
-        if (want && !g_blankActive && g_pictureOf == cur) {
-            SetBlank(true);
-            for (UINT id : ids) {
-                HCURSOR c = CreateCursor(nullptr, 0, 0, 32, 32, andMask, xorMask);
-                if (c && !SetSystemCursor(c, id)) DestroyCursor(c);   // on success the system owns it
-            }
-        } else if (!want && g_blankActive) {
-            ReloadCursors();
-            SetBlank(false);
-        }
-        WaitForSingleObject(g_hideChanged, INFINITE);
-    }
-    if (g_blankActive) {   // never leave the user with an invisible cursor
-        ReloadCursors();
-        SetBlank(false);
-    }
-    return 0;
-}
-
 // ---- cursor pictures (render thread only) ----
 
-static struct { HCURSOR h; int size; Sprite* sp; } g_sprites[MAX_SPRITES];   // keyed by cursor and drawn size
+static struct { HCURSOR h; int size; Sprite* sp; } g_sprites[MAX_SPRITES];   // keyed by cursor and picture size
 static int g_nSprites, g_nextId;
-// Cursors an app made invisible on purpose: no blur for them. Checked again after a while, because another tool that
-// hides the cursor the way this mod does (swapping the system cursors) would otherwise switch the blur off for good.
+// Cursors an app made invisible on purpose: no blur for them. Checked again after a while, because a tool that hides the
+// cursor by swapping the system cursors for an invisible one would otherwise switch the blur off for good.
 static struct { HCURSOR h; LONGLONG t; } g_empties[MAX_SPRITES];
 static int g_nEmpties;
-static Sprite* g_lastSprite;             // the last real picture, drawn while the real cursor is hidden
+static Sprite* g_lastSprite;             // the last picture, for when one can't be taken
 
 // The standard cursors, with their names in the cursor scheme (HKCU\Control Panel\Cursors).
 static const struct { WORD id; PCWSTR name; } kStandardCursors[] = {
@@ -547,24 +522,6 @@ static const struct { WORD id; PCWSTR name; } kStandardCursors[] = {
     {32646, L"SizeAll"},  {32648, L"No"},       {32649, L"Hand"},     {32650, L"AppStarting"}, {32651, L"Help"},
     {32671, L"Pin"},      {32672, L"Person"},
 };
-
-// The cursor at size x size, for the caller to destroy: a standard cursor is loaded again from its scheme file (or from
-// Windows' own cursors) at that size, so a large pointer stays sharp; any other is copied, enlarged if need be.
-static HCURSOR AtSize(HCURSOR h, int size) {
-    for (const auto& c : kStandardCursors) {
-        if (LoadCursorW(nullptr, MAKEINTRESOURCEW(c.id)) != h) continue;
-        WCHAR path[MAX_PATH];
-        DWORD len = sizeof(path);
-        HANDLE loaded = nullptr;
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", c.name, RRF_RT_REG_SZ, nullptr, path, &len) ==
-                ERROR_SUCCESS && path[0])
-            loaded = LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
-        if (!loaded) loaded = LoadImageW(nullptr, MAKEINTRESOURCEW(c.id), IMAGE_CURSOR, size, size, 0);
-        if (loaded) return (HCURSOR)loaded;
-        break;
-    }
-    return (HCURSOR)CopyImage(h, IMAGE_CURSOR, size, size, 0);
-}
 
 // A cursor's picture size and hotspot.
 static bool CursorInfo(HCURSOR h, int* w, int* ht, POINT* hot) {
@@ -580,31 +537,21 @@ static bool CursorInfo(HCURSOR h, int* w, int* ht, POINT* hot) {
     return true;
 }
 
-// Takes the cursor's picture by drawing it on black and on white: what shows through gives the opacity. It is taken at
-// the size it will be drawn (up to 256 px): the cursor as it is when that is its size, else a copy at that size.
-static Sprite* Grab(HCURSOR h, int size, bool* empty) {
+// The cursor's pixels (w x h of them, to free), by drawing it on black and on white: what shows through gives the
+// opacity. Null if that fails; empty: nothing of it can be seen.
+static UINT32* Pixels(HCURSOR h, int w, int ht, bool* empty) {
     *empty = false;
-    if (size > 256) size = 256;
-    int w, ht;
-    POINT hot;
-    if (!CursorInfo(h, &w, &ht, &hot)) return nullptr;
-    HCURSOR sized = w != size ? AtSize(h, size) : nullptr;
-    if (sized && CursorInfo(sized, &w, &ht, &hot)) h = sized;
-    if (w <= 0 || ht <= 0 || w > 256 || ht > 256) {
-        if (sized) DestroyCursor(sized);
-        return nullptr;
-    }
-
+    if (w <= 0 || ht <= 0 || w > 256 || ht > 256) return nullptr;
     int n = w * ht;
     BITMAPINFO bi = {};
     bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -ht, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     void* bits;
     HDC dc = CreateCompatibleDC(nullptr);
     HBITMAP dib = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
-    Sprite* sp = dib ? (Sprite*)malloc(sizeof(Sprite) + n * 4) : nullptr;
-    if (sp) {
+    UINT32* px = dib ? (UINT32*)malloc(n * 4) : nullptr;
+    if (px) {
         HGDIOBJ old = SelectObject(dc, dib);
-        UINT32 *px = (UINT32*)(sp + 1), *onWhite = (UINT32*)bits;
+        UINT32* onWhite = (UINT32*)bits;
         memset(bits, 0, n * 4);
         DrawIconEx(dc, 0, 0, h, w, ht, 0, nullptr, DI_NORMAL);
         GdiFlush();
@@ -624,17 +571,81 @@ static Sprite* Grab(HCURSOR h, int size, bool* empty) {
             any |= a != 0;
         }
         SelectObject(dc, old);
-        *sp = {w, ht, (int)hot.x, (int)hot.y, ++g_nextId, px};
-        if (!any) { free(sp); sp = nullptr; *empty = true; }
+        *empty = !any;
     }
     if (dib) DeleteObject(dib);
     if (dc) DeleteDC(dc);
-    if (sized) DestroyCursor(sized);
+    return px;
+}
+
+// A standard cursor at size x size from its scheme file, for the caller to destroy. Null if the scheme has no file for it
+// (Windows' built-in one is used then, which can't be loaded at another size).
+static HCURSOR FromScheme(int i, int size) {
+    WCHAR path[MAX_PATH];
+    DWORD len = sizeof(path);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", kStandardCursors[i].name, RRF_RT_REG_SZ, nullptr, path,
+                     &len) == ERROR_SUCCESS && path[0])
+        return (HCURSOR)LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
+    return nullptr;
+}
+
+// The width of the pictures Windows gives this process of the standard cursors: size 1 at the main monitor's scaling when
+// the process started. They stay that size when the scaling changes later.
+static int StandardWidth() { return GetSystemMetricsForDpi(SM_CXCURSOR, GetDpiForSystem()); }
+
+// Takes the cursor's picture. A standard cursor's is taken at the given size: when it has another one, it is loaded again
+// from the scheme, so a large pointer stays sharp - unless a tool has replaced it, then the scheme's is not the one on
+// screen. Any other cursor (an app's own, or a standard one that a tool has replaced by a larger one) is taken as it is.
+static Sprite* Grab(HCURSOR h, int size, bool* empty) {
+    *empty = false;
+    if (size > 256) size = 256;
+    int w, ht, standard = -1;
+    POINT hot;
+    if (!CursorInfo(h, &w, &ht, &hot)) return nullptr;
+    for (int i = 0; i < (int)ARRAYSIZE(kStandardCursors) && standard < 0; i++)
+        if (LoadCursorW(nullptr, MAKEINTRESOURCEW(kStandardCursors[i].id)) == h) standard = i;
+    if (standard >= 0 && w != StandardWidth()) standard = -1;
+    int full = w;
+    HCURSOR small = nullptr;
+    if (w > 256 || ht > 256) {   // very large: a picture of at most 256 px, drawn enlarged
+        double f = 256.0 / (w > ht ? w : ht);
+        small = (HCURSOR)CopyImage(h, IMAGE_CURSOR, Clamp((int)(w * f), 1, 256), Clamp((int)(ht * f), 1, 256), 0);
+        if (!small || !CursorInfo(small, &w, &ht, &hot)) w = 0;
+    }
+    UINT32* px = Pixels(small ? small : h, w, ht, empty);
+    if (small) DestroyCursor(small);
+    if (px && !*empty && standard >= 0 && w != size) {
+        int w2, ht2;
+        POINT hot2;
+        bool none;
+        HCURSOR same = FromScheme(standard, w), sized = nullptr;
+        UINT32* px2 = same && CursorInfo(same, &w2, &ht2, &hot2) && w2 == w && ht2 == ht ? Pixels(same, w, ht, &none) : nullptr;
+        if (px2 && !memcmp(px, px2, w * ht * 4)) sized = FromScheme(standard, size);
+        free(px2);
+        px2 = sized && CursorInfo(sized, &w2, &ht2, &hot2) ? Pixels(sized, w2, ht2, &none) : nullptr;
+        if (px2) {
+            free(px);
+            px = px2;
+            w = w2;
+            ht = ht2;
+            hot = hot2;
+        }
+        if (same) DestroyCursor(same);
+        if (sized) DestroyCursor(sized);
+    }
+    Sprite* sp = px && !*empty ? (Sprite*)malloc(sizeof(Sprite)) : nullptr;
+    if (sp) *sp = {w, ht, (int)hot.x, (int)hot.y, ++g_nextId, standard < 0 ? full : 0, px};
+    else free(px);
     return sp;
 }
 
+static void FreeSprite(Sprite* sp) {
+    free(sp->px);
+    free(sp);
+}
+
 static void FreeSprites() {
-    for (int i = 0; i < g_nSprites; i++) free(g_sprites[i].sp);
+    for (int i = 0; i < g_nSprites; i++) FreeSprite(g_sprites[i].sp);
     g_nSprites = g_nEmpties = 0;
     g_lastSprite = nullptr;
 }
@@ -655,18 +666,164 @@ static Sprite* GetSprite(HCURSOR h, int size) {
     if (IsEmpty(h)) return nullptr;
     bool hiddenBefore = g_blankActive, empty;
     Sprite* sp = Grab(h, size, &empty);
-    // Only keep a picture taken while the real cursor is showing: blanking replaces the content under the same handle.
-    if (sp && g_blankActive) { free(sp); sp = nullptr; }
+    // Only a picture taken while the real cursor is showing: hiding replaces the content under the same handle.
+    if (hiddenBefore || g_blankActive) {
+        if (sp) FreeSprite(sp);
+        return nullptr;
+    }
     if (sp) {
         if (g_nSprites == MAX_SPRITES) FreeSprites();
         g_sprites[g_nSprites++] = {h, size, sp};
     }
-    // Empty while our own blanking was off the whole time: the app itself shows an invisible cursor.
-    if (empty && !hiddenBefore && !g_blankActive) {
+    if (empty) {   // the app itself shows an invisible cursor
         if (g_nEmpties == MAX_SPRITES) g_nEmpties = 0;
         g_empties[g_nEmpties++] = {h, Now()};
     }
     return sp;
+}
+
+// ---- hider ----
+
+// The cursors swapped for an invisible one while the mouse is fast, in kStandardCursors: all but the busy ones, which are
+// animated.
+static bool Hides(int i) { return kStandardCursors[i].id != 32514 && kStandardCursors[i].id != 32650; }
+
+static HCURSOR g_saved[ARRAYSIZE(kStandardCursors)];   // the cursors to put back (null: not swapped)
+
+// How many frames a cursor's animation has (1: not animated).
+static DWORD FrameCount(HCURSOR h) {
+    using GetCursorFrameInfo_t = HCURSOR(WINAPI*)(HCURSOR, LPCWSTR, DWORD, DWORD*, DWORD*);
+    static auto frameInfo =
+        (GetCursorFrameInfo_t)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetCursorFrameInfo");
+    DWORD rate = 0, frames = 0;
+    return frameInfo && frameInfo(h, nullptr, 0, &rate, &frames) && frames ? frames : 1;
+}
+
+static bool IsBlank(HCURSOR h) {   // an invisible cursor: ours, or another tool's; also true if it can't be read
+    ICONINFO ii;
+    if (!GetIconInfo(h, &ii)) return true;
+    bool mono = !ii.hbmColor;
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    if (!mono) return false;
+    int w, ht;
+    POINT hot;
+    bool empty;
+    UINT32* px = CursorInfo(h, &w, &ht, &hot) ? Pixels(h, w, ht, &empty) : nullptr;
+    bool blank = !px || empty;
+    free(px);
+    return blank;
+}
+
+static bool SameCursor(HCURSOR a, HCURSOR b) {
+    int w, ht, w2, ht2;
+    POINT hot, hot2;
+    if (!CursorInfo(a, &w, &ht, &hot) || !CursorInfo(b, &w2, &ht2, &hot2) || w != w2 || ht != ht2 || hot.x != hot2.x ||
+        hot.y != hot2.y || FrameCount(a) != FrameCount(b)) return false;
+    bool none;
+    UINT32 *pa = Pixels(a, w, ht, &none), *pb = Pixels(b, w, ht, &none);
+    bool same = pa && pb && !memcmp(pa, pb, w * ht * 4);
+    free(pa);
+    free(pb);
+    return same;
+}
+
+static BOOL CALLBACK OtherScaling(HMONITOR mon, HDC, LPRECT, LPARAM found) {
+    UINT dpi = 96, dy;
+    GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi, &dy);
+    if (GetSystemMetricsForDpi(SM_CXCURSOR, dpi) != StandardWidth()) *(bool*)found = true;
+    return TRUE;
+}
+
+// Whether Windows draws the pointer at another size than its pictures have: a larger pointer, or a monitor whose scaling is
+// not the one this process started with.
+static bool DrawnAtOtherSize() {
+    bool other = PointerSize() > 32;
+    if (!other) EnumDisplayMonitors(nullptr, nullptr, OtherScaling, (LPARAM)&other);
+    return other;
+}
+
+// The cursor to put back for a system cursor, whoever set the one in use: the registry only knows the Windows scheme. A copy
+// is exact, except that Windows draws it less sharply at another size than one from its file, and that it has only the first
+// frame of an animation. So then it is loaded from where the scheme has it, if that is the one in use (not always, as that
+// takes a few times longer). Null: leave this one alone.
+static HCURSOR SaveCursor(int i, bool otherSize) {
+    HCURSOR h = LoadCursorW(nullptr, MAKEINTRESOURCEW(kStandardCursors[i].id));
+    if (!h || IsBlank(h)) return nullptr;
+    bool animated = FrameCount(h) > 1;
+    if (otherSize || animated) {
+        WCHAR path[MAX_PATH] = L"";
+        DWORD len = sizeof(path);
+        RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", kStandardCursors[i].name, RRF_RT_REG_SZ, nullptr, path, &len);
+        HCURSOR own = nullptr;
+        if (path[0]) own = LoadCursorFromFileW(path);
+        else if (int res = kStandardCursors[i].id == 32513 ? 101 : kStandardCursors[i].id == 32515 ? 103 : 0)   // built in
+            own = (HCURSOR)LoadImageW(GetModuleHandleW(L"user32.dll"), MAKEINTRESOURCEW(res), IMAGE_CURSOR, 0, 0, LR_DEFAULTSIZE);
+        if (own && SameCursor(h, own)) return own;
+        if (own) DestroyCursor(own);
+        if (animated) return nullptr;
+    }
+    return (HCURSOR)CopyImage(h, IMAGE_CURSOR, 0, 0, 0);
+}
+
+static void BlankCursors(HCURSOR cur) {
+    BYTE andMask[128], xorMask[128];
+    memset(andMask, 0xFF, sizeof(andMask));
+    memset(xorMask, 0, sizeof(xorMask));
+    bool otherSize = DrawnAtOtherSize();
+    for (int i = 0; i < (int)ARRAYSIZE(kStandardCursors); i++) g_saved[i] = Hides(i) ? SaveCursor(i, otherSize) : nullptr;
+    if (!g_hideWanted || g_pictureOf != cur) {   // that took some ms: the mouse has stopped, or the cursor changed
+        for (HCURSOR& c : g_saved) {
+            if (c) DestroyCursor(c);
+            c = nullptr;
+        }
+        return;
+    }
+    SetBlank(true);
+    for (int i = 0; i < (int)ARRAYSIZE(kStandardCursors); i++) {
+        if (!g_saved[i]) continue;
+        HCURSOR c = CreateCursor(nullptr, 0, 0, 32, 32, andMask, xorMask);
+        if (c && SetSystemCursor(c, kStandardCursors[i].id)) continue;   // the system owns it now
+        if (c) DestroyCursor(c);
+        DestroyCursor(g_saved[i]);
+        g_saved[i] = nullptr;
+    }
+}
+
+static void UnblankCursors() {
+    bool failed = false;
+    for (int i = 0; i < (int)ARRAYSIZE(kStandardCursors); i++) {
+        if (!g_saved[i]) continue;
+        // Another tool may have set its own meanwhile: then that one stays.
+        HCURSOR now = LoadCursorW(nullptr, MAKEINTRESOURCEW(kStandardCursors[i].id));
+        bool ours = !now || IsBlank(now);
+        if (!ours || !SetSystemCursor(g_saved[i], kStandardCursors[i].id)) {
+            DestroyCursor(g_saved[i]);
+            failed |= ours;
+        }
+        g_saved[i] = nullptr;
+    }
+    if (failed) {   // never leave the user with an invisible cursor
+        Wh_Log(L"Could not put a cursor back, reloading the cursor scheme");
+        ReloadCursors();
+    }
+    SetBlank(false);
+}
+
+static DWORD WINAPI HideThread(void*) {
+    while (!g_stop) {
+        EnterCriticalSection(&g_gate);
+        bool want = g_hideWanted;
+        HCURSOR cur = g_curHandle;
+        LeaveCriticalSection(&g_gate);
+        // Swap only once the blur of this cursor is on screen: from the invisible one its picture can't be taken. The render
+        // thread wakes this one then.
+        if (want && !g_blankActive && cur && g_pictureOf == cur) BlankCursors(cur);
+        else if (!want && g_blankActive) UnblankCursors();
+        else WaitForSingleObject(g_hideChanged, INFINITE);
+    }
+    if (g_blankActive) UnblankCursors();
+    return 0;
 }
 
 // ---- drawing (render thread only) ----
@@ -907,6 +1064,7 @@ static bool Hide() {
         ShowTarget(false);
         g_shown = false;
     }
+    g_pictureOf = nullptr;
     return false;
 }
 
@@ -914,38 +1072,28 @@ static bool Hide() {
 static bool Render() {
     static Sample pts[MAX_SAMPLES];
     static Copy copies[COPY_BUF];
-    int np, size;
+    int np, size, picture, pointerSize;
     HCURSOR handle;
     bool visible;
     EnterCriticalSection(&g_gate);
     visible = g_curVisible;
     handle = g_curHandle;
     size = g_monCursor;
+    picture = g_monPicture;
+    pointerSize = g_pointerSize;
     np = g_histN;
     memcpy(pts, g_hist, np * sizeof(Sample));
     LeaveCriticalSection(&g_gate);
     if (!visible || np < 2 || !g_drawing) return Hide();
-    if (g_spritesStale && !g_blankActive) {   // the cursor scheme, size or colour may have changed
-        g_spritesStale = 0;
-        FreeSprites();
-    }
-
-    Sprite* sp;
-    if (g_blankActive) {
-        sp = g_lastSprite;   // the real cursor is hidden: keep drawing the picture taken before
-    } else {
+    Sprite* sp = nullptr;
+    if (!g_blankActive) {   // while the real cursor is hidden, keep drawing the picture taken before
+        if (g_spritesStale.exchange(false)) FreeSprites();   // the cursor scheme, size or colour may have changed
         if (IsEmpty(handle)) return Hide();   // the app hid its cursor: don't blur the previous one
-        sp = GetSprite(handle, size);
-        if (sp) {
-            g_lastSprite = sp;
-            if (g_pictureOf != handle) {   // the hider may be waiting for this picture
-                g_pictureOf = handle;
-                SetEvent(g_hideChanged);
-            }
-        } else {
-            sp = g_lastSprite;
-        }
+        sp = GetSprite(handle, picture);
     }
+    bool taken = sp || g_blankActive;   // the picture is this cursor's, not the previous one's
+    if (sp) g_lastSprite = sp;
+    else sp = g_lastSprite;
     if (!sp) return Hide();
 
     Sample last = pts[np - 1];
@@ -953,9 +1101,12 @@ static bool Render() {
     for (int i = 0; i < np && !anyMove; i++) anyMove = pts[i].x != last.x || pts[i].y != last.y;
     if (!anyMove) return Hide();   // stationary: nothing to blur
 
-    // the picture at the size Windows draws the cursor on this monitor
+    // The picture at the size Windows draws the cursor on this monitor. A cursor with a size of its own is only
+    // scaled by the pointer size.
+    if (sp->own) size = Clamp(MulDiv(sp->own, pointerSize, 32), 1, 512);
     double f = (double)size / sp->w;
     int sw = size, sh = (int)lround(sp->h * f), hx = (int)lround(sp->hx * f), hy = (int)lround(sp->hy * f);
+    if (sh < 1) sh = 1;
 
     int minX = INT_MAX, minY = INT_MAX, maxX = INT_MIN, maxY = INT_MIN;
     double total = 0;
@@ -991,8 +1142,13 @@ static bool Render() {
         }
     }
     if (!n) return Hide();
+    bool wasShown = g_shown;
     g_drawFailed = !Draw(sp, sw, sh, copies, n, minX, minY, maxX - minX, maxY - minY, {last.x, last.y});
     if (g_drawFailed) return Hide();
+    // The real cursor may be hidden from the second frame on, and only with the window really there: explorer shows its own
+    // when it gets to it.
+    HCURSOR there = taken && wasShown && IsWindowVisible(g_target) ? handle : nullptr;
+    if (g_pictureOf.exchange(there) != there && there) SetEvent(g_hideChanged);
     return true;
 }
 
@@ -1110,9 +1266,10 @@ static DWORD WINAPI RenderThread(void*) {
 
 static LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter;
 
-// This process exists only for this mod: if it ever crashes while the real cursor is hidden, give the cursor back.
+// This process exists only for this mod: if it ever crashes, give the real cursor back and don't leave the last frame on
+// screen.
 static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* e) {
-    if (g_blankActive) ReloadCursors();   // the stored flag stays set, so the next start checks again
+    if (g_blankActive) ReloadCursors();   // the stored flag stays set, so explorer's part or the next start checks again
     if (g_band) ShowWindowAsync(g_band, SW_HIDE);
     return g_prevFilter ? g_prevFilter(e) : EXCEPTION_CONTINUE_SEARCH;
 }
