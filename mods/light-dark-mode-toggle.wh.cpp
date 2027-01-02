@@ -17,8 +17,8 @@ Switch Windows 11 between light and dark mode with one click, right from the sys
 
 ## Features
 * **One-click switching:** changes both Windows and app themes.
+* **Right-click menu:** pick from the four styles below.
 * **Four tray styles:** toggle switch, toggle switch with sun and moon, two buttons, or a single button.
-* **Right-click menu:** change the style or open Windows color settings.
 
 ## Usage
 Enable the mod, then left-click the switch to change modes. With Two buttons, click the sun or the moon. Right-click the toggle (or open the mod's **Settings** tab) to change the style.
