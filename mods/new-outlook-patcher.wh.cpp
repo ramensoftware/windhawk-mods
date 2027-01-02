@@ -4,7 +4,7 @@
 // @name:zh-CN      新版 Outlook 去广告与精简
 // @description     Removes ads, promotional sidebar/titlebar items, and tips in New Outlook (olk.exe), and enables F12 DevTools
 // @description:zh-CN 屏蔽新版 Outlook (olk.exe) 中的邮件列表广告、OneDrive 横幅、广告面板、提示弹窗、侧边栏/标题栏推广入口，并支持 F12 打开开发者工具。
-// @version         1.0.0
+// @version         1.0.1
 // @author          poohpiggy
 // @github          https://github.com/poohpiggy
 // @include         olk.exe
@@ -133,6 +133,7 @@ constexpr GUID kIID_EnvCompleted         = {0x4e8a3389, 0xc9d8, 0x4bd2, {0xb6, 0
 constexpr GUID kIID_ControllerCompleted  = {0x6c4819f3, 0xc9b7, 0x4260, {0x81, 0x27, 0xc9, 0xf5, 0xbd, 0xe7, 0xf6, 0x8c}};
 constexpr GUID kIID_CompositionCompleted = {0x02fab84b, 0x1428, 0x4fb7, {0xad, 0x45, 0x1b, 0x2e, 0x64, 0x73, 0x61, 0x84}};
 constexpr GUID kIID_ScriptAdded          = {0xb99369f3, 0x9b11, 0x47b5, {0xbc, 0x6f, 0x8e, 0x78, 0x95, 0xfc, 0xea, 0x17}};
+constexpr GUID kIID_NavigationCompleted  = {0xd33a35bf, 0x1c49, 0x4f98, {0x93, 0xab, 0x00, 0x6e, 0x05, 0x33, 0xfe, 0x1c}};
 constexpr GUID kIID_AcceleratorPressed   = {0xb29c7e28, 0xfa79, 0x41a8, {0x8e, 0x44, 0x65, 0x81, 0x1c, 0x76, 0xdc, 0xb2}};
 constexpr GUID kIID_Env3                 = {0x80a22ae3, 0xbe7c, 0x4ce2, {0xaf, 0xe1, 0x5a, 0x50, 0x05, 0x6c, 0xde, 0xeb}};
 constexpr GUID kIID_Env10                = {0xee0eb9df, 0x6f12, 0x46ce, {0xb5, 0x3f, 0x3f, 0x47, 0xb9, 0xc9, 0x28, 0xe0}};
@@ -152,6 +153,8 @@ enum {
     kController_Close                              = 24,
     kController_GetCoreWebView2                    = 25,
 
+    kWebView_AddNavigationCompleted                = 15,
+    kWebView_RemoveNavigationCompleted             = 16,
     kWebView_AddScriptOnDocumentCreated            = 27,
     kWebView_RemoveScriptOnDocumentCreated         = 28,
     kWebView_ExecuteScript                         = 29,
@@ -465,6 +468,40 @@ class AcceleratorKeyPressedHandler final : public IUnknown {
     }
 };
 
+class NavigationCompletedHandler final : public IUnknown {
+    std::atomic<ULONG> refs_{1};
+
+   public:
+    NavigationCompletedHandler() { ++g_liveObjects; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (IsEqualGUID(iid, kIID_IUnknown) || IsEqualGUID(iid, kIID_NavigationCompleted)) {
+            *out = this;
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG n = --refs_;
+        if (!n) {
+            delete this;
+            --g_liveObjects;
+        }
+        return n;
+    }
+    virtual HRESULT STDMETHODCALLTYPE Invoke(IUnknown* sender, IUnknown* /*args*/) {
+        if (g_unloading.load() || !sender) return S_OK;
+        AcquireSRWLockShared(&g_scriptLock);
+        std::wstring script = g_script;
+        ReleaseSRWLockShared(&g_scriptLock);
+        using Execute_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR, IUnknown*);
+        reinterpret_cast<Execute_t>(Slot(sender, kWebView_ExecuteScript))(sender, script.c_str(), nullptr);
+        return S_OK;
+    }
+};
+
 // ==== Active WebView Tracking ====
 
 struct PageView {
@@ -474,6 +511,7 @@ struct PageView {
     DWORD thread;
     std::wstring scriptId;
     EventToken accelToken;
+    EventToken navToken;
 };
 
 SRWLOCK g_viewsLock = SRWLOCK_INIT;
@@ -496,6 +534,23 @@ void DetachF12(IUnknown* controller, EventToken* token) {
     token->value = 0;
 }
 
+void AttachNavFallback(IUnknown* webview, EventToken* outToken) {
+    outToken->value = 0;
+    auto* handler = new NavigationCompletedHandler();
+    using AddNav_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, IUnknown*, EventToken*);
+    HRESULT hr = reinterpret_cast<AddNav_t>(Slot(webview, kWebView_AddNavigationCompleted))(
+        webview, handler, outToken);
+    handler->Release();
+    if (FAILED(hr)) outToken->value = 0;
+}
+
+void DetachNavFallback(IUnknown* webview, EventToken* token) {
+    if (!token->value) return;
+    using RemNav_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, EventToken);
+    reinterpret_cast<RemNav_t>(Slot(webview, kWebView_RemoveNavigationCompleted))(webview, *token);
+    token->value = 0;
+}
+
 void ReleaseView(PageView& view, bool removeScript) {
     if (removeScript) {
         using RemoveScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR);
@@ -507,6 +562,7 @@ void ReleaseView(PageView& view, bool removeScript) {
         reinterpret_cast<Execute_t>(Slot(view.webview, kWebView_ExecuteScript))(
             view.webview, L"window.__nop && window.__nop.remove()", nullptr);
     }
+    DetachNavFallback(view.webview, &view.navToken);
     DetachF12(view.controller, &view.accelToken);
     view.webview->Release();
     view.controller->Release();
@@ -514,7 +570,7 @@ void ReleaseView(PageView& view, bool removeScript) {
 
 void AddView(IUnknown* webview, IUnknown* controller, HWND window, PCWSTR scriptId) {
     if (g_unloading.load()) {
-        PageView late{webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", EventToken{}};
+        PageView late{webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", EventToken{}, EventToken{}};
         webview->AddRef();
         controller->AddRef();
         ReleaseView(late, true);
@@ -526,17 +582,20 @@ void AddView(IUnknown* webview, IUnknown* controller, HWND window, PCWSTR script
         AttachF12(controller, &accelToken);
     }
 
+    EventToken navToken{};
+    AttachNavFallback(webview, &navToken);
+
     webview->AddRef();
     controller->AddRef();
 
     AcquireSRWLockExclusive(&g_viewsLock);
     if (g_unloading.load()) {
         ReleaseSRWLockExclusive(&g_viewsLock);
-        PageView late{webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", accelToken};
+        PageView late{webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", accelToken, navToken};
         ReleaseView(late, true);
         return;
     }
-    g_views.push_back({webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", accelToken});
+    g_views.push_back({webview, controller, window, GetCurrentThreadId(), scriptId ? scriptId : L"", accelToken, navToken});
     ReleaseSRWLockExclusive(&g_viewsLock);
 }
 
