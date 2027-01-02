@@ -4,7 +4,7 @@
 // @name:pl-PL      "Pokaż pulpit" na wielu monitorach
 // @description     Adds a "Show desktop" button to the end of the native Windows 11 taskbar on secondary monitors
 // @description:pl-PL Dodaje przycisk „Pokaż pulpit” na końcu natywnego paska zadań Windows 11 na dodatkowych monitorach
-// @version         1.4.8
+// @version         1.4.9
 // @author          vipkoza (Piotr Kozica)
 // @github          https://github.com/vipkoza
 // @include         explorer.exe
@@ -123,6 +123,7 @@ The Win+D keyboard shortcut isn't changed, it always affects all monitors.
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.Xaml.Automation.Peers.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -140,6 +141,7 @@ constexpr WCHAR kButtonName[] = L"WindhawkShowDesktopMultiMonitor";
 // The tray elements appear some time after the taskbar window does.
 constexpr UINT kRetryIntervalMs = 500;
 constexpr int kMaxRetries = 60;
+constexpr int kMaxLabelRetries = 4;
 
 enum class Behavior {
     global,
@@ -328,21 +330,49 @@ HWND FindCurrentProcessTaskbarWnd() {
     return hTaskbarWnd;
 }
 
-PCWSTR GetButtonLabel(LANGID language) {
-    switch (PRIMARYLANGID(language)) {
-        case LANG_CZECH:
-            return L"Zobrazit plochu";
-        case LANG_FRENCH:
-            return L"Afficher le Bureau";
-        case LANG_GERMAN:
-            return L"Desktop anzeigen";
-        case LANG_POLISH:
-            return L"Pokaż pulpit";
-        case LANG_UKRAINIAN:
-            return L"Показати робочий стіл";
-        default:
-            return L"Show desktop";
+// Returns the name which the first button among the descendants provides to
+// accessibility tools.
+winrt::hstring FindButtonLabel(DependencyObject const& parent) {
+    int count = Media::VisualTreeHelper::GetChildrenCount(parent);
+    for (int i = 0; i < count; i++) {
+        auto child = Media::VisualTreeHelper::GetChild(parent, i);
+        if (auto element = child.try_as<UIElement>()) {
+            auto peer = Automation::Peers::FrameworkElementAutomationPeer::
+                CreatePeerForElement(element);
+            if (peer && peer.GetAutomationControlType() ==
+                            Automation::Peers::AutomationControlType::Button) {
+                return peer.GetName();
+            }
+        }
+
+        auto label = FindButtonLabel(child);
+        if (!label.empty()) {
+            return label;
+        }
     }
+
+    return {};
+}
+
+// Returns the localized label of the original button on the primary taskbar, or
+// an empty string if it isn't available.
+winrt::hstring GetOriginalButtonLabel() {
+    try {
+        HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+        auto xamlRoot =
+            hTaskbarWnd ? GetTaskbarXamlRoot(hTaskbarWnd, true) : nullptr;
+        auto content = xamlRoot ? xamlRoot.Content() : nullptr;
+        auto original =
+            content ? FindDescendantByName(content, L"ShowDesktopStack", 13)
+                    : nullptr;
+        if (original) {
+            return FindButtonLabel(original);
+        }
+    } catch (...) {
+        Wh_Log(L"Error %08X", (DWORD)winrt::to_hresult());
+    }
+
+    return {};
 }
 
 void ToggleDesktop() {
@@ -927,7 +957,8 @@ void RestoreOriginalButton(InjectedButton const& state) {
 // If original isn't null, the new button replaces it.
 void AddButton(Controls::Panel const& panel,
                HWND hTaskbarWnd,
-               FrameworkElement const& original) {
+               FrameworkElement const& original,
+               winrt::hstring const& label) {
     InjectedButton state{};
 
     auto stackPanel = panel.try_as<Controls::StackPanel>();
@@ -976,7 +1007,6 @@ void AddButton(Controls::Panel const& panel,
     button.AllowFocusOnInteraction(false);
     button.Content(line);
 
-    winrt::hstring label{GetButtonLabel(GetUserDefaultUILanguage())};
     Controls::ToolTipService::SetToolTip(button, winrt::box_value(label));
     Automation::AutomationProperties::SetName(button, label);
 
@@ -1108,9 +1138,19 @@ bool EnsureButton(HWND hTaskbarWnd, bool primary) {
         }
     }
 
-    AddButton(panel, hTaskbarWnd, original);
-    Wh_Log(L"Added a button to taskbar %p (%s)", hTaskbarWnd,
-           winrt::get_class_name(panel).c_str());
+    auto label = GetOriginalButtonLabel();
+    if (label.empty()) {
+        // The original button may not be created yet.
+        if (g_retryCount < kMaxLabelRetries) {
+            return false;
+        }
+
+        label = L"Show desktop";
+    }
+
+    AddButton(panel, hTaskbarWnd, original, label);
+    Wh_Log(L"Added a button to taskbar %p (%s): %s", hTaskbarWnd,
+           winrt::get_class_name(panel).c_str(), label.c_str());
     return true;
 }
 
