@@ -2,7 +2,7 @@
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
 // @description     Replaces the static mouse cursor with a lively, physically simulated animated cursor that swings, wobbles, squashes, and bounces around its locked hotspot while moving, and plays idle antics when left alone (toggleable)
-// @version         2.1.0
+// @version         2.2.0
 // @author          Deepma1ya
 // @github          https://github.com/Deepma1ya
 // @license         MIT
@@ -61,7 +61,7 @@ the mouse.
 * **Shake to find** (off by default) - wiggle the mouse quickly back and forth and the cursor
   springs up to a big size so you can spot it, then eases back down. The hotspot
   never moves, and the gesture is ignored while any mouse button is held.
-* **Everyday micro-life & flourishes (on by default, each toggleable)** -
+* **V2.0.0 everyday micro-life & flourishes (on by default, each toggleable)** -
   * **Subtle idle micro-life** - one cozy breathing settle and tiny curious
     micro-tilt between `0.85s` and `3.85s` of stillness (stops before the AFK
     delay so low-power idle returns to 0% CPU).
@@ -148,6 +148,19 @@ the mouse.
   (a few checks per second) only catches cursor shape changes that happen
   without movement.
 
+* **Auto-hide after inactivity** (off by default) - the animated pointer fades out after
+  the chosen time without mouse input and comes back as soon as you move, click or
+  scroll. It takes priority over idle animations, so with a delay shorter than the AFK
+  time they never show.
+* **Hide while typing** (off by default) - typing hides the pointer until the mouse is
+  used again. While this is on, the mod reads key presses through Raw Input only to
+  notice that you are typing; nothing is stored or logged. Shortcuts with Ctrl, Alt or
+  the Windows key do not count. Typing into apps running as administrator may not be seen.
+* **Hide from screen capture** (off by default, Windows 10 2004 and newer) - leaves the
+  animated pointer out of screenshots, recordings and screen sharing while you still see
+  it. When the system pointers are swapped (Windows 11 build 26300+, or Always swap),
+  captures then show no pointer at all.
+
 ## How it works
 
 The mod runs as a Windhawk *tool mod* in its own `windhawk.exe` process: the
@@ -201,6 +214,10 @@ diagnosis and the working approach (swapping the system pointers for an invisibl
 one) shared by a user in
 [windhawk-mods issue #9054](https://github.com/ramensoftware/windhawk-mods/issues/9054).
 
+The shorter pointer-swap delay, the fullscreen pause fix and the ideas for auto-hide,
+hide while typing and capture exclusion come from
+[windhawk-mods issue #9452](https://github.com/ramensoftware/windhawk-mods/issues/9452).
+
 The demo recording uses the [Windows 11 Tail Cursor Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647)
 by [jepriCreations](https://www.deviantart.com/jepricreations) (CC BY-NC-ND 3.0).
 The cursor art is not bundled with the mod - the mod mirrors whatever cursor Windows
@@ -210,148 +227,181 @@ is currently showing, so it works with any cursor set.
 
 // ==WindhawkModSettings==
 /*
-- shakeToFind: false
-  $name: Shake to find
-  $description: Quickly wiggling the mouse back and forth temporarily enlarges the cursor so it is easy to spot. The hotspot never moves.
-- idleNap: true
-  $name: Idle breathing and nap
-  $description: After the AFK time (see "Time until AFK animations start") the cursor breathes slowly, then settles into a sleepy tilt. Moving the mouse wakes it with a little pop.
-- dizzySpin: true
-  $name: Dizzy spin
-  $description: Moving the mouse in fast circles winds the cursor up into a wobbling spin. When you stop it unwinds with a jelly wobble. Ignored while a mouse button is held.
-- heavyDrag: true
-  $name: Heavy drag
-  $description: While a mouse button is held and you drag, the cursor leans and stretches as if carrying something heavy, then bounces back on release.
-- holdToCharge: false
-  $name: Hold to charge
-  $description: Press and hold a mouse button without moving and the cursor slowly shrinks and tenses up like winding a spring, with a glowing progress ring when "Hold-to-charge glowing ring" is on. Releasing springs it out with a pop, a shockwave ring, and a small sparkle burst; a longer hold gives a bigger release.
-- floatingShadow: true
-  $name: Floating shadow
-  $description: Adds a soft shadow under the cursor that gives it depth. It drifts away and softens when moving fast, as if lifting off the screen, and tightens when you press down.
-- sparklePop: false
-  $name: Sparkles on clicks
-  $description: Small flat confetti shapes (dots, rounded stars, dashes, rings, hearts, musical notes, teardrops and glowing orbs) pop out when you left-click or right-click, plus double-click hearts/stars and triple-click party bursts when "Double & triple-click flourishes" is on.
-- sparkleElsewhere: true
-  $name: Sparkles everywhere else
-  $description: The same confetti shapes for everything except clicks - hard screen-edge bonks, fast zigzag skids, the end of a dizzy spin, and decorative idle-antic bursts (twirls, landings, peek-a-boo, ta-da and so on). Works on its own, so you can have these without the click sparkles.
-- idleAntics: true
-  $name: Idle antics (playful)
-  $description: When you leave the mouse alone the cursor plays through 30 acts close to the real pointer (17 polished classics plus 13 new acts including tail chase, orb juggling, fishing with a splash, tiptoe sneak + BOO, bungee drop, royal bow, trampoline triple bounce, boomerang figure-8, mini firework, heart/infinity trace, glass bonk, tip perch, and 4 cute creatures - bird, butterfly, golden bee, and glowing firefly; 6 rarer signature acts paced by a weighted shuffle bag). Touch the mouse and it flies back in a hurry; a click brings it back almost instantly. It plays for about two minutes, then rests until you use the mouse again. Animates every frame while playing.
-- anticsDistance: 70
-  $name: Idle antics - how far it wanders (pixels)
-  $description: How far from the real pointer the cursor goes while playing. Small values keep it close. (When it chases a bird or butterfly it needs more room and ranges about twice as far.)
-- afkDelay: 4
-  $name: Time until AFK animations start (seconds)
-  $description: How long the mouse must be left alone before the idle animations begin (the idle antics, and the idle breathing and nap).
-- pointerHiding: auto
-  $name: Hiding the real pointer
-  $description: How the real Windows pointer is hidden while the animated pointer is showing. Automatic uses the Magnification API and, on Windows builds where that API stops hiding the pointer (a second, native pointer appears next to the animated one - Windows 11 build 26300 and newer), also swaps the system pointers for an invisible one. "Always swap" does the swap on every Windows build and also hides the real pointer from screen sharing, streaming and recording tools, which otherwise draw it on top of the animated one. The swapped pointers are put back whenever the animated pointer stops, on unload, after a crash and if the mod's process is ended. Pointers that apps or games draw themselves are not swapped.
-  $options:
-  - auto: Automatic (recommended)
-  - magnification: Magnification API only
-  - swap: Always swap the system pointers
-- physicsStrength: 100
-  $name: Physics strength (%)
-  $description: How strongly mouse movement and acceleration swing the cursor body. 100 is the default, 0 disables swinging.
-- inertia: 400
-  $name: Inertia / mass (%)
-  $description: Moment of inertia of the cursor body. Higher values feel heavier and lazier, lower values feel snappier.
-- springStiffness: 150
-  $name: Spring stiffness (%)
-  $description: How fast the cursor snaps back upright.
-- damping: 55
-  $name: Damping (%)
-  $description: Damping ratio in percent. 10 is very bouncy, 100 is critically damped (smooth, no wobble).
-- maxAngleDegrees: 180
-  $name: Maximum swing angle (degrees)
-  $description: Clamps the swing angle. Use 180 or more to allow the cursor to spin freely.
-- edgeBounceIntensity: 50
-  $name: Screen edge bounce intensity (%)
-  $description: Strength of the rebound bump, squash and scrape effects at monitor edges. 0 disables them.
-- clickRecoilIntensity: 100
-  $name: Click recoil intensity (%)
-  $description: Strength of the squash and kick on mouse clicks. 0 disables it.
-- squashStretchAmount: 100
-  $name: Squash and stretch amount (%)
-  $description: Velocity based stretching along the movement direction. 0 disables it.
-- scrollNudge: 150
-  $name: Scroll wheel nudge (%)
-  $description: Strength of the wobble when the mouse wheel is turned. 0 disables it.
-- motionBlur: true
-  $name: Motion blur
-  $description: Adds smooth directional and rotational motion blur when the cursor moves or spins quickly.
-- motionBlurAmount: 100
-  $name: Motion blur intensity (%)
-  $description: Controls the length and strength of the motion blur trail (0 to 300). 100 is the default.
-- targetFps: 0
-  $name: Target FPS (0 = match display refresh)
-  $description: 0 syncs to the display refresh rate through DWM. Otherwise a fixed rate from 30 to 360.
-- disableInFullscreen: true
-  $name: Pause in fullscreen apps and games
-  $description: Hide the overlay and show the native cursor while a fullscreen game, video or presentation is active.
-- specialCursorEffects: true
-  $name: Special cursor animations
-  $description: Adds unique animations for resize arrows, hand pointers, crosshairs, forbidden cursors, and cursor switches.
-- busyCursorSpin: false
-  $name: Busy cursor spin effect
-  $description: Nudges and spins the cursor like a fidget spinner when Windows is busy (Wait / AppStarting). Off by default.
-- cursorSwitchIntensity: 50
-  $name: Cursor switch pop & stretch intensity (%)
-  $description: Strength of the floaty, stretchy pop animation when the cursor changes shape (0 to 300). 0 disables it, 50 is the default.
-- cursorSwitchFloat: 100
-  $name: Cursor switch buoyant pop (%)
-  $description: Adds extra buoyant pop and stretch around the pinned hotspot when switching shapes (0 to 300). The cursor tip always stays locked to the real click position.
-- cursorSwitchSpeed: 100
-  $name: Cursor switch animation speed (%)
-  $description: How fast the cursor switch animation plays (30 to 250). Lower values are slower and floatier, higher values are snappier.
-- shapeCrossfade: true
-  $name: Smooth shape transitions
-  $description: Cross-fades the old cursor picture into the new one when the shape changes instead of swapping instantly.
-- appearAnimation: true
-  $name: Appear animation
-  $description: The cursor pops in with a soft fade and a small bounce when it comes back after being hidden (for example while typing) and when the mod starts.
-- pressDepth: 100
-  $name: Press depth (%)
-  $description: How much the cursor sinks while a mouse button is held, springing back on release. 0 disables it.
-- stopJelly: 100
-  $name: Jelly stop (%)
-  $description: Elastic squash-and-wobble when you stop the cursor abruptly after a fast flick (0 to 300). 0 disables it.
-- shakeToFindSize: 250
-  $name: Shake to find size (%)
-  $description: How large the cursor grows while shaking (150 to 400). Very large cursors are limited automatically to fit the overlay.
-- subtleModeForTextCursor: false
-  $name: Subtle mode for text and resize cursors
-  $description: Reduces physics and animations on I-beam and resize cursors so text selection and window resizing feel calm.
-- subtleModeReduction: 90
-  $name: Subtle mode animation reduction (%)
-  $description: How much to reduce animations on text and resize cursors when subtle mode is enabled (0 to 100). 90 reduces animation by 90%, 100 stops it completely.
-- cursorStabilizer: true
-  $name: Stabilize flickering cursors
-  $description: Ignores cursor changes shorter than a couple of frames (apps like Paint swap cursors rapidly while drawing) and keeps the overlay steady through brief hidden, blank or covered moments instead of flashing the native cursor. Turn off to follow every change instantly.
-- idleSaver: true
-  $name: Low-power idle mode
-  $description: While the cursor is perfectly still the render loop sleeps until mouse input arrives (with a slow timeout to catch shape changes). Any mouse movement, click or scroll wakes it instantly.
-- idleMicroLife: true
-  $name: Subtle idle micro-life
-  $description: One cozy breathing settle and tiny curious micro-tilt between 0.85s and 3.85s of stillness (stops strictly before the AFK delay so low-power idle returns to 0% CPU).
-- multiClickFlourish: true
-  $name: Double & triple-click flourishes
-  $description: Playful wink-squash/pop on double-click and extra pop on triple-click. Spawns hearts, stars, or party confetti only when "Sparkles on clicks" is also enabled.
-- tripleClickRotate: false
-  $name: Triple-click spin
-  $description: Rotates the cursor in a joyful 360° whirl on triple-click when "Double & triple-click flourishes" is enabled. Off by default.
-- skidAndBonkJuice: true
-  $name: Skid sparks & edge-bonk wobble
-  $description: Rubbery skid squash and whip on fast zigzag reversals and cute jelly wobble on hard screen-edge bonks. Spawns skid sparks and bonk stars only when "Sparkles everywhere else" is also enabled.
-- chargeAura: true
-  $name: Hold-to-charge glowing ring
-  $description: Smooth glowing progress ring around the cursor during Hold to charge, plus an expanding shockwave ring on release. Zero cost unless Hold to charge is active.
-- cursorPersonalitiesV2: true
-  $name: Enhanced cursor personalities
-  $description: Distinct switch and click reactions for all 15 cursor kinds covering all 16 standard Windows pointers (UpArrow, Help head-tilt, Pin thumbtack thunk, Person friendly wave; Wait and AppStarting share Wait).
-- rareAntics: true
-  $name: Rare signature idle antics
-  $description: Enables the 6 rarer showstopping antics (Juggling, Fishing, Trampoline, Firework, Heart/Infinity trace, Tip Perch) with weighted shuffle-bag pacing. Only runs when Idle antics is enabled.
+- extras:
+  - shakeToFind: false
+    $name: Shake to find
+    $description: Quickly wiggling the mouse back and forth temporarily enlarges the cursor so it is easy to spot. The hotspot never moves.
+  - shakeToFindSize: 250
+    $name: Shake to find size (%)
+    $description: How large the cursor grows while shaking (150 to 400). Very large cursors are limited automatically to fit the overlay.
+  - dizzySpin: true
+    $name: Dizzy spin
+    $description: Moving the mouse in fast circles winds the cursor up into a wobbling spin. When you stop it unwinds with a jelly wobble. Ignored while a mouse button is held.
+  - heavyDrag: true
+    $name: Heavy drag
+    $description: While a mouse button is held and you drag, the cursor leans and stretches as if carrying something heavy, then bounces back on release.
+  - sparklePop: false
+    $name: Sparkles on clicks
+    $description: Small flat confetti shapes (dots, rounded stars, dashes, rings, hearts, musical notes, teardrops and glowing orbs) pop out when you left-click or right-click, plus double-click hearts/stars and triple-click party bursts when "Double & triple-click flourishes" is on.
+  - sparkleElsewhere: true
+    $name: Sparkles everywhere else
+    $description: The same confetti shapes for everything except clicks - hard screen-edge bonks, fast zigzag skids, the end of a dizzy spin, and decorative idle-antic bursts (twirls, landings, peek-a-boo, ta-da and so on). Works on its own, so you can have these without the click sparkles.
+  - skidAndBonkJuice: true
+    $name: Skid sparks & edge-bonk wobble
+    $description: Rubbery skid squash and whip on fast zigzag reversals and cute jelly wobble on hard screen-edge bonks. Spawns skid sparks and bonk stars only when "Sparkles everywhere else" is also enabled.
+  - floatingShadow: true
+    $name: Floating shadow
+    $description: Adds a soft shadow under the cursor that gives it depth. It drifts away and softens when moving fast, as if lifting off the screen, and tightens when you press down.
+  $name: Fun extras
+  $description: Playful effects you can switch on and off.
+- idle:
+  - idleAntics: true
+    $name: Idle antics (playful)
+    $description: When you leave the mouse alone the cursor plays through 30 acts close to the real pointer (17 polished classics plus 13 new acts including tail chase, orb juggling, fishing with a splash, tiptoe sneak + BOO, bungee drop, royal bow, trampoline triple bounce, boomerang figure-8, mini firework, heart/infinity trace, glass bonk, tip perch, and 4 cute creatures - bird, butterfly, golden bee, and glowing firefly; 6 rarer signature acts paced by a weighted shuffle bag). Touch the mouse and it flies back in a hurry; a click brings it back almost instantly. It plays for about two minutes, then rests until you use the mouse again. Animates every frame while playing.
+  - afkDelay: 4
+    $name: Time until AFK animations start (seconds)
+    $description: How long the mouse must be left alone before the idle animations begin (the idle antics, and the idle breathing and nap).
+  - anticsDistance: 70
+    $name: Idle antics - how far it wanders (pixels)
+    $description: How far from the real pointer the cursor goes while playing. Small values keep it close. (When it chases a bird or butterfly it needs more room and ranges about twice as far.)
+  - rareAntics: true
+    $name: Rare signature idle antics
+    $description: Enables the 6 rarer showstopping antics (Juggling, Fishing, Trampoline, Firework, Heart/Infinity trace, Tip Perch) with weighted shuffle-bag pacing. Only runs when Idle antics is enabled.
+  - idleNap: true
+    $name: Idle breathing and nap
+    $description: After the AFK time (see "Time until AFK animations start") the cursor breathes slowly, then settles into a sleepy tilt. Moving the mouse wakes it with a little pop.
+  - idleMicroLife: true
+    $name: Subtle idle micro-life
+    $description: One cozy breathing settle and tiny curious micro-tilt between 0.85s and 3.85s of stillness (stops strictly before the AFK delay so low-power idle returns to 0% CPU).
+  $name: When the mouse is idle
+  $description: Animations that play while you leave the mouse alone.
+- visibility:
+  - autoHide: false
+    $name: Auto-hide after inactivity
+    $description: Fades out the pointer when the mouse has not been used for a while. Moving, clicking or scrolling brings it back immediately. Takes priority over idle animations.
+  - autoHideAfterSeconds: 10
+    $name: Auto-hide delay (seconds)
+    $description: Used when "Auto-hide after inactivity" is on (1 to 3600).
+  - hideWhileTyping: false
+    $name: Hide while typing
+    $description: Hides the pointer while you type, until the mouse is used again. When on, key presses are read only to detect typing; nothing is stored.
+  - disableInFullscreen: true
+    $name: Pause in fullscreen apps and games
+    $description: Hide the overlay and show the native cursor while a fullscreen game, video or presentation is active.
+  - excludeFromCapture: false
+    $name: Hide animated pointer from screen capture
+    $description: Leaves the animated pointer out of screenshots, recordings and screen sharing (Windows 10 2004 and newer). With swapped system pointers (Windows 11 build 26300 and newer, or "Always swap"), captures show no pointer at all.
+  - pointerHiding: auto
+    $name: Hiding the real pointer
+    $description: How the real Windows pointer is hidden while the animated pointer is showing. Automatic uses the Magnification API and, on Windows builds where that API stops hiding the pointer (a second, native pointer appears next to the animated one - Windows 11 build 26300 and newer), also swaps the system pointers for an invisible one. "Always swap" does the swap on every Windows build and also hides the real pointer from screen sharing, streaming and recording tools, which otherwise draw it on top of the animated one. The swapped pointers are put back whenever the animated pointer stops, on unload, after a crash and if the mod's process is ended. Pointers that apps or games draw themselves are not swapped.
+    $options:
+    - auto: Automatic (recommended)
+    - magnification: Magnification API only
+    - swap: Always swap the system pointers
+  $name: Hiding and privacy
+  $description: When the pointer is hidden and who can see it.
+- movement:
+  - physicsStrength: 100
+    $name: Physics strength (%)
+    $description: How strongly mouse movement and acceleration swing the cursor body. 100 is the default, 0 disables swinging.
+  - springStiffness: 150
+    $name: Spring stiffness (%)
+    $description: How fast the cursor snaps back upright.
+  - damping: 55
+    $name: Damping (%)
+    $description: Damping ratio in percent. 10 is very bouncy, 100 is critically damped (smooth, no wobble).
+  - inertia: 400
+    $name: Inertia / mass (%)
+    $description: Moment of inertia of the cursor body. Higher values feel heavier and lazier, lower values feel snappier.
+  - maxAngleDegrees: 180
+    $name: Maximum swing angle (degrees)
+    $description: Clamps the swing angle. Use 180 or more to allow the cursor to spin freely.
+  - squashStretchAmount: 100
+    $name: Squash and stretch amount (%)
+    $description: Velocity based stretching along the movement direction. 0 disables it.
+  - stopJelly: 100
+    $name: Jelly stop (%)
+    $description: Elastic squash-and-wobble when you stop the cursor abruptly after a fast flick (0 to 300). 0 disables it.
+  - edgeBounceIntensity: 50
+    $name: Screen edge bounce intensity (%)
+    $description: Strength of the rebound bump, squash and scrape effects at monitor edges. 0 disables them.
+  - motionBlur: true
+    $name: Motion blur
+    $description: Adds smooth directional and rotational motion blur when the cursor moves or spins quickly.
+  - motionBlurAmount: 100
+    $name: Motion blur intensity (%)
+    $description: Controls the length and strength of the motion blur trail (0 to 300). 100 is the default.
+  $name: Movement and physics
+  $description: How the pointer swings, stretches and bounces.
+- clicks:
+  - clickRecoilIntensity: 100
+    $name: Click recoil intensity (%)
+    $description: Strength of the squash and kick on mouse clicks. 0 disables it.
+  - pressDepth: 100
+    $name: Press depth (%)
+    $description: How much the cursor sinks while a mouse button is held, springing back on release. 0 disables it.
+  - scrollNudge: 150
+    $name: Scroll wheel nudge (%)
+    $description: Strength of the wobble when the mouse wheel is turned. 0 disables it.
+  - multiClickFlourish: true
+    $name: Double & triple-click flourishes
+    $description: Playful wink-squash/pop on double-click and extra pop on triple-click. Spawns hearts, stars, or party confetti only when "Sparkles on clicks" is also enabled.
+  - tripleClickRotate: false
+    $name: Triple-click spin
+    $description: Rotates the cursor in a joyful 360° whirl on triple-click when "Double & triple-click flourishes" is enabled. Off by default.
+  - holdToCharge: false
+    $name: Hold to charge
+    $description: Press and hold a mouse button without moving and the cursor slowly shrinks and tenses up like winding a spring, with a glowing progress ring when "Hold-to-charge glowing ring" is on. Releasing springs it out with a pop, a shockwave ring, and a small sparkle burst; a longer hold gives a bigger release.
+  - chargeAura: true
+    $name: Hold-to-charge glowing ring
+    $description: Smooth glowing progress ring around the cursor during Hold to charge, plus an expanding shockwave ring on release. Zero cost unless Hold to charge is active.
+  $name: Clicks and scrolling
+  $description: Reactions to mouse buttons and the wheel.
+- shapes:
+  - specialCursorEffects: true
+    $name: Special cursor animations
+    $description: Adds unique animations for resize arrows, hand pointers, crosshairs, forbidden cursors, and cursor switches.
+  - cursorPersonalitiesV2: true
+    $name: Enhanced cursor personalities
+    $description: Distinct switch and click reactions for all 15 cursor kinds covering all 16 standard Windows pointers (UpArrow, Help head-tilt, Pin thumbtack thunk, Person friendly wave; Wait and AppStarting share Wait).
+  - busyCursorSpin: false
+    $name: Busy cursor spin effect
+    $description: Nudges and spins the cursor like a fidget spinner when Windows is busy (Wait / AppStarting). Off by default.
+  - cursorSwitchIntensity: 50
+    $name: Cursor switch pop & stretch intensity (%)
+    $description: Strength of the floaty, stretchy pop animation when the cursor changes shape (0 to 300). 0 disables it, 50 is the default.
+  - cursorSwitchFloat: 100
+    $name: Cursor switch buoyant pop (%)
+    $description: Adds extra buoyant pop and stretch around the pinned hotspot when switching shapes (0 to 300). The cursor tip always stays locked to the real click position.
+  - cursorSwitchSpeed: 100
+    $name: Cursor switch animation speed (%)
+    $description: How fast the cursor switch animation plays (30 to 250). Lower values are slower and floatier, higher values are snappier.
+  - shapeCrossfade: true
+    $name: Smooth shape transitions
+    $description: Cross-fades the old cursor picture into the new one when the shape changes instead of swapping instantly.
+  - appearAnimation: true
+    $name: Appear animation
+    $description: The cursor pops in with a soft fade and a small bounce when it comes back after being hidden (for example while typing) and when the mod starts.
+  - subtleModeForTextCursor: false
+    $name: Subtle mode for text and resize cursors
+    $description: Reduces physics and animations on I-beam and resize cursors so text selection and window resizing feel calm.
+  - subtleModeReduction: 90
+    $name: Subtle mode animation reduction (%)
+    $description: How much to reduce animations on text and resize cursors when subtle mode is enabled (0 to 100). 90 reduces animation by 90%, 100 stops it completely.
+  $name: Cursor shape changes
+  $description: Effects for the hand, text, resize, busy and other pointers.
+- performance:
+  - targetFps: 0
+    $name: Target FPS (0 = match display refresh)
+    $description: 0 syncs to the display refresh rate through DWM. Otherwise a fixed rate from 30 to 360.
+  - idleSaver: true
+    $name: Low-power idle mode
+    $description: While the cursor is perfectly still the render loop sleeps until mouse input arrives (with a slow timeout to catch shape changes). Any mouse movement, click or scroll wakes it instantly.
+  - cursorStabilizer: true
+    $name: Stabilize flickering cursors
+    $description: Ignores cursor changes shorter than a couple of frames (apps like Paint swap cursors rapidly while drawing) and keeps the overlay steady through brief hidden, blank or covered moments instead of flashing the native cursor. Turn off to follow every change instantly.
+  $name: Performance and stability
+  $description: Usually fine to leave as they are.
 */
 // ==/WindhawkModSettings==
 
@@ -374,6 +424,10 @@ is currently showing, so it works with any cursor set.
 #include <utility>
 #include <array>
 #include <vector>
+
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;  // this mod's module
 
@@ -455,6 +509,13 @@ constexpr uint8_t SPK_SOFT_GLOW = 4;
 #define BAND_CLASS L"AnimatedDynamicCursorBand"
 #define INPUT_CLASS L"AnimatedDynamicCursorInput"
 #define WM_APP_WATCH (WM_APP + 2)  // to explorer's band window: wParam = tool process id to watch
+#define WM_APP_KEYS (WM_APP + 3)   // to the input window: (un)register keyboard Raw Input
+#define WM_APP_AFFINITY (WM_APP + 4)  // to explorer's band thread: the capture setting changed
+
+constexpr ULONGLONG kAutoHideFadeMs = 400;
+constexpr ULONGLONG kBrokenBuildBlankDelayMs = 50;     // where Magnification fails, every wait shows two pointers
+constexpr ULONGLONG kBrokenBuildBlankCooldownMs = 250;
+constexpr DWORD kCaptureExclusionMinBuild = 19041;     // older builds would show a black box instead
 
 enum class CursorKind : uint8_t {
     Normal = 0,
@@ -760,6 +821,10 @@ struct Settings {
     bool chargeAura = true;
     bool cursorPersonalitiesV2 = true;
     bool rareAntics = true;
+    bool autoHide = false;
+    ULONGLONG autoHideMs = 10000;
+    bool hideWhileTyping = false;
+    bool excludeFromCapture = false;
 };
 
 static int ReadInt(PCWSTR name, int lo, int hi) {
@@ -770,58 +835,66 @@ static int ReadInt(PCWSTR name, int lo, int hi) {
 }
 
 static void LoadSettings(Settings& s) {
-    s.physicsStrength = ReadInt(L"physicsStrength", 0, 500) / 100.0f;
-    s.inertia = ReadInt(L"inertia", 20, 600) / 100.0f;
-    s.springStiffness = ReadInt(L"springStiffness", 10, 600) / 100.0f;
-    s.damping = ReadInt(L"damping", 3, 200) / 100.0f;
-    const int deg = ReadInt(L"maxAngleDegrees", 5, 360);
+    s.physicsStrength = ReadInt(L"movement.physicsStrength", 0, 500) / 100.0f;
+    s.inertia = ReadInt(L"movement.inertia", 20, 600) / 100.0f;
+    s.springStiffness = ReadInt(L"movement.springStiffness", 10, 600) / 100.0f;
+    s.damping = ReadInt(L"movement.damping", 3, 200) / 100.0f;
+    const int deg = ReadInt(L"movement.maxAngleDegrees", 5, 360);
     s.unlimitedAngle = deg >= 180;
     s.maxAngleRad = (float)deg * kPi / 180.0f;
-    s.edgeBounce = ReadInt(L"edgeBounceIntensity", 0, 400) / 100.0f;
-    s.clickRecoil = ReadInt(L"clickRecoilIntensity", 0, 400) / 100.0f;
-    s.squashStretch = ReadInt(L"squashStretchAmount", 0, 300) / 100.0f;
-    s.scrollNudge = ReadInt(L"scrollNudge", 0, 400) / 100.0f;
-    s.motionBlur = Wh_GetIntSetting(L"motionBlur") != 0;
-    s.motionBlurAmount = ReadInt(L"motionBlurAmount", 0, 300) / 100.0f;
-    int fps = ReadInt(L"targetFps", 0, 360);
+    s.edgeBounce = ReadInt(L"movement.edgeBounceIntensity", 0, 400) / 100.0f;
+    s.clickRecoil = ReadInt(L"clicks.clickRecoilIntensity", 0, 400) / 100.0f;
+    s.squashStretch = ReadInt(L"movement.squashStretchAmount", 0, 300) / 100.0f;
+    s.scrollNudge = ReadInt(L"clicks.scrollNudge", 0, 400) / 100.0f;
+    s.motionBlur = Wh_GetIntSetting(L"movement.motionBlur") != 0;
+    s.motionBlurAmount = ReadInt(L"movement.motionBlurAmount", 0, 300) / 100.0f;
+    int fps = ReadInt(L"performance.targetFps", 0, 360);
     if (fps != 0 && fps < 30) fps = 30;
     s.targetFps = fps;
-    s.disableInFullscreen = Wh_GetIntSetting(L"disableInFullscreen") != 0;
-    s.specialCursorEffects = Wh_GetIntSetting(L"specialCursorEffects") != 0;
-    s.busyCursorSpin = Wh_GetIntSetting(L"busyCursorSpin") != 0;
-    s.cursorSwitchIntensity = ReadInt(L"cursorSwitchIntensity", 0, 300) / 100.0f;
-    s.cursorSwitchFloat = ReadInt(L"cursorSwitchFloat", 0, 300) / 100.0f;
-    s.cursorSwitchSpeed = ReadInt(L"cursorSwitchSpeed", 30, 250) / 100.0f;
-    s.subtleText = Wh_GetIntSetting(L"subtleModeForTextCursor") != 0;
-    s.subtleReduction = ReadInt(L"subtleModeReduction", 0, 100) / 100.0f;
-    s.stabilizer = Wh_GetIntSetting(L"cursorStabilizer") != 0;
-    s.idleSaver = Wh_GetIntSetting(L"idleSaver") != 0;
-    s.shapeFade = Wh_GetIntSetting(L"shapeCrossfade") != 0;
-    s.appearAnim = Wh_GetIntSetting(L"appearAnimation") != 0;
-    s.pressDepth = ReadInt(L"pressDepth", 0, 200) / 100.0f;
-    s.stopJelly = ReadInt(L"stopJelly", 0, 300) / 100.0f;
-    s.shakeToFind = Wh_GetIntSetting(L"shakeToFind") != 0;
-    s.shakeSize = ReadInt(L"shakeToFindSize", 150, 400) / 100.0f;
-    s.idleNap = Wh_GetIntSetting(L"idleNap") != 0;
-    s.dizzySpin = Wh_GetIntSetting(L"dizzySpin") != 0;
-    s.heavyDrag = Wh_GetIntSetting(L"heavyDrag") != 0;
-    s.holdToCharge = Wh_GetIntSetting(L"holdToCharge") != 0;
-    s.floatingShadow = Wh_GetIntSetting(L"floatingShadow") != 0;
-    s.sparklePop = Wh_GetIntSetting(L"sparklePop") != 0;
-    s.sparkleElsewhere = Wh_GetIntSetting(L"sparkleElsewhere") != 0;
-    PCWSTR mode = Wh_GetStringSetting(L"pointerHiding");
-    s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
-    Wh_FreeStringSetting(mode);
-    s.idleAntics = Wh_GetIntSetting(L"idleAntics") != 0;
-    s.anticsDist = (float)ReadInt(L"anticsDistance", 30, 160);
-    s.afkDelayMs = (ULONGLONG)ReadInt(L"afkDelay", 1, 600) * 1000;
-    s.idleMicroLife = Wh_GetIntSetting(L"idleMicroLife") != 0;
-    s.multiClickFlourish = Wh_GetIntSetting(L"multiClickFlourish") != 0;
-    s.tripleClickRotate = Wh_GetIntSetting(L"tripleClickRotate") != 0;
-    s.skidAndBonkJuice = Wh_GetIntSetting(L"skidAndBonkJuice") != 0;
-    s.chargeAura = Wh_GetIntSetting(L"chargeAura") != 0;
-    s.cursorPersonalitiesV2 = Wh_GetIntSetting(L"cursorPersonalitiesV2") != 0;
-    s.rareAntics = Wh_GetIntSetting(L"rareAntics") != 0;
+    s.disableInFullscreen = Wh_GetIntSetting(L"visibility.disableInFullscreen") != 0;
+    s.specialCursorEffects = Wh_GetIntSetting(L"shapes.specialCursorEffects") != 0;
+    s.busyCursorSpin = Wh_GetIntSetting(L"shapes.busyCursorSpin") != 0;
+    s.cursorSwitchIntensity = ReadInt(L"shapes.cursorSwitchIntensity", 0, 300) / 100.0f;
+    s.cursorSwitchFloat = ReadInt(L"shapes.cursorSwitchFloat", 0, 300) / 100.0f;
+    s.cursorSwitchSpeed = ReadInt(L"shapes.cursorSwitchSpeed", 30, 250) / 100.0f;
+    s.subtleText = Wh_GetIntSetting(L"shapes.subtleModeForTextCursor") != 0;
+    s.subtleReduction = ReadInt(L"shapes.subtleModeReduction", 0, 100) / 100.0f;
+    s.stabilizer = Wh_GetIntSetting(L"performance.cursorStabilizer") != 0;
+    s.idleSaver = Wh_GetIntSetting(L"performance.idleSaver") != 0;
+    s.shapeFade = Wh_GetIntSetting(L"shapes.shapeCrossfade") != 0;
+    s.appearAnim = Wh_GetIntSetting(L"shapes.appearAnimation") != 0;
+    s.pressDepth = ReadInt(L"clicks.pressDepth", 0, 200) / 100.0f;
+    s.stopJelly = ReadInt(L"movement.stopJelly", 0, 300) / 100.0f;
+    s.shakeToFind = Wh_GetIntSetting(L"extras.shakeToFind") != 0;
+    s.shakeSize = ReadInt(L"extras.shakeToFindSize", 150, 400) / 100.0f;
+    s.idleNap = Wh_GetIntSetting(L"idle.idleNap") != 0;
+    s.dizzySpin = Wh_GetIntSetting(L"extras.dizzySpin") != 0;
+    s.heavyDrag = Wh_GetIntSetting(L"extras.heavyDrag") != 0;
+    s.holdToCharge = Wh_GetIntSetting(L"clicks.holdToCharge") != 0;
+    s.floatingShadow = Wh_GetIntSetting(L"extras.floatingShadow") != 0;
+    s.sparklePop = Wh_GetIntSetting(L"extras.sparklePop") != 0;
+    s.sparkleElsewhere = Wh_GetIntSetting(L"extras.sparkleElsewhere") != 0;
+    PCWSTR mode = Wh_GetStringSetting(L"visibility.pointerHiding");
+    if (mode) {
+        s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
+        Wh_FreeStringSetting(mode);
+    } else {
+        s.pointerHiding = 0;
+    }
+    s.idleAntics = Wh_GetIntSetting(L"idle.idleAntics") != 0;
+    s.anticsDist = (float)ReadInt(L"idle.anticsDistance", 30, 160);
+    s.afkDelayMs = (ULONGLONG)ReadInt(L"idle.afkDelay", 1, 600) * 1000;
+    s.idleMicroLife = Wh_GetIntSetting(L"idle.idleMicroLife") != 0;
+    s.multiClickFlourish = Wh_GetIntSetting(L"clicks.multiClickFlourish") != 0;
+    s.tripleClickRotate = Wh_GetIntSetting(L"clicks.tripleClickRotate") != 0;
+    s.skidAndBonkJuice = Wh_GetIntSetting(L"extras.skidAndBonkJuice") != 0;
+    s.chargeAura = Wh_GetIntSetting(L"clicks.chargeAura") != 0;
+    s.cursorPersonalitiesV2 = Wh_GetIntSetting(L"shapes.cursorPersonalitiesV2") != 0;
+    s.rareAntics = Wh_GetIntSetting(L"idle.rareAntics") != 0;
+    s.autoHide = Wh_GetIntSetting(L"visibility.autoHide") != 0;
+    s.autoHideMs = (ULONGLONG)ReadInt(L"visibility.autoHideAfterSeconds", 1, 3600) * 1000;
+    s.hideWhileTyping = Wh_GetIntSetting(L"visibility.hideWhileTyping") != 0;
+    s.excludeFromCapture = Wh_GetIntSetting(L"visibility.excludeFromCapture") != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -845,6 +918,11 @@ static std::atomic<bool> g_spiSetCursors{false};
 static HANDLE g_wakeEvent = nullptr;              // auto-reset, wakes the render loop from idle sleep
 static std::atomic<bool> g_renderIdle{false};
 
+static std::atomic<bool> g_wantKeys{false};        // "Hide while typing" is on
+static std::atomic<HWND> g_inputHwnd{nullptr};
+static std::atomic<uint32_t> g_typeSeq{0};         // bumped on each typing key press
+static std::atomic<uint32_t> g_clickSeq{0};        // bumped on each mouse button / wheel event
+
 // Called from the input thread. Cheap no-op unless the render loop is actually sleeping.
 static inline void WakeRender() {
     if (g_renderIdle.load(std::memory_order_relaxed) && g_wakeEvent) SetEvent(g_wakeEvent);
@@ -867,6 +945,7 @@ static std::atomic<uint32_t> g_ringHead{0};
 static std::atomic<uint32_t> g_ringTail{0};
 
 static void PushEvent(uint8_t type, uint8_t button, int16_t delta) {
+    g_clickSeq.fetch_add(1, std::memory_order_relaxed);
     const uint32_t head = g_ringHead.load(std::memory_order_relaxed);
     const uint32_t tail = g_ringTail.load(std::memory_order_acquire);
     if (head - tail >= kRingSize) return;
@@ -902,6 +981,37 @@ static bool RegisterRawMouseInput(HWND hwnd) {
     return RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
 }
 
+// Keyboard Raw Input is registered only while "Hide while typing" is on.
+static bool g_keysRegistered = false;  // input thread only
+
+static void SyncKeyboardRawInput(HWND hwnd, bool force) {
+    const bool want = hwnd && g_wantKeys.load();
+    if (want == g_keysRegistered && !(force && want)) return;
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x01;  // HID_USAGE_PAGE_GENERIC
+    rid.usUsage = 0x06;      // HID_USAGE_GENERIC_KEYBOARD
+    rid.dwFlags = want ? RIDEV_INPUTSINK : RIDEV_REMOVE;
+    rid.hwndTarget = want ? hwnd : nullptr;
+    if (RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        g_keysRegistered = want;
+    } else {
+        Wh_Log(L"Keyboard Raw Input registration failed (%lu)", GetLastError());
+    }
+}
+
+// Text-producing and text-editing keys only, and not as part of a Ctrl / Alt / Win shortcut.
+static bool IsTypingKey(USHORT vk) {
+    const bool typing = (vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9') || vk == VK_SPACE ||
+                        vk == VK_BACK || vk == VK_RETURN || vk == VK_DELETE ||
+                        (vk >= VK_NUMPAD0 && vk <= VK_DIVIDE) || (vk >= VK_OEM_1 && vk <= VK_OEM_3) ||
+                        (vk >= VK_OEM_4 && vk <= VK_OEM_8) || vk == VK_OEM_102;
+    if (!typing) return false;
+    auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+    if (down(VK_LWIN) || down(VK_RWIN)) return false;
+    if (down(VK_RMENU)) return true;  // AltGr types characters (it also reports Ctrl as down)
+    return !down(VK_CONTROL) && !down(VK_MENU);
+}
+
 static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_INPUT: {
@@ -913,7 +1023,12 @@ static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, buf, &sz,
                                     sizeof(RAWINPUTHEADER)) == sz) {
                     const RAWINPUT* ri = reinterpret_cast<const RAWINPUT*>(buf);
-                    if (ri->header.dwType == RIM_TYPEMOUSE) {
+                    if (ri->header.dwType == RIM_TYPEKEYBOARD) {
+                        if (!(ri->data.keyboard.Flags & RI_KEY_BREAK) && IsTypingKey(ri->data.keyboard.VKey)) {
+                            g_typeSeq.fetch_add(1, std::memory_order_relaxed);
+                            WakeRender();
+                        }
+                    } else if (ri->header.dwType == RIM_TYPEMOUSE) {
                         const USHORT flags = ri->data.mouse.usButtonFlags;
                         if (ri->data.mouse.lLastX != 0 || ri->data.mouse.lLastY != 0) WakeRender();
                         if (flags & RI_MOUSE_LEFT_BUTTON_DOWN)   PushEvent(EV_BTN_DOWN, 0, 0);
@@ -942,10 +1057,19 @@ static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             return 0;
         }
         case WM_POWERBROADCAST:  // raw input registrations can be lost across suspend and across a session lock
-            if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) RegisterRawMouseInput(hwnd);
+            if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
+                RegisterRawMouseInput(hwnd);
+                SyncKeyboardRawInput(hwnd, true);
+            }
             return TRUE;
         case WM_WTSSESSION_CHANGE:
-            if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT) RegisterRawMouseInput(hwnd);
+            if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT) {
+                RegisterRawMouseInput(hwnd);
+                SyncKeyboardRawInput(hwnd, true);
+            }
+            return 0;
+        case WM_APP_KEYS:
+            SyncKeyboardRawInput(hwnd, false);
             return 0;
         default:
             break;
@@ -1767,6 +1891,24 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// Only the process that owns a window can set this, so explorer.exe calls it for the band window.
+static void ApplyCaptureExclusion(HWND w, bool exclude) {
+    if (!w || g_osBuild < kCaptureExclusionMinBuild) return;
+    const DWORD want = exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE;
+    DWORD have = WDA_NONE;
+    if (GetWindowDisplayAffinity(w, &have) && have == want) return;
+    if (!SetWindowDisplayAffinity(w, want)) Wh_Log(L"SetWindowDisplayAffinity failed (%lu)", GetLastError());
+}
+
+// Resting on a taskbar thumbnail starts Aero Peek, which fades every window that has not opted out, the overlay
+// included. Only the process that owns a window can set this.
+static void ExcludeFromPeek(HWND w) {
+    if (!w) return;
+    const BOOL on = TRUE;
+    const HRESULT hr = DwmSetWindowAttribute(w, DWMWA_EXCLUDED_FROM_PEEK, &on, sizeof(on));
+    if (FAILED(hr)) Wh_Log(L"DWMWA_EXCLUDED_FROM_PEEK failed (0x%08X)", (unsigned)hr);
+}
+
 static BOOL CALLBACK MonitorEnumProc(HMONITOR, HDC, LPRECT rc, LPARAM lp) {
     reinterpret_cast<std::vector<RECT>*>(lp)->push_back(*rc);
     return TRUE;
@@ -1854,6 +1996,8 @@ private:
     void RefreshSysCursors();
     void UpdatePaused();
     bool IsFullscreenAppActive();
+    bool UpdateUserHide(POINT pt, ULONGLONG nowMs);
+    void ResetUserHide(POINT pt, ULONGLONG nowMs);
     CursorKind ClassifyCursor(HCURSOR h) const;
     bool IsSubtleCursor(HCURSOR h) const;
     bool IsSystemCursor(HCURSOR h) const;
@@ -2034,6 +2178,13 @@ private:
     int m_lastPointerPx = 0;
     int m_lastStablePx = 0;
     bool m_paused = false;
+
+    // --- auto-hide, hide while typing ---
+    ULONGLONG m_userActiveMs = 0;  // last mouse movement / button / wheel
+    POINT m_userPos = {0, 0};
+    POINT m_typePos = {0, 0};
+    uint32_t m_seenTypeSeq = 0, m_seenClickSeq = 0;
+    bool m_typingHidden = false;
     bool m_occluded = false;
     HWND m_lastBlocker = nullptr;
 
@@ -2516,6 +2667,11 @@ void Engine::SyncSettings() {
     m_forceRaster = true;
     m_deadline = NowSec();
     m_tEnv = 0;
+    m_userActiveMs = GetTickCount64();
+    m_typingHidden = false;
+    m_seenTypeSeq = g_typeSeq.load();
+    ApplyCaptureExclusion(m_hwnd, m_S.excludeFromCapture);
+    ExcludeFromPeek(m_hwnd);
 }
 
 void Engine::RefreshMonitors() {
@@ -2658,7 +2814,17 @@ bool Engine::IsFullscreenAppActive() {
 
 void Engine::UpdatePaused() {
     bool p = false;
-    if (m_S.disableInFullscreen) {
+    // Taskbar flyouts and other shell surfaces can look fullscreen; they are not games or videos.
+    bool shellFg = false;
+    if (HWND fg = GetForegroundWindow()) {
+        DWORD fgPid = 0, shellPid = 0;
+        GetWindowThreadProcessId(fg, &fgPid);
+        if (HWND sh = GetShellWindow()) GetWindowThreadProcessId(sh, &shellPid);
+        wchar_t cls[64] = {};
+        GetClassNameW(fg, cls, 64);
+        shellFg = (shellPid && fgPid == shellPid) || wcscmp(cls, L"XamlExplorerHostIslandWindow") == 0;
+    }
+    if (m_S.disableInFullscreen && !shellFg) {
         p = IsFullscreenAppActive();
         if (!p) {
             QUERY_USER_NOTIFICATION_STATE state;
@@ -2669,6 +2835,41 @@ void Engine::UpdatePaused() {
         }
     }
     m_paused = p;
+}
+
+void Engine::ResetUserHide(POINT pt, ULONGLONG nowMs) {
+    m_userPos = pt;
+    m_userActiveMs = nowMs;
+    m_typingHidden = false;
+    m_seenTypeSeq = g_typeSeq.load(std::memory_order_relaxed);
+    m_seenClickSeq = g_clickSeq.load(std::memory_order_relaxed);
+}
+
+// True while the pointer should stay hidden because of typing or inactivity.
+bool Engine::UpdateUserHide(POINT pt, ULONGLONG nowMs) {
+    const uint32_t clicks = g_clickSeq.load(std::memory_order_relaxed);
+    const uint32_t typed = g_typeSeq.load(std::memory_order_relaxed);
+    const bool clicked = clicks != m_seenClickSeq;
+    if (clicked || pt.x != m_userPos.x || pt.y != m_userPos.y) {
+        m_userPos = pt;
+        m_userActiveMs = nowMs;
+    }
+    m_seenClickSeq = clicks;
+    if (typed != m_seenTypeSeq) {
+        m_seenTypeSeq = typed;
+        if (m_S.hideWhileTyping) {
+            m_typingHidden = true;
+            m_typePos = pt;
+        }
+    }
+    // A few pixels of slack, so desk vibration while typing does not bring the pointer back.
+    const int slack = MaxI(2, (int)(3.0f * m_dpiScale));
+    if (m_typingHidden && (!m_S.hideWhileTyping || clicked || abs((int)(pt.x - m_typePos.x)) > slack ||
+                           abs((int)(pt.y - m_typePos.y)) > slack)) {
+        m_typingHidden = false;
+        m_userActiveMs = nowMs;
+    }
+    return m_typingHidden || (m_S.autoHide && nowMs - m_userActiveMs >= m_S.autoHideMs + kAutoHideFadeMs);
 }
 
 void Engine::ClearCursorCache() {
@@ -2996,6 +3197,9 @@ CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now, int targetPx) 
 void Engine::RestoreCursors() {
     if (!m_blankActive) return;
     ReloadCursors();
+    // Windows redraws the pointer on the next mouse move only; without this a resting pointer stays invisible.
+    POINT at;
+    if (GetCursorPos(&at)) SetCursorPos(at.x, at.y);
     m_blankActive = false;
     g_blankActive.store(false);
     m_blanked.clear();
@@ -3076,8 +3280,11 @@ void Engine::UpdateBlank(ULONGLONG nowMs) {
         RestoreCursors();
     } else if (!m_blankActive && allowed) {
         const bool quick = m_blankEverSwapped && !m_cache.empty();
-        const ULONGLONG delayMs = quick ? kBlankQuickDelayMs : kBlankDelayMs;
-        const ULONGLONG coolMs = quick ? kBlankQuickCooldownMs : kBlankRestoreCooldownMs;
+        // Where Magnification cannot hide the pointer, both pointers show until the swap happens.
+        const bool broken = g_osBuild >= kMagnificationBrokenBuild;
+        const ULONGLONG delayMs = broken ? kBrokenBuildBlankDelayMs : (quick ? kBlankQuickDelayMs : kBlankDelayMs);
+        const ULONGLONG coolMs =
+            broken ? kBrokenBuildBlankCooldownMs : (quick ? kBlankQuickCooldownMs : kBlankRestoreCooldownMs);
         if (nowMs - m_hiddenAtMs >= delayMs && (m_lastRestoreMs == 0 || nowMs - m_lastRestoreMs >= coolMs) &&
             nowMs >= m_blankSuppressUntil) {
             ApplyBlank(nowMs);
@@ -7694,6 +7901,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                          (ci.flags & CURSOR_SUPPRESSED) == 0 && ci.hCursor != nullptr;
 
     if (m_paused) {
+        POINT p = {};
+        GetCursorPos(&p);
+        ResetUserHide(p, nowMs);
         m_stableInit = false;
         Deactivate();
         FlushEvents();
@@ -7718,6 +7928,21 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     }
     const int ix = pt.x;
     const int iy = pt.y;
+
+    // ---- hidden by typing or inactivity ----
+    // Only once the overlay owns the pointer, and with the native one kept suppressed.
+    if (UpdateUserHide(pt, nowMs) && m_nativeHidden) {
+        if (!m_hidSeen) {
+            m_hidSeen = true;
+            m_hidSinceMs = nowMs;
+        }
+        m_hidLastMs = nowMs;
+        m_softX = ix;
+        m_softY = iy;
+        SoftDeactivate();
+        FlushEvents();
+        return;
+    }
 
     // ---- live monitor DPI & Windows pointer size (cached monitor rect avoids redundant syscalls) ----
     const bool insideCachedMon = m_lastMonRectValid &&
@@ -8443,7 +8668,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     }
 
-    // ---- fun extras (each toggleable) ----
+    // ---- fun extras (every one of these is opt-in) ----
     float funAngle = 0.0f;       // extra visual rotation around the hotspot (the tip never moves)
     float funScale = 1.0f;       // extra visual scale around the hotspot
     float dragStretchE = 0.0f;   // extra stretch along the travel direction
@@ -9518,6 +9743,15 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     }
 
+    ULONGLONG autoIdleMs = 0;
+    if (m_S.autoHide) {
+        autoIdleMs = nowMs - m_userActiveMs;
+        if (autoIdleMs > m_S.autoHideMs) {
+            const float u = ClampF((float)(autoIdleMs - m_S.autoHideMs) / (float)kAutoHideFadeMs, 0.0f, 1.0f);
+            alpha = (BYTE)ClampI((int)((float)alpha * (1.0f - u) + 0.5f), 0, 255);
+        }
+    }
+
     const bool waitSpinPulse = (special && m_S.busyCursorSpin && kind == CursorKind::Wait && live > 0.01f);
     const bool waitCalmPulse = (special && pV2 && !m_S.busyCursorSpin && kind == CursorKind::Wait && live > 0.01f);
     const bool extrasAlive = (m_extraArcN > 0 || m_extraSegN > 0 || m_extraOrbN > 0);
@@ -9840,6 +10074,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             m_idleTimeoutMs = kIdleLongWaitMs;
         }
     }
+    if (m_S.autoHide && autoIdleMs < m_S.autoHideMs) {
+        const ULONGLONG left = m_S.autoHideMs - autoIdleMs;
+        if (left < m_idleTimeoutMs) m_idleTimeoutMs = MaxI(4, (int)left);
+    }
 }
 
 // ---- main loop --------------------------------------------------------------------
@@ -9937,6 +10175,9 @@ static DWORD WINAPI InputThreadProc(LPVOID) {
                GetLastError());
     }
 
+    g_inputHwnd.store(inHwnd);
+    SyncKeyboardRawInput(inHwnd, false);
+
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // creates this thread's message queue
     if (g_inputReady) SetEvent(g_inputReady);
@@ -9945,6 +10186,9 @@ static DWORD WINAPI InputThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
+    g_inputHwnd.store(nullptr);
+    g_wantKeys.store(false);
+    SyncKeyboardRawInput(inHwnd, false);
     if (rawOk) UnregisterRawMouseInput();
     if (powerNotify) UnregisterSuspendResumeNotification(powerNotify);
     if (wtsOk) WTSUnRegisterSessionNotification(inHwnd);
@@ -10034,6 +10278,7 @@ BOOL WhTool_ModInit() {
         Settings s;
         LoadSettings(s);
         g_shared = s;
+        g_wantKeys.store(s.hideWhileTyping);
     }
     Wh_Log(L"Windows build %lu; the real pointer is hidden with %ls", g_osBuild,
            g_shared.pointerHiding == 2 ? L"the Magnification API and swapped system pointers"
@@ -10069,6 +10314,8 @@ void WhTool_ModSettingsChanged() {
     g_shared = s;
     LeaveCriticalSection(&g_settingsCs);
     g_settingsVer.fetch_add(1, std::memory_order_release);
+    g_wantKeys.store(s.hideWhileTyping);
+    if (HWND in = g_inputHwnd.load()) PostMessageW(in, WM_APP_KEYS, 0, 0);
 }
 
 void WhTool_ModUninit() {
@@ -10133,6 +10380,8 @@ static DWORD WINAPI BandThread(void*) {
         Wh_Log(L"CreateWindowInBand(%lu): %p (%lu)", band, w, w ? 0 : GetLastError());
         if (w) break;
     }
+    ApplyCaptureExclusion(w, Wh_GetIntSetting(L"visibility.excludeFromCapture") != 0);
+    ExcludeFromPeek(w);
 
     // The tool process tells this window which process it is; when that process ends, however it ends,
     // the window hides.
@@ -10155,6 +10404,8 @@ static DWORD WINAPI BandThread(void*) {
         while (!quit && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
             if (m.message == WM_QUIT) {
                 quit = true;
+            } else if (m.message == WM_APP_AFFINITY && !m.hwnd) {
+                ApplyCaptureExclusion(w, Wh_GetIntSetting(L"visibility.excludeFromCapture") != 0);
             } else if (m.message == WM_APP_WATCH && m.hwnd == w) {
                 // only a process that owns the mod's own overlay window
                 DWORD pid = (DWORD)m.wParam, owner;
@@ -10232,6 +10483,7 @@ BOOL Wh_ModInit() {
     if (name && !_wcsicmp(name + 1, L"explorer.exe")) {
         if (!IsShellExplorer()) return FALSE;
         g_isExplorer = true;
+        g_osBuild = OsBuildNumber();
         BuildHiddenKey();
         g_bandThread = CreateThread(nullptr, 0, BandThread, nullptr, 0, &g_bandThreadId);
         return g_bandThread != nullptr;
@@ -10377,7 +10629,12 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_isToolModProcessLauncher || g_isExplorer) {
+    if (g_isExplorer) {
+        if (g_bandThread) PostThreadMessageW(g_bandThreadId, WM_APP_AFFINITY, 0, 0);
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
         return;
     }
 
