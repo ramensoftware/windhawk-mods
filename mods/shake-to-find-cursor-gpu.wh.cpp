@@ -7,7 +7,7 @@
 // @github          https://github.com/thisisakilesh
 // @homepage        https://github.com/thisisakilesh/Shake-to-Find-Cursor
 // @include         windhawk.exe
-// @compilerOptions -ld3d11 -ldxgi -ld2d1 -ldcomp -luser32 -lgdi32 -lshell32 -lshcore -lole32 -luuid
+// @compilerOptions -ld3d11 -ld2d1 -ldcomp -luser32 -lshell32 -lshcore
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -20,11 +20,11 @@ Shake your mouse (or swipe back and forth on a touchpad) and a crisp, GPU-render
 
 ## How it works
 
-* **Tool mod (`windhawk.exe`):** Runs on its own dedicated background thread inside Windhawk without injecting into Explorer or any other app.
+* **Dedicated tool mod process:** Runs in its own dedicated `windhawk.exe` process without injecting into Explorer or any other app, and without sharing raw input registration with other tool mods.
 * **Raw Input (`RIDEV_INPUTSINK` + `GetRawInputData`):** Zero polling while idle and no low-level mouse hook lag.
 * **Rotation-invariant shake detector:** Aggregates relative motion into ~4 ms micro-bins, estimates the principal movement axis via a 2×2 displacement covariance matrix, segments strokes with dead-zone hysteresis, and scores reversals, velocity, amplitude, axis consistency, path efficiency, and temporal compactness.
 * **GPU overlay renderer:** Direct3D 11 + DXGI Composition Swap Chain + Direct2D 1.1 + DirectComposition draws a crisp vector pointer with a soft drop shadow, per-pixel premultiplied alpha, and automatic WARP fallback & device-lost recovery.
-* **Crash-safe cursor visibility:** Optionally hides the real system cursor using the Windows Magnification API (`MagShowSystemCursor`) while the enlarged overlay is visible. It **never** calls `SetSystemCursor` or modifies `HKCU\Control Panel\Cursors`.
+* **Cursor visibility recovery:** Optionally hides the real system cursor using the Windows Magnification API (`MagShowSystemCursor`) while the enlarged overlay is visible. It **never** calls `SetSystemCursor` or modifies `HKCU\Control Panel\Cursors`. On startup it calls `MagShowSystemCursor(TRUE)` to recover from any earlier terminated instance, retries failed restores on timer ticks (e.g. during a UAC prompt), and installs an unhandled-exception filter for best-effort recovery on crash.
 
 ## Note on other Shake-to-Find mods
 
@@ -32,16 +32,16 @@ Do **not** enable this mod at the same time as another shake-to-find or magnifyi
 
 ## Known Limitations
 
-* Under Windows UIPI, a standard-user overlay sits behind elevated windows (Task Manager, Admin terminals). Your real cursor remains safe and recoverable.
-* UAC / Secure Desktop prompts are isolated by Windows.
+* **Killed process recovery:** The hidden state set by `MagShowSystemCursor(FALSE)` is not tied to the process. If the mod's process is forcefully killed while the cursor is hidden (during the brief enlarged window), re-enabling the mod (or signing out / restarting) restores the cursor.
+* **Absolute-position input:** Raw Input events with `MOUSE_MOVE_ABSOLUTE` are ignored, so shakes are not detected over RDP, most VMs with mouse integration, or pen/touch input.
+* **Mouse DPI sensitivity:** Shake thresholds are measured in raw mouse counts, so higher-DPI mice trigger with less hand movement. Lower **Sensitivity / activation threshold (%)** if needed.
+* **Fixed pointer shape:** The enlarged overlay always renders a crisp arrow silhouette at the configured base height rather than mirroring I-beam/hand/resize cursor shapes.
+* **Elevated windows & UAC:** Under Windows UIPI, a standard-user overlay sits behind elevated windows (Task Manager, Admin terminals). UAC / Secure Desktop prompts are isolated by Windows.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- enabled: true
-  $name: Enabled
-  $description: Enable or temporarily pause shake detection (default = on)
 - enlargedScalePercent: 320
   $name: Enlarged size (%)
   $description: Target cursor scale relative to normal size (320 = 3.2x larger, range 120–800)
@@ -59,7 +59,7 @@ Do **not** enable this mod at the same time as another shake-to-find or magnifyi
   $description: Duration of the shrink animation (0 = instant, range 0–2000)
 - activationThresholdPercent: 72
   $name: Sensitivity / activation threshold (%)
-  $description: Composite confidence required to trigger (lower = easier to trigger, default = 72, range 40–95)
+  $description: Composite confidence required to trigger, based on raw mouse counts (lower = easier to trigger, default = 72, range 40–95)
 - cooldownMs: 350
   $name: Cooldown (ms)
   $description: Minimum delay before triggering again after a detection (range 100–3000)
@@ -104,7 +104,9 @@ Do **not** enable this mod at the same time as another shake-to-find or magnifyi
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <string>
+#include <vector>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 
@@ -112,14 +114,19 @@ using Microsoft::WRL::ComPtr;
 
 constexpr UINT WM_APP_RELOAD_SETTINGS = WM_APP + 1;
 constexpr UINT_PTR kAnimationTimerId = 1;
+constexpr UINT_PTR kRestoreCursorTimerId = 2;
+constexpr UINT kRestoreRetryIntervalMs = 250;
 constexpr wchar_t kInputWindowClass[] = L"ShakeCursorWH_InputWindow";
 constexpr wchar_t kOverlayWindowClass[] = L"ShakeCursorWH_OverlayWindow";
 constexpr double kMsToNs = 1'000'000.0;
 constexpr double kNanosecondsToSeconds = 1.0e-9;
-constexpr std::uint64_t kDefaultFrameIntervalNs = 16'666'667ULL;  // 60 Hz
 
 constexpr double clamp01(double value) noexcept {
     return std::clamp(value, 0.0, 1.0);
+}
+
+inline HINSTANCE ModInstance() noexcept {
+    return reinterpret_cast<HINSTANCE>(&__ImageBase);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -132,14 +139,12 @@ enum class PointerStyle : int {
 };
 
 struct ModSettings {
-    bool enabled = true;
     double enlargedScale = 3.2;
     double baseCursorHeightDip = 28.0;
     double appearDurationMs = 150.0;
     double holdDurationMs = 900.0;
     double disappearDurationMs = 200.0;
     double activationThreshold = 0.72;
-    double deactivationThreshold = 0.40;
     double cooldownMs = 350.0;
     double microBinMs = 4.0;
     bool ignoreWhileMouseButtonDown = true;
@@ -159,7 +164,6 @@ int ClampIntSetting(PCWSTR name, int fallback, int minValue, int maxValue) {
 
 ModSettings LoadModSettings() {
     ModSettings s;
-    s.enabled = Wh_GetIntSetting(L"enabled") != 0;
     s.enlargedScale =
         static_cast<double>(ClampIntSetting(L"enlargedScalePercent", 320, 120, 800)) / 100.0;
     s.baseCursorHeightDip =
@@ -172,7 +176,6 @@ ModSettings LoadModSettings() {
         static_cast<double>(std::clamp(Wh_GetIntSetting(L"disappearDurationMs"), 0, 2000));
     s.activationThreshold =
         static_cast<double>(ClampIntSetting(L"activationThresholdPercent", 72, 40, 95)) / 100.0;
-    s.deactivationThreshold = std::max(0.20, s.activationThreshold - 0.32);
     s.cooldownMs =
         static_cast<double>(ClampIntSetting(L"cooldownMs", 350, 100, 3000));
     s.microBinMs =
@@ -183,16 +186,14 @@ ModSettings LoadModSettings() {
     s.disableInFullscreen = Wh_GetIntSetting(L"disableInFullscreen") != 0;
 
     PCWSTR style = Wh_GetStringSetting(L"pointerStyle");
-    if (style != nullptr) {
-        if (lstrcmpiW(style, L"dark") == 0) {
-            s.pointerStyle = PointerStyle::Dark;
-        } else if (lstrcmpiW(style, L"yellow") == 0) {
-            s.pointerStyle = PointerStyle::Yellow;
-        } else {
-            s.pointerStyle = PointerStyle::White;
-        }
-        Wh_FreeStringSetting(style);
+    if (lstrcmpiW(style, L"dark") == 0) {
+        s.pointerStyle = PointerStyle::Dark;
+    } else if (lstrcmpiW(style, L"yellow") == 0) {
+        s.pointerStyle = PointerStyle::Yellow;
+    } else {
+        s.pointerStyle = PointerStyle::White;
     }
+    Wh_FreeStringSetting(style);
 
     return s;
 }
@@ -238,8 +239,7 @@ bool IsFullscreenAppActive() noexcept {
 enum class DetectorState : std::uint8_t {
     Idle = 0,
     Tracking = 1,
-    Triggered = 2,
-    Cooldown = 3,
+    Cooldown = 2,
 };
 
 struct Vec2 {
@@ -268,9 +268,7 @@ struct StrokeSummary {
 
 struct PrincipalAxisResult {
     Vec2 axis{1.0, 0.0};
-    double angleDeg = 0.0;
     double consistency = 0.0;
-    double totalEnergy = 0.0;
 };
 
 struct MouseMovementEvent {
@@ -296,7 +294,6 @@ struct ShakeDetectorConfig {
     std::uint32_t minimumReversalCount = 2;
     std::uint32_t targetReversalCount = 3;
     double activationThreshold = 0.72;
-    double deactivationThreshold = 0.40;
     std::uint64_t minDtNs = 250'000ULL;
     std::uint64_t maxIdleGapNs = 2'000'000'000ULL;
     bool ignoreWhileMouseButtonDown = true;
@@ -308,7 +305,6 @@ struct ShakeDetectorConfig {
         cfg.cooldownDurationNs =
             static_cast<std::uint64_t>(std::llround(s.cooldownMs * kMsToNs));
         cfg.activationThreshold = s.activationThreshold;
-        cfg.deactivationThreshold = s.deactivationThreshold;
         cfg.ignoreWhileMouseButtonDown = s.ignoreWhileMouseButtonDown;
         return cfg;
     }
@@ -316,7 +312,9 @@ struct ShakeDetectorConfig {
 
 class MicroBinBuffer {
 public:
-    static constexpr std::size_t kCapacity = 256;
+    // Sized generously so 1 ms micro-bins over the 650 ms analysis window never
+    // overwrite active bins even with high-polling-rate mice.
+    static constexpr std::size_t kCapacity = 1024;
 
     void push(std::uint64_t timestampNs, double dx, double dy,
               double distance, std::uint64_t binDurationNs) noexcept {
@@ -415,7 +413,6 @@ public:
         }
 
         const double trace = sxx + syy;
-        result.totalEnergy = trace;
         if (trace <= 1e-12) {
             return result;
         }
@@ -432,7 +429,6 @@ public:
 
         result.axis.x = std::cos(theta);
         result.axis.y = std::sin(theta);
-        result.angleDeg = theta * (180.0 / std::numbers::pi);
         result.consistency = std::clamp((lambda1 - lambda2) / (lambda1 + lambda2), 0.0, 1.0);
         return result;
     }
@@ -464,7 +460,6 @@ public:
         m_hasLastTimestamp = false;
         m_lastTimestampNs = 0;
         m_cooldownStartNs = 0;
-        m_lastConfidence = 0.0;
         m_state = DetectorState::Idle;
     }
 
@@ -484,7 +479,6 @@ public:
 
         if (dtNs > m_config.maxIdleGapNs) {
             m_bins.clear();
-            m_lastConfidence = 0.0;
             if (m_state != DetectorState::Cooldown ||
                 (event.timestampNs - m_cooldownStartNs) >= m_config.cooldownDurationNs) {
                 m_state = DetectorState::Idle;
@@ -493,15 +487,10 @@ public:
 
         if (m_config.ignoreWhileMouseButtonDown && event.buttonDown) {
             m_bins.clear();
-            m_lastConfidence = 0.0;
             if (m_state == DetectorState::Tracking) {
                 m_state = DetectorState::Idle;
             }
             return false;
-        }
-
-        if (m_state == DetectorState::Triggered) {
-            m_state = DetectorState::Cooldown;
         }
 
         const double dx = static_cast<double>(event.deltaX);
@@ -527,7 +516,6 @@ public:
         }
 
         if (m_bins.empty()) {
-            m_lastConfidence = 0.0;
             if (m_state == DetectorState::Tracking) {
                 m_state = DetectorState::Idle;
             }
@@ -702,8 +690,6 @@ public:
             0.10 * pathEfficiencyScore +
             0.10 * temporalScore);
 
-        m_lastConfidence = totalConfidence;
-
         const bool meetsHardMinimums =
             qualifiedCount >= m_config.minimumStrokeCount &&
             reversalCount >= m_config.minimumReversalCount;
@@ -716,13 +702,6 @@ public:
             return true;
         }
 
-        if (m_state == DetectorState::Cooldown &&
-            totalConfidence < m_config.deactivationThreshold &&
-            event.timestampNs >= m_cooldownStartNs &&
-            (event.timestampNs - m_cooldownStartNs) >= m_config.cooldownDurationNs) {
-            m_state = DetectorState::Idle;
-        }
-
         return false;
     }
 
@@ -733,7 +712,6 @@ private:
     std::uint64_t m_lastTimestampNs = 0;
     bool m_hasLastTimestamp = false;
     std::uint64_t m_cooldownStartNs = 0;
-    double m_lastConfidence = 0.0;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -975,6 +953,19 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 // Crash-safe cursor visibility via Windows Magnification API
 
+using MagShowSystemCursorFn = BOOL(WINAPI*)(BOOL fShowCursor);
+
+std::atomic<MagShowSystemCursorFn> g_crashRestoreFn{nullptr};
+LPTOP_LEVEL_EXCEPTION_FILTER g_previousExceptionFilter = nullptr;
+
+LONG WINAPI CrashFilter(EXCEPTION_POINTERS* info) {
+    if (auto fn = g_crashRestoreFn.load(std::memory_order_acquire)) {
+        fn(TRUE);
+    }
+    return g_previousExceptionFilter ? g_previousExceptionFilter(info)
+                                     : EXCEPTION_CONTINUE_SEARCH;
+}
+
 class MagnificationCursorVisibility {
 public:
     ~MagnificationCursorVisibility() { shutdown(); }
@@ -998,11 +989,15 @@ public:
             return false;
         }
 
+        // Recover immediately in case a previous instance died while the cursor was hidden.
+        pShow(TRUE);
+
         m_module = mod;
         m_magInitialize = pInit;
         m_magUninitialize = pUninit;
         m_magShowSystemCursor = pShow;
         m_initialized = true;
+        g_crashRestoreFn.store(pShow, std::memory_order_release);
         return true;
     }
 
@@ -1015,17 +1010,24 @@ public:
         }
     }
 
-    void restore() noexcept {
+    bool restore() noexcept {
         if (!m_initialized || !m_suppressed) {
-            return;
+            return true;
         }
-        m_magShowSystemCursor(TRUE);
-        m_suppressed = false;
+        if (m_magShowSystemCursor(TRUE)) {
+            m_suppressed = false;
+            return true;
+        }
+        // Keep m_suppressed true so the caller retries until Windows accepts TRUE.
+        return false;
     }
+
+    bool isSuppressed() const noexcept { return m_suppressed; }
 
     void shutdown() noexcept {
         if (m_initialized) {
             restore();
+            g_crashRestoreFn.store(nullptr, std::memory_order_release);
             if (m_magUninitialize) {
                 m_magUninitialize();
             }
@@ -1043,7 +1045,6 @@ public:
 private:
     using MagInitializeFn = BOOL(WINAPI*)();
     using MagUninitializeFn = BOOL(WINAPI*)();
-    using MagShowSystemCursorFn = BOOL(WINAPI*)(BOOL fShowCursor);
 
     HMODULE m_module = nullptr;
     MagInitializeFn m_magInitialize = nullptr;
@@ -1061,32 +1062,54 @@ struct MonitorQuery {
     int refreshRateHz = 60;
 };
 
-MonitorQuery QueryMonitorAtPoint(POINT pt) noexcept {
-    MonitorQuery info{};
-    HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    if (!hMon) {
+struct MonitorRateCacheEntry {
+    HMONITOR hMon = nullptr;
+    int refreshRateHz = 60;
+};
+
+class MonitorInfoCache {
+public:
+    void clear() noexcept { m_entries.clear(); }
+
+    MonitorQuery query(POINT pt) noexcept {
+        MonitorQuery info{};
+        HMONITOR hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        if (!hMon) {
+            return info;
+        }
+
+        UINT dpiX = 96;
+        UINT dpiY = 96;
+        if (SUCCEEDED(GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) && dpiX > 0) {
+            info.dpiScale = static_cast<double>(dpiX) / 96.0;
+        }
+
+        for (const auto& entry : m_entries) {
+            if (entry.hMon == hMon) {
+                info.refreshRateHz = entry.refreshRateHz;
+                return info;
+            }
+        }
+
+        MONITORINFOEXW mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(hMon, &mi)) {
+            DEVMODEW dm{};
+            dm.dmSize = sizeof(dm);
+            if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) &&
+                dm.dmDisplayFrequency > 1) {
+                info.refreshRateHz = std::clamp(static_cast<int>(dm.dmDisplayFrequency), 30, 360);
+            }
+        }
+        m_entries.push_back({hMon, info.refreshRateHz});
         return info;
     }
 
-    UINT dpiX = 96;
-    UINT dpiY = 96;
-    if (SUCCEEDED(GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) && dpiX > 0) {
-        info.dpiScale = static_cast<double>(dpiX) / 96.0;
-    }
+private:
+    std::vector<MonitorRateCacheEntry> m_entries;
+};
 
-    MONITORINFOEXW mi{};
-    mi.cbSize = sizeof(mi);
-    if (GetMonitorInfoW(hMon, &mi)) {
-        DEVMODEW dm{};
-        dm.dmSize = sizeof(dm);
-        if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) &&
-            dm.dmDisplayFrequency > 1) {
-            info.refreshRateHz = std::clamp(static_cast<int>(dm.dmDisplayFrequency), 30, 360);
-        }
-    }
-
-    return info;
-}
+MonitorInfoCache* g_monitorCacheForWndProc = nullptr;
 
 LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) noexcept {
     switch (msg) {
@@ -1097,6 +1120,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_ERASEBKGND:
             return 1;
         case WM_DISPLAYCHANGE:
+            if (g_monitorCacheForWndProc) {
+                g_monitorCacheForWndProc->clear();
+            }
             return 0;
         default:
             break;
@@ -1109,7 +1135,7 @@ public:
     explicit CursorOverlayRenderer(OverlayConfig config = {}) noexcept
         : m_config(config),
           m_animation(config),
-          m_instance(GetModuleHandleW(nullptr)) {}
+          m_instance(ModInstance()) {}
 
     ~CursorOverlayRenderer() { shutdown(); }
 
@@ -1118,9 +1144,11 @@ public:
             return true;
         }
 
+        g_monitorCacheForWndProc = &m_monitorCache;
+
         POINT pt{};
         if (GetCursorPos(&pt)) {
-            const MonitorQuery mq = QueryMonitorAtPoint(pt);
+            const MonitorQuery mq = m_monitorCache.query(pt);
             m_currentRefreshRateHz = mq.refreshRateHz;
             computeSurfaceMetrics(mq.dpiScale);
         } else {
@@ -1136,6 +1164,8 @@ public:
         return true;
     }
 
+    void invalidateMonitorCache() noexcept { m_monitorCache.clear(); }
+
     void updateConfig(const OverlayConfig& config) noexcept {
         m_config = config;
         m_animation.updateConfig(config);
@@ -1146,16 +1176,38 @@ public:
     }
 
     void showOrRefresh(std::uint64_t timestampNs) noexcept {
-        if (!m_initialized) {
+        if (!m_initialized && !initialize()) {
             return;
         }
         const AnimationSample sample = m_animation.trigger(timestampNs);
         POINT pt{};
         if (GetCursorPos(&pt)) {
-            const MonitorQuery mq = QueryMonitorAtPoint(pt);
+            const MonitorQuery mq = m_monitorCache.query(pt);
             m_currentRefreshRateHz = mq.refreshRateHz;
             renderFrame(pt, sample.scale, sample.opacity, mq.dpiScale);
         }
+    }
+
+    // Repositions the already-visible overlay immediately on WM_INPUT to eliminate
+    // perceptible cursor lag when the real system cursor is hidden.
+    void trackPointerPosition() noexcept {
+        if (!m_initialized || !m_windowVisible || !m_hwnd) {
+            return;
+        }
+        POINT pt{};
+        if (!GetCursorPos(&pt)) {
+            return;
+        }
+        const int winX = static_cast<int>(std::llround(static_cast<double>(pt.x) - m_padPx));
+        const int winY = static_cast<int>(std::llround(static_cast<double>(pt.y) - m_padPx));
+        SetWindowPos(
+            m_hwnd,
+            HWND_TOPMOST,
+            winX,
+            winY,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
     }
 
     bool update(std::uint64_t timestampNs) noexcept {
@@ -1169,7 +1221,7 @@ public:
         }
         POINT pt{};
         if (GetCursorPos(&pt)) {
-            const MonitorQuery mq = QueryMonitorAtPoint(pt);
+            const MonitorQuery mq = m_monitorCache.query(pt);
             m_currentRefreshRateHz = mq.refreshRateHz;
             renderFrame(pt, sample.scale, sample.opacity, mq.dpiScale);
         }
@@ -1185,7 +1237,7 @@ public:
 
     UINT recommendedTimerIntervalMs() const noexcept {
         const int hz = std::clamp(m_currentRefreshRateHz, 30, 360);
-        const double ms = hz > 0 ? (1000.0 / static_cast<double>(hz)) : (kDefaultFrameIntervalNs / kMsToNs);
+        const double ms = 1000.0 / static_cast<double>(hz);
         return static_cast<UINT>(std::max(1.0, std::floor(ms)));
     }
 
@@ -1199,6 +1251,10 @@ public:
             UnregisterClassW(kOverlayWindowClass, m_instance);
             m_classRegistered = false;
         }
+        if (g_monitorCacheForWndProc == &m_monitorCache) {
+            g_monitorCacheForWndProc = nullptr;
+        }
+        m_monitorCache.clear();
         m_windowVisible = false;
         m_initialized = false;
     }
@@ -1244,12 +1300,9 @@ private:
         wc.lpszClassName = kOverlayWindowClass;
 
         if (!RegisterClassExW(&wc)) {
-            if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-                return false;
-            }
-        } else {
-            m_classRegistered = true;
+            return false;
         }
+        m_classRegistered = true;
 
         const DWORD exStyle = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST |
                               WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP;
@@ -1623,6 +1676,7 @@ private:
 
     OverlayConfig m_config;
     OverlayAnimation m_animation;
+    MonitorInfoCache m_monitorCache;
     HINSTANCE m_instance = nullptr;
     HWND m_hwnd = nullptr;
     bool m_classRegistered = false;
@@ -1667,13 +1721,13 @@ struct WorkerContext {
     MagnificationCursorVisibility cursorVisibility;
     bool buttonDown = false;
     bool timerActive = false;
+    bool restoreTimerActive = false;
     HWND inputHwnd = nullptr;
 };
 
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 std::atomic<bool> g_stopRequested{false};
-std::atomic<bool> g_settingsDirty{false};
 WorkerContext* g_ctx = nullptr;
 
 bool IsAnyMouseButtonDownNow() noexcept {
@@ -1684,13 +1738,26 @@ bool IsAnyMouseButtonDownNow() noexcept {
            (GetAsyncKeyState(VK_XBUTTON2) & 0x8000) != 0;
 }
 
+void AttemptRestoreCursor(WorkerContext& ctx) noexcept {
+    if (ctx.cursorVisibility.restore()) {
+        if (ctx.restoreTimerActive && ctx.inputHwnd) {
+            KillTimer(ctx.inputHwnd, kRestoreCursorTimerId);
+            ctx.restoreTimerActive = false;
+        }
+    } else if (!ctx.restoreTimerActive && ctx.inputHwnd) {
+        if (SetTimer(ctx.inputHwnd, kRestoreCursorTimerId, kRestoreRetryIntervalMs, nullptr) != 0) {
+            ctx.restoreTimerActive = true;
+        }
+    }
+}
+
 void StopOverlayAndRestoreCursor(WorkerContext& ctx) noexcept {
     if (ctx.timerActive && ctx.inputHwnd) {
         KillTimer(ctx.inputHwnd, kAnimationTimerId);
         ctx.timerActive = false;
     }
     ctx.renderer.hide();
-    ctx.cursorVisibility.restore();
+    AttemptRestoreCursor(ctx);
 }
 
 void ApplyLatestSettings(WorkerContext& ctx) noexcept {
@@ -1698,25 +1765,18 @@ void ApplyLatestSettings(WorkerContext& ctx) noexcept {
     ctx.detector.updateConfig(ShakeDetectorConfig::fromModSettings(ctx.settings));
     ctx.renderer.updateConfig(OverlayConfig::fromModSettings(ctx.settings));
 
-    if (!ctx.settings.enabled) {
-        StopOverlayAndRestoreCursor(ctx);
-    } else if (!ctx.settings.hideRealCursor) {
-        ctx.cursorVisibility.restore();
+    if (!ctx.settings.hideRealCursor) {
+        AttemptRestoreCursor(ctx);
     }
 }
 
 void HandleRawMouseInput(WorkerContext& ctx, HRAWINPUT hRawInput) noexcept {
-    if (!ctx.settings.enabled) {
-        return;
-    }
-
     UINT size = 0;
     if (GetRawInputData(hRawInput, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 ||
         size == 0) {
         return;
     }
 
-    // Stack buffer for standard RAWINPUT mouse packets (avoids heap allocations).
     BYTE stackBuf[128];
     if (size > sizeof(stackBuf)) {
         return;
@@ -1733,7 +1793,6 @@ void HandleRawMouseInput(WorkerContext& ctx, HRAWINPUT hRawInput) noexcept {
 
     const RAWMOUSE& mouse = raw->data.mouse;
 
-    // Update tracked button state from Raw Input flags, fallback-synced with key state.
     if (mouse.usButtonFlags & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN |
                                RI_MOUSE_MIDDLE_BUTTON_DOWN | RI_MOUSE_BUTTON_4_DOWN |
                                RI_MOUSE_BUTTON_5_DOWN)) {
@@ -1746,6 +1805,10 @@ void HandleRawMouseInput(WorkerContext& ctx, HRAWINPUT hRawInput) noexcept {
 
     if (mouse.lLastX == 0 && mouse.lLastY == 0) {
         return;
+    }
+
+    if (ctx.renderer.isVisible()) {
+        ctx.renderer.trackPointerPosition();
     }
 
     MouseMovementEvent event{};
@@ -1791,11 +1854,19 @@ LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     if (!needsMore) {
                         KillTimer(hwnd, kAnimationTimerId);
                         g_ctx->timerActive = false;
-                        g_ctx->cursorVisibility.restore();
+                        AttemptRestoreCursor(*g_ctx);
                     }
                     return 0;
                 }
+                if (wParam == kRestoreCursorTimerId) {
+                    AttemptRestoreCursor(*g_ctx);
+                    return 0;
+                }
                 break;
+
+            case WM_DISPLAYCHANGE:
+                g_ctx->renderer.invalidateMonitorCache();
+                return 0;
 
             default:
                 break;
@@ -1805,12 +1876,6 @@ LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 }
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
-    // Make this thread Per-Monitor v2 DPI aware if supported.
-    if (auto setCtx = reinterpret_cast<BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT)>(
-            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"))) {
-        setCtx(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
-
     WorkerContext ctx;
     ctx.settings = LoadModSettings();
     ctx.detector.updateConfig(ShakeDetectorConfig::fromModSettings(ctx.settings));
@@ -1821,13 +1886,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = &InputWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = ModInstance();
     wc.lpszClassName = kInputWindowClass;
 
-    bool classRegistered = false;
-    if (RegisterClassExW(&wc)) {
-        classRegistered = true;
-    } else if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
         g_ctx = nullptr;
         return 1;
     }
@@ -1844,9 +1906,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         nullptr);
 
     if (!inputHwnd) {
-        if (classRegistered) {
-            UnregisterClassW(kInputWindowClass, wc.hInstance);
-        }
+        UnregisterClassW(kInputWindowClass, wc.hInstance);
         g_ctx = nullptr;
         return 1;
     }
@@ -1854,9 +1914,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 
     if (!ctx.renderer.initialize()) {
         DestroyWindow(inputHwnd);
-        if (classRegistered) {
-            UnregisterClassW(kInputWindowClass, wc.hInstance);
-        }
+        UnregisterClassW(kInputWindowClass, wc.hInstance);
         g_ctx = nullptr;
         Wh_Log(L"Failed to initialize GPU overlay renderer (D3D11 + DXGI + D2D1 + DComp)");
         return 1;
@@ -1877,9 +1935,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         ctx.cursorVisibility.shutdown();
         ctx.renderer.shutdown();
         DestroyWindow(inputHwnd);
-        if (classRegistered) {
-            UnregisterClassW(kInputWindowClass, wc.hInstance);
-        }
+        UnregisterClassW(kInputWindowClass, wc.hInstance);
         g_ctx = nullptr;
         return 1;
     }
@@ -1892,15 +1948,14 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         if (ret <= 0) {
             break;
         }
-        if (msg.message == WM_APP_RELOAD_SETTINGS ||
-            g_settingsDirty.exchange(false, std::memory_order_acq_rel)) {
+        if (msg.message == WM_APP_RELOAD_SETTINGS) {
             ApplyLatestSettings(ctx);
+            continue;
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 
-    // Unregister Raw Input cleanly.
     RAWINPUTDEVICE removeRid{};
     removeRid.usUsagePage = 0x01;
     removeRid.usUsage = 0x02;
@@ -1913,9 +1968,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     ctx.renderer.shutdown();
 
     DestroyWindow(inputHwnd);
-    if (classRegistered) {
-        UnregisterClassW(kInputWindowClass, wc.hInstance);
-    }
+    UnregisterClassW(kInputWindowClass, wc.hInstance);
     g_ctx = nullptr;
 
     Wh_Log(L"Shake to Find Cursor (GPU Overlay) stopped");
@@ -1925,23 +1978,31 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 }  // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
-// Windhawk mod lifecycle
+// Windhawk tool mod callbacks
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     g_stopRequested.store(false, std::memory_order_release);
-    g_settingsDirty.store(false, std::memory_order_release);
+    g_previousExceptionFilter = SetUnhandledExceptionFilter(&CrashFilter);
 
     g_workerThread = CreateThread(
         nullptr, 0, &WorkerThreadProc, nullptr, 0, &g_workerThreadId);
     if (!g_workerThread) {
         Wh_Log(L"Failed to create worker thread: %lu", GetLastError());
+        SetUnhandledExceptionFilter(g_previousExceptionFilter);
+        g_previousExceptionFilter = nullptr;
         return FALSE;
     }
 
     return TRUE;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModSettingsChanged() {
+    if (g_workerThreadId != 0) {
+        PostThreadMessageW(g_workerThreadId, WM_APP_RELOAD_SETTINGS, 0, 0);
+    }
+}
+
+void WhTool_ModUninit() {
     g_stopRequested.store(true, std::memory_order_release);
     if (g_workerThreadId != 0) {
         PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
@@ -1952,11 +2013,189 @@ void Wh_ModUninit() {
         g_workerThread = nullptr;
     }
     g_workerThreadId = 0;
+
+    if (auto fn = g_crashRestoreFn.load(std::memory_order_acquire)) {
+        fn(TRUE);
+    }
+    SetUnhandledExceptionFilter(g_previousExceptionFilter);
+    g_previousExceptionFilter = nullptr;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    g_settingsDirty.store(true, std::memory_order_release);
-    if (g_workerThreadId != 0) {
-        PostThreadMessageW(g_workerThreadId, WM_APP_RELOAD_SETTINGS, 0, 0);
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
