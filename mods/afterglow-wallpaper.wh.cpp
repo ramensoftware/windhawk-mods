@@ -2,7 +2,7 @@
 // @id              afterglow-wallpaper
 // @name            Afterglow Wallpaper
 // @description     Ambient desktop light that matches album artwork and pulses with playback.
-// @version         0.13.2
+// @version         0.13.3
 // @author          dishitavaswani
 // @github          https://github.com/dishitavaswani
 // @license         MIT
@@ -48,6 +48,10 @@ Beat detection processes the default output mix, including notifications, in
 memory using WASAPI loopback. No microphone or recording is used. Set Response
 to zero to disable audio analysis. Keep display awake is off by default and
 only applies during active playback. Windhawk manages updates.
+
+Afterglow keeps full-size artwork only for active styles and transitions.
+When another window covers the desktop for ten seconds with the settings
+panel closed, Afterglow releases the frame buffer and cached artwork.
 
 The player draws at the selected monitor's resolution. Large desktops use
 a lower animation frame rate to reduce CPU use. Display 0 lights the outer
@@ -1059,11 +1063,28 @@ std::vector<DWORD> lettering(int w, int h, bool poster) {
     return mask;
 }
 
-// Cache each treatment so moving the divider only changes the crop.
+// Retain only the active treatments. clear() alone retains full-size storage.
+void releasePixels(std::vector<DWORD>& v) {
+    if (v.capacity())
+        std::vector<DWORD>().swap(v);
+}
 struct Layer {
     int w = 0, h = 0;
     std::wstring title;
+    bool thumbnailMode = false;
     std::vector<DWORD> source, images[5], previous, blend;
+    void retain(int a, int b = -1) {
+        for (int i = 0; i < 5; ++i)
+            if (i != a && i != b)
+                releasePixels(images[i]);
+        if (b < 0) {
+            releasePixels(merged);
+            mergedSplit = -1;
+        } else {
+            releasePixels(previous);
+            releasePixels(blend);
+        }
+    }
     ULONGLONG transition = 0;
     int lastStrength = -1, lastDensity = -1, mergedLeft = -1, mergedRight = -1,
         mergedSplit = -1;
@@ -1081,11 +1102,20 @@ struct Layer {
                 images[i].clear();
             return;
         }
-        previous.clear();
+        releasePixels(previous);
+        releasePixels(blend);
         if (width == w && height == h && !source.empty() &&
-            source != playing.cover && !compare) {
-            previous = get(style[poster ? 1 : 0], poster);
+            source != playing.cover && !compare && !thumbnail) {
+            int id = style[poster ? 1 : 0];
+            if (!images[id].empty())
+                previous.swap(images[id]);
             transition = GetTickCount64();
+        }
+        thumbnailMode = thumbnail;
+        if (w != width || h != height) {
+            releasePixels(merged);
+            for (auto& image : images)
+                releasePixels(image);
         }
         w = width;
         h = height;
@@ -1093,26 +1123,14 @@ struct Layer {
         title = playing.title;
         for (auto& image : images)
             image.clear();
-        if (source.size() != side * side)
-            return;
-        auto& original = images[0];
-        original.resize(w * h);
-        int span = std::max(w, h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int u = (x + (span - w) / 2) * side / span;
-                int v = (y + (span - h) / 2) * side / span;
-                auto color = source[v * side + u] & 0xffffff;
-                original[y * w + x] = (poster || thumbnail)
-                                          ? color
-                                          : light(color, 180 - 80 * y / h);
-            }
     }
     const std::vector<DWORD>& get(int id, bool poster) {
         auto& out = images[id];
-        if (!out.empty() || images[0].empty())
+        if (!out.empty() || source.size() != side * side)
             return out;
-        auto& src = images[0];
+        // Sample from the small cover directly, without a second unstyled
+        // frame.
+        int span = std::max(w, h);
         out.resize(w * h);
         std::vector<DWORD> mask;
         if (id == 3)
@@ -1128,7 +1146,15 @@ struct Layer {
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
                 int i = y * w + x;
-                DWORD c = src[i];
+                int sx = (x + (span - w) / 2) * side / span;
+                int sy = (y + (span - h) / 2) * side / span;
+                DWORD c = source[sy * side + sx] & 0xffffff;
+                if (!poster && !thumbnailMode)
+                    c = light(c, 180 - 80 * y / h);
+                if (!id) {
+                    out[i] = c;
+                    continue;
+                }
                 int lum = (int(c >> 16) * 3 + int((c >> 8) & 255) * 6 +
                            int(c & 255)) /
                           10;
@@ -1173,11 +1199,13 @@ struct Layer {
     std::vector<DWORD> merged;
     const std::vector<DWORD>& pixels(int which) {
         if (!active(which)) {
+            retain(style[which]);
             const auto& next = get(style[which], which != 0);
             auto ms = GetTickCount64() - transition;
             if (ms >= 760 || previous.empty() ||
                 previous.size() != next.size()) {
-                previous.clear();
+                releasePixels(previous);
+                releasePixels(blend);
                 return next;
             }
             float t = ms / 760.f;
@@ -1194,6 +1222,7 @@ struct Layer {
             }
             return blend;
         }
+        retain(left, right);
         auto& a = get(left, which != 0);
         auto& b = get(right, which != 0);
         if (a.empty() || b.empty())
@@ -2115,18 +2144,35 @@ struct Canvas {
         int aw = w, ah = h;
         auto bitmap = info;
         auto data = pixels.data();
+        if (!looks::useArt() || playing.cover.empty()) {
+            if (!looks::wallpaper.source.empty())
+                looks::wallpaper = {};
+            looks::releasePixels(output);
+        }
         if (looks::useArt() && !playing.cover.empty() && r.right > 0 &&
             r.bottom > 0) {
             float ratio = std::min(1.f, 1920.f / std::max(r.right, r.bottom));
             aw = std::max(1, int(r.right * ratio));
             ah = std::max(1, int(r.bottom * ratio));
             looks::wallpaper.prepare(aw, ah, false);
-            const auto& image = looks::wallpaper.pixels(0);
-            if (image.size() == size_t(aw * ah)) {
+            // Blend each half straight into the destination. The divider
+            // moves without allocating a third full-size comparison image.
+            auto& wall = looks::wallpaper;
+            bool comparing = looks::active(0);
+            if (comparing)
+                wall.retain(looks::left, looks::right);
+            const auto& image =
+                comparing ? wall.get(looks::left, false) : wall.pixels(0);
+            const auto& other =
+                comparing ? wall.get(looks::right, false) : image;
+            int cut = comparing ? MulDiv(aw, looks::split, looks::units) : aw;
+            if (image.size() == size_t(aw * ah) &&
+                other.size() == image.size()) {
                 bool direct = dest && aw == r.right && ah == r.bottom;
-                if (direct)
+                if (direct) {
+                    looks::releasePixels(output);
                     GdiFlush();
-                else
+                } else
                     output.resize(image.size());
                 DWORD* result = direct ? dest : output.data();
                 glowRow.resize(aw);
@@ -2146,7 +2192,11 @@ struct Canvas {
                         lastRow = sy;
                     }
                     screenBlend(result + y * aw, image.data() + y * aw,
-                                glowRow.data(), aw);
+                                glowRow.data(), cut);
+                    if (cut < aw)
+                        screenBlend(result + y * aw + cut,
+                                    other.data() + y * aw + cut,
+                                    glowRow.data() + cut, aw - cut);
                 }
                 if (direct)
                     return;
@@ -3472,6 +3522,7 @@ void animate(HWND window) {
     static ULONGLONG checkAt = 0, nextTime = 0;
     static float previousPulse = 0;
     static bool wasHot = false;
+    static ULONGLONG hiddenSince = 0;
     auto now = GetTickCount64();
     if (now >= checkAt) {
         checkAt = now + 500;
@@ -3479,6 +3530,7 @@ void animate(HWND window) {
                       !(panel::handle && IsWindowVisible(panel::handle));
         if (sleeping != hidden) {
             sleeping = hidden;
+            hiddenSince = hidden ? now : 0;
             dirty = true;
             SetTimer(window, 1, hidden ? 500 : interval, nullptr);
             if (hidden && audio->rhythm.client)
@@ -3488,8 +3540,18 @@ void animate(HWND window) {
     static ULONGLONG previousTick = 0;
     auto elapsed = std::min<ULONGLONG>(now - previousTick, 100);
     previousTick = now;
-    if (sleeping)
+    if (sleeping) {
+        // Give brief app switches a grace period. WM_PAINT can recreate
+        // the frame on exposure using the small lighting canvas.
+        if (hiddenSince && now - hiddenSince >= 10000) {
+            frameBuffer.reset();
+            looks::wallpaper = {};
+            looks::cover = {};
+            looks::releasePixels(canvas.output);
+            hiddenSince = 0;
+        }
         return;
+    }
     float pulse = audio->poll();
     if (pulse < .005f)
         pulse = 0;
@@ -3558,9 +3620,14 @@ LRESULT CALLBACK wallpaperProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                         transport::enabled ||
                         (opt.animation == 0 && opt.response > 0);
             fade();
-            if (playing.cover.empty()) {
+            if (playing.cover.empty() || !looks::useArt()) {
+                looks::releasePixels(canvas.output);
                 if (!looks::wallpaper.source.empty())
                     looks::wallpaper = {};
+            }
+            if (playing.cover.empty() ||
+                (!looks::active(1) &&
+                 (!showSong || !card::prefs[card::Cover]))) {
                 if (!looks::cover.source.empty())
                     looks::cover = {};
             }
