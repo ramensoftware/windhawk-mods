@@ -3,8 +3,8 @@
 // @name            macOS Tahoe Desktop (Liquid Glass Dock + Widgets)
 // @description     Turns Windows 11 into a macOS 26 Tahoe style desktop: Liquid Glass dock with magnification and bounce, big desktop clock, menu bar, Control Center and desktop widgets
 // @version         1.0.0
-// @author          imammuttaqin5213-debug
-// @github          https://github.com/imammuttaqin5213-debug
+// @author          __AUTHOR__
+// @github          https://github.com/__GITHUB__
 // @include         explorer.exe
 // @license         GPL-3.0
 // @architecture    x86-64
@@ -637,6 +637,7 @@ ModSettings g_s;
 // top-right Control Center, 3: the search field, 4: the clock with hands), and whether
 // they are shown. Kept in the mod's own storage, so a restart, a sign-out or a crash keeps them.
 float g_widgetOffX[5] = {}, g_widgetOffY[5] = {};
+std::wstring g_widgetMon[5];  // Device name of the screen a widget was left on ("": the main screen).
 bool g_widgetsShown = true;
 extern int g_macStyle;
 // Leopard had no desktop widgets: hide them without touching your own switch.
@@ -668,6 +669,14 @@ void SaveWidgetPrefs() {
                g_widgetOffX[1], g_widgetOffY[1], g_widgetOffX[4], g_widgetOffY[4],
                g_widgetOffX[3], g_widgetOffY[3]);
     Wh_SetStringValue(L"widgetPlacement", b);
+    WCHAR places[1024] = L"";
+    for (int wi : {0, 1, 3, 4}) {
+        WCHAR one[512];
+        swprintf_s(one, L"%d|%.2f|%.2f|%s;", wi, g_widgetOffX[wi], g_widgetOffY[wi],
+                   g_widgetMon[wi].c_str());
+        wcscat_s(places, one);
+    }
+    Wh_SetStringValue(L"widgetPlacement2", places);
     Wh_SetStringValue(L"widgetsShown", g_widgetsShown ? L"1" : L"0");
     FlushStorage();
 }
@@ -693,6 +702,39 @@ void LoadWidgetPrefs() {
     if (Wh_GetStringValue(L"widgetsShown", v, ARRAYSIZE(v))) {
         g_widgetsShown = wcscmp(v, L"0") != 0;
     }
+    WCHAR places[1024] = L"";
+    if (Wh_GetStringValue(L"widgetPlacement2", places, ARRAYSIZE(places))) {
+        for (WCHAR* p = places; p && *p;) {
+            WCHAR* end = wcschr(p, L';');
+            if (end) {
+                *end = 0;
+            }
+            int wi = -1;
+            WCHAR mon[260] = L"";
+            float x = 0, y = 0;
+            if (swscanf_s(p, L"%d|%f|%f|%259[^|]", &wi, &x, &y, mon, (unsigned)ARRAYSIZE(mon)) >= 3 &&
+                wi >= 0 && wi < 5) {
+                g_widgetOffX[wi] = x;
+                g_widgetOffY[wi] = y;
+                g_widgetMon[wi] = (swscanf_s(p, L"%d|%f|%f|%259[^|]", &wi, &x, &y, mon,
+                                             (unsigned)ARRAYSIZE(mon)) >= 4) ? mon : L"";
+            }
+            if (!end) {
+                break;
+            }
+            p = end + 1;
+        }
+    }
+}
+
+// Back to where the widget starts: the main screen, its usual corner.
+void ResetWidgetPlace(int wi) {
+    if (wi < 0 || wi >= 5) {
+        return;
+    }
+    g_widgetOffX[wi] = g_widgetOffY[wi] = 0;
+    g_widgetMon[wi].clear();
+    SaveWidgetPrefs();
 }
 
 // Widget label in the chosen language.
@@ -935,6 +977,7 @@ enum MineCmd : UINT {
     kCmdMineHide,
     kCmdMineGallery,
     kCmdMinePage,
+    kCmdMineResetPos,
     kCmdMineEnd
 };
 
@@ -6882,6 +6925,11 @@ struct WidgetsState {
     bool pressWidget = false, movingWidget = false, dragMoved = false;
     POINT dragCursor{};
     float dragOffX = 0, dragOffY = 0;  // The widget's move when it was grabbed.
+    int dragGrabDx = 0, dragGrabDy = 0;  // Where the pointer held the widget when it was grabbed.
+    float dragS = 1;
+    ULONGLONG clickTick[5] = {};
+    POINT clickPos[5] = {};
+    bool dblReset = false;
     float s = 1;
     std::wstring leftKey, rightKey, topKey;
     ULONGLONG lastIdle = 0, lastTotal = 0;
@@ -9570,16 +9618,95 @@ void MenuBarRemoveAppBar(WidgetsState* ws) {
 
 void NotchZOrder();
 
+struct WidgetScreen {
+    HMONITOR h = nullptr;
+    RECT mon{}, work{};
+    std::wstring name;
+    float s = 1;
+};
+
+std::wstring MonitorDeviceName(HMONITOR hm) {
+    MONITORINFOEXW mx{sizeof(mx)};
+    return hm && GetMonitorInfoW(hm, &mx) ? std::wstring(mx.szDevice) : std::wstring();
+}
+
+bool MonitorByName(std::wstring const& name, HMONITOR* out) {
+    if (name.empty()) {
+        return false;
+    }
+    struct Ctx {
+        std::wstring const& n;
+        HMONITOR* o;
+        bool found;
+    } c{name, out, false};
+    EnumDisplayMonitors(nullptr, nullptr,
+                        [](HMONITOR hm, HDC, LPRECT, LPARAM lp) -> BOOL {
+                            auto* x = (Ctx*)lp;
+                            MONITORINFOEXW mx{sizeof(mx)};
+                            if (GetMonitorInfoW(hm, &mx) && x->n == mx.szDevice) {
+                                *x->o = hm;
+                                x->found = true;
+                                return FALSE;
+                            }
+                            return TRUE;
+                        },
+                        (LPARAM)&c);
+    return c.found;
+}
+
+UINT DpiOf(HMONITOR hm) {
+    using GetDpiForMonitor_t = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static auto getDpi = (GetDpiForMonitor_t)GetProcAddress(
+        LoadLibraryW(L"shcore.dll"), "GetDpiForMonitor");
+    UINT dx = 96, dy = 96;
+    if (hm && getDpi && SUCCEEDED(getDpi(hm, 0, &dx, &dy)) && dx) {
+        return dx;
+    }
+    return PrimaryDpi();
+}
+
+WidgetScreen ScreenOf(HMONITOR hm) {
+    WidgetScreen r;
+    MONITORINFO mi{sizeof(mi)};
+    if (!hm || !GetMonitorInfoW(hm, &mi)) {
+        hm = PrimaryMonitor();
+    }
+    if (!hm || !GetMonitorInfoW(hm, &mi)) {
+        return r;
+    }
+    r.h = hm;
+    r.mon = mi.rcMonitor;
+    r.work = mi.rcWork;
+    r.name = MonitorDeviceName(hm);
+    r.s = DpiOf(hm) / 96.0f;
+    return r;
+}
+
+// The screen a widget was left on; the main screen when it is gone.
+WidgetScreen ScreenForWidget(int wi) {
+    HMONITOR hm = nullptr;
+    if (wi < 0 || wi >= 5 || !MonitorByName(g_widgetMon[wi], &hm)) {
+        hm = PrimaryMonitor();
+    }
+    return ScreenOf(hm);
+}
+
+WidgetScreen ScreenAt(POINT p) {
+    return ScreenOf(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST));
+}
+
 // Where a desktop widget's window goes without being moved by the user
 // (0: bottom left, 1: top right, under the menu bar, 4: above the first).
-POINT WidgetHome(int wi, RECT const& mon, float s, int w, int h) {
+POINT WidgetHome(int wi, RECT const& mon, float s, int w, int h)
+{
     const int pad = (int)std::lround(kShadowPad * s * g_look[wi].K());
     if (wi == 3) {
-        // The search field: centered, under the big clock.
+        // The search field: centered, under the big clock (when the clock is on this screen).
         int clockBottom = mon.top + (int)std::lround(240 * s);
         RECT cr;
         if (g_s.desktopClock && g_clockWnd && IsWindowVisible(g_clockWnd) &&
-            GetWindowRect(g_clockWnd, &cr)) {
+            GetWindowRect(g_clockWnd, &cr) && cr.left >= mon.left && cr.right <= mon.right &&
+            cr.top >= mon.top && cr.top < mon.bottom) {
             clockBottom = cr.bottom;
         }
         return {(mon.left + mon.right - w) / 2, clockBottom + (int)std::lround(6 * s)};
@@ -9595,16 +9722,71 @@ POINT WidgetHome(int wi, RECT const& mon, float s, int w, int h) {
                            mon.top + (int)std::lround(32 * s) - pad};
 }
 
-// With the user's move, always whole on the screen and below the menu bar (a
-// widget can't get lost past an edge or after a resolution change).
-POINT WidgetPlace(int wi, RECT const& mon, float s, int w, int h, float offX, float offY) {
-    POINT p = WidgetHome(wi, mon, s, w, h);
+// Keeps a widget whole inside the work area of its screen.
+POINT WidgetClamp(int wi, RECT const& mon, RECT const& work, float s, int w, int h, POINT p)
+{
     const int pad = (int)std::lround(kShadowPad * s * g_look[wi].K()), m = (int)std::lround(6 * s);
-    const int minX = mon.left + m - pad, maxX = mon.right - m + pad - w;
-    const int minY = mon.top + (int)std::lround(30 * s) - pad, maxY = mon.bottom - m + pad - h;
-    p.x = std::clamp<int>(p.x + (int)std::lround(offX * s), minX, std::max(minX, maxX));
-    p.y = std::clamp<int>(p.y + (int)std::lround(offY * s), minY, std::max(minY, maxY));
+    const int minX = work.left + m - pad, maxX = work.right - m + pad - w;
+    const int minY = std::max<int>(work.top, mon.top + (int)std::lround(30 * s)) - pad,
+              maxY = work.bottom - m + pad - h;
+    p.x = std::clamp<int>(p.x, minX, std::max(minX, maxX));
+    p.y = std::clamp<int>(p.y, minY, std::max(minY, maxY));
     return p;
+}
+
+// With the user's move, always whole on the screen and inside its work area (a
+// widget can't get lost past an edge, on another monitor gone, or after a resolution change).
+POINT WidgetPlace(int wi, RECT const& mon, RECT const& work, float s, int w, int h, float offX, float offY)
+{
+    POINT p = WidgetHome(wi, mon, s, w, h);
+    p.x += (int)std::lround(offX * s);
+    p.y += (int)std::lround(offY * s);
+    return WidgetClamp(wi, mon, work, s, w, h, p);
+}
+
+// Pulls a dragged widget to the edges of the work area, or next to another
+// desktop widget, when it is let go close to one.
+POINT WidgetSnap(WidgetsState* ws, int wi, POINT p, RECT const& work, float s, int w, int h)
+{
+    const float z = s * g_look[wi].K();
+    const int pad = (int)std::lround(kShadowPad * z), m = (int)std::lround(12 * s),
+              gap = (int)std::lround(12 * s), thr = (int)std::lround(14 * s);
+    const RECT vis{p.x + pad, p.y + pad, p.x + w - pad, p.y + h - pad};
+    int dx = 0, dy = 0, bx = thr + 1, by = thr + 1;
+    auto want = [&](int cur, int target, int& delta, int& best) {
+        const int d = target - cur;
+        if (std::abs(d) <= thr && std::abs(d) < best) {
+            best = std::abs(d);
+            delta = d;
+        }
+    };
+    want(vis.left, work.left + m, dx, bx);
+    want(vis.right, work.right - m, dx, bx);
+    want(vis.top, work.top + m, dy, by);
+    want(vis.bottom, work.bottom - m, dy, by);
+    if (ws) {
+        for (int j : {0, 1, 3, 4}) {
+            if (j == wi || ws->base[j].px.empty() || !IsWindowVisible(WidgetHwnd(ws, j))) {
+                continue;
+            }
+            const float zj = s * g_look[j].K();
+            const int pj = (int)std::lround(kShadowPad * zj);
+            const int vx = ws->basePos[j].x + pj, vy = ws->basePos[j].y + pj;
+            const int vw = ws->base[j].w - 2 * pj, vh = ws->base[j].h - 2 * pj;
+            if (vw <= 0 || vh <= 0) {
+                continue;
+            }
+            want(vis.left, vx, dx, bx);
+            want(vis.right, vx + vw, dx, bx);
+            want(vis.left, vx + vw + gap, dx, bx);
+            want(vis.right, vx - gap, dx, bx);
+            want(vis.top, vy, dy, by);
+            want(vis.bottom, vy + vh, dy, by);
+            want(vis.top, vy + vh + gap, dy, by);
+            want(vis.bottom, vy - gap, dy, by);
+        }
+    }
+    return {p.x + dx, p.y + dy};
 }
 
 void MeasureWallpaper() {
@@ -9729,15 +9911,17 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         ShowWindow(ws->left, SW_HIDE);
         ws->leftKey.clear();
     } else {
-        WCHAR k[300];
-        swprintf_s(k, L"%s%u-%u-%u|%llu|h%d", common, now.wYear, now.wMonth, now.wDay,
-                   st.uptimeMin, ws->hover[0]);
+        WCHAR k[360];
+        const WidgetScreen sc0 = ScreenForWidget(0);
+        swprintf_s(k, L"%s%u-%u-%u|%llu|h%d|%ld,%ld,%ld,%ld%u", common, now.wYear, now.wMonth, now.wDay,
+                   st.uptimeMin, ws->hover[0], sc0.mon.left, sc0.mon.top, sc0.mon.right,
+                   sc0.mon.bottom, (unsigned)std::lround(sc0.s * 96));
         if (force || ws->leftKey != k) {
             ClockImage img;
             const WithLook with(&g_look[0]);
-            const float z = s * g_look[0].K();
+            const float z = sc0.s * g_look[0].K();
             if (RenderLeftGrid(st, lv, now, z, &ws->hot[0], ws->hover[0], &img)) {
-                POINT pos = WidgetPlace(0, mon, s, img.w, img.h, g_widgetOffX[0], g_widgetOffY[0]);
+                POINT pos = WidgetPlace(0, sc0.mon, sc0.work, sc0.s, img.w, img.h, g_widgetOffX[0], g_widgetOffY[0]);
                 const auto tiles = LeftTiles(kLeftZoom);
                 ws->panels[0] = {tiles[0]};
                 for (auto const& r : tiles) {
@@ -9755,8 +9939,12 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         ws->rightKey.clear();
     } else {
         const CcMedia media = CurrentCcMedia();
+        const WidgetScreen sc1 = ScreenForWidget(1);
+        WCHAR s1[96];
+        swprintf_s(s1, L"|%ld,%ld,%ld,%ld%u", sc1.mon.left, sc1.mon.top, sc1.mon.right, sc1.mon.bottom,
+                   (unsigned)std::lround(sc1.s * 96));
         // A title can be any length: no fixed buffer.
-        const std::wstring k = std::wstring(common) + L"|h" + std::to_wstring(ws->hover[1]) + L"|" +
+        const std::wstring k = std::wstring(common) + s1 + L"|h" + std::to_wstring(ws->hover[1]) + L"|" +
                                media.title + L"|" + media.artist + L"|" +
                                std::to_wstring(media.has + media.playing * 2 + !!media.art * 4 +
                                                NearbyMode() * 8 + g_focusOn * 32 +
@@ -9765,9 +9953,9 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         if (force || ws->rightKey != k) {
             ClockImage img;
             const WithLook with(&g_look[1]);
-            const float z = s * g_look[1].K();
+            const float z = sc1.s * g_look[1].K();
             if (RenderControlCenter(lv, media, z, &ws->hot[1], ws->hover[1], &img)) {
-                POINT pos = WidgetPlace(1, mon, s, img.w, img.h, g_widgetOffX[1], g_widgetOffY[1]);
+                POINT pos = WidgetPlace(1, sc1.mon, sc1.work, sc1.s, img.w, img.h, g_widgetOffX[1], g_widgetOffY[1]);
                 ws->panels[1] = CcGlass();
                 SetFinish(ws->right, g_look[1], g_widgetDim, CcShown(), CcRadius(), z, img.w, img.h);
                 ShowWidgetFrame(ws, 1, ws->right, std::move(img), pos);
@@ -9780,16 +9968,18 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         ShowWindow(ws->face, SW_HIDE);
         ws->faceKey.clear();
     } else if (ws->face && !(ws->movingWidget && GetCapture() == ws->face)) {
-        WCHAR k[176];
-        swprintf_s(k, L"D%d%u|%ld,%ld,%ld,%ld|%u:%u:%u|L%d%d%06x%06x%d", (int)g_widgetDim, dpi, mon.left, mon.top, mon.right,
-                   mon.bottom, now.wHour, now.wMinute, now.wSecond, (int)g_widgetLight,
+        WCHAR k[220];
+        const WidgetScreen sc4 = ScreenForWidget(4);
+        swprintf_s(k, L"D%d%u|%ld,%ld,%ld,%ld|%u:%u:%u|L%d%d%06x%06x%d", (int)g_widgetDim,
+                   (unsigned)std::lround(sc4.s * 96), sc4.mon.left, sc4.mon.top, sc4.mon.right,
+                   sc4.mon.bottom, now.wHour, now.wMinute, now.wSecond, (int)g_widgetLight,
                    g_widgetStyle, g_widgetAccent, g_wallHue.load(), g_macStyle);
         if (force || ws->faceKey != k) {
             ClockImage img;
             const WithLook with(&g_look[4]);
-            const float z = s * g_look[4].K();
+            const float z = sc4.s * g_look[4].K();
             if (RenderClockFace(now, z, &img)) {
-                POINT pos = WidgetPlace(4, mon, s, img.w, img.h, g_widgetOffX[4], g_widgetOffY[4]);
+                POINT pos = WidgetPlace(4, sc4.mon, sc4.work, sc4.s, img.w, img.h, g_widgetOffX[4], g_widgetOffY[4]);
                 ws->panels[4] = {Gdiplus::RectF(kShadowPad, kShadowPad, kFaceSize, kFaceSize)};
                 SetFinish(ws->face, g_look[4], g_widgetDim, ws->panels[4], kTileR, z, img.w, img.h);
                 ShowWidgetFrame(ws, 4, ws->face, std::move(img), pos);
@@ -9842,17 +10032,20 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                 GetWindowRect(g_clockWnd, &cr)) {
                 clockBottom = cr.bottom;
             }
-            WCHAR k[300];
-            swprintf_s(k, L"%s|%d|h%d", common, clockBottom, ws->hover[3]);
+            WCHAR k[360];
+            const WidgetScreen sc3 = ScreenForWidget(3);
+            swprintf_s(k, L"%s|%d|h%d|%ld,%ld,%ld,%ld%u", common, clockBottom, ws->hover[3],
+                       sc3.mon.left, sc3.mon.top, sc3.mon.right, sc3.mon.bottom,
+                       (unsigned)std::lround(sc3.s * 96));
             if (force || ws->centerKey != k) {
                 ClockImage img;
                 const WithLook with(&g_look[3]);
-                const float z = s * g_look[3].K();
+                const float z = sc3.s * g_look[3].K();
                 if (RenderSpotlight(z, &ws->hot[3], ws->hover[3], &img)) {
                     SetFinish(ws->center, g_look[3], g_widgetDim,
                               {Gdiplus::RectF(kShadowPad, kShadowPad, kSpotW, kSpotH)}, kSpotH / 2, z, img.w,
                               img.h);
-                    POINT pos = WidgetPlace(3, mon, s, img.w, img.h, g_widgetOffX[3],
+                    POINT pos = WidgetPlace(3, sc3.mon, sc3.work, sc3.s, img.w, img.h, g_widgetOffX[3],
                                             g_widgetOffY[3]);
                     ShowWidgetFrame(ws, 3, ws->center, std::move(img), pos);
                     ws->centerKey = k;
@@ -10457,6 +10650,78 @@ bool SpotAsks(std::wstring const& raw) {
     return std::count(q.begin(), q.end(), L' ') >= 3;
 }
 
+// Files the field can find: the recent ones, and those lying in the usual folders.
+struct SpotFile {
+    std::wstring name, lower, path;
+};
+std::vector<SpotFile> g_spotFiles;
+ULONGLONG g_spotFilesTick = 0;
+void SpotLoadFiles() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_spotFiles.empty() && now - g_spotFilesTick < 60 * 1000) {
+        return;
+    }
+    g_spotFilesTick = now;
+    std::vector<SpotFile> out;
+    std::unordered_set<std::wstring> seen;
+    const std::wstring rdir = KnownDir(FOLDERID_Recent) + L"\\";
+    std::vector<std::pair<ULONGLONG, std::wstring>> recent;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((rdir + L"*.lnk").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcsstr(fd.cFileName, L"ms-")) {
+                recent.push_back({((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) |
+                                      fd.ftLastWriteTime.dwLowDateTime,
+                                  fd.cFileName});
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(recent.rbegin(), recent.rend());
+    for (size_t i = 0; i < recent.size() && i < 80; i++) {
+        std::wstring n = recent[i].second;
+        if (n.size() > 4) {
+            n.resize(n.size() - 4);
+        }
+        const std::wstring path = rdir + recent[i].second;
+        if (!seen.insert(LowerStr(path)).second) {
+            continue;
+        }
+        out.push_back({n, LowerStr(n), path});
+    }
+    for (auto const& id : {FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads}) {
+        const std::wstring dir = KnownDir(id);
+        if (dir.empty()) {
+            continue;
+        }
+        HANDLE d = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+        if (d == INVALID_HANDLE_VALUE) {
+            continue;
+        }
+        int n = 0;
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                continue;
+            }
+            const std::wstring name = fd.cFileName;
+            if (name.empty() || name.size() > 120) {
+                continue;
+            }
+            const std::wstring full = dir + L"\\" + name;
+            if (!seen.insert(LowerStr(full)).second) {
+                continue;
+            }
+            out.push_back({name, LowerStr(name), full});
+            if (++n >= 300) {
+                break;
+            }
+        } while (FindNextFileW(d, &fd));
+        FindClose(d);
+    }
+    g_spotFiles = std::move(out);
+}
+
 void SpotFindRows() {
     g_spot.rows.clear();
     g_spot.sel = 0;
@@ -10507,6 +10772,18 @@ void SpotFindRows() {
         r.sub = Tr(L"Application", L"Aplikasi");
         r.target = f.second->target;
         g_spot.rows.push_back(std::move(r));
+    }
+    // Files as well, right in this list: recent ones and those in the usual folders.
+    SpotLoadFiles();
+    int shownFiles = 0;
+    for (auto const& f : g_spotFiles) {
+        if (f.lower.find(lq) == std::wstring::npos) {
+            continue;
+        }
+        g_spot.rows.push_back({3, f.name, Tr(L"File", L"File"), f.path});
+        if (++shownFiles >= 3) {
+            break;
+        }
     }
     if (SpotSiri()) {
         // "Ask Siri" is first for a question, or when no app has that name.
@@ -11926,6 +12203,14 @@ void SpotRender() {
     if (!g_spot.hwnd) {
         return;
     }
+    {// The panel stays whole on the work area of its screen as it grows.
+        const WidgetScreen sc = ScreenAt({g_spot.pos.x + 10, g_spot.pos.y + 10});
+        RECT const& m = sc.work;
+        const int wide = (int)std::ceil((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
+        const int tall = (int)std::ceil((SpotPanelH() + 2 * kShadowPad) * g_spot.s);
+        g_spot.pos.x = std::clamp<int>(g_spot.pos.x, m.left, std::max<int>(m.left, m.right - wide));
+        g_spot.pos.y = std::clamp<int>(g_spot.pos.y, m.top, std::max<int>(m.top, m.bottom - tall));
+    }
     ClockImage img;
     std::vector<Gdiplus::RectF> glass;
     if (SpotDraw(&img, &glass)) {
@@ -12490,14 +12775,16 @@ LRESULT CALLBACK SpotWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 POINT c;
                 GetCursorPos(&c);
                 const POINT d{c.x - g_spot.posFrom.x, c.y - g_spot.posFrom.y};
-                MONITORINFO mi{sizeof(mi)};
                 g_spot.moving = g_spot.moving || std::abs(d.x) + std::abs(d.y) > 6 * g_spot.s;
-                if (g_spot.moving && GetMonitorInfoW(PrimaryMonitor(), &mi)) {
-                    RECT const& m = mi.rcMonitor;
-                    const int wide = (int)((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
+                if (g_spot.moving) {
+                    // The whole panel stays on the work area of the screen it is on;
+                    // its scale stays put, so its shape does not change while moving.
+                    const WidgetScreen sc = ScreenAt(c);
+                    RECT const& m = sc.work;
+                    const int wide = (int)std::ceil((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
+                    const int tall = (int)std::ceil((SpotPanelH() + 2 * kShadowPad) * g_spot.s);
                     g_spot.pos = {std::clamp<int>(g_spot.posWas.x + d.x, m.left, std::max<int>(m.left, m.right - wide)),
-                                  std::clamp<int>(g_spot.posWas.y + d.y, m.top,
-                                                  m.bottom - (int)((kSpotFieldH + 2 * kShadowPad) * g_spot.s))};
+                                  std::clamp<int>(g_spot.posWas.y + d.y, m.top, std::max<int>(m.top, m.bottom - tall))};
                     SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
                     SpotRender();
                     return 0;
@@ -12599,10 +12886,16 @@ void OpenSpotlight() {
         SetForegroundWindow(g_spot.hwnd);
         return;
     }
-    MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(PrimaryMonitor(), &mi)) {
-        return;
+    POINT cur{};
+    GetCursorPos(&cur);
+    HMONITOR hm = MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST);
+    RECT pill{};
+    const bool overField = g_widgets && g_widgets->center && IsWindowVisible(g_widgets->center) &&
+                           GetWindowRect(g_widgets->center, &pill);
+    if (overField) {
+        hm = MonitorFromWindow(g_widgets->center, MONITOR_DEFAULTTONEAREST);
     }
+    const WidgetScreen sc = ScreenOf(hm);
     SpotLoadApps();
     g_spot.cat = kCatNone;
     g_spot.cats = false;
@@ -12617,17 +12910,20 @@ void OpenSpotlight() {
     g_spot.sel = 0;
     g_spot.hover = -1;
     g_spot.caret = true;
-    g_spot.s = PrimaryDpi() / 96.0f;
-    const RECT& m = mi.rcMonitor;
-    const int W = (int)std::ceil((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
-    g_spot.pos = {(m.left + m.right - W) / 2,
+    // Use the scale and work area of the screen the field is on, so the panel
+    // keeps its shape on every monitor.
+    g_spot.s = sc.s;
+    RECT const& m = sc.work;
+    const int wide = (int)std::ceil((kSpotPanelW + 2 * kShadowPad) * g_spot.s);
+    const int tall = (int)std::ceil((SpotPanelH() + 2 * kShadowPad) * g_spot.s);
+    g_spot.pos = {m.left + (m.right - m.left - wide) / 2,
                   m.top + (m.bottom - m.top) * 22 / 100 - (int)std::lround(kShadowPad * g_spot.s)};
     // Open right over the desktop search field when it's there.
-    RECT pill;
-    if (g_widgets && g_widgets->center && IsWindowVisible(g_widgets->center) &&
-        GetWindowRect(g_widgets->center, &pill)) {
+    if (overField) {
         g_spot.pos = {pill.left, pill.top};
     }
+    g_spot.pos.x = std::clamp<int>(g_spot.pos.x, m.left, std::max<int>(m.left, m.right - wide));
+    g_spot.pos.y = std::clamp<int>(g_spot.pos.y, m.top, std::max<int>(m.top, m.bottom - tall));
     g_spot.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kSpotClass,
                                   L"Spotlight", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_hInst,
                                   nullptr);
@@ -19096,6 +19392,12 @@ void RunWidgetAction(int act) {
             break;
         case kActSearch:
             OpenSpotlight();
+            // The apps and files it can look for show at once, in the same field.
+            if (g_spot.hwnd && SpotGate() && g_spot.cat == kCatNone && g_spot.query.empty()) {
+                g_spot.cats = true;
+                SpotFindRows();
+                SpotRender();
+            }
             break;
         case kActWifiSettings:
             OpenSettingsPage(L"wifi", L"ms-settings:network-wifi");
@@ -21963,7 +22265,10 @@ void MineMenu(std::wstring const& id, HWND hwnd) {
             row(std::to_wstring(75 + i * 25) + L" %", look.scale == 75 + i * 25 ? (UINT)kCmdMineChosen : kCmdMineZoom + i);
         }
     }
-    line();
+    if (!m && id.size() == 2 && id[0] == L'b') {
+        row(Tr(L"Reset Position", L"Atur Ulang Posisi"), kCmdMineResetPos);
+        line();
+    }
     row(look.lock ? Tr(L"Unlock Position", L"Buka Kunci Posisi") : Tr(L"Lock Position", L"Kunci Posisi"), look.lock ? kCmdMineUnlock : kCmdMineLock);
     row(look.top ? Tr(L"Put Under Windows", L"Taruh di Bawah Jendela") : Tr(L"Keep Above Windows", L"Selalu di Atas Jendela"), look.top ? kCmdMineUntop : kCmdMineTop);
     if (m) {
@@ -21994,6 +22299,11 @@ bool MineCommand(UINT cmd) {
         ChangeRecord(id, {{L"scale", std::to_wstring(75 + (cmd - kCmdMineZoom) * 25)}});
     } else {
         switch (cmd) {
+            case kCmdMineResetPos:
+                if (id.size() == 2 && id[0] == L'b' && id[1] >= L'0' && id[1] <= L'4') {
+                    ResetWidgetPlace(id[1] - L'0');
+                }
+                break;
             case kCmdMineLock: ChangeRecord(id, {{L"lock", L"1"}}); break;
             case kCmdMineUnlock: ChangeRecord(id, {{L"lock", L""}}); break;
             case kCmdMineTop: ChangeRecord(id, {{L"top", L"1"}}); break;
@@ -22490,16 +22800,19 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         ws->pressed = -1;  // Moved: not a click on what's under it.
                         ws->panelDown[wi] = -1;
                     }
-                    MONITORINFO mi{sizeof(mi)};
-                    if (ws->movingWidget && GetMonitorInfoW(PrimaryMonitor(), &mi)) {
+                    if (ws->movingWidget) {
+                        const float s = ws->dragS;
                         const int w = ws->base[wi].w, h = ws->base[wi].h;
-                        const POINT home = WidgetHome(wi, mi.rcMonitor, ws->s, w, h);
-                        const POINT pos = WidgetPlace(
-                            wi, mi.rcMonitor, ws->s, w, h,
-                            ws->dragOffX + (cur.x - ws->dragCursor.x) / ws->s,
-                            ws->dragOffY + (cur.y - ws->dragCursor.y) / ws->s);
-                        g_widgetOffX[wi] = (pos.x - home.x) / ws->s;
-                        g_widgetOffY[wi] = (pos.y - home.y) / ws->s;
+                        // The screen under the pointer: a widget may be left on any monitor.
+                        const WidgetScreen sc = ScreenAt(cur);
+                        POINT raw{cur.x - ws->dragGrabDx, cur.y - ws->dragGrabDy};
+                        POINT pos = WidgetClamp(wi, sc.mon, sc.work, s, w, h, raw);
+                        pos = WidgetSnap(ws, wi, pos, sc.work, s, w, h);
+                        pos = WidgetClamp(wi, sc.mon, sc.work, s, w, h, pos);
+                        const POINT home = WidgetHome(wi, sc.mon, s, w, h);
+                        g_widgetOffX[wi] = (pos.x - home.x) / s;
+                        g_widgetOffY[wi] = (pos.y - home.y) / s;
+                        g_widgetMon[wi] = sc.name;
                         ws->basePos[wi] = pos;
                         ShowWidgetImage(hwnd, ws->base[wi], pos, true);
                         return 0;
@@ -22545,7 +22858,19 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (IsDesktopWidget(wi)) {
                     ws->dragOffX = g_widgetOffX[wi];
                     ws->dragOffY = g_widgetOffY[wi];
+                    ws->dragGrabDx = ws->basePos[wi].x - ws->dragCursor.x;
+                    ws->dragGrabDy = ws->basePos[wi].y - ws->dragCursor.y;
+                    ws->dragS = ScreenForWidget(wi).s;
+                    const ULONGLONG now = GetTickCount64();
+                    const bool dbl = now - ws->clickTick[wi] < 500 &&
+                                     std::abs(ws->dragCursor.x - ws->clickPos[wi].x) <= 8 * ws->dragS &&
+                                     std::abs(ws->dragCursor.y - ws->clickPos[wi].y) <= 8 * ws->dragS;
+                    ws->clickTick[wi] = dbl ? 0 : now;
+                    ws->clickPos[wi] = ws->dragCursor;
+                    ws->dblReset = dbl;
                     SetCapture(hwnd);  // Fast moves leave the window at once.
+                } else {
+                    ws->dblReset = false;
                 }
                 ws->panelDown[wi] = PanelHitTest(ws, wi, lp);
                 if (ws->panelDown[wi] >= 0) {
@@ -22613,9 +22938,11 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ws->movingWidget = false;
                 ws->pressWidget = false;
                 ws->dragMoved = false;
+                ws->dblReset = false;
                 ReleaseCapture();
                 SaveWidgetPrefs();
                 JellyTargets(ws, wi, -1);
+                UpdateWidgets(ws, true);  // On a screen with another scale: draw it at that size.
                 return 0;
             }
             if (ws && IsDesktopWidget(wi) && ws->drag < 0 && GetCapture() == hwnd) {
@@ -22630,6 +22957,14 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 JellyTargets(ws, wi, -1);
             }
             if (ws && wi >= 0) {
+                if (ws->dblReset && IsDesktopWidget(wi) && ws->drag < 0) {
+                    // Two quick clicks put the widget back where it started.
+                    ws->dblReset = false;
+                    ResetWidgetPlace(wi);
+                    UpdateWidgets(ws, true);
+                    return 0;
+                }
+                ws->dblReset = false;
                 if (ws->drag >= 0) {
                     if (ws->dragWnd == wi) {
                         WidgetSlide(ws, wi, ws->drag, lp);
