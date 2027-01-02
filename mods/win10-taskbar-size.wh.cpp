@@ -4,7 +4,7 @@
 // @name:ru-RU      Высота панели задач и размер значков для Windows 10
 // @description     Adjust the height, icon size and button width of the Windows 10 taskbar.
 // @description:ru-RU Настройка высоты панели задач, размера значков и ширины кнопок Windows 10.
-// @version         0.17
+// @version         0.18
 // @author          ruzmarii
 // @github          https://github.com/ruzmarii
 // @license         GPL-3.0-only
@@ -16,31 +16,45 @@
 
 // ==WindhawkModReadme==
 /*
-# Windows 10 taskbar sizing (beta)
+# Taskbar sizes for Windows 10 x64 (beta)
 
-For the horizontal primary taskbar on Windows 10 x64. Adjust sizes at 100% DPI.
-The default profile uses a 52 px bar, 32 px icons and 44 px buttons.
-For a larger layout, try 66, 34 and 64 respectively.
+For the primary horizontal taskbar, with combined buttons and a single row.
+Use one copy only. Disable earlier local copies before enabling this mod.
 
-* Use only one copy of this mod. Disable any earlier local build first.
-* The mod switches the Windows small-button setting to refresh the icons.
-  A normal unload restores the original value unless you changed it separately.
-* With Start11, configure alignment in Start11. With the standard taskbar,
-  automatic centering is limited to Explorer 10.0.19041.4522.
-  Native Start menu centering is experimental.
-* The development build was tested on Windows 10 build 19044 with Start11.
-  Other Explorer versions require matching Microsoft symbols. If a required
-  symbol is missing, the Explorer part of the mod won't load.
-* This project was inspired by m417z's Windows 11 mod
-  [Taskbar height and icon size](https://windhawk.net/mods/taskbar-icon-size).
+![Before and after, Windows 10 with Start11](https://raw.githubusercontent.com/ruzmarii/windhawk-mods/screenshots/win10-taskbar-size.png)
+
+Top: mod disabled. Bottom: 66 px bar, 34 px icons, 64 px buttons, custom Start logo enabled.
+Sizes are in pixels at 100% scaling. The defaults are 52, 32 and 44.
+The mod overrides Explorer's small-button preference in memory without saving
+a new value in Windows. Disable the mod to use the Windows preference again.
+
+## Optional appearance changes
+
+* **Draw a custom Start logo** replaces the Start button artwork with a
+  four-pane logo scaled to fit the button. With Start11 it paints over the
+  button on the bar. Leave off to preserve custom artwork.
+* **Center Start and apps together** is experimental and off by default.
+  This moves the primary Start button together with the task list and attempts
+  to center the native menu only when this mod has actually moved Start.
+  Only Explorer 10.0.19041.4522 supports this option. With Start11, use
+  Start11's alignment settings instead. Keep search and other toolbars hidden.
+* For per-monitor placement use [Taskbar per-monitor alignment](https://windhawk.net/mods/taskbar-per-monitor-alignment)
+  instead of the centering option. Do not enable both alignment features.
+  This mod skips positioning when it detects the other mod.
+
+Tested configuration: Windows 10 build 19044 with Start11. Other Explorer
+versions need matching Microsoft symbols. Mixed DPI and labeled buttons
+are not tested. Inspired by [m417z's Windows 11 mod](https://windhawk.net/mods/taskbar-icon-size).
 
 ## Русский
 
-Для основной горизонтальной панели Windows 10 x64. Перед установкой отключите
-локальную копию. При наличии Start11 настройте выравнивание в Start11.
-Без Start11 центровка доступна для Проводника 10.0.19041.4522.
-Центровка штатного меню экспериментальная. Мод переключает системный параметр
-маленьких кнопок и восстанавливает его при штатном отключении.
+Основная горизонтальная панель Windows 10 x64, один ряд, кнопки без подписей.
+Размеры указаны в пикселях при масштабе 100%. Мод не меняет настройку
+маленьких кнопок в реестре. Дополнительная отрисовка заменяет значок «Пуска»,
+в том числе пользовательский. Центровка и замена значка изначально выключены.
+Центровка без Start11 экспериментальная, только для Проводника 10.0.19041.4522.
+При использовании Start11 или Taskbar per-monitor alignment оставьте центровку
+этого мода выключенной. Перед установкой отключите локальные копии.
 */
 // ==/WindhawkModReadme==
 
@@ -49,26 +63,43 @@ For a larger layout, try 66, 34 and 64 respectively.
 - TaskbarHeight: 52
   $name: Taskbar height
   $name:ru-RU: Высота панели задач
+  $description: 30–120 px at 100% scaling. Standard single row is usually 40 px.
+  $description:ru-RU: 30–120 пикселей при 100%. Обычно 40 пикселей в один ряд.
 - IconSize: 32
   $name: Icon size
   $name:ru-RU: Размер значка
+  $description: Pixels at 100% scaling. Usually 24 px.
+  $description:ru-RU: Пиксели при 100%. Обычно 24.
 - TaskbarButtonWidth: 44
   $name: Button width
   $name:ru-RU: Ширина кнопки
+  $description: Pixels at 100% scaling. Usually 48 px.
+  $description:ru-RU: Пиксели при 100%. Обычно 48.
 - IconSizeSmall: 16
   $name: Small icon size
   $name:ru-RU: Размер маленького значка
+  $description: Pixels at 100% scaling. Small buttons only, usually 16 px.
+  $description:ru-RU: Пиксели при 100%. Только для маленьких кнопок, обычно 16.
 - TaskbarButtonWidthSmall: 32
   $name: Small button width
   $name:ru-RU: Ширина маленькой кнопки
-- LeftAlign: false
-  $name: Keep the standard taskbar and menu left-aligned
-  $name:ru-RU: Оставить штатную панель и меню слева
-  $description: When using Start11, configure alignment in Start11.
-  $description:ru-RU: При использовании Start11 выравнивание задаётся в Start11.
+  $description: Pixels at 100% scaling. Small buttons only.
+  $description:ru-RU: Пиксели при 100%. Только для маленьких кнопок.
+- CustomStartLogo: false
+  $name: Draw a custom Start logo
+  $name:ru-RU: Заменить значок «Пуска»
+  $description: Draws a four-pane logo over the original or custom Start button.
+  $description:ru-RU: Заменяет обычный или пользовательский логотип на панели.
+- CenterStartAndApps: false
+  $name: Center Start and apps together (experimental)
+  $name:ru-RU: Центрировать «Пуск» и приложения вместе (экспериментально)
+  $description: Explorer 10.0.19041.4522 only. Leave off with Start11 or taskbar-per-monitor-alignment.
+  $description:ru-RU: Только для Проводника 10.0.19041.4522. Отключите при использовании Start11 или taskbar-per-monitor-alignment.
 - SmallIcons: false
   $name: Use small buttons
   $name:ru-RU: Использовать маленькие кнопки
+  $description: Use the small profile in Explorer without changing the saved Windows setting.
+  $description:ru-RU: Включает профиль маленьких кнопок без записи настройки Windows.
 */
 // ==/WindhawkModSettings==
 
@@ -76,35 +107,47 @@ For a larger layout, try 66, 34 and 64 respectively.
 static constexpr auto path =
     LR"(Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced)";
 static constexpr auto key = L"TaskbarSmallIcons";
-static int original = -1, applied = -1;
-
-static int readSize() {
-    DWORD v = 0, len = sizeof(v);
-    LONG rc = RegGetValueW(HKEY_CURRENT_USER, path, key, RRF_RT_REG_DWORD,
-                           nullptr, &v, &len);
-    if (rc == ERROR_FILE_NOT_FOUND)
-        return 2;
-    return rc == ERROR_SUCCESS && v <= 1 ? int(v) : -1;
+#include <atomic>
+#include <vector>
+#include <tlhelp32.h>
+static std::atomic<int> mode{-1};
+static std::atomic<bool> customLogo{false};
+using ReadBool = BOOL(WINAPI*)(PCWSTR, PCWSTR, BOOL);
+static ReadBool readBool;
+static BOOL WINAPI readBoolHook(PCWSTR subkey, PCWSTR value, BOOL fallback) {
+    int active = mode.load();
+    if (active >= 0 && value && subkey && !lstrcmpiW(value, key) &&
+        !lstrcmpiW(subkey, path))
+        return active;
+    return readBool(subkey, value, fallback);
 }
-
-static bool writeSize(int size) {
-    DWORD val = size;
-    LONG rc = size == 2 ? RegDeleteKeyValueW(HKEY_CURRENT_USER, path, key)
-                        : RegSetKeyValueW(HKEY_CURRENT_USER, path, key,
-                                          REG_DWORD, &val, sizeof(val));
-    if (rc != ERROR_SUCCESS) {
-        Wh_Log(L"TaskbarSmallIcons error %ld", rc);
-        return false;
-    }
+static void refreshTray(int setting) {
+    mode = setting;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (tray)
         SendMessageTimeoutW(tray, WM_SETTINGCHANGE, 0,
                             reinterpret_cast<LPARAM>(L"TraySettings"),
                             SMTO_ABORTIFHUNG, 2000, nullptr);
-    return true;
 }
-
-#include <atomic>
+static bool otherAlignment() {
+    HANDLE snap =
+        CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE)
+        return true;
+    MODULEENTRY32W e{sizeof(e)};
+    bool found = false;
+    if (Module32FirstW(snap, &e)) {
+        do {
+            if (wcsstr(e.szModule, L"taskbar-per-monitor-alignment_")) {
+                found = true;
+                break;
+            }
+        } while (Module32NextW(snap, &e));
+    } else
+        found = true;
+    CloseHandle(snap);
+    return found;
+}
 #include <algorithm>
 static std::atomic<int> icon{32}, width{44}, height{52};
 static std::atomic<bool> enabled{false};
@@ -144,7 +187,8 @@ static int spanHook(void* self, int a, int b, int c, int d, int* out) {
 }
 
 #include <windhawk_utils.h>
-static HWND startWnd, barWnd;
+static HWND startWnd;
+static std::atomic<HWND> barWnd{};
 static bool drawLogo(HWND wnd, HDC dc) {
     RECT r{};
     if (!GetClientRect(wnd, &r) || r.right < 10 || r.bottom < 10 ||
@@ -154,15 +198,12 @@ static bool drawLogo(HWND wnd, HDC dc) {
         n = std::min(scale(icon), std::min(w, h) - 2);
     BITMAPINFO bi{};
     bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
-    void* bits = nullptr;
-    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bmp)
-        return false;
+    std::vector<DWORD> buffer(w * h);
     POINT pt{};
     GetCursorPos(&pt);
     ScreenToClient(wnd, &pt);
     bool hot = PtInRect(&r, pt);
-    auto pixels = static_cast<DWORD*>(bits);
+    auto pixels = buffer.data();
     std::fill_n(pixels, w * h, hot ? 0x180f0f0fu : 0u);
     DWORD color = hot ? 0x00a4ef : 0xffffff;
     int gap = std::max(1, n / 16);
@@ -179,9 +220,9 @@ static bool drawLogo(HWND wnd, HDC dc) {
                 ((((color >> 8) & 255) * a / 255) << 8) |
                 ((color & 255) * a / 255);
         }
-    int result = SetDIBitsToDevice(dc, 0, 0, w, h, 0, 0, 0, h, bits, &bi,
-                                   DIB_RGB_COLORS);
-    DeleteObject(bmp);
+    int result = SetDIBitsToDevice(dc, 0, 0, w, h, 0, 0, 0, h, buffer.data(),
+                                   &bi, DIB_RGB_COLORS);
+
     return result != 0;
 }
 static LRESULT CALLBACK
@@ -203,12 +244,20 @@ startProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
 
 static bool attached;
 static std::atomic<int> groups{-1};
-static std::atomic<bool> center{true};
+static std::atomic<bool> center{false}, syncPending{false};
+static UINT syncMsg =
+    RegisterWindowMessageW(L"Windhawk.Win10Taskbar.SyncCenter.18");
+static constexpr auto centeredProp = L"Windhawk.win10-taskbar-size.centered";
+static void queueSync(HWND wnd) {
+    if (wnd && syncMsg && !syncPending.exchange(true) &&
+        !PostMessageW(wnd, syncMsg, 1, 0))
+        syncPending = false;
+}
 static int (*layoutOrig)(void*);
 static int (*countGroups)(void*);
 static int layoutHook(void* self) {
     int result = layoutOrig(self);
-    if (enabled) {
+    if (enabled && center) {
         HWND list = nullptr;
         memcpy(&list, static_cast<BYTE*>(self) + 8, sizeof(list));
         HWND root = GetAncestor(list, GA_ROOT);
@@ -216,13 +265,12 @@ static int layoutHook(void* self) {
             int n = countGroups(static_cast<BYTE*>(self) + 0x28);
             if (n >= 0 && n < 1000)
                 groups = n;
+            if (root == barWnd.load())
+                queueSync(root);
         }
     }
     return result;
 }
-static constexpr UINT_PTR centerTimer = 0x5A0C412;
-static UINT syncMsg =
-    RegisterWindowMessageW(L"Windhawk.Win10Taskbar.SyncCenter.12");
 static void alignBar(HWND bar, bool restore) {
     HWND band = FindWindowExW(bar, nullptr, L"ReBarWindow32", nullptr);
     HWND host = band ? FindWindowExW(band, nullptr, L"MSTaskSwWClass", nullptr)
@@ -260,6 +308,15 @@ static void alignBar(HWND bar, bool restore) {
     if (lr.left != offset)
         SetWindowPos(list, nullptr, offset, lr.top, 0, 0,
                      flags | SWP_NOSIZE | SWP_NOSENDCHANGING);
+    RECT actual{};
+    if (!restore && x > 0 && GetWindowRect(startWnd, &actual)) {
+        MapWindowPoints(nullptr, bar, (POINT*)&actual, 2);
+        if (actual.left == x)
+            SetPropW(bar, centeredProp, (HANDLE)1);
+        else
+            RemovePropW(bar, centeredProp);
+    } else
+        RemovePropW(bar, centeredProp);
     if (changed) {
         InvalidateRect(bar, nullptr, TRUE);
         InvalidateRect(startWnd, nullptr, TRUE);
@@ -296,22 +353,23 @@ static void syncMode(HWND bar, bool stop) {
     bool thirdParty = clipped || GetModuleHandleW(L"Start10_64.dll") ||
                       GetModuleHandleW(L"Start11_64.dll") ||
                       GetModuleHandleW(L"Start10Shell64.dll");
-    if (stop || thirdParty) {
-        if (attached)
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(current,
-                                                             startProc);
+    bool logo = !stop && customLogo && !thirdParty;
+    if (!logo && attached) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(current, startProc);
         attached = false;
-        if (positioned && !thirdParty)
-            alignBar(bar, true);
-        positioned = false;
-    } else {
-        if (!attached)
-            attached = WindhawkUtils::SetWindowSubclassFromAnyThread(
-                current, startProc, 0);
-        if (countGroups && (center || positioned))
-            alignBar(bar, !center);
-        positioned = countGroups && center.load();
+        InvalidateRect(current, nullptr, TRUE);
+    } else if (logo && !attached) {
+        attached = WindhawkUtils::SetWindowSubclassFromAnyThread(current,
+                                                                 startProc, 0);
     }
+    bool conflict =
+        !stop && center && countGroups && !thirdParty && otherAlignment();
+    bool want = !stop && center && countGroups && !thirdParty && !conflict;
+    if (want || (positioned && !thirdParty && !conflict))
+        alignBar(bar, !want);
+    if (!want)
+        RemovePropW(bar, centeredProp);
+    positioned = want;
     if (external != clipped || stop)
         InvalidateRect(bar, nullptr, TRUE);
     external = clipped;
@@ -319,22 +377,19 @@ static void syncMode(HWND bar, bool stop) {
 static LRESULT CALLBACK
 barProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (msg == syncMsg && syncMsg) {
-        KillTimer(wnd, centerTimer);
-        syncMode(wnd, !enabled);
-        if (enabled)
-            SetTimer(wnd, centerTimer, 350, nullptr);
-        if (startWnd)
+        syncPending = false;
+        if (!wp || enabled)
+            syncMode(wnd, !enabled);
+        if (!wp && startWnd)
             InvalidateRect(startWnd, nullptr, TRUE);
         return 0;
     }
-    if (msg == WM_TIMER && wp == centerTimer) {
-        if (enabled)
-            syncMode(wnd, false);
-        return 0;
-    }
+    if (enabled && (center || customLogo) &&
+        (msg == WM_SIZE || msg == WM_DISPLAYCHANGE || msg == WM_SETTINGCHANGE))
+        queueSync(wnd);
     RECT pos{};
     bool paint = false;
-    if (msg == WM_PAINT && enabled && external && startWnd &&
+    if (msg == WM_PAINT && enabled && customLogo && external && startWnd &&
         GetWindowRect(startWnd, &pos)) {
         MapWindowPoints(nullptr, wnd, (POINT*)&pos, 2);
         RECT dirty{}, overlap{};
@@ -405,12 +460,20 @@ static X::FrameworkElement findFrame(X::DependencyObject const& root,
     }
     return nullptr;
 }
+static bool actuallyCentered(HWND tray) {
+    if (!tray || !GetPropW(tray, centeredProp))
+        return false;
+    HWND start = FindWindowExW(tray, nullptr, L"Start", nullptr);
+    RECT a{}, b{};
+    return start && !managedStart(start) && GetWindowRect(tray, &a) &&
+           GetWindowRect(start, &b) && b.left > a.left && b.right <= a.right &&
+           b.top >= a.top && b.bottom <= a.bottom;
+}
 static void centerMenu(bool reset) noexcept {
     try {
         auto f = frame.get();
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (reset || !center || !tray ||
-            managedStart(FindWindowExW(tray, nullptr, L"Start", nullptr))) {
+        if (reset || !center || !actuallyCentered(tray)) {
             if (moved && f &&
                 f.HorizontalAlignment() == X::HorizontalAlignment::Center)
                 f.HorizontalAlignment(prior);
@@ -445,18 +508,15 @@ static void centerMenu(bool reset) noexcept {
 static LRESULT CALLBACK
 menuProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
     if (syncMsg && msg == syncMsg) {
-        KillTimer(wnd, centerTimer);
-        if (enabled && center)
-            SetTimer(wnd, centerTimer, 200, nullptr);
         centerMenu(!enabled);
         return 0;
     }
-    if (msg == WM_TIMER && wp == centerTimer) {
-        if (enabled && GetForegroundWindow() == wnd)
-            centerMenu(false);
-        return 0;
-    }
-    return DefSubclassProc(wnd, msg, wp, lp);
+    LRESULT result = DefSubclassProc(wnd, msg, wp, lp);
+    if (enabled && center &&
+        (msg == WM_ACTIVATE || msg == WM_WINDOWPOSCHANGED || msg == WM_SIZE ||
+         msg == WM_SHOWWINDOW))
+        PostMessageW(wnd, syncMsg, 0, 0);
+    return result;
 }
 static HANDLE stopEvent, initThread;
 static DWORD WINAPI attachWindows(void*) {
@@ -502,8 +562,16 @@ BOOL Wh_ModInit() {
     if (tray && GetWindowThreadProcessId(tray, &pid) &&
         pid != GetCurrentProcessId())
         return FALSE;
-    original = readSize();
-    if (original < 0)
+    // TrayUI::_LoadIconModeSetting calls SHRegGetBoolValueFromHKCUHKLM.
+    HMODULE shcore = GetModuleHandleW(L"shcore.dll");
+    if (!shcore)
+        return FALSE;
+    auto readSetting = GetProcAddress(shcore, "SHRegGetBoolValueFromHKCUHKLM");
+    if (!readSetting)
+        readSetting = GetProcAddress(shcore, MAKEINTRESOURCEA(123));
+    if (!readSetting ||
+        !Wh_SetFunctionHook((void*)readSetting, (void*)readBoolHook,
+                            (void**)&readBool))
         return FALSE;
     auto base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
     auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(
@@ -545,19 +613,18 @@ static void applySize() {
                    height.load() - 2);
     width = setting(small ? L"TaskbarButtonWidthSmall" : L"TaskbarButtonWidth",
                     small ? 32 : 44, icon.load() + 2, 180);
-    center = !Wh_GetIntSetting(L"LeftAlign");
+    center = !!Wh_GetIntSetting(L"CenterStartAndApps");
     enabled = true;
-    if (readSize() == small)
-        writeSize(!small);
-    if (writeSize(small))
-        applied = small;
+    customLogo = !!Wh_GetIntSetting(L"CustomStartLogo");
+    refreshTray(!small);
+    refreshTray(small);
     refreshStart();
 }
 void Wh_ModAfterInit() {
     if (!menuHost)
         applySize();
     else {
-        center = !Wh_GetIntSetting(L"LeftAlign");
+        center = !!Wh_GetIntSetting(L"CenterStartAndApps");
         enabled = true;
     }
     if (menuHost || !barWnd) {
@@ -568,7 +635,7 @@ void Wh_ModAfterInit() {
     }
 }
 void Wh_ModSettingsChanged() {
-    center = !Wh_GetIntSetting(L"LeftAlign");
+    center = !!Wh_GetIntSetting(L"CenterStartAndApps");
     if (menuHost) {
         if (menuWnd)
             SendMessageW(menuWnd, syncMsg, 0, 0);
@@ -592,9 +659,8 @@ void Wh_ModBeforeUninit() {
         return;
     }
     refreshStart();
-    if (applied < 0 || readSize() != applied)
-        return;
-    if (original == applied || (original == 2 && !applied))
-        writeSize(!applied);
-    writeSize(original);
+    int last = mode.load();
+    if (last >= 0)
+        refreshTray(!last);
+    refreshTray(-1);
 }
